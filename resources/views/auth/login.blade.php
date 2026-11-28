@@ -5,7 +5,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Sign In - {{ config('app.name') }}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <link rel="stylesheet" href="{{ asset('css/premium.css') }}">
@@ -13,15 +15,41 @@
     @include('partials.pwa-tags')
     <link rel="stylesheet" href="{{ asset('css/auth-login.css') }}?v={{ filemtime(public_path('css/auth-login.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/biometric-flow.css') }}?v={{ filemtime(public_path('css/biometric-flow.css')) }}">
+    <script @cspNonce>
+        (function () {
+            try {
+                var saved = localStorage.getItem('student_portal_theme');
+                var theme = saved === 'light' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-student-theme', theme);
+                document.documentElement.classList.toggle('dark', theme === 'dark');
+            } catch (e) {}
+        })();
+    </script>
 </head>
 <body>
 
-<!-- Background -->
-<div class="bg-scene" aria-hidden="true"></div>
+<!-- Full-Bleed Panoramic Campus Background with Subtle Ambient Drift & Cinematic Scrim -->
+<div class="bg-scene" aria-hidden="true">
+    <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="bg-scene-photo campus-drift">
+    <div class="bg-scene-scrim-radial"></div>
+    <div class="bg-scene-scrim-vertical"></div>
+</div>
 
-<header class="login-brand">
-    <i class="bi bi-laptop" aria-hidden="true"></i>
-    <span>{{ config('app.name') }}</span>
+<!-- Top Floating Glass Bar -->
+<header class="login-topbar">
+    <div class="login-topbar-brand">
+        <img src="{{ asset('images/logo.png') }}" alt="Osme&ntilde;a Colleges Crest" class="login-topbar-crest">
+        <div class="login-topbar-copy">
+            <div class="login-topbar-title">Smart Classroom Attendance</div>
+            <div class="login-topbar-sub">Osme&ntilde;a Colleges Mobo &middot; Est. 1948</div>
+        </div>
+    </div>
+    <div class="login-topbar-actions">
+        <button id="authThemeToggleBtn" type="button" class="login-theme-btn" aria-label="Toggle theme">
+            <i class="bi bi-sun" id="authThemeIcon" aria-hidden="true"></i>
+            <span class="login-theme-label">Theme</span>
+        </button>
+    </div>
 </header>
 
 <!-- Footer Info Modals -->
@@ -271,10 +299,13 @@ if (document.readyState === 'loading') {
 
 <!-- Auth scene -->
 <main class="auth-scene" aria-labelledby="loginTitle">
-    <div class="glass-card">
+    <div id="authCard" class="glass-card auth-card-enter spotlight-card tilt-card">
+        <div class="glass-card-sheen" aria-hidden="true"></div>
 
+        <div class="glass-card-inner">
         <header class="login-heading">
             <div class="glass-logo-wrap">
+                <span class="glass-logo-glow" aria-hidden="true"></span>
                 <div class="glass-logo">
                     <img src="{{ asset('images/logo.png') }}" alt="Osme&ntilde;a Colleges">
                 </div>
@@ -304,46 +335,53 @@ if (document.readyState === 'loading') {
             @endif
 
 
-            <label class="login-field-label" for="idInput">Student ID, Email, or Mobile</label>
-            <div class="glass-input-wrap">
-                <i class="bi bi-person g-icon" aria-hidden="true"></i>
-                <input type="text" name="identifier" id="idInput"
-                       class="glass-input has-action @error('identifier') is-invalid @enderror"
-                       autocomplete="username" autocapitalize="none" spellcheck="false"
-                       value="{{ old('identifier') }}" required
-                       @error('identifier') aria-invalid="true" aria-describedby="identifierError" @enderror>
-                <button type="button" id="clearIdBtn" class="field-clear" aria-label="Clear account" hidden>
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                </button>
+            <div class="login-field-group">
+                <label class="login-field-label" for="idInput">Student ID, Email, or Mobile</label>
+                <div class="glass-input-wrap">
+                    <i class="bi bi-person g-icon" aria-hidden="true"></i>
+                    <input type="text" name="identifier" id="idInput"
+                           class="glass-input has-action @error('identifier') is-invalid @enderror"
+                           placeholder="e.g. 1234569"
+                           autocomplete="username" autocapitalize="none" spellcheck="false"
+                           value="{{ old('identifier') }}" required
+                           @error('identifier') aria-invalid="true" aria-describedby="identifierError" @enderror>
+                    <button type="button" id="clearIdBtn" class="field-clear" aria-label="Clear account" hidden>
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+                @error('identifier')
+                    <div class="invalid-feedback-custom" id="identifierError">{{ $message }}</div>
+                @enderror
             </div>
-            @error('identifier')
-                <div class="invalid-feedback-custom" id="identifierError">{{ $message }}</div>
-            @enderror
 
-            <div class="login-label-row">
-                <label class="login-field-label" for="loginPassword">Password</label>
-                <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
+            <div class="login-field-group">
+                <div class="login-label-row">
+                    <label class="login-field-label" for="loginPassword">Password</label>
+                    <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
+                </div>
+                <div class="glass-input-wrap glass-input-wrap--password">
+                    <i class="bi bi-lock g-icon" aria-hidden="true"></i>
+                    <input type="password" name="password" id="loginPassword"
+                           class="glass-input has-action @error('password') is-invalid @enderror"
+                           placeholder="Enter your password"
+                           required autocomplete="current-password"
+                           @error('password') aria-invalid="true" aria-describedby="passwordError" @enderror>
+                    <button type="button" class="eye-toggle" data-toggle-password="loginPassword" aria-controls="loginPassword" aria-label="Show password" title="Show password" aria-pressed="false">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+                @error('password')
+                    <div class="invalid-feedback-custom" id="passwordError">{{ $message }}</div>
+                @enderror
             </div>
-            <div class="glass-input-wrap glass-input-wrap--password">
-                <i class="bi bi-lock g-icon" aria-hidden="true"></i>
-                <input type="password" name="password" id="loginPassword"
-                       class="glass-input has-action @error('password') is-invalid @enderror"
-                       required autocomplete="current-password"
-                       @error('password') aria-invalid="true" aria-describedby="passwordError" @enderror>
-                <button type="button" class="eye-toggle" data-toggle-password="loginPassword" aria-controls="loginPassword" aria-label="Show password" title="Show password" aria-pressed="false">
-                    <i class="bi bi-eye" aria-hidden="true"></i>
-                </button>
-            </div>
-            @error('password')
-                <div class="invalid-feedback-custom" id="passwordError">{{ $message }}</div>
-            @enderror
 
             <label class="glass-remember-label" for="rememberMe">
                 <input type="checkbox" name="remember" id="rememberMe" value="1" checked class="glass-remember-check">
                 <span>Keep me signed in on this device</span>
             </label>
-            <button type="submit" class="glass-btn glass-btn-primary" id="loginSubmitBtn">
-                Sign in <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            <button type="submit" class="glass-btn glass-btn-primary btn-shine" id="loginSubmitBtn">
+                <span>Sign in</span>
+                <i class="bi bi-arrow-right login-submit-arrow" aria-hidden="true"></i>
             </button>
 
             <div id="fingerprintSection">
@@ -378,13 +416,14 @@ if (document.readyState === 'loading') {
             <button type="button" class="glass-btn glass-btn-secondary anim-fade-up anim-d6 mb-2" id="backToLoginBtn">
                 <i class="bi bi-arrow-left me-2"></i>BACK TO LOGIN
             </button>
-            <button type="submit" class="glass-btn glass-btn-primary anim-fade-up anim-d6" id="recoverySubmitBtn">
+            <button type="submit" class="glass-btn glass-btn-primary btn-shine anim-fade-up anim-d6" id="recoverySubmitBtn">
                 <i class="bi bi-box-arrow-in-right me-2"></i>SIGN IN WITH CODE
             </button>
         </form>
 
         <div class="glass-link-row">
             Don't have an account? <a href="{{ route('register') }}">Register here</a>
+        </div>
         </div>
     </div>
 </main>
@@ -2859,6 +2898,87 @@ if (forgotLinkElem) {
     }
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('controllerchange', syncLoginVersionBadge);
+    }
+})();
+
+// ── Reference Login Theme Toggle & Glass Spotlight / Subtle 3D Tilt ──
+(function() {
+    var THEME_KEY = 'student_portal_theme';
+
+    function getTheme() {
+        try {
+            return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+        } catch (e) {
+            return 'dark';
+        }
+    }
+
+    function applyAuthTheme(theme) {
+        var resolved = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-student-theme', resolved);
+        document.documentElement.classList.toggle('dark', resolved === 'dark');
+        try { localStorage.setItem(THEME_KEY, resolved); } catch (e) {}
+
+        var icon = document.getElementById('authThemeIcon');
+        if (icon) {
+            icon.className = resolved === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+        }
+        var btn = document.getElementById('authThemeToggleBtn');
+        if (btn) {
+            btn.setAttribute('aria-pressed', resolved === 'light' ? 'true' : 'false');
+        }
+    }
+
+    function initAuthInteractions() {
+        applyAuthTheme(getTheme());
+
+        var themeBtn = document.getElementById('authThemeToggleBtn');
+        if (themeBtn && themeBtn.dataset.bound !== 'true') {
+            themeBtn.dataset.bound = 'true';
+            themeBtn.addEventListener('click', function() {
+                applyAuthTheme(getTheme() === 'dark' ? 'light' : 'dark');
+            });
+        }
+
+        // Cursor-tracking spotlight glow & subtle 3D perspective tilt on fine pointers
+        var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var hasFinePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+        if (!prefersReduced && hasFinePointer) {
+            var activeTiltEl = null;
+            document.addEventListener('mousemove', function(e) {
+                var card = e.target && e.target.closest ? e.target.closest('.spotlight-card') : null;
+                if (card) {
+                    var rect = card.getBoundingClientRect();
+                    var x = e.clientX - rect.left;
+                    var y = e.clientY - rect.top;
+                    card.style.setProperty('--mx', x + 'px');
+                    card.style.setProperty('--my', y + 'px');
+
+                    if (card.classList.contains('tilt-card')) {
+                        var rx = ((y / rect.height) - 0.5) * -3.5;
+                        var ry = ((x / rect.width) - 0.5) * 3.5;
+                        card.style.transform = 'perspective(1200px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
+                        if (activeTiltEl && activeTiltEl !== card) activeTiltEl.style.transform = '';
+                        activeTiltEl = card;
+                    }
+                } else if (activeTiltEl) {
+                    activeTiltEl.style.transform = '';
+                    activeTiltEl = null;
+                }
+            });
+            document.addEventListener('mouseleave', function() {
+                if (activeTiltEl) {
+                    activeTiltEl.style.transform = '';
+                    activeTiltEl = null;
+                }
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAuthInteractions);
+    } else {
+        initAuthInteractions();
     }
 })();
 </script>

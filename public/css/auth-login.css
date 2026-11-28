@@ -73,155 +73,377 @@
         body {
             display: flex;
             flex-direction: column;
+            justify-content: space-between;
+            background-color: #0b0708;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
 
-        /* ── FULL-SCREEN BACKGROUND ── */
+        /* ── FULL-SCREEN PANORAMIC CAMPUS BACKGROUND WITH AMBIENT DRIFT ── */
+        @keyframes campusDrift {
+            0%   { transform: scale(1.01) translate3d(0, 0, 0); }
+            50%  { transform: scale(1.055) translate3d(-0.8%, -0.5%, 0); }
+            100% { transform: scale(1.01) translate3d(0, 0, 0); }
+        }
+        @keyframes cardEnter {
+            0%   { opacity: 0; transform: translateY(18px) scale(0.985); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
         .bg-scene {
-            position: fixed; inset: 0;
-            background: url('/images/815973132_28114561508245819_4078090034639789685_n.jpg') center center / cover no-repeat;
-            background-color: #1a0a0a;
+            position: fixed;
+            inset: 0;
+            background-color: #0b0708;
             z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+            user-select: none;
+        }
+        .bg-scene-photo {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            pointer-events: none;
+            user-select: none;
+        }
+        .campus-drift {
+            animation: campusDrift 26s ease-in-out infinite;
+            will-change: transform;
+        }
+        @media (max-width: 768px) and (orientation: portrait) {
+            .bg-scene-photo {
+                object-position: top center;
+            }
+        }
+        .bg-scene-scrim-radial {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(
+                circle at 50% 48%,
+                rgba(16, 7, 10, 0.26) 0%,
+                rgba(11, 6, 8, 0.20) 55%,
+                rgba(9, 5, 7, 0.58) 100%
+            );
             pointer-events: none;
         }
-        /* On narrow/tall portrait phones the landscape photo appeared very zoomed-in
-           when anchored to center. Anchor to top-center so more of the scene is visible. */
-        @media (max-width: 768px) and (orientation: portrait) {
-            .bg-scene {
-                background-position: top center;
-                background-size: cover;
-            }
-        }
-        @media (max-width: 768px) and (orientation: landscape) {
-            .bg-scene {
-                background-position: center center;
-                background-size: cover;
-            }
-        }
-        .bg-scene::after {
-            content: '';
-            position: absolute; inset: 0;
+        .bg-scene-scrim-vertical {
+            position: absolute;
+            inset: 0;
             background: linear-gradient(
                 180deg,
-                rgba(10, 6, 9, 0.28) 0%,
-                rgba(24, 10, 16, 0.24) 48%,
-                rgba(8, 5, 7, 0.44) 100%
+                rgba(11, 6, 8, 0.42) 0%,
+                transparent 22%,
+                transparent 78%,
+                rgba(11, 6, 8, 0.64) 100%
             );
+            pointer-events: none;
         }
 
-        .login-brand {
-            position: absolute;
-            z-index: 1;
-            top: calc(var(--sat) + 12px);
-            left: max(var(--sal), 20px);
+        /* ── TOP FLOATING GLASS BAR ── */
+        .login-topbar {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            padding: calc(var(--sat) + 16px) max(var(--sar), 20px) 16px max(var(--sal), 20px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        @media (min-width: 640px) {
+            .login-topbar {
+                padding: calc(var(--sat) + 16px) max(var(--sar), 32px) 16px max(var(--sal), 32px);
+            }
+        }
+        @media (min-width: 1024px) {
+            .login-topbar {
+                padding: calc(var(--sat) + 16px) max(var(--sar), 48px) 16px max(var(--sal), 48px);
+            }
+        }
+        .login-topbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .login-topbar-crest {
+            width: 36px;
+            height: 36px;
+            border-radius: 9999px;
+            object-fit: cover;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            flex-shrink: 0;
+        }
+        .login-topbar-copy {
+            min-width: 0;
+        }
+        .login-topbar-title {
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.025em;
+            color: #ffffff;
+            line-height: 1.25;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+        }
+        .login-topbar-sub {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.75);
+            line-height: 1.25;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+        }
+        .login-topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .login-theme-btn {
             display: inline-flex;
             align-items: center;
-            gap: 9px;
-            color: #fff;
-            font: 800 .75rem/1.2 'Inter', sans-serif;
-            letter-spacing: 1.1px;
-            text-transform: uppercase;
-            text-shadow: 0 1px 4px rgba(0, 0, 0, .55);
-            white-space: nowrap;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font: 500 12px/1.2 'Inter', sans-serif;
+            color: rgba(255, 255, 255, 0.9);
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
         }
-        .login-brand i { flex: none; font-size: 1.1rem; }
-        @media (max-width: 480px) {
-            .login-brand {
-                left: max(var(--sal), 12px);
-                gap: 7px;
-                font-size: .67rem;
-                letter-spacing: .45px;
+        .login-theme-btn:hover {
+            background: rgba(0, 0, 0, 0.65);
+            border-color: rgba(255, 255, 255, 0.26);
+            color: #ffffff;
+        }
+        .login-theme-btn:active {
+            transform: scale(0.95);
+        }
+        .login-theme-btn i {
+            font-size: 13px;
+            line-height: 1;
+        }
+        .login-theme-label {
+            display: none;
+        }
+        @media (min-width: 640px) {
+            .login-theme-label {
+                display: inline;
             }
         }
 
+        /* ── CENTERED FLOATING GLASSMORPHIC AUTH CARD ── */
         .auth-scene {
             position: relative;
-            display: grid;
-            align-items: safe center;
-            justify-items: center;
+            z-index: 10;
             flex: 1 0 auto;
-            min-height: max-content;
-            padding: calc(var(--sat) + 16px) max(var(--sar), 12px) calc(var(--sab) + 16px) max(var(--sal), 12px);
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px max(var(--sar), 16px) 24px max(var(--sal), 16px);
+        }
+        @media (min-width: 640px) {
+            .auth-scene {
+                padding: 24px max(var(--sar), 24px) 24px max(var(--sal), 24px);
+            }
+        }
+        .auth-card-enter {
+            animation: cardEnter 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .glass-card {
-            width: min(100%, 29rem);
+            position: relative;
+            width: 100%;
+            max-width: 500px;
             margin: 0;
-            padding: clamp(24px, 5vw, 36px) clamp(20px, 6vw, 36px);
-            border: 1px solid rgba(255, 255, 255, .4);
-            border-radius: 24px;
-            background: linear-gradient(160deg, rgba(10, 20, 32, .40), rgba(20, 12, 15, .56) 68%, rgba(12, 18, 12, .48));
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            box-shadow: 0 10px 34px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .1);
-            color: white;
+            border-radius: 30px;
+            overflow: hidden;
+            background: linear-gradient(
+                145deg,
+                rgba(20, 10, 14, 0.36) 0%,
+                rgba(16, 8, 11, 0.44) 52%,
+                rgba(12, 6, 9, 0.54) 100%
+            );
+            backdrop-filter: blur(7px) saturate(135%);
+            -webkit-backdrop-filter: blur(7px) saturate(135%);
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            box-shadow:
+                0 28px 80px rgba(0, 0, 0, 0.58),
+                inset 0 1px 0 rgba(255, 255, 255, 0.42),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.10);
+            color: #ffffff;
+            text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+            transform-style: preserve-3d;
+            transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.25s ease;
         }
-        .login-heading { text-align: center; }
+        .spotlight-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(380px circle at var(--mx, -200px) var(--my, -200px), rgba(229, 152, 168, 0.12), transparent 60%);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .spotlight-card:hover::after {
+            opacity: 1;
+        }
+        .glass-card-sheen {
+            height: 2px;
+            width: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.70), transparent);
+        }
+        .glass-card-inner {
+            position: relative;
+            z-index: 2;
+            padding: 36px 36px 36px;
+        }
+        @media (max-width: 520px) {
+            .glass-card {
+                border-radius: 26px;
+            }
+            .glass-card-inner {
+                padding: 26px 22px 26px;
+            }
+        }
+        .login-heading {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        .glass-logo-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        .glass-logo-glow {
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background: rgba(110, 29, 47, 0.60);
+            filter: blur(20px);
+            transform: scale(1.25);
+            pointer-events: none;
+        }
         .glass-logo {
-            width: clamp(50px, 8vw, 64px);
-            aspect-ratio: 1;
-            margin: 0 auto 16px;
+            position: relative;
+            width: 64px;
+            height: 64px;
+            margin: 0 auto;
             border: none;
             box-shadow: none;
         }
         .glass-logo img {
             width: 100%;
             height: 100%;
-            object-fit: contain;
-            filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .35));
+            border-radius: 9999px;
+            object-fit: cover;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
         }
         .glass-title {
-            margin: 0 0 6px;
-            font: 800 clamp(1.45rem, 3vw, 1.8rem)/1.12 'Inter', sans-serif;
-            letter-spacing: -.04em;
-            color: white;
+            margin: 0;
+            font: 700 clamp(1.5rem, 4vw, 1.75rem)/1.2 'Inter', sans-serif;
+            letter-spacing: -0.025em;
+            color: #ffffff;
         }
         .glass-sub {
-            margin: 0 0 clamp(18px, 3vw, 25px);
-            font-size: .875rem;
+            margin: 4px 0 0;
+            font-size: 14.5px;
             line-height: 1.45;
-            color: #f0eef1;
+            color: rgba(255, 255, 255, 0.90);
+        }
+        .login-field-group {
+            margin-bottom: 16px;
         }
         .login-field-label, .login-label-row {
             display: flex;
             align-items: baseline;
-            margin-bottom: 6px;
-            font-size: .81rem;
-            font-weight: 650;
-            line-height: 1.45;
+            margin-bottom: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.35;
+            color: rgba(255, 255, 255, 0.95);
         }
-        .login-label-row { flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
-        .login-label-row .login-field-label { margin: 0; }
+        .login-label-row {
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 4px 12px;
+        }
+        .login-label-row .login-field-label {
+            margin: 0;
+        }
         .glass-forgot-link, .glass-link-row a {
-            color: #ffd9e1;
+            color: #ffd1dc;
             text-decoration: none;
-            font-weight: 650;
+            font-weight: 600;
+            font-size: 13px;
+            transition: color 0.18s ease;
         }
-        .glass-forgot-link:hover, .glass-link-row a:hover { color: white; text-decoration: underline; }
-        .glass-input-wrap { position: relative; margin-bottom: 15px; }
-        .glass-input-wrap--password { margin-bottom: 0; }
+        .glass-link-row a {
+            font-size: 13.5px;
+        }
+        .glass-forgot-link:hover, .glass-link-row a:hover {
+            color: #ffffff;
+            text-decoration: underline;
+        }
+        .glass-input-wrap {
+            position: relative;
+        }
+        .glass-input-wrap--password {
+            margin-bottom: 0;
+        }
         .glass-input-wrap .g-icon {
             position: absolute;
-            left: 15px;
+            left: 16px;
             top: 50%;
             transform: translateY(-50%);
-            color: rgba(255, 255, 255, .67);
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.80);
             pointer-events: none;
+            transition: color 0.18s ease;
+            z-index: 2;
+        }
+        .login-field-group:focus-within .g-icon {
+            color: #ffd1dc;
         }
         .glass-input {
             display: block;
             width: 100%;
-            min-height: 48px;
-            padding: 10px 14px 10px 42px;
-            border: 1px solid rgba(255, 255, 255, .29);
-            border-radius: 13px;
-            background: rgba(17, 12, 14, .55);
-            color: white;
-            font: 500 1rem/1.5 'Inter', sans-serif;
+            min-height: 50px;
+            padding: 13px 16px 13px 44px;
+            border: 1px solid rgba(255, 255, 255, 0.20);
+            border-radius: 16px;
+            background: rgba(10, 5, 7, 0.52);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            color: #ffffff;
+            font: 500 15px/1.45 'Inter', sans-serif;
             color-scheme: dark;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
         }
-        .glass-input::placeholder { color: #c7bfc3; }
-        .glass-input.has-action, .glass-input.has-eye { padding-right: 48px; }
-        .glass-input:focus, .glass-card :is(button, a, input):focus-visible, .login-footer :focus-visible {
-            outline: 2px solid #ffdae3;
+        .glass-input::placeholder {
+            color: rgba(255, 255, 255, 0.58);
+        }
+        .glass-input.has-action, .glass-input.has-eye {
+            padding-right: 44px;
+        }
+        .glass-input:focus {
+            outline: none;
+            background: rgba(11, 6, 8, 0.58);
+            border-color: rgba(229, 152, 168, 0.80);
+            box-shadow: 0 0 0 3px rgba(229, 152, 168, 0.18);
+        }
+        .glass-card :is(button, a, input[type="checkbox"]):focus-visible,
+        .login-topbar :focus-visible,
+        .login-footer :focus-visible {
+            outline: 2px solid #ffd1dc;
             outline-offset: 2px;
         }
         .eye-toggle, .field-clear {
@@ -229,150 +451,302 @@
             place-items: center;
             position: absolute;
             top: 50%;
-            right: 2px;
+            right: 8px;
             transform: translateY(-50%);
-            width: 44px;
-            height: 44px;
+            width: 34px;
+            height: 34px;
             padding: 0;
             border: 0;
-            border-radius: 10px;
+            border-radius: 8px;
             background: transparent;
-            color: #e0d8dc;
+            color: rgba(255, 255, 255, 0.75);
             cursor: pointer;
             touch-action: manipulation;
+            transition: color 0.18s ease, background-color 0.18s ease;
+        }
+        .eye-toggle:hover, .field-clear:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.10);
         }
         .field-clear[hidden] { display: none; }
-        .field-clear i { font-size: .83rem; }
+        .field-clear i { font-size: 13px; }
+        .eye-toggle i { font-size: 15px; }
         .eye-toggle i, .field-clear i, .fp-row * { pointer-events: none; }
         .glass-remember-label {
             display: inline-flex;
             align-items: center;
-            gap: 9px;
-            min-height: 44px;
-            margin: 2px 0 4px;
-            font-size: .81rem;
+            gap: 10px;
+            min-height: 36px;
+            margin: 2px 0 16px;
+            font-size: 13.5px;
             line-height: 1.4;
-            font-weight: 550;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.95);
+            cursor: pointer;
+            user-select: none;
+        }
+        .glass-remember-check {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            accent-color: #6e1d2f;
             cursor: pointer;
         }
-        .glass-remember-check { width: 16px; height: 16px; accent-color: #861b38; }
         .glass-btn, .fp-row {
-            display: flex;
+            display: inline-flex;
             justify-content: center;
             align-items: center;
-            gap: 9px;
+            gap: 8px;
             width: 100%;
-            min-height: 48px;
-            padding: 10px 16px;
+            min-height: 50px;
+            padding: 13px 20px;
             border: 1px solid transparent;
-            border-radius: 13px;
-            font: 700 .93rem/1.4 'Inter', sans-serif;
+            border-radius: 16px;
+            font: 600 15px/1.35 'Inter', sans-serif;
             cursor: pointer;
             touch-action: manipulation;
+            transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
         }
-        .glass-btn-primary { background: #fff; color: #22191c; }
-        .glass-btn-primary:hover { background: #f5eff1; }
+        .glass-btn:active, .fp-row:active {
+            transform: scale(0.985);
+        }
+        .glass-btn-primary {
+            background: #ffffff;
+            color: #140a0d;
+            text-shadow: none;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.28);
+        }
+        .glass-btn-primary:hover {
+            background: rgba(255, 255, 255, 0.95);
+        }
+        .login-submit-arrow {
+            font-size: 15px;
+            transition: transform 0.2s ease;
+        }
+        .glass-btn-primary:hover .login-submit-arrow {
+            transform: translateX(3px);
+        }
+        .btn-shine {
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-shine::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.35) 50%, transparent 75%);
+            transform: translateX(-120%);
+            transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+        }
+        .btn-shine:hover::after {
+            transform: translateX(120%);
+        }
         .fp-row, .glass-btn-secondary {
-            background: rgba(19, 14, 16, .55);
-            border-color: rgba(255, 255, 255, .35);
-            color: white;
+            background: rgba(16, 8, 11, 0.46);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+            font-size: 14.5px;
+            gap: 10px;
         }
-        .fp-row:hover, .glass-btn-secondary:hover { background: rgba(25, 18, 21, .76); }
-        #fpIcon { color: #f5eef1; font-size: 1.14rem; }
-        .fp-row-hint { color: #f5eaf0; font-size: .8rem; }
+        .fp-row:hover, .glass-btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 255, 255, 0.34);
+        }
+        #fpIcon {
+            color: #ffd1dc;
+            font-size: 19px;
+            line-height: 1;
+            transition: transform 0.2s ease;
+        }
+        .fp-row:hover #fpIcon {
+            transform: scale(1.1);
+        }
+        .fp-row-hint {
+            color: rgba(255, 255, 255, 0.85);
+            font-size: 12.5px;
+        }
         .glass-divider {
             display: flex;
             align-items: center;
             gap: 12px;
             margin: 18px 0;
-            color: #f2e9ec;
-            font: 700 .69rem/1 'Inter', sans-serif;
-            letter-spacing: .05em;
+            color: rgba(255, 255, 255, 0.85);
+            font: 600 12px/1 'Inter', sans-serif;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
         }
         .glass-divider::before, .glass-divider::after {
             content: '';
             flex: 1;
             height: 1px;
-            background: rgba(255, 255, 255, .28);
+            background: rgba(255, 255, 255, 0.25);
         }
         .glass-link-row {
-            margin-top: 18px;
+            margin-top: 16px;
             padding-top: 16px;
-            border-top: 1px solid rgba(255, 255, 255, .28);
+            border-top: 1px solid rgba(255, 255, 255, 0.20);
             text-align: center;
-            font-size: .84rem;
-            color: #faf4f6;
+            font-size: 13.5px;
+            color: rgba(255, 255, 255, 0.90);
         }
-        .glass-link-row a { margin-inline-start: 3px; }
+        .glass-link-row a {
+            margin-inline-start: 4px;
+        }
         .login-recovery-row {
             margin-top: 10px;
             text-align: center;
         }
         .login-recovery-row button {
-            min-height: 32px;
-            padding: 4px 12px;
+            min-height: 30px;
+            padding: 4px 10px;
             border: 0;
             background: transparent;
-            color: rgba(255, 255, 255, .78);
-            font: 600 .78rem/1.4 'Inter', sans-serif;
+            color: rgba(255, 255, 255, 0.72);
+            font: 500 12px/1.35 'Inter', sans-serif;
             cursor: pointer;
+            transition: color 0.18s ease;
         }
-        .login-recovery-row button:hover { color: #fff; text-decoration: underline; }
+        .login-recovery-row button:hover {
+            color: #ffd1dc;
+            text-decoration: underline;
+        }
+
+        /* ── BOTTOM FLOATING LEGAL FOOTER ── */
         .login-footer {
             position: relative;
-            z-index: 1;
+            z-index: 10;
+            width: 100%;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 8px 20px;
-            min-height: 44px;
-            padding: 8px max(14px, var(--sar)) calc(8px + var(--sab)) max(6px, var(--sal));
-            background: linear-gradient(0deg, rgba(8, 12, 7, .72), rgba(8, 12, 7, .12));
-            color: rgba(255, 255, 255, .78);
-            font-size: .69rem;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, .5);
+            gap: 8px 16px;
+            padding: 16px max(20px, var(--sar)) calc(16px + var(--sab)) max(20px, var(--sal));
+            background: transparent;
+            color: rgba(255, 255, 255, 0.75);
+            font-size: 11.5px;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+        }
+        @media (min-width: 640px) {
+            .login-footer {
+                padding: 16px max(32px, var(--sar)) calc(16px + var(--sab)) max(32px, var(--sal));
+            }
+        }
+        @media (min-width: 1024px) {
+            .login-footer {
+                padding: 16px max(48px, var(--sar)) calc(16px + var(--sab)) max(48px, var(--sal));
+            }
         }
         .login-footer-copyright { font: inherit; }
         .login-footer-right, .login-footer-links {
             display: flex;
             align-items: center;
         }
-        .login-footer-right { gap: 28px; }
-        .login-footer-links { gap: 20px; }
+        .login-footer-right { gap: 16px; }
+        .login-footer-links { gap: 16px; }
         .login-footer a {
             color: inherit;
             text-decoration: none;
+            transition: color 0.18s ease;
         }
-        .login-footer a:hover { color: #fff; text-decoration: underline; }
-        .login-footer-version { color: rgba(222, 190, 126, .8); white-space: nowrap; }
+        .login-footer a:hover {
+            color: #ffffff;
+            text-decoration: underline;
+        }
+        .login-footer-version {
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: #e598a8;
+            white-space: nowrap;
+        }
         @media (max-width: 600px) {
+            .login-topbar {
+                padding: calc(var(--sat) + 12px) max(var(--sar), 16px) 8px max(var(--sal), 16px);
+            }
+            .auth-scene {
+                padding: 8px max(var(--sar), 14px) 10px max(var(--sal), 14px);
+            }
+            .glass-card {
+                border-radius: 26px;
+            }
+            .glass-card-inner {
+                padding: 20px 20px 18px;
+            }
+            .login-heading {
+                margin-bottom: 16px;
+            }
+            .glass-logo-wrap {
+                margin-bottom: 10px;
+            }
+            .glass-logo {
+                width: 54px;
+                height: 54px;
+            }
+            .glass-sub {
+                font-size: 13.5px;
+            }
+            .login-field-group {
+                margin-bottom: 12px;
+            }
+            .glass-input {
+                min-height: 46px;
+                padding-top: 11px;
+                padding-bottom: 11px;
+            }
+            .glass-remember-label {
+                min-height: 32px;
+                margin: 0 0 12px;
+            }
+            .glass-btn, .fp-row {
+                min-height: 46px;
+                padding-top: 11px;
+                padding-bottom: 11px;
+            }
+            .glass-divider {
+                margin: 12px 0;
+            }
+            .login-recovery-row {
+                margin-top: 6px;
+            }
+            .glass-link-row {
+                margin-top: 10px;
+                padding-top: 12px;
+            }
             .login-footer {
                 flex-direction: column;
                 justify-content: center;
                 gap: 4px;
-                padding: 8px 12px calc(10px + var(--sab));
+                padding: 8px 16px calc(12px + var(--sab));
                 text-align: center;
             }
-            .login-footer-right { gap: 18px; }
-            .login-footer-links { gap: 16px; }
+            .login-footer-right { gap: 14px; }
+            .login-footer-links { gap: 14px; }
         }
-        @media (max-height: 620px) {
-            .auth-scene { padding-block: calc(44px + var(--sat)) calc(10px + var(--sab)); }
-            .glass-card { padding-block: 24px 10px; }
-            .glass-logo { width: 44px; margin-bottom: 18px; }
-            .glass-title { font-size: 1.25rem; }
-            .glass-sub { font-size: .73rem; margin-bottom: 10px; }
-            .login-field-label, .login-label-row { font-size: .75rem; margin-bottom: 4px; }
-            .glass-input-wrap { margin-bottom: 0; }
-            .glass-input-wrap--password { margin-bottom: 0; }
-            .glass-input { min-height: 38px; padding-block: 7px; font-size: .85rem; }
-            .login-label-row { margin-top: 8px; margin-bottom: 3px; }
-            .eye-toggle, .field-clear { width: 38px; height: 38px; }
-            .glass-remember-label { min-height: 34px; margin: 0; font-size: .73rem; }
-            .glass-btn { min-height: 34px; padding-block: 7px; font-size: .79rem; }
-            .fp-row { min-height: 36px; padding-block: 7px; font-size: .78rem; }
-            .glass-divider { margin: 9px 0; }
-            .glass-link-row { margin-top: 14px; padding-top: 12px; font-size: .75rem; }
+        @media (max-height: 680px) {
+            .auth-scene { padding-block: 10px; }
+            .glass-card-inner { padding: 22px 24px; }
+            .login-heading { margin-bottom: 16px; }
+            .glass-logo { width: 52px; height: 52px; }
+            .glass-title { font-size: 1.4rem; }
+            .glass-sub { font-size: 13px; }
+            .login-field-group { margin-bottom: 11px; }
+            .glass-input { min-height: 42px; padding-block: 9px; font-size: 14px; }
+            .glass-remember-label { min-height: 30px; margin: 0 0 10px; font-size: 12.5px; }
+            .glass-btn, .fp-row { min-height: 42px; padding-block: 9px; font-size: 14px; }
+            .glass-divider { margin: 12px 0; }
+            .glass-link-row { margin-top: 12px; padding-top: 12px; font-size: 12.5px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .campus-drift,
+            .auth-card-enter {
+                animation: none !important;
+            }
+            .glass-card,
+            .btn-shine::after {
+                transition: none !important;
+            }
         }
 
         /* Error alert */
