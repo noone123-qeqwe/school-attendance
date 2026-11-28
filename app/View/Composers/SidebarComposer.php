@@ -24,9 +24,34 @@ class SidebarComposer
     {
         Cache::forget("sidebar:student_shell:{$studentId}");
     }
+
+    public static function forgetTeacherCache(int $teacherId): void
+    {
+        Cache::forget("sidebar:teacher_counts:{$teacherId}");
+        Cache::forget("sidebar:teacher_shell:{$teacherId}");
+    }
+
     public function compose(View $view): void
     {
         $viewName = $view->name();
+
+        if (
+            in_array($viewName, [
+                'layouts.teacher-shell',
+                'layouts.sidebars.teacher',
+                'partials.teacher-navigation',
+            ], true)
+            || str_starts_with($viewName, 'teacher.')
+            || ($viewName === 'layouts.sidebars.settings' && Auth::user()?->isTeacher())
+        ) {
+            $teacherShell = $this->resolveTeacherShellData();
+            $view->with([
+                'teacherShellData' => $teacherShell,
+                'pendingExcusesCount' => $teacherShell['pendingExcusesCount'],
+                'pendingCorrectionsCount' => $teacherShell['pendingCorrectionsCount'],
+            ]);
+            return;
+        }
 
         if (
             in_array($viewName, [
@@ -55,63 +80,141 @@ class SidebarComposer
             ]);
             return;
         }
-
-        if (in_array($viewName, ['layouts.sidebars.teacher', 'partials.teacher-navigation'], true)) {
-            $view->with($this->resolveTeacherPendingCounts());
-        }
     }
 
     /**
-     * @return array{pendingExcusesCount: int, pendingCorrectionsCount: int}
+     * @return array{
+     *     classesCount: int,
+     *     pendingExcusesCount: int,
+     *     pendingCorrectionsCount: int,
+     *     pendingRequestsCount: int,
+     *     unreadNotificationsCount: int,
+     *     initials: string,
+     *     shortName: string,
+     *     department: string,
+     *     position: string,
+     *     employeeId: string,
+     *     subjectsQuickList: list<array{code: string, name: string, room: string, section: string}>
+     * }
      */
-    private function resolveTeacherPendingCounts(): array
+    private function resolveTeacherShellData(): array
     {
-        $default = ['pendingExcusesCount' => 0, 'pendingCorrectionsCount' => 0];
+        $default = [
+            'classesCount' => 0,
+            'pendingExcusesCount' => 0,
+            'pendingCorrectionsCount' => 0,
+            'pendingRequestsCount' => 0,
+            'unreadNotificationsCount' => 0,
+            'initials' => 'FC',
+            'shortName' => 'Faculty',
+            'department' => 'Faculty',
+            'position' => 'Instructor',
+            'employeeId' => '',
+            'subjectsQuickList' => [],
+        ];
+
         $teacher = Auth::user();
         if (!$teacher || !$teacher->isTeacher()) {
             return $default;
         }
 
         $request = request();
-        $attrKey = "sidebar_teacher_counts_{$teacher->id}";
+        $attrKey = "teacher_shell_data_{$teacher->id}";
         if ($request->attributes->has($attrKey)) {
             return $request->attributes->get($attrKey);
         }
 
-        $resolver = function () use ($teacher, $default): array {
+        $cleanName = preg_replace('/^(Prof\.|Dr\.|Mr\.|Ms\.|Mrs\.|Engr\.)\s+/i', '', trim((string) $teacher->name));
+        $nameParts = preg_split('/\s+/', trim((string) $cleanName)) ?: [];
+        $firstInitial = mb_strtoupper(mb_substr($nameParts[0] ?? 'F', 0, 1));
+        $lastInitial = count($nameParts) > 1
+            ? mb_strtoupper(mb_substr($nameParts[count($nameParts) - 1], 0, 1))
+            : mb_strtoupper(mb_substr($nameParts[0] ?? 'C', 1, 1));
+        $initials = trim($firstInitial . $lastInitial) ?: 'FC';
+
+        if (count($nameParts) >= 2) {
+            $shortName = $nameParts[0] . ' ' . $nameParts[count($nameParts) - 1];
+        } else {
+            $shortName = (string) ($teacher->name ?: 'Faculty');
+        }
+
+        $department = trim((string) ($teacher->department ?: 'Faculty'));
+        $position = trim((string) ($teacher->position ?: 'Faculty Member'));
+        $employeeId = trim((string) ($teacher->employee_id ?: ''));
+
+        $resolver = function () use ($teacher, $default, $initials, $shortName, $department, $position, $employeeId): array {
+            $pendingExcuses = 0;
+            $pendingCorrections = 0;
+            $unreadNotifications = 0;
+            $subjectsQuickList = [];
+            $classesCount = 0;
+
             try {
-                $subjectCodes = Subject::query()
+                $subjects = Subject::query()
                     ->where('instructor_id', $teacher->id)
                     ->orWhere('instructor', $teacher->name)
-                    ->pluck('code');
+                    ->with('schedules:id,subject_id,room,day,start_time,end_time')
+                    ->orderBy('code')
+                    ->get();
 
-                if ($subjectCodes->isEmpty()) {
-                    return $default;
-                }
+                $classesCount = $subjects->count();
+                $subjectCodes = $subjects->pluck('code')->filter()->values();
 
-                return [
-                    'pendingExcusesCount' => ExcuseSubmission::query()
+                $subjectsQuickList = $subjects->map(function (Subject $subject): array {
+                    $firstSlot = $subject->schedules->first();
+                    $room = trim((string) ($firstSlot?->room ?? $subject->room ?? ''));
+                    return [
+                        'code' => (string) $subject->code,
+                        'name' => (string) $subject->name,
+                        'room' => ($room !== '' && strtoupper($room) !== 'TBA') ? $room : 'Room TBA',
+                        'section' => trim((string) ($subject->section ?: 'All Sections')),
+                    ];
+                })->values()->all();
+
+                if ($subjectCodes->isNotEmpty()) {
+                    $pendingExcuses = ExcuseSubmission::query()
                         ->where('status', 'pending')
                         ->where('user_id', '!=', $teacher->id)
                         ->whereHas('attendance', fn ($q) => $q->whereIn('subject_code', $subjectCodes))
-                        ->count(),
-                    'pendingCorrectionsCount' => AttendanceCorrection::query()
+                        ->count();
+
+                    $pendingCorrections = AttendanceCorrection::query()
                         ->where('status', 'pending')
                         ->whereHas('attendance', fn ($q) => $q->whereIn('subject_code', $subjectCodes))
-                        ->count(),
-                ];
+                        ->count();
+                }
+
+                $unreadNotifications = Notification::query()
+                    ->where('user_id', $teacher->id)
+                    ->whereNull('archived_at')
+                    ->where('is_read', false)
+                    ->count();
             } catch (\Throwable) {
-                return $default;
+                // Fall back gracefully if any table is unavailable during early bootstrap.
             }
+
+            return [
+                'classesCount' => $classesCount,
+                'pendingExcusesCount' => $pendingExcuses,
+                'pendingCorrectionsCount' => $pendingCorrections,
+                'pendingRequestsCount' => $pendingExcuses + $pendingCorrections,
+                'unreadNotificationsCount' => $unreadNotifications,
+                'initials' => $initials,
+                'shortName' => $shortName,
+                'department' => $department,
+                'position' => $position,
+                'employeeId' => $employeeId,
+                'subjectsQuickList' => $subjectsQuickList,
+            ];
         };
 
-        $counts = app()->runningUnitTests()
+        $data = app()->runningUnitTests()
             ? $resolver()
-            : Cache::remember("sidebar:teacher_counts:{$teacher->id}", now()->addSeconds(20), $resolver);
+            : Cache::remember("sidebar:teacher_shell:{$teacher->id}", now()->addSeconds(25), $resolver);
 
-        $request->attributes->set($attrKey, $counts);
+        $request->attributes->set($attrKey, $data);
 
-        return $counts;
+        return $data;
     }
 
     /**

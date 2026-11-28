@@ -86,7 +86,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         $dom = new \DOMDocument();
         $dom->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($dom);
-        $mobileLinks = $xpath->query('//nav[@id="mobileBottomNav"]/a/@href');
+        $mobileLinks = $xpath->query('//nav[@id="mobileBottomNav"]//a/@href');
 
         $this->assertSame([
             route('home'), route('student.classes'), route('mobile.scan'), route('student.calendar'), route('excuses'),
@@ -754,8 +754,9 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->actingAs($teacher)
             ->get(route('teacher.dashboard'))
             ->assertOk()
-            ->assertSee('aria-controls="moreSheet"', false)
-            ->assertSee('id="moreSheet"', false)
+            ->assertSee('css/teacher-frontend.css', false)
+            ->assertSee('js/teacher-frontend.js', false)
+            ->assertSee('tf-bottom-nav', false)
             ->assertDontSee('student-frontend.css', false);
     }
 

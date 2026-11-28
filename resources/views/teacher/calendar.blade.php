@@ -7,159 +7,125 @@
 <style>
     #schoolCalendarPage { padding-bottom: 18px; }
     .holiday-dashboard .glass-card {
-        background: var(--portal-surface, #1e1515);
-        border: 1px solid var(--portal-border, rgba(212, 175, 55, 0.16));
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+        background: var(--tf-surface);
+        border: 1px solid var(--tf-border);
+        box-shadow: var(--tf-shadow-card);
         border-radius: 18px;
     }
     .holiday-dashboard .glass-card .adm-card-head {
-        padding: 24px 32px;
-        border-bottom: 1px solid rgba(255,255,255,0.06);
+        padding: 18px 22px;
+        border-bottom: 1px solid var(--tf-border);
     }
     .holiday-dashboard .glass-card .adm-card-title {
-        font-size: 1.25rem;
-        font-weight: 800;
-        color: #f3e7cd;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--tf-text);
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
     }
     .holiday-dashboard .glass-card .adm-card-icon {
-        background: rgba(207, 164, 111, 0.1);
-        color: #cfa46f;
-        box-shadow: inset 0 0 0 1px rgba(207, 164, 111, 0.2);
-        width: 40px;
-        height: 40px;
+        background: var(--tf-brand-pill-bg);
+        color: var(--tf-rose);
+        border: 1px solid var(--tf-brand-pill-border);
+        width: 36px;
+        height: 36px;
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 12px;
-        font-size: 1.2rem;
+        border-radius: 10px;
+        font-size: 1rem;
     }
     .holiday-dashboard .calendar-controls {
         display: flex;
         flex-wrap: wrap;
-        gap: 12px;
+        gap: 8px;
         align-items: center;
         justify-content: flex-end;
     }
     .holiday-dashboard .calendar-header {
         font-weight: 700;
-        color: #f3e7cd;
-        min-width: 168px;
+        color: var(--tf-text);
+        min-width: 156px;
         text-align: center;
-        font-size: 1.1rem;
-        letter-spacing: 0.5px;
+        font-size: 0.98rem;
     }
     .holiday-dashboard .adm-btn-ghost {
-        background: rgba(255,255,255,0.04);
-        color: #b39b82;
-        border: 1px solid rgba(255,255,255,0.08);
+        background: var(--tf-surface-2);
+        color: var(--tf-text-secondary);
+        border: 1px solid var(--tf-border);
         border-radius: 10px;
-        padding: 8px 12px;
-        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        padding: 7px 12px;
+        transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
     }
     .holiday-dashboard .adm-btn-ghost:hover {
-        background: rgba(255,255,255,0.08);
-        color: #cfa46f;
-        border-color: rgba(207, 164, 111, 0.3);
-        transform: translateY(-1px);
+        background: var(--tf-hover);
+        color: var(--tf-text);
+        border-color: var(--tf-border-strong);
     }
     .holiday-dashboard .adm-btn-primary {
-        background: linear-gradient(135deg, #d4a574, #cfa46f);
-        color: #1a1a2e;
+        background: var(--tf-cta-bg);
+        color: var(--tf-cta-text);
         border: none;
         border-radius: 10px;
-        padding: 8px 20px;
+        padding: 8px 18px;
         font-weight: 700;
-        box-shadow: 0 8px 24px rgba(207, 164, 111, 0.2);
-        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .holiday-dashboard .adm-btn-primary:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 32px rgba(207, 164, 111, 0.3);
-    }
-    
-    /* FullCalendar Overrides - Dark Squircle Theme */
-    .fc {
-        color: #f3ede4;
-        font-family: inherit;
-    }
+
+    .fc { color: var(--tf-text); font-family: inherit; }
     .fc-theme-standard td, .fc-theme-standard th, .fc-theme-standard .fc-scrollgrid {
-        border-color: rgba(255,255,255,0.04) !important;
+        border-color: var(--tf-border) !important;
     }
     .fc .fc-col-header-cell {
-        background: rgba(255,255,255,0.025) !important;
-        padding: 14px 0;
+        background: var(--tf-surface-2) !important;
+        padding: 12px 0;
         border: none !important;
     }
     .fc .fc-col-header-cell-cushion {
-        color: #cfa46f;
+        color: var(--tf-rose);
         text-transform: uppercase;
-        font-size: 0.82rem;
-        font-weight: 800;
+        font-size: 0.74rem;
+        font-weight: 700;
         letter-spacing: 0.08em;
         text-decoration: none !important;
     }
     .fc .fc-daygrid-day-frame {
         border-radius: 12px !important;
-        background: rgba(255, 255, 255, 0.02);
-        border: 1px solid rgba(255, 255, 255, 0.03) !important;
+        background: var(--tf-surface-2);
+        border: 1px solid var(--tf-border) !important;
         margin: 3px !important;
-        min-height: 95px !important;
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        min-height: 88px !important;
+        transition: border-color 160ms ease, background-color 160ms ease;
     }
     .fc .fc-daygrid-day-frame:hover {
-        background: rgba(255, 255, 255, 0.05);
-        border-color: rgba(207, 164, 111, 0.3) !important;
-        transform: translateY(-2px);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-        z-index: 2;
+        border-color: var(--tf-brand-pill-border) !important;
     }
     .fc .fc-daygrid-day-number {
-        color: #f3ede4;
-        font-weight: 700;
-        font-size: 1.05rem;
-        padding: 8px 12px !important;
+        color: var(--tf-text);
+        font-weight: 650;
+        font-size: 0.92rem;
+        padding: 7px 10px !important;
         text-decoration: none !important;
     }
-    .fc .fc-day-sun .fc-daygrid-day-number {
-        color: #f87171 !important;
-    }
-    .fc .fc-day-other .fc-daygrid-day-number {
-        color: #5c4e40;
-        opacity: 0.5;
-    }
-    .fc a {
-        text-decoration: none !important;
-    }
+    .fc .fc-day-sun .fc-daygrid-day-number { color: var(--tf-danger) !important; }
+    .fc .fc-day-other .fc-daygrid-day-number { color: var(--tf-text-muted); opacity: 0.5; }
+    .fc a { text-decoration: none !important; }
     .fc .fc-day-today .fc-daygrid-day-frame {
-        background: rgba(255, 209, 102, 0.08) !important;
-        border: 2px solid #ffd166 !important;
-        box-shadow: 0 0 20px rgba(255, 209, 102, 0.25), inset 0 0 12px rgba(255, 209, 102, 0.08) !important;
+        background: var(--tf-brand-pill-bg) !important;
+        border: 1.5px solid var(--tf-rose) !important;
     }
     .fc .fc-day-today .fc-daygrid-day-number {
-        color: #ffffff !important;
+        color: var(--tf-text) !important;
         font-weight: 800 !important;
     }
     .fc .fc-daygrid-event {
         border: none !important;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3) !important;
         border-radius: 8px !important;
-        padding: 4px 8px;
-        font-size: 0.78rem;
-        font-weight: 700;
+        padding: 3px 7px;
+        font-size: 0.76rem;
+        font-weight: 650;
         color: #ffffff !important;
         margin: 2px 4px !important;
-        transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    .fc .fc-daygrid-event:hover {
-        transform: translateY(-2px) scale(1.02);
-        box-shadow: 0 6px 16px rgba(0,0,0,0.5) !important;
-        filter: brightness(1.15);
-        z-index: 5;
     }
     
     /* Force Saturday to display in case it is hidden by CSS */

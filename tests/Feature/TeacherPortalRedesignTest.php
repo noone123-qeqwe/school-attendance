@@ -71,16 +71,17 @@ class TeacherPortalRedesignTest extends TestCase
 
         $html = $response->getContent();
 
-        // Shared CSS foundation + Teacher unified master stylesheet + font parity with Student portal
-        $this->assertStringContainsString('Plus+Jakarta+Sans', $html);
-        $this->assertStringContainsString('portal-unified-foundation.css', $html);
-        $this->assertStringContainsString('teacher-portal-master.css', $html);
-        $this->assertStringNotContainsString('student-dashboard.css', $html);
+        // Dedicated Teacher Oxblood/Porcelain frontend + Inter & JetBrains Mono typography
+        $this->assertStringContainsString('family=Inter', $html);
+        $this->assertStringContainsString('JetBrains+Mono', $html);
+        $this->assertStringContainsString('css/teacher-frontend.css', $html);
+        $this->assertStringContainsString('js/teacher-frontend.js', $html);
+        $this->assertStringNotContainsString('student-frontend.css', $html);
 
         // Streamlined single-line sidebar without subtitle clutter or duplicate Notifications/Profile
         $this->assertStringContainsString('teacher-sidebar-nav', $html);
         $this->assertStringNotContainsString('Teacher workspace', $html);
-        preg_match('/<nav class="sidebar-nav teacher-sidebar-nav".*?<\/nav>/s', $html, $sidebarMatches);
+        preg_match('/<nav class="sidebar-nav teacher-sidebar-nav[^"]*".*?<\/nav>/s', $html, $sidebarMatches);
         $sidebarHtml = $sidebarMatches[0] ?? '';
         $this->assertNotEmpty($sidebarHtml);
         $this->assertStringNotContainsString('teacher-nav-divider', $sidebarHtml);
@@ -102,28 +103,16 @@ class TeacherPortalRedesignTest extends TestCase
         $this->assertStringNotContainsString('My Excuses', $sidebarHtml);
         $this->assertStringContainsString(route('teacher.classroom.index'), $sidebarHtml);
 
-        // 5-slot Mobile Bottom Nav with center featured QR button
+        // 5-slot Mobile Bottom Nav with center featured Live QR button
         $this->assertStringContainsString('mbn-item-featured', $html);
+        $this->assertStringContainsString('tf-bn-fab', $html);
         $this->assertStringContainsString(route('teacher.classroom.index', ['task' => 'attendance']), $html);
 
-        // Focused Command Canvas + Editorial Schedule Stage (removed secondary workspace widgets)
-        $this->assertStringContainsString('portal-masthead', $html);
-        $this->assertStringContainsString('portal-hero-grid', $html);
-        $this->assertStringContainsString('portal-stage', $html);
-        $this->assertStringNotContainsString('portal-utility-rail', $html);
-        $this->assertStringNotContainsString('aria-label="Teacher shortcuts"', $html);
-        $this->assertStringNotContainsString('portal-telemetry', $html);
-        $this->assertStringNotContainsString('id="tdWeeklyTrend"', $html);
-        $this->assertStringNotContainsString('id="realStats"', $html);
-        $this->assertStringNotContainsString('portal-workspace', $html);
-        $this->assertStringNotContainsString('id="schoolCalendar"', $html);
-        $this->assertStringNotContainsString('id="recentAttendanceRows"', $html);
-        $this->assertStringNotContainsString('id="recentLogsSearch"', $html);
-        $this->assertStringNotContainsString('teacherAtRiskHeading', $html);
-        $this->assertStringNotContainsString('teacherAnnounceHeading', $html);
-        $this->assertStringContainsString('td-today-time', $html);
-        $this->assertStringContainsString('td-today-status', $html);
-        $this->assertStringContainsString('portal-stage-foot', $html);
+        // Focused Faculty Hero Command Bar + Two-Column Schedule & Excuse Submissions Workspace
+        $this->assertStringContainsString('tf-hero', $html);
+        $this->assertStringContainsString('tf-dash-grid', $html);
+        $this->assertStringContainsString('tf-schedule-list', $html);
+        $this->assertStringContainsString('tf-stage-foot', $html);
         $this->assertStringContainsString('Prof. Clara Mendoza', $html);
         $this->assertStringContainsString('FAC-2026-900', $html);
         $this->assertStringContainsString('CS301', $html);
@@ -138,17 +127,12 @@ class TeacherPortalRedesignTest extends TestCase
         $this->assertStringContainsString('data-banner-message', $html);
 
         // Command palette points Live QR directly to attendance picker & includes Corrections
-        $this->assertStringContainsString("label: 'Correction Requests'", $html);
+        $this->assertStringContainsString('window.__TF_COMMANDS__', $html);
+        $this->assertStringContainsString('Correction Requests', $html);
 
-        // Top header omits redundant page title & date block on teacher portal
-        $this->assertStringNotContainsString('header-title-container', $html);
-        $this->assertStringNotContainsString('header-page-title', $html);
-        $this->assertStringNotContainsString('header-page-sub', $html);
-
-        // Sidebar collapse toggle sits on the sidebar seam rather than inside topHeader
+        // Sidebar collapse toggle sits inside the sidebar header rather than inside topHeader
         preg_match('/<aside\b[^>]*\bid="sidebar"[^>]*>(.*?)<\/aside>/s', $html, $asideMatch);
         $this->assertStringContainsString('id="burgerBtn"', $asideMatch[1] ?? '');
-        $this->assertStringContainsString('sidebar-edge-toggle', $asideMatch[1] ?? '');
         preg_match('/<header\b[^>]*\bid="topHeader"[^>]*>(.*?)<\/header>/s', $html, $headerMatch);
         $this->assertStringNotContainsString('id="burgerBtn"', $headerMatch[1] ?? '');
 
@@ -207,8 +191,8 @@ class TeacherPortalRedesignTest extends TestCase
             $response = $this->actingAs($teacher)->get($url);
             $this->assertSame(200, $response->getStatusCode(), "Expected HTTP 200 on {$url}");
             $html = $response->getContent();
-            $this->assertStringContainsString('portal-unified-foundation.css', $html, "Missing shared CSS on {$url}");
-            $this->assertStringContainsString('teacher-portal-master.css', $html, "Missing teacher master CSS on {$url}");
+            $this->assertStringContainsString('css/teacher-frontend.css', $html, "Missing teacher frontend CSS on {$url}");
+            $this->assertStringContainsString('js/teacher-frontend.js', $html, "Missing teacher frontend JS on {$url}");
             $this->assertStringNotContainsString('â€”', $html, "Mojibake detected on {$url}");
             $this->assertStringNotContainsString('â€¢', $html, "Mojibake bullet detected on {$url}");
             $this->assertStringNotContainsString('â‰¥', $html, "Mojibake >= detected on {$url}");

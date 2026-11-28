@@ -35,20 +35,19 @@ final class MobileNavigation
         }
 
         if ($user->isTeacher()) {
-            $primary = ['home' => 'Home', 'classes' => 'Classes', 'take-attendance' => 'QR', 'calendar' => 'Calendar'];
+            $primary = [
+                'home' => 'Home',
+                'classes' => 'Classes',
+                'take-attendance' => 'Live QR',
+                'calendar' => 'Calendar',
+                'requests' => 'Excuses',
+            ];
             $items = array_column(array_merge(...array_column(TeacherNavigation::groups(), 'items')), null, 0);
             $tabs = [];
             foreach ($primary as $key => $shortLabel) {
                 [, $label, $route, $icon, $active, , $query] = $items[$key];
                 $tabs[] = self::tab($key, $label, $route, $icon, $active, $shortLabel, $query, $key === 'take-attendance');
             }
-            $menuActive = [];
-            foreach (array_merge(...TeacherNavigation::sidebarSections()) as [$key, , , , $active]) {
-                if (!isset($primary[$key])) {
-                    array_push($menuActive, ...$active);
-                }
-            }
-            $tabs[] = self::more('Open all teacher pages', $menuActive);
 
             return $tabs;
         }

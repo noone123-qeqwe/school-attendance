@@ -381,10 +381,51 @@ class AnalyticsService
                 ->take(10)
                 ->get();
 
-            // Pending excuse submissions count (for dashboard notification)
-            $pendingExcuses = \App\Models\ExcuseSubmission::whereHas('attendance', function($q) use ($subjectCodes) {
-                $q->whereIn('subject_code', $subjectCodes);
-            })->where('status', 'pending')->count();
+            // Pending excuse submissions count & top preview items (excluding teacher's own excuses)
+            $pendingExcuseQuery = \App\Models\ExcuseSubmission::query()
+                ->where('status', 'pending')
+                ->where('user_id', '!=', $teacher->id)
+                ->whereHas('attendance', function ($q) use ($subjectCodes) {
+                    $q->whereIn('subject_code', $subjectCodes);
+                });
+
+            $pendingExcuses = (clone $pendingExcuseQuery)->count();
+            $pendingExcuseItems = (clone $pendingExcuseQuery)
+                ->with([
+                    'user:id,name,student_number',
+                    'attendance:id,subject_code,subject_name,date',
+                ])
+                ->latest()
+                ->take(4)
+                ->get();
+
+            // Per-subject overall attendance rates & overall faculty average
+            $subjectOverallStats = $subjectCodes->isNotEmpty()
+                ? Attendance::select(
+                    'subject_code',
+                    DB::raw('COUNT(*) as total'),
+                    DB::raw("SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR excused = 1 THEN 1 ELSE 0 END) as attended"),
+                    DB::raw('COUNT(DISTINCT user_id) as unique_students')
+                )
+                    ->whereIn('subject_code', $subjectCodes)
+                    ->groupBy('subject_code')
+                    ->get()
+                    ->keyBy('subject_code')
+                : collect();
+
+            $overallTotalLogs = 0;
+            $overallAttendedLogs = 0;
+            $teacherSubjects = $teacherSubjects->map(function ($subject) use ($subjectOverallStats, &$overallTotalLogs, &$overallAttendedLogs) {
+                $st = $subjectOverallStats->get($subject->code);
+                $tot = (int) ($st->total ?? 0);
+                $att = (int) ($st->attended ?? 0);
+                $overallTotalLogs += $tot;
+                $overallAttendedLogs += $att;
+                $subject->overall_rate = $tot > 0 ? (int) round(($att / $tot) * 100) : null;
+                $subject->recorded_students_count = (int) ($st->unique_students ?? 0);
+                return $subject;
+            });
+            $overallAttendanceRate = $overallTotalLogs > 0 ? round(($overallAttendedLogs / $overallTotalLogs) * 100, 1) : null;
 
             // "At-Risk" Students logic (constrained columns)
             $atRiskStudents = collect();
@@ -413,7 +454,8 @@ class AnalyticsService
                 'targetDate', 'teacherSubjects', 'todayClasses',
                 'totalStudents', 'totalPresent', 'totalAbsent', 'totalLate',
                 'weeklyLabels', 'weeklyPresent', 'weeklyLate', 'weeklyAbsent',
-                'recentAttendance', 'pendingExcuses', 'atRiskStudents'
+                'recentAttendance', 'pendingExcuses', 'pendingExcuseItems',
+                'overallAttendanceRate', 'atRiskStudents'
             );
         });
     }

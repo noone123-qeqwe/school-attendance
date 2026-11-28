@@ -40,7 +40,7 @@ class NotificationDropdownUiTest extends TestCase
         $this->assertStringContainsString('.sf-notif-dropdown', $studentFrontendCss);
         $this->assertStringContainsString('.sf-notif-dd-foot', $studentFrontendCss);
 
-        // Non-student portals retain shared notification dropdown styles untouched.
+        // Teacher portal uses dedicated Oxblood/Porcelain notification dropdown matching Student parity.
         $this->flushSession();
         $teacher = User::create([
             'name' => 'Notif Audit Teacher',
@@ -55,9 +55,35 @@ class NotificationDropdownUiTest extends TestCase
         ]);
 
         $teacherHtml = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
-        $this->assertStringContainsString('class="dropdown top-notif-dropdown"', $teacherHtml);
-        $this->assertStringContainsString('top-notif-dropdown-menu', $teacherHtml);
-        $this->assertStringContainsString('class="notif-view-all"', $teacherHtml);
+        $this->assertStringContainsString('id="topNavNotifBtn"', $teacherHtml);
+        $this->assertStringContainsString('class="tf-notif-dropdown"', $teacherHtml);
+        $this->assertStringContainsString('id="tfNotifDropdown"', $teacherHtml);
+        $this->assertStringContainsString('id="topNavNotifList"', $teacherHtml);
+        $this->assertStringContainsString('class="tf-notif-dd-foot"', $teacherHtml);
+
+        $teacherFrontendCss = file_get_contents(public_path('css/teacher-frontend.css'));
+        $this->assertIsString($teacherFrontendCss);
+        $this->assertStringContainsString('.tf-notif-dropdown', $teacherFrontendCss);
+        $this->assertStringContainsString('.tf-notif-dd-foot', $teacherFrontendCss);
+
+        // Parent portal retains shared notification dropdown styles untouched.
+        $this->flushSession();
+        $parent = User::create([
+            'name' => 'Notif Audit Parent',
+            'employee_id' => 'PRN-NOTIF-1',
+            'course' => 'PARENT',
+            'year_level' => '1',
+            'semester' => '1',
+            'email' => 'parent.notif@example.test',
+            'password' => Hash::make('StrongPass#12345'),
+            'role' => 'parent',
+            'is_active' => true,
+        ]);
+
+        $parentHtml = $this->actingAs($parent)->get(route('parent.dashboard'))->assertOk()->getContent();
+        $this->assertStringContainsString('class="dropdown top-notif-dropdown"', $parentHtml);
+        $this->assertStringContainsString('top-notif-dropdown-menu', $parentHtml);
+        $this->assertStringContainsString('class="notif-view-all"', $parentHtml);
 
         $modernCss = file_get_contents(public_path('css/system-ui-modern.css'));
         $mobileCss = file_get_contents(public_path('css/mobile-enterprise.css'));

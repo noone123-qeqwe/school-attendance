@@ -97,8 +97,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer([
+            'layouts.teacher-shell',
             'layouts.sidebars.teacher',
             'partials.teacher-navigation',
+            'teacher.*',
             'layouts.student-shell',
             'layouts.sidebars.student',
             'layouts.sidebars.settings',

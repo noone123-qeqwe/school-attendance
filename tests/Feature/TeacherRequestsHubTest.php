@@ -112,7 +112,7 @@ class TeacherRequestsHubTest extends TestCase
 
         $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
 
-        $sidebarHtml = $this->extractHtmlBlock($html, '/<nav class="sidebar-nav teacher-sidebar-nav".*?<\/nav>/s');
+        $sidebarHtml = $this->extractHtmlBlock($html, '/<nav class="sidebar-nav teacher-sidebar-nav[^"]*".*?<\/nav>/s');
         $this->assertNotEmpty($sidebarHtml);
         $this->assertStringContainsString(route('teacher.excuse.reviews'), $sidebarHtml);
         $this->assertStringContainsString('Excuses &amp; Corrections', $sidebarHtml);
@@ -125,15 +125,14 @@ class TeacherRequestsHubTest extends TestCase
         $this->assertStringNotContainsString('Absent Report', $sidebarHtml);
         $this->assertStringNotContainsString('My Excuses', $sidebarHtml);
 
-        $moreSheetHtml = $this->extractHtmlBlock($html, '/<div class="more-sheet-grid" id="moreSheetContent">.*?<script/s');
-        $this->assertNotEmpty($moreSheetHtml);
-        $this->assertStringContainsString(route('teacher.excuse.reviews'), $moreSheetHtml);
-        $this->assertStringContainsString('Excuses &amp; Corrections', $moreSheetHtml);
-        $this->assertStringContainsString('aria-label="3 pending requests"', $moreSheetHtml);
-        $this->assertStringNotContainsString(route('teacher.corrections'), $moreSheetHtml);
-        $this->assertStringNotContainsString(route('teacher.excuses'), $moreSheetHtml);
-        $this->assertStringNotContainsString(route('teacher.absent'), $moreSheetHtml);
-        $this->assertStringNotContainsString('My Excuse Requests', $moreSheetHtml);
+        $mobileNavHtml = $this->extractHtmlBlock($html, '/<nav class="mobile-bottom-nav[^"]*".*?<\/nav>/s');
+        $this->assertNotEmpty($mobileNavHtml);
+        $this->assertStringContainsString(route('teacher.excuse.reviews'), $mobileNavHtml);
+        $this->assertStringContainsString('Excuses', $mobileNavHtml);
+        $this->assertStringContainsString('aria-label="3 pending requests"', $mobileNavHtml);
+        $this->assertStringNotContainsString(route('teacher.corrections'), $mobileNavHtml);
+        $this->assertStringNotContainsString(route('teacher.excuses'), $mobileNavHtml);
+        $this->assertStringNotContainsString(route('teacher.absent'), $mobileNavHtml);
     }
 
     public function test_all_three_routes_render_unified_hub_and_activate_matching_tab(): void
@@ -158,7 +157,7 @@ class TeacherRequestsHubTest extends TestCase
             $this->assertStringContainsString('id="tab-btn-my-excuses"', $html);
 
             // Desktop sidebar item stays highlighted on every tab route
-            $sidebarHtml = $this->extractHtmlBlock($html, '/<nav class="sidebar-nav teacher-sidebar-nav".*?<\/nav>/s');
+            $sidebarHtml = $this->extractHtmlBlock($html, '/<nav class="sidebar-nav teacher-sidebar-nav[^"]*".*?<\/nav>/s');
             $this->assertStringContainsString('aria-current="page"', $sidebarHtml);
 
             // Exact tab button is active with aria-selected="true"

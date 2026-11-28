@@ -2,67 +2,72 @@
 @section('page-title', 'Add Subject')
 
 @section('content')
-<x-back-link :href="route('teacher.classroom.index')" variant="teacher" style="margin-bottom:20px;" />
+<div class="mb-3">
+    <x-back-link :href="route('teacher.classroom.index')" variant="teacher" />
+</div>
 
-<div class="tch-card" style="max-width:680px;">
-    <div class="tch-card-head">
-        <div class="tch-card-title">
-            <div class="tch-card-icon" style="background:rgba(52,211,153,0.14);color:var(--portal-emerald);"><i class="bi bi-plus-circle-fill"></i></div>
-            Add New Subject
+<div class="tf-card" style="max-width:720px;">
+    <div class="tf-card-head">
+        <div>
+            <h1 class="tf-card-title">Add New Subject</h1>
+            <p class="tf-card-sub">Create a class assignment and meeting schedule for QR attendance.</p>
         </div>
     </div>
-    <div style="padding:24px;">
+    <div class="tf-card-body">
         @if($errors->any())
-        <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;border-radius:10px;padding:10px 14px;font-size:.85rem;margin-bottom:16px;">{{ $errors->first() }}</div>
+            <div class="portal-banner is-error mb-3" role="alert">{{ $errors->first() }}</div>
         @endif
         <form action="{{ route('teacher.subjects.store') }}" method="POST">
             @csrf
             <div class="row g-3">
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Subject Code</label>
-                    <input type="text" name="code" class="tch-input" value="{{ old('code') }}" required style="width:100%;" placeholder="e.g. CC101">
+                    <label class="tf-label" for="subjCode">Subject Code</label>
+                    <input type="text" id="subjCode" name="code" class="tf-input" value="{{ old('code') }}" required placeholder="e.g. CS411">
                 </div>
                 <div class="col-md-8">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Subject Name</label>
-                    <input type="text" name="name" class="tch-input" value="{{ old('name') }}" required style="width:100%;">
+                    <label class="tf-label" for="subjName">Subject Name</label>
+                    <input type="text" id="subjName" name="name" class="tf-input" value="{{ old('name') }}" required placeholder="e.g. Applied Artificial Intelligence">
                 </div>
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Year Level</label>
-                    <select name="year_level" class="tch-input" required style="width:100%;">
+                    <label class="tf-label" for="subjYear">Year Level</label>
+                    <select id="subjYear" name="year_level" class="tf-select" required>
                         <option value="">Select</option>
-                        @foreach([1,2,3,4] as $y)<option value="{{ $y }}" {{ old('year_level')==$y?'selected':'' }}>Year {{ $y }}</option>@endforeach
+                        @foreach([1,2,3,4] as $y)
+                            <option value="{{ $y }}" {{ old('year_level') == $y ? 'selected' : '' }}>Year {{ $y }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Semester</label>
-                    <select name="semester" class="tch-input" required style="width:100%;">
+                    <label class="tf-label" for="subjSem">Semester</label>
+                    <select id="subjSem" name="semester" class="tf-select" required>
                         <option value="">Select</option>
-                        <option value="1" {{ old('semester')=='1'?'selected':'' }}>1st Semester</option>
-                        <option value="2" {{ old('semester')=='2'?'selected':'' }}>2nd Semester</option>
+                        <option value="1" {{ old('semester') == '1' ? 'selected' : '' }}>1st Semester</option>
+                        <option value="2" {{ old('semester') == '2' ? 'selected' : '' }}>2nd Semester</option>
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Units</label>
-                    <input type="number" name="units" class="tch-input" value="{{ old('units') }}" min="1" max="6" style="width:100%;">
+                    <label class="tf-label" for="subjUnits">Units</label>
+                    <input type="number" id="subjUnits" name="units" class="tf-input" value="{{ old('units') }}" min="1" max="6">
                 </div>
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Days (MWF, TTH)</label>
-                    <input type="text" name="days" class="tch-input" value="{{ old('days') }}" style="width:100%;" placeholder="MWF">
-                </div>
-                <div class="col-md-2">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Start Time</label>
-                    <input type="time" name="start_time" class="tch-input" value="{{ old('start_time') }}" style="width:100%;">
-                </div>
-                <div class="col-md-2">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">End Time</label>
-                    <input type="time" name="end_time" class="tch-input" value="{{ old('end_time') }}" style="width:100%;">
+                    <label class="tf-label" for="subjDays">Days (MWF, TTH)</label>
+                    <input type="text" id="subjDays" name="days" class="tf-input" value="{{ old('days') }}" placeholder="MWF">
                 </div>
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Section</label>
-                    <input type="text" name="section" class="tch-input" value="{{ old('section') }}" style="width:100%;">
+                    <label class="tf-label" for="subjStart">Start Time</label>
+                    <input type="time" id="subjStart" name="start_time" class="tf-input" value="{{ old('start_time') }}">
                 </div>
-                <div class="col-12" style="margin-top:8px;">
-                    <button type="submit" class="tch-btn tch-btn-primary"><i class="bi bi-check2 me-2"></i>Add Subject</button>
+                <div class="col-md-4">
+                    <label class="tf-label" for="subjEnd">End Time</label>
+                    <input type="time" id="subjEnd" name="end_time" class="tf-input" value="{{ old('end_time') }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="tf-label" for="subjSection">Section</label>
+                    <input type="text" id="subjSection" name="section" class="tf-input" value="{{ old('section') }}" placeholder="e.g. BSCS 4-2">
+                </div>
+                <div class="col-12 pt-2 d-flex gap-2">
+                    <button type="submit" class="tf-btn tf-btn-primary">Add Subject</button>
+                    <a href="{{ route('teacher.classroom.index') }}" class="tf-btn tf-btn-ghost">Cancel</a>
                 </div>
             </div>
         </form>

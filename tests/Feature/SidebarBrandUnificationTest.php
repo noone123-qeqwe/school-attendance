@@ -40,8 +40,6 @@ class SidebarBrandUnificationTest extends TestCase
             ['admin', route('admin.settings'), 'admin-sidebar-brand'],
             ['parent', route('parent.dashboard'), 'parent-sidebar-brand'],
             ['parent', route('parent.profile'), 'parent-sidebar-brand'],
-            ['teacher', route('teacher.dashboard'), 'teacher-sidebar-brand'],
-            ['teacher', route('teacher.profile'), 'settings-sidebar-brand'],
         ];
 
         foreach ($cases as [$role, $url, $expectedClass]) {
@@ -68,7 +66,7 @@ class SidebarBrandUnificationTest extends TestCase
             $this->assertStringContainsString('portal-layout-refinements.css', $html, "Missing unified CSS on {$url}");
         }
 
-        // Student portal uses the dedicated Oxblood/Porcelain shell sidebar brand & Inter + JetBrains Mono typography.
+        // Student & Teacher portals use dedicated Oxblood/Porcelain shell sidebar brand & Inter + JetBrains Mono typography.
         foreach ([route('home'), route('settings')] as $studentUrl) {
             $this->flushSession();
             $student = $this->createSyntheticUser('student');
@@ -85,6 +83,28 @@ class SidebarBrandUnificationTest extends TestCase
             $this->assertStringContainsString('family=Inter', $html);
             $this->assertStringContainsString('JetBrains+Mono', $html);
             $this->assertStringContainsString('css/student-frontend.css', $html);
+        }
+
+        foreach ([
+            [route('teacher.dashboard'), 'teacher-sidebar-brand'],
+            [route('teacher.profile'), 'settings-sidebar-brand'],
+        ] as [$teacherUrl, $teacherBrandClass]) {
+            $this->flushSession();
+            $teacher = $this->createSyntheticUser('teacher');
+            $html = $this->actingAs($teacher)->get($teacherUrl)->assertOk()->getContent();
+
+            $this->assertMatchesRegularExpression('/<aside\b[^>]*\bid="sidebar"/', $html, "Missing sidebar on {$teacherUrl}");
+            preg_match('/<aside\b[^>]*\bid="sidebar"[^>]*>(.*?)<\/aside>/s', $html, $matches);
+            $sidebarHtml = $matches[1] ?? '';
+
+            $this->assertNotEmpty($sidebarHtml, "Empty sidebar content on {$teacherUrl}");
+            $this->assertStringContainsString($teacherBrandClass, $sidebarHtml);
+            $this->assertStringContainsString('class="tf-brand"', $sidebarHtml);
+            $this->assertStringContainsString('class="tf-brand-logo"', $sidebarHtml);
+            $this->assertStringContainsString('<span class="tf-brand-title">' . $appName . '</span>', $sidebarHtml);
+            $this->assertStringContainsString('family=Inter', $html);
+            $this->assertStringContainsString('JetBrains+Mono', $html);
+            $this->assertStringContainsString('css/teacher-frontend.css', $html);
         }
     }
 
@@ -156,7 +176,6 @@ class SidebarBrandUnificationTest extends TestCase
         foreach ([
             ['admin', route('admin.dashboard')],
             ['parent', route('parent.dashboard')],
-            ['teacher', route('teacher.dashboard')],
         ] as [$role, $url]) {
             $this->flushSession();
             $user = $this->createSyntheticUser($role);
@@ -179,5 +198,15 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertIsString($frontendCss);
         $this->assertStringContainsString('--sf-sidebar-w:', $frontendCss);
         $this->assertStringContainsString('--sf-sidebar-mini-w:', $frontendCss);
+
+        $this->flushSession();
+        $teacher = $this->createSyntheticUser('teacher');
+        $teacherHtml = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
+        $this->assertStringContainsString('css/teacher-frontend.css', $teacherHtml);
+        $this->assertStringContainsString('js/teacher-frontend.js', $teacherHtml);
+        $teacherFrontendCss = file_get_contents(public_path('css/teacher-frontend.css'));
+        $this->assertIsString($teacherFrontendCss);
+        $this->assertStringContainsString('--tf-sidebar-w:', $teacherFrontendCss);
+        $this->assertStringContainsString('--tf-sidebar-mini-w:', $teacherFrontendCss);
     }
 }
