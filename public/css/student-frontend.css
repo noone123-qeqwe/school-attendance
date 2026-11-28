@@ -3702,9 +3702,20 @@ a.sf-minical-day:hover {
 
 .sf-bn-fab-slot {
     display: flex;
+    position: relative;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     height: 100%;
+}
+
+.sf-bn-fab-label {
+    position: absolute;
+    bottom: 4px;
+    color: var(--sf-text-muted);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1;
 }
 
 .sf-bn-fab {
