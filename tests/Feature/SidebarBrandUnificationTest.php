@@ -196,8 +196,9 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/student-frontend.js', $studentHtml);
         $frontendCss = file_get_contents(public_path('css/student-frontend.css'));
         $this->assertIsString($frontendCss);
-        $this->assertStringContainsString('--sf-sidebar-w:', $frontendCss);
-        $this->assertStringContainsString('--sf-sidebar-mini-w:', $frontendCss);
+        $this->assertStringContainsString('--sf-sidebar-w: 248px;', $frontendCss);
+        $this->assertStringContainsString('--sf-sidebar-mini-w: 64px;', $frontendCss);
+        $this->assertStringContainsString('--sf-topbar-h: 56px;', $frontendCss);
 
         $this->flushSession();
         $teacher = $this->createSyntheticUser('teacher');
@@ -206,7 +207,8 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/teacher-frontend.js', $teacherHtml);
         $teacherFrontendCss = file_get_contents(public_path('css/teacher-frontend.css'));
         $this->assertIsString($teacherFrontendCss);
-        $this->assertStringContainsString('--tf-sidebar-w:', $teacherFrontendCss);
-        $this->assertStringContainsString('--tf-sidebar-mini-w:', $teacherFrontendCss);
+        $this->assertStringContainsString('--tf-sidebar-w: 248px;', $teacherFrontendCss);
+        $this->assertStringContainsString('--tf-sidebar-mini-w: 64px;', $teacherFrontendCss);
+        $this->assertStringContainsString('--tf-topbar-h: 56px;', $teacherFrontendCss);
     }
 }

@@ -90,7 +90,7 @@ html[data-teacher-theme="dark"] {
     --tch-primary: var(--tf-rose);
 
     --tf-sidebar-w: 248px;
-    --tf-sidebar-mini-w: 66px;
+    --tf-sidebar-mini-w: 64px;
     --tf-topbar-h: 56px;
     --tf-radius-xl: 16px;
     --tf-radius-lg: 12px;
@@ -294,36 +294,38 @@ body.tf-body ::selection {
 
 .tf-sidebar-head {
     height: var(--tf-topbar-h);
-    padding: 0 14px;
+    padding: 0 12px 0 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
     border-bottom: 1px solid var(--tf-border);
     flex-shrink: 0;
 }
 
 .tf-brand {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
+    flex: 1;
 }
 
 .tf-brand-logo {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     object-fit: cover;
     border: 1px solid var(--tf-brand-pill-border);
     flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
 }
 
 .tf-brand-text {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    line-height: 1.2;
 }
 
 .tf-brand-title {
@@ -338,8 +340,9 @@ body.tf-body ::selection {
 
 .tf-brand-sub {
     font-size: 10.5px;
+    font-weight: 500;
     color: var(--tf-text-muted);
-    line-height: 1.1;
+    white-space: nowrap;
 }
 
 .tf-sidebar-toggle {
@@ -354,11 +357,12 @@ body.tf-body ::selection {
     justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background-color 160ms ease, color 160ms ease;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .tf-sidebar-toggle:hover {
-    background: var(--tf-hover);
+    background: var(--tf-surface-2);
     color: var(--tf-text);
+    border-color: var(--tf-border);
 }
 
 .tf-sidebar-nav,
@@ -372,22 +376,23 @@ body.tf-body ::selection {
 }
 
 .tf-nav-section {
-    padding: 12px 10px 4px;
+    padding: 12px 10px 5px;
     font-size: 10.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--tf-text-muted);
 }
-.tf-nav-section:first-child { padding-top: 4px; }
+.tf-nav-section:first-child { padding-top: 2px; }
 
 .tf-nav-item {
     width: 100%;
+    height: 38px;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 9px 11px;
-    border-radius: 11px;
+    padding: 0 11px;
+    border-radius: 10px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--tf-text-secondary);
@@ -397,19 +402,24 @@ body.tf-body ::selection {
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
-    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .tf-nav-item svg {
     width: 16px;
     height: 16px;
     flex-shrink: 0;
-    opacity: 0.85;
+    color: var(--tf-text-muted);
+    transition: color 140ms ease;
 }
 
 .tf-nav-item:hover {
-    background: var(--tf-hover);
+    background: var(--tf-surface-2);
     color: var(--tf-text);
+}
+
+.tf-nav-item:hover svg {
+    color: var(--tf-text-soft);
 }
 
 .tf-nav-item.active {
@@ -422,7 +432,6 @@ body.tf-body ::selection {
 
 .tf-nav-item.active svg {
     color: var(--tf-rose);
-    opacity: 1;
 }
 
 .tf-nav-label {
@@ -443,14 +452,15 @@ body.tf-body ::selection {
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 8px 11px;
+    height: 36px;
+    padding: 0 11px;
     border-radius: 10px;
     border: 1px solid var(--tf-border);
     background: var(--tf-surface);
     color: var(--tf-text-secondary);
     font-size: 12.5px;
     font-weight: 600;
-    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .tf-sidebar-back:hover {
     background: var(--tf-surface-2);
@@ -635,7 +645,8 @@ body.tf-body ::selection {
 .tf-sidebar.collapsed .tf-sidebar-back,
 .tf-sidebar.collapsed .tf-account-trigger {
     justify-content: center;
-    padding: 9px;
+    padding: 0;
+    height: 38px;
 }
 .tf-sidebar.collapsed .tf-account-popover {
     left: 10px;

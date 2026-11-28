@@ -32,7 +32,6 @@
 </div>
 
 <nav class="sf-sidebar-nav" aria-label="Student navigation">
-    <div class="sf-nav-section">Workspace</div>
     @foreach(\App\Support\StudentNavigation::sidebarItems(!empty($hasActiveAssistantAssignment)) as $item)
         @php
             $isActive = request()->routeIs(...$item['active']);
@@ -46,8 +45,8 @@
            aria-label="{{ $item['label'] }}">
             {!! $navIcons[$item['key']] ?? '' !!}
             <span class="sf-nav-label nav-link-text">{{ $item['label'] }}</span>
-            @if($badgeValue !== null)
-                <span class="sf-nav-badge">{{ $badgeValue }}</span>
+            @if($badgeValue !== null && (int) $badgeValue > 0)
+                <span class="sf-nav-badge">{{ (int) $badgeValue > 99 ? '99+' : (int) $badgeValue }}</span>
             @endif
         </a>
     @endforeach
