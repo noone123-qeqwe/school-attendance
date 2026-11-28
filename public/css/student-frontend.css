@@ -3839,6 +3839,10 @@ a.sf-minical-day:hover {
         display: none;
     }
 
+    .sf-topbar-right {
+        gap: 14px;
+    }
+
     .sf-mobile-avatar-btn {
         display: inline-flex;
     }
