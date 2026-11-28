@@ -18,9 +18,9 @@
 </head>
 <body>
 
-<!-- Full-Bleed Panoramic Campus Background with Subtle Ambient Drift & Cinematic Scrim -->
+<!-- Full-Bleed Panoramic Campus Background with Cinematic Scrim -->
 <div class="bg-scene" aria-hidden="true">
-    <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="bg-scene-photo campus-drift">
+    <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="bg-scene-photo">
     <div class="bg-scene-scrim-radial"></div>
     <div class="bg-scene-scrim-vertical"></div>
 </div>

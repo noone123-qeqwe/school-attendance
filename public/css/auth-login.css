@@ -79,12 +79,7 @@
             -moz-osx-font-smoothing: grayscale;
         }
 
-        /* ── FULL-SCREEN PANORAMIC CAMPUS BACKGROUND WITH AMBIENT DRIFT ── */
-        @keyframes campusDrift {
-            0%   { transform: scale(1.01) translate3d(0, 0, 0); }
-            50%  { transform: scale(1.055) translate3d(-0.8%, -0.5%, 0); }
-            100% { transform: scale(1.01) translate3d(0, 0, 0); }
-        }
+        /* ── FULL-SCREEN PANORAMIC CAMPUS BACKGROUND ── */
         @keyframes cardEnter {
             0%   { opacity: 0; transform: translateY(18px) scale(0.985); }
             100% { opacity: 1; transform: translateY(0) scale(1); }
@@ -107,10 +102,6 @@
             object-position: center center;
             pointer-events: none;
             user-select: none;
-        }
-        .campus-drift {
-            animation: campusDrift 26s ease-in-out infinite;
-            will-change: transform;
         }
         @media (max-width: 768px) and (orientation: portrait) {
             .bg-scene-photo {
@@ -862,7 +853,6 @@
             .glass-link-row { margin-top: 8px; padding-top: 8px; font-size: 12px; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .campus-drift,
             .auth-card-enter {
                 animation: none !important;
             }
