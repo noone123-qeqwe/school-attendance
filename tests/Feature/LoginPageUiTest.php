@@ -14,6 +14,7 @@ class LoginPageUiTest extends TestCase
         $response = $this->get(route('login'));
         $response->assertOk();
         $response->assertSee('css/auth-login.css', false);
+        $response->assertDontSee('authThemeToggleBtn', false);
 
         $page = new \DOMDocument();
         $page->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);

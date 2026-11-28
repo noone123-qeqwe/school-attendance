@@ -15,16 +15,6 @@
     @include('partials.pwa-tags')
     <link rel="stylesheet" href="{{ asset('css/auth-login.css') }}?v={{ filemtime(public_path('css/auth-login.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/biometric-flow.css') }}?v={{ filemtime(public_path('css/biometric-flow.css')) }}">
-    <script @cspNonce>
-        (function () {
-            try {
-                var saved = localStorage.getItem('student_portal_theme');
-                var theme = saved === 'light' ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-student-theme', theme);
-                document.documentElement.classList.toggle('dark', theme === 'dark');
-            } catch (e) {}
-        })();
-    </script>
 </head>
 <body>
 
@@ -43,12 +33,6 @@
             <div class="login-topbar-title">Smart Classroom Attendance</div>
             <div class="login-topbar-sub">Osme&ntilde;a Colleges Mobo &middot; Est. 1948</div>
         </div>
-    </div>
-    <div class="login-topbar-actions">
-        <button id="authThemeToggleBtn" type="button" class="login-theme-btn" aria-label="Toggle theme">
-            <i class="bi bi-sun" id="authThemeIcon" aria-hidden="true"></i>
-            <span class="login-theme-label">Theme</span>
-        </button>
     </div>
 </header>
 
@@ -2901,45 +2885,9 @@ if (forgotLinkElem) {
     }
 })();
 
-// ── Reference Login Theme Toggle & Glass Spotlight / Subtle 3D Tilt ──
+// ── Glass Spotlight & Subtle 3D Tilt ──
 (function() {
-    var THEME_KEY = 'student_portal_theme';
-
-    function getTheme() {
-        try {
-            return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
-        } catch (e) {
-            return 'dark';
-        }
-    }
-
-    function applyAuthTheme(theme) {
-        var resolved = theme === 'light' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-student-theme', resolved);
-        document.documentElement.classList.toggle('dark', resolved === 'dark');
-        try { localStorage.setItem(THEME_KEY, resolved); } catch (e) {}
-
-        var icon = document.getElementById('authThemeIcon');
-        if (icon) {
-            icon.className = resolved === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
-        }
-        var btn = document.getElementById('authThemeToggleBtn');
-        if (btn) {
-            btn.setAttribute('aria-pressed', resolved === 'light' ? 'true' : 'false');
-        }
-    }
-
     function initAuthInteractions() {
-        applyAuthTheme(getTheme());
-
-        var themeBtn = document.getElementById('authThemeToggleBtn');
-        if (themeBtn && themeBtn.dataset.bound !== 'true') {
-            themeBtn.dataset.bound = 'true';
-            themeBtn.addEventListener('click', function() {
-                applyAuthTheme(getTheme() === 'dark' ? 'light' : 'dark');
-            });
-        }
-
         // Cursor-tracking spotlight glow & subtle 3D perspective tilt on fine pointers
         var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var hasFinePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
