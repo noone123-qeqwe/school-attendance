@@ -583,20 +583,21 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px 16px;
-            padding: 16px max(20px, var(--sar)) calc(16px + var(--sab)) max(20px, var(--sal));
+            padding: 6px max(20px, var(--sar)) calc(6px + var(--sab)) max(20px, var(--sal));
             background: transparent;
             color: rgba(255, 255, 255, 0.75);
             font-size: 11.5px;
+            line-height: 1.25;
             text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
         }
         @media (min-width: 640px) {
             .login-footer {
-                padding: 16px max(32px, var(--sar)) calc(16px + var(--sab)) max(32px, var(--sal));
+                padding: 6px max(32px, var(--sar)) calc(6px + var(--sab)) max(32px, var(--sal));
             }
         }
         @media (min-width: 1024px) {
             .login-footer {
-                padding: 16px max(48px, var(--sar)) calc(16px + var(--sab)) max(48px, var(--sal));
+                padding: 6px max(48px, var(--sar)) calc(6px + var(--sab)) max(48px, var(--sal));
             }
         }
         .login-footer-copyright { font: inherit; }
@@ -677,7 +678,7 @@
                 flex-direction: column;
                 justify-content: center;
                 gap: 4px;
-                padding: 8px 16px calc(12px + var(--sab));
+                padding: 4px 16px calc(6px + var(--sab));
                 text-align: center;
             }
             .login-footer-right { gap: 14px; }
@@ -759,8 +760,8 @@
                 font-size: 12.5px;
             }
             .login-footer {
-                padding-top: 6px;
-                padding-bottom: calc(10px + var(--sab));
+                padding-top: 4px;
+                padding-bottom: calc(4px + var(--sab));
             }
         }
         @media (max-height: 670px) and (min-width: 601px) {
@@ -841,8 +842,8 @@
                 font-size: 12px;
             }
             .login-footer {
-                padding-top: 4px;
-                padding-bottom: calc(8px + var(--sab));
+                padding-top: 2px;
+                padding-bottom: calc(4px + var(--sab));
                 font-size: 11px;
             }
         }
