@@ -8,8 +8,10 @@
     @endfor
     @for($day = 1; $day <= $firstDate->daysInMonth; $day++)
         @php($date = $firstDate->copy()->day($day))
-        <button type="button" @class(['scal-tile', 'sunday' => $date->isSunday(), 'today' => $date->toDateString() === $today])
+        @php($isToday = $date->toDateString() === $today)
+        <button type="button" @class(['scal-tile', 'sunday' => $date->isSunday(), 'today' => $isToday])
                 data-date="{{ $date->toDateString() }}" aria-label="{{ $date->format('F j, Y') }}"
+                @if($isToday) aria-current="date" @endif
                 aria-haspopup="dialog" aria-controls="daySummaryModal">
             <span class="scal-num">{{ $day }}</span>
             <span class="scal-dots-row" aria-hidden="true"></span>
@@ -24,7 +26,7 @@
 <style>
     .scal-grid button[data-date] { min-width: 0; padding: 0; }
     .scal-load-feedback:has(#scalLoadStatus:empty) { display: none; }
-    .scal-load-feedback { margin-top: 12px; color: #e0d6cc; font-size: .875rem; }
+    .scal-load-feedback { margin-top: 12px; color: inherit; opacity: 0.78; font-size: .8125rem; }
     .scal-load-feedback p { margin: 0; }
     .scal-load-feedback button { margin-top: 8px; }
     .scal-load-feedback button[hidden] { display: none !important; }
@@ -43,6 +45,21 @@ calendarRetry.addEventListener('click', () => scalLoadAndRender('none'));
 
 function calendarMonthKey(year, month) {
     return year + '-' + String(month).padStart(2, '0');
+}
+
+function groupCalendarEventsByDate(data, year, month) {
+    const key = calendarMonthKey(year, month);
+    const start = key + '-01';
+    const end = key + '-' + String(new Date(year, month, 0).getDate()).padStart(2, '0');
+    const grouped = {};
+    if (!Array.isArray(data)) return grouped;
+    for (const event of data) {
+        const date = typeof event?.start === 'string' ? event.start.split('T')[0] : '';
+        if (date.length === 10 && date >= start && date <= end) {
+            (grouped[date] ??= []).push(event);
+        }
+    }
+    return grouped;
 }
 
 function renderCalendarDates(year, month, monthName) {
@@ -67,9 +84,11 @@ function renderCalendarDates(year, month, monthName) {
         button.type = 'button';
         button.className = 'scal-tile';
         button.classList.toggle('sunday', (firstDay + day - 1) % 7 === 0);
-        button.classList.toggle('today', date === todayDate);
+        const isToday = date === todayDate;
+        button.classList.toggle('today', isToday);
         button.dataset.date = date;
         button.setAttribute('aria-label', monthName + ' ' + day + ', ' + year);
+        if (isToday) button.setAttribute('aria-current', 'date');
         button.setAttribute('aria-haspopup', 'dialog');
         button.setAttribute('aria-controls', 'daySummaryModal');
 

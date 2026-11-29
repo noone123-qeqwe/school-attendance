@@ -1,812 +1,926 @@
 @extends('layouts.app')
 
-@section('page-title', 'My Calendar')
+@section('page-title', 'School Calendar')
 
 @section('content')
-<div id="instructorCalendarPage" class="holiday-dashboard">
-<style>
-    #schoolCalendarPage { padding-bottom: 18px; }
-    .holiday-dashboard .glass-card {
-        background: var(--portal-surface, #1e1515);
-        border: 1px solid var(--portal-border, rgba(212, 175, 55, 0.16));
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        box-shadow: 0 12px 32px rgba(0,0,0,0.28);
-        border-radius: 18px;
-    }
-    .holiday-dashboard .glass-card .adm-card-head {
-        padding: 24px 32px;
-        border-bottom: 1px solid rgba(255,255,255,0.06);
-    }
-    .holiday-dashboard .glass-card .adm-card-title {
-        font-size: 1.25rem;
-        font-weight: 800;
-        color: #f3e7cd;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-    .holiday-dashboard .glass-card .adm-card-icon {
-        background: rgba(207, 164, 111, 0.1);
-        color: #cfa46f;
-        box-shadow: inset 0 0 0 1px rgba(207, 164, 111, 0.2);
-        width: 40px;
-        height: 40px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 12px;
-        font-size: 1.2rem;
-    }
-    .holiday-dashboard .calendar-controls {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        align-items: center;
-        justify-content: flex-end;
-    }
-    .holiday-dashboard .calendar-header {
-        font-weight: 700;
-        color: #f3e7cd;
-        min-width: 168px;
-        text-align: center;
-        font-size: 1.1rem;
-        letter-spacing: 0.5px;
-    }
-    .holiday-dashboard .adm-btn-ghost {
-        background: rgba(255,255,255,0.04);
-        color: #b39b82;
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 10px;
-        padding: 8px 12px;
-        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .holiday-dashboard .adm-btn-ghost:hover {
-        background: rgba(255,255,255,0.08);
-        color: #cfa46f;
-        border-color: rgba(207, 164, 111, 0.3);
-        transform: translateY(-1px);
-    }
-    .holiday-dashboard .adm-btn-primary {
-        background: linear-gradient(135deg, #ffffff 0%, #f5f5f5 100%);
-        color: #800000;
-        border: 1px solid #ffffff;
-        border-radius: 10px;
-        padding: 8px 20px;
-        font-weight: 750;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
-        transition: all 0.2s ease;
-    }
-    .holiday-dashboard .adm-btn-primary:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 32px rgba(207, 164, 111, 0.3);
-    }
-    
-    /* FullCalendar Overrides for Pro Max */
-    .fc {
-        color: #b39b82;
-    }
-    .fc-theme-standard td, .fc-theme-standard th, .fc-theme-standard .fc-scrollgrid {
-        border-color: rgba(255,255,255,0.06) !important;
-    }
-    .fc .fc-col-header-cell {
-        background: rgba(255,255,255,0.02) !important;
-        padding: 12px 0;
-    }
-    .fc .fc-col-header-cell-cushion {
-        color: #d4a574;
-        text-transform: uppercase;
-        font-size: 0.8rem;
-        font-weight: 800;
-        letter-spacing: 1px;
-        text-decoration: none !important;
-    }
-    .fc .fc-daygrid-day-number {
-        color: #f3e7cd;
-        font-weight: 600;
-        font-size: 0.95rem;
-        padding: 12px !important;
-        text-decoration: none !important;
-    }
-    .fc .fc-day-other .fc-daygrid-day-number {
-        color: #6b5c4d;
-    }
-    .fc a {
-        text-decoration: none !important;
-    }
-    .fc .fc-day-today {
-        background: transparent !important;
-        box-shadow: none !important;
-    }
-    .fc .fc-day-today .fc-daygrid-day-number {
-        color: #1a1a2e !important;
-        font-weight: 800 !important;
-        background: #d4a574 !important;
-        border-radius: 50% !important;
-        width: 36px !important;
-        height: 36px !important;
-        line-height: 36px !important;
-        padding: 0 !important;
-        margin: 6px auto !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        box-shadow: 0 6px 16px rgba(207, 164, 111, 0.4) !important;
-    }
-    .fc .fc-daygrid-event {
-        border: none !important;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3) !important;
-        border-radius: 6px !important;
-        padding: 4px 8px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: #1a1a2e !important;
-        margin: 3px 6px !important;
-        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    .fc .fc-daygrid-event:hover {
-        transform: translateY(-2px) scale(1.03);
-        box-shadow: 0 6px 16px rgba(0,0,0,0.5) !important;
-        filter: brightness(1.2);
-        z-index: 5;
-    }
-    .fc .fc-daygrid-day-frame {
-        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .fc .fc-daygrid-day-frame:hover {
-        background: rgba(255,255,255,0.03);
-        transform: scale(1.01);
-        box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05);
-        z-index: 2;
-        position: relative;
-    }
-    
-    /* Force Saturday to display in case it is hidden by CSS */
-    .fc-day-sat, th.fc-day-sat, td.fc-day-sat {
-        display: table-cell !important;
-    }
-    .fc-scrollgrid th:last-child, .fc-scrollgrid td:last-child {
-        display: table-cell !important;
-    }
-    .fc-scrollgrid th:nth-child(7), .fc-scrollgrid td:nth-child(7) {
-        display: table-cell !important;
-    }
-    
-    /* Ensure calendar table shows all 7 columns */
-    .fc .fc-scrollgrid-sync-table { width: 100% !important; min-width: 100% !important; }
-    .fc-col-header { display: table !important; width: 100% !important; }
-    .fc-daygrid-body { width: 100% !important; }
-    .fc-scrollgrid { width: 100% !important; }
-    
-    /* Mobile Responsive Enhancements */
-    @media (max-width: 768px) {
-        /* Mobile Calendar Header */
-        .holiday-dashboard .glass-card .adm-card-head {
-            flex-direction: column;
-            gap: 12px;
-            padding: 16px 20px !important;
-        }
-        
-        .holiday-dashboard .calendar-controls {
-            width: 100%;
-            justify-content: center !important;
-        }
-        
-        .holiday-dashboard .calendar-controls button {
-            min-width: 36px;
-            padding: 6px 10px !important;
-        }
-        
-        .holiday-dashboard .calendar-header {
-            min-width: 140px !important;
-            font-size: 0.95rem !important;
-        }
-        
-        /* Calendar Container */
-        .holiday-dashboard .glass-card > div[style*="padding"] {
-            padding: 8px !important;
-        }
-        
-        /* Optimize FullCalendar for mobile */
-        .fc {
-            font-size: 0.75rem;
-        }
-        
-        .fc .fc-col-header-cell {
-            padding: 8px 2px !important;
-        }
-        
-        .fc .fc-col-header-cell-cushion {
-            font-size: 0.65rem !important;
-            letter-spacing: 0.5px !important;
-        }
-        
-        .fc .fc-daygrid-day-number {
-            font-size: 0.8rem !important;
-            padding: 6px 4px !important;
-        }
-        
-        .fc .fc-daygrid-day-frame {
-            min-height: 60px;
-        }
-        
-        .fc .fc-daygrid-event {
-            font-size: 0.65rem !important;
-            padding: 2px 4px !important;
-            margin: 1px 2px !important;
-        }
-        
-        /* Better touch targets */
-        .fc .fc-daygrid-day-top {
-            padding: 4px;
-        }
-        
-        /* Event Modal Mobile */
-        .event-modal-content {
-            margin: 0.5rem;
-            border-radius: 16px !important;
-        }
-        
-        .event-modal-header {
-            padding: 16px 20px !important;
-        }
-        
-        .event-modal-header .modal-title {
-            font-size: 1rem !important;
-        }
-        
-        .event-modal-body {
-            padding: 20px !important;
-        }
-        
-        .event-detail-item {
-            margin-bottom: 16px !important;
-            padding-bottom: 16px !important;
-        }
-        
-        .event-detail-label {
-            font-size: 0.7rem !important;
-        }
-        
-        .event-detail-value {
-            font-size: 0.85rem !important;
-        }
-        
-        /* Reschedule Modal Mobile */
-        .modal-dialog-centered {
-            margin: 0.5rem !important;
-        }
-        
-        .modal-footer {
-            flex-direction: column;
-            gap: 8px;
-        }
-        
-        .modal-footer button {
-            width: 100% !important;
-        }
-        
-        /* Form inputs mobile */
-        .holiday-dashboard .adm-input {
-            font-size: 0.9rem !important;
-            padding: 8px 12px !important;
-        }
-        
-        .holiday-dashboard .form-label {
-            font-size: 0.75rem !important;
-        }
-        
-        /* Invitee chips mobile */
-        .chip {
-            font-size: 0.75rem !important;
-            padding: 4px 10px !important;
-        }
-    }
-    
-    /* Legend */
-    .legend-container {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 20px;
-        margin-top: 24px;
-        padding: 16px 24px;
-        background: rgba(255,255,255,0.02);
-        border: 1px solid rgba(255,255,255,0.04);
-        border-radius: 16px;
-    }
-    .legend-item {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: #b39b82;
-        letter-spacing: 0.5px;
-        text-transform: uppercase;
-    }
-    .legend-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-    }
-    
-    /* Inputs and Chips for Modals */
-    .holiday-dashboard .adm-input {
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.08);
-        color: #f3e7cd;
-        border-radius: 10px;
-        padding: 10px 14px;
-        width: 100%;
-        transition: all 0.2s ease;
-    }
-    .holiday-dashboard .adm-input:focus {
-        outline: none;
-        border-color: rgba(207, 164, 111, 0.4);
-        box-shadow: 0 0 0 3px rgba(207, 164, 111, 0.15);
-    }
-    .holiday-dashboard .form-label {
-        color: #b39b82;
-        font-size: 0.8rem;
-        font-weight: 600;
-        margin-bottom: 8px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-    
-    .invitee-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 12px;
-    }
-    .chip {
-        background: rgba(207, 164, 111, 0.1);
-        border: 1px solid rgba(207, 164, 111, 0.2);
-        padding: 6px 14px;
-        border-radius: 20px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: #cfa46f;
-    }
-    .chip button {
-        background: none;
-        border: none;
-        color: #cfa46f;
-        padding: 0;
-        display: flex;
-        align-items: center;
-        cursor: pointer;
-        opacity: 0.7;
-    }
-    .chip button:hover {
-        opacity: 1;
-    }
-    
-    .search-results {
-        background: rgba(15, 15, 20, 0.95);
-        border: 1px solid rgba(255,255,255,0.1);
-        border-radius: 12px;
-        margin-top: 4px;
-        max-height: 200px;
-        overflow-y: auto;
-        position: absolute;
-        width: 100%;
-        z-index: 10;
-        display: none;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    }
-    .search-result-item {
-        padding: 12px 16px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        border-bottom: 1px solid rgba(255,255,255,0.04);
-    }
-    .search-result-item:last-child {
-        border-bottom: none;
-    }
-    .search-result-item:hover {
-        background: rgba(255,255,255,0.05);
-    }
+@php
+    $nowDate = now();
+    $initialSelected = ($nowDate->year === (int) $year && $nowDate->month === (int) $month)
+        ? $nowDate->copy()
+        : \Carbon\Carbon::create($year, $month, 1);
+@endphp
 
-    /* Event Details Modal Pro Max */
-    .event-modal-content {
-        background: rgba(10, 10, 10, 0.95);
-        border: 1px solid rgba(255,255,255,0.08);
-        backdrop-filter: blur(20px);
-        box-shadow: 0 32px 80px rgba(0,0,0,0.6);
-        border-radius: 24px;
-        color: #f3e7cd;
-    }
-    .event-modal-header {
-        border-bottom: 1px solid rgba(255,255,255,0.06);
-        padding: 24px 32px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-    .event-modal-header .modal-title {
-        font-size: 1.25rem;
-        font-weight: 800;
-        color: #f3e7cd;
-        margin: 0;
-    }
-    .event-modal-body {
-        padding: 32px;
-    }
-    .event-detail-item {
-        margin-bottom: 24px;
-        padding-bottom: 24px;
-        border-bottom: 1px solid rgba(255,255,255,0.04);
-    }
-    .event-detail-item:last-child {
-        margin-bottom: 0;
-        padding-bottom: 0;
-        border-bottom: none;
-    }
-    .event-detail-label {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        font-weight: 600;
-        color: #b39b82;
-        margin-bottom: 8px;
-    }
-    .event-detail-value {
-        font-size: 1.05rem;
-        color: #f8fafc;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-weight: 500;
-    }
-    .event-type-badge {
-        display: inline-flex;
-        padding: 6px 14px;
-        border-radius: 20px;
-        font-size: 0.75rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        color: #1a1a2e !important;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-    }
-</style>
+<div class="tf-cal-page" id="tfCalendarApp">
+    {{-- Monthly Overview KPI Strip --}}
+    <section class="tf-cal-kpi-grid" aria-label="Monthly calendar summary">
+        <div class="tf-cal-kpi-card">
+            <span class="tf-cal-kpi-icon is-brand" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+            </span>
+            <div class="tf-cal-kpi-body">
+                <span class="tf-cal-kpi-label">Total This Month</span>
+                <span class="tf-cal-kpi-val" id="tfKpiTotal">0</span>
+            </div>
+        </div>
+        <div class="tf-cal-kpi-card">
+            <span class="tf-cal-kpi-icon is-teal" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+            </span>
+            <div class="tf-cal-kpi-body">
+                <span class="tf-cal-kpi-label">Holidays &amp; No-Class</span>
+                <span class="tf-cal-kpi-val" id="tfKpiHolidays">0</span>
+            </div>
+        </div>
+        <div class="tf-cal-kpi-card">
+            <span class="tf-cal-kpi-icon is-sky" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+            </span>
+            <div class="tf-cal-kpi-body">
+                <span class="tf-cal-kpi-label">Exams &amp; Classes</span>
+                <span class="tf-cal-kpi-val" id="tfKpiAcademic">0</span>
+            </div>
+        </div>
+        <div class="tf-cal-kpi-card">
+            <span class="tf-cal-kpi-icon is-amber" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <div class="tf-cal-kpi-body">
+                <span class="tf-cal-kpi-label">Events &amp; Meetings</span>
+                <span class="tf-cal-kpi-val" id="tfKpiEvents">0</span>
+            </div>
+        </div>
+    </section>
 
-<div class="row g-3">
-    <!-- Calendar -->
-    <div class="col-12">
-        <div class="adm-card glass-card">
-            <div class="adm-card-head">
-                <div class="adm-card-title">
-                    <div class="adm-card-icon">
-                        <i class="bi bi-calendar3"></i>
-                    </div>
-                    My Calendar
+    {{-- Category Filter Pills --}}
+    <div class="tf-cal-toolbar">
+        <div class="tf-cal-filter-pills" role="tablist" aria-label="Filter calendar by event type">
+            <button type="button" class="tf-cal-filter-pill active" data-cal-filter="all" aria-selected="true">
+                <span>All</span>
+                <span class="tf-cal-filter-count" id="tfCountAll">0</span>
+            </button>
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="holiday" aria-selected="false">
+                <span class="tf-cal-dot is-holiday"></span>
+                <span>Holidays</span>
+                <span class="tf-cal-filter-count" id="tfCountHoliday">0</span>
+            </button>
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="exam" aria-selected="false">
+                <span class="tf-cal-dot is-exam"></span>
+                <span>Exams</span>
+                <span class="tf-cal-filter-count" id="tfCountExam">0</span>
+            </button>
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="school_event" aria-selected="false">
+                <span class="tf-cal-dot is-school_event"></span>
+                <span>School Events</span>
+                <span class="tf-cal-filter-count" id="tfCountSchoolEvent">0</span>
+            </button>
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="meeting" aria-selected="false">
+                <span class="tf-cal-dot is-meeting"></span>
+                <span>Meetings</span>
+                <span class="tf-cal-filter-count" id="tfCountMeeting">0</span>
+            </button>
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="class" aria-selected="false">
+                <span class="tf-cal-dot is-class"></span>
+                <span>Classes</span>
+                <span class="tf-cal-filter-count" id="tfCountClass">0</span>
+            </button>
+        </div>
+    </div>
+
+    {{-- Main Split Workspace: Monthly Grid + Day Agenda & Upcoming --}}
+    <div class="tf-cal-layout">
+        {{-- Left: Monthly Calendar Card --}}
+        <section class="tf-card tf-cal-card" id="tfCalSwipeArea" aria-label="Monthly faculty calendar">
+            <div class="tf-cal-head">
+                <div class="tf-cal-month-group">
+                    <h2 class="tf-cal-month-title" id="tfCalMonthLabel" aria-live="polite">
+                        {{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}
+                    </h2>
+                    <button type="button" class="tf-cal-today-btn" id="tfCalTodayBtn" hidden>Today</button>
                 </div>
-                <div class="calendar-controls">
-                    <button type="button" onclick="previousMonth()" class="adm-btn adm-btn-ghost" style="padding: 6px 10px;">
-                        <i class="bi bi-chevron-left"></i>
+                <div class="tf-cal-nav-arrows">
+                    <button type="button" class="tf-cal-nav-btn" id="tfCalPrevBtn" title="Previous month" aria-label="Previous month">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                     </button>
-                    <span id="currentMonth" class="calendar-header">
-                        {{ \Carbon\Carbon::create($year, $month)->format('F Y') }}
-                    </span>
-                    <button type="button" onclick="nextMonth()" class="adm-btn adm-btn-ghost" style="padding: 6px 10px;">
-                        <i class="bi bi-chevron-right"></i>
-                    </button>
-                    <button type="button" onclick="goToToday()" class="adm-btn adm-btn-ghost" style="margin-left: 10px; margin-right: 10px;">
-                        Today
+                    <button type="button" class="tf-cal-nav-btn" id="tfCalNextBtn" title="Next month" aria-label="Next month">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
                 </div>
             </div>
-            
-            <div style="padding: 20px; overflow-x: auto;">
-                <div id="calendar" style="min-height: 540px; width: 100%;"></div>
-            </div>
-        </div>
-    </div>
-</div>
 
+            <div class="tf-cal-grid-body">
+                <div class="tf-cal-weekdays" aria-hidden="true">
+                    @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $wd)
+                        <div class="tf-cal-wd">{{ $wd }}</div>
+                    @endforeach
+                </div>
 
-<!-- Reschedule Modal -->
-<div class="modal fade" id="rescheduleModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content event-modal-content w-100">
-            <div class="event-modal-header">
-                <h5 class="modal-title">Confirm Reschedule</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <div class="tf-cal-grid" id="tfCalGrid" role="grid" aria-label="Calendar days"></div>
             </div>
-            <form id="rescheduleForm" onsubmit="handleReschedule(event)">
-                @csrf
-                @method('PUT')
-                <div class="event-modal-body">
-                    <input type="hidden" id="rescheduleEventId">
-                    <input type="hidden" id="rescheduleDate" name="date">
-                    <input type="hidden" id="rescheduleStart" name="start_time">
-                    <input type="hidden" id="rescheduleEnd" name="end_time">
-                    
-                    <p style="color: #cbd5e1; margin-bottom: 20px;">You are moving <strong id="rescheduleEventName" style="color: #f8fafc;"></strong> to a new time. Please provide a reason to notify attendees.</p>
-                    
-                    <div class="mb-3">
-                        <label class="form-label">New Location (Optional)</label>
-                        <input type="text" id="rescheduleLocation" name="location" class="adm-input">
+
+            <div class="tf-cal-foot">
+                <div class="tf-cal-legend" aria-label="Calendar legend">
+                    <span class="tf-cal-legend-item"><span class="tf-cal-dot is-holiday"></span> Holiday</span>
+                    <span class="tf-cal-legend-item"><span class="tf-cal-dot is-exam"></span> Exam</span>
+                    <span class="tf-cal-legend-item"><span class="tf-cal-dot is-school_event"></span> School Event</span>
+                    <span class="tf-cal-legend-item"><span class="tf-cal-dot is-meeting"></span> Meeting</span>
+                    <span class="tf-cal-legend-item"><span class="tf-cal-dot is-class"></span> Class</span>
+                </div>
+                <div class="tf-cal-status-msg" id="tfCalStatusWrap" hidden>
+                    <span id="tfCalStatusText" role="status"></span>
+                    <button type="button" class="tf-btn tf-btn-ghost tf-btn-sm" id="tfCalRetryBtn" hidden>Retry</button>
+                </div>
+            </div>
+        </section>
+
+        {{-- Right: Selected Date Agenda + This Month's Schedule --}}
+        <aside class="tf-cal-side">
+            <section class="tf-card" aria-live="polite" aria-label="Selected day agenda">
+                <div class="tf-cal-agenda-head">
+                    <div class="tf-cal-leaf-group">
+                        <div class="tf-cal-leaf" aria-hidden="true">
+                            <span class="tf-cal-leaf-mon" id="tfLeafMonth">{{ $initialSelected->format('M') }}</span>
+                            <span class="tf-cal-leaf-day" id="tfLeafDay">{{ $initialSelected->format('d') }}</span>
+                        </div>
+                        <div style="min-width:0;">
+                            <h3 class="tf-cal-agenda-title" id="tfAgendaDateTitle">{{ $initialSelected->format('l, M j, Y') }}</h3>
+                            <div class="tf-cal-agenda-sub" id="tfAgendaDateSub">Selected day schedule</div>
+                        </div>
                     </div>
-                    
-                    <div class="mb-3">
-                        <label class="form-label">Reason for Rescheduling</label>
-                        <textarea name="reschedule_reason" class="adm-input" rows="3" required placeholder="e.g. Instructor is unavailable..."></textarea>
+                    <span class="tf-pill tf-pill-brand" id="tfAgendaCountPill">0 items</span>
+                </div>
+                <div class="tf-cal-agenda-body" id="tfAgendaBody">
+                    <div class="tf-cal-empty">Loading schedule…</div>
+                </div>
+            </section>
+
+            <section class="tf-card" aria-label="This month schedule">
+                <div class="tf-card-head" style="padding:14px 16px;margin-bottom:0;border-bottom:1px solid var(--tf-border);">
+                    <div>
+                        <h3 class="tf-card-title" style="margin:0;font-size:13.5px;">This Month’s Schedule</h3>
+                        <span class="tf-card-sub" id="tfUpcomingSub">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}</span>
+                    </div>
+                    <span class="tf-pill tf-pill-muted" id="tfUpcomingCount">0</span>
+                </div>
+                <div class="tf-cal-upcoming-list" id="tfUpcomingList">
+                    <div class="tf-cal-empty">No matching events this month.</div>
+                </div>
+            </section>
+        </aside>
+    </div>
+</div>
+
+{{-- Event Details Modal (Oxblood & Porcelain) --}}
+<div class="tf-modal-backdrop" id="tfViewEventModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="tfViewEventTitle">
+    <div class="tf-modal-card">
+        <div class="tf-modal-head">
+            <div style="min-width:0;">
+                <h3 id="tfViewEventTitle">Event Details</h3>
+                <p id="tfViewEventTypeSub">Campus Calendar</p>
+            </div>
+            <button type="button" class="tf-modal-close" data-close-modal="tfViewEventModal" aria-label="Close">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+        </div>
+        <div class="tf-modal-body">
+            <div class="tf-cal-detail-grid">
+                <div class="tf-cal-detail-row">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span id="tfViewEventTime">—</span>
+                </div>
+                <div class="tf-cal-detail-row" id="tfViewLocationRow" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span id="tfViewEventLocation"></span>
+                </div>
+                <div class="tf-cal-detail-row" id="tfViewDescRow" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+                    <span id="tfViewEventDesc" style="white-space:pre-line;"></span>
+                </div>
+                <div class="tf-cal-resched-note" id="tfViewReasonRow" hidden>
+                    <strong>Reschedule note:</strong> <span id="tfViewEventReason"></span>
+                </div>
+                <div id="tfViewAttendeesRow" hidden>
+                    <div class="tf-label" style="margin-bottom:6px;">Attendees</div>
+                    <div id="tfViewEventAttendees" style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="tf-modal-foot">
+            <button type="button" class="tf-btn tf-btn-maroon tf-btn-sm" id="tfViewRescheduleBtn" hidden>Reschedule Event</button>
+            <button type="button" class="tf-btn tf-btn-ghost tf-btn-sm" data-close-modal="tfViewEventModal">Close</button>
+        </div>
+    </div>
+    <button type="button" class="tf-modal-circle-close" data-close-modal="tfViewEventModal" aria-label="Close event details">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+</div>
+
+{{-- Reschedule Event Modal (Oxblood & Porcelain) --}}
+<div class="tf-modal-backdrop" id="tfRescheduleModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="tfReschedTitle">
+    <div class="tf-modal-card">
+        <div class="tf-modal-head">
+            <div>
+                <h3 id="tfReschedTitle">Reschedule Event</h3>
+                <p id="tfRescheduleEventName">Update schedule and notify attendees</p>
+            </div>
+            <button type="button" class="tf-modal-close" data-close-modal="tfRescheduleModal" aria-label="Close">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+        </div>
+        <form id="tfRescheduleForm">
+            @csrf
+            <input type="hidden" id="tfRescheduleEventId" name="event_id">
+            <div class="tf-modal-body" style="display:flex;flex-direction:column;gap:12px;">
+                <div>
+                    <label class="tf-label" for="tfRescheduleDate">New Date</label>
+                    <input type="date" id="tfRescheduleDate" name="date" class="tf-input" required>
+                </div>
+                <div class="tf-cal-form-grid">
+                    <div>
+                        <label class="tf-label" for="tfRescheduleStart">Start Time</label>
+                        <input type="time" id="tfRescheduleStart" name="start_time" class="tf-input" required>
+                    </div>
+                    <div>
+                        <label class="tf-label" for="tfRescheduleEnd">End Time</label>
+                        <input type="time" id="tfRescheduleEnd" name="end_time" class="tf-input" required>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="adm-btn adm-btn-ghost" data-bs-dismiss="modal" onclick="calendar.refetchEvents()">Cancel</button>
-                    <button type="submit" class="adm-btn adm-btn-primary">Confirm & Notify</button>
+                <div>
+                    <label class="tf-label" for="tfRescheduleLocation">Location</label>
+                    <input type="text" id="tfRescheduleLocation" name="location" class="tf-input" placeholder="e.g., Room 302 or Auditorium">
                 </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- View Event Modal -->
-<div class="modal fade" id="viewEventModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content event-modal-content w-100">
-            <div class="event-modal-header">
-                <h5 class="modal-title" id="viewEventTitle">Event Details</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="event-modal-body">
-                <div class="mb-3">
-                    <label class="form-label" style="font-size: 0.75rem; text-transform: uppercase;">Date & Time</label>
-                    <div id="viewEventTime" style="font-size: 1.05rem;"></div>
-                </div>
-                <div class="mb-3" id="viewLocationContainer">
-                    <label class="form-label" style="font-size: 0.75rem; text-transform: uppercase;">Location</label>
-                    <div id="viewEventLocation" style="font-size: 1.05rem;"></div>
-                </div>
-                <div class="mb-3" id="viewReasonContainer" style="display: none; padding: 12px; background: rgba(245, 158, 11, 0.1); border-left: 3px solid #f59e0b; border-radius: 4px;">
-                    <label style="font-size: 0.75rem; text-transform: uppercase; color: #fcd34d;">Reschedule Reason</label>
-                    <div id="viewEventReason" style="font-size: 0.95rem; margin-top: 4px;"></div>
-                </div>
-                
-                <div id="viewAttendeesContainer" class="mt-4">
-                    <label class="form-label" style="font-size: 0.75rem; text-transform: uppercase;">Attendees</label>
-                    <div id="viewEventAttendees" style="max-height: 200px; overflow-y: auto;"></div>
+                <div>
+                    <label class="tf-label" for="tfRescheduleReason">Reason for Rescheduling</label>
+                    <textarea id="tfRescheduleReason" name="reschedule_reason" class="tf-textarea" rows="3" required placeholder="Briefly explain why this event is being moved..."></textarea>
                 </div>
             </div>
-        </div>
+            <div class="tf-modal-foot">
+                <button type="button" class="tf-btn tf-btn-ghost tf-btn-sm" data-close-modal="tfRescheduleModal">Cancel</button>
+                <button type="submit" class="tf-btn tf-btn-maroon tf-btn-sm" id="tfRescheduleSubmitBtn">Save &amp; Notify Attendees</button>
+            </div>
+        </form>
     </div>
+    <button type="button" class="tf-modal-circle-close" data-close-modal="tfRescheduleModal" aria-label="Close reschedule form">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.21/index.global.min.js"></script>
 <script @cspNonce>
-let calendar;
-let currentYear = {{ $year }};
-let currentMonth = {{ $month }};
-let selectedInvitees = [];
-let selectedGroups = [];
+(function () {
+    'use strict';
 
-document.addEventListener('DOMContentLoaded', function() {
-    const calendarEl = document.getElementById('calendar');
-    
-    calendar = new FullCalendar.Calendar(calendarEl, {
-        initialView: 'dayGridMonth',
-        initialDate: new Date(currentYear, currentMonth - 1, 1),
-        headerToolbar: false,
-        height: 'auto',
-        firstDay: 0,
-        weekends: true,
-        hiddenDays: [],
-        dayHeaders: true,
-        dayHeaderFormat: { weekday: 'short' },
-        showNonCurrentDates: true,
-        fixedWeekCount: false,
-        editable: true,
-        droppable: true,
-        events: function(fetchInfo, successCallback, failureCallback) {
-            fetch(`{{ route('teacher.calendar.data') }}?start=${fetchInfo.startStr}&end=${fetchInfo.endStr}`)
-                .then(response => response.json())
-                .then(data => {
-                    const events = data.map(event => ({
-                        id: event.id,
-                        title: event.title,
-                        start: event.start,
-                        end: event.end,
-                        backgroundColor: event.color,
-                        borderColor: event.color,
-                        editable: event.editable,
-                        extendedProps: {
-                            type: event.type,
-                            location: event.location,
-                            status: event.status,
-                            reschedule_reason: event.reschedule_reason,
-                            attendees: event.attendees
-                        }
-                    }));
-                    successCallback(events);
-                })
-                .catch(error => {
-                    console.error('Error fetching calendar data:', error);
-                    failureCallback(error);
-                });
-        },
-        eventDrop: function(info) {
-            if (!info.event.extendedProps.editable) {
-                info.revert();
-                alert("You don't have permission to edit this event.");
-                return;
-            }
-            
-            // Show reschedule modal
-            document.getElementById('rescheduleEventId').value = info.event.id;
-            document.getElementById('rescheduleEventName').textContent = info.event.title;
-            
-            const start = info.event.start;
-            const end = info.event.end || new Date(start.getTime() + 60*60*1000);
-            
-            document.getElementById('rescheduleDate').value = start.toLocaleDateString('en-CA');
-            document.getElementById('rescheduleStart').value = start.toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'});
-            document.getElementById('rescheduleEnd').value = end.toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'});
-            document.getElementById('rescheduleLocation').value = info.event.extendedProps.location || '';
-            
-            new bootstrap.Modal(document.getElementById('rescheduleModal')).show();
-        },
-        eventResize: function(info) {
-             if (!info.event.extendedProps.editable) {
-                info.revert();
-                return;
-            }
-            
-            // Similar to drop
-            document.getElementById('rescheduleEventId').value = info.event.id;
-            document.getElementById('rescheduleEventName').textContent = info.event.title;
-            
-            const start = info.event.start;
-            const end = info.event.end;
-            
-            document.getElementById('rescheduleDate').value = start.toLocaleDateString('en-CA');
-            document.getElementById('rescheduleStart').value = start.toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'});
-            document.getElementById('rescheduleEnd').value = end.toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'});
-            document.getElementById('rescheduleLocation').value = info.event.extendedProps.location || '';
-            
-            new bootstrap.Modal(document.getElementById('rescheduleModal')).show();
-        },
-        eventClick: function(info) {
-            const props = info.event.extendedProps;
-            document.getElementById('viewEventTitle').textContent = info.event.title;
-            
-            const start = info.event.start;
-            const end = info.event.end;
-            let timeStr = start.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-            if (props.type !== 'holiday' && !info.event.allDay) {
-                timeStr += ` \u2022 ${start.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
-                if (end) timeStr += ` - ${end.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
-            }
-            document.getElementById('viewEventTime').textContent = timeStr;
-            
-            if (props.location) {
-                document.getElementById('viewEventLocation').textContent = props.location;
-                document.getElementById('viewLocationContainer').style.display = 'block';
-            } else {
-                document.getElementById('viewLocationContainer').style.display = 'none';
-            }
-            
-            if (props.status === 'rescheduled' && props.reschedule_reason) {
-                document.getElementById('viewEventReason').textContent = props.reschedule_reason;
-                document.getElementById('viewReasonContainer').style.display = 'block';
-            } else {
-                document.getElementById('viewReasonContainer').style.display = 'none';
-            }
-            
-            if (props.attendees && props.attendees.length > 0) {
-                let html = '';
-                props.attendees.forEach(a => {
-                    const color = a.response === 'accepted' ? '#10b981' : (a.response === 'declined' ? '#ef4444' : '#94a3b8');
-                    html += `<div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
-                                <span>${a.name}</span>
-                                <span style="color: ${color}; text-transform: capitalize; font-size: 0.8rem;">${a.response}</span>
-                             </div>`;
-                });
-                document.getElementById('viewEventAttendees').innerHTML = html;
-                document.getElementById('viewAttendeesContainer').style.display = 'block';
-            } else {
-                document.getElementById('viewAttendeesContainer').style.display = 'none';
-            }
-            
-            new bootstrap.Modal(document.getElementById('viewEventModal')).show();
+    const MONTH_NAMES = ['January','February','March','April','May','June',
+                         'July','August','September','October','November','December'];
+    const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const TYPE_LABELS = {
+        holiday: 'Holiday',
+        exam: 'Exam',
+        school_event: 'School Event',
+        meeting: 'Meeting',
+        class: 'Class',
+    };
+    const TYPE_PRIORITY = ['holiday', 'exam', 'meeting', 'school_event', 'class'];
+    const DATA_ENDPOINT = @js(route('teacher.calendar.data', absolute: false));
+    const RESCHEDULE_BASE = @js(url('/teacher/calendar/reschedule'));
+    const CSRF_TOKEN = @js(csrf_token());
+
+    let currentYear = {{ (int) $year }};
+    let currentMonth = {{ (int) $month }};
+    let activeFilter = 'all';
+    let allEvents = [];
+    let selectedDate = @js($initialSelected->toDateString());
+    let dataState = 'ready';
+    let activeFetchController = null;
+    let activeModalEvent = null;
+
+    const gridEl = document.getElementById('tfCalGrid');
+    const monthLabelEl = document.getElementById('tfCalMonthLabel');
+    const todayBtn = document.getElementById('tfCalTodayBtn');
+    const statusWrap = document.getElementById('tfCalStatusWrap');
+    const statusText = document.getElementById('tfCalStatusText');
+    const retryBtn = document.getElementById('tfCalRetryBtn');
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function monthKey(y, m) { return y + '-' + pad2(m); }
+
+    function normalizeType(rawType) {
+        const t = String(rawType || 'school_event').toLowerCase();
+        if (TYPE_LABELS[t]) return t;
+        return 'school_event';
+    }
+
+    function eventDatePart(ev) {
+        return typeof ev?.start === 'string' ? ev.start.slice(0, 10) : '';
+    }
+
+    function formatClock(isoStr) {
+        if (!isoStr || !isoStr.includes('T')) return null;
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return null;
+        return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function formatTimeRange(ev) {
+        if (ev.allDay || normalizeType(ev.type) === 'holiday') return 'All Day';
+        const s = formatClock(ev.start);
+        const e = formatClock(ev.end);
+        if (s && e) return s + ' – ' + e;
+        return s || 'Scheduled';
+    }
+
+    function pillClassForType(t) {
+        switch (t) {
+            case 'holiday': return 'tf-pill-teal';
+            case 'exam': return 'tf-pill-brand';
+            case 'school_event': return 'tf-pill-violet';
+            case 'meeting': return 'tf-pill-amber';
+            case 'class': return 'tf-pill-sky';
+            default: return 'tf-pill-muted';
         }
-    });
-    
-    calendar.render();
-    
-    // Mobile touch enhancements
-    if (window.innerWidth <= 768) {
-        // Add swipe gesture support for month navigation
-        let touchStartX = 0;
-        let touchEndX = 0;
-        const calendarEl = document.getElementById('calendar');
-        
-        calendarEl.addEventListener('touchstart', (e) => {
-            touchStartX = e.changedTouches[0].screenX;
-        }, { passive: true });
-        
-        calendarEl.addEventListener('touchend', (e) => {
-            touchEndX = e.changedTouches[0].screenX;
-            handleSwipeGesture();
-        }, { passive: true });
-        
-        function handleSwipeGesture() {
-            const swipeThreshold = 50;
-            const diff = touchStartX - touchEndX;
-            
-            if (Math.abs(diff) > swipeThreshold) {
-                if (diff > 0) {
-                    // Swiped left - next month
-                    nextMonth();
-                } else {
-                    // Swiped right - previous month
-                    previousMonth();
+    }
+
+    function filterEventsForMonth(list) {
+        const key = monthKey(currentYear, currentMonth);
+        const start = key + '-01';
+        const end = key + '-' + pad2(new Date(currentYear, currentMonth, 0).getDate());
+        return (Array.isArray(list) ? list : []).filter(ev => {
+            const d = eventDatePart(ev);
+            return d.length === 10 && d >= start && d <= end;
+        });
+    }
+
+    function filteredEvents() {
+        if (activeFilter === 'all') return allEvents;
+        return allEvents.filter(ev => normalizeType(ev.type) === activeFilter);
+    }
+
+    function groupByDate(list) {
+        const map = {};
+        list.forEach(ev => {
+            const d = eventDatePart(ev);
+            if (!d) return;
+            (map[d] ??= []).push(ev);
+        });
+        return map;
+    }
+
+    function updateCounters() {
+        const counts = { all: allEvents.length, holiday: 0, exam: 0, school_event: 0, meeting: 0, class: 0 };
+        allEvents.forEach(ev => {
+            const t = normalizeType(ev.type);
+            counts[t] = (counts[t] || 0) + 1;
+        });
+
+        const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+        setText('tfKpiTotal', counts.all);
+        setText('tfKpiHolidays', counts.holiday);
+        setText('tfKpiAcademic', counts.exam + counts.class);
+        setText('tfKpiEvents', counts.school_event + counts.meeting);
+
+        setText('tfCountAll', counts.all);
+        setText('tfCountHoliday', counts.holiday);
+        setText('tfCountExam', counts.exam);
+        setText('tfCountSchoolEvent', counts.school_event);
+        setText('tfCountMeeting', counts.meeting);
+        setText('tfCountClass', counts.class);
+    }
+
+    function renderGrid() {
+        const key = monthKey(currentYear, currentMonth);
+        const monthName = MONTH_NAMES[currentMonth - 1];
+        if (monthLabelEl) monthLabelEl.textContent = monthName + ' ' + currentYear;
+
+        const now = new Date();
+        const isCurrentMonth = currentYear === now.getFullYear() && currentMonth === (now.getMonth() + 1);
+        const todayStr = monthKey(now.getFullYear(), now.getMonth() + 1) + '-' + pad2(now.getDate());
+        if (todayBtn) todayBtn.hidden = isCurrentMonth;
+
+        if (!selectedDate || !selectedDate.startsWith(key)) {
+            selectedDate = isCurrentMonth ? todayStr : (key + '-01');
+        }
+
+        const firstDay = new Date(currentYear, currentMonth - 1, 1).getDay();
+        const dayCount = new Date(currentYear, currentMonth, 0).getDate();
+        const visibleMap = groupByDate(filteredEvents());
+        const frag = document.createDocumentFragment();
+
+        for (let i = 0; i < firstDay; i++) {
+            const blank = document.createElement('div');
+            blank.className = 'tf-cal-cell is-empty';
+            blank.setAttribute('aria-hidden', 'true');
+            frag.appendChild(blank);
+        }
+
+        for (let day = 1; day <= dayCount; day++) {
+            const dateStr = key + '-' + pad2(day);
+            const evts = visibleMap[dateStr] || [];
+            const isToday = dateStr === todayStr;
+            const isSunday = ((firstDay + day - 1) % 7) === 0;
+            const isSelected = dateStr === selectedDate;
+
+            const typesPresent = TYPE_PRIORITY.filter(t => evts.some(ev => normalizeType(ev.type) === t));
+            const dominant = typesPresent[0] || null;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tf-cal-cell';
+            if (isSunday) btn.classList.add('is-sunday');
+            if (isToday) btn.classList.add('is-today');
+            if (isSelected) btn.classList.add('is-selected');
+            if (dominant) btn.classList.add('has-' + dominant);
+            btn.dataset.date = dateStr;
+            btn.setAttribute('aria-label', monthName + ' ' + day + ', ' + currentYear + (evts.length ? (' — ' + evts.length + ' events') : ''));
+            if (isToday) btn.setAttribute('aria-current', 'date');
+            btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+            const top = document.createElement('div');
+            top.className = 'tf-cal-cell-top';
+            const num = document.createElement('span');
+            num.className = 'tf-cal-num';
+            num.textContent = String(day);
+            top.appendChild(num);
+
+            if (evts.length > 0) {
+                const cnt = document.createElement('span');
+                cnt.className = 'tf-cal-count-badge';
+                cnt.textContent = String(evts.length);
+                top.appendChild(cnt);
+            }
+            btn.appendChild(top);
+
+            if (evts.length > 0) {
+                const chipsWrap = document.createElement('div');
+                chipsWrap.className = 'tf-cal-chips';
+                evts.slice(0, 2).forEach(ev => {
+                    const chip = document.createElement('span');
+                    chip.className = 'tf-cal-chip is-' + normalizeType(ev.type);
+                    chip.textContent = ev.title || 'Event';
+                    chipsWrap.appendChild(chip);
+                });
+                btn.appendChild(chipsWrap);
+
+                if (evts.length > 2) {
+                    const more = document.createElement('span');
+                    more.className = 'tf-cal-more';
+                    more.textContent = '+' + (evts.length - 2) + ' more';
+                    btn.appendChild(more);
                 }
             }
+
+            const dotsRow = document.createElement('div');
+            dotsRow.className = 'tf-cal-mobile-dots';
+            dotsRow.setAttribute('aria-hidden', 'true');
+            typesPresent.slice(0, 3).forEach(t => {
+                const dot = document.createElement('span');
+                dot.className = 'tf-cal-mobile-dot is-' + t;
+                dotsRow.appendChild(dot);
+            });
+            btn.appendChild(dotsRow);
+
+            frag.appendChild(btn);
         }
+
+        if (gridEl) gridEl.replaceChildren(frag);
     }
-});
 
-// Navigation functions (previousMonth, nextMonth, goToToday, updateCalendar) are same as student
-function previousMonth() { currentMonth--; if(currentMonth < 1) { currentMonth = 12; currentYear--; } updateCalendar(); }
-function nextMonth() { currentMonth++; if(currentMonth > 12) { currentMonth = 1; currentYear++; } updateCalendar(); }
-function goToToday() { const today = new Date(); currentYear = today.getFullYear(); currentMonth = today.getMonth() + 1; updateCalendar(); }
-function updateCalendar() {
-    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    document.getElementById('currentMonth').textContent = `${monthNames[currentMonth - 1]} ${currentYear}`;
-    
-    calendar.gotoDate(new Date(currentYear, currentMonth - 1, 1));
-    calendar.refetchEvents();
-    
-    const url = new URL(window.location); url.searchParams.set('year', currentYear); url.searchParams.set('month', currentMonth); window.history.pushState({}, '', url);
-}
+    function openEventDetails(ev) {
+        activeModalEvent = ev;
+        const t = normalizeType(ev.type);
+        const dStr = eventDatePart(ev);
+        const dObj = dStr ? new Date(dStr + 'T00:00:00') : new Date();
 
+        document.getElementById('tfViewEventTitle').textContent = ev.title || 'Event Details';
+        document.getElementById('tfViewEventTypeSub').textContent = (TYPE_LABELS[t] || 'Event') + (ev.status === 'rescheduled' ? ' · Rescheduled' : '');
+        document.getElementById('tfViewEventTime').textContent =
+            dObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + ' · ' + formatTimeRange(ev);
 
-
-function handleReschedule(e) {
-    e.preventDefault();
-    const form = e.target;
-    const formData = new FormData(form);
-    const id = document.getElementById('rescheduleEventId').value;
-    
-    // Ensure PUT method
-    formData.append('_method', 'PUT');
-    
-    fetch(`/teacher/calendar/reschedule/${id}`, {
-        method: 'POST', // Laravel accepts POST with _method=PUT
-        body: formData,
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            bootstrap.Modal.getInstance(document.getElementById('rescheduleModal')).hide();
-            form.reset();
-            calendar.refetchEvents();
+        const locRow = document.getElementById('tfViewLocationRow');
+        const locVal = document.getElementById('tfViewEventLocation');
+        if (ev.location) {
+            locVal.textContent = ev.location;
+            locRow.hidden = false;
         } else {
-            alert(data.message || 'Error rescheduling event');
-            calendar.refetchEvents(); // revert visually
+            locRow.hidden = true;
         }
-    })
-    .catch(err => {
-        alert('An error occurred');
-        calendar.refetchEvents(); // revert visually
+
+        const descRow = document.getElementById('tfViewDescRow');
+        const descVal = document.getElementById('tfViewEventDesc');
+        if (ev.description) {
+            descVal.textContent = ev.description;
+            descRow.hidden = false;
+        } else {
+            descRow.hidden = true;
+        }
+
+        const reasonRow = document.getElementById('tfViewReasonRow');
+        const reasonVal = document.getElementById('tfViewEventReason');
+        if (ev.status === 'rescheduled' && ev.reschedule_reason) {
+            reasonVal.textContent = ev.reschedule_reason;
+            reasonRow.hidden = false;
+        } else {
+            reasonRow.hidden = true;
+        }
+
+        const attRow = document.getElementById('tfViewAttendeesRow');
+        const attList = document.getElementById('tfViewEventAttendees');
+        attList.replaceChildren();
+        if (Array.isArray(ev.attendees) && ev.attendees.length > 0) {
+            ev.attendees.forEach(a => {
+                const r = document.createElement('div');
+                r.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:8px;background:var(--tf-surface-2);border:1px solid var(--tf-border);font-size:12px;';
+                const nm = document.createElement('span');
+                nm.textContent = a.name || 'Attendee';
+                const st = document.createElement('span');
+                st.className = 'tf-pill ' + (a.response === 'accepted' ? 'tf-pill-live' : (a.response === 'declined' ? 'tf-pill-danger' : 'tf-pill-muted'));
+                st.textContent = a.response || 'pending';
+                r.append(nm, st);
+                attList.appendChild(r);
+            });
+            attRow.hidden = false;
+        } else {
+            attRow.hidden = true;
+        }
+
+        const reschedBtn = document.getElementById('tfViewRescheduleBtn');
+        if (reschedBtn) {
+            reschedBtn.hidden = !ev.editable;
+        }
+
+        window.openTfModal?.('tfViewEventModal');
+    }
+
+    function openRescheduleModal(ev) {
+        if (!ev || !ev.editable) return;
+        const rawId = String(ev.id || '').replace(/^event_/, '');
+        document.getElementById('tfRescheduleEventId').value = rawId;
+        document.getElementById('tfRescheduleEventName').textContent = ev.title || 'Event';
+        document.getElementById('tfRescheduleDate').value = eventDatePart(ev);
+
+        const startTime = (typeof ev.start === 'string' && ev.start.includes('T')) ? ev.start.split('T')[1].slice(0, 5) : '08:00';
+        const endTime = (typeof ev.end === 'string' && ev.end.includes('T')) ? ev.end.split('T')[1].slice(0, 5) : '09:00';
+        document.getElementById('tfRescheduleStart').value = startTime;
+        document.getElementById('tfRescheduleEnd').value = endTime;
+        document.getElementById('tfRescheduleLocation').value = ev.location || '';
+        document.getElementById('tfRescheduleReason').value = '';
+
+        window.closeTfModal?.('tfViewEventModal');
+        window.openTfModal?.('tfRescheduleModal');
+    }
+
+    function renderAgenda(dateStr) {
+        selectedDate = dateStr;
+        if (gridEl) {
+            gridEl.querySelectorAll('button[data-date]').forEach(tile => {
+                const match = tile.dataset.date === dateStr;
+                tile.classList.toggle('is-selected', match);
+                tile.setAttribute('aria-pressed', match ? 'true' : 'false');
+            });
+        }
+
+        const dObj = new Date(dateStr + 'T00:00:00');
+        document.getElementById('tfLeafMonth').textContent = SHORT_MONTHS[dObj.getMonth()];
+        document.getElementById('tfLeafDay').textContent = pad2(dObj.getDate());
+        document.getElementById('tfAgendaDateTitle').textContent =
+            dObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+
+        const visibleMap = groupByDate(filteredEvents());
+        const dayEvents = visibleMap[dateStr] || [];
+        document.getElementById('tfAgendaDateSub').textContent = dayEvents.length
+            ? (dayEvents.length + ' scheduled ' + (dayEvents.length === 1 ? 'item' : 'items'))
+            : 'No matching events on this date';
+        document.getElementById('tfAgendaCountPill').textContent = dayEvents.length + ' ' + (dayEvents.length === 1 ? 'item' : 'items');
+
+        const bodyEl = document.getElementById('tfAgendaBody');
+        bodyEl.replaceChildren();
+
+        if (dataState === 'loading') {
+            const box = document.createElement('div');
+            box.className = 'tf-cal-empty';
+            box.textContent = 'Loading calendar events…';
+            bodyEl.appendChild(box);
+            return;
+        }
+        if (dataState === 'error') {
+            const box = document.createElement('div');
+            box.className = 'tf-cal-empty';
+            box.style.color = 'var(--tf-danger)';
+            box.textContent = 'Unable to load events for this month.';
+            bodyEl.appendChild(box);
+            return;
+        }
+        if (dayEvents.length === 0) {
+            const box = document.createElement('div');
+            box.className = 'tf-cal-empty';
+            box.textContent = activeFilter === 'all'
+                ? 'Clear day — no campus events, exams, or holidays.'
+                : 'No ' + (TYPE_LABELS[activeFilter] || activeFilter).toLowerCase() + ' items on this date.';
+            bodyEl.appendChild(box);
+            return;
+        }
+
+        dayEvents.forEach(ev => {
+            const t = normalizeType(ev.type);
+            const card = document.createElement('div');
+            card.className = 'tf-cal-agenda-item is-' + t;
+
+            const top = document.createElement('div');
+            top.className = 'tf-cal-agenda-item-top';
+
+            const name = document.createElement('div');
+            name.className = 'tf-cal-agenda-item-name';
+            name.textContent = ev.title || 'Event';
+
+            const pill = document.createElement('span');
+            pill.className = 'tf-pill ' + pillClassForType(t);
+            pill.textContent = TYPE_LABELS[t] || 'Event';
+
+            top.append(name, pill);
+            card.appendChild(top);
+
+            const meta = document.createElement('div');
+            meta.className = 'tf-cal-agenda-item-meta';
+            meta.textContent = formatTimeRange(ev) + (ev.location ? ' · ' + ev.location : '');
+            card.appendChild(meta);
+
+            if (ev.description) {
+                const desc = document.createElement('p');
+                desc.className = 'tf-cal-agenda-desc';
+                desc.textContent = ev.description;
+                card.appendChild(desc);
+            }
+
+            if (ev.status === 'rescheduled' && ev.reschedule_reason) {
+                const note = document.createElement('div');
+                note.className = 'tf-cal-resched-note';
+                note.textContent = 'Rescheduled: ' + ev.reschedule_reason;
+                card.appendChild(note);
+            }
+
+            const actions = document.createElement('div');
+            actions.className = 'tf-cal-agenda-actions';
+
+            const detailsBtn = document.createElement('button');
+            detailsBtn.type = 'button';
+            detailsBtn.className = 'tf-btn tf-btn-ghost tf-btn-sm';
+            detailsBtn.textContent = 'Details';
+            detailsBtn.addEventListener('click', () => openEventDetails(ev));
+            actions.appendChild(detailsBtn);
+
+            if (ev.editable) {
+                const reschedBtn = document.createElement('button');
+                reschedBtn.type = 'button';
+                reschedBtn.className = 'tf-btn tf-btn-maroon tf-btn-sm';
+                reschedBtn.textContent = 'Reschedule';
+                reschedBtn.addEventListener('click', () => openRescheduleModal(ev));
+                actions.appendChild(reschedBtn);
+            }
+
+            card.appendChild(actions);
+            bodyEl.appendChild(card);
+        });
+
+        // Highlight active date in upcoming list
+        document.querySelectorAll('#tfUpcomingList .tf-cal-upcoming-row').forEach(row => {
+            row.classList.toggle('is-active', row.dataset.date === dateStr);
+        });
+    }
+
+    function renderUpcoming() {
+        const listEl = document.getElementById('tfUpcomingList');
+        const subEl = document.getElementById('tfUpcomingSub');
+        const cntEl = document.getElementById('tfUpcomingCount');
+        if (subEl) subEl.textContent = MONTH_NAMES[currentMonth - 1] + ' ' + currentYear;
+
+        const items = [...filteredEvents()].sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+        if (cntEl) cntEl.textContent = String(items.length);
+        listEl.replaceChildren();
+
+        if (!items.length) {
+            const empty = document.createElement('div');
+            empty.className = 'tf-cal-empty';
+            empty.textContent = activeFilter === 'all'
+                ? 'No events scheduled in ' + MONTH_NAMES[currentMonth - 1] + '.'
+                : 'No matching ' + (TYPE_LABELS[activeFilter] || activeFilter).toLowerCase() + ' items this month.';
+            listEl.appendChild(empty);
+            return;
+        }
+
+        items.forEach(ev => {
+            const dStr = eventDatePart(ev);
+            const dObj = new Date(dStr + 'T00:00:00');
+            const t = normalizeType(ev.type);
+
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'tf-cal-upcoming-row' + (dStr === selectedDate ? ' is-active' : '');
+            row.dataset.date = dStr;
+            row.addEventListener('click', () => renderAgenda(dStr));
+
+            const badge = document.createElement('span');
+            badge.className = 'tf-cal-upcoming-date';
+            badge.textContent = SHORT_MONTHS[dObj.getMonth()] + ' ' + pad2(dObj.getDate());
+
+            const dot = document.createElement('span');
+            dot.className = 'tf-cal-dot is-' + t;
+
+            const body = document.createElement('div');
+            body.className = 'tf-cal-upcoming-body';
+            const title = document.createElement('div');
+            title.className = 'tf-cal-upcoming-title';
+            title.textContent = ev.title || 'Event';
+            const sub = document.createElement('div');
+            sub.className = 'tf-cal-upcoming-sub';
+            sub.textContent = (TYPE_LABELS[t] || 'Event') + ' · ' + formatTimeRange(ev);
+            body.append(title, sub);
+
+            row.append(badge, dot, body);
+            listEl.appendChild(row);
+        });
+    }
+
+    function renderAll() {
+        updateCounters();
+        renderGrid();
+        renderUpcoming();
+        renderAgenda(selectedDate);
+    }
+
+    async function loadMonth(historyMode = 'push') {
+        activeFetchController?.abort();
+        const ctrl = new AbortController();
+        activeFetchController = ctrl;
+
+        const key = monthKey(currentYear, currentMonth);
+        const start = key + '-01';
+        const end = key + '-' + pad2(new Date(currentYear, currentMonth, 0).getDate());
+
+        dataState = 'loading';
+        if (statusWrap) statusWrap.hidden = false;
+        if (statusText) statusText.textContent = 'Loading month…';
+        if (retryBtn) retryBtn.hidden = true;
+        renderGrid();
+        renderAgenda(selectedDate);
+
+        const url = new URL(DATA_ENDPOINT, window.location.origin);
+        url.search = new URLSearchParams({ start, end });
+
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        try {
+            const res = await fetch(url, {
+                signal: ctrl.signal,
+                cache: 'no-store',
+                headers: { Accept: 'application/json' },
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            if (ctrl !== activeFetchController) return;
+            allEvents = filterEventsForMonth(data);
+            dataState = 'ready';
+            if (statusWrap) statusWrap.hidden = true;
+            if (statusText) statusText.textContent = '';
+            renderAll();
+        } catch (err) {
+            if (ctrl !== activeFetchController) return;
+            dataState = 'error';
+            allEvents = [];
+            if (statusWrap) statusWrap.hidden = false;
+            if (statusText) statusText.textContent = 'Could not load events for this month.';
+            if (retryBtn) retryBtn.hidden = false;
+            renderAll();
+        } finally {
+            clearTimeout(timer);
+        }
+
+        const pageUrl = new URL(window.location.href);
+        pageUrl.searchParams.set('year', currentYear);
+        pageUrl.searchParams.set('month', currentMonth);
+        if (historyMode === 'push') window.history.pushState({}, '', pageUrl);
+        else if (historyMode === 'replace') window.history.replaceState({}, '', pageUrl);
+    }
+
+    function prevMonth() {
+        currentMonth--;
+        if (currentMonth < 1) { currentMonth = 12; currentYear--; }
+        loadMonth('push');
+    }
+
+    function nextMonth() {
+        currentMonth++;
+        if (currentMonth > 12) { currentMonth = 1; currentYear++; }
+        loadMonth('push');
+    }
+
+    function goToday() {
+        const now = new Date();
+        currentYear = now.getFullYear();
+        currentMonth = now.getMonth() + 1;
+        selectedDate = monthKey(currentYear, currentMonth) + '-' + pad2(now.getDate());
+        loadMonth('push');
+    }
+
+    // Bind navigation & clicks
+    document.getElementById('tfCalPrevBtn')?.addEventListener('click', prevMonth);
+    document.getElementById('tfCalNextBtn')?.addEventListener('click', nextMonth);
+    todayBtn?.addEventListener('click', goToday);
+    retryBtn?.addEventListener('click', () => loadMonth('none'));
+
+    gridEl?.addEventListener('click', (e) => {
+        const cell = e.target.closest('button[data-date]');
+        if (cell) renderAgenda(cell.dataset.date);
     });
-}
+
+    document.querySelectorAll('[data-cal-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            activeFilter = btn.dataset.calFilter || 'all';
+            document.querySelectorAll('[data-cal-filter]').forEach(b => {
+                const active = b.dataset.calFilter === activeFilter;
+                b.classList.toggle('active', active);
+                b.setAttribute('aria-selected', String(active));
+            });
+            renderGrid();
+            renderUpcoming();
+            renderAgenda(selectedDate);
+        });
+    });
+
+    document.getElementById('tfViewRescheduleBtn')?.addEventListener('click', () => {
+        if (activeModalEvent) openRescheduleModal(activeModalEvent);
+    });
+
+    // Reschedule submit handler
+    document.getElementById('tfRescheduleForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const submitBtn = document.getElementById('tfRescheduleSubmitBtn');
+        const id = document.getElementById('tfRescheduleEventId').value;
+        if (!id) return;
+
+        const formData = new FormData(form);
+        formData.append('_method', 'PUT');
+
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            const res = await fetch(RESCHEDULE_BASE + '/' + encodeURIComponent(id), {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                    'Accept': 'application/json',
+                },
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                window.closeTfModal?.('tfRescheduleModal');
+                form.reset();
+                window.showToast?.('Event rescheduled and attendees notified.', 'success');
+                loadMonth('none');
+            } else {
+                window.showToast?.(data.message || 'Unable to reschedule event.', 'error');
+            }
+        } catch (err) {
+            window.showToast?.('Network error while rescheduling event.', 'error');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    });
+
+    // Mobile swipe navigation
+    const swipeArea = document.getElementById('tfCalSwipeArea');
+    if (swipeArea) {
+        let sx = 0, sy = 0;
+        swipeArea.addEventListener('touchstart', (e) => {
+            sx = e.changedTouches[0].screenX;
+            sy = e.changedTouches[0].screenY;
+        }, { passive: true });
+        swipeArea.addEventListener('touchend', (e) => {
+            const dx = sx - e.changedTouches[0].screenX;
+            const dy = Math.abs(sy - e.changedTouches[0].screenY);
+            if (Math.abs(dx) > 65 && dy < 60) {
+                if (dx > 0) nextMonth();
+                else prevMonth();
+            }
+        }, { passive: true });
+    }
+
+    window.addEventListener('popstate', () => {
+        const params = new URL(window.location.href).searchParams;
+        const y = Number(params.get('year'));
+        const m = Number(params.get('month'));
+        const now = new Date();
+        currentYear = Number.isInteger(y) && y >= 1900 && y <= 2200 ? y : now.getFullYear();
+        currentMonth = Number.isInteger(m) && m >= 1 && m <= 12 ? m : now.getMonth() + 1;
+        loadMonth('none');
+    });
+
+    // Instant SSR Hydration
+    const ssrEvents = @json($initialCalendarEvents ?? null);
+    if (Array.isArray(ssrEvents)) {
+        allEvents = filterEventsForMonth(ssrEvents);
+        dataState = 'ready';
+        renderAll();
+    } else {
+        loadMonth('replace');
+    }
+})();
 </script>
-</div>
 @endsection
-
-

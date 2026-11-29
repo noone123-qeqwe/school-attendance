@@ -154,6 +154,7 @@ class CalendarService
             'location' => $event->location,
             'description' => $event->description,
             'status' => $event->status,
+            'reschedule_reason' => $event->reschedule_reason,
             'editable' => $user->isAdmin() || $user->can('update', $event),
             'color' => $color,
         ];

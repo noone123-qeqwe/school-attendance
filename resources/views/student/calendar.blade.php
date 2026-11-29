@@ -12,13 +12,17 @@
         'record_date' => $filters['record_date'] ?? null,
     ]);
     $hasRecordFilters = !empty(array_filter($filters ?? []));
+    $nowDate = now();
+    $initialSelected = ($nowDate->year === (int) $year && $nowDate->month === (int) $month)
+        ? $nowDate->copy()
+        : \Carbon\Carbon::create($year, $month, 1);
 @endphp
 
 <div>
     <header class="sf-page-head">
         <div>
             <h1>Attendance &amp; Calendar</h1>
-            <p>Monthly attendance overview, holidays, and recorded check-ins</p>
+            <p>Monthly attendance pulse, school holidays, and recorded check-ins</p>
         </div>
         <div class="sf-page-actions">
             <a href="{{ route('mobile.scan') }}" class="sf-btn sf-btn-primary">
@@ -58,30 +62,66 @@
     </div>
 
     <div class="sf-cal-grid-layout">
-        {{-- Left Column: Interactive Monthly Calendar + Selected Date Inspector --}}
+        {{-- Left Column: Monthly Pulse + Interactive Calendar + Selected Date Inspector --}}
         <div id="scalWorkspaceCalendar" role="tabpanel" aria-labelledby="scalTabCalendar">
             <section class="sf-card scal-card" aria-label="Monthly attendance calendar">
+                {{-- Monthly Attendance Pulse Strip --}}
+                <div class="scal-pulse-strip" aria-live="polite">
+                    <div class="scal-pulse-top">
+                        <span class="scal-pulse-label" id="scalPulsePeriod">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }} Pulse</span>
+                        <div class="scal-pulse-rate-wrap">
+                            <div class="scal-pulse-bar" aria-hidden="true">
+                                <div class="scal-pulse-bar-fill" id="scalPulseBarFill"></div>
+                            </div>
+                            <span class="scal-pulse-rate" id="scalPulseRate">—</span>
+                        </div>
+                    </div>
+                    <div class="scal-pulse-metrics">
+                        <div class="scal-pulse-chip">
+                            <span class="scal-pulse-chip-lbl"><span class="sf-legend-dot" style="background:var(--sf-emerald);"></span>Present</span>
+                            <span class="scal-pulse-chip-val" id="scalStatPresent">0</span>
+                        </div>
+                        <div class="scal-pulse-chip">
+                            <span class="scal-pulse-chip-lbl"><span class="sf-legend-dot" style="background:var(--sf-amber);"></span>Late</span>
+                            <span class="scal-pulse-chip-val" id="scalStatLate">0</span>
+                        </div>
+                        <div class="scal-pulse-chip">
+                            <span class="scal-pulse-chip-lbl"><span class="sf-legend-dot" style="background:var(--sf-danger);"></span>Absent</span>
+                            <span class="scal-pulse-chip-val" id="scalStatAbsent">0</span>
+                        </div>
+                        <div class="scal-pulse-chip">
+                            <span class="scal-pulse-chip-lbl"><span class="sf-legend-dot" style="background:var(--sf-teal);"></span>Events</span>
+                            <span class="scal-pulse-chip-val" id="scalStatEvents">0</span>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="scal-nav">
-                    <button type="button" class="scal-nav-btn" onclick="scalPrevMonth()" title="Previous month" aria-label="Previous month">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-                    </button>
-                    <span class="scal-nav-title" id="scalMonthLabel" aria-live="polite">
-                        {{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}
-                    </span>
-                    <button type="button" class="scal-nav-btn" onclick="scalNextMonth()" title="Next month" aria-label="Next month">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                    </button>
+                    <div class="scal-nav-left">
+                        <span class="scal-nav-title" id="scalMonthLabel" aria-live="polite">
+                            {{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}
+                        </span>
+                        <button type="button" class="scal-today-btn" id="scalTodayBtn" onclick="scalGoToday()" hidden>Today</button>
+                    </div>
+                    <div class="scal-nav-arrows">
+                        <button type="button" class="scal-nav-btn" onclick="scalPrevMonth()" title="Previous month" aria-label="Previous month">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                        </button>
+                        <button type="button" class="scal-nav-btn" onclick="scalNextMonth()" title="Next month" aria-label="Next month">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="scal-weekdays">
-                    @foreach(['Su','Mo','Tu','We','Th','Fr','Sa'] as $d)
+                    @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $d)
                         <div class="scal-wd">{{ $d }}</div>
                     @endforeach
                 </div>
 
                 @include('partials.calendar-month-grid')
 
-                <div class="sf-minical-legend" style="flex-wrap:wrap;gap:8px 12px;">
+                <div class="scal-legend-bar" aria-label="Calendar legend">
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-emerald);"></span> Present</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-amber);"></span> Late</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-danger);"></span> Absent</span>
@@ -93,21 +133,39 @@
                 {{-- Embedded Selected-Date Inspector --}}
                 <div class="sf-cal-inspector" id="sdDesktopDayInspector" aria-live="polite">
                     <div class="sf-cal-inspector-head">
-                        <div class="sf-cal-inspector-date">
-                            <span id="sdInspectorTitle">Select a day</span>
+                        <div class="sf-cal-date-badge-group">
+                            <div class="sf-cal-leaf" aria-hidden="true">
+                                <span class="sf-cal-leaf-mon" id="sdLeafMonth">{{ $initialSelected->format('M') }}</span>
+                                <span class="sf-cal-leaf-day" id="sdLeafDay">{{ $initialSelected->format('d') }}</span>
+                            </div>
+                            <div class="sf-cal-inspector-date">
+                                <span class="sf-cal-inspector-title" id="sdInspectorTitle">{{ $initialSelected->format('l, M j, Y') }}</span>
+                                <span class="sf-cal-inspector-sub" id="sdInspectorSubtitle">Select any date tile to inspect attendance &amp; school events.</span>
+                            </div>
                         </div>
                         <span class="sf-pill" id="sdInspectorStatusBadge" style="display:none;"></span>
                     </div>
-                    <div id="sdInspectorSubtitle" style="font-size:11.5px;color:var(--sf-text-muted);margin-bottom:8px;">
-                        Click any date tile to inspect attendance &amp; school events.
-                    </div>
+
                     <div class="sf-cal-inspector-list" id="sdInspectorContent">
-                        <div style="font-size:12px;color:var(--sf-text-muted);">Loading calendar activity...</div>
+                        <div class="sf-cal-empty-day">Loading calendar activity…</div>
                     </div>
-                    <div style="margin-top:9px;display:flex;justify-content:flex-end;">
-                        <a href="{{ route('student.calendar') }}#attendance-records" id="sdInspectorRecordsLink" class="sf-link" style="display:none;">
+
+                    <div class="sf-cal-inspector-actions" id="sdInspectorActions" hidden>
+                        <a href="{{ route('excuses') }}" id="sdInspectorExcuseLink" class="sf-link" style="display:none;">
+                            Submit excuse →
+                        </a>
+                        <a href="{{ route('student.calendar') }}#attendance-records" id="sdInspectorRecordsLink" class="sf-link" style="display:none;margin-left:auto;">
                             Filter records for this date →
                         </a>
+                    </div>
+
+                    {{-- Month Highlights (Holidays / Exams / Events) --}}
+                    <div class="sf-cal-upcoming" id="sdUpcomingWrap" hidden>
+                        <div class="sf-cal-upcoming-head">
+                            <span>This Month’s Campus Dates</span>
+                            <span class="sf-mono" id="sdUpcomingCount">0</span>
+                        </div>
+                        <div class="sf-cal-upcoming-list" id="sdUpcomingList"></div>
                     </div>
                 </div>
             </section>
@@ -132,7 +190,8 @@ let scalDataState = 'loading';
 
 const MONTH_NAMES = ['January','February','March','April','May','June',
                      'July','August','September','October','November','December'];
-const STATUS_PRIORITY = ['absent','late','present','exam','event','holiday'];
+const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const STATUS_PRIORITY = ['absent','late','present','exam','holiday','event'];
 const STATUS_CLASS = {
     present : 'status-present',
     late    : 'status-late',
@@ -142,9 +201,9 @@ const STATUS_CLASS = {
     exam    : 'status-exam',
 };
 
-function scalDominantStatus(dateStr) {
+function scalDayStatuses(dateStr) {
     const evts = scalEventMap[dateStr];
-    if (!evts || evts.length === 0) return null;
+    if (!evts || evts.length === 0) return [];
     const statuses = new Set();
     evts.forEach(ev => {
         const t = (ev.type || '').toLowerCase();
@@ -157,10 +216,104 @@ function scalDominantStatus(dateStr) {
         else if (t === 'holiday')   statuses.add('holiday');
         else                        statuses.add('event');
     });
-    for (const p of STATUS_PRIORITY) {
-        if (statuses.has(p)) return p;
+    return STATUS_PRIORITY.filter(p => statuses.has(p));
+}
+
+function scalDominantStatus(dateStr) {
+    return scalDayStatuses(dateStr)[0] || null;
+}
+
+function scalUpdatePulse() {
+    let present = 0, late = 0, absent = 0, campusEvents = 0;
+    const highlights = [];
+
+    Object.entries(scalEventMap).forEach(([dateStr, evts]) => {
+        evts.forEach(ev => {
+            const t = (ev.type || '').toLowerCase();
+            if (t === 'attendance') {
+                const s = (ev.status || '').toLowerCase();
+                if (s === 'present') present++;
+                else if (s === 'late') late++;
+                else if (s === 'absent') absent++;
+            } else {
+                campusEvents++;
+                highlights.push({ dateStr, ev });
+            }
+        });
+    });
+
+    const periodEl = document.getElementById('scalPulsePeriod');
+    if (periodEl) periodEl.textContent = MONTH_NAMES[scalMonth - 1] + ' ' + scalYear + ' Pulse';
+
+    const pEl = document.getElementById('scalStatPresent');
+    const lEl = document.getElementById('scalStatLate');
+    const aEl = document.getElementById('scalStatAbsent');
+    const eEl = document.getElementById('scalStatEvents');
+    if (pEl) pEl.textContent = String(present);
+    if (lEl) lEl.textContent = String(late);
+    if (aEl) aEl.textContent = String(absent);
+    if (eEl) eEl.textContent = String(campusEvents);
+
+    const totalAtt = present + late + absent;
+    const rateEl = document.getElementById('scalPulseRate');
+    const fillEl = document.getElementById('scalPulseBarFill');
+    if (rateEl && fillEl) {
+        if (scalDataState !== 'ready') {
+            rateEl.textContent = '—';
+            fillEl.style.width = '0%';
+        } else if (totalAtt === 0) {
+            rateEl.textContent = 'No logs';
+            fillEl.style.width = '0%';
+        } else {
+            const rate = Math.round(((present + late) / totalAtt) * 100);
+            rateEl.textContent = rate + '%';
+            fillEl.style.width = rate + '%';
+            fillEl.style.backgroundColor = rate >= 85 ? 'var(--sf-emerald)' : (rate >= 70 ? 'var(--sf-amber)' : 'var(--sf-danger)');
+        }
     }
-    return null;
+
+    // Populate "This Month's Campus Dates"
+    const upWrap = document.getElementById('sdUpcomingWrap');
+    const upList = document.getElementById('sdUpcomingList');
+    const upCount = document.getElementById('sdUpcomingCount');
+    if (!upWrap || !upList) return;
+
+    highlights.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+    if (highlights.length === 0) {
+        upWrap.hidden = true;
+        upList.replaceChildren();
+        return;
+    }
+
+    upWrap.hidden = false;
+    if (upCount) upCount.textContent = String(highlights.length);
+    upList.replaceChildren();
+
+    highlights.slice(0, 4).forEach(({ dateStr, ev }) => {
+        const dObj = new Date(dateStr + 'T00:00:00');
+        const t = (ev.type || 'event').toLowerCase();
+        const dotColor = t === 'holiday' ? 'var(--sf-teal)' : (t === 'exam' ? 'var(--sf-rose)' : 'var(--sf-sky)');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sf-cal-upcoming-btn';
+        btn.addEventListener('click', () => scalRenderDay(dateStr));
+
+        const dateChip = document.createElement('span');
+        dateChip.className = 'sf-cal-upcoming-date';
+        dateChip.textContent = SHORT_MONTHS[dObj.getMonth()] + ' ' + String(dObj.getDate()).padStart(2, '0');
+
+        const dot = document.createElement('span');
+        dot.className = 'sf-legend-dot';
+        dot.style.background = dotColor;
+
+        const name = document.createElement('span');
+        name.className = 'sf-cal-upcoming-name';
+        name.textContent = ev.title || 'Campus Event';
+
+        btn.append(dateChip, dot, name);
+        upList.appendChild(btn);
+    });
 }
 
 function scalRender() {
@@ -168,18 +321,27 @@ function scalRender() {
     document.getElementById('scalMonthLabel').textContent = monthName + ' ' + scalYear;
     renderCalendarDates(scalYear, scalMonth, monthName);
 
+    const now = new Date();
+    const isCurrentMonth = scalYear === now.getFullYear() && scalMonth === now.getMonth() + 1;
+    const todayBtn = document.getElementById('scalTodayBtn');
+    if (todayBtn) todayBtn.hidden = isCurrentMonth;
+
     for (const tile of calendarGrid.querySelectorAll('button[data-date]')) {
-        const status = scalDominantStatus(tile.dataset.date);
+        const statuses = scalDayStatuses(tile.dataset.date);
+        const dominant = statuses[0] || null;
         tile.classList.remove(...Object.values(STATUS_CLASS));
         const dots = tile.querySelector('.scal-dots-row');
         dots.replaceChildren();
-        if (status) {
-            tile.classList.add(STATUS_CLASS[status]);
-            const dot = document.createElement('span');
-            dot.className = 'scal-dot';
-            dots.append(dot);
+        if (dominant) {
+            tile.classList.add(STATUS_CLASS[dominant]);
+            statuses.slice(0, 3).forEach(st => {
+                const dot = document.createElement('span');
+                dot.className = 'scal-dot is-' + st;
+                dots.append(dot);
+            });
         }
     }
+    scalUpdatePulse();
 }
 
 function scalPrevMonth() {
@@ -192,90 +354,146 @@ function scalNextMonth() {
     if (scalMonth > 12) { scalMonth = 1; scalYear++; }
     scalLoadAndRender();
 }
+function scalGoToday() {
+    const today = new Date();
+    scalYear = today.getFullYear();
+    scalMonth = today.getMonth() + 1;
+    const todayStr = calendarMonthKey(scalYear, scalMonth) + '-' + String(today.getDate()).padStart(2, '0');
+    const marker = document.getElementById('daySummaryModal');
+    if (marker) marker.dataset.date = todayStr;
+    scalLoadAndRender();
+}
 
 function scalHighlightTile(dateStr) {
     if (!calendarGrid) return;
     calendarGrid.querySelectorAll('button[data-date]').forEach(tile => {
-        tile.classList.toggle('is-selected-day', tile.dataset.date === dateStr);
+        const selected = tile.dataset.date === dateStr;
+        tile.classList.toggle('is-selected-day', selected);
+        tile.setAttribute('aria-pressed', selected ? 'true' : 'false');
     });
 }
 
 function scalRenderDay(dateStr) {
     scalHighlightTile(dateStr);
     const evts = scalEventMap[dateStr] || [];
+    const leafMon = document.getElementById('sdLeafMonth');
+    const leafDay = document.getElementById('sdLeafDay');
     const titleEl = document.getElementById('sdInspectorTitle');
     const subEl = document.getElementById('sdInspectorSubtitle');
     const badgeEl = document.getElementById('sdInspectorStatusBadge');
     const listEl = document.getElementById('sdInspectorContent');
+    const actionsEl = document.getElementById('sdInspectorActions');
     const recLink = document.getElementById('sdInspectorRecordsLink');
+    const excuseLink = document.getElementById('sdInspectorExcuseLink');
     const marker = document.getElementById('daySummaryModal');
     if (marker) marker.dataset.date = dateStr;
 
     const dateObj = new Date(dateStr + 'T00:00:00');
+    if (leafMon) leafMon.textContent = SHORT_MONTHS[dateObj.getMonth()];
+    if (leafDay) leafDay.textContent = String(dateObj.getDate()).padStart(2, '0');
     if (titleEl) {
-        titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+        titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
     }
     if (subEl) {
         subEl.textContent = evts.length > 0
-            ? (evts.length + ' ' + (evts.length === 1 ? 'item' : 'items') + ' on this date')
-            : 'No attendance records or school events on this date.';
+            ? (evts.length + ' ' + (evts.length === 1 ? 'activity recorded' : 'activities recorded'))
+            : 'No classes logged or campus notices on this date';
     }
 
     const dom = scalDominantStatus(dateStr);
     if (badgeEl) {
         if (dom) {
             badgeEl.textContent = dom.charAt(0).toUpperCase() + dom.slice(1);
-            badgeEl.className = 'sf-pill ' + (dom === 'present' ? 'is-emerald' : (dom === 'late' ? 'is-amber' : (dom === 'absent' ? 'is-danger' : (dom === 'holiday' ? 'is-teal' : 'is-sky'))));
+            badgeEl.className = 'sf-pill ' + (dom === 'present' ? 'is-emerald' : (dom === 'late' ? 'is-amber' : (dom === 'absent' ? 'is-danger' : (dom === 'holiday' ? 'is-teal' : (dom === 'exam' ? 'is-rose' : 'is-sky')))));
             badgeEl.style.display = 'inline-flex';
         } else {
             badgeEl.style.display = 'none';
         }
     }
 
+    const hasAtt = evts.some(ev => (ev.type || '').toLowerCase() === 'attendance');
+    const hasUnexcusedIssue = evts.some(ev =>
+        (ev.type || '').toLowerCase() === 'attendance'
+        && !ev.excused
+        && ['absent', 'late'].includes((ev.status || '').toLowerCase())
+    );
+
     if (recLink) {
-        const hasAtt = evts.some(ev => (ev.type || '').toLowerCase() === 'attendance');
         const recordsUrl = new URL(@json(route('student.calendar')), window.location?.origin || 'http://localhost');
         recordsUrl.search = new URLSearchParams({ year: scalYear, month: scalMonth, record_date: dateStr });
         recordsUrl.hash = 'attendance-records';
         recLink.href = recordsUrl.href;
         recLink.style.display = hasAtt ? 'inline-flex' : 'none';
     }
+    if (excuseLink) {
+        excuseLink.style.display = hasUnexcusedIssue ? 'inline-flex' : 'none';
+    }
+    if (actionsEl) {
+        actionsEl.hidden = !hasAtt && !hasUnexcusedIssue;
+    }
 
     if (!listEl) return;
     listEl.replaceChildren();
 
     if (scalDataState === 'loading') {
-        listEl.innerHTML = '<div style="font-size:12px;color:var(--sf-text-muted);">Loading day activity...</div>';
+        const msg = document.createElement('div');
+        msg.className = 'sf-cal-empty-day';
+        msg.textContent = 'Loading day activity…';
+        listEl.appendChild(msg);
         return;
     }
     if (scalDataState === 'error') {
-        listEl.innerHTML = '<div style="font-size:12px;color:var(--sf-danger);">Unable to load calendar events.</div>';
+        const msg = document.createElement('div');
+        msg.className = 'sf-cal-empty-day';
+        msg.style.color = 'var(--sf-danger)';
+        msg.textContent = 'Unable to load calendar events. Tap Retry below the grid.';
+        listEl.appendChild(msg);
         return;
     }
-    if (!evts.length) return;
+    if (!evts.length) {
+        const msg = document.createElement('div');
+        msg.className = 'sf-cal-empty-day';
+        msg.textContent = 'Clear day — no check-ins, absences, or holidays.';
+        listEl.appendChild(msg);
+        return;
+    }
 
     evts.forEach(ev => {
         const isAtt = (ev.type || '').toLowerCase() === 'attendance';
         const status = (ev.status || '').toLowerCase();
         const evType = (ev.type || '').toLowerCase();
-        const pillClass = status === 'present' ? 'is-emerald' : (status === 'late' ? 'is-amber' : (status === 'absent' ? 'is-danger' : (status === 'excused' ? 'is-sky' : (evType === 'holiday' ? 'is-teal' : 'is-rose'))));
+        const isExcused = Boolean(ev.excused);
+        const accentCls = isAtt
+            ? (isExcused ? 'is-excused' : (status === 'present' ? 'is-present' : (status === 'late' ? 'is-late' : 'is-absent')))
+            : (evType === 'holiday' ? 'is-holiday' : (evType === 'exam' ? 'is-exam' : 'is-event'));
+        const pillClass = isAtt
+            ? (isExcused ? 'is-sky' : (status === 'present' ? 'is-emerald' : (status === 'late' ? 'is-amber' : 'is-danger')))
+            : (evType === 'holiday' ? 'is-teal' : (evType === 'exam' ? 'is-rose' : 'is-sky'));
 
         const row = document.createElement('div');
-        row.className = 'sf-cal-event-item';
+        row.className = 'sf-cal-event-item ' + accentCls;
 
         const left = document.createElement('div');
         left.style.minWidth = '0';
+        left.style.flex = '1';
+
         const name = document.createElement('div');
-        name.style.cssText = 'font-weight:600;color:var(--sf-text);';
+        name.className = 'sf-cal-event-title';
         name.textContent = isAtt ? (ev.subject_name || ev.title || 'Class') : (ev.title || 'Event');
+
         const meta = document.createElement('div');
-        meta.style.cssText = 'font-size:11px;color:var(--sf-text-muted);';
-        meta.textContent = (ev.time_string || (isAtt ? 'Logged' : 'All Day')) + (ev.instructor_name ? ' · ' + ev.instructor_name : '');
+        meta.className = 'sf-cal-event-meta';
+        if (isAtt) {
+            meta.textContent = (ev.time_string || 'Recorded check-in') + (ev.instructor_name ? ' · ' + ev.instructor_name : '');
+        } else {
+            const loc = ev.location ? ' · ' + ev.location : '';
+            meta.textContent = (ev.time_string || 'All Day') + loc;
+        }
         left.append(name, meta);
 
         const pill = document.createElement('span');
         pill.className = 'sf-pill ' + pillClass;
-        pill.textContent = isAtt ? (ev.status || 'Logged') : (evType.replace('_', ' ') || 'Event');
+        pill.textContent = isAtt ? (isExcused ? 'Excused' : (ev.status || 'Logged')) : (evType.replace('_', ' ') || 'Event');
 
         row.append(left, pill);
         listEl.appendChild(row);
@@ -353,18 +571,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // Hydrate SSR events or fetch
     const ssrEvents = @json($initialCalendarEvents ?? null);
     if (Array.isArray(ssrEvents)) {
-        const key = calendarMonthKey(scalYear, scalMonth);
-        const start = key + '-01';
-        const end = key + '-' + new Date(scalYear, scalMonth, 0).getDate();
-        const mapped = {};
-        for (const ev of ssrEvents) {
-            const d = typeof ev?.start === 'string' ? ev.start.split('T')[0] : '';
-            if (d.length === 10 && d >= start && d <= end) {
-                (mapped[d] ??= []).push(ev);
-            }
-        }
         scalDataState = 'ready';
-        scalEventMap = mapped;
+        scalEventMap = groupCalendarEventsByDate(ssrEvents, scalYear, scalMonth);
         if (calendarLoadStatus) calendarLoadStatus.textContent = '';
         if (calendarRetry) calendarRetry.hidden = true;
         syncCalendarRecordsMonth(scalYear, scalMonth);

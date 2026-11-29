@@ -18,22 +18,25 @@ class CalendarController extends Controller
     /**
      * Instructor calendar view.
      */
-    public function index()
+    public function index(Request $request, \App\Services\CalendarService $calendarService)
     {
         $user = Auth::user();
-        
-        // Pass any necessary data, like current year/month
-        $year = request('year', now()->year);
-        $month = request('month', now()->month);
-        
+
+        $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: now()->year;
+        $month = filter_var($request->query('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: now()->month;
+
         // We also need the teacher's classes for the "Notify all of this class" buttons
         $classes = $user->subjects; // Using the subjects relationship on User
-        
-        return view('instructor.calendar', compact('year', 'month', 'classes'));
+
+        $monthStart = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+        $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $initialCalendarEvents = $calendarService->getEventsForUser($user, $monthStart, $monthEnd);
+
+        return view('instructor.calendar', compact('year', 'month', 'classes', 'initialCalendarEvents'));
     }
 
     /**
-     * JSON feed for FullCalendar.
+     * JSON feed for calendar views.
      */
     public function data(Request $request, \App\Services\CalendarService $calendarService)
     {
@@ -43,7 +46,7 @@ class CalendarController extends Controller
                 $request->query('start'),
                 $request->query('end')
             )
-        );
+        )->header('Cache-Control', 'private, no-store');
     }
 
     /**

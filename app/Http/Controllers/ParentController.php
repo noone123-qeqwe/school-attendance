@@ -793,7 +793,13 @@ class ParentController extends Controller
                 ->get()
             : collect();
 
-        return view('parent.calendar', compact('children', 'selectedChild', 'year', 'month', 'warnings') + $attendance);
+        $monthStart = \Carbon\Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+        $monthEnd = \Carbon\Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $initialCalendarEvents = $selectedChild
+            ? app(\App\Services\CalendarService::class)->getEventsForUser($parent, $monthStart, $monthEnd, (int) $selectedChild->id)
+            : collect();
+
+        return view('parent.calendar', compact('children', 'selectedChild', 'year', 'month', 'warnings', 'initialCalendarEvents') + $attendance);
     }
 
     public function data(Request $request, \App\Services\CalendarService $calendarService)

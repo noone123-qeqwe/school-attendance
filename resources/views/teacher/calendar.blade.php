@@ -167,9 +167,9 @@
             gap: 10px !important;
             padding: 12px 16px !important;
             align-items: center !important;
-            background: rgba(26, 26, 46, 0.95) !important;
+            background: var(--tf-surface) !important;
             backdrop-filter: blur(10px) !important;
-            border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+            border-bottom: 1px solid var(--tf-border) !important;
         }
         
         .holiday-dashboard .glass-card .adm-card-title {
@@ -185,18 +185,18 @@
         }
         
         .holiday-dashboard .calendar-controls button {
-            min-width: 48px !important;
-            height: 48px !important;
+            min-width: 44px !important;
+            height: 44px !important;
             padding: 0 !important;
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
-            background: rgba(207, 164, 111, 0.12) !important;
-            border: 1px solid rgba(207, 164, 111, 0.25) !important;
-            border-radius: 14px !important;
-            font-size: 1.3rem !important;
+            background: var(--tf-surface-2) !important;
+            border: 1px solid var(--tf-border) !important;
+            border-radius: 12px !important;
+            font-size: 1.1rem !important;
             flex-shrink: 0 !important;
-            transition: all 0.2s ease !important;
+            transition: background-color 150ms ease, border-color 150ms ease !important;
         }
         
         .holiday-dashboard .calendar-controls button:active {
@@ -213,30 +213,25 @@
         
         .holiday-dashboard .adm-btn-primary {
             min-width: 80px !important;
-            height: 48px !important;
+            height: 44px !important;
             padding: 0 18px !important;
-            font-size: 0.95rem !important;
-            border-radius: 14px !important;
+            font-size: 0.92rem !important;
+            border-radius: 12px !important;
         }
         
-        /* Floating Legend */
+        /* Inline Legend on Mobile */
         .holiday-dashboard .glass-card > div[style*="padding"]:first-of-type {
-            position: fixed !important;
-            bottom: 80px !important;
-            right: 16px !important;
-            left: 16px !important;
-            z-index: 99 !important;
-            padding: 0 !important;
+            position: static !important;
+            padding: 8px 12px !important;
         }
         
         .legend-container {
             margin-top: 0 !important;
-            padding: 12px 16px !important;
-            gap: 12px !important;
-            background: rgba(26, 26, 46, 0.95) !important;
-            backdrop-filter: blur(10px) !important;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
-            border: 1px solid rgba(255,255,255,0.1) !important;
+            padding: 10px 14px !important;
+            gap: 10px !important;
+            background: var(--tf-surface-2) !important;
+            border: 1px solid var(--tf-border) !important;
+            border-radius: 12px !important;
         }
         
         .legend-item {
@@ -263,11 +258,10 @@
         /* FullCalendar Mobile Optimizations */
         .fc {
             font-size: 0.75rem !important;
-            background: rgba(26, 26, 46, 0.6) !important;
+            background: var(--tf-surface) !important;
             border-radius: 12px !important;
             overflow: hidden !important;
-            border: 1px solid rgba(255,255,255,0.08) !important;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.2) !important;
+            border: 1px solid var(--tf-border) !important;
         }
         
         /* Force calendar to fit width */
@@ -547,21 +541,21 @@
     
     /* Inputs and Chips for Modals */
     .holiday-dashboard .adm-input {
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.08);
-        color: #f3e7cd;
+        background: var(--tf-input-bg);
+        border: 1px solid var(--tf-border);
+        color: var(--tf-text);
         border-radius: 10px;
         padding: 10px 14px;
         width: 100%;
-        transition: all 0.2s ease;
+        transition: border-color 150ms ease, box-shadow 150ms ease;
     }
     .holiday-dashboard .adm-input:focus {
         outline: none;
-        border-color: rgba(207, 164, 111, 0.4);
-        box-shadow: 0 0 0 3px rgba(207, 164, 111, 0.15);
+        border-color: var(--tf-rose);
+        box-shadow: 0 0 0 3px var(--tf-brand-pill-bg);
     }
     .holiday-dashboard .form-label {
-        color: #b39b82;
+        color: var(--tf-text-secondary);
         font-size: 0.8rem;
         font-weight: 600;
         margin-bottom: 8px;
@@ -576,8 +570,8 @@
         margin-top: 12px;
     }
     .chip {
-        background: rgba(207, 164, 111, 0.1);
-        border: 1px solid rgba(207, 164, 111, 0.2);
+        background: var(--tf-brand-pill-bg);
+        border: 1px solid var(--tf-brand-pill-border);
         padding: 6px 14px;
         border-radius: 20px;
         font-size: 0.8rem;
@@ -585,12 +579,12 @@
         display: flex;
         align-items: center;
         gap: 8px;
-        color: #cfa46f;
+        color: var(--tf-rose);
     }
     .chip button {
         background: none;
         border: none;
-        color: #cfa46f;
+        color: var(--tf-rose);
         padding: 0;
         display: flex;
         align-items: center;
@@ -602,8 +596,8 @@
     }
     
     .search-results {
-        background: rgba(15, 15, 20, 0.95);
-        border: 1px solid rgba(255,255,255,0.1);
+        background: var(--tf-surface);
+        border: 1px solid var(--tf-border-strong);
         border-radius: 12px;
         margin-top: 4px;
         max-height: 200px;
@@ -612,7 +606,7 @@
         width: 100%;
         z-index: 10;
         display: none;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        box-shadow: var(--tf-shadow-modal);
     }
     .search-result-item {
         padding: 12px 16px;
@@ -620,44 +614,43 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        border-bottom: 1px solid rgba(255,255,255,0.04);
+        border-bottom: 1px solid var(--tf-border);
     }
     .search-result-item:last-child {
         border-bottom: none;
     }
     .search-result-item:hover {
-        background: rgba(255,255,255,0.05);
+        background: var(--tf-hover);
     }
 
-    /* Event Details Modal Pro Max */
+    /* Event Details Modal */
     .event-modal-content {
-        background: rgba(10, 10, 10, 0.95);
-        border: 1px solid rgba(255,255,255,0.08);
-        backdrop-filter: blur(20px);
-        box-shadow: 0 32px 80px rgba(0,0,0,0.6);
-        border-radius: 24px;
-        color: #f3e7cd;
+        background: var(--tf-surface);
+        border: 1px solid var(--tf-border-strong);
+        box-shadow: var(--tf-shadow-modal);
+        border-radius: 18px;
+        color: var(--tf-text);
     }
     .event-modal-header {
-        border-bottom: 1px solid rgba(255,255,255,0.06);
-        padding: 24px 32px;
+        border-bottom: 1px solid var(--tf-border);
+        padding: 18px 22px;
         display: flex;
         align-items: center;
         justify-content: space-between;
     }
     .event-modal-header .modal-title {
-        font-size: 1.25rem;
-        font-weight: 800;
-        color: #f3e7cd;
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--tf-text);
         margin: 0;
     }
     .event-modal-body {
-        padding: 32px;
+        padding: 20px 22px;
     }
     .event-detail-item {
-        margin-bottom: 24px;
-        padding-bottom: 24px;
-        border-bottom: 1px solid rgba(255,255,255,0.04);
+        margin-bottom: 16px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--tf-border);
     }
     .event-detail-item:last-child {
         margin-bottom: 0;
@@ -665,31 +658,30 @@
         border-bottom: none;
     }
     .event-detail-label {
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         text-transform: uppercase;
-        letter-spacing: 1px;
+        letter-spacing: 0.08em;
         font-weight: 600;
-        color: #b39b82;
-        margin-bottom: 8px;
+        color: var(--tf-text-muted);
+        margin-bottom: 6px;
     }
     .event-detail-value {
-        font-size: 1.05rem;
-        color: #f8fafc;
+        font-size: 0.95rem;
+        color: var(--tf-text);
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
         font-weight: 500;
     }
     .event-type-badge {
         display: inline-flex;
-        padding: 6px 14px;
-        border-radius: 20px;
-        font-size: 0.75rem;
-        font-weight: 800;
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 1px;
-        color: #1a1a2e !important;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        letter-spacing: 0.06em;
+        color: #FFFFFF !important;
     }
 </style>
 
