@@ -66,7 +66,7 @@ class UiRedundancyAuditTest extends TestCase
     {
         $cases = [
             ['teacher', 'teacher.dashboard', 'teacher.profile', ['Home', 'Classes', 'Live QR', 'Calendar', 'Excuses'], []],
-            ['parent', 'parent.dashboard', 'parent.profile', ['Home', 'Calendar', 'Alerts', 'Menu'], []],
+            ['parent', 'parent.dashboard', 'parent.profile', ['Home', 'Calendar', 'Excuse', 'Schedule', 'Requests'], []],
             ['admin', 'admin.dashboard', 'admin.profile', ['Home', 'Academic', 'Reports', 'Alerts', 'Menu'], ['admin_sub_role' => 'super_admin']],
         ];
 
@@ -306,6 +306,7 @@ class UiRedundancyAuditTest extends TestCase
         foreach ([
             'css/student-frontend.css',
             'css/teacher-frontend.css',
+            'css/parent-frontend.css',
             'css/profile-photo-manager.css',
             'css/pwa-ui.css',
             'css/biometric-flow.css',

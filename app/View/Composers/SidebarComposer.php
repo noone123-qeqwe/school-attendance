@@ -9,6 +9,7 @@ use App\Models\Notification;
 use App\Models\Subject;
 use App\Services\FeatureFlagService;
 use App\Services\StudentScheduleService;
+use App\Support\ParentNavigation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -31,9 +32,31 @@ class SidebarComposer
         Cache::forget("sidebar:teacher_shell:{$teacherId}");
     }
 
+    public static function forgetParentCache(int $parentId): void
+    {
+        Cache::forget("sidebar:parent_shell:{$parentId}");
+    }
+
     public function compose(View $view): void
     {
         $viewName = $view->name();
+
+        if (
+            in_array($viewName, [
+                'layouts.parent-shell',
+                'layouts.sidebars.parent',
+                'partials.parent-navigation',
+            ], true)
+            || str_starts_with($viewName, 'parent.')
+            || ($viewName === 'layouts.sidebars.settings' && Auth::user()?->isParent())
+        ) {
+            $parentShell = $this->resolveParentShellData();
+            $view->with([
+                'parentShellData' => $parentShell,
+                'parentUnreadCount' => $parentShell['unreadAlertsCount'],
+            ]);
+            return;
+        }
 
         if (
             in_array($viewName, [
@@ -355,6 +378,122 @@ class SidebarComposer
         $data = app()->runningUnitTests()
             ? $resolver()
             : Cache::remember("sidebar:student_shell:{$student->id}", now()->addSeconds(45), $resolver);
+
+        $request->attributes->set($attrKey, $data);
+
+        return $data;
+    }
+
+    /**
+     * @return array{
+     *     childrenCount: int,
+     *     pendingExcusesCount: int,
+     *     unreadAlertsCount: int,
+     *     selectedChildId: int|null,
+     *     initials: string,
+     *     shortName: string,
+     *     childrenList: list<array{id: int, name: string, initials: string, student_number: string, section_label: string}>
+     * }
+     */
+    private function resolveParentShellData(): array
+    {
+        $default = [
+            'childrenCount' => 0,
+            'pendingExcusesCount' => 0,
+            'unreadAlertsCount' => 0,
+            'selectedChildId' => null,
+            'initials' => 'GD',
+            'shortName' => 'Guardian',
+            'childrenList' => [],
+        ];
+
+        $parent = Auth::user();
+        if (!$parent || !$parent->isParent()) {
+            return $default;
+        }
+
+        $request = request();
+        $attrKey = "parent_shell_data_{$parent->id}";
+        if ($request->attributes->has($attrKey)) {
+            return $request->attributes->get($attrKey);
+        }
+
+        $nameParts = preg_split('/\s+/', trim((string) $parent->name)) ?: [];
+        $firstInitial = mb_strtoupper(mb_substr($nameParts[0] ?? 'G', 0, 1));
+        $lastInitial = count($nameParts) > 1
+            ? mb_strtoupper(mb_substr($nameParts[count($nameParts) - 1], 0, 1))
+            : mb_strtoupper(mb_substr($nameParts[0] ?? 'D', 1, 1));
+        $initials = trim($firstInitial . $lastInitial) ?: 'GD';
+        $shortName = count($nameParts) >= 2
+            ? $nameParts[0] . ' ' . $nameParts[count($nameParts) - 1]
+            : (string) ($parent->name ?: 'Guardian');
+
+        $resolver = function () use ($parent, $initials, $shortName): array {
+            $childrenList = [];
+            $pendingExcuses = 0;
+            $unreadAlerts = 0;
+
+            try {
+                $children = $parent->children()
+                    ->select('users.id', 'users.name', 'users.student_number', 'users.course', 'users.section', 'users.year_level', 'users.semester')
+                    ->get();
+
+                $childIds = $children->pluck('id');
+
+                $childrenList = $children->map(function ($child): array {
+                    $parts = preg_split('/\s+/', trim((string) $child->name)) ?: [];
+                    $cFirst = mb_strtoupper(mb_substr($parts[0] ?? 'S', 0, 1));
+                    $cLast = count($parts) > 1
+                        ? mb_strtoupper(mb_substr($parts[count($parts) - 1], 0, 1))
+                        : mb_strtoupper(mb_substr($parts[0] ?? 'T', 1, 1));
+                    $course = trim((string) ($child->course ?: 'Student'));
+                    $section = trim((string) ($child->section ?: ''));
+                    $sectionLabel = $section !== '' ? trim($course . ' ' . $section) : $course;
+
+                    return [
+                        'id' => (int) $child->id,
+                        'name' => (string) $child->name,
+                        'initials' => trim($cFirst . $cLast) ?: 'ST',
+                        'student_number' => (string) ($child->student_number ?: ''),
+                        'section_label' => $sectionLabel,
+                    ];
+                })->values()->all();
+
+                if ($childIds->isNotEmpty()) {
+                    $pendingExcuses = ExcuseSubmission::query()
+                        ->whereIn('user_id', $childIds)
+                        ->where('status', 'pending')
+                        ->count();
+                }
+
+                $unreadAlerts = ParentNavigation::unreadCount($parent);
+            } catch (\Throwable) {
+                // Fall back gracefully if any table is unavailable during early bootstrap.
+            }
+
+            return [
+                'childrenCount' => count($childrenList),
+                'pendingExcusesCount' => $pendingExcuses,
+                'unreadAlertsCount' => $unreadAlerts,
+                'selectedChildId' => $childrenList[0]['id'] ?? null,
+                'initials' => $initials,
+                'shortName' => $shortName,
+                'childrenList' => $childrenList,
+            ];
+        };
+
+        $data = app()->runningUnitTests()
+            ? $resolver()
+            : Cache::remember("sidebar:parent_shell:{$parent->id}", now()->addSeconds(25), $resolver);
+
+        // Reflect current query/session selected child without breaking shared cache.
+        if (!empty($data['childrenList'])) {
+            $requestedId = $request->query('child_id', $request->session()->get(ParentNavigation::selectionKey($parent)));
+            $validIds = array_column($data['childrenList'], 'id');
+            if (is_scalar($requestedId) && in_array((int) $requestedId, $validIds, true)) {
+                $data['selectedChildId'] = (int) $requestedId;
+            }
+        }
 
         $request->attributes->set($attrKey, $data);
 

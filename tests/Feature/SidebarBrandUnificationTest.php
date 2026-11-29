@@ -38,8 +38,6 @@ class SidebarBrandUnificationTest extends TestCase
         $cases = [
             ['admin', route('admin.dashboard'), 'admin-sidebar-brand'],
             ['admin', route('admin.settings'), 'admin-sidebar-brand'],
-            ['parent', route('parent.dashboard'), 'parent-sidebar-brand'],
-            ['parent', route('parent.profile'), 'parent-sidebar-brand'],
         ];
 
         foreach ($cases as [$role, $url, $expectedClass]) {
@@ -105,6 +103,28 @@ class SidebarBrandUnificationTest extends TestCase
             $this->assertStringContainsString('family=Inter', $html);
             $this->assertStringContainsString('JetBrains+Mono', $html);
             $this->assertStringContainsString('css/teacher-frontend.css', $html);
+        }
+
+        foreach ([
+            route('parent.dashboard'),
+            route('parent.profile'),
+        ] as $parentUrl) {
+            $this->flushSession();
+            $parent = $this->createSyntheticUser('parent');
+            $html = $this->actingAs($parent)->get($parentUrl)->assertOk()->getContent();
+
+            $this->assertMatchesRegularExpression('/<aside\b[^>]*\bid="sidebar"/', $html, "Missing sidebar on {$parentUrl}");
+            preg_match('/<aside\b[^>]*\bid="sidebar"[^>]*>(.*?)<\/aside>/s', $html, $matches);
+            $sidebarHtml = $matches[1] ?? '';
+
+            $this->assertNotEmpty($sidebarHtml, "Empty sidebar content on {$parentUrl}");
+            $this->assertStringContainsString('parent-sidebar-brand', $sidebarHtml);
+            $this->assertStringContainsString('class="pf-brand"', $sidebarHtml);
+            $this->assertStringContainsString('class="pf-brand-logo"', $sidebarHtml);
+            $this->assertStringContainsString('<span class="pf-brand-title">' . $appName . '</span>', $sidebarHtml);
+            $this->assertStringContainsString('family=Inter', $html);
+            $this->assertStringContainsString('JetBrains+Mono', $html);
+            $this->assertStringContainsString('css/parent-frontend.css', $html);
         }
     }
 
@@ -175,7 +195,6 @@ class SidebarBrandUnificationTest extends TestCase
 
         foreach ([
             ['admin', route('admin.dashboard')],
-            ['parent', route('parent.dashboard')],
         ] as [$role, $url]) {
             $this->flushSession();
             $user = $this->createSyntheticUser($role);
@@ -210,5 +229,16 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('--tf-sidebar-w: 248px;', $teacherFrontendCss);
         $this->assertStringContainsString('--tf-sidebar-mini-w: 64px;', $teacherFrontendCss);
         $this->assertStringContainsString('--tf-topbar-h: 56px;', $teacherFrontendCss);
+
+        $this->flushSession();
+        $parent = $this->createSyntheticUser('parent');
+        $parentHtml = $this->actingAs($parent)->get(route('parent.dashboard'))->assertOk()->getContent();
+        $this->assertStringContainsString('css/parent-frontend.css', $parentHtml);
+        $this->assertStringContainsString('js/parent-frontend.js', $parentHtml);
+        $parentFrontendCss = file_get_contents(public_path('css/parent-frontend.css'));
+        $this->assertIsString($parentFrontendCss);
+        $this->assertStringContainsString('--pf-sidebar-w: 248px;', $parentFrontendCss);
+        $this->assertStringContainsString('--pf-sidebar-mini-w: 64px;', $parentFrontendCss);
+        $this->assertStringContainsString('--pf-topbar-h: 56px;', $parentFrontendCss);
     }
 }

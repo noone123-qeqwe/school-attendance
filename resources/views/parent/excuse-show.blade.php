@@ -1,117 +1,103 @@
 @extends('layouts.app')
-@section('page-title', 'Excuse Details')
+@section('page-title', 'Excuse Letter Details')
 
 @section('content')
-<div class="parent-page">
-    <div class="parent-page-heading">
-        <h2 style="color: #f3e7cd; font-weight: 800; margin: 0;">
-            <i class="bi bi-file-earmark-text" style="color: #cfa46f; margin-right: 8px;"></i>Excuse Details
-        </h2>
-        <x-back-link :href="route('parent.excuses')" label="Back to Excuses" variant="admin" />
+@php
+    $status = strtolower((string) $excuseSubmission->status);
+    $pillCls = $status === 'approved' ? 'pf-pill-emerald' : ($status === 'rejected' ? 'pf-pill-rose' : 'pf-pill-amber');
+    $statusLabel = $status === 'rejected' ? 'Declined' : ucfirst($status);
+@endphp
+
+<div class="pf-stack">
+    <div>
+        <x-back-link :href="route('parent.excuses')" label="Back to Excuse Requests" variant="plain" class="d-none d-md-inline-flex" />
     </div>
 
-    @if(session('success'))
-        <div class="alert alert-success">
-            {{ session('success') }}
-        </div>
-    @endif
+    <div class="pf-thread-grid">
+        {{-- Left: Submission Info --}}
+        <section class="pf-card">
+            <div class="pf-card-head">
+                <h2 class="pf-card-title">Submission Info</h2>
+                <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
+            </div>
 
-    <div class="row">
-        <div class="col-md-5 mb-4">
-            <div class="adm-card h-100">
-                <div class="adm-card-head">
-                    <div class="adm-card-title">
-                        <div class="adm-card-icon"><i class="bi bi-info-circle"></i></div>
-                        Submission Info
-                    </div>
+            <div class="pf-list-divide">
+                <div class="pf-list-row">
+                    <span class="pf-card-sub">Student</span>
+                    <strong style="font-size:12.5px;">{{ $excuseSubmission->user->name }}</strong>
                 </div>
-                <div class="adm-card-body">
-                    <div class="mb-3">
-                        <label class="text-muted small fw-bold text-uppercase">Child</label>
-                        <div style="color: #f3e7cd; font-weight: 600;">{{ $excuseSubmission->user->name }}</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="text-muted small fw-bold text-uppercase">Subject/Class</label>
-                        <div style="color: #f3e7cd;">{{ $excuseSubmission->attendance->subject->name ?? $excuseSubmission->attendance->subject_code }}</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="text-muted small fw-bold text-uppercase">Date of Absence</label>
-                        <div style="color: #f3e7cd;">{{ \Carbon\Carbon::parse($excuseSubmission->attendance->date)->format('l, M d, Y') }}</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="text-muted small fw-bold text-uppercase">Status</label>
-                        <div>
-                            @if($excuseSubmission->status === 'pending')
-                                <span style="background: rgba(255,167,38,0.15); color: #ffa726; padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;">Pending</span>
-                            @elseif($excuseSubmission->status === 'approved')
-                                <span style="background: rgba(102,187,106,0.15); color: #66bb6a; padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;">Approved</span>
+                <div class="pf-list-row">
+                    <span class="pf-card-sub">Subject</span>
+                    <span style="font-size:12.5px;text-align:right;font-weight:500;">{{ $excuseSubmission->attendance->subject->name ?? $excuseSubmission->attendance->subject_code }}</span>
+                </div>
+                <div class="pf-list-row">
+                    <span class="pf-card-sub">Date of Absence</span>
+                    <span class="pf-mono" style="font-size:12px;">{{ \Carbon\Carbon::parse($excuseSubmission->attendance->date)->format('l, M d, Y') }}</span>
+                </div>
+            </div>
+
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);">
+                <div class="pf-label">Reason Provided</div>
+                <div style="padding:11px 12px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);font-size:12.5px;color:var(--pf-text-soft);line-height:1.55;">
+                    {{ $excuseSubmission->reason }}
+                </div>
+            </div>
+
+            @if(!empty($excuseSubmission->attachments) && count($excuseSubmission->attachments) > 0)
+                <div style="margin-top:14px;">
+                    <div class="pf-label">Attached Document</div>
+                    <a href="{{ route('excuse-attachments.show', [$excuseSubmission->id, 0]) }}" target="_blank" rel="noopener noreferrer" class="pf-btn pf-btn-primary is-sm">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        <span>View Document</span>
+                    </a>
+                </div>
+            @endif
+        </section>
+
+        {{-- Right: Communication Thread --}}
+        <section class="pf-card">
+            <div class="pf-card-head">
+                <h2 class="pf-card-title">Communication Thread</h2>
+                <span class="pf-card-sub">{{ $excuseSubmission->comments->count() }} {{ \Illuminate\Support\Str::plural('message', $excuseSubmission->comments->count()) }}</span>
+            </div>
+
+            <div class="pf-chat-list">
+                @forelse($excuseSubmission->comments as $comment)
+                    @php
+                        $isMine = (int) $comment->user_id === (int) Auth::id();
+                        $cParts = preg_split('/\s+/', trim((string) ($comment->user->name ?? 'U'))) ?: [];
+                        $cInit = mb_strtoupper(mb_substr($cParts[0] ?? 'U', 0, 1)) . mb_strtoupper(mb_substr($cParts[count($cParts) - 1] ?? '', 0, 1));
+                    @endphp
+                    <div class="pf-chat-msg {{ $isMine ? 'is-mine' : '' }}">
+                        <span class="pf-avatar" style="width:30px;height:30px;font-size:10px;">
+                            @if(!empty($comment->user->profile_image))
+                                <img src="{{ str_starts_with($comment->user->profile_image, 'http') ? $comment->user->profile_image : public_storage_url($comment->user->profile_image) }}" alt="{{ $comment->user->name }}">
                             @else
-                                <span style="background: rgba(239,83,80,0.15); color: #ef5350; padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;">Rejected</span>
+                                {{ trim($cInit) ?: 'US' }}
                             @endif
-                        </div>
-                    </div>
-                    <hr style="border-color: rgba(255,215,145,0.1);">
-                    <div class="mb-3">
-                        <label class="text-muted small fw-bold text-uppercase">Reason Provided</label>
-                        <p style="color: #e7dcc8;">{{ $excuseSubmission->reason }}</p>
-                    </div>
-                    @if(!empty($excuseSubmission->attachments) && count($excuseSubmission->attachments) > 0)
-                    <div class="mb-3">
-                        <label class="text-muted small fw-bold text-uppercase">Document Attached</label><br>
-                        <a href="{{ route('excuse-attachments.show', [$excuseSubmission->id, 0]) }}" target="_blank" rel="noopener noreferrer" class="adm-btn adm-btn-primary" style="font-size: 0.85rem; padding: 6px 12px; margin-top: 4px;">
-                            <i class="bi bi-paperclip"></i> View Document
-                        </a>
-                    </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-7 mb-4">
-            <div class="adm-card h-100 d-flex flex-column">
-                <div class="adm-card-head">
-                    <div class="adm-card-title">
-                        <div class="adm-card-icon"><i class="bi bi-chat-dots"></i></div>
-                        Communication Thread
-                    </div>
-                </div>
-                <div class="adm-card-body flex-grow-1" style="overflow-y: auto; max-height: 400px; display: flex; flex-direction: column; gap: 16px;">
-                    @if($excuseSubmission->comments->count() > 0)
-                        @foreach($excuseSubmission->comments as $comment)
-                            <div style="display: flex; gap: 12px; {{ $comment->user_id === Auth::id() ? 'flex-direction: row-reverse;' : '' }}">
-                                <img src="{{ $comment->user->profile_image ? (str_starts_with($comment->user->profile_image, 'http') ? $comment->user->profile_image : public_storage_url($comment->user->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($comment->user->name).'&background=800000&color=fff' }}"
-                                     class="rounded-circle" style="width: 36px; height: 36px;">
-                                <div style="max-width: 75%; background: {{ $comment->user_id === Auth::id() ? 'rgba(207,164,111,0.15)' : 'rgba(255,255,255,0.05)' }}; padding: 12px 16px; border-radius: 12px; border: 1px solid {{ $comment->user_id === Auth::id() ? 'rgba(207,164,111,0.3)' : 'rgba(255,255,255,0.1)' }};">
-                                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; gap: 12px;">
-                                        <span style="color: #f3e7cd; font-weight: 600; font-size: 0.85rem;">{{ $comment->user->name }}</span>
-                                        <span style="color: #8f826f; font-size: 0.7rem;">{{ $comment->created_at->diffForHumans() }}</span>
-                                    </div>
-                                    <div style="color: #e7dcc8; font-size: 0.9rem;">
-                                        {{ $comment->body }}
-                                    </div>
-                                </div>
+                        </span>
+                        <div class="pf-chat-bubble">
+                            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px;">
+                                <strong style="font-size:12px;color:var(--pf-text);">{{ $comment->user->name }}</strong>
+                                <span style="font-size:10.5px;color:var(--pf-text-muted);">{{ $comment->created_at->diffForHumans() }}</span>
                             </div>
-                        @endforeach
-                    @else
-                        <div class="text-center text-muted py-4">
-                            <i class="bi bi-chat-square-text mb-2" style="font-size: 1.5rem;"></i>
-                            <p class="mb-0">No comments yet. Use this thread to communicate with the teacher regarding this excuse.</p>
+                            <div style="font-size:12.5px;color:var(--pf-text-soft);line-height:1.45;">{{ $comment->body }}</div>
                         </div>
-                    @endif
-                </div>
-                <div class="adm-card-body" style="border-top: 1px solid rgba(255,215,145,0.1); background: rgba(0,0,0,0.1);">
-                    <form action="{{ route('parent.excuse.comment', $excuseSubmission->id) }}" method="POST">
-                        @csrf
-                        <div class="input-group">
-                            <input type="text" name="body" aria-label="Message to the teacher" class="tch-input" placeholder="Type a message..." required style="border-radius: 8px 0 0 8px; flex-grow: 1;">
-                            <button type="submit" class="adm-btn adm-btn-primary" style="border-radius: 0 8px 8px 0;">
-                                <i class="bi bi-send-fill"></i> Send
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+                @empty
+                    <div class="pf-empty" style="padding:26px 12px;">
+                        <p class="pf-empty-title" style="font-size:13px;">No comments yet</p>
+                        <p class="pf-empty-text">Use this thread to communicate directly with the teacher about this excuse submission.</p>
+                    </div>
+                @endforelse
             </div>
-        </div>
+
+            <form action="{{ route('parent.excuse.comment', $excuseSubmission->id) }}" method="POST" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);display:flex;gap:8px;">
+                @csrf
+                <input type="text" name="body" aria-label="Message to the teacher" class="pf-input" placeholder="Type a message to the instructor..." required>
+                <button type="submit" class="pf-btn pf-btn-primary">Send</button>
+            </form>
+        </section>
     </div>
 </div>
 @endsection

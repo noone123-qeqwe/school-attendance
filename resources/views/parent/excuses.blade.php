@@ -1,178 +1,102 @@
 @extends('layouts.app')
-@section('page-title', 'Excuse Letters')
+@section('page-title', 'Excuse Requests')
 
 @section('content')
-<style>
-    .mobile-excuse-card {
-        background: linear-gradient(145deg, rgba(32,20,15,0.6) 0%, rgba(20,10,5,0.8) 100%);
-        border: 1px solid rgba(255,255,255,0.05);
-        border-radius: 16px; padding: 16px;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-    }
-    .filter-group { flex: 1; min-width: 150px; }
-    @media (max-width: 768px) {
-        .filter-group { flex-basis: 100%; min-width: 100%; }
-    }
-</style>
-<div class="parent-page">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4" style="background: rgba(207,164,111,0.05); padding: 20px; border-radius: 16px; border: 1px solid rgba(207,164,111,0.15);">
-        <h2 style="color: #f3e7cd; font-weight: 800; margin: 0; display: flex; align-items: center; font-size: clamp(1.2rem, 3vw, 1.8rem);">
-            <div style="width: 40px; height: 40px; background: rgba(207,164,111,0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-right: 12px;">
-                <i class="bi bi-file-earmark-text" style="color: var(--gold); font-size: 1.2rem;"></i>
-            </div>
-            Excuse Letters
-        </h2>
-        <a href="{{ route('parent.excuses.create_general') }}" class="ent-btn" style="background: var(--gold); color: #1a1d24; font-weight: 600; padding: 10px 20px;">
-            <i class="bi bi-plus-lg"></i> Submit Excuse
-        </a>
+@php
+    $activeStatus = (string) request('status', '');
+    $activeChild = (string) request('child_id', '');
+@endphp
+
+<div class="pf-stack">
+    <div class="pf-filter-row">
+        <div class="pf-filter-pills" role="group" aria-label="Filter excuse requests by status">
+            @foreach(['' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Declined'] as $val => $lbl)
+                @php
+                    $params = array_filter([
+                        'status' => $val ?: null,
+                        'child_id' => $activeChild ?: null,
+                    ]);
+                @endphp
+                <a href="{{ route('parent.excuses', $params) }}"
+                   class="pf-filter-pill {{ $activeStatus === $val ? 'active' : '' }}">{{ $lbl }}</a>
+            @endforeach
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            @if($children->count() > 1)
+                <form method="GET" action="{{ route('parent.excuses') }}" style="display:inline-flex;align-items:center;gap:6px;">
+                    @if($activeStatus)
+                        <input type="hidden" name="status" value="{{ $activeStatus }}">
+                    @endif
+                    <select name="child_id" class="pf-select" style="height:34px;min-height:34px;padding:0 10px;font-size:12px;width:auto;" onchange="this.form.submit()" aria-label="Filter by student">
+                        <option value="">All Children</option>
+                        @foreach($children as $childOpt)
+                            <option value="{{ $childOpt->id }}" @selected((string) $childOpt->id === $activeChild)>{{ $childOpt->name }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
+            <a href="{{ route('parent.excuses.create_general', $activeChild ? ['child_id' => $activeChild] : []) }}" class="pf-btn pf-btn-primary is-sm">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                <span>New Excuse Letter</span>
+            </a>
+        </div>
     </div>
 
-    {{-- Filters --}}
-    <x-card type="section" class="ent-mb-lg">
-        <form method="GET" action="{{ route('parent.excuses') }}" class="parent-filter-toolbar" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
-            <div class="filter-group">
-                <label class="ent-label">Child</label>
-                <select name="child_id" class="ent-input">
-                    <option value="">All Children</option>
-                    @foreach($children as $child)
-                        <option value="{{ $child->id }}" {{ request('child_id') == $child->id ? 'selected' : '' }}>{{ $child->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="filter-group">
-                <label class="ent-label">Status</label>
-                <select name="status" class="ent-input">
-                    <option value="">All</option>
-                    <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
-                    <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Approved</option>
-                    <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
-                </select>
-            </div>
-            <div style="display: flex; gap: 8px;">
-                <button type="submit" class="ent-btn ent-btn-primary"><i class="bi bi-funnel"></i> Filter</button>
-                @if(request()->hasAny(['child_id', 'status']))
-                    <a href="{{ route('parent.excuses') }}" class="ent-btn ent-btn-ghost text-danger">Clear</a>
-                @endif
-            </div>
-        </form>
-    </x-card>
+    @if($excuses->count() > 0)
+        <div class="pf-stack" style="gap:10px;">
+            @foreach($excuses as $excuse)
+                @php
+                    $status = strtolower((string) $excuse->status);
+                    $pillCls = $status === 'approved' ? 'pf-pill-emerald' : ($status === 'rejected' ? 'pf-pill-rose' : 'pf-pill-amber');
+                    $statusLabel = $status === 'rejected' ? 'Declined' : ucfirst($status);
+                    $subjectCode = $excuse->attendance->subject->code ?? $excuse->attendance->subject_code ?? 'CLASS';
+                    $subjectName = $excuse->attendance->subject->name ?? $excuse->attendance->subject_code ?? 'Subject';
+                    $dateStr = $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M d, Y') : $excuse->created_at->format('M d, Y');
+                @endphp
+                <a href="{{ route('parent.excuse.show', $excuse->id) }}" class="pf-excuse-card">
+                    <div class="pf-excuse-top">
+                        <div style="min-width:0;flex:1;">
+                            <div class="pf-list-row-title">
+                                <span class="pf-subject-code">{{ $subjectCode }}</span>
+                                <span style="font-weight:600;">{{ $subjectName }}</span>
+                            </div>
+                            <div class="pf-list-row-meta">
+                                {{ $excuse->user->name ?? 'Student' }} · {{ $dateStr }}
+                            </div>
+                        </div>
+                        <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
+                    </div>
 
-    {{-- Excuses List --}}
-    <x-card type="section" title="Submission History">
-        <x-slot:headerActions>
-            <span style="color: var(--ent-text-muted); font-size: 0.85rem;">{{ $excuses->total() }} submissions</span>
-        </x-slot:headerActions>
-        
-        @if($excuses->count() > 0)
-        <!-- Desktop Table -->
-        <div class="ent-scroll-x d-none d-md-block" style="margin: -20px;">
-            <table class="ent-table" style="min-width: 800px; margin-bottom: 0;">
-                <thead>
-                    <tr>
-                        <th>Submitted On</th>
-                        <th>Child</th>
-                        <th>Class Missed</th>
-                        <th>Reason</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($excuses as $excuse)
-                    <tr>
-                        <td data-label="Submitted On">
-                            <div style="font-weight: 500;">{{ $excuse->created_at->format('M d, Y') }}</div>
-                            <div class="ent-text-muted" style="font-size: 0.8rem;">{{ $excuse->created_at->format('h:i A') }}</div>
-                        </td>
-                        <td data-label="Child">
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <img src="{{ $excuse->user->profile_image ? (str_starts_with($excuse->user->profile_image, 'http') ? $excuse->user->profile_image : public_storage_url($excuse->user->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($excuse->user->name).'&background=800000&color=fff' }}"
-                                     class="rounded-circle" style="width: 28px; height: 28px; object-fit: cover;">
-                                <span style="font-weight: 600;">{{ $excuse->user->name }}</span>
-                            </div>
-                        </td>
-                        <td data-label="Class Missed">
-                            <div style="font-weight: 500;">{{ $excuse->attendance->subject->name ?? $excuse->attendance->subject_code }}</div>
-                            <div class="ent-text-muted" style="font-size: 0.8rem;">Absence: {{ \Carbon\Carbon::parse($excuse->attendance->date)->format('M d, Y') }}</div>
-                        </td>
-                        <td data-label="Reason">
-                            <div style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                {{ $excuse->reason }}
-                            </div>
-                        </td>
-                        <td data-label="Status">
-                            @if($excuse->status === 'pending')
-                                <span class="ent-badge ent-badge-warning"><i class="bi bi-hourglass-split me-1"></i>Pending</span>
-                            @elseif($excuse->status === 'approved')
-                                <span class="ent-badge ent-badge-success"><i class="bi bi-check-circle-fill me-1"></i>Approved</span>
-                            @else
-                                <span class="ent-badge ent-badge-danger"><i class="bi bi-x-circle-fill me-1"></i>Rejected</span>
+                    <p class="pf-excuse-note">{{ \Illuminate\Support\Str::limit($excuse->reason, 160) }}</p>
+
+                    <div class="pf-excuse-foot">
+                        <span>Submitted {{ $excuse->created_at->diffForHumans() }}</span>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            @if(!empty($excuse->attachments) && count($excuse->attachments) > 0)
+                                <span class="pf-pill pf-pill-brand">Attachment included</span>
                             @endif
-                        </td>
-                        <td data-label="Action">
-                            <a href="{{ route('parent.excuse.show', $excuse->id) }}" class="ent-btn ent-btn-sm ent-btn-primary" style="padding: 6px 12px;">
-                                <i class="bi bi-chat-dots"></i> Details
-                            </a>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Mobile Cards -->
-        <div class="d-block d-md-none">
-            <div class="d-flex flex-column gap-3">
-                @foreach($excuses as $excuse)
-                <div class="mobile-excuse-card">
-                    <div class="d-flex align-items-start gap-3 mb-3">
-                        <img src="{{ $excuse->user->profile_image ? (str_starts_with($excuse->user->profile_image, 'http') ? $excuse->user->profile_image : public_storage_url($excuse->user->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($excuse->user->name).'&background=800000&color=fff' }}"
-                             class="rounded-circle flex-shrink-0" style="width: 48px; height: 48px; object-fit: cover; border: 2px solid rgba(255,255,255,0.1);">
-                        <div class="flex-grow-1 min-w-0">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div style="font-weight: 700; color: #f3e7cd; font-size: 1.05rem;" class="text-truncate">{{ $excuse->user->name }}</div>
-                                <div>
-                                    @if($excuse->status === 'pending')
-                                        <span class="ent-badge ent-badge-warning" style="font-size: 0.65rem; padding: 2px 6px;">Pending</span>
-                                    @elseif($excuse->status === 'approved')
-                                        <span class="ent-badge ent-badge-success" style="font-size: 0.65rem; padding: 2px 6px;">Approved</span>
-                                    @else
-                                        <span class="ent-badge ent-badge-danger" style="font-size: 0.65rem; padding: 2px 6px;">Rejected</span>
-                                    @endif
-                                </div>
-                            </div>
-                            <div style="font-size: 0.75rem; color: #b39b82;">
-                                Missed: {{ \Carbon\Carbon::parse($excuse->attendance->date)->format('M d') }} &bull; {{ $excuse->attendance->subject->name ?? $excuse->attendance->subject_code }}
-                            </div>
+                            <span style="color:var(--pf-rose);font-weight:500;">View details &rarr;</span>
                         </div>
                     </div>
-                    
-                    <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px; font-size: 0.85rem; color: #e7dcc8; line-height: 1.5; margin-bottom: 12px; border-left: 3px solid rgba(207,164,111,0.4);">
-                        <div style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                            {{ $excuse->reason }}
-                        </div>
-                    </div>
-                    
-                    <a href="{{ route('parent.excuse.show', $excuse->id) }}" class="ent-btn ent-btn-sm w-100" style="background: rgba(255,255,255,0.05); color: #f3e7cd; border: 1px solid rgba(255,255,255,0.1);">
-                        View Details
-                    </a>
-                </div>
-                @endforeach
-            </div>
+                </a>
+            @endforeach
         </div>
 
-        {{-- Pagination --}}
-        <div style="border-top:1px solid var(--ent-border); padding-top:16px; margin-top:16px;">
-            {{ $excuses->links() }}
-        </div>
-        @else
-        <div class="ent-empty" style="padding: 40px;">
-            <div class="ent-empty-icon" style="width:64px;height:64px;font-size:2rem; margin-bottom:16px;">
-                <i class="bi bi-file-earmark-x"></i>
-            </div>
-            <div class="ent-empty-text">No excuse letters submitted yet.</div>
-        </div>
+        @if($excuses->hasPages())
+            <div class="pf-pagination">{{ $excuses->links() }}</div>
         @endif
-    </x-card>
+    @else
+        <section class="pf-card">
+            <div class="pf-empty">
+                <div class="pf-empty-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                </div>
+                <h2 class="pf-empty-title">No excuse letters found</h2>
+                <p class="pf-empty-text">There are no excuse submissions matching this filter yet. Submit a new excuse letter whenever your child misses class.</p>
+                <a href="{{ route('parent.excuses.create_general') }}" class="pf-btn pf-btn-primary" style="margin-top:6px;">Submit Excuse Letter</a>
+            </div>
+        </section>
+    @endif
 </div>
 @endsection

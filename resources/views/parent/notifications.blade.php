@@ -1,112 +1,113 @@
 @extends('layouts.app')
-@section('page-title', 'Notifications')
+@section('page-title', 'Attendance Alerts')
 
 @section('content')
-<div class="parent-page">
-    <div class="parent-page-heading">
-        <h2 style="color: #f3e7cd; font-weight: 800; margin: 0;">
-            <i class="bi bi-bell-fill" style="color: #cfa46f; margin-right: 8px;"></i>Notifications
-        </h2>
-        <button type="button" id="markAllReadBtn" class="ent-btn ent-btn-ghost" data-read-url="{{ route('parent.notifications.read') }}">
-            <i class="bi bi-check2-all"></i> Mark All as Read
-        </button>
+@php
+    $activeType = (string) request('type', '');
+    $activeChild = (string) request('child_id', '');
+@endphp
+
+<div class="pf-stack">
+    <div class="pf-filter-row">
+        <div class="pf-filter-pills" role="group" aria-label="Filter alerts by type">
+            @foreach(['' => 'All Alerts', 'warning' => 'Warnings', 'absence' => 'Absences'] as $val => $lbl)
+                @php
+                    $params = array_filter([
+                        'type' => $val ?: null,
+                        'child_id' => $activeChild ?: null,
+                    ]);
+                @endphp
+                <a href="{{ route('parent.notifications', $params) }}"
+                   class="pf-filter-pill {{ $activeType === $val ? 'active' : '' }}">{{ $lbl }}</a>
+            @endforeach
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            @if($children->count() > 1)
+                <form method="GET" action="{{ route('parent.notifications') }}" style="display:inline-flex;">
+                    @if($activeType)
+                        <input type="hidden" name="type" value="{{ $activeType }}">
+                    @endif
+                    <select name="child_id" class="pf-select" style="height:34px;min-height:34px;padding:0 10px;font-size:12px;width:auto;" onchange="this.form.submit()" aria-label="Filter alerts by child">
+                        <option value="">All Children</option>
+                        @foreach($children as $childOpt)
+                            <option value="{{ $childOpt->id }}" @selected((string) $childOpt->id === $activeChild)>{{ $childOpt->name }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
+
+            <button type="button"
+                    id="markAllReadBtn"
+                    data-read-url="{{ route('parent.notifications.read') }}"
+                    class="pf-btn pf-btn-ghost is-sm"
+                    style="color:var(--pf-rose);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>
+                <span>Mark all read</span>
+            </button>
+        </div>
     </div>
 
-    <p class="parent-feedback" id="parentNotificationFeedback" role="status" aria-live="polite"></p>
+    <div id="parentNotificationFeedback" role="status" aria-live="polite" class="pf-card-sub" style="min-height:0;"></div>
 
-    {{-- Filters --}}
-    <x-card type="section" class="ent-mb-lg">
-        <form method="GET" action="{{ route('parent.notifications') }}" class="parent-filter-toolbar" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
-            <div style="flex:1; min-width: 160px;">
-                <label class="ent-label" for="parentNotificationChild">Child</label>
-                <select name="child_id" id="parentNotificationChild" class="ent-input">
-                    <option value="">All Alerts</option>
-                    @foreach($children as $child)
-                        <option value="{{ $child->id }}" {{ request('child_id') == $child->id ? 'selected' : '' }}>{{ $child->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div style="flex:1; min-width: 120px;">
-                <label class="ent-label" for="parentNotificationType">Type</label>
-                <select name="type" id="parentNotificationType" class="ent-input">
-                    <option value="">All Types</option>
-                    <option value="absence" {{ request('type') == 'absence' ? 'selected' : '' }}>Absences</option>
-                    <option value="warning" {{ request('type') == 'warning' ? 'selected' : '' }}>Warnings</option>
-                </select>
-            </div>
-            <div style="display: flex; gap: 8px;">
-                <button type="submit" class="ent-btn ent-btn-primary"><i class="bi bi-funnel"></i> Filter</button>
-                @if(request()->hasAny(['child_id', 'type']))
-                    <a href="{{ route('parent.notifications') }}" class="ent-btn ent-btn-ghost text-danger">Clear</a>
-                @endif
-            </div>
-        </form>
-    </x-card>
+    @if($notifications->count() > 0)
+        <div class="pf-stack" style="gap:10px;">
+            @foreach($notifications as $notif)
+                @php
+                    $t = strtolower((string) ($notif->type ?? 'info'));
+                    $isWarning = str_starts_with($t, 'warning');
+                    $isAbsence = in_array($t, ['absence', 'absence_alert'], true);
+                    $isCheckin = in_array($t, ['checkin', 'attendance', 'present'], true);
+                    $iconTone = $isWarning ? 'is-warning' : ($isAbsence ? 'is-absence' : ($isCheckin ? 'is-checkin' : 'is-info'));
+                    $studentName = $notif->relatedStudent?->name ?? ($notif->user && (int) $notif->user_id !== (int) Auth::id() ? $notif->user->name : null);
+                    $titleLabel = $isWarning
+                        ? 'Attendance Warning'
+                        : ($isAbsence ? 'Absence Alert' : ($notif->subject?->name ? 'Class Notice — ' . $notif->subject->code : 'School Notification'));
+                @endphp
+                <article class="pf-alert-card" data-parent-alert-unread="{{ $notif->is_read ? 'false' : 'true' }}">
+                    <div style="display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1;">
+                        <div class="pf-alert-icon {{ $iconTone }}">
+                            @if($isWarning)
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                            @elseif($isAbsence)
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m14 14-4 4"/><path d="m10 14 4 4"/></svg>
+                            @else
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                            @endif
+                        </div>
 
-    {{-- Notifications List --}}
-    <x-card type="section" style="padding: 0;">
-        @if($notifications->count() > 0)
-            <div class="list-group list-group-flush" style="border-radius: 20px;">
-                @foreach($notifications as $notification)
-                    <div class="list-group-item parent-alert-item" data-parent-alert-unread="{{ $notification->is_read ? 'false' : 'true' }}" style="background: {{ $notification->is_read ? 'transparent' : 'rgba(255,235,190,0.04)' }}; border-bottom: 1px solid rgba(255,215,145,0.08); padding: 24px 20px; transition: background 0.3s; position: relative;">
-                        @if(!$notification->is_read)
-                            <div data-parent-alert-new style="position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #cfa46f; border-top-right-radius: 4px; border-bottom-right-radius: 4px;"></div>
-                        @endif
-                        <div class="parent-alert-content" style="display: flex; gap: 20px;">
-                            <div>
-                                @if($notification->type === 'system_update')
-                                    <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(16,185,129,0.18); color: #34d399; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; border: 1px solid rgba(16,185,129,0.35);">
-                                        <i class="bi bi-rocket-takeoff-fill"></i>
-                                    </div>
-                                @elseif(str_contains($notification->type, 'warning'))
-                                    <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(239,83,80,0.15); color: #ef5350; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; border: 1px solid rgba(239,83,80,0.2);">
-                                        <i class="bi bi-exclamation-triangle-fill"></i>
-                                    </div>
-                                @else
-                                    <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(66,165,245,0.15); color: #42a5f5; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; border: 1px solid rgba(66,165,245,0.2);">
-                                        <i class="bi bi-info-circle-fill"></i>
-                                    </div>
+                        <div style="min-width:0;flex:1;">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <strong style="font-size:13px;color:var(--pf-text);">{{ $titleLabel }}</strong>
+                                @if(!$notif->is_read)
+                                    <span data-parent-alert-new style="width:7px;height:7px;border-radius:50%;background:var(--pf-rose);display:inline-block;" title="Unread"></span>
                                 @endif
                             </div>
-                            <div style="flex: 1; min-width: 0;">
-                                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 10px;">
-                                    <div class="parent-alert-meta" style="font-size: 0.95rem; font-weight: 700; color: #f3e7cd; display: flex; align-items: center; gap: 8px;">
-                                        {{ $notification->user_id === Auth::id() ? ($notification->relatedStudent?->name ?? 'Your alert') : $notification->user->name }}
-                                        @if($notification->subject)
-                                            <span style="color: #b39b82; font-weight: 500;">&bull; {{ $notification->subject->name ?? $notification->subject_code }}</span>
-                                        @endif
-                                        @if(!$notification->is_read)
-                                            <span data-parent-alert-new class="ent-badge ent-badge-warning" style="font-size: 0.65rem; padding: 2px 6px;">New</span>
-                                        @endif
-                                    </div>
-                                    <div style="font-size: 0.8rem; color: #8f826f; font-weight: 500;">
-                                        <i class="bi bi-clock me-1"></i>{{ $notification->created_at->diffForHumans() }}
-                                    </div>
-                                </div>
-                                <p style="margin: 0; color: #e7dcc8; font-size: 0.95rem; line-height: 1.6;">
-                                    {{ $notification->message }}
-                                </p>
-                            </div>
+                            @if($studentName)
+                                <div style="font-size:11.5px;color:var(--pf-rose);font-weight:500;margin-top:2px;">{{ $studentName }}</div>
+                            @endif
+                            <p style="margin:4px 0 0;font-size:12.5px;color:var(--pf-text-secondary);line-height:1.5;">{{ $notif->message }}</p>
                         </div>
                     </div>
-                @endforeach
-            </div>
 
-            {{-- Pagination --}}
-            <div style="padding: 16px 24px; border-top: 1px solid rgba(255,215,145,0.08);">
-                {{ $notifications->links() }}
-            </div>
-        @else
-            <div class="ent-empty parent-empty" style="padding: 60px;">
-                <div class="ent-empty-icon" style="width:72px;height:72px;font-size:2.5rem; margin-bottom:16px;">
-                    <i class="bi bi-bell-slash"></i>
-                </div>
-                <div class="ent-empty-text">No notifications</div>
-                <div style="color: #8f826f; font-size: 0.9rem; margin-top: 8px;">You're all caught up!</div>
-            </div>
+                    <span class="pf-card-sub" style="flex-shrink:0;white-space:nowrap;">{{ $notif->created_at->diffForHumans() }}</span>
+                </article>
+            @endforeach
+        </div>
+
+        @if($notifications->hasPages())
+            <div class="pf-pagination">{{ $notifications->links() }}</div>
         @endif
-    </x-card>
+    @else
+        <section class="pf-card">
+            <div class="pf-empty">
+                <div class="pf-empty-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                </div>
+                <h2 class="pf-empty-title">You're all caught up</h2>
+                <p class="pf-empty-text">There are no attendance alerts or school messages matching your filter right now.</p>
+            </div>
+        </section>
+    @endif
 </div>
-
-
 @endsection

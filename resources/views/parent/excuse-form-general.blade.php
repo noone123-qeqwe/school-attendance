@@ -1,24 +1,23 @@
 @extends('layouts.app')
-@section('page-title', 'Submit General Excuse')
+@section('page-title', 'Submit Excuse Letter')
 
 @section('content')
-<div class="parent-page parent-form-page" style="max-width: 800px; margin: 0 auto;">
-    <x-back-link :href="route('parent.excuses')" label="Back to Excuse Letters" variant="plain" style="color: #b39b82; text-decoration: none; align-items: center; gap: 8px; font-weight: 600; font-size: 0.9rem; margin-bottom: 24px;" />
-
-    <h2 style="color: #f3e7cd; font-weight: 800; margin-bottom: 24px;">
-        <i class="bi bi-pencil-square" style="color: #cfa46f; margin-right: 8px;"></i>Submit Excuse Letter
-    </h2>
+<div class="pf-stack" style="max-width:760px;margin:0 auto;">
+    <div>
+        <x-back-link :href="route('parent.excuses')" label="Back to Excuse Requests" variant="plain" class="d-none d-md-inline-flex" />
+    </div>
 
     @if(session('error'))
-        <div style="background: rgba(239,83,80,0.1); border: 1px solid rgba(239,83,80,0.2); color: #ef5350; padding: 14px 18px; border-radius: 12px; margin-bottom: 20px; font-size: 0.88rem;">
-            <i class="bi bi-exclamation-circle me-2"></i>{{ session('error') }}
+        <div class="pf-warning-box is-severe">
+            <span class="pf-warning-sev">Error</span>
+            <p class="pf-warning-msg" style="color:var(--pf-text);">{{ session('error') }}</p>
         </div>
     @endif
 
     @if($errors->any())
-        <div style="background: rgba(239,83,80,0.1); border: 1px solid rgba(239,83,80,0.2); color: #ef5350; padding: 14px 18px; border-radius: 12px; margin-bottom: 20px; font-size: 0.88rem;">
-            <i class="bi bi-exclamation-circle me-2"></i>
-            <ul style="margin: 0; padding-left: 18px;">
+        <div class="pf-warning-box is-severe">
+            <span class="pf-warning-sev">Please fix the following</span>
+            <ul style="margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--pf-text);">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -26,42 +25,56 @@
         </div>
     @endif
 
-    <x-card type="section" style="padding: 32px;">
+    <section class="pf-card">
+        <div class="pf-card-head">
+            <div>
+                <h2 class="pf-card-title" style="font-size:15px;">Submit Absence Excuse Letter</h2>
+                <p class="pf-card-sub" style="margin:2px 0 0;">Send an absence explanation and optional medical or family document directly to the instructor.</p>
+            </div>
+        </div>
+
         @if($children->isEmpty())
-            <div class="parent-empty"><h2 class="h5">Link a student first</h2><p>Connect your student's account before submitting an excuse.</p><a class="ent-btn ent-btn-primary" href="{{ route('parent.link.form') }}">Link student</a></div>
+            <div class="pf-empty">
+                <h3 class="pf-empty-title">Link a student first</h3>
+                <p class="pf-empty-text">Connect your child's student account before submitting an excuse letter.</p>
+                <a class="pf-btn pf-btn-primary" href="{{ route('parent.link.form') }}">Link Student</a>
+            </div>
         @endif
-        <form @if($children->isEmpty()) hidden @endif method="POST" action="{{ route('parent.excuses.store_general') }}" enctype="multipart/form-data">
+
+        <form @if($children->isEmpty()) hidden @endif method="POST" action="{{ route('parent.excuses.store_general') }}" enctype="multipart/form-data" class="pf-stack" id="generalExcuseForm">
             @csrf
-            
-            <div style="margin-bottom: 24px;">
-                <label class="ent-label" for="childSelect">Select child</label>
-                <select id="childSelect" name="child_id" class="ent-input" required onchange="updateAttendanceOptions()">
+
+            <div>
+                <label class="pf-label" for="childSelect">Select Child <span style="color:var(--pf-danger);">*</span></label>
+                <select id="childSelect" name="child_id" class="pf-select" required onchange="updateAttendanceOptions()">
                     <option value="">Select a child...</option>
                     @foreach($children as $child)
-                        <option value="{{ $child->id }}" @selected((string) old('child_id', request('child_id')) === (string) $child->id) data-attendances="{{ json_encode($child->attendances->map(function($a) {
-                            return [
-                                'id' => $a->id,
-                                'date' => \Carbon\Carbon::parse($a->date)->format('M d, Y'),
-                                'subject' => $a->subject->name ?? $a->subject_code,
-                                'status' => $a->status
-                            ];
-                        })) }}">
+                        <option value="{{ $child->id }}"
+                                @selected((string) old('child_id', request('child_id')) === (string) $child->id)
+                                data-attendances="{{ json_encode($child->attendances->map(function($a) {
+                                    return [
+                                        'id' => $a->id,
+                                        'date' => \Carbon\Carbon::parse($a->date)->format('M d, Y'),
+                                        'subject' => $a->subject->name ?? $a->subject_code,
+                                        'status' => $a->status,
+                                    ];
+                                })) }}">
                             {{ $child->name }}
                         </option>
                     @endforeach
                 </select>
             </div>
 
-            <div style="margin-bottom: 24px;">
-                <label class="ent-label" for="attendanceSelect">Absence or lateness to excuse</label>
-                <select id="attendanceSelect" data-selected="{{ old('attendance_id') }}" name="attendance_id" class="ent-input" required disabled>
+            <div>
+                <label class="pf-label" for="attendanceSelect">Absence or Lateness to Excuse <span style="color:var(--pf-danger);">*</span></label>
+                <select id="attendanceSelect" data-selected="{{ old('attendance_id') }}" name="attendance_id" class="pf-select" required disabled>
                     <option value="">First select a child...</option>
                 </select>
             </div>
 
-            <div style="margin-bottom: 24px;">
-                <label class="ent-label" for="reasonType">Reason category <span style="color: #ef5350;">*</span></label>
-                <select id="reasonType" name="reason_type" class="ent-input" onchange="toggleCustomReason(this)">
+            <div>
+                <label class="pf-label" for="reasonType">Reason Category <span style="color:var(--pf-danger);">*</span></label>
+                <select id="reasonType" name="reason_type" class="pf-select" onchange="toggleCustomReason(this)">
                     <option value="">Select a reason...</option>
                     <option value="illness" @selected(old('reason_type') === 'illness')>Illness / Medical Condition</option>
                     <option value="medical_appointment" @selected(old('reason_type') === 'medical_appointment')>Medical / Dental Appointment</option>
@@ -75,80 +88,76 @@
                 </select>
             </div>
 
-            <div style="margin-bottom: 24px;">
-                <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom: 8px;">
-                    <label class="ent-label" for="descInput" style="margin: 0;">Detailed explanation <span style="color: #ef5350;">*</span></label>
-                    <span id="charCount" style="font-size:0.75rem; color: #8f826f;">0 / 500</span>
+            <div>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+                    <label class="pf-label" for="descInput" style="margin:0;">Detailed Explanation <span style="color:var(--pf-danger);">*</span></label>
+                    <span id="charCount" class="pf-mono pf-card-sub">0 / 500</span>
                 </div>
-                <textarea name="reason" id="descInput" class="ent-input" maxlength="500" style="min-height: 120px; resize: vertical;" placeholder="Provide details about the reason for absence..." required>{{ old('reason') }}</textarea>
+                <textarea name="reason" id="descInput" class="pf-textarea" maxlength="500" placeholder="Briefly explain the reason for absence..." required>{{ old('reason') }}</textarea>
             </div>
 
-            <div style="margin-bottom: 32px;">
-                <label class="ent-label">Supporting Document <span style="color: #8f826f; font-weight: normal;">(optional)</span></label>
-                <label for="fileInput" id="dropZone" style="display:block; background: rgba(0,0,0,0.2); border: 2px dashed rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; text-align: center; cursor: pointer; transition: all 0.2s;">
-                    <i class="bi bi-cloud-arrow-up" style="font-size: 2rem; color: #cfa46f;"></i>
-                    <p style="color: #b39b82; font-size: 0.9rem; margin: 8px 0 0;" id="uploadText">
-                        Click or drag to upload &mdash; PDF, JPG, or PNG (max 5MB)
-                    </p>
-                    <input type="file" name="document" id="fileInput" class="parent-file-input" style="display: none;" accept=".pdf,.jpg,.jpeg,.png" onchange="updateFileName(this)">
+            <div>
+                <label class="pf-label" for="fileInput">Supporting Document <span class="pf-card-sub">(optional)</span></label>
+                <label for="fileInput" id="dropZone" class="pf-dropzone">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--pf-rose)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                    <span id="uploadText" style="font-size:12.5px;color:var(--pf-text-secondary);">Click or drag to upload — PDF, JPG, or PNG (max 5MB)</span>
+                    <input type="file" name="document" id="fileInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png" onchange="updateFileName(this)">
                 </label>
             </div>
 
-            <div class="parent-form-actions">
-                <a href="{{ route('parent.excuses') }}" class="ent-btn ent-btn-ghost">Cancel</a>
-                <button type="submit" class="ent-btn ent-btn-primary">
-                    <i class="bi bi-send me-1"></i> Submit Excuse
-                </button>
+            <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:4px;">
+                <a href="{{ route('parent.excuses') }}" class="pf-btn pf-btn-ghost">Cancel</a>
+                <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse Letter</button>
             </div>
         </form>
-    </x-card>
+    </section>
 </div>
 
 <script @cspNonce>
 function updateAttendanceOptions(preferred = '') {
     const childSelect = document.getElementById('childSelect');
     const attendanceSelect = document.getElementById('attendanceSelect');
-    
+    if (!childSelect || !attendanceSelect) return;
+
     if (childSelect.selectedIndex <= 0) {
         attendanceSelect.innerHTML = '<option value="">First select a child...</option>';
         attendanceSelect.disabled = true;
         return;
     }
-    
+
     const selectedOption = childSelect.options[childSelect.selectedIndex];
     const attendancesDataStr = selectedOption.getAttribute('data-attendances');
-    
     if (!attendancesDataStr) return;
-    
+
     const attendances = JSON.parse(attendancesDataStr);
-    
     attendanceSelect.disabled = false;
-    attendanceSelect.innerHTML = '<option value="">Select the date/subject...</option>';
-    
-    if (attendances.length === 0) {
+    attendanceSelect.innerHTML = '<option value="">Select the date &amp; subject...</option>';
+
+    if (!attendances.length) {
         attendanceSelect.innerHTML = '<option value="">No un-excused absences found for this child.</option>';
         attendanceSelect.disabled = true;
         return;
     }
-    
-    attendances.forEach(function(att) {
+
+    attendances.forEach(function (att) {
         const option = document.createElement('option');
         option.value = att.id;
-        option.textContent = `${att.date} — ${att.subject} (${att.status})`;
+        option.textContent = att.date + ' — ' + att.subject + ' (' + att.status + ')';
         attendanceSelect.appendChild(option);
     });
     attendanceSelect.value = String(preferred || '');
 }
-updateAttendanceOptions(document.getElementById('attendanceSelect').dataset.selected);
 
-// Character Counter
+const attSel = document.getElementById('attendanceSelect');
+if (attSel) updateAttendanceOptions(attSel.dataset.selected);
+
 const descInput = document.getElementById('descInput');
 const charCount = document.getElementById('charCount');
-if(descInput && charCount) {
+if (descInput && charCount) {
     const updateCount = () => {
         const len = descInput.value.length;
-        charCount.textContent = `${len} / 500`;
-        charCount.style.color = len >= 490 ? '#ef5350' : '#8f826f';
+        charCount.textContent = len + ' / 500';
+        charCount.style.color = len >= 490 ? 'var(--pf-danger)' : '';
     };
     descInput.addEventListener('input', updateCount);
     updateCount();
@@ -156,43 +165,26 @@ if(descInput && charCount) {
 
 function toggleCustomReason(select) {
     const textarea = document.getElementById('descInput');
-    if (select.value && select.value !== 'other') {
+    if (textarea && select.value && select.value !== 'other') {
         const selectedText = select.options[select.selectedIndex].text;
         if (!textarea.value || textarea.value === textarea.getAttribute('data-auto')) {
             textarea.value = selectedText + ': ';
             textarea.setAttribute('data-auto', selectedText + ': ');
-            if (descInput) {
-                descInput.dispatchEvent(new Event('input'));
-            }
+            textarea.dispatchEvent(new Event('input'));
         }
     }
 }
 
-// File Upload Drag and Drop
 const dropZone = document.getElementById('dropZone');
 if (dropZone) {
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-        dropZone.addEventListener(eventName, preventDefaults, false);
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(ev => {
+        dropZone.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, false);
     });
-    function preventDefaults(e) {
-        e.preventDefault();
-        e.stopPropagation();
-    }
-    ['dragenter', 'dragover'].forEach(eventName => {
-        dropZone.addEventListener(eventName, () => {
-            dropZone.style.borderColor = 'var(--gold)';
-            dropZone.style.background = 'rgba(207,164,111,0.05)';
-        }, false);
-    });
-    ['dragleave', 'drop'].forEach(eventName => {
-        dropZone.addEventListener(eventName, () => {
-            dropZone.style.borderColor = 'rgba(255,255,255,0.1)';
-            dropZone.style.background = 'rgba(0,0,0,0.2)';
-        }, false);
-    });
-    dropZone.addEventListener('drop', (e) => {
+    ['dragenter', 'dragover'].forEach(ev => dropZone.addEventListener(ev, () => dropZone.classList.add('is-dragover'), false));
+    ['dragleave', 'drop'].forEach(ev => dropZone.addEventListener(ev, () => dropZone.classList.remove('is-dragover'), false));
+    dropZone.addEventListener('drop', e => {
         const input = document.getElementById('fileInput');
-        if (e.dataTransfer.files.length) {
+        if (input && e.dataTransfer.files.length) {
             input.files = e.dataTransfer.files;
             updateFileName(input);
         }
@@ -201,13 +193,13 @@ if (dropZone) {
 
 function updateFileName(input) {
     const text = document.getElementById('uploadText');
-    const area = document.getElementById('dropZone');
+    if (!text) return;
     if (input.files.length > 0) {
         text.textContent = 'Selected file: ' + input.files[0].name;
-        area.style.borderColor = 'rgba(74, 222, 128, 0.4)';
+        text.style.color = 'var(--pf-emerald)';
     } else {
         text.textContent = 'Click or drag to upload — PDF, JPG, or PNG (max 5MB)';
-        area.style.borderColor = 'rgba(255,255,255,0.1)';
+        text.style.color = 'var(--pf-text-secondary)';
     }
 }
 </script>

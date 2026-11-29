@@ -108,13 +108,26 @@ class ParentController extends Controller
             ->groupBy('user_id')
             ->pluck('count', 'user_id');
 
+        $allSubjectAttendanceRows = $childIds->isNotEmpty()
+            ? Attendance::whereIn('user_id', $childIds)
+                ->selectRaw("user_id, subject_code,
+                    SUM(CASE WHEN LOWER(status) = 'present' THEN 1 ELSE 0 END) as present_cnt,
+                    SUM(CASE WHEN LOWER(status) = 'late' THEN 1 ELSE 0 END) as late_cnt,
+                    SUM(CASE WHEN LOWER(status) = 'absent' THEN 1 ELSE 0 END) as absent_cnt")
+                ->groupBy('user_id', 'subject_code')
+                ->get()
+                ->groupBy('user_id')
+            : collect();
+
         $now = now('Asia/Manila');
         $todayDate = $now->toDateString();
         $currentDayName = $now->format('l');
         $currentTime = $now->format('H:i:s');
+        $scheduleService = app(\App\Services\StudentScheduleService::class);
+        $dayOrder = ['Monday' => 1, 'Tuesday' => 2, 'Wednesday' => 3, 'Thursday' => 4, 'Friday' => 5, 'Saturday' => 6, 'Sunday' => 7];
 
         // Calculate stats per child
-        $childrenData = $children->map(function ($child) use ($allStreakRecords, $allWarnings, $allPendingExcuses, $allApprovedExcuses) {
+        $childrenData = $children->map(function ($child) use ($allStreakRecords, $allWarnings, $allPendingExcuses, $allApprovedExcuses, $allSubjectAttendanceRows, $scheduleService, $dayOrder, $todayDate, $currentDayName) {
             $present = (int) $child->present_count;
             $late = (int) $child->late_count;
             $absent = (int) $child->absent_count;
@@ -149,17 +162,105 @@ class ParentController extends Controller
             // Approved (excused) absences
             $excused = $allApprovedExcuses->get($child->id, 0);
 
+            // Subject attendance breakdown & upcoming class schedule
+            $enrolledSubjects = $scheduleService->subjectsFor($child);
+            $childAttByCode = collect($allSubjectAttendanceRows->get($child->id, []))->keyBy('subject_code');
+            $subjectStats = $enrolledSubjects->map(function ($subj) use ($childAttByCode) {
+                $row = $childAttByCode->get($subj->code);
+                $sp = (int) ($row->present_cnt ?? 0);
+                $sl = (int) ($row->late_cnt ?? 0);
+                $sa = (int) ($row->absent_cnt ?? 0);
+                $st = $sp + $sl + $sa;
+                $sRate = $st > 0 ? (int) round((($sp + $sl) / $st) * 100) : 100;
+
+                return (object) [
+                    'code' => (string) $subj->code,
+                    'name' => (string) $subj->name,
+                    'present' => $sp,
+                    'late' => $sl,
+                    'absent' => $sa,
+                    'total' => $st,
+                    'rate' => $sRate,
+                ];
+            })->values();
+
+            if ($subjectStats->isEmpty() && $childAttByCode->isNotEmpty()) {
+                $subjectLookup = Subject::whereIn('code', $childAttByCode->keys())->pluck('name', 'code');
+                $subjectStats = $childAttByCode->map(function ($row, $code) use ($subjectLookup) {
+                    $sp = (int) ($row->present_cnt ?? 0);
+                    $sl = (int) ($row->late_cnt ?? 0);
+                    $sa = (int) ($row->absent_cnt ?? 0);
+                    $st = $sp + $sl + $sa;
+                    return (object) [
+                        'code' => (string) $code,
+                        'name' => (string) ($subjectLookup->get($code) ?? $code),
+                        'present' => $sp,
+                        'late' => $sl,
+                        'absent' => $sa,
+                        'total' => $st,
+                        'rate' => $st > 0 ? (int) round((($sp + $sl) / $st) * 100) : 100,
+                    ];
+                })->values();
+            }
+
+            $upcomingSchedule = collect();
+            foreach ($enrolledSubjects as $subj) {
+                foreach ($subj->schedules ?? [] as $slot) {
+                    $dayName = (string) ($slot->day ?? '');
+                    if (!isset($dayOrder[$dayName])) {
+                        continue;
+                    }
+                    $startFmt = !empty($slot->start_time) ? Carbon::parse($slot->start_time)->format('g:i A') : 'TBA';
+                    $endFmt = !empty($slot->end_time) ? Carbon::parse($slot->end_time)->format('g:i A') : '';
+                    $upcomingSchedule->push((object) [
+                        'day' => $dayName,
+                        'day_order' => $dayOrder[$dayName],
+                        'start_sort' => (string) ($slot->start_time ?? '23:59:59'),
+                        'code' => (string) $subj->code,
+                        'name' => (string) $subj->name,
+                        'time' => $endFmt ? "{$startFmt} – {$endFmt}" : $startFmt,
+                        'room' => trim((string) ($slot->room ?? $subj->room ?? '')) ?: 'Room TBA',
+                        'instructor' => (string) ($subj->instructorUser?->name ?? $subj->instructor ?? 'Faculty TBA'),
+                    ]);
+                }
+            }
+            $todayOrder = $dayOrder[$currentDayName] ?? 1;
+            $upcomingSchedule = $upcomingSchedule
+                ->sortBy(fn ($item) => sprintf('%d_%s', ($item->day_order - $todayOrder + 7) % 7, $item->start_sort))
+                ->values();
+
+            // Live presence summary
+            $todayCheckin = $child->attendances->first(fn ($att) => Carbon::parse($att->date)->toDateString() === $todayDate && in_array(strtolower((string) $att->status), ['present', 'late'], true));
+            $presenceActive = $todayCheckin !== null;
+            if ($todayCheckin) {
+                $subjCode = $todayCheckin->subject->code ?? $todayCheckin->subject_code;
+                $timeStr = $todayCheckin->time_in ? Carbon::parse($todayCheckin->time_in)->format('g:i A') : 'Today';
+                $presenceLabel = "Checked in · {$subjCode} ({$timeStr})";
+            } elseif ($upcomingSchedule->isNotEmpty()) {
+                $nextClass = $upcomingSchedule->first();
+                $shortDay = substr($nextClass->day, 0, 3);
+                $presenceLabel = "Next class · {$nextClass->code} ({$shortDay} · {$nextClass->time})";
+            } else {
+                $presenceLabel = $child->attendances->isNotEmpty()
+                    ? 'Last check-in · ' . Carbon::parse($child->attendances->first()->date)->format('M d, Y')
+                    : 'Linked · Active enrollment';
+            }
+
             return (object) [
-                'child'          => $child,
-                'total'          => $total,
-                'present'        => $present,
-                'late'           => $late,
-                'absent'         => $absent,
-                'excused'        => $excused,
-                'rate'           => $rate,
-                'streak'         => $streakCount,
-                'warnings'       => $warnings,
-                'pendingExcuses' => $pendingExcuses,
+                'child'            => $child,
+                'total'            => $total,
+                'present'          => $present,
+                'late'             => $late,
+                'absent'           => $absent,
+                'excused'          => $excused,
+                'rate'             => $rate,
+                'streak'           => $streakCount,
+                'warnings'         => $warnings,
+                'pendingExcuses'   => $pendingExcuses,
+                'subjectStats'     => $subjectStats,
+                'upcomingSchedule' => $upcomingSchedule,
+                'presenceLabel'    => $presenceLabel,
+                'presenceActive'   => $presenceActive,
             ];
         });
 
@@ -685,8 +786,14 @@ class ParentController extends Controller
         $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: now()->year;
         $month = filter_var($request->query('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: now()->month;
         $attendance = $selectedChild ? $this->calendarRecords($request, $selectedChild) : [];
+        $warnings = $selectedChild
+            ? Warning::with(['subject', 'sender'])
+                ->where('user_id', $selectedChild->id)
+                ->orderBy('created_at', 'desc')
+                ->get()
+            : collect();
 
-        return view('parent.calendar', compact('children', 'selectedChild', 'year', 'month') + $attendance);
+        return view('parent.calendar', compact('children', 'selectedChild', 'year', 'month', 'warnings') + $attendance);
     }
 
     public function data(Request $request, \App\Services\CalendarService $calendarService)
@@ -757,7 +864,15 @@ class ParentController extends Controller
     public function profile()
     {
         $user = Auth::user();
-        return view('parent.profile', compact('user'));
+        $linkedChildren = $user->children()
+            ->withCount([
+                'attendances as present_count' => fn ($q) => $q->whereRaw('LOWER(status) = ?', ['present']),
+                'attendances as late_count' => fn ($q) => $q->whereRaw('LOWER(status) = ?', ['late']),
+                'attendances as absent_count' => fn ($q) => $q->whereRaw('LOWER(status) = ?', ['absent']),
+            ])
+            ->get();
+
+        return view('parent.profile', compact('user', 'linkedChildren'));
     }
 
     public function updateProfile(Request $request)

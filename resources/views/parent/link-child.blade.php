@@ -1,393 +1,154 @@
 @extends('layouts.app')
-@section('page-title', 'Link a Child')
+@section('page-title', 'My Children')
 
 @section('content')
-<style>
-.link-wizard-container {
-    max-width: 780px;
-    margin: 20px auto 40px;
-}
-.link-wizard-card {
-    background: linear-gradient(145deg, rgba(34, 20, 14, 0.85) 0%, rgba(18, 9, 6, 0.95) 100%);
-    border: 1px solid rgba(207, 164, 111, 0.25);
-    border-radius: 24px;
-    padding: 36px 32px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(16px);
-    position: relative;
-    overflow: hidden;
-    margin-bottom: 24px;
-}
-.link-wizard-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, #cfa46f 0%, #f59e0b 50%, #8f6e4a 100%);
-}
-.link-wizard-icon {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: rgba(207, 164, 111, 0.12);
-    border: 2px solid rgba(207, 164, 111, 0.3);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 18px;
-    color: var(--gold);
-    font-size: 1.8rem;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-}
+<div class="pf-stack">
+    <div>
+        <x-back-link :href="route('parent.dashboard')" label="Back to Family Overview" variant="plain" class="d-none d-md-inline-flex" />
+    </div>
 
-/* Tab Switcher for Methods */
-.link-method-nav {
-    display: flex;
-    gap: 8px;
-    background: rgba(14, 8, 5, 0.7);
-    padding: 6px;
-    border-radius: 16px;
-    border: 1px solid rgba(207, 164, 111, 0.2);
-    margin-bottom: 28px;
-}
-.link-method-btn {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 12px 16px;
-    border-radius: 12px;
-    border: none;
-    background: transparent;
-    color: #b39b82;
-    font-weight: 700;
-    font-size: 0.88rem;
-    cursor: pointer;
-    transition: all 0.25s ease;
-}
-.link-method-btn:hover {
-    color: #f3e7cd;
-}
-.link-method-btn.active {
-    background: linear-gradient(135deg, rgba(207, 164, 111, 0.2) 0%, rgba(207, 164, 111, 0.08) 100%);
-    color: #f5dfa8;
-    border: 1px solid rgba(207, 164, 111, 0.4);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
-}
-.link-method-btn .badge-rec {
-    background: rgba(34, 197, 94, 0.2);
-    color: #4ade80;
-    border: 1px solid rgba(34, 197, 94, 0.4);
-    font-size: 0.68rem;
-    padding: 2px 7px;
-    border-radius: 99px;
-    font-weight: 800;
-    text-transform: uppercase;
-}
-
-.ent-glass-input {
-    width: 100%;
-    background: rgba(14, 8, 5, 0.6) !important;
-    border: 1px solid rgba(207, 164, 111, 0.25) !important;
-    color: #ffffff !important;
-    padding: 14px 18px;
-    border-radius: 14px;
-    outline: none;
-    transition: all 0.25s ease;
-    font-size: 1rem;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
-}
-.ent-glass-input:focus {
-    border-color: var(--gold) !important;
-    background: rgba(20, 11, 7, 0.8) !important;
-    box-shadow: 0 0 0 4px rgba(207, 164, 111, 0.2), inset 0 2px 4px rgba(0,0,0,0.2) !important;
-}
-.ent-glass-input::placeholder {
-    color: rgba(255, 255, 255, 0.3);
-}
-
-.security-note-box {
-    background: rgba(207, 164, 111, 0.06);
-    border: 1px solid rgba(207, 164, 111, 0.15);
-    border-radius: 14px;
-    padding: 14px 16px;
-    margin-bottom: 24px;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-}
-
-/* Currently Linked Children Section */
-.linked-children-card {
-    background: linear-gradient(145deg, rgba(34, 20, 14, 0.85) 0%, rgba(18, 9, 6, 0.95) 100%);
-    border: 1px solid rgba(207, 164, 111, 0.25);
-    border-radius: 24px;
-    padding: 24px 28px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(16px);
-    margin-bottom: 24px;
-}
-.child-item-tile {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 16px;
-    background: rgba(255, 235, 190, 0.03);
-    border: 1px solid rgba(207, 164, 111, 0.15);
-    border-radius: 16px;
-    margin-bottom: 12px;
-    transition: all 0.2s ease;
-}
-.child-item-tile:hover {
-    background: rgba(255, 235, 190, 0.06);
-    border-color: rgba(207, 164, 111, 0.3);
-    transform: translateY(-1px);
-}
-.child-item-tile:last-child {
-    margin-bottom: 0;
-}
-.child-item-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 2px solid rgba(207, 164, 111, 0.5);
-}
-.child-item-info {
-    flex: 1;
-    min-width: 0;
-}
-.child-item-name {
-    font-size: 1rem;
-    font-weight: 800;
-    color: #f3e7cd;
-    margin-bottom: 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.child-item-meta {
-    font-size: 0.78rem;
-    color: #b39b82;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-@media (max-width: 768px) {
-    .link-wizard-container {
-        padding: 0 12px;
-        margin: 10px auto 30px;
-    }
-    .link-wizard-card, .linked-children-card {
-        padding: 22px 18px;
-        border-radius: 18px;
-    }
-    .link-method-nav {
-        flex-direction: column;
-        gap: 6px;
-    }
-    .child-item-tile {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 12px;
-    }
-    .child-item-actions {
-        display: flex;
-        gap: 8px;
-        width: 100%;
-    }
-    .child-item-actions > * {
-        flex: 1;
-        text-align: center;
-        justify-content: center;
-    }
-}
-</style>
-
-<div class="link-wizard-container">
-    {{-- Back to Dashboard Link --}}
-    <x-back-link :href="route('parent.dashboard')" label="Back to Dashboard" variant="plain" class="student-back-link mb-3 align-items-center gap-2" style="color: #b39b82; text-decoration: none; font-size: 0.88rem; font-weight: 600;" />
-
-    {{-- Currently Linked Children (if any) --}}
-    @if(isset($linkedChildren) && $linkedChildren->isNotEmpty())
-    <div class="linked-children-card">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-            <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-people-fill text-gold" style="font-size: 1.2rem;"></i>
-                <h3 style="color: #f3e7cd; font-size: 1.1rem; font-weight: 800; margin: 0;">Your linked children</h3>
+    <div class="pf-children-grid">
+        {{-- Left Column: Linked Children List --}}
+        <section class="pf-stack" style="gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+                <h2 class="pf-card-title" style="font-size:14.5px;">Linked Students ({{ $linkedChildren->count() }})</h2>
             </div>
-            <span class="badge" style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-size: 0.75rem; border-radius: 99px; padding: 4px 10px;">
-                {{ $linkedChildren->count() }} connected
-            </span>
-        </div>
 
-        <div>
-            @foreach($linkedChildren as $child)
-            <div class="child-item-tile" id="child-tile-{{ $child->id }}">
-                <div class="d-flex align-items-center gap-3 min-w-0 flex-fill">
-                    <img src="{{ $child->profile_photo_url }}" alt="{{ $child->name }}" class="child-item-avatar">
-                    <div class="child-item-info">
-                        <div class="child-item-name">{{ $child->name }}</div>
-                        <div class="child-item-meta">
-                            <span><i class="bi bi-person-badge me-1"></i>{{ $child->student_number ?? 'ID: ' . $child->id }}</span>
-                            @if($child->course)
-                                <span>•</span>
-                                <span><i class="bi bi-mortarboard me-1"></i>{{ $child->course }}</span>
-                            @endif
-                            @if($child->year_level)
-                                <span>•</span>
-                                <span>Year {{ $child->year_level }}</span>
+            @forelse($linkedChildren as $child)
+                @php
+                    $parts = preg_split('/\s+/', trim((string) $child->name)) ?: [];
+                    $cInitials = mb_strtoupper(mb_substr($parts[0] ?? 'S', 0, 1))
+                        . (count($parts) > 1 ? mb_strtoupper(mb_substr($parts[count($parts) - 1], 0, 1)) : mb_strtoupper(mb_substr($parts[0] ?? 'T', 1, 1)));
+                    $hasAvatar = !empty($child->profile_image);
+                    $avatarUrl = $hasAvatar
+                        ? (str_starts_with($child->profile_image, 'http') ? $child->profile_image : public_storage_url($child->profile_image))
+                        : null;
+                    $courseInfo = trim(($child->course ?: 'Student') . ($child->section ? ' ' . $child->section : '')) . ' · Year ' . ($child->year_level ?: '1') . ' · Sem ' . ($child->semester ?: '1');
+                @endphp
+                <div class="pf-child-row-card" id="child-tile-{{ $child->id }}">
+                    <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
+                        <div class="pf-child-avatar-sq">
+                            @if($hasAvatar)
+                                <img src="{{ $avatarUrl }}" alt="{{ $child->name }}">
+                            @else
+                                {{ trim($cInitials) ?: 'ST' }}
                             @endif
                         </div>
+                        <div style="min-width:0;">
+                            <div style="font-size:13.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $child->name }}</div>
+                            <div class="pf-card-sub" style="margin-top:2px;">
+                                @if($child->student_number)
+                                    <span class="pf-mono" style="color:var(--pf-rose);">{{ $child->student_number }}</span> ·
+                                @endif
+                                {{ $courseInfo }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                        <a href="{{ route('parent.dashboard', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-ghost is-sm" style="color:var(--pf-rose);">View</a>
+                        <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-ghost is-sm">Attendance</a>
+                        <button type="button" class="pf-btn pf-btn-danger is-sm" onclick="confirmUnlinkChild({{ $child->id }}, '{{ addslashes($child->name) }}')">Unlink</button>
                     </div>
                 </div>
-                <div class="d-flex align-items-center gap-2 child-item-actions">
-                    <a href="{{ route('parent.child', $child) }}" class="btn-action-ghost d-inline-flex align-items-center gap-1" style="padding: 8px 14px; font-size: 0.82rem; border-radius: 10px; text-decoration: none; color: #f3e7cd;">
-                        <i class="bi bi-bar-chart-fill"></i> Attendance
-                    </a>
-                    <button type="button" class="btn-action-danger d-inline-flex align-items-center gap-1" style="padding: 8px 14px; font-size: 0.82rem; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.12); color: #fca5a5; cursor: pointer;"
-                        onclick="confirmUnlinkChild({{ $child->id }}, '{{ addslashes($child->name) }}')">
-                        <i class="bi bi-link-45deg"></i> Unlink
-                    </button>
-                </div>
-            </div>
-            @endforeach
-        </div>
-    </div>
-    @endif
-
-    {{-- Connect New Student Card --}}
-    <div class="link-wizard-card">
-        <div class="link-wizard-icon">
-            <i class="bi bi-person-plus-fill"></i>
-        </div>
-
-        <div class="text-center mb-4">
-            <h2 style="color: #ffffff; font-weight: 800; font-size: clamp(1.3rem, 3vw, 1.7rem); margin: 0 0 6px 0; letter-spacing: -0.5px;">
-                Add a child to your account
-            </h2>
-            <p style="color: #b39b82; font-size: 0.9rem; margin: 0;">
-                The link code is the fastest option. Choose the email code only if you do not have a link code.
-            </p>
-        </div>
-
-        <!-- Method Navigation -->
-        <div class="link-method-nav">
-            <button type="button" class="link-method-btn active" id="tabBtnCode" aria-controls="methodCodeSection" aria-pressed="true" onclick="switchMethodTab('code')">
-                <i class="bi bi-upc-scan"></i>
-                <span>Use a link code</span>
-                <span class="badge-rec">Recommended</span>
-            </button>
-            <button type="button" class="link-method-btn" id="tabBtnOtp" aria-controls="methodOtpSection" aria-pressed="false" onclick="switchMethodTab('otp')">
-                <i class="bi bi-envelope-check"></i>
-                <span>Use student ID and email code</span>
-            </button>
-        </div>
-
-        <!-- METHOD 1: INSTANT LINK CODE (RECOMMENDED) -->
-        <div id="methodCodeSection">
-            <div class="security-note-box">
-                <i class="bi bi-lightning-charge-fill text-gold" style="font-size: 1.25rem; flex-shrink: 0; margin-top: 2px;"></i>
-                <div style="font-size: 0.85rem; color: #e6dbce; line-height: 1.5;">
-                    Ask your child for their <strong>Student ID</strong> and <strong>6-digit link code</strong>. They can find the code in <strong>Student Portal &gt; Settings &gt; Guardians</strong>.
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label for="instant_student_number" style="color: #cfa46f; font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">
-                    Child's student ID
-                </label>
-                <input type="text" id="instant_student_number" class="ent-glass-input" placeholder="Enter your child's Student ID" maxlength="50" autocomplete="off" inputmode="numeric">
-            </div>
-
-            <div class="mb-4 text-center">
-                <label for="instant_code" style="color: #cfa46f; font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; display: block;">
-                    6-digit link code
-                </label>
-                <input type="text" id="instant_code" inputmode="numeric" class="ent-glass-input text-center" placeholder="000000" maxlength="6" autocomplete="one-time-code"
-                    style="font-size: 2.2rem; letter-spacing: 12px; font-weight: 800; padding: 16px; font-family: monospace; max-width: 320px; margin: 0 auto; display: block;">
-                <div style="font-size: 0.78rem; color: #a8947f; margin-top: 8px;">
-                    Link Codes expire 15 minutes after student generates them.
-                </div>
-            </div>
-
-            <button type="button" id="btn-verify-code" class="btn-modern-gold w-100 justify-content-center" style="padding: 14px; font-size: 1rem;">
-                Link this student <i class="bi bi-check-circle-fill ms-2"></i>
-            </button>
-        </div>
-
-        <!-- METHOD 2: STUDENT NUMBER + OTP -->
-        <div id="methodOtpSection" style="display: none;">
-            <!-- Step Indicator -->
-            <div class="wizard-step-tracker" style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 24px;">
-                <div class="step-dot active" id="dot1" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; color: #f3e7cd; text-transform: uppercase;">
-                    <span style="width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: #140d07; display: flex; align-items: center; justify-content: center; font-size: 0.72rem;">1</span>
-                    <span>Student ID</span>
-                </div>
-                <div style="width: 36px; height: 1px; background: rgba(207, 164, 111, 0.2);"></div>
-                <div class="step-dot" id="dot2" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; color: #8f826f; text-transform: uppercase;">
-                    <span style="width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(207, 164, 111, 0.3); background: rgba(255, 255, 255, 0.05); display: flex; align-items: center; justify-content: center; font-size: 0.72rem;">2</span>
-                    <span>Email confirmation</span>
-                </div>
-            </div>
-
-            <!-- STEP 1: ENTER STUDENT NUMBER -->
-            <div id="step1">
-                <div class="security-note-box">
-                    <i class="bi bi-shield-lock-fill text-gold" style="font-size: 1.2rem; flex-shrink: 0; margin-top: 2px;"></i>
-                    <div style="font-size: 0.84rem; color: #e6dbce; line-height: 1.5;">
-                        Enter your child's <strong>student ID</strong>. A 6-digit confirmation code will be sent to their registered school email.
+            @empty
+                <div class="pf-card">
+                    <div class="pf-empty" style="padding:28px 14px;">
+                        <p class="pf-empty-title" style="font-size:13.5px;">No students linked yet</p>
+                        <p class="pf-empty-text">Use the form on this page to connect your child's student account.</p>
                     </div>
                 </div>
+            @endforelse
+        </section>
 
-                <div class="mb-4">
-                    <label for="student_number" style="color: #cfa46f; font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">
-                        Child's student ID
-                    </label>
-                    <input type="text" id="student_number" class="ent-glass-input" placeholder="e.g. 20260001" maxlength="50" autocomplete="off">
-                </div>
+        {{-- Right Column: Link Another Student Wizard --}}
+        <section class="pf-card">
+            <div style="margin-bottom:14px;">
+                <h2 class="pf-card-title" style="font-size:15px;">Link Another Student</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Connect a student using their 6-digit link code (fastest) or Student ID + school email code.</p>
+            </div>
 
-                <button type="button" id="btn-send-otp" class="btn-modern-gold w-100 justify-content-center" style="padding: 14px; font-size: 1rem;">
-                    Send confirmation code <i class="bi bi-arrow-right ms-2"></i>
+            <div class="pf-seg-tabs" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:14px;">
+                <button type="button" class="pf-seg-tab active" id="tabBtnCode" aria-controls="methodCodeSection" aria-pressed="true" onclick="switchMethodTab('code')">
+                    <span>Link Code</span>
+                </button>
+                <button type="button" class="pf-seg-tab" id="tabBtnOtp" aria-controls="methodOtpSection" aria-pressed="false" onclick="switchMethodTab('otp')">
+                    <span>Student ID + Email</span>
                 </button>
             </div>
 
-            <!-- STEP 2: ENTER OTP -->
-            <div id="step2" style="display: none;">
-                <div class="security-note-box" style="background: rgba(52, 211, 153, 0.08); border-color: rgba(52, 211, 153, 0.25);">
-                    <i class="bi bi-envelope-check-fill" style="color: #34d399; font-size: 1.2rem; flex-shrink: 0; margin-top: 2px;"></i>
-                    <div style="font-size: 0.84rem; color: #e6dbce; line-height: 1.5;">
-                        Code sent. Ask your child for the 6-digit code received in their school email.
+            {{-- METHOD 1: INSTANT 6-DIGIT LINK CODE --}}
+            <div id="methodCodeSection" class="pf-stack" style="gap:12px;">
+                <div class="pf-note-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--pf-rose)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    <div>
+                        Ask your child for their <strong style="color:var(--pf-text);">Student ID</strong> and <strong style="color:var(--pf-text);">6-digit link code</strong> from <strong style="color:var(--pf-text);">Student Portal &gt; Settings &gt; Guardians</strong>.
                     </div>
                 </div>
 
-                <div class="mb-4">
-                    <label for="otp_code" style="color: #cfa46f; font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block; text-align: center;">
-                        6-digit confirmation code
-                    </label>
-                    <input type="text" id="otp_code" inputmode="numeric" class="ent-glass-input" placeholder="000000" maxlength="6" autocomplete="one-time-code"
-                        style="text-align: center; font-size: 2rem; letter-spacing: 14px; font-weight: 800; padding: 16px; font-family: monospace;">
+                <div>
+                    <label class="pf-label" for="instant_student_number">Child's Student ID</label>
+                    <input type="text" id="instant_student_number" class="pf-input" placeholder="e.g. 20260001" maxlength="50" autocomplete="off" inputmode="numeric">
                 </div>
 
-                <div class="d-flex gap-3">
-                    <button type="button" id="btn-back" class="parent-btn-action btn-action-ghost flex-fill justify-content-center" style="padding: 14px; font-size: 0.95rem;">
-                        <i class="bi bi-arrow-left me-1"></i> Back
+                <div>
+                    <label class="pf-label" for="instant_code">6-Digit Link Code</label>
+                    <input type="text" id="instant_code" inputmode="numeric" class="pf-input pf-code-input" placeholder="000000" maxlength="6" autocomplete="one-time-code">
+                    <div class="pf-card-sub" style="margin-top:5px;">Link codes expire 15 minutes after the student generates them.</div>
+                </div>
+
+                <button type="button" id="btn-verify-code" class="pf-btn pf-btn-primary pf-btn-full is-lg">
+                    Verify &amp; Link Student
+                </button>
+            </div>
+
+            {{-- METHOD 2: STUDENT NUMBER + EMAIL OTP --}}
+            <div id="methodOtpSection" style="display:none;">
+                <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;font-size:11.5px;font-weight:600;">
+                    <span id="dot1" style="color:var(--pf-rose);">1. Student ID</span>
+                    <span style="color:var(--pf-text-muted);">&rarr;</span>
+                    <span id="dot2" style="color:var(--pf-text-muted);">2. Email Code</span>
+                </div>
+
+                <div id="step1" class="pf-stack" style="gap:12px;">
+                    <div class="pf-note-box">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--pf-rose)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <div>Enter your child's <strong style="color:var(--pf-text);">Student ID</strong>. We will send a 6-digit confirmation code to their registered school email.</div>
+                    </div>
+
+                    <div>
+                        <label class="pf-label" for="student_number">Child's Student ID</label>
+                        <input type="text" id="student_number" class="pf-input" placeholder="e.g. 20260001" maxlength="50" autocomplete="off">
+                    </div>
+
+                    <button type="button" id="btn-send-otp" class="pf-btn pf-btn-primary pf-btn-full is-lg">
+                        Send Confirmation Code
                     </button>
-                    <button type="button" id="btn-verify-otp" class="btn-modern-gold flex-fill justify-content-center" style="padding: 14px; font-size: 0.95rem;">
-                        Link this student <i class="bi bi-check-circle-fill ms-2"></i>
-                    </button>
+                </div>
+
+                <div id="step2" class="pf-stack" style="display:none;gap:12px;">
+                    <div class="pf-standing-good">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <div>
+                            <div class="pf-standing-good-title">Confirmation code sent</div>
+                            <div class="pf-standing-good-text">Ask your child for the 6-digit code sent to their school email.</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="pf-label" for="otp_code">6-Digit Confirmation Code</label>
+                        <input type="text" id="otp_code" inputmode="numeric" class="pf-input pf-code-input" placeholder="000000" maxlength="6" autocomplete="one-time-code">
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                        <button type="button" id="btn-back" class="pf-btn pf-btn-ghost is-lg">Back</button>
+                        <button type="button" id="btn-verify-otp" class="pf-btn pf-btn-primary is-lg">Link Student</button>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Status Message Banner -->
-        <div id="status-message" role="status" aria-live="polite" style="margin-top: 20px; display: none; padding: 14px 18px; border-radius: 12px; font-size: 0.88rem; text-align: center;"></div>
+            <div id="status-message" role="status" aria-live="polite" style="display:none;margin-top:14px;padding:11px 14px;border-radius:10px;font-size:12.5px;text-align:center;"></div>
+        </section>
     </div>
 </div>
 
@@ -403,17 +164,17 @@ function switchMethodTab(method) {
     tabCode.setAttribute('aria-pressed', String(method === 'code'));
     tabOtp.setAttribute('aria-pressed', String(method !== 'code'));
     if (method === 'code') {
-        codeSection.style.display = 'block';
+        codeSection.style.display = 'flex';
         otpSection.style.display = 'none';
         tabCode.classList.add('active');
         tabOtp.classList.remove('active');
-        document.getElementById('instant_student_number').focus();
+        document.getElementById('instant_student_number')?.focus();
     } else {
         codeSection.style.display = 'none';
         otpSection.style.display = 'block';
         tabCode.classList.remove('active');
         tabOtp.classList.add('active');
-        document.getElementById('student_number').focus();
+        document.getElementById('student_number')?.focus();
     }
 }
 
@@ -422,19 +183,19 @@ function showStatus(message, isError) {
     if (!statusMsg) return;
     statusMsg.style.display = 'block';
     statusMsg.textContent = message;
-    if(isError) {
-        statusMsg.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
-        statusMsg.style.color = '#f87171';
-        statusMsg.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+    if (isError) {
+        statusMsg.style.background = 'var(--pf-danger-bg)';
+        statusMsg.style.color = 'var(--pf-danger)';
+        statusMsg.style.border = '1px solid var(--pf-danger-border)';
     } else {
-        statusMsg.style.backgroundColor = 'rgba(52, 211, 153, 0.15)';
-        statusMsg.style.color = '#34d399';
-        statusMsg.style.border = '1px solid rgba(52, 211, 153, 0.3)';
+        statusMsg.style.background = 'var(--pf-emerald-bg)';
+        statusMsg.style.color = 'var(--pf-emerald)';
+        statusMsg.style.border = '1px solid var(--pf-emerald-border)';
     }
 }
 
 async function confirmUnlinkChild(studentId, studentName) {
-    if (!confirm(`Are you sure you want to disconnect ${studentName} from your account? You will no longer receive attendance notifications or access their records.`)) {
+    if (!confirm('Are you sure you want to disconnect ' + studentName + ' from your account? You will no longer receive attendance alerts or access their records.')) {
         return;
     }
 
@@ -448,17 +209,12 @@ async function confirmUnlinkChild(studentId, studentName) {
             },
             body: JSON.stringify({ student_id: studentId })
         });
-
         const data = await response.json();
         if (data.success) {
             const tile = document.getElementById('child-tile-' + studentId);
-            if (tile) {
-                tile.style.opacity = '0.3';
-                tile.style.transform = 'scale(0.96)';
-                setTimeout(() => tile.remove(), 300);
-            }
+            if (tile) tile.style.opacity = '0.35';
             showStatus(data.message || 'Student unlinked successfully.', false);
-            setTimeout(() => window.location.reload(), 1000);
+            setTimeout(() => window.location.reload(), 900);
         } else {
             showStatus(data.message || 'Failed to unlink student.', true);
         }
@@ -467,7 +223,7 @@ async function confirmUnlinkChild(studentId, studentName) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const btnVerifyCode = document.getElementById('btn-verify-code');
     const instantCodeInput = document.getElementById('instant_code');
     const instantStudentNumberInput = document.getElementById('instant_student_number');
@@ -479,11 +235,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnVerifyOtp = document.getElementById('btn-verify-otp');
     const btnBack = document.getElementById('btn-back');
 
-    // Auto-check URL query param ?code=...
     const urlParams = new URLSearchParams(window.location.search);
     const codeParam = urlParams.get('code');
     const studentNumberParam = urlParams.get('student_number');
-    if (codeParam && codeParam.length === 6) {
+    if (codeParam && codeParam.length === 6 && instantCodeInput) {
         instantCodeInput.value = codeParam;
         switchMethodTab('code');
     }
@@ -491,155 +246,128 @@ document.addEventListener('DOMContentLoaded', function() {
         instantStudentNumberInput.value = studentNumberParam;
     }
 
-    // Method 1: Instant Code Verification
-    if (btnVerifyCode) {
-        btnVerifyCode.addEventListener('click', async () => {
-            const code = instantCodeInput.value.trim();
-            const studentNumber = instantStudentNumberInput.value.trim();
-            if (code.length !== 6 || !/^\d+$/.test(code)) {
-                showStatus('Please enter the 6-digit Link Code provided by the student.', true);
-                instantCodeInput.focus();
-                return;
-            }
-            if (!studentNumber) {
-                showStatus('Please enter your child\'s Student ID as well as the Link Code.', true);
-                instantStudentNumberInput.focus();
-                return;
-            }
-
-            btnVerifyCode.disabled = true;
-            btnVerifyCode.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Verifying...';
-
-            try {
-                const response = await fetch('{{ route("parent.link.code") }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify({ code: code, student_number: studentNumber })
-                });
-
-                const data = await response.json();
-                if (data.success) {
-                    showStatus(data.message + ' Redirecting to dashboard...', false);
-                    setTimeout(() => {
-                        window.location.href = '{{ route("parent.dashboard") }}';
-                    }, 1200);
-                } else {
-                    showStatus(data.message || 'Invalid or expired code.', true);
-                    btnVerifyCode.disabled = false;
-                    btnVerifyCode.innerHTML = 'Link this student <i class="bi bi-check-circle-fill ms-2"></i>';
-                }
-            } catch (err) {
-                showStatus('Network error while connecting. Please try again.', true);
+    btnVerifyCode?.addEventListener('click', async () => {
+        const code = instantCodeInput.value.trim();
+        const studentNumber = instantStudentNumberInput.value.trim();
+        if (code.length !== 6 || !/^\d+$/.test(code)) {
+            showStatus('Please enter the 6-digit Link Code provided by the student.', true);
+            instantCodeInput.focus();
+            return;
+        }
+        if (!studentNumber) {
+            showStatus('Please enter your child\'s Student ID as well as the Link Code.', true);
+            instantStudentNumberInput.focus();
+            return;
+        }
+        btnVerifyCode.disabled = true;
+        btnVerifyCode.textContent = 'Verifying...';
+        try {
+            const response = await fetch('{{ route("parent.link.code") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ code: code, student_number: studentNumber })
+            });
+            const data = await response.json();
+            if (data.success) {
+                showStatus(data.message + ' Redirecting to overview...', false);
+                setTimeout(() => { window.location.href = '{{ route("parent.dashboard") }}'; }, 1000);
+            } else {
+                showStatus(data.message || 'Invalid or expired code.', true);
                 btnVerifyCode.disabled = false;
-                btnVerifyCode.innerHTML = 'Link this student <i class="bi bi-check-circle-fill ms-2"></i>';
+                btnVerifyCode.textContent = 'Verify & Link Student';
             }
-        });
-    }
+        } catch (err) {
+            showStatus('Network error while connecting. Please try again.', true);
+            btnVerifyCode.disabled = false;
+            btnVerifyCode.textContent = 'Verify & Link Student';
+        }
+    });
 
-    // Method 2: OTP Verification
-    if (btnSendOtp) {
-        btnSendOtp.addEventListener('click', async () => {
-            const studentNumber = document.getElementById('student_number').value.trim();
-            if(!studentNumber || studentNumber.length < 3) {
-                showStatus('Please enter a valid student ID.', true);
-                return;
-            }
-
-            btnSendOtp.disabled = true;
-            btnSendOtp.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Sending...';
-
-            try {
-                const response = await fetch('{{ route("parent.link.send-otp") }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify({ student_number: studentNumber })
-                });
-
-                const data = await response.json();
-                
-                if(data.success) {
-                    showStatus(data.message, false);
-                    step1.style.display = 'none';
-                    step2.style.display = 'block';
-                    if (dot1 && dot2) {
-                        dot1.style.color = '#8f826f';
-                        dot2.style.color = '#f3e7cd';
-                    }
-                    document.getElementById('otp_code').focus();
-                } else {
-                    showStatus(data.message || 'Unable to send the confirmation code.', true);
+    btnSendOtp?.addEventListener('click', async () => {
+        const studentNumber = document.getElementById('student_number').value.trim();
+        if (!studentNumber || studentNumber.length < 3) {
+            showStatus('Please enter a valid student ID.', true);
+            return;
+        }
+        btnSendOtp.disabled = true;
+        btnSendOtp.textContent = 'Sending...';
+        try {
+            const response = await fetch('{{ route("parent.link.send-otp") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ student_number: studentNumber })
+            });
+            const data = await response.json();
+            if (data.success) {
+                showStatus(data.message, false);
+                step1.style.display = 'none';
+                step2.style.display = 'flex';
+                if (dot1 && dot2) {
+                    dot1.style.color = 'var(--pf-text-muted)';
+                    dot2.style.color = 'var(--pf-rose)';
                 }
-            } catch (error) {
-                showStatus('An unexpected error occurred.', true);
+                document.getElementById('otp_code')?.focus();
+            } else {
+                showStatus(data.message || 'Unable to send the confirmation code.', true);
             }
+        } catch (error) {
+            showStatus('An unexpected error occurred.', true);
+        }
+        btnSendOtp.disabled = false;
+        btnSendOtp.textContent = 'Send Confirmation Code';
+    });
 
-            btnSendOtp.disabled = false;
-            btnSendOtp.innerHTML = 'Send confirmation code <i class="bi bi-arrow-right ms-2"></i>';
-        });
-    }
+    btnBack?.addEventListener('click', () => {
+        step2.style.display = 'none';
+        step1.style.display = 'flex';
+        if (dot1 && dot2) {
+            dot1.style.color = 'var(--pf-rose)';
+            dot2.style.color = 'var(--pf-text-muted)';
+        }
+    });
 
-    if (btnBack) {
-        btnBack.addEventListener('click', () => {
-            step2.style.display = 'none';
-            step1.style.display = 'block';
-            if (dot1 && dot2) {
-                dot1.style.color = '#f3e7cd';
-                dot2.style.color = '#8f826f';
-            }
-        });
-    }
-
-    if (btnVerifyOtp) {
-        btnVerifyOtp.addEventListener('click', async () => {
-            const studentNumber = document.getElementById('student_number').value.trim();
-            const otp = document.getElementById('otp_code').value.trim();
-            
-            if(otp.length !== 6) {
-                showStatus('Please enter the complete 6-digit confirmation code.', true);
-                return;
-            }
-
-            btnVerifyOtp.disabled = true;
-            btnVerifyOtp.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Verifying...';
-
-            try {
-                const response = await fetch('{{ route("parent.link.verify-otp") }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify({ student_number: studentNumber, otp: otp })
-                });
-
-                const data = await response.json();
-                
-                if(data.success) {
-                    showStatus(data.message + ' Redirecting to dashboard...', false);
-                    setTimeout(() => {
-                        window.location.href = '{{ route("parent.dashboard") }}';
-                    }, 1200);
-                } else {
-                    showStatus(data.message || 'That confirmation code is invalid or has expired.', true);
-                    btnVerifyOtp.disabled = false;
-                    btnVerifyOtp.innerHTML = 'Link this student <i class="bi bi-check-circle-fill ms-2"></i>';
-                }
-            } catch (error) {
-                showStatus('An unexpected error occurred.', true);
+    btnVerifyOtp?.addEventListener('click', async () => {
+        const studentNumber = document.getElementById('student_number').value.trim();
+        const otp = document.getElementById('otp_code').value.trim();
+        if (otp.length !== 6) {
+            showStatus('Please enter the complete 6-digit confirmation code.', true);
+            return;
+        }
+        btnVerifyOtp.disabled = true;
+        btnVerifyOtp.textContent = 'Verifying...';
+        try {
+            const response = await fetch('{{ route("parent.link.verify-otp") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ student_number: studentNumber, otp: otp })
+            });
+            const data = await response.json();
+            if (data.success) {
+                showStatus(data.message + ' Redirecting to overview...', false);
+                setTimeout(() => { window.location.href = '{{ route("parent.dashboard") }}'; }, 1000);
+            } else {
+                showStatus(data.message || 'That confirmation code is invalid or has expired.', true);
                 btnVerifyOtp.disabled = false;
-                btnVerifyOtp.innerHTML = 'Link this student <i class="bi bi-check-circle-fill ms-2"></i>';
+                btnVerifyOtp.textContent = 'Link Student';
             }
-        });
-    }
+        } catch (error) {
+            showStatus('An unexpected error occurred.', true);
+            btnVerifyOtp.disabled = false;
+            btnVerifyOtp.textContent = 'Link Student';
+        }
+    });
 });
 </script>
 @endsection

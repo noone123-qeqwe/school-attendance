@@ -1,623 +1,589 @@
 @extends('layouts.app')
-@section('page-title', 'My Profile')
+@section('page-title', 'Account Settings')
 
-@section('content')
 @php
     $user = Auth::user();
+    $linkedChildren = $linkedChildren ?? collect();
+    $prefs = $user->notification_preferences ?? [];
+    $emailNotifs = $prefs['email_notifications'] ?? true;
+    $pushNotifs = $prefs['push_notifications'] ?? true;
+    $hasCustomAvatar = !empty($user->profile_image);
+    $avatarUrl = $hasCustomAvatar ? $user->profile_photo_url_with_version : null;
+    $uParts = preg_split('/\s+/', trim((string) $user->name)) ?: [];
+    $uInitials = mb_strtoupper(mb_substr($uParts[0] ?? 'G', 0, 1))
+        . (count($uParts) > 1 ? mb_strtoupper(mb_substr($uParts[count($uParts) - 1], 0, 1)) : mb_strtoupper(mb_substr($uParts[0] ?? 'D', 1, 1)));
+    $uInitials = trim($uInitials) ?: 'GD';
+    $initialTab = $errors->any() ? 'security' : 'profile';
+
+    $pfSettingsItems = [
+        [
+            'id' => 'profile',
+            'label' => 'Profile & Guardian',
+            'sub' => ($user->phone ?: 'Add phone number') . ' · Guardian details',
+            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',
+        ],
+        [
+            'id' => 'security',
+            'label' => 'Password & Email',
+            'sub' => $user->email,
+            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>',
+        ],
+        [
+            'id' => 'fingerprint',
+            'label' => 'Device Sign-in',
+            'sub' => 'FIDO2 / WebAuthn passkeys',
+            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>',
+        ],
+        [
+            'id' => 'preferences',
+            'label' => 'Alert Preferences',
+            'sub' => 'Email, in-app alerts & theme',
+            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+        ],
+        [
+            'id' => 'recovery',
+            'label' => 'Recovery Codes',
+            'sub' => 'Single-use backup sign-in codes',
+            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
+        ],
+    ];
 @endphp
 
-<style>
-.sp{max-width:1100px;margin:0 auto;}
-.pg-title{font-size:1.8rem;font-weight:800;color:#f3e7cd;letter-spacing:-.3px;}
-.pg-sub{font-size:.875rem;color:#b39b82;margin-top:2px;}
-.stabs-wrapper {
-    position: relative;
-    margin-bottom: 24px;
-    display: flex;
-    align-items: center;
-    width: 100%;
-}
-.stabs {
-    display: flex;
-    gap: 0;
-    width: 100%;
-    border-bottom: 2px solid rgba(255,215,145,0.08);
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    scroll-behavior: smooth;
-    -webkit-overflow-scrolling: touch;
-    padding-right: 48px;
-    padding-left: 2px;
-}
-.stabs::-webkit-scrollbar {
-    display: none;
-}
-.stab {
-    white-space: nowrap;
-    padding: 10px 20px;
-    font-size: .875rem;
-    font-weight: 600;
-    color: #8f826f;
-    cursor: pointer;
-    border: none;
-    background: none;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -2px;
-    transition: all .2s;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-}
-.stab.active { color: #cfa46f; border-bottom-color: #cfa46f; }
-.stab:hover { color: #f3e7cd; }
+@section('role-sidebar')
+<div class="pf-sidebar-head parent-sidebar-brand">
+    <a href="{{ route('parent.dashboard') }}" class="pf-brand" aria-label="{{ config('app.name') }} home">
+        <img src="{{ asset('images/logo.png') }}" class="pf-brand-logo" alt="School logo">
+        <span class="pf-brand-text">
+            <span class="pf-brand-title">{{ config('app.name') }}</span>
+            <span class="pf-brand-sub">Settings</span>
+        </span>
+    </a>
+    <button type="button" class="pf-sidebar-toggle" id="burgerBtn" onclick="window.toggleSidebar?.()" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Toggle sidebar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
+    </button>
+</div>
 
-.stabs-arrow {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 10;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: rgba(30, 24, 20, 0.95);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1.5px solid rgba(207, 164, 111, 0.5);
-    color: #cfa46f;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    font-size: 0.95rem;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.6), 0 0 10px rgba(207,164,111,0.3);
-    transition: all 0.25s ease;
-    padding: 0;
-}
-.stabs-arrow:hover {
-    background: rgba(45, 36, 30, 0.98);
-    border-color: #cfa46f;
-    color: #f3e7cd;
-    box-shadow: 0 6px 16px rgba(0,0,0,0.7), 0 0 14px rgba(207,164,111,0.45);
-    transform: translateY(-50%) scale(1.08);
-}
-.stabs-arrow-left {
-    left: 0;
-    display: none;
-}
-.stabs-arrow-left.visible {
-    display: flex;
-}
-.stabs-arrow-right {
-    right: 0;
-    display: flex;
-    animation: stabsArrowPulse 2.5s infinite ease-in-out;
-}
-@keyframes stabsArrowPulse {
-    0%, 100% {
-        transform: translateY(-50%) scale(1);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.6), 0 0 8px rgba(207,164,111,0.25);
-    }
-    50% {
-        transform: translateY(-50%) scale(1.12);
-        box-shadow: 0 4px 16px rgba(0,0,0,0.7), 0 0 16px rgba(207,164,111,0.5);
-    }
-}
-.stabs-wrapper.has-scroll-right::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: 52px;
-    background: linear-gradient(to right, transparent, rgba(17, 14, 12, 0.9));
-    pointer-events: none;
-    z-index: 5;
-}
-.stabs-wrapper.has-scroll-left::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 52px;
-    background: linear-gradient(to left, transparent, rgba(17, 14, 12, 0.9));
-    pointer-events: none;
-    z-index: 5;
-}
-.spanel{display:none;}.spanel.active{display:block;}
-.sc{background:rgba(255,235,190,0.02);border-radius:16px;border:1px solid rgba(255,215,145,0.08);box-shadow:0 4px 15px rgba(0,0,0,.2);overflow:hidden;margin-bottom:20px;transition:all .25s;}
-.sc:hover{box-shadow:0 8px 25px rgba(0,0,0,.3);border-color:rgba(255,215,145,0.15);}
-.sc-head{padding:28px 40px;border-bottom:1px solid rgba(255,215,145,0.06);display:flex;align-items:center;gap:20px;}
-.sc-icon{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;background:rgba(207,164,111,0.12)!important;color:#cfa46f!important;}
-.sc-title{font-size:1.15rem;font-weight:700;color:#f3e7cd;}
-.sc-sub{font-size:.9rem;color:#b39b82;margin-top:4px;}
-.sc-body{padding:40px;}
-.sl{font-size:.75rem;font-weight:700;color:#b39b82;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;display:block;}
-.si{width:100%;padding:11px 14px;border-radius:10px;border:1.5px solid rgba(255,215,145,0.12);font-size:.875rem;font-family:'Inter',sans-serif;background:rgba(255,235,190,0.05);color:#f3e7cd;transition:all .2s;outline:none;}
-.si:hover{border-color:rgba(255,215,145,0.25);background:rgba(255,235,190,0.08);}
-.si:focus{border-color:#cfa46f;background:rgba(255,235,190,0.08);box-shadow:0 0 0 3px rgba(207,164,111,.15);}
-.si option {background:#1a1d24;color:#f3e7cd;}
-.pw-wrap{position:relative;}
-.pw-wrap .si{padding-right:44px;}
-.eye-btn{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:#b39b82;font-size:1rem;cursor:pointer;background:none;border:none;padding:0;transition:color .2s;line-height:1;}
-.eye-btn:hover{color:#cfa46f;}
-.sbtn{padding:11px 28px;background:rgba(117,69,53,0.9)!important;color:#f3e7cd;font-weight:700;font-size:.875rem;border:1px solid rgba(255,215,145,0.16);border-radius:10px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)!important;transition:all .25s;}
-.sbtn:hover{background:rgba(135,87,58,0.95)!important;transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.35)!important;}
-.sbtn:active{transform:translateY(0);}
-.cancel-btn {
-    padding:11px 20px; background:rgba(255,235,190,0.05)!important; color:#b39b82!important; border:1px solid rgba(255,215,145,0.15)!important; border-radius:10px; font-weight:600; font-size:.875rem; cursor:pointer; transition:all 0.2s;
-}
-.cancel-btn:hover { background:rgba(255,235,190,0.1)!important; color:#f3e7cd!important; }
-.trow{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,215,145,0.06);}
-.trow:last-child{border-bottom:none;padding-bottom:0;}
-.tlabel{font-size:.875rem;font-weight:600;color:#f3e7cd;}
-.tsub{font-size:.78rem;color:#b39b82;margin-top:2px;}
-.form-check-input{background-color:rgba(255,235,190,0.1);border-color:rgba(255,215,145,0.2);}
-.form-check-input:checked{background-color:#cfa46f!important;border-color:#cfa46f!important;}
-.form-check-input{width:2.4em!important;height:1.3em!important;cursor:pointer;}
-.flash-ok{background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.2);color:#4ade80;border-radius:12px;padding:12px 16px;font-size:.875rem;margin-bottom:20px;display:flex;align-items:center;gap:10px;}
-.flash-err{background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.2);color:#f87171;border-radius:12px;padding:12px 16px;font-size:.875rem;margin-bottom:20px;display:flex;align-items:center;gap:10px;}
+<div class="pf-sidebar-back-wrap">
+    <a href="{{ route('parent.dashboard') }}"
+       class="pf-sidebar-back"
+       id="settingsBackToDashboardLink"
+       title="Back to Family Overview"
+       aria-label="Back to Family Overview">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        <span>Back to app</span>
+    </a>
+</div>
 
-.email-otp-digit, .otp-digit-s {
-    color: #f3e7cd !important;
-    background: rgba(255,235,190,0.05) !important;
-    border-color: rgba(255,215,145,0.12) !important;
-}
-.email-otp-digit:focus, .otp-digit-s:focus {
-    border-color: #cfa46f !important;
-    box-shadow: 0 0 0 3px rgba(207,164,111,.15) !important;
-}
+<nav class="pf-sidebar-nav" role="tablist" aria-label="Account sections">
+    @foreach($pfSettingsItems as $item)
+        @php $isActive = $item['id'] === $initialTab; @endphp
+        <button type="button"
+                id="parentAccountTab-{{ $item['id'] }}"
+                role="tab"
+                class="pf-nav-item {{ $isActive ? 'active' : '' }}"
+                data-parent-profile-tab="{{ $item['id'] }}"
+                aria-controls="tab-{{ $item['id'] }}"
+                aria-selected="{{ $isActive ? 'true' : 'false' }}"
+                tabindex="{{ $isActive ? '0' : '-1' }}"
+                onclick="switchTab('{{ $item['id'] }}', this)">
+            {!! $item['icon'] !!}
+            <span class="pf-nav-label">{{ $item['label'] }}</span>
+        </button>
+    @endforeach
+</nav>
+@endsection
 
-@media (max-width: 768px) {
-    .sp { padding-left: 15px !important; padding-right: 15px !important; }
-    .pg-title { font-size: 1.2rem; }
-    .pg-sub { font-size: 0.8rem; }
-    .stabs-wrapper {
-        margin-top: 10px;
-        margin-bottom: 20px;
-    }
-    .stabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 4px 44px 4px 4px; margin-bottom: 0; }
-    .stabs::-webkit-scrollbar { display: none; }
-    .stab { white-space: nowrap; padding: 8px 16px; font-size: 0.85rem; }
-    .sc-head { padding: 16px 20px; }
-    .sc-icon { width: 32px; height: 32px; font-size: 0.9rem; }
-    .sc-title { font-size: 0.9rem; }
-    .sc-sub { font-size: 0.75rem; }
-    .sc-body { padding: 20px; }
-    .sl { font-size: 0.7rem; }
-    .si { font-size: 0.85rem; padding: 10px 12px; }
-    .sbtn { padding: 10px 20px; font-size: 0.85rem; }
-    .trow { flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 0; }
-    .tlabel { font-size: 0.85rem; }
-    .tsub { font-size: 0.75rem; }
-}
-</style>
-
-<div class="sp">
-
-    <div style="margin-bottom:24px;">
-        <h1 class="pg-title">Your account</h1>
-        <div class="pg-sub">Manage your account, security, and preferences</div>
-    </div>
-
+@section('content')
+<div class="pf-settings-shell pf-stack" id="pfSettingsShell" data-mobile-view="{{ $errors->any() ? 'detail' : 'hub' }}">
     @if(session('success'))
-    <div class="flash-ok"><i class="bi bi-check-circle-fill fs-5"></i><span>{{ session('success') }}</span></div>
+        <div class="pf-standing-good">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            <div class="pf-standing-good-title">{{ session('success') }}</div>
+        </div>
     @endif
     @if($errors->any())
-    <div class="flash-err"><i class="bi bi-exclamation-circle-fill fs-5"></i><span>{{ $errors->first() }}</span></div>
+        <div class="pf-warning-box is-severe">
+            <span class="pf-warning-sev">Action Needed</span>
+            <p class="pf-warning-msg" style="color:var(--pf-text);">{{ $errors->first() }}</p>
+        </div>
     @endif
 
-    <!-- TABS -->
-    <div class="stabs-wrapper">
-        <button type="button" class="stabs-arrow stabs-arrow-left" id="stabsArrowLeft" onclick="scrollStabs('left')" aria-label="Scroll left">
-            <i class="bi bi-chevron-left"></i>
-        </button>
-        <div class="stabs" id="stabsNav" role="tablist" aria-label="Account sections">
-            <button class="stab active" id="parentAccountTab-profile" role="tab" data-parent-profile-tab="profile" aria-controls="tab-profile" aria-selected="true" tabindex="0" onclick="switchTab('profile',this)"><i class="bi bi-person-circle me-1"></i> Profile</button>
-            <button class="stab" id="parentAccountTab-security" role="tab" data-parent-profile-tab="security" aria-controls="tab-security" aria-selected="false" tabindex="-1" onclick="switchTab('security',this)"><i class="bi bi-shield-lock-fill me-1"></i> Security</button>
-            <button class="stab" id="parentAccountTab-fingerprint" role="tab" data-parent-profile-tab="fingerprint" aria-controls="tab-fingerprint" aria-selected="false" tabindex="-1" onclick="switchTab('fingerprint',this)"><i class="bi bi-shield-lock me-1"></i> Device sign-in</button>
-            <button class="stab" id="parentAccountTab-preferences" role="tab" data-parent-profile-tab="preferences" aria-controls="tab-preferences" aria-selected="false" tabindex="-1" onclick="switchTab('preferences',this)"><i class="bi bi-sliders me-1"></i> Preferences</button>
-        </div>
-        <button type="button" class="stabs-arrow stabs-arrow-right" id="stabsArrowRight" onclick="scrollStabs('right')" aria-label="Scroll right">
-            <i class="bi bi-chevron-right"></i>
-        </button>
-    </div>
-
-    <!-- ── TAB: PROFILE ── -->
-    <div id="tab-profile" role="tabpanel" aria-labelledby="parentAccountTab-profile" aria-hidden="false" class="spanel active">
-        <form action="{{ route('parent.profile.update') }}" method="POST" enctype="multipart/form-data">
-            @csrf
-            
-            <div class="sc">
-                <div class="sc-head">
-                    <div class="sc-icon" style="background:#fff5f5;color:#800000;"><i class="bi bi-person-circle"></i></div>
-                    <div><div class="sc-title">Personal Information</div><div class="sc-sub">Update your basic profile details</div></div>
-                </div>
-                <div class="sc-body">
-                    <div style="margin-bottom:24px;">
-                        <x-profile-photo-manager :user="$user" :size="88" avatar-id="profilePreview" />
-                    </div>
-                    
-                    <div class="row g-4">
-                        <div class="col-md-6">
-                            <label class="sl">Full Name</label>
-                            <input type="text" name="name" class="si" value="{{ old('name', $user->name) }}" required>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="sl">Phone Number</label>
-                            <input type="text" name="phone" class="si" value="{{ old('phone', $user->phone) }}" placeholder="+63 900 000 0000">
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div style="text-align: right;">
-                <button type="submit" class="sbtn"><i class="bi bi-save me-2"></i>Save Profile</button>
-            </div>
-        </form>
-    </div>
-
-    <!-- ── TAB: SECURITY ── -->
-    <div id="tab-security" role="tabpanel" aria-labelledby="parentAccountTab-security" aria-hidden="true" class="spanel">
-        <div class="sc">
-            <div class="sc-head">
-                <div class="sc-icon" style="background:#fff5f5;color:#800000;"><i class="bi bi-shield-lock-fill"></i></div>
-                <div><div class="sc-title">Security</div><div class="sc-sub">Change your email address or password</div></div>
-            </div>
-            <div class="sc-body">
-
-                <!-- ── Change Email via OTP to current email ── -->
-                <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,0.06);">
-                    <div style="font-size:.78rem;font-weight:700;color:#b39b82;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">Email Address</div>
-
-                    <div id="emailStep1">
-                        <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(255,235,190,0.05);border-radius:10px;border:1px solid rgba(255,215,145,0.12);margin-bottom:12px;">
-                            <i class="bi bi-envelope-fill" style="color:#cfa46f;"></i>
-                            <span style="font-size:.875rem;font-weight:600;color:#f3e7cd;">{{ Auth::user()->email }}</span>
-                        </div>
-                        <p style="font-size:.85rem;color:#b39b82;margin-bottom:12px;">
-                            An OTP will be sent to your <strong>current email</strong> to verify it's you before changing.
-                        </p>
-                        <button type="button" onclick="requestEmailOtp()" id="sendEmailOtpBtn" class="sbtn" style="background:linear-gradient(135deg,#2563eb,#3b82f6);box-shadow:0 4px 14px rgba(37,99,235,.25);">
-                            <i class="bi bi-envelope-fill me-2"></i>Send OTP to Current Email
-                        </button>
-                    </div>
-
-                    <div id="emailStep2" style="display:none;">
-                        <div style="background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.2);color:#4ade80;border-radius:10px;padding:10px 14px;font-size:.82rem;margin-bottom:14px;">
-                            <i class="bi bi-envelope-check me-2"></i>OTP sent to <strong>{{ Auth::user()->email }}</strong>. Check your inbox.
-                        </div>
-                        <form action="{{ route('otp.email.change') }}" method="POST">
-                            @csrf
-                            <label class="sl">Enter OTP</label>
-                            <div style="display:flex;gap:8px;margin-bottom:14px;">
-                                @for($j=1;$j<=6;$j++)
-                                <input type="text" class="email-otp-digit" maxlength="1" inputmode="numeric" id="ed{{$j}}" style="width:44px;height:50px;border-radius:10px;border:1.5px solid #e2e8f0;font-size:1.3rem;font-weight:800;text-align:center;outline:none;transition:all .2s;">
-                                @endfor
-                            </div>
-                            <input type="hidden" name="otp" id="emailOtpHidden">
-                            <label class="sl">New Email Address</label>
-                            <input type="email" name="new_email" class="si" placeholder="newemail@example.com" style="margin-bottom:14px;" required>
-                            <div style="display:flex;gap:10px;">
-                                <button type="button" onclick="cancelEmailOtp()" class="cancel-btn">Cancel</button>
-                                <button type="button" class="sbtn" style="flex:1;" onclick="collectEmailOtp(this)"><i class="bi bi-check2 me-2"></i>Change Email</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- ── Change Password via OTP ── -->
-                <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,0.06);">
-                    <div style="font-size:.78rem;font-weight:700;color:#b39b82;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">Password</div>
-
-                    <div id="otpStep1">
-                        <p style="font-size:.85rem;color:#b39b82;margin-bottom:12px;">
-                            An OTP will be sent to <strong>{{ Auth::user()->email }}</strong> before you can change your password.
-                        </p>
-                        <button type="button" onclick="requestOtp()" id="sendOtpBtn" class="sbtn" style="background:linear-gradient(135deg,#1e293b,#334155);box-shadow:0 4px 14px rgba(0,0,0,.25);">
-                            <i class="bi bi-send-fill me-2"></i>Send OTP to Email
-                        </button>
-                    </div>
-
-                    <div id="otpStep2" style="display:none;">
-                        <div style="background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.2);color:#4ade80;border-radius:10px;padding:10px 14px;font-size:.82rem;margin-bottom:16px;">
-                            <i class="bi bi-check-circle me-2"></i>OTP sent to {{ Auth::user()->email }}. Check your inbox.
-                        </div>
-                        <form action="{{ route('otp.change') }}" method="POST">
-                            @csrf
-                            <label class="sl">Enter OTP</label>
-                            <div style="display:flex;gap:8px;margin-bottom:16px;">
-                                @for($i=1;$i<=6;$i++)
-                                <input type="text" class="otp-digit-s" maxlength="1" inputmode="numeric" id="sd{{$i}}" style="width:44px;height:50px;border-radius:10px;border:1.5px solid #e2e8f0;font-size:1.3rem;font-weight:800;text-align:center;outline:none;transition:all .2s;">
-                                @endfor
-                            </div>
-                            <input type="hidden" name="otp" id="settingsOtpHidden">
-                            <label class="sl">New Password</label>
-                            <div class="pw-wrap" style="margin-bottom:12px;">
-                                <input type="password" name="password" id="spw1" class="si" placeholder="12+ chars, mixed case, number, symbol" minlength="12" required>
-                                <button type="button" class="eye-btn" onclick="togglePw('spw1',this,event)" data-toggle-password="spw1" aria-controls="spw1" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
-                            </div>
-                            <label class="sl">Confirm Password</label>
-                            <div class="pw-wrap" style="margin-bottom:16px;">
-                                <input type="password" name="password_confirmation" id="spw2" class="si" placeholder="Repeat new password" minlength="12" required>
-                                <button type="button" class="eye-btn" onclick="togglePw('spw2',this,event)" data-toggle-password="spw2" aria-controls="spw2" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
-                            </div>
-                            <div style="display:flex;gap:10px;">
-                                <button type="button" onclick="cancelOtp()" class="cancel-btn">Cancel</button>
-                                <button type="button" class="sbtn" style="flex:1;" onclick="collectOtp(this)"><i class="bi bi-check2 me-2"></i>Change Password</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- ── Recovery Codes ── -->
-                <div>
-                    <div style="font-size:.78rem;font-weight:700;color:#b39b82;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">Recovery Codes</div>
-                    <p style="font-size:.85rem;color:#b39b82;margin-bottom:12px;">
-                        Recovery codes can be used to log in if you lose access to your email or passkey. Generate new codes to invalidate old ones.
-                    </p>
-                    <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="sbtn" style="background:linear-gradient(135deg,#eab308,#ca8a04);box-shadow:0 4px 14px rgba(234,179,8,.25);">
-                        <i class="bi bi-key-fill me-2"></i>Generate Recovery Codes
-                    </button>
-                    
-                    <div id="recoveryCodesList" style="display:none;margin-top:16px;background:rgba(255,235,190,0.05);border:1px solid rgba(255,215,145,0.12);border-radius:10px;padding:16px;">
-                        <div style="font-size:.875rem;font-weight:600;color:#f87171;margin-bottom:12px;">
-                            <i class="bi bi-exclamation-triangle-fill me-2"></i>Save these codes in a safe place. They will not be shown again.
-                        </div>
-                        <div id="codesContainer" style="display:flex;flex-wrap:wrap;gap:10px;">
-                            <!-- Codes will be injected here -->
-                        </div>
-                    </div>
-                </div>
-
+    {{-- MOBILE DRILL-DOWN SETTINGS HUB --}}
+    <div class="pf-mobile-settings-hub" id="pfMobileSettingsHub">
+        <div class="pf-card" style="display:flex;align-items:center;gap:14px;">
+            <span class="pf-avatar is-lg">
+                @if($hasCustomAvatar)
+                    <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $user->name }}">
+                @else
+                    {{ $uInitials }}
+                @endif
+            </span>
+            <div style="min-width:0;">
+                <div style="font-size:14.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $user->name }}</div>
+                <div style="font-size:11.5px;color:var(--pf-rose);font-weight:500;">Parent / Guardian</div>
+                <div class="pf-card-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $user->email }}</div>
             </div>
         </div>
+
+        <div class="pf-hub-list">
+            @foreach($pfSettingsItems as $item)
+                <button type="button" class="pf-hub-row" onclick="openMobileSettingsSection('{{ $item['id'] }}')">
+                    <div class="pf-hub-row-left">
+                        <span class="pf-hub-icon">{!! $item['icon'] !!}</span>
+                        <div class="pf-hub-copy">
+                            <div class="pf-hub-title">{{ $item['label'] }}</div>
+                            <div class="pf-hub-sub">{{ $item['sub'] }}</div>
+                        </div>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--pf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+            @endforeach
+
+            <a href="{{ route('parent.link.form') }}" class="pf-hub-row">
+                <div class="pf-hub-row-left">
+                    <span class="pf-hub-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                    <div class="pf-hub-copy">
+                        <div class="pf-hub-title">My Children</div>
+                        <div class="pf-hub-sub">{{ $linkedChildren->count() }} linked {{ \Illuminate\Support\Str::plural('student', $linkedChildren->count()) }}</div>
+                    </div>
+                </div>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--pf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </a>
+        </div>
+
+        <button type="button" class="pf-btn pf-btn-danger pf-btn-full is-lg" data-trigger-logout>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            <span>Sign Out</span>
+        </button>
     </div>
 
-    <!-- ── TAB: DEVICE SIGN-IN ── -->
-    <div id="tab-fingerprint" role="tabpanel" aria-labelledby="parentAccountTab-fingerprint" aria-hidden="true" class="spanel">
-        <div class="sc">
-            <div class="sc-head">
-                <div class="sc-icon" style="background:rgba(34,197,94,0.12);color:#4ade80;"><i class="bi bi-shield-lock"></i></div>
-                <div><div class="sc-title">Device passkeys</div><div class="sc-sub">Set up a passkey for your device</div></div>
-            </div>
-            <div class="sc-body">
+    {{-- MOBILE DETAIL BACK BAR --}}
+    <div class="pf-mobile-settings-back-bar">
+        <button type="button" class="pf-btn pf-btn-ghost is-sm" id="pfMobileSettingsBackBtn" onclick="closeMobileSettingsSection()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            <span>Back to Settings</span>
+        </button>
+    </div>
 
-                <div id="webauthnUnsupported" role="status" style="display:none;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.2);color:#f87171;border-radius:14px;padding:16px 20px;font-size:.85rem;margin-bottom:16px;">
-                    <div style="display:flex;align-items:flex-start;gap:12px;">
-                        <i class="bi bi-exclamation-triangle" style="font-size:1.2rem;flex-shrink:0;margin-top:2px;"></i>
+    {{-- SETTINGS PANELS --}}
+    <div class="pf-settings-panels">
+
+        {{-- ── TAB 1: PROFILE & GUARDIAN ── --}}
+        <section id="tab-profile" role="tabpanel" aria-labelledby="parentAccountTab-profile" aria-hidden="{{ $initialTab === 'profile' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'profile' ? 'active' : '' }}">
+            <div style="margin-bottom:14px;">
+                <h2 class="pf-card-title" style="font-size:16px;">Profile &amp; Guardian Details</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Keep your contact details current so the school can reach you for urgent attendance notices.</p>
+            </div>
+
+            <div class="pf-settings-grid">
+                <form action="{{ route('parent.profile.update') }}" method="POST" enctype="multipart/form-data" class="pf-card pf-stack">
+                    @csrf
+                    <div style="padding-bottom:14px;border-bottom:1px solid var(--pf-border);">
+                        <x-profile-photo-manager :user="$user" :size="72" avatar-id="profilePreview" />
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px;">
                         <div>
-                            <div style="font-weight:700;margin-bottom:4px;">Passkey setup unavailable</div>
-                            <div id="webauthnUnsupportedMsg" style="font-size:.8rem;opacity:.85;line-height:1.5;">
-                                Passkey setup is unavailable on this device.
+                            <label class="pf-label" for="pfGuardName">Full Name</label>
+                            <input type="text" id="pfGuardName" name="name" class="pf-input" value="{{ old('name', $user->name) }}" required>
+                        </div>
+                        <div>
+                            <label class="pf-label" for="pfGuardPhone">Phone Number</label>
+                            <input type="text" id="pfGuardPhone" name="phone" class="pf-input pf-mono" value="{{ old('phone', $user->phone) }}" placeholder="+63 900 000 0000">
+                        </div>
+                    </div>
+
+                    @if($emailNotifs)<input type="hidden" name="email_notifications" value="1">@endif
+                    @if($pushNotifs)<input type="hidden" name="push_notifications" value="1">@endif
+
+                    <div style="display:flex;justify-content:flex-end;padding-top:4px;">
+                        <button type="submit" class="pf-btn pf-btn-primary">Save Changes</button>
+                    </div>
+                </form>
+
+                <div class="pf-stack" style="gap:12px;">
+                    <div class="pf-card is-tight">
+                        <div class="pf-card-head">
+                            <h3 class="pf-card-title">Connected Students ({{ $linkedChildren->count() }})</h3>
+                            <a href="{{ route('parent.link.form') }}" class="pf-link">Manage &rarr;</a>
+                        </div>
+                        @if($linkedChildren->isNotEmpty())
+                            <div class="pf-stack" style="gap:8px;">
+                                @foreach($linkedChildren as $lc)
+                                    @php
+                                        $lcTotal = (int) $lc->present_count + (int) $lc->late_count + (int) $lc->absent_count;
+                                        $lcRate = $lcTotal > 0 ? round((($lc->present_count + $lc->late_count) / $lcTotal) * 100) : null;
+                                        $lcParts = preg_split('/\s+/', trim((string) $lc->name)) ?: [];
+                                        $lcInit = mb_strtoupper(mb_substr($lcParts[0] ?? 'S', 0, 1)) . mb_strtoupper(mb_substr($lcParts[count($lcParts) - 1] ?? '', 0, 1));
+                                    @endphp
+                                    <div style="padding:9px 11px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                                            <span class="pf-child-mini-avatar" style="width:32px;height:32px;font-size:11px;">{{ trim($lcInit) ?: 'ST' }}</span>
+                                            <div style="min-width:0;">
+                                                <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $lc->name }}</div>
+                                                <div class="pf-mono pf-card-sub" style="font-size:10.5px;">{{ $lc->student_number ?: 'Student' }}@if($lc->course) · {{ $lc->course }}@endif</div>
+                                            </div>
+                                        </div>
+                                        <span class="pf-mono" style="font-size:11.5px;font-weight:600;color:{{ $lcRate === null ? 'var(--pf-text-muted)' : ($lcRate >= 90 ? 'var(--pf-emerald)' : 'var(--pf-amber-text)') }};">
+                                            {{ $lcRate === null ? '—' : $lcRate . '%' }}
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <p class="pf-card-sub" style="margin:0;">No linked students yet.</p>
+                        @endif
+                    </div>
+
+                    <div class="pf-card is-tight">
+                        <div class="pf-list-divide">
+                            <div class="pf-list-row">
+                                <span class="pf-card-sub">Guardian Status</span>
+                                <span class="pf-pill pf-pill-emerald">Verified Account</span>
+                            </div>
+                            <div class="pf-list-row">
+                                <span class="pf-card-sub">Campus</span>
+                                <span style="font-size:12px;font-weight:500;">Osmeña Colleges Mobo</span>
+                            </div>
+                            <div class="pf-list-row">
+                                <span class="pf-card-sub">Email</span>
+                                <span style="font-size:12px;font-weight:500;">{{ $user->email }}</span>
                             </div>
                         </div>
                     </div>
                 </div>
+            </div>
+        </section>
 
-                <!-- Registered devices -->
-                <div style="margin-bottom:20px;">
-                    <div style="font-size:.72rem;font-weight:700;color:#b39b82;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">Registered Devices</div>
+        {{-- ── TAB 2: PASSWORD & EMAIL ── --}}
+        <section id="tab-security" role="tabpanel" aria-labelledby="parentAccountTab-security" aria-hidden="{{ $initialTab === 'security' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'security' ? 'active' : '' }}">
+            <div style="margin-bottom:14px;">
+                <h2 class="pf-card-title" style="font-size:16px;">Password &amp; Email</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Verify with a one-time email code before updating your sign-in email or password.</p>
+            </div>
+
+            <div class="pf-settings-grid">
+                <div class="pf-card pf-stack">
+                    {{-- Change Email via OTP --}}
+                    <div style="padding-bottom:16px;border-bottom:1px solid var(--pf-border);">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                            <span class="pf-card-title">Linked Email Address</span>
+                            <span class="pf-pill pf-pill-emerald">Verified</span>
+                        </div>
+
+                        <div id="emailStep1">
+                            <div style="padding:10px 12px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);font-size:13px;font-weight:500;margin-bottom:10px;">
+                                {{ $user->email }}
+                            </div>
+                            <p class="pf-card-sub" style="margin:0 0 12px;">An OTP will be sent to your current email to verify it's you before changing.</p>
+                            <button type="button" onclick="requestEmailOtp()" id="sendEmailOtpBtn" class="pf-btn pf-btn-primary is-sm">Send OTP to Current Email</button>
+                        </div>
+
+                        <div id="emailStep2" style="display:none;">
+                            <div class="pf-standing-good" style="margin-bottom:12px;">
+                                <div class="pf-standing-good-title">OTP sent to {{ $user->email }}. Check your inbox.</div>
+                            </div>
+                            <form action="{{ route('otp.email.change') }}" method="POST" class="pf-stack" style="gap:10px;">
+                                @csrf
+                                <div>
+                                    <label class="pf-label">Enter 6-Digit OTP</label>
+                                    <div class="pf-otp-row">
+                                        @for($j = 1; $j <= 6; $j++)
+                                            <input type="text" class="pf-otp-box email-otp-digit" maxlength="1" inputmode="numeric" id="ed{{ $j }}" aria-label="Email OTP digit {{ $j }}">
+                                        @endfor
+                                    </div>
+                                    <input type="hidden" name="otp" id="emailOtpHidden">
+                                </div>
+                                <div>
+                                    <label class="pf-label" for="pfNewEmailInput">New Email Address</label>
+                                    <input type="email" id="pfNewEmailInput" name="new_email" class="pf-input" placeholder="newemail@example.com" required>
+                                </div>
+                                <div style="display:flex;gap:8px;">
+                                    <button type="button" onclick="cancelEmailOtp()" class="pf-btn pf-btn-ghost">Cancel</button>
+                                    <button type="button" class="pf-btn pf-btn-primary" onclick="collectEmailOtp(this)">Change Email</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    {{-- Change Password via OTP --}}
+                    <div>
+                        <div class="pf-card-title" style="margin-bottom:8px;">Account Password</div>
+
+                        <div id="otpStep1">
+                            <p class="pf-card-sub" style="margin:0 0 12px;">An OTP will be sent to <strong style="color:var(--pf-text);">{{ $user->email }}</strong> before you can update your password.</p>
+                            <button type="button" onclick="requestOtp()" id="sendOtpBtn" class="pf-btn pf-btn-ghost is-sm" style="color:var(--pf-rose);">Send OTP to Change Password</button>
+                        </div>
+
+                        <div id="otpStep2" style="display:none;">
+                            <div class="pf-standing-good" style="margin-bottom:12px;">
+                                <div class="pf-standing-good-title">OTP sent to {{ $user->email }}. Check your inbox.</div>
+                            </div>
+                            <form action="{{ route('otp.change') }}" method="POST" class="pf-stack" style="gap:10px;">
+                                @csrf
+                                <div>
+                                    <label class="pf-label">Enter 6-Digit OTP</label>
+                                    <div class="pf-otp-row">
+                                        @for($i = 1; $i <= 6; $i++)
+                                            <input type="text" class="pf-otp-box otp-digit-s" maxlength="1" inputmode="numeric" id="sd{{ $i }}" aria-label="Password OTP digit {{ $i }}">
+                                        @endfor
+                                    </div>
+                                    <input type="hidden" name="otp" id="settingsOtpHidden">
+                                </div>
+                                <div>
+                                    <label class="pf-label" for="spw1">New Password</label>
+                                    <div class="pf-pw-wrap">
+                                        <input type="password" name="password" id="spw1" class="pf-input" placeholder="12+ chars, mixed case, number, symbol" minlength="12" required>
+                                        <button type="button" class="pf-eye-btn" onclick="togglePw('spw1',this,event)" data-toggle-password="spw1" aria-controls="spw1" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="pf-label" for="spw2">Confirm Password</label>
+                                    <div class="pf-pw-wrap">
+                                        <input type="password" name="password_confirmation" id="spw2" class="pf-input" placeholder="Repeat new password" minlength="12" required>
+                                        <button type="button" class="pf-eye-btn" onclick="togglePw('spw2',this,event)" data-toggle-password="spw2" aria-controls="spw2" aria-label="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
+                                    </div>
+                                </div>
+                                <div style="display:flex;gap:8px;">
+                                    <button type="button" onclick="cancelOtp()" class="pf-btn pf-btn-ghost">Cancel</button>
+                                    <button type="button" class="pf-btn pf-btn-primary" onclick="collectOtp(this)">Update Password</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pf-card is-tight">
+                    <h3 class="pf-card-title" style="margin-bottom:8px;">Security Checklist</h3>
+                    <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
+                        <p style="margin:0;">Use a strong passphrase with at least 12 characters, mixed uppercase/lowercase letters, digits, and a symbol.</p>
+                        <p style="margin:0;">Every email or password update requires fresh OTP confirmation to protect your linked children's attendance records.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {{-- ── TAB 3: DEVICE SIGN-IN (PASSKEYS) ── --}}
+        <section id="tab-fingerprint" role="tabpanel" aria-labelledby="parentAccountTab-fingerprint" aria-hidden="{{ $initialTab === 'fingerprint' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'fingerprint' ? 'active' : '' }}">
+            <div style="margin-bottom:14px;">
+                <h2 class="pf-card-title" style="font-size:16px;">Device Sign-in</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Set up a FIDO2 / WebAuthn passkey for faster sign-in on supported devices.</p>
+            </div>
+
+            <section class="pf-card pf-stack">
+                <div id="webauthnUnsupported" role="status" class="pf-warning-box is-severe" style="display:none;">
+                    <span class="pf-warning-sev">Passkey Setup Unavailable</span>
+                    <p id="webauthnUnsupportedMsg" class="pf-warning-msg" style="color:var(--pf-text);">Passkey setup is unavailable on this device.</p>
+                </div>
+
+                <div>
+                    <div class="pf-label">Registered Devices</div>
                     <div id="deviceList">
-                        <div style="text-align:center;padding:24px 20px;color:#b39b82;font-size:.85rem;background:rgba(255,255,255,0.02);border-radius:12px;border:1px dashed rgba(207,164,111,0.2);" id="noDevices">
-                            <i class="bi bi-shield-lock" style="font-size:2.2rem;display:block;margin-bottom:8px;opacity:.35;color:var(--gold,#CFA46F);"></i>
-                            <div style="font-weight:600;color:#f3e7cd;margin-bottom:4px;">No passkeys registered yet</div>
-                            <div style="font-size:.78rem;color:#b39b82;">Set up a passkey on a supported device.</div>
+                        <div class="pf-empty" id="noDevices" style="padding:24px 12px;border:1px dashed var(--pf-border-strong);border-radius:12px;">
+                            <p class="pf-empty-title" style="font-size:13px;">No passkeys registered yet</p>
+                            <p class="pf-empty-text">Set up a passkey on a supported device to sign in with biometrics or device lock.</p>
                         </div>
                     </div>
                 </div>
 
-                <!-- Register button -->
                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                    <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="sbtn" style="background:linear-gradient(135deg,#16a34a,#22c55e);box-shadow:0 4px 14px rgba(22,163,74,.25);">
-                        <i class="bi bi-shield-lock me-2"></i>Set up a passkey
+                    <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="pf-btn pf-btn-primary">
+                        Set up a passkey
                     </button>
-                    <span style="font-size:.78rem;color:#b39b82;"><i class="bi bi-shield-check me-1 text-success"></i>FIDO2 / WebAuthn standard security</span>
+                    <span class="pf-card-sub">FIDO2 / WebAuthn standard security</span>
                 </div>
-                <div id="fpMessage" style="margin-top:12px;font-size:.82rem;display:none;"></div>
+                <div id="fpMessage" style="display:none;font-size:12.5px;"></div>
+            </section>
+        </section>
+
+        {{-- ── TAB 4: ALERT PREFERENCES & APPEARANCE ── --}}
+        <section id="tab-preferences" role="tabpanel" aria-labelledby="parentAccountTab-preferences" aria-hidden="{{ $initialTab === 'preferences' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'preferences' ? 'active' : '' }}">
+            <div style="margin-bottom:14px;">
+                <h2 class="pf-card-title" style="font-size:16px;">Alert Preferences &amp; Appearance</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Choose how Osmeña Colleges notifies you and customize your portal theme.</p>
             </div>
-        </div>
-    </div>
 
-    <!-- ── TAB: PREFERENCES ── -->
-    <div id="tab-preferences" role="tabpanel" aria-labelledby="parentAccountTab-preferences" aria-hidden="true" class="spanel">
-        <form action="{{ route('parent.profile.update') }}" method="POST">
-            @csrf
-            <div class="sc">
-                <div class="sc-head">
-                    <div class="sc-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-sliders"></i></div>
-                    <div><div class="sc-title">Preferences</div><div class="sc-sub">Customize your portal experience</div></div>
-                </div>
-                <div class="sc-body">
-                    
-                    @php
-                        $prefs = $user->notification_preferences ?? [];
-                        $emailNotifs = $prefs['email_notifications'] ?? true;
-                        $pushNotifs = $prefs['push_notifications'] ?? true;
-                    @endphp
+            <div class="pf-settings-grid">
+                <form action="{{ route('parent.profile.update') }}" method="POST" class="pf-card pf-stack">
+                    @csrf
+                    <input type="hidden" name="name" value="{{ $user->name }}">
+                    <input type="hidden" name="phone" value="{{ $user->phone }}">
 
-                    <div style="margin:16px 0 10px;font-size:.72rem;font-weight:700;color:#b39b82;text-transform:uppercase;letter-spacing:.5px;">Notifications</div>
+                    <div>
+                        <h3 class="pf-card-title" style="margin-bottom:10px;">Notification Channels</h3>
+                        <div class="pf-setting-row">
+                            <div>
+                                <div style="font-size:13px;font-weight:600;color:var(--pf-text);">Email Notifications</div>
+                                <div class="pf-card-sub">Receive absence alerts and school notices via email</div>
+                            </div>
+                            <label class="pf-switch" aria-label="Toggle Email Notifications">
+                                <input type="checkbox" name="email_notifications" {{ $emailNotifs ? 'checked' : '' }}>
+                                <span class="pf-switch-thumb"></span>
+                            </label>
+                        </div>
 
-                    <div class="trow">
-                        <div><div class="tlabel">Email Notifications</div><div class="tsub">Receive important alerts via email</div></div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" name="email_notifications" {{ $emailNotifs ? 'checked' : '' }}>
+                        <div class="pf-setting-row">
+                            <div>
+                                <div style="font-size:13px;font-weight:600;color:var(--pf-text);">In-App &amp; Push Alerts</div>
+                                <div class="pf-card-sub">Receive real-time alerts inside the Parent Portal</div>
+                            </div>
+                            <label class="pf-switch" aria-label="Toggle In-App Notifications">
+                                <input type="checkbox" name="push_notifications" {{ $pushNotifs ? 'checked' : '' }}>
+                                <span class="pf-switch-thumb"></span>
+                            </label>
                         </div>
                     </div>
 
-                    <div class="trow">
-                        <div><div class="tlabel">Push Notifications</div><div class="tsub">Receive alerts within the portal</div></div>
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" name="push_notifications" {{ $pushNotifs ? 'checked' : '' }}>
+                    <div style="display:flex;justify-content:flex-end;">
+                        <button type="submit" class="pf-btn pf-btn-primary">Save Preferences</button>
+                    </div>
+                </form>
+
+                <div class="pf-card pf-stack">
+                    <div>
+                        <h3 class="pf-card-title" style="margin-bottom:4px;">Portal Theme</h3>
+                        <p class="pf-card-sub" style="margin:0 0 12px;">Switch between Dark Oxblood and Light Porcelain anytime.</p>
+                        <div class="pf-theme-picker">
+                            <button type="button" class="pf-theme-option" data-theme-choice="dark" aria-pressed="true">
+                                <span class="pf-theme-swatch" style="background:linear-gradient(135deg,#0B0708 55%,#6E1D2F 55%);"></span>
+                                <span>
+                                    <strong style="display:block;font-size:12.5px;">Dark Oxblood</strong>
+                                    <span class="pf-card-sub">Default</span>
+                                </span>
+                            </button>
+                            <button type="button" class="pf-theme-option" data-theme-choice="light" aria-pressed="false">
+                                <span class="pf-theme-swatch" style="background:linear-gradient(135deg,#F8F5F6 55%,#6E1D2F 55%);"></span>
+                                <span>
+                                    <strong style="display:block;font-size:12.5px;">Light Porcelain</strong>
+                                    <span class="pf-card-sub">High-key</span>
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </div>
             </div>
+        </section>
 
-            <div style="text-align: right;">
-                <button type="submit" class="sbtn"><i class="bi bi-save me-2"></i>Save Preferences</button>
+        {{-- ── TAB 5: RECOVERY CODES ── --}}
+        <section id="tab-recovery" role="tabpanel" aria-labelledby="parentAccountTab-recovery" aria-hidden="{{ $initialTab === 'recovery' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'recovery' ? 'active' : '' }}">
+            <div style="margin-bottom:14px;">
+                <h2 class="pf-card-title" style="font-size:16px;">Recovery Codes</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Single-use backup codes let you sign in if you lose access to your email or passkey.</p>
             </div>
-        </form>
-    </div>
 
+            <div class="pf-settings-grid">
+                <div class="pf-card pf-stack">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                        <span class="pf-card-sub">Generate fresh codes to invalidate any previous batch.</span>
+                        <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="pf-btn pf-btn-primary is-sm">
+                            Generate Recovery Codes
+                        </button>
+                    </div>
+
+                    <div id="recoveryCodesList" style="display:none;" class="pf-stack">
+                        <div class="pf-warning-box is-severe">
+                            <span class="pf-warning-sev">Save These Codes Now</span>
+                            <p class="pf-warning-msg" style="color:var(--pf-text);">Store these codes in a safe place. For your security, they will not be displayed again.</p>
+                        </div>
+                        <div id="codesContainer" class="pf-recovery-grid"></div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="pf-btn pf-btn-ghost is-sm" id="copyRecoveryCodesBtn">Copy All</button>
+                            <button type="button" class="pf-btn pf-btn-ghost is-sm" id="downloadRecoveryCodesBtn">Download .txt</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pf-card is-tight">
+                    <h3 class="pf-card-title" style="margin-bottom:8px;">How Backup Codes Work</h3>
+                    <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
+                        <p style="margin:0;">Each recovery code works once. Keep a printed or offline copy stored safely outside your phone.</p>
+                        <p style="margin:0;">Generating new codes immediately invalidates all unused codes from any previous batch.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
 </div>
 
 @include('partials.profile-device-passkey-capability', ['reloadAfterRegistration' => true])
+
 <script @cspNonce>
-function updateStabsScrollArrows() {
-    const nav = document.getElementById('stabsNav');
-    const leftBtn = document.getElementById('stabsArrowLeft');
-    const rightBtn = document.getElementById('stabsArrowRight');
-    const wrapper = nav?.closest('.stabs-wrapper');
-    if (!nav || !leftBtn || !rightBtn) return;
-
-    const maxScrollLeft = nav.scrollWidth - nav.clientWidth;
-
-    if (maxScrollLeft <= 8) {
-        leftBtn.classList.remove('visible');
-        rightBtn.style.display = 'none';
-        wrapper?.classList.remove('has-scroll-left', 'has-scroll-right');
-        return;
-    }
-
-    rightBtn.style.display = '';
-
-    // Toggle left button visibility when scrolled right
-    if (nav.scrollLeft > 10) {
-        leftBtn.classList.add('visible');
-        wrapper?.classList.add('has-scroll-left');
-    } else {
-        leftBtn.classList.remove('visible');
-        wrapper?.classList.remove('has-scroll-left');
-    }
-
-    // Always keep right arrow clearly visible on mobile & desktop
-    if (nav.scrollLeft >= maxScrollLeft - 8) {
-        rightBtn.innerHTML = '<i class="bi bi-arrow-repeat"></i>';
-        rightBtn.setAttribute('title', 'Scroll to start');
-        wrapper?.classList.remove('has-scroll-right');
-    } else {
-        rightBtn.innerHTML = '<i class="bi bi-chevron-right"></i>';
-        rightBtn.setAttribute('title', 'Scroll tabs');
-        wrapper?.classList.add('has-scroll-right');
-    }
-}
-
-function scrollStabs(direction) {
-    const nav = document.getElementById('stabsNav');
-    if (!nav) return;
-    const maxScrollLeft = nav.scrollWidth - nav.clientWidth;
-
-    if (direction === 'right' && maxScrollLeft > 10 && nav.scrollLeft >= maxScrollLeft - 5) {
-        nav.scrollTo({ left: 0, behavior: 'smooth' });
-    } else {
-        const distance = 180;
-        nav.scrollBy({
-            left: direction === 'right' ? distance : -distance,
-            behavior: 'smooth'
-        });
-    }
-    setTimeout(updateStabsScrollArrows, 250);
-}
-
 function switchTab(id, btn) {
-    document.querySelectorAll('.spanel').forEach(p => p.classList.remove('active'));
-    document.querySelectorAll('.stab').forEach(b => b.classList.remove('active'));
-    const targetPanel = document.getElementById('tab-' + id);
-    if (targetPanel) targetPanel.classList.add('active');
-    document.querySelectorAll('.spanel').forEach(panel => panel.setAttribute('aria-hidden', String(panel !== targetPanel)));
+    document.querySelectorAll('.pf-settings-panel').forEach(p => {
+        const match = p.id === 'tab-' + id;
+        p.classList.toggle('active', match);
+        p.setAttribute('aria-hidden', String(!match));
+    });
     document.querySelectorAll('[data-parent-profile-tab]').forEach(tab => {
         const selected = tab.dataset.parentProfileTab === id;
+        tab.classList.toggle('active', selected);
         tab.setAttribute('aria-selected', String(selected));
         tab.tabIndex = selected ? 0 : -1;
     });
-    if (btn) {
-        btn.classList.add('active');
-        btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-    if (id === 'fingerprint') {
+    if (id === 'fingerprint' && typeof loadDevices === 'function') {
         loadDevices();
     }
-    setTimeout(updateStabsScrollArrows, 300);
+}
+
+function openMobileSettingsSection(id) {
+    switchTab(id);
+    const shell = document.getElementById('pfSettingsShell');
+    if (shell) shell.dataset.mobileView = 'detail';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function closeMobileSettingsSection() {
+    const shell = document.getElementById('pfSettingsShell');
+    if (shell) shell.dataset.mobileView = 'hub';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function togglePw(id, btn, e) {
     if (e) {
         if (e._pwToggled) return;
         e._pwToggled = true;
-        if (e.preventDefault) e.preventDefault();
-        if (e.stopPropagation) e.stopPropagation();
-    }
-    if (window.togglePassword) {
-        window.togglePassword(id, btn, e);
-        return;
+        e.preventDefault?.();
+        e.stopPropagation?.();
     }
     const i = typeof id === 'string' ? document.getElementById(id) : id;
     if (!i) return;
-
-    let start = null;
-    let end = null;
-    try {
-        start = i.selectionStart;
-        end = i.selectionEnd;
-    } catch (err) {}
-
     const isPw = i.type === 'password';
     i.type = isPw ? 'text' : 'password';
     const ic = btn ? btn.querySelector('i') : null;
     if (ic) ic.className = isPw ? 'bi bi-eye' : 'bi bi-eye-slash';
-    if (btn) {
-        btn.style.color = isPw ? '#cfa46f' : '';
-        const isConf = i.name === 'password_confirmation' || i.id === 'spw2';
-        const label = isPw 
-            ? (isConf ? 'Hide password confirmation' : 'Hide password')
-            : (isConf ? 'Show password confirmation' : 'Show password');
-        btn.setAttribute('aria-label', label);
-        btn.setAttribute('title', label);
-        btn.setAttribute('aria-pressed', isPw ? 'true' : 'false');
-    }
-
-    try {
-        i.focus();
-        if (start !== null && end !== null) {
-            i.setSelectionRange(start, end);
-        }
-    } catch (err) {}
+    if (btn) btn.setAttribute('aria-pressed', isPw ? 'true' : 'false');
 }
 
-@if($errors->any()) switchTab('security', document.querySelectorAll('.stab')[1]); @endif
-
-// ── In-app browser detection ──
-function isInAppBrowser() {
-    var ua = navigator.userAgent || '';
-    return /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Line\/|Twitter|Snapchat|MicroMessenger|KAKAOTALK/i.test(ua);
+function wireOtpInputs(selector) {
+    const digits = document.querySelectorAll(selector);
+    digits.forEach((input, idx) => {
+        input.addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/\D/g, '');
+            if (e.target.value && idx < digits.length - 1) digits[idx + 1].focus();
+        });
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Backspace' && !e.target.value && idx > 0) digits[idx - 1].focus();
+        });
+        input.addEventListener('paste', (e) => {
+            const paste = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+            paste.split('').forEach((ch, i) => { if (digits[i]) digits[i].value = ch; });
+            e.preventDefault();
+        });
+    });
+    return digits;
 }
 
-// Passkey device loading & revocation handled centrally by partials.profile-device-passkey-capability.
-
-// OTP Input Handling
-const sDigits = document.querySelectorAll('.otp-digit-s');
-sDigits.forEach((input, idx) => {
-    input.addEventListener('input', (e) => {
-        e.target.value = e.target.value.replace(/\D/g, '');
-        if (e.target.value && idx < sDigits.length - 1) sDigits[idx + 1].focus();
-    });
-    input.addEventListener('keydown', (e) => {
-        if (e.key === 'Backspace' && !e.target.value && idx > 0) sDigits[idx - 1].focus();
-    });
-    input.addEventListener('paste', (e) => {
-        const paste = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g,'').slice(0,6);
-        paste.split('').forEach((ch, i) => { if (sDigits[i]) sDigits[i].value = ch; });
-        e.preventDefault();
-    });
-});
+const sDigits = wireOtpInputs('.otp-digit-s');
+const eDigits = wireOtpInputs('.email-otp-digit');
 
 function collectOtp(btn) {
     document.getElementById('settingsOtpHidden').value = Array.from(sDigits).map(d => d.value).join('');
-    if(btn) {
+    if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+        btn.textContent = 'Processing...';
         btn.closest('form').submit();
     }
 }
@@ -625,7 +591,7 @@ function collectOtp(btn) {
 function requestOtp() {
     const btn = document.getElementById('sendOtpBtn');
     btn.disabled = true;
-    btn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Sending...';
+    btn.textContent = 'Sending...';
     fetch('{{ route("otp.change.send") }}', {
         method: 'POST',
         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' }
@@ -633,51 +599,35 @@ function requestOtp() {
         if (data.success) {
             document.getElementById('otpStep1').style.display = 'none';
             document.getElementById('otpStep2').style.display = 'block';
-            if (data.dev_otp && sDigits) {
+            if (data.dev_otp && sDigits.length) {
                 const str = String(data.dev_otp).trim();
                 sDigits.forEach((d, i) => { if (str[i]) d.value = str[i]; });
-                document.getElementById('otpHidden').value = str;
+                document.getElementById('settingsOtpHidden').value = str;
             }
-            if (sDigits[0]) sDigits[0].focus();
+            sDigits[0]?.focus();
         } else {
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
-            alert(data.message || 'Failed to send OTP.');
+            btn.textContent = 'Send OTP to Change Password';
+            window.showToast?.(data.message || 'Failed to send OTP.', 'error');
         }
-    }).catch(err => {
+    }).catch(() => {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
-        alert('Network error. Please try again.');
+        btn.textContent = 'Send OTP to Change Password';
+        window.showToast?.('Network error. Please try again.', 'error');
     });
 }
 
 function cancelOtp() {
     document.getElementById('otpStep1').style.display = 'block';
     document.getElementById('otpStep2').style.display = 'none';
-    sDigits.forEach(d => d.value = '');
+    sDigits.forEach(d => { d.value = ''; });
 }
-
-const eDigits = document.querySelectorAll('.email-otp-digit');
-eDigits.forEach((input, idx) => {
-    input.addEventListener('input', (e) => {
-        e.target.value = e.target.value.replace(/\D/g, '');
-        if (e.target.value && idx < eDigits.length - 1) eDigits[idx + 1].focus();
-    });
-    input.addEventListener('keydown', (e) => {
-        if (e.key === 'Backspace' && !e.target.value && idx > 0) eDigits[idx - 1].focus();
-    });
-    input.addEventListener('paste', (e) => {
-        const paste = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g,'').slice(0,6);
-        paste.split('').forEach((ch, i) => { if (eDigits[i]) eDigits[i].value = ch; });
-        e.preventDefault();
-    });
-});
 
 function collectEmailOtp(btn) {
     document.getElementById('emailOtpHidden').value = Array.from(eDigits).map(d => d.value).join('');
-    if(btn) {
+    if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+        btn.textContent = 'Processing...';
         btn.closest('form').submit();
     }
 }
@@ -685,7 +635,7 @@ function collectEmailOtp(btn) {
 function requestEmailOtp() {
     const btn = document.getElementById('sendEmailOtpBtn');
     btn.disabled = true;
-    btn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Sending...';
+    btn.textContent = 'Sending...';
     fetch('{{ route("otp.email.send") }}', {
         method: 'POST',
         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' }
@@ -693,38 +643,39 @@ function requestEmailOtp() {
         if (data.success) {
             document.getElementById('emailStep1').style.display = 'none';
             document.getElementById('emailStep2').style.display = 'block';
-            if (data.dev_otp && eDigits) {
+            if (data.dev_otp && eDigits.length) {
                 const str = String(data.dev_otp).trim();
                 eDigits.forEach((d, i) => { if (str[i]) d.value = str[i]; });
                 document.getElementById('emailOtpHidden').value = str;
             }
-            if (eDigits[0]) eDigits[0].focus();
+            eDigits[0]?.focus();
         } else {
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-envelope-fill me-2"></i>Send OTP to Current Email';
-            alert(data.message || 'Failed to send OTP.');
+            btn.textContent = 'Send OTP to Current Email';
+            window.showToast?.(data.message || 'Failed to send OTP.', 'error');
         }
     }).catch(() => {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-envelope-fill me-2"></i>Send OTP to Current Email';
-        alert('Network error. Please try again.');
+        btn.textContent = 'Send OTP to Current Email';
+        window.showToast?.('Network error. Please try again.', 'error');
     });
 }
 
 function cancelEmailOtp() {
     document.getElementById('emailStep1').style.display = 'block';
     document.getElementById('emailStep2').style.display = 'none';
-    eDigits.forEach(d => d.value = '');
+    eDigits.forEach(d => { d.value = ''; });
 }
 
+let generatedRecoveryCodes = [];
+
 function generateRecoveryCodes() {
-    if(!confirm("Are you sure? Generating new recovery codes will invalidate all your old codes.")) return;
-    
+    if (!confirm('Are you sure? Generating new recovery codes will invalidate all old codes.')) return;
     const btn = document.getElementById('generateCodesBtn');
-    const originalText = btn.innerHTML;
+    const orig = btn.textContent;
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating...';
-    
+    btn.textContent = 'Generating...';
+
     fetch('{{ route("recovery.generate") }}', {
         method: 'POST',
         headers: {
@@ -732,49 +683,62 @@ function generateRecoveryCodes() {
             'Content-Type': 'application/json',
             'Accept': 'application/json'
         }
-    })
-    .then(r => r.json())
-    .then(data => {
+    }).then(r => r.json()).then(data => {
         btn.disabled = false;
-        btn.innerHTML = originalText;
-        if(data.success) {
+        btn.textContent = orig;
+        if (data.success && Array.isArray(data.codes)) {
+            generatedRecoveryCodes = data.codes;
             const container = document.getElementById('codesContainer');
-            container.innerHTML = '';
+            container.replaceChildren();
             data.codes.forEach(code => {
-                const codeEl = document.createElement('div');
-                codeEl.style.cssText = 'background:rgba(0,0,0,0.2);padding:8px 12px;border-radius:6px;font-family:monospace;font-size:1.1rem;color:#f3e7cd;letter-spacing:1px;font-weight:700;';
-                codeEl.textContent = code;
-                container.appendChild(codeEl);
+                const el = document.createElement('div');
+                el.className = 'pf-recovery-code';
+                el.textContent = code;
+                container.appendChild(el);
             });
-            document.getElementById('recoveryCodesList').style.display = 'block';
-            alert('New recovery codes generated successfully. Please save them now.');
+            document.getElementById('recoveryCodesList').style.display = 'flex';
+            window.showToast?.('Fresh recovery codes generated. Save them now.', 'success');
         } else {
-            alert(data.message || 'Failed to generate recovery codes.');
+            window.showToast?.(data.message || 'Failed to generate recovery codes.', 'error');
         }
-    })
-    .catch(err => {
+    }).catch(() => {
         btn.disabled = false;
-        btn.innerHTML = originalText;
-        alert('Network error. Please try again.');
+        btn.textContent = orig;
+        window.showToast?.('Network error. Please try again.', 'error');
     });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    loadDevices();
-    updateStabsScrollArrows();
+    if (typeof loadDevices === 'function') loadDevices();
 
-    const nav = document.getElementById('stabsNav');
-    if (nav) {
-        nav.addEventListener('scroll', updateStabsScrollArrows, { passive: true });
-    }
-    window.addEventListener('resize', updateStabsScrollArrows, { passive: true });
+    document.getElementById('copyRecoveryCodesBtn')?.addEventListener('click', () => {
+        if (!generatedRecoveryCodes.length) return;
+        navigator.clipboard?.writeText(generatedRecoveryCodes.join('\n'))
+            .then(() => window.showToast?.('Recovery codes copied', 'success'))
+            .catch(() => window.showToast?.('Copy failed', 'error'));
+    });
+
+    document.getElementById('downloadRecoveryCodesBtn')?.addEventListener('click', () => {
+        if (!generatedRecoveryCodes.length) return;
+        const blob = new Blob([
+            'Osmeña Colleges Mobo — Guardian Recovery Codes\nAccount: {{ $user->email }}\n\n' + generatedRecoveryCodes.join('\n')
+        ], { type: 'text/plain;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'osmena_guardian_recovery_codes.txt';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        window.showToast?.('Downloaded recovery codes', 'success');
+    });
 
     const rawHash = window.location.hash.replace('#tab-', '').replace('#', '');
-    if (rawHash) {
-        const tabBtn = Array.from(document.querySelectorAll('.stab')).find(b => b.getAttribute('onclick')?.includes(`'${rawHash}'`));
-        if (tabBtn) {
-            switchTab(rawHash, tabBtn);
-        }
+    if (rawHash && document.getElementById('tab-' + rawHash)) {
+        switchTab(rawHash);
+        const shell = document.getElementById('pfSettingsShell');
+        if (shell) shell.dataset.mobileView = 'detail';
     }
 });
 </script>

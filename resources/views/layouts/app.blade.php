@@ -2,6 +2,8 @@
 @include('layouts.student-shell')
 @elseif(Auth::check() && Auth::user()->isTeacher())
 @include('layouts.teacher-shell')
+@elseif(Auth::check() && Auth::user()->isParent())
+@include('layouts.parent-shell')
 @else
 <!doctype html>
 <html lang="en">

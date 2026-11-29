@@ -78,7 +78,7 @@ class GlobalSearchCommandPaletteTest extends TestCase
         $this->actingAs($parent)->get(route('parent.dashboard'))
             ->assertOk()
             ->assertSee('id="cmdPaletteGroupLabel"', false)
-            ->assertSee('syncViewportMetrics', false);
+            ->assertSee('id="cmdPaletteBody"', false);
 
         $this->flushSession();
 
