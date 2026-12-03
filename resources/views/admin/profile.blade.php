@@ -7,151 +7,190 @@
     .adm-profile-header {
         display: flex;
         align-items: center;
-        gap: 20px;
-        background: rgba(255,235,190,0.04);
-        border: 1px solid rgba(255,215,145,0.1);
+        gap: 18px;
+        background: var(--af-surface-card);
+        border: 1px solid var(--af-border);
         border-radius: 16px;
         padding: 18px 22px;
-        margin-bottom: 24px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+        margin-bottom: 18px;
+        box-shadow: var(--af-shadow-card);
     }
 
     /* Avatar */
     .adm-profile-avatar {
         position: relative;
-        width: 100px;
-        height: 100px;
+        width: 96px;
+        height: 96px;
         border-radius: 50%;
-        border: 4px solid #f1f5f9;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.2);
-        background: white;
+        border: 3px solid var(--af-border-strong);
+        box-shadow: var(--af-shadow-card);
+        background: var(--af-surface-2);
         overflow: hidden;
         cursor: pointer;
-        transition: transform 0.3s, box-shadow 0.3s;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
         flex-shrink: 0;
     }
-    .adm-profile-avatar:hover { transform: scale(1.05); box-shadow: 0 8px 28px rgba(0,0,0,0.25); }
+    .adm-profile-avatar:hover { transform: scale(1.04); }
     .adm-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .adm-avatar-overlay {
         position: absolute; inset: 0;
-        background: rgba(0,0,0,0.45);
+        background: rgba(0, 0, 0, 0.5);
         display: flex; flex-direction: column;
         align-items: center; justify-content: center;
-        opacity: 0; transition: opacity 0.2s;
-        border-radius: 50%; color: white;
+        opacity: 0; transition: opacity 0.2s ease;
+        border-radius: 50%; color: #ffffff;
         font-size: 0.65rem; font-weight: 600; gap: 3px;
     }
     .adm-profile-avatar:hover .adm-avatar-overlay { opacity: 1; }
 
     /* Meta row */
-   .adm-profile-meta {
-        padding-left: 0;
-        padding-top: 0;
-        padding-bottom: 0;
-        display: flex; align-items: center;
+    .adm-profile-meta {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
         justify-content: space-between;
-        flex-wrap: wrap; gap: 10px;
-        min-height: auto;
+        flex-wrap: wrap;
+        gap: 10px;
     }
-    .adm-profile-name { font-size: 1.3rem; font-weight: 800; color: #f3e7cd; letter-spacing: -0.3px; }
-    .adm-profile-email { font-size: 0.8rem; color: #b39b82; margin-top: 2px; }
+    .adm-profile-name { font-size: 1.25rem; font-weight: 700; color: var(--af-text); letter-spacing: -0.02em; }
+    .adm-profile-email { font-size: 0.82rem; color: var(--af-text-secondary); margin-top: 2px; }
     .adm-role-badge {
         display: inline-flex; align-items: center; gap: 6px;
-        background: rgba(255,235,190,0.08); color: #f3e7cd;
-        font-size: 0.75rem; font-weight: 700;
-        padding: 5px 14px; border-radius: 99px;
-        border: 1px solid rgba(255,215,145,0.15);
+        background: var(--af-brand-pill-bg); color: var(--af-rose);
+        font-size: 0.74rem; font-weight: 700;
+        padding: 5px 13px; border-radius: 999px;
+        border: 1px solid var(--af-brand-pill-border);
     }
 
     /* Info card */
     .adm-info-card {
-        background: rgba(255,235,190,0.04); border-radius: 14px;
-        border: 1px solid rgba(255,215,145,0.1);
-        box-shadow: 0 12px 36px rgba(0,0,0,0.2);
-        overflow: hidden; margin-bottom: 16px;
-        transition: box-shadow 0.25s;
+        background: var(--af-surface-card);
+        border-radius: 14px;
+        border: 1px solid var(--af-border);
+        box-shadow: var(--af-shadow-card);
+        overflow: hidden;
+        margin-bottom: 16px;
     }
-    .adm-info-card:hover { box-shadow: 0 18px 42px rgba(0,0,0,0.28); }
     .adm-info-card-head {
-        padding: 16px 22px; border-bottom: 1px solid rgba(255,215,145,0.12);
-        display: flex; align-items: center; gap: 10px;
+        padding: 15px 20px;
+        border-bottom: 1px solid var(--af-border);
+        display: flex; align-items: center; gap: 11px;
     }
     .adm-info-card-icon {
         width: 34px; height: 34px; border-radius: 9px;
         display: flex; align-items: center; justify-content: center; font-size: 0.95rem;
-        background: rgba(255,235,190,0.08); color: #cfa46f;
+        background: var(--af-brand-pill-bg);
+        border: 1px solid var(--af-brand-pill-border);
+        color: var(--af-rose);
+        flex-shrink: 0;
     }
-    .adm-info-card-title { font-size: 0.9rem; font-weight: 700; color: #f3e7cd; }
-    .adm-info-card-sub { font-size: 0.75rem; color: #b39b82; margin-top: 1px; }
-    .adm-info-card-body { padding: 6px 22px 18px; }
+    .adm-info-card-title { font-size: 0.9rem; font-weight: 700; color: var(--af-text); }
+    .adm-info-card-sub { font-size: 0.76rem; color: var(--af-text-muted); margin-top: 1px; }
+    .adm-info-card-body { padding: 8px 20px 18px; }
 
     .adm-info-row {
-        display: flex; align-items: center; gap: 14px;
-        padding: 13px 0; border-bottom: 1px solid rgba(255,215,145,0.08);
+        display: flex; align-items: center; gap: 13px;
+        padding: 12px 0; border-bottom: 1px solid var(--af-border);
     }
     .adm-info-row:last-child { border-bottom: none; }
     .adm-info-icon {
         width: 34px; height: 34px; border-radius: 9px;
-        background: rgba(255,235,190,0.06); border: 1px solid rgba(255,215,145,0.12);
+        background: var(--af-surface-2); border: 1px solid var(--af-border);
         display: flex; align-items: center; justify-content: center;
-        color: #d4ab62; font-size: 0.9rem; flex-shrink: 0;
+        color: var(--af-rose); font-size: 0.9rem; flex-shrink: 0;
     }
-    .adm-info-lbl { font-size: 0.7rem; font-weight: 600; color: #b39b82; text-transform: uppercase; letter-spacing: 0.5px; }
-    .adm-info-val { font-size: 0.9rem; font-weight: 600; color: #f3e7cd; margin-top: 2px; }
+    .adm-info-lbl { font-size: 0.7rem; font-weight: 600; color: var(--af-text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .adm-info-val { font-size: 0.88rem; font-weight: 600; color: var(--af-text); margin-top: 2px; }
 
     /* Form inputs */
     .adm-form-label {
-        font-size: 0.72rem; font-weight: 700; color: #b39b82;
-        text-transform: uppercase; letter-spacing: 0.5px;
+        font-size: 0.72rem; font-weight: 700; color: var(--af-text-muted);
+        text-transform: uppercase; letter-spacing: 0.05em;
         display: block; margin-bottom: 6px;
     }
-    .adm-form-input {
-        width: 100%; padding: 11px 14px;
-        border-radius: 10px; border: 1.5px solid rgba(255,215,145,0.12);
-        font-size: 0.875rem; font-family: 'Inter', sans-serif;
-        background: rgba(255,235,190,0.04); color: #f3e7cd;
-        transition: all 0.2s; outline: none;
+    .adm-form-input,
+    .adm-input {
+        width: 100%; padding: 10px 13px;
+        border-radius: 10px; border: 1px solid var(--af-border);
+        font-size: 0.86rem; font-family: var(--af-font-sans);
+        background: var(--af-input-bg); color: var(--af-text);
+        transition: border-color 0.16s ease, box-shadow 0.16s ease; outline: none;
     }
-    .adm-form-input:hover { border-color: rgba(255,215,145,0.22); background: rgba(255,235,190,0.08); }
-    .adm-form-input:focus {
-        border-color: #cfa46f; background: rgba(255,235,190,0.08);
-        box-shadow: 0 0 0 3px rgba(207,164,111,0.12);
+    .adm-form-input:focus,
+    .adm-input:focus {
+        border-color: var(--af-rose);
+        box-shadow: 0 0 0 2px rgba(229, 152, 168, 0.18);
     }
     .pw-wrap { position: relative; }
     .pw-wrap .adm-form-input { padding-right: 44px; }
     .eye-btn {
-        position: absolute; right: 13px; top: 50%;
+        position: absolute; right: 12px; top: 50%;
         transform: translateY(-50%);
-        color: #b39b82; font-size: 1rem;
+        color: var(--af-text-muted); font-size: 1rem;
         cursor: pointer; background: none; border: none; padding: 0;
-        transition: color 0.2s; line-height: 1;
+        transition: color 0.16s ease; line-height: 1;
     }
-    .eye-btn:hover { color: #f3e7cd; }
+    .eye-btn:hover { color: var(--af-text); }
 
     .adm-save-btn {
-        padding: 11px 28px;
-        background: #7f432e;
-        color: #f3e7cd; font-weight: 700; font-size: 0.875rem;
-        border: none; border-radius: 10px; cursor: pointer;
-        box-shadow: 0 4px 14px rgba(0,0,0,0.25);
-        transition: all 0.25s;
+        padding: 10px 22px;
+        background: var(--af-brand-grad);
+        color: #ffffff; font-weight: 600; font-size: 0.84rem;
+        border: 1px solid rgba(229, 152, 168, 0.38); border-radius: 10px; cursor: pointer;
+        box-shadow: 0 3px 12px rgba(110, 29, 47, 0.32);
+        transition: filter 0.16s ease, transform 0.12s ease;
     }
-    .adm-save-btn:hover {
-        background: #8f4f37;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 22px rgba(0,0,0,0.32);
+    .adm-save-btn:hover { filter: brightness(1.08); }
+    .adm-save-btn:active { transform: scale(0.98); }
+
+    .adm-otp-digit,
+    .adm-email-otp-digit {
+        width: 42px; height: 48px; border-radius: 9px;
+        border: 1px solid var(--af-border-strong);
+        font-size: 1.15rem; font-weight: 700; text-align: center;
+        color: var(--af-text); background: var(--af-input-bg); outline: none;
+        transition: border-color 0.16s ease;
     }
-    .adm-save-btn:active { transform: translateY(0); }
+    .adm-otp-digit:focus,
+    .adm-email-otp-digit:focus {
+        border-color: var(--af-rose);
+    }
 
     .flash-ok {
-        background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d;
-        border-radius: 12px; padding: 12px 16px; font-size: 0.875rem;
-        margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+        background: var(--af-emerald-bg); border: 1px solid var(--af-emerald-border); color: var(--af-emerald);
+        border-radius: 12px; padding: 12px 16px; font-size: 0.86rem;
+        margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
     }
     .flash-err {
-        background: #fef2f2; border: 1px solid #fecaca; color: #dc2626;
-        border-radius: 12px; padding: 12px 16px; font-size: 0.875rem;
-        margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+        background: var(--af-danger-bg); border: 1px solid var(--af-danger-border); color: var(--af-danger);
+        border-radius: 12px; padding: 12px 16px; font-size: 0.86rem;
+        margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+    }
+    .adm-sec-block {
+        margin-bottom: 22px;
+        padding-bottom: 22px;
+        border-bottom: 1px solid var(--af-border);
+    }
+    .adm-sec-heading {
+        font-size: 0.72rem; font-weight: 700; color: var(--af-text-muted);
+        text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;
+    }
+    .adm-sec-help { font-size: 0.83rem; color: var(--af-text-secondary); margin-bottom: 12px; }
+    .adm-email-chip {
+        display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+        background: var(--af-surface-2); border-radius: 10px; border: 1px solid var(--af-border);
+        margin-bottom: 12px; color: var(--af-text); font-size: 0.86rem; font-weight: 600;
+    }
+    .adm-otp-notice {
+        background: var(--af-brand-pill-bg); border: 1px solid var(--af-brand-pill-border);
+        color: var(--af-rose); border-radius: 10px; padding: 10px 14px;
+        font-size: 0.82rem; margin-bottom: 14px;
+    }
+    .adm-cancel-btn {
+        padding: 10px 18px; background: var(--af-surface-2); color: var(--af-text-soft);
+        border: 1px solid var(--af-border); border-radius: 10px; font-weight: 600;
+        font-size: 0.84rem; cursor: pointer;
     }
 </style>
 
@@ -192,7 +231,7 @@
     <div class="col-lg-7">
         <div class="adm-info-card">
             <div class="adm-info-card-head">
-                <div class="adm-info-card-icon" style="background:rgba(255,235,190,0.08);color:#cfa46f;"><i class="bi bi-person-fill"></i></div>
+                <div class="adm-info-card-icon"><i class="bi bi-person-fill"></i></div>
                 <div>
                     <div class="adm-info-card-title">Account Information</div>
                     <div class="adm-info-card-sub">Your admin account details</div>
@@ -217,31 +256,59 @@
                 </div>
             </div>
         </div>
+
+        <div class="adm-info-card">
+            <div class="adm-info-card-head">
+                <div class="adm-info-card-icon"><i class="bi bi-palette-fill"></i></div>
+                <div>
+                    <div class="adm-info-card-title">Workspace Appearance</div>
+                    <div class="adm-info-card-sub">Switch between Dark Oxblood and Light Porcelain themes</div>
+                </div>
+            </div>
+            <div class="adm-info-card-body" style="padding-top: 14px;">
+                <div class="af-theme-grid">
+                    <button type="button" class="af-theme-option" data-theme-choice="dark" onclick="setAdminTheme('dark')">
+                        <span class="af-theme-swatch is-dark"></span>
+                        <span class="af-theme-meta">
+                            <strong>Dark Oxblood</strong>
+                            <small>Deep obsidian crimson studio</small>
+                        </span>
+                    </button>
+                    <button type="button" class="af-theme-option" data-theme-choice="light" onclick="setAdminTheme('light')">
+                        <span class="af-theme-swatch is-light"></span>
+                        <span class="af-theme-meta">
+                            <strong>Light Porcelain</strong>
+                            <small>Crisp ivory daylight surface</small>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- RIGHT: Update Security -->
     <div class="col-lg-5">
         <div class="adm-info-card">
             <div class="adm-info-card-head">
-                <div class="adm-info-card-icon" style="background:rgba(255,235,190,0.08);color:#f3e7cd;"><i class="bi bi-shield-lock-fill"></i></div>
+                <div class="adm-info-card-icon"><i class="bi bi-shield-lock-fill"></i></div>
                 <div><div class="adm-info-card-title">Security & Contact</div><div class="adm-info-card-sub">Update email and password</div></div>
             </div>
             <div class="adm-info-card-body" style="padding-top:16px;">
 
                 <!-- Change Email via OTP -->
-                <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid rgba(255,215,145,0.06);">
-                    <div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">Email Address</div>
-                    
+                <div class="adm-sec-block">
+                    <div class="adm-sec-heading">Email Address</div>
+
                     <div id="admEmailStep1">
-                        <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(255,235,190,0.04);border-radius:10px;border:1px solid rgba(255,215,145,0.12);margin-bottom:12px;">
-                            <i class="bi bi-envelope-fill" style="color:#b39b82;"></i>
-                            <span style="font-size:.875rem;font-weight:600;color:#f3e7cd;">{{ $user->email }}</span>
+                        <div class="adm-email-chip">
+                            <i class="bi bi-envelope-fill" style="color:var(--af-rose);"></i>
+                            <span>{{ $user->email }}</span>
                         </div>
                         <div style="margin-bottom:12px;">
-                            <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">New Email Address (where OTP will be sent)</label>
-                            <input type="email" id="admInputNewEmail" class="adm-input" placeholder="Enter new email (e.g. yourname@gmail.com)" style="width:100%;padding:10px 14px;background:rgba(255,235,190,0.04);border:1.5px solid rgba(255,215,145,0.15);border-radius:10px;color:#f3e7cd;font-size:.875rem;outline:none;">
+                            <label class="adm-form-label" for="admInputNewEmail">New Email Address (where OTP will be sent)</label>
+                            <input type="email" id="admInputNewEmail" class="adm-input" placeholder="Enter new email (e.g. yourname@gmail.com)">
                         </div>
-                        <p style="font-size:.85rem;color:#64748b;margin-bottom:12px;">
+                        <p class="adm-sec-help">
                             A 6-digit security code will be sent to this email address to verify ownership before updating.
                         </p>
                         <button type="button" onclick="admRequestEmailOtp()" id="admSendEmailOtpBtn" class="adm-save-btn">
@@ -250,24 +317,24 @@
                     </div>
 
                     <div id="admEmailStep2" style="display:none;">
-                        <div style="background:rgba(255,235,190,0.06);border:1px solid rgba(255,215,145,0.12);color:#f3e7cd;border-radius:10px;padding:10px 14px;font-size:.82rem;margin-bottom:14px;">
+                        <div class="adm-otp-notice">
                             <i class="bi bi-envelope-check me-2"></i>OTP sent to <strong id="admEmailSentDest">{{ $user->email }}</strong>
                         </div>
                         <form action="{{ route('otp.email.change') }}" method="POST">
                             @csrf
-                            <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Enter OTP</label>
+                            <label class="adm-form-label">Enter OTP</label>
                             <div style="display:flex;gap:8px;margin-bottom:14px;">
                                 @for($j=1;$j<=6;$j++)
-                                <input type="text" class="adm-email-otp-digit" maxlength="1" inputmode="numeric" id="aed{{$j}}" style="width:42px;height:48px;border-radius:9px;border:1.5px solid rgba(255,215,145,0.12);font-size:1.2rem;font-weight:800;text-align:center;color:#f3e7cd;background:rgba(255,235,190,0.04);outline:none;transition:all .2s;">
+                                <input type="text" class="adm-email-otp-digit" maxlength="1" inputmode="numeric" id="aed{{$j}}">
                                 @endfor
                             </div>
                             <input type="hidden" name="otp" id="admEmailOtpHidden">
                             <div class="mb-3">
-                                <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">New Email Address</label>
-                                <input type="email" name="new_email" id="admConfirmNewEmailInput" class="adm-input" placeholder="name@example.com" required style="width:100%;padding:10px 14px;background:rgba(255,235,190,0.04);border:1.5px solid rgba(255,215,145,0.12);border-radius:10px;color:#f3e7cd;font-size:.875rem;outline:none;">
+                                <label class="adm-form-label" for="admConfirmNewEmailInput">New Email Address</label>
+                                <input type="email" name="new_email" id="admConfirmNewEmailInput" class="adm-input" placeholder="name@example.com" required>
                             </div>
                             <div style="display:flex;gap:10px;">
-                                <button type="button" onclick="admCancelEmailOtp()" style="padding:11px 20px;background:rgba(255,235,190,0.06);color:#f3e7cd;border:1.5px solid rgba(255,215,145,0.12);border-radius:10px;font-weight:600;font-size:.875rem;cursor:pointer;">Cancel</button>
+                                <button type="button" onclick="admCancelEmailOtp()" class="adm-cancel-btn">Cancel</button>
                                 <button type="submit" class="adm-save-btn" style="flex:1;" onclick="admCollectEmailOtp()"><i class="bi bi-check2 me-2"></i>Change Email</button>
                             </div>
                         </form>
@@ -275,10 +342,10 @@
                 </div>
 
                 <!-- OTP Password Change -->
-                <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid rgba(255,215,145,0.06);">
-                    <div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">Change Password</div>
+                <div class="adm-sec-block">
+                    <div class="adm-sec-heading">Change Password</div>
                     <div id="admOtpStep1">
-                        <p style="font-size:.85rem;color:#64748b;margin-bottom:12px;">
+                        <p class="adm-sec-help">
                             We'll send a 6-digit OTP to <strong>{{ $user->email }}</strong> to verify it's you.
                         </p>
                         <button type="button" onclick="admRequestOtp()" id="admSendOtpBtn" class="adm-save-btn">
@@ -286,34 +353,34 @@
                         </button>
                     </div>
                     <div id="admOtpStep2" style="display:none;">
-                        <div style="background:rgba(255,235,190,0.06);border:1px solid rgba(255,215,145,0.12);color:#f3e7cd;border-radius:10px;padding:10px 14px;font-size:.82rem;margin-bottom:14px;">
+                        <div class="adm-otp-notice">
                             <i class="bi bi-check-circle me-2"></i>OTP sent to {{ $user->email }}
                         </div>
                         <form action="{{ route('otp.change') }}" method="POST">
                             @csrf
-                            <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Enter OTP</label>
+                            <label class="adm-form-label">Enter OTP</label>
                             <div style="display:flex;gap:8px;margin-bottom:14px;">
                                 @for($i=1;$i<=6;$i++)
-                                <input type="text" class="adm-otp-digit" maxlength="1" inputmode="numeric" id="ad{{$i}}" style="width:42px;height:48px;border-radius:9px;border:1.5px solid rgba(255,215,145,0.12);font-size:1.2rem;font-weight:800;text-align:center;color:#f3e7cd;background:rgba(255,235,190,0.04);outline:none;transition:all .2s;">
+                                <input type="text" class="adm-otp-digit" maxlength="1" inputmode="numeric" id="ad{{$i}}">
                                 @endfor
                             </div>
                             <input type="hidden" name="otp" id="admOtpHidden">
                             <div class="mb-3">
-                                <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">New Password</label>
+                                <label class="adm-form-label" for="apw1">New Password</label>
                                 <div class="pw-wrap">
                                     <input type="password" name="password" id="apw1" class="adm-form-input" placeholder="12+ chars, mixed case, number, symbol" minlength="12" required>
                                     <button type="button" class="eye-btn" onclick="togglePw('apw1',this,event)" data-toggle-password="apw1" aria-controls="apw1" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
                                 </div>
                             </div>
                             <div class="mb-4">
-                                <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Confirm Password</label>
+                                <label class="adm-form-label" for="apw2">Confirm Password</label>
                                 <div class="pw-wrap">
                                     <input type="password" name="password_confirmation" id="apw2" class="adm-form-input" placeholder="Repeat new password" minlength="12" required>
                                     <button type="button" class="eye-btn" onclick="togglePw('apw2',this,event)" data-toggle-password="apw2" aria-controls="apw2" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
                                 </div>
                             </div>
                             <div style="display:flex;gap:10px;">
-                                <button type="button" onclick="admCancelOtp()" style="padding:11px 20px;background:rgba(255,235,190,0.06);color:#f3e7cd;border:1.5px solid rgba(255,215,145,0.12);border-radius:10px;font-weight:600;font-size:.875rem;cursor:pointer;">Cancel</button>
+                                <button type="button" onclick="admCancelOtp()" class="adm-cancel-btn">Cancel</button>
                                 <button type="submit" class="adm-save-btn" style="flex:1;" onclick="admCollectOtp()"><i class="bi bi-check2 me-2"></i>Change Password</button>
                             </div>
                         </form>
@@ -321,10 +388,10 @@
                 </div>
 
                 <!-- Device passkey -->
-                <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid rgba(255,215,145,0.06);">
-                    <div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">Device passkeys</div>
-                    
-                    <div id="webauthnUnsupported" role="status" style="display:none;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.2);color:#f87171;border-radius:12px;padding:14px 18px;font-size:.85rem;margin-bottom:14px;">
+                <div class="adm-sec-block">
+                    <div class="adm-sec-heading">Device passkeys</div>
+
+                    <div id="webauthnUnsupported" role="status" style="display:none;background:var(--af-danger-bg);border:1px solid var(--af-danger-border);color:var(--af-danger);border-radius:12px;padding:13px 16px;font-size:.84rem;margin-bottom:14px;">
                         <div style="display:flex;align-items:flex-start;gap:10px;">
                             <i class="bi bi-exclamation-triangle" style="font-size:1.1rem;flex-shrink:0;margin-top:2px;"></i>
                             <div id="webauthnUnsupportedMsg" style="font-size:.8rem;line-height:1.4;">
@@ -333,16 +400,16 @@
                         </div>
                     </div>
 
-                    <div style="margin-bottom:16px;">
+                    <div style="margin-bottom:14px;">
                         <div id="deviceList">
-                            <div style="text-align:center;padding:16px;color:#b39b82;font-size:.85rem;background:rgba(255,255,255,0.02);border-radius:10px;border:1px dashed rgba(207,164,111,0.2);" id="noDevices">
-                                <i class="bi bi-shield-lock" style="font-size:1.8rem;display:block;margin-bottom:6px;opacity:.4;color:var(--gold,#CFA46F);"></i>
+                            <div style="text-align:center;padding:16px;color:var(--af-text-muted);font-size:.84rem;background:var(--af-surface-2);border-radius:10px;border:1px dashed var(--af-border-strong);" id="noDevices">
+                                <i class="bi bi-shield-lock" style="font-size:1.7rem;display:block;margin-bottom:6px;opacity:.55;color:var(--af-rose);"></i>
                                 No passkeys registered yet.
                             </div>
                         </div>
                     </div>
 
-                    <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="adm-save-btn" style="background:linear-gradient(135deg,#16a34a,#22c55e);box-shadow:0 4px 14px rgba(22,163,74,.25);color:white;">
+                    <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="adm-save-btn" style="background:linear-gradient(135deg,#059669,#10b981);border-color:rgba(52,211,153,0.4);color:#ffffff;">
                         <i class="bi bi-shield-lock me-2"></i>Set up a passkey
                     </button>
                     <div id="fpMessage" style="margin-top:12px;font-size:.82rem;display:none;"></div>
@@ -350,19 +417,19 @@
 
                 <!-- Recovery Codes -->
                 <div>
-                    <div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;">Recovery Codes</div>
-                    <p style="font-size:.85rem;color:#64748b;margin-bottom:12px;">
+                    <div class="adm-sec-heading">Recovery Codes</div>
+                    <p class="adm-sec-help">
                         Recovery codes can be used to log in if you lose access to your email or passkey.
                     </p>
-                    <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="adm-save-btn" style="background:linear-gradient(135deg,#eab308,#ca8a04);border-color:#ca8a04;color:white;">
+                    <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="adm-save-btn" style="background:linear-gradient(135deg,#d97706,#b45309);border-color:rgba(251,191,36,0.4);color:#ffffff;">
                         <i class="bi bi-key-fill me-2"></i>Generate Recovery Codes
                     </button>
-                    
-                    <div id="recoveryCodesList" style="display:none;margin-top:16px;background:rgba(255,235,190,0.05);border:1px solid rgba(255,215,145,0.12);border-radius:10px;padding:16px;">
-                        <div style="font-size:.875rem;font-weight:600;color:#f87171;margin-bottom:12px;">
+
+                    <div id="recoveryCodesList" style="display:none;margin-top:14px;background:var(--af-surface-2);border:1px solid var(--af-border);border-radius:10px;padding:14px;">
+                        <div style="font-size:.85rem;font-weight:600;color:var(--af-danger);margin-bottom:10px;">
                             <i class="bi bi-exclamation-triangle-fill me-2"></i>Save these codes in a safe place. They will not be shown again.
                         </div>
-                        <div id="codesContainer" style="display:flex;flex-wrap:wrap;gap:10px;">
+                        <div id="codesContainer" style="display:flex;flex-wrap:wrap;gap:8px;">
                             <!-- Codes will be injected here -->
                         </div>
                     </div>

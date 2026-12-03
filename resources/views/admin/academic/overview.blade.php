@@ -1,76 +1,128 @@
 @extends('layouts.app')
 
-@section('page-title', 'Overview')
+@section('page-title', 'Academic Overview')
 
 @section('content')
+<div class="af-stack">
     <header class="admin-section-masthead">
         <div>
             <h1>Academic overview</h1>
-            <p>Review the school’s enrollment, scheduled classes, and attendance at a glance.</p>
+            <p>Enrollment, scheduled classes, and 30-day campus attendance at a glance.</p>
         </div>
         @if($term)
-            <a class="admin-term" href="{{ route('admin.academic-years.index') }}">
+            <a class="af-pill af-pill-brand" href="{{ route('admin.academic-years.index') }}" style="padding:7px 13px;font-size:12px;">
                 <i class="bi bi-calendar3" aria-hidden="true"></i>
-                <span>{{ $term->name }} <small>{{ $term->semester_label }}</small></span>
+                <span>{{ $term->name }} · {{ $term->semester_label }}</span>
             </a>
         @else
-            <a class="saas-btn saas-btn-secondary" href="{{ route('admin.academic-years.index') }}">View academic terms</a>
+            <a class="af-btn af-btn-ghost" href="{{ route('admin.academic-years.index') }}">View academic terms</a>
         @endif
     </header>
 
-    <dl class="admin-metrics" aria-label="Academic totals">
-        <div><dt>Students</dt><dd>{{ number_format($directoryCounts['students']) }}</dd></div>
-        <div><dt>Teachers</dt><dd>{{ number_format($directoryCounts['teachers']) }}</dd></div>
-        <div><dt>Scheduled classes</dt><dd>{{ number_format($activeClassCount) }}</dd></div>
-        <div><dt>Class sections</dt><dd>{{ number_format($sectionCount) }}</dd></div>
-    </dl>
+    <section class="af-kpi-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr));" aria-label="Academic totals">
+        <a href="{{ route('admin.students') }}" class="af-kpi-card">
+            <div class="af-kpi-top">
+                <span class="af-kpi-label">Students</span>
+                <span class="af-kpi-icon" aria-hidden="true"><i class="bi bi-people"></i></span>
+            </div>
+            <div class="af-kpi-bottom">
+                <span class="af-kpi-val">{{ number_format($directoryCounts['students']) }}</span>
+                <span class="af-kpi-meta">Directory &rarr;</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.teachers') }}" class="af-kpi-card">
+            <div class="af-kpi-top">
+                <span class="af-kpi-label">Teachers</span>
+                <span class="af-kpi-icon" aria-hidden="true"><i class="bi bi-person-badge"></i></span>
+            </div>
+            <div class="af-kpi-bottom">
+                <span class="af-kpi-val">{{ number_format($directoryCounts['teachers']) }}</span>
+                <span class="af-kpi-meta">Faculty &rarr;</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.class-schedules.index') }}" class="af-kpi-card">
+            <div class="af-kpi-top">
+                <span class="af-kpi-label">Scheduled classes</span>
+                <span class="af-kpi-icon is-emerald" aria-hidden="true"><i class="bi bi-clock"></i></span>
+            </div>
+            <div class="af-kpi-bottom">
+                <span class="af-kpi-val">{{ number_format($activeClassCount) }}</span>
+                <span class="af-kpi-meta">Timetable &rarr;</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.sections.index') }}" class="af-kpi-card">
+            <div class="af-kpi-top">
+                <span class="af-kpi-label">Class sections</span>
+                <span class="af-kpi-icon" aria-hidden="true"><i class="bi bi-diagram-3"></i></span>
+            </div>
+            <div class="af-kpi-bottom">
+                <span class="af-kpi-val">{{ number_format($sectionCount) }}</span>
+                <span class="af-kpi-meta">Sections &rarr;</span>
+            </div>
+        </a>
+    </section>
 
-    <div class="admin-overview-grid">
-        <section class="admin-panel" aria-labelledby="academicAttendanceTitle">
-            <header class="admin-panel-heading">
+    <div class="af-bento-grid">
+        <section class="af-card af-col-6" aria-labelledby="academicAttendanceTitle">
+            <div class="af-card-head">
                 <div>
-                    <h2 id="academicAttendanceTitle">Attendance summary</h2>
-                    <p>Past 30 days</p>
+                    <h2 class="af-card-title" id="academicAttendanceTitle">Attendance summary</h2>
+                    <p class="af-card-sub">Past 30 days</p>
                 </div>
-            </header>
+                <a class="af-link" href="{{ route('admin.attendance') }}">Open attendance records &rarr;</a>
+            </div>
             @if($attendanceSummary['recorded'])
-                <dl class="admin-panel-stats">
-                    <div><dt>Attendance rate</dt><dd>{{ $attendanceSummary['rate'] }}%</dd></div>
-                    <div><dt>Recorded results</dt><dd>{{ number_format($attendanceSummary['recorded']) }}</dd></div>
-                    <div><dt>Absences</dt><dd>{{ number_format($attendanceSummary['absent']) }}</dd></div>
-                </dl>
-                <p class="admin-panel-note">Attendance rate includes present and late records among present, late, and absent results.</p>
+                <div class="af-year-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr));margin-bottom:10px;">
+                    <div class="af-year-tile">
+                        <div class="af-kpi-label">Attendance rate</div>
+                        <div class="af-kpi-val is-emerald" style="margin-top:6px;">{{ $attendanceSummary['rate'] }}%</div>
+                    </div>
+                    <div class="af-year-tile">
+                        <div class="af-kpi-label">Recorded results</div>
+                        <div class="af-kpi-val" style="margin-top:6px;">{{ number_format($attendanceSummary['recorded']) }}</div>
+                    </div>
+                    <div class="af-year-tile">
+                        <div class="af-kpi-label">Absences</div>
+                        <div class="af-kpi-val" style="margin-top:6px;color:var(--af-danger);">{{ number_format($attendanceSummary['absent']) }}</div>
+                    </div>
+                </div>
+                <p class="af-card-sub">Attendance rate includes present and late records among present, late, and absent results.</p>
             @else
-                <p class="admin-empty-state">There are no present, late, or absent records in this period.</p>
+                <div class="af-empty-box">There are no present, late, or absent records in this period.</div>
             @endif
-            <a class="admin-panel-link" href="{{ route('admin.attendance') }}">Open attendance records <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         </section>
 
-        <section class="admin-panel" aria-labelledby="academicScheduleTitle">
-            <header class="admin-panel-heading">
+        <section class="af-card af-col-6" aria-labelledby="academicScheduleTitle">
+            <div class="af-card-head">
                 <div>
-                    <h2 id="academicScheduleTitle">Recent schedule changes</h2>
-                    <p>Last five updated timetable entries</p>
+                    <h2 class="af-card-title" id="academicScheduleTitle">Recent schedule changes</h2>
+                    <p class="af-card-sub">Last five updated timetable entries</p>
                 </div>
-                <a class="admin-panel-link" href="{{ route('admin.class-schedules.index') }}">Schedules <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-            </header>
+                <a class="af-link" href="{{ route('admin.class-schedules.index') }}">Schedules &rarr;</a>
+            </div>
             @if($recentSchedules->isEmpty())
-                <p class="admin-empty-state">Updated class schedules will appear here.</p>
+                <div class="af-empty-box">Updated class schedules will appear here.</div>
             @else
-                <ul class="admin-data-list">
+                <div class="af-feed-list">
                     @foreach($recentSchedules as $schedule)
-                        <li>
-                            <span>
-                                <strong>{{ $schedule->subject->name }}</strong>
-                                <small>{{ $schedule->subject->code }} · {{ $schedule->section->name }}</small>
-                            </span>
+                        <div class="af-feed-row">
+                            <div class="af-feed-main">
+                                <div class="af-feed-title">
+                                    {{ $schedule->subject->name }}
+                                    <span class="af-feed-code">{{ $schedule->subject->code }}</span>
+                                </div>
+                                <div class="af-feed-sub">{{ $schedule->section->name }}</div>
+                            </div>
                             @if($schedule->updated_at)
-                                <time datetime="{{ $schedule->updated_at->toAtomString() }}">{{ $schedule->updated_at->format('M j') }}</time>
+                                <div class="af-feed-right">
+                                    <time class="af-feed-meta af-tabular" datetime="{{ $schedule->updated_at->toAtomString() }}">{{ $schedule->updated_at->format('M j') }}</time>
+                                </div>
                             @endif
-                        </li>
+                        </div>
                     @endforeach
-                </ul>
+                </div>
             @endif
         </section>
     </div>
+</div>
 @endsection

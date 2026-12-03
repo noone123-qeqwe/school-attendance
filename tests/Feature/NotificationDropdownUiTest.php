@@ -92,7 +92,7 @@ class NotificationDropdownUiTest extends TestCase
         $this->assertStringContainsString('.pf-notif-dropdown', $parentFrontendCss);
         $this->assertStringContainsString('.pf-notif-dd-foot', $parentFrontendCss);
 
-        // Admin portal retains shared notification dropdown styles untouched.
+        // Admin portal uses dedicated Oxblood/Porcelain notification dropdown matching Student, Teacher & Parent parity.
         $this->flushSession();
         $admin = User::create([
             'name' => 'Notif Audit Admin',
@@ -112,9 +112,16 @@ class NotificationDropdownUiTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->getContent();
-        $this->assertStringContainsString('class="dropdown top-notif-dropdown"', $adminHtml);
-        $this->assertStringContainsString('top-notif-dropdown-menu', $adminHtml);
-        $this->assertStringContainsString('class="notif-view-all"', $adminHtml);
+        $this->assertStringContainsString('id="topNavNotifBtn"', $adminHtml);
+        $this->assertStringContainsString('class="af-notif-dropdown"', $adminHtml);
+        $this->assertStringContainsString('id="afNotifDropdown"', $adminHtml);
+        $this->assertStringContainsString('id="topNavNotifList"', $adminHtml);
+        $this->assertStringContainsString('class="af-notif-dd-foot"', $adminHtml);
+
+        $adminFrontendCss = file_get_contents(public_path('css/admin-frontend.css'));
+        $this->assertIsString($adminFrontendCss);
+        $this->assertStringContainsString('.af-notif-dropdown', $adminFrontendCss);
+        $this->assertStringContainsString('.af-notif-dd-foot', $adminFrontendCss);
 
         $modernCss = file_get_contents(public_path('css/system-ui-modern.css'));
         $mobileCss = file_get_contents(public_path('css/mobile-enterprise.css'));

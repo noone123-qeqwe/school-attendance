@@ -149,10 +149,10 @@
                 </div>
             </div>
 
-            <div style="background:rgba(207,164,111,0.05);border:1px solid rgba(207,164,111,0.15);border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:flex-start;gap:12px;">
-                <i class="bi bi-shield-lock" style="color:var(--saas-gold,#cfa46f);font-size:1.3rem;margin-top:2px;"></i>
+            <div style="background:var(--af-brand-pill-bg);border:1px solid var(--af-brand-pill-border);border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:flex-start;gap:12px;">
+                <i class="bi bi-shield-lock" style="color:var(--af-rose);font-size:1.3rem;margin-top:2px;"></i>
                 <div>
-                    <div style="font-weight:600;font-size:0.85rem;color:#f3e7cd;">Hardware Security & Anti-Proxy Architecture</div>
+                    <div style="font-weight:600;font-size:0.85rem;color:var(--af-text);">Hardware Security & Anti-Proxy Architecture</div>
                     <div class="saas-text-muted" style="font-size:0.75rem;line-height:1.4;">
                         Device binding pairs each student account to their physical phone or browser. Anti-proxy hardware fingerprinting prevents students from passing their phones around to clock in for peers in the same classroom session.
                     </div>
@@ -348,7 +348,28 @@
 
     <!-- Sidebar Settings/Info -->
     <div class="admin-settings-aside">
-        <div class="saas-card" style="padding:20px; margin-bottom:20px;">
+        <div class="saas-card" style="padding:18px; margin-bottom:16px;">
+            <h4 class="saas-heading saas-heading-sm" style="margin-bottom:10px;">Portal Appearance</h4>
+            <p class="saas-text-muted" style="font-size:0.8rem; margin:0 0 12px;">Choose your preferred admin workspace theme.</p>
+            <div class="af-theme-grid" style="grid-template-columns:1fr;">
+                <button type="button" class="af-theme-option" data-theme-choice="dark" onclick="setAdminTheme('dark')">
+                    <span class="af-theme-swatch is-dark"></span>
+                    <span class="af-theme-meta">
+                        <strong>Dark Oxblood</strong>
+                        <small>Obsidian crimson</small>
+                    </span>
+                </button>
+                <button type="button" class="af-theme-option" data-theme-choice="light" onclick="setAdminTheme('light')">
+                    <span class="af-theme-swatch is-light"></span>
+                    <span class="af-theme-meta">
+                        <strong>Light Porcelain</strong>
+                        <small>Crisp ivory daylight</small>
+                    </span>
+                </button>
+            </div>
+        </div>
+
+        <div class="saas-card" style="padding:18px; margin-bottom:16px;">
             <h4 class="saas-heading saas-heading-sm" style="margin-bottom:12px;">System Information</h4>
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
                 <span class="saas-text-muted" style="font-size:0.85rem;">Version</span>

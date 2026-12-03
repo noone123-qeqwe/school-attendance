@@ -4,6 +4,8 @@
 @include('layouts.teacher-shell')
 @elseif(Auth::check() && Auth::user()->isParent())
 @include('layouts.parent-shell')
+@elseif(Auth::check() && Auth::user()->isAdmin() && !request()->routeIs('admin.2fa.*'))
+@include('layouts.admin-shell')
 @else
 <!doctype html>
 <html lang="en">

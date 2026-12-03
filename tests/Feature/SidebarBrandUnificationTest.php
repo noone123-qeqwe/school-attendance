@@ -35,6 +35,7 @@ class SidebarBrandUnificationTest extends TestCase
     {
         $appName = e((string) config('app.name'));
 
+        // Admin portal uses dedicated Oxblood/Porcelain shell sidebar brand & Inter + JetBrains Mono typography.
         $cases = [
             ['admin', route('admin.dashboard'), 'admin-sidebar-brand'],
             ['admin', route('admin.settings'), 'admin-sidebar-brand'],
@@ -55,13 +56,14 @@ class SidebarBrandUnificationTest extends TestCase
 
             $this->assertNotEmpty($sidebarHtml, "Empty sidebar content on {$url}");
             $this->assertStringContainsString($expectedClass, $sidebarHtml, "Missing {$expectedClass} on {$url}");
-            $this->assertStringContainsString('class="sidebar-logo"', $sidebarHtml, "Missing logo on {$url}");
-            $this->assertStringContainsString('<div class="sidebar-brand">' . $appName . '</div>', $sidebarHtml, "Missing brand name on {$url}");
-            $this->assertStringContainsString('<div class="sidebar-divider"></div>', $sidebarHtml, "Missing divider on {$url}");
+            $this->assertStringContainsString('af-brand', $sidebarHtml, "Missing af-brand on {$url}");
+            $this->assertStringContainsString('class="af-brand-logo"', $sidebarHtml, "Missing logo on {$url}");
+            $this->assertStringContainsString('<span class="af-brand-title">' . $appName . '</span>', $sidebarHtml, "Missing brand name on {$url}");
             $this->assertStringNotContainsString('sidebar-subtitle', $sidebarHtml, "Unexpected sidebar-subtitle on {$url}");
             $this->assertStringNotContainsString('admin-workspace-role', $sidebarHtml, "Unexpected admin-workspace-role on {$url}");
-            $this->assertStringContainsString('Plus+Jakarta+Sans', $html, "Missing Plus Jakarta Sans font on {$url}");
-            $this->assertStringContainsString('portal-layout-refinements.css', $html, "Missing unified CSS on {$url}");
+            $this->assertStringContainsString('family=Inter', $html, "Missing Inter font on {$url}");
+            $this->assertStringContainsString('JetBrains+Mono', $html, "Missing JetBrains Mono font on {$url}");
+            $this->assertStringContainsString('css/admin-frontend.css', $html, "Missing admin-frontend CSS on {$url}");
         }
 
         // Student & Teacher portals use dedicated Oxblood/Porcelain shell sidebar brand & Inter + JetBrains Mono typography.
@@ -193,20 +195,20 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('width: 248px !important;', $studentUxCss);
         $this->assertStringContainsString('width: 72px !important;', $studentUxCss);
 
-        foreach ([
-            ['admin', route('admin.dashboard')],
-        ] as [$role, $url]) {
-            $this->flushSession();
-            $user = $this->createSyntheticUser($role);
-            $request = $this->actingAs($user);
-            if ($role === 'admin') {
-                $request = $request->withSession(['admin_2fa_verified' => true]);
-            }
-            $html = $request->get($url)->assertOk()->getContent();
-            $this->assertStringContainsString('css/design-tokens.css', $html, "Missing design-tokens.css on {$url}");
-            $this->assertStringContainsString('css/premium.css', $html, "Missing premium.css on {$url}");
-            $this->assertStringContainsString('css/portal-layout-refinements.css', $html, "Missing portal-layout-refinements.css on {$url}");
-        }
+        $this->flushSession();
+        $admin = $this->createSyntheticUser('admin');
+        $adminHtml = $this->actingAs($admin)
+            ->withSession(['admin_2fa_verified' => true])
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('css/admin-frontend.css', $adminHtml);
+        $this->assertStringContainsString('js/admin-frontend.js', $adminHtml);
+        $adminFrontendCss = file_get_contents(public_path('css/admin-frontend.css'));
+        $this->assertIsString($adminFrontendCss);
+        $this->assertStringContainsString('--af-sidebar-w: 248px;', $adminFrontendCss);
+        $this->assertStringContainsString('--af-sidebar-mini-w: 64px;', $adminFrontendCss);
+        $this->assertStringContainsString('--af-topbar-h: 56px;', $adminFrontendCss);
 
         $this->flushSession();
         $student = $this->createSyntheticUser('student');

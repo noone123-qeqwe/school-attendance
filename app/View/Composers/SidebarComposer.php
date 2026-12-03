@@ -35,9 +35,30 @@ class SidebarComposer
         Cache::forget("sidebar:parent_shell:{$parentId}");
     }
 
+    public static function forgetAdminCache(int $adminId): void
+    {
+        Cache::forget("sidebar:admin_shell:{$adminId}");
+    }
+
     public function compose(View $view): void
     {
         $viewName = $view->name();
+
+        if (
+            in_array($viewName, [
+                'layouts.admin-shell',
+                'layouts.sidebars.admin',
+            ], true)
+            || (str_starts_with($viewName, 'admin.') && Auth::user()?->isAdmin())
+            || ($viewName === 'layouts.sidebars.settings' && Auth::user()?->isAdmin())
+        ) {
+            $adminShell = $this->resolveAdminShellData();
+            $view->with([
+                'adminShellData' => $adminShell,
+                'adminUnreadCount' => $adminShell['unreadNotificationsCount'],
+            ]);
+            return;
+        }
 
         if (
             in_array($viewName, [
@@ -526,6 +547,92 @@ class SidebarComposer
                 $data['selectedChildId'] = (int) $requestedId;
             }
         }
+
+        $request->attributes->set($attrKey, $data);
+
+        return $data;
+    }
+
+    /**
+     * Resolve cached navigation badge counts and identity metadata for the Admin Command Center shell.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolveAdminShellData(): array
+    {
+        $admin = Auth::user();
+        if (!$admin || !$admin->isAdmin()) {
+            return [
+                'announcementsCount' => 0,
+                'unlinkedParentsCount' => 0,
+                'pendingExcusesCount' => 0,
+                'unreadNotificationsCount' => 0,
+                'initials' => 'AD',
+                'shortName' => 'Administrator',
+                'subRoleLabel' => 'Admin',
+            ];
+        }
+
+        $request = request();
+        $attrKey = "sidebar_admin_shell_{$admin->id}";
+        if ($request->attributes->has($attrKey)) {
+            return $request->attributes->get($attrKey);
+        }
+
+        $parts = preg_split('/\s+/', trim((string) $admin->name)) ?: [];
+        $initials = count($parts) >= 2
+            ? strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1))
+            : strtoupper(substr((string) $admin->name, 0, 2));
+        $shortName = count($parts) >= 2
+            ? $parts[0] . ' ' . end($parts)
+            : (string) $admin->name;
+
+        $subRoleLabel = match ((string) ($admin->admin_sub_role ?? 'super_admin')) {
+            'super_admin' => 'Super Admin',
+            'auditor' => 'Auditor',
+            'data_entry' => 'Data Entry',
+            default => 'Administrator',
+        };
+
+        $resolver = static function () use ($admin, $initials, $shortName, $subRoleLabel): array {
+            $announcementsCount = 0;
+            $unlinkedParentsCount = 0;
+            $pendingExcusesCount = 0;
+            $unreadNotificationsCount = 0;
+
+            try {
+                $row = DB::selectOne(
+                    "SELECT
+                        (SELECT COUNT(*) FROM announcements) AS announcements_count,
+                        (SELECT COUNT(*) FROM users u WHERE u.role = 'parent' AND u.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM parent_student ps WHERE ps.parent_id = u.id)) AS unlinked_parents_count,
+                        (SELECT COUNT(*) FROM excuse_submissions WHERE status = 'pending') AS pending_excuses_count,
+                        (SELECT COUNT(*) FROM notifications WHERE user_id = ? AND archived_at IS NULL AND is_read = FALSE) AS unread_notifications_count",
+                    [$admin->id]
+                );
+                if ($row) {
+                    $announcementsCount = (int) ($row->announcements_count ?? 0);
+                    $unlinkedParentsCount = (int) ($row->unlinked_parents_count ?? 0);
+                    $pendingExcusesCount = (int) ($row->pending_excuses_count ?? 0);
+                    $unreadNotificationsCount = (int) ($row->unread_notifications_count ?? 0);
+                }
+            } catch (\Throwable) {
+                // Fall back gracefully during bootstrap or partial schema states.
+            }
+
+            return [
+                'announcementsCount' => $announcementsCount,
+                'unlinkedParentsCount' => $unlinkedParentsCount,
+                'pendingExcusesCount' => $pendingExcusesCount,
+                'unreadNotificationsCount' => $unreadNotificationsCount,
+                'initials' => $initials !== '' ? $initials : 'AD',
+                'shortName' => $shortName !== '' ? $shortName : 'Administrator',
+                'subRoleLabel' => $subRoleLabel,
+            ];
+        };
+
+        $data = app()->runningUnitTests()
+            ? $resolver()
+            : Cache::remember("sidebar:admin_shell:{$admin->id}", now()->addSeconds(180), $resolver);
 
         $request->attributes->set($attrKey, $data);
 

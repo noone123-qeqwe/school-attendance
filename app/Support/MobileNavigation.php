@@ -62,12 +62,25 @@ final class MobileNavigation
             ];
         }
 
-        return self::workspaceTabs(array_merge(...array_column(AdminNavigation::groups($user), 'items')), [
-            'admin.dashboard' => 'Home',
-            'admin.academic.overview' => 'Academic',
-            'admin.reports' => 'Reports',
-            'admin.notifications' => 'Alerts',
-        ], 'Open all admin pages');
+        $adminTabs = [
+            self::tab('admin.dashboard', 'School Operations', 'admin.dashboard', 'grid', ['admin.dashboard'], 'Home'),
+            self::tab('admin.academic.overview', 'Academic Management', 'admin.academic.overview', 'mortarboard', array_merge(...array_map(
+                fn (array $tab) => array_merge(...array_column($tab['items'], 3)),
+                AdminNavigation::academicTabs()
+            )), 'Academic'),
+            self::tab('admin.announcements.index', 'Announcements', 'admin.announcements.index', 'megaphone', ['admin.announcements*'], 'Announce', [], true),
+            self::tab('admin.calendar', 'School Calendar', 'admin.calendar', 'calendar-event', ['admin.calendar*'], 'Calendar'),
+        ];
+
+        $primaryRoutes = array_column($adminTabs, 'route');
+        $menuActive = [];
+        foreach (array_merge(...array_column(AdminNavigation::groups($user), 'items')) as $item) {
+            if (!in_array($item[1], $primaryRoutes, true)) {
+                array_push($menuActive, ...$item[3]);
+            }
+        }
+
+        return [...$adminTabs, self::tab('more', 'Open all admin pages', null, 'grid', $menuActive, 'More')];
     }
 
     private static function workspaceTabs(array $items, array $primary, string $menuLabel): array

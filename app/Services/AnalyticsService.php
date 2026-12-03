@@ -6,6 +6,8 @@ use App\Models\Attendance;
 use App\Models\AcademicYear;
 use App\Models\AttendanceSession;
 use App\Models\ClassSchedule;
+use App\Models\Department;
+use App\Models\ExcuseSubmission;
 use App\Models\Section;
 use App\Models\User;
 use App\Models\Subject;
@@ -16,6 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Models\Activity;
 
 class AnalyticsService
 {
@@ -56,7 +59,124 @@ class AnalyticsService
             ->where('session_ends_at', '<', now())
             ->count();
 
-        return compact('dailyAttendance', 'activeSessions', 'activeSessionCount', 'expiredSessions');
+        // ── School Operations KPIs, Year-Level Breakdown, Faculty Excuses & Audit Feed ──
+        $recorded7d = collect($dailyAttendance)->sum('recorded');
+        $attended7d = collect($dailyAttendance)->sum('present') + collect($dailyAttendance)->sum('late');
+        $campusRate = $recorded7d > 0 ? round(($attended7d / $recorded7d) * 100, 1) : null;
+
+        $opsResolver = static function () use ($campusRate): array {
+            $today = today()->toDateString();
+            $sevenDaysAgo = today()->subDays(6)->toDateString();
+
+            $countsRow = DB::selectOne(
+                "SELECT
+                    (SELECT COUNT(*) FROM users WHERE role = 'student' AND deleted_at IS NULL) AS students_count,
+                    (SELECT COUNT(*) FROM users WHERE role = 'teacher' AND deleted_at IS NULL) AS teachers_count,
+                    (SELECT COUNT(*) FROM users WHERE role = 'teacher' AND is_active = TRUE AND deleted_at IS NULL) AS active_teachers_count,
+                    (SELECT COUNT(DISTINCT parent_id) FROM parent_student) AS linked_parents_count,
+                    (SELECT COUNT(*) FROM departments WHERE deleted_at IS NULL) AS departments_count"
+            );
+
+            // Year-level student counts, section counts & 7-day attendance rates
+            $studentByYear = User::query()
+                ->where('role', 'student')
+                ->whereNotNull('year_level')
+                ->selectRaw('year_level, COUNT(*) as student_count, COUNT(DISTINCT section) as section_count')
+                ->groupBy('year_level')
+                ->toBase()
+                ->get()
+                ->keyBy(static fn ($r) => (string) $r->year_level);
+
+            $attByYear = DB::table('attendances')
+                ->join('users', 'attendances.user_id', '=', 'users.id')
+                ->where('users.role', 'student')
+                ->whereNull('users.deleted_at')
+                ->whereNull('attendances.deleted_at')
+                ->whereBetween('attendances.date', [$sevenDaysAgo, $today])
+                ->whereIn('attendances.status', ['Present', 'Late', 'Absent'])
+                ->selectRaw("users.year_level, COUNT(*) as total, SUM(CASE WHEN attendances.status IN ('Present', 'Late') THEN 1 ELSE 0 END) as attended")
+                ->groupBy('users.year_level')
+                ->get()
+                ->keyBy(static fn ($r) => (string) $r->year_level);
+
+            $yearLabels = ['1' => '1st Year', '2' => '2nd Year', '3' => '3rd Year', '4' => '4th Year'];
+            $yearLevelAttendance = [];
+            foreach ($yearLabels as $yrKey => $label) {
+                $stuRow = $studentByYear->get($yrKey);
+                $attRow = $attByYear->get($yrKey);
+                $tot = (int) ($attRow->total ?? 0);
+                $att = (int) ($attRow->attended ?? 0);
+                $yearLevelAttendance[] = [
+                    'year' => $yrKey,
+                    'label' => $label,
+                    'students' => (int) ($stuRow->student_count ?? 0),
+                    'sections' => (int) ($stuRow->section_count ?? 0),
+                    'rate' => $tot > 0 ? (int) round(($att / $tot) * 100) : null,
+                ];
+            }
+
+            // Faculty absence / excuse queue (teacher role excuse submissions)
+            $teacherAbsenceFeed = ExcuseSubmission::query()
+                ->with(['user:id,name,course', 'attendance.subject:id,code,name'])
+                ->whereHas('user', static fn ($q) => $q->where('role', 'teacher'))
+                ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+                ->orderByDesc('created_at')
+                ->limit(6)
+                ->get();
+
+            $teachersPendingCount = $teacherAbsenceFeed->where('status', 'pending')->count();
+            $teachersApprovedCount = $teacherAbsenceFeed->where('status', 'approved')->count();
+            $teachersRejectedCount = $teacherAbsenceFeed->where('status', 'rejected')->count();
+
+            $recentAuditLogs = Activity::query()
+                ->with('causer:id,name')
+                ->latest('created_at')
+                ->limit(5)
+                ->get();
+
+            $backupLabel = 'Healthy';
+            $backupDir = storage_path('app/backups');
+            if (is_dir($backupDir)) {
+                $files = glob($backupDir . DIRECTORY_SEPARATOR . '*') ?: [];
+                $latestMtime = 0;
+                foreach ($files as $f) {
+                    if (is_file($f)) {
+                        $latestMtime = max($latestMtime, (int) @filemtime($f));
+                    }
+                }
+                if ($latestMtime > 0) {
+                    $backupLabel = 'Backup: ' . Carbon::createFromTimestamp($latestMtime)->format('M j, g:i A');
+                }
+            }
+
+            return [
+                'kpi' => [
+                    'students' => (int) ($countsRow->students_count ?? 0),
+                    'departments' => (int) ($countsRow->departments_count ?? 0),
+                    'teachers' => (int) ($countsRow->teachers_count ?? 0),
+                    'activeTeachers' => (int) ($countsRow->active_teachers_count ?? 0),
+                    'teachersOut' => $teacherAbsenceFeed->count(),
+                    'teachersPending' => $teachersPendingCount,
+                    'teachersApproved' => $teachersApprovedCount,
+                    'teachersRejected' => $teachersRejectedCount,
+                    'campusRate' => $campusRate,
+                    'linkedParents' => (int) ($countsRow->linked_parents_count ?? 0),
+                    'backupLabel' => $backupLabel,
+                ],
+                'yearLevelAttendance' => $yearLevelAttendance,
+                'teacherAbsenceFeed' => $teacherAbsenceFeed,
+                'recentAuditLogs' => $recentAuditLogs,
+            ];
+        };
+
+        $opsData = app()->runningUnitTests()
+            ? $opsResolver()
+            : Cache::remember('admin_dashboard_ops_v1', now()->addSeconds(60), $opsResolver);
+
+        return array_merge(
+            compact('dailyAttendance', 'activeSessions', 'activeSessionCount', 'expiredSessions'),
+            $opsData
+        );
     }
 
     public function getAcademicOverviewData(): array

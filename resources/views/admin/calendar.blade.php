@@ -1,255 +1,333 @@
 @extends('layouts.app')
 
-@section('page-title', 'Holiday & Events Calendar')
+@section('page-title', 'Calendar & Events')
 
 @section('content')
-<div id="holidayCalendarPage" class="holiday-dashboard">
+<div id="holidayCalendarPage" class="af-stack">
 <style>
-    .hcal-pro-wrapper {
+    .af-cal-shell {
         display: flex;
         flex-direction: column;
-        align-items: center;
+        gap: 14px;
         width: 100%;
-        max-width: 860px;
+        max-width: 980px;
         margin: 0 auto;
-        padding-bottom: 30px;
     }
-    
-    .hcal-top-bar {
+    .af-cal-topbar {
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
-        width: 100%;
-        margin-bottom: 20px;
         flex-wrap: wrap;
-        gap: 16px;
-    }
-    
-    .hcal-top-title {
-        font-size: 1.4rem;
-        font-weight: 800;
-        color: #f3ede4;
-        margin: 0;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-    
-    .hcal-card-box {
-        background: #0f0a08;
-        border: 1px solid rgba(255, 255, 255, 0.07);
-        border-radius: 28px;
-        padding: 32px 36px;
-        width: 100%;
-        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
-    }
-    
-    .hcal-header-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 24px;
-    }
-    
-    .hcal-btn-arrow {
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        color: #cfa46f;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.25rem;
-        cursor: pointer;
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-        text-decoration: none;
-    }
-    
-    .hcal-btn-arrow:hover {
-        background: rgba(207, 164, 111, 0.15);
-        border-color: rgba(207, 164, 111, 0.4);
-        color: #ffffff;
-        transform: translateY(-2px);
-    }
-    
-    .hcal-current-title {
-        font-size: 1.5rem;
-        font-weight: 800;
-        color: #fdfbf7;
-        letter-spacing: -0.02em;
-    }
-    
-    .hcal-weekdays-pill {
-        display: grid;
-        grid-template-columns: repeat(7, 1fr);
-        gap: 8px;
-        margin-bottom: 16px;
-        background: rgba(255, 255, 255, 0.025);
-        border: 1px solid rgba(255, 255, 255, 0.04);
-        border-radius: 16px;
-        padding: 14px 0;
-    }
-    
-    .hcal-weekday-item {
-        text-align: center;
-        font-size: 0.82rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: #cfa46f;
-    }
-    
-    .hcal-days-grid {
-        display: grid;
-        grid-template-columns: repeat(7, 1fr);
         gap: 12px;
     }
-    
-    .hcal-tile {
-        height: 68px;
-        min-height: 68px;
+    .af-cal-heading {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: var(--af-text);
+        display: flex;
+        align-items: center;
+        gap: 9px;
+    }
+    .af-cal-heading i { color: var(--af-rose); }
+    .af-cal-sub {
+        margin: 3px 0 0;
+        font-size: 12.5px;
+        color: var(--af-text-secondary);
+    }
+    .af-cal-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .af-cal-board {
+        background: var(--af-surface-card);
+        border: 1px solid var(--af-border);
+        border-radius: 16px;
+        padding: 20px 22px;
+        box-shadow: var(--af-shadow-card);
+    }
+    .af-cal-nav-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .af-cal-arrow {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: var(--af-surface-2);
+        border: 1px solid var(--af-border);
+        color: var(--af-text-soft);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        text-decoration: none;
+        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .af-cal-arrow:hover {
+        background: var(--af-surface-3);
+        border-color: var(--af-border-strong);
+        color: var(--af-rose);
+    }
+    .af-cal-month-title {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--af-text);
+    }
+    .af-cal-weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 6px;
+        padding: 9px 4px;
+        margin-bottom: 10px;
+        border-radius: 11px;
+        background: var(--af-surface-2);
+        border: 1px solid var(--af-border);
+    }
+    .af-cal-weekday {
+        text-align: center;
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--af-text-muted);
+    }
+    .af-cal-weekday.is-sun { color: var(--af-danger); }
+    .af-cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .af-cal-tile {
+        min-height: 76px;
+        border-radius: 12px;
+        border: 1px solid var(--af-border);
+        background: var(--af-surface-2);
+        padding: 8px;
         display: flex;
         flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        border-radius: 16px;
-        border: 1px solid rgba(255, 255, 255, 0.04);
-        background: rgba(255, 255, 255, 0.025);
+        align-items: flex-start;
+        justify-content: space-between;
         position: relative;
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         cursor: pointer;
-        padding: 6px 0;
+        transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
     }
-    
-    .hcal-tile:hover {
-        background: rgba(255, 255, 255, 0.06);
-        border-color: rgba(207, 164, 111, 0.3);
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    .af-cal-tile:hover {
+        background: var(--af-surface-3);
+        border-color: var(--af-border-strong);
+        transform: translateY(-1px);
     }
-    
-    .hcal-tile.empty {
+    .af-cal-tile.empty {
         visibility: hidden;
+        pointer-events: none;
         background: transparent;
         border-color: transparent;
-        cursor: default;
     }
-    
-    .hcal-tile-num {
-        font-size: 1.15rem;
+    .af-cal-day-num {
+        font-size: 13px;
         font-weight: 700;
-        color: #f3ede4;
+        font-variant-numeric: tabular-nums;
+        color: var(--af-text);
         line-height: 1;
     }
-    
-    /* Sunday Red Tint */
-    .hcal-tile.sunday .hcal-tile-num {
-        color: #f87171 !important;
+    .af-cal-tile.sunday .af-cal-day-num { color: var(--af-danger); }
+    .af-cal-tile.today {
+        background: var(--af-brand-pill-bg);
+        border: 1.5px solid var(--af-rose);
+        box-shadow: 0 0 0 2px rgba(229, 152, 168, 0.14);
     }
-    
-    /* Today Cell - Illuminated Glowing Border */
-    .hcal-tile.today {
-        background: rgba(255, 209, 102, 0.08) !important;
-        border: 2px solid #ffd166 !important;
-        box-shadow: 0 0 24px rgba(255, 209, 102, 0.28), inset 0 0 14px rgba(255, 209, 102, 0.1) !important;
+    .af-cal-tile.today .af-cal-day-num {
+        color: var(--af-rose-bright);
     }
-    
-    .hcal-tile.today .hcal-tile-num {
-        color: #ffffff !important;
-        font-weight: 800;
+    .af-cal-tile.holiday-day,
+    .af-cal-tile.has-event {
+        background: var(--af-danger-bg);
+        border-color: var(--af-danger-border);
     }
-    
-    /* Holiday / Event Days - Crimson Squircle with Centered Red Dot */
-    .hcal-tile.holiday-day,
-    .hcal-tile.has-event {
-        background: rgba(220, 38, 38, 0.15) !important;
-        border: 1.5px solid rgba(220, 38, 38, 0.5) !important;
+    .af-cal-tile.holiday-day .af-cal-day-num,
+    .af-cal-tile.has-event .af-cal-day-num {
+        color: var(--af-danger);
     }
-    
-    .hcal-tile.holiday-day .hcal-tile-num,
-    .hcal-tile.has-event .hcal-tile-num {
-        color: #fca5a5 !important;
-        font-weight: 800;
+    .af-cal-tile-pill {
+        width: 100%;
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--af-text-soft);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 4px;
     }
-    
-    .hcal-tile-dots {
+    .af-cal-dots {
         display: flex;
-        gap: 4px;
-        margin-top: 5px;
-        height: 6px;
         align-items: center;
-        justify-content: center;
+        gap: 4px;
+        margin-top: 4px;
     }
-    
-    .hcal-tile-dot {
+    .af-cal-dot {
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #ef4444;
-        box-shadow: 0 0 8px #ef4444;
+        background: var(--af-danger);
         flex-shrink: 0;
     }
-    
-    .hcal-bottom-legend {
+    .af-cal-dot.t-local { background: var(--af-amber); }
+    .af-cal-dot.t-school { background: var(--af-rose); }
+    .af-cal-dot.t-no_class { background: #818CF8; }
+    .af-cal-dot.t-announcement { background: var(--af-sky); }
+    .af-cal-dot.t-school_event { background: var(--af-emerald); }
+
+    .af-cal-legend {
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        gap: 20px;
-        margin-top: 28px;
-        padding-top: 20px;
-        border-top: 1px solid rgba(255, 255, 255, 0.05);
+        gap: 16px;
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid var(--af-border);
     }
-    
-    .hcal-bottom-item {
-        display: flex;
+    .af-cal-legend-item {
+        display: inline-flex;
         align-items: center;
-        gap: 8px;
-        font-size: 0.78rem;
-        color: #b39b82;
+        gap: 6px;
+        font-size: 11.5px;
         font-weight: 600;
-        letter-spacing: 0.03em;
+        color: var(--af-text-secondary);
     }
-    
-    .hcal-bottom-dot {
+    .af-cal-legend-dot {
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        flex-shrink: 0;
     }
 
-    @media (max-width: 768px) {
-        .hcal-card-box {
-            padding: 20px 16px;
-            border-radius: 20px;
+    /* Modals */
+    .hcal-modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2100;
+        background: var(--af-overlay);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+    .hcal-modal-overlay.active { display: flex; }
+    .hcal-modal {
+        width: 100%;
+        max-width: 500px;
+        background: var(--af-surface);
+        border: 1px solid var(--af-border-strong);
+        border-radius: 16px;
+        box-shadow: var(--af-shadow-modal);
+        overflow: hidden;
+    }
+    .hcal-modal-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--af-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .hcal-modal-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--af-text);
+    }
+    .hcal-modal-close {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        border: 1px solid var(--af-border);
+        background: var(--af-surface-2);
+        color: var(--af-text-secondary);
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .hcal-modal-close:hover {
+        color: var(--af-text);
+        border-color: var(--af-border-strong);
+    }
+    .hcal-modal-body {
+        padding: 18px 20px;
+        max-height: 62dvh;
+        overflow-y: auto;
+    }
+    .hcal-modal-footer {
+        padding: 13px 20px;
+        border-top: 1px solid var(--af-border);
+        background: var(--af-surface-2);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+    .hcal-form-group { margin-bottom: 14px; }
+    .hcal-form-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--af-text-muted);
+        margin-bottom: 6px;
+    }
+    .hcal-form-input,
+    .hcal-form-select,
+    .hcal-form-textarea {
+        width: 100%;
+        padding: 9px 12px;
+        border-radius: 9px;
+        border: 1px solid var(--af-border);
+        background: var(--af-input-bg);
+        color: var(--af-text);
+        font-size: 13px;
+    }
+    .hcal-form-textarea { min-height: 82px; resize: vertical; }
+    .hcal-details-item {
+        padding: 13px 14px;
+        border-radius: 11px;
+        background: var(--af-surface-2);
+        border: 1px solid var(--af-border);
+    }
+    .hcal-event-action-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        border: 1px solid var(--af-border);
+        background: var(--af-surface);
+        color: var(--af-text-soft);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .hcal-event-action-btn:hover { color: var(--af-rose); border-color: var(--af-border-strong); }
+    .hcal-event-action-btn.danger:hover { color: var(--af-danger); border-color: var(--af-danger-border); }
+
+    @media (max-width: 767.98px) {
+        .af-cal-board { padding: 14px 12px; }
+        .af-cal-grid { gap: 5px; }
+        .af-cal-tile {
+            min-height: 54px;
+            padding: 6px 4px;
+            align-items: center;
+            justify-content: center;
         }
-        .hcal-current-title {
-            font-size: 1.2rem;
-        }
-        .hcal-btn-arrow {
-            width: 38px;
-            height: 38px;
-            font-size: 1rem;
-        }
-        .hcal-weekdays-pill {
-            padding: 10px 0;
-            gap: 4px;
-        }
-        .hcal-weekday-item {
-            font-size: 0.7rem;
-        }
-        .hcal-days-grid {
-            gap: 6px;
-        }
-        .hcal-tile {
-            height: 50px;
-            min-height: 50px;
-            border-radius: 12px;
-        }
-        .hcal-tile-num {
-            font-size: 0.92rem;
-        }
+        .af-cal-tile-pill { display: none; }
     }
 </style>
 
@@ -261,69 +339,68 @@
     $hcalStartDow = $hcalStart->dayOfWeek;
     $hcalIsCurrentMonth = (now()->year == $calYear && now()->month == $calMonth);
     $hcalToday = now()->day;
+    $isAuditor = (auth()->user()?->admin_sub_role ?? '') === 'auditor';
 @endphp
 
-<div class="hcal-pro-wrapper">
-    {{-- Top Action Bar --}}
-    <div class="hcal-top-bar">
+<div class="af-cal-shell">
+    <div class="af-cal-topbar">
         <div>
-            <h1 class="hcal-top-title">
-                <i class="bi bi-calendar-heart-fill" style="color: #f87171;"></i> Holiday & Events Calendar
+            <h1 class="af-cal-heading">
+                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                Holiday &amp; Events Calendar
             </h1>
-            <p style="font-size: 0.82rem; color: #b39b82; margin: 4px 0 0 0;">Manage academic holidays, declarations, campus events, and schedules.</p>
+            <p class="af-cal-sub">Manage academic holidays, declarations, campus events, and schedules.</p>
         </div>
 
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <form action="{{ route('admin.calendar.syncHolidays') }}" method="POST" onsubmit="return confirm('Auto-populate official Philippine and school holidays into the calendar?');" style="margin: 0;">
-                @csrf
-                <button type="submit" class="adm-btn adm-btn-ghost" title="Auto-populate official national and school holidays">
-                    <i class="bi bi-magic" style="color: var(--gold,#cfa46f);"></i> Auto-Populate Holidays
-                </button>
-            </form>
-            <a href="?hcal_year={{ now()->year }}&hcal_month={{ now()->month }}" class="adm-btn adm-btn-ghost">
+        <div class="af-cal-actions">
+            @unless($isAuditor)
+                <form action="{{ route('admin.calendar.syncHolidays') }}" method="POST" onsubmit="return confirm('Auto-populate official Philippine and school holidays into the calendar?');" style="margin: 0;">
+                    @csrf
+                    <button type="submit" class="af-btn af-btn-ghost" title="Auto-populate official national and school holidays">
+                        <i class="bi bi-magic" aria-hidden="true"></i> Auto-Populate Holidays
+                    </button>
+                </form>
+            @endunless
+            <a href="?hcal_year={{ now()->year }}&hcal_month={{ now()->month }}" class="af-btn af-btn-ghost">
                 Today
             </a>
-            <button type="button" class="adm-btn adm-btn-primary" onclick="openHcalModal()">
-                <i class="bi bi-plus-lg"></i> Add Holiday / Event
-            </button>
+            @unless($isAuditor)
+                <button type="button" class="af-btn af-btn-primary" onclick="openHcalModal()">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Add Holiday / Event
+                </button>
+            @endunless
         </div>
     </div>
 
-    {{-- Main Squircle Calendar Card (Exact Visual Style) --}}
-    <div class="hcal-card-box">
-        {{-- Navigation Row --}}
-        <div class="hcal-header-row">
-            <a href="?hcal_year={{ $hcalPrev->year }}&hcal_month={{ $hcalPrev->month }}" class="hcal-btn-arrow" title="Previous Month">
+    <div class="af-cal-board">
+        <div class="af-cal-nav-row">
+            <a href="?hcal_year={{ $hcalPrev->year }}&hcal_month={{ $hcalPrev->month }}" class="af-cal-arrow" title="Previous Month" aria-label="Previous Month">
                 <i class="bi bi-chevron-left"></i>
             </a>
-            <div class="hcal-current-title">
-                {{ $hcalStart->format('F Y') }}
-            </div>
-            <a href="?hcal_year={{ $hcalNext->year }}&hcal_month={{ $hcalNext->month }}" class="hcal-btn-arrow" title="Next Month">
+            <div class="af-cal-month-title">{{ $hcalStart->format('F Y') }}</div>
+            <a href="?hcal_year={{ $hcalNext->year }}&hcal_month={{ $hcalNext->month }}" class="af-cal-arrow" title="Next Month" aria-label="Next Month">
                 <i class="bi bi-chevron-right"></i>
             </a>
         </div>
 
-        {{-- Weekdays Header Pill --}}
-        <div class="hcal-weekdays-pill">
-            @foreach(['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as $dayLbl)
-                <div class="hcal-weekday-item">{{ $dayLbl }}</div>
+        <div class="af-cal-weekdays">
+            @foreach(['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as $idx => $dayLbl)
+                <div class="af-cal-weekday {{ $idx === 0 ? 'is-sun' : '' }}">{{ $dayLbl }}</div>
             @endforeach
         </div>
 
-        {{-- Days Grid (Squircles) --}}
-        <div class="hcal-days-grid">
-            {{-- Empty cells before month start --}}
+        <div class="af-cal-grid">
             @for($i = 0; $i < $hcalStartDow; $i++)
-                <div class="hcal-tile empty"></div>
+                <div class="af-cal-tile empty" aria-hidden="true"></div>
             @endfor
 
             @for($d = 1; $d <= $hcalEnd->day; $d++)
                 @php
-                    $dateKey = \Carbon\Carbon::create($calYear, $calMonth, $d)->format('Y-m-d');
-                    $formattedDate = \Carbon\Carbon::create($calYear, $calMonth, $d)->format('l, F j, Y');
+                    $dt = \Carbon\Carbon::create($calYear, $calMonth, $d);
+                    $dateKey = $dt->format('Y-m-d');
+                    $formattedDate = $dt->format('l, F j, Y');
                     $isToday = $hcalIsCurrentMonth && $d === $hcalToday;
-                    $isSunday = \Carbon\Carbon::create($calYear, $calMonth, $d)->dayOfWeek === 0;
+                    $isSunday = $dt->dayOfWeek === 0;
                     $dayEvents = $hcalEventsMap[$dateKey] ?? [];
                     $hasEvents = count($dayEvents) > 0;
                     $isHoliday = collect($dayEvents)->where('source', 'holiday')->isNotEmpty();
@@ -334,12 +411,13 @@
                     if ($hasEvents) $cls .= ' has-event';
                     if ($isHoliday) $cls .= ' holiday-day';
                 @endphp
-                <div class="hcal-tile{{ $cls }}" onclick="openHcalDateDetails('{{ $dateKey }}', '{{ $formattedDate }}')" title="{{ $hasEvents ? collect($dayEvents)->pluck('name')->join(', ') : 'Click to view or add events' }}">
-                    <div class="hcal-tile-num">{{ $d }}</div>
+                <div class="af-cal-tile{{ $cls }}" onclick="openHcalDateDetails('{{ $dateKey }}', '{{ $formattedDate }}')" title="{{ $hasEvents ? collect($dayEvents)->pluck('name')->join(', ') : 'Click to view or add events' }}">
+                    <div class="af-cal-day-num">{{ $d }}</div>
                     @if($hasEvents)
-                        <div class="hcal-tile-dots">
+                        <div class="af-cal-tile-pill">{{ $dayEvents[0]['name'] ?? 'Event' }}</div>
+                        <div class="af-cal-dots">
                             @foreach(collect($dayEvents)->unique('type')->take(3) as $evt)
-                                <div class="hcal-tile-dot"></div>
+                                <span class="af-cal-dot t-{{ $evt['type'] ?? 'national' }}"></span>
                             @endforeach
                         </div>
                     @endif
@@ -347,65 +425,64 @@
             @endfor
         </div>
 
-        {{-- Legend --}}
-        <div class="hcal-bottom-legend">
-            <div class="hcal-bottom-item"><div class="hcal-bottom-dot" style="background:#dc2626;"></div> National</div>
-            <div class="hcal-bottom-item"><div class="hcal-bottom-dot" style="background:#d97706;"></div> Local</div>
-            <div class="hcal-bottom-item"><div class="hcal-bottom-dot" style="background:#7c2d12;"></div> School</div>
-            <div class="hcal-bottom-item"><div class="hcal-bottom-dot" style="background:#6366f1;"></div> No Class</div>
-            <div class="hcal-bottom-item"><div class="hcal-bottom-dot" style="background:#60a5fa;"></div> Announcement</div>
+        <div class="af-cal-legend">
+            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-danger);"></span> National</div>
+            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-amber);"></span> Local</div>
+            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-rose);"></span> School</div>
+            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:#818CF8;"></span> No Class</div>
+            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-sky);"></span> Announcement</div>
         </div>
     </div>
 </div>
 
-{{-- ─── CALENDAR EVENT DETAILS POPUP MODAL ─── --}}
+{{-- Calendar Event Details Modal --}}
 <div class="hcal-modal-overlay" id="hcalDetailsModalOverlay">
-    <div class="hcal-modal hcal-details-modal" style="max-width: 540px;">
-        <div class="hcal-modal-header" style="padding: 20px 24px;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="width: 38px; height: 38px; border-radius: 12px; background: rgba(207, 164, 111, 0.12); border: 1px solid rgba(207, 164, 111, 0.25); display: flex; align-items: center; justify-content: center; color: #cfa46f; font-size: 1.15rem; flex-shrink: 0;">
+    <div class="hcal-modal" style="max-width: 520px;">
+        <div class="hcal-modal-header">
+            <div style="display: flex; align-items: center; gap: 11px;">
+                <div class="af-kpi-icon" style="width: 34px; height: 34px;">
                     <i class="bi bi-calendar-event"></i>
                 </div>
                 <div>
-                    <div class="hcal-modal-title" style="font-size: 1.1rem; line-height: 1.2;">Calendar Event Details</div>
-                    <div id="hcalDetailsDateLabel" style="font-size: 0.78rem; color: #b39b82; font-weight: 600; margin-top: 2px;"></div>
+                    <div class="hcal-modal-title">Calendar Event Details</div>
+                    <div id="hcalDetailsDateLabel" style="font-size: 11.5px; color: var(--af-text-muted); margin-top: 2px;"></div>
                 </div>
             </div>
-            <button type="button" class="hcal-modal-close" onclick="closeHcalDetailsModal()">×</button>
+            <button type="button" class="hcal-modal-close" onclick="closeHcalDetailsModal()" aria-label="Close">&times;</button>
         </div>
-        <div class="hcal-modal-body" id="hcalDetailsBody" style="padding: 20px 24px; max-height: 460px; overflow-y: auto;">
-            {{-- Dynamically populated via JS --}}
-        </div>
-        <div class="hcal-modal-footer" id="hcalDetailsFooter" style="padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, 0.06); background: rgba(0, 0, 0, 0.25);">
-            <button type="button" class="hcal-btn-cancel" onclick="closeHcalDetailsModal()">Close</button>
-            <button type="button" class="hcal-btn-submit" id="hcalDetailsAddBtn" onclick="addEventForCurrentDate()" style="padding: 8px 18px; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 6px;">
-                <i class="bi bi-plus-lg"></i> Add Event
-            </button>
+        <div class="hcal-modal-body" id="hcalDetailsBody"></div>
+        <div class="hcal-modal-footer" style="justify-content: space-between;">
+            <button type="button" class="af-btn af-btn-ghost" onclick="closeHcalDetailsModal()">Close</button>
+            @unless($isAuditor)
+                <button type="button" class="af-btn af-btn-primary" id="hcalDetailsAddBtn" onclick="addEventForCurrentDate()">
+                    <i class="bi bi-plus-lg"></i> Add Event
+                </button>
+            @endunless
         </div>
     </div>
 </div>
 
-{{-- ─── ADD/EDIT HOLIDAY & EVENT MODAL ─── --}}
+{{-- Add/Edit Holiday & Event Modal --}}
 <div class="hcal-modal-overlay" id="hcalModalOverlay">
     <div class="hcal-modal">
         <div class="hcal-modal-header">
             <div class="hcal-modal-title" id="hcalModalTitle">Add Holiday / Event</div>
-            <button type="button" class="hcal-modal-close" onclick="closeHcalModal()">×</button>
+            <button type="button" class="hcal-modal-close" onclick="closeHcalModal()" aria-label="Close">&times;</button>
         </div>
         <form id="hcalForm" method="POST" action="{{ route('admin.calendar.store') }}">
             @csrf
             <div id="hcalMethodField"></div>
             <div class="hcal-modal-body">
                 <div class="hcal-form-group">
-                    <label class="hcal-form-label">Event Name *</label>
+                    <label class="hcal-form-label" for="hcalName">Event Name *</label>
                     <input type="text" name="name" class="hcal-form-input" id="hcalName" required placeholder="e.g. Midterm Examinations / National Heroes Day">
                 </div>
                 <div class="hcal-form-group">
-                    <label class="hcal-form-label">Date *</label>
+                    <label class="hcal-form-label" for="hcalDate">Date *</label>
                     <input type="date" name="date" class="hcal-form-input" id="hcalDate" required>
                 </div>
                 <div class="hcal-form-group">
-                    <label class="hcal-form-label">Type *</label>
+                    <label class="hcal-form-label" for="hcalType">Type *</label>
                     <select name="type" class="hcal-form-select" id="hcalType" required>
                         <option value="national">National Holiday</option>
                         <option value="local">Local Holiday</option>
@@ -415,13 +492,13 @@
                     </select>
                 </div>
                 <div class="hcal-form-group" style="margin-bottom:0;">
-                    <label class="hcal-form-label">Description (Optional)</label>
+                    <label class="hcal-form-label" for="hcalDesc">Description (Optional)</label>
                     <textarea name="description" class="hcal-form-textarea" id="hcalDesc" placeholder="Additional details or guidelines..."></textarea>
                 </div>
             </div>
             <div class="hcal-modal-footer">
-                <button type="button" class="hcal-btn-cancel" onclick="closeHcalModal()">Cancel</button>
-                <button type="submit" class="hcal-btn-submit" id="hcalSubmitBtn">
+                <button type="button" class="af-btn af-btn-ghost" onclick="closeHcalModal()">Cancel</button>
+                <button type="submit" class="af-btn af-btn-primary" id="hcalSubmitBtn">
                     <i class="bi bi-check-lg"></i> Save Event
                 </button>
             </div>
@@ -431,56 +508,55 @@
 
 <script @cspNonce>
 window.hcalEventsMap = @json($hcalEventsMap ?? []);
+const hcalIsAuditor = @json($isAuditor);
 let selectedHcalDate = null;
 let selectedHcalDateFormatted = '';
 
 function openHcalDateDetails(dateKey, formattedDate) {
     selectedHcalDate = dateKey;
     selectedHcalDateFormatted = formattedDate;
-    
+
     document.getElementById('hcalDetailsDateLabel').textContent = formattedDate;
     const body = document.getElementById('hcalDetailsBody');
     const events = window.hcalEventsMap[dateKey] || [];
-    
+
     if (events.length === 0) {
         body.innerHTML = `
-            <div style="text-align: center; padding: 36px 16px;">
-                <div style="width: 58px; height: 58px; border-radius: 16px; background: rgba(207, 164, 111, 0.08); border: 1px solid rgba(207, 164, 111, 0.2); color: #cfa46f; display: flex; align-items: center; justify-content: center; font-size: 1.7rem; margin: 0 auto 16px;">
+            <div style="text-align: center; padding: 28px 14px;">
+                <div class="af-kpi-icon" style="width: 48px; height: 48px; margin: 0 auto 12px; font-size: 1.35rem;">
                     <i class="bi bi-calendar2-plus"></i>
                 </div>
-                <h4 style="font-size: 1.05rem; font-weight: 700; color: #f3ede4; margin-bottom: 6px;">No Scheduled Events</h4>
-                <p style="font-size: 0.82rem; color: #8f826f; margin-bottom: 20px;">There are no holidays or announcements scheduled for this date.</p>
-                <button type="button" class="hcal-btn-submit" onclick="addEventForCurrentDate()" style="margin: 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 9px 20px; font-size: 0.82rem;">
-                    <i class="bi bi-plus-lg"></i> Add Event for this Date
-                </button>
+                <h4 style="font-size: 14.5px; font-weight: 700; color: var(--af-text); margin: 0 0 6px;">No Scheduled Events</h4>
+                <p style="font-size: 12.5px; color: var(--af-text-muted); margin: 0 0 16px;">There are no holidays or announcements scheduled for this date.</p>
+                ${hcalIsAuditor ? '' : `<button type="button" class="af-btn af-btn-primary" onclick="addEventForCurrentDate()"><i class="bi bi-plus-lg"></i> Add Event for this Date</button>`}
             </div>
         `;
     } else {
-        let html = '<div style="display: flex; flex-direction: column; gap: 12px;">';
+        let html = '<div style="display: flex; flex-direction: column; gap: 10px;">';
         events.forEach(evt => {
             const isHoliday = evt.source === 'holiday';
             const typeColorMap = {
-                national: '#dc2626',
-                local: '#d97706',
-                school: '#7c2d12',
-                no_class: '#6366f1',
-                announcement: '#60a5fa',
-                event: '#a78bfa',
-                school_event: '#a78bfa'
+                national: '#F43F5E',
+                local: '#F59E0B',
+                school: '#E598A8',
+                no_class: '#818CF8',
+                announcement: '#38BDF8',
+                event: '#34D399',
+                school_event: '#34D399'
             };
-            const borderColor = typeColorMap[evt.type] || '#cfa46f';
+            const borderColor = typeColorMap[evt.type] || '#E598A8';
             const csrfToken = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '';
-            
+
             html += `
-                <div class="hcal-details-item" data-type="${evt.type}" style="border-left: 4px solid ${borderColor};">
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                        <span class="hcal-event-type ${evt.type}" style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; display: inline-flex; align-items: center; gap: 5px;">
+                <div class="hcal-details-item" data-type="${escapeHtml(evt.type)}" style="border-left: 3px solid ${borderColor};">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px;">
+                        <span class="af-pill af-pill-muted" style="text-transform: uppercase; font-size: 10px;">
                             <i class="bi ${isHoliday ? 'bi-calendar-heart' : 'bi-megaphone'}"></i>
-                            ${evt.type_label || evt.type}
+                            ${escapeHtml(evt.type_label || evt.type)}
                         </span>
-                        ${isHoliday ? `
+                        ${(isHoliday && !hcalIsAuditor) ? `
                             <div style="display: flex; gap: 6px;">
-                                <button type="button" class="hcal-event-action-btn" title="Edit Holiday" onclick="editFromDetails(${evt.id}, '${escapeHtml(evt.name)}', '${escapeHtml(evt.description || '')}', '${evt.type}', '${evt.date}')">
+                                <button type="button" class="hcal-event-action-btn" title="Edit Holiday" onclick="editFromDetails(${evt.id}, '${escapeJs(evt.name)}', '${escapeJs(evt.description || '')}', '${escapeJs(evt.type)}', '${escapeJs(evt.date)}')">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                                 <form action="/admin/calendar/${evt.id}" method="POST" style="display:inline;" onsubmit="return confirm('Delete this holiday?');">
@@ -491,29 +567,17 @@ function openHcalDateDetails(dateKey, formattedDate) {
                             </div>
                         ` : ''}
                     </div>
-                    <div style="font-size: 1.05rem; font-weight: 700; color: #f3ede4; margin-bottom: 4px;">${escapeHtml(evt.name)}</div>
-                    ${evt.author ? `
-                        <div style="font-size: 0.75rem; color: #b39b82; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;">
-                            <i class="bi bi-person"></i> Posted by <strong>${escapeHtml(evt.author)}</strong>
-                        </div>
-                    ` : ''}
-                    ${evt.location ? `
-                        <div style="font-size: 0.75rem; color: #b39b82; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;">
-                            <i class="bi bi-geo-alt"></i> ${escapeHtml(evt.location)}
-                        </div>
-                    ` : ''}
-                    ${evt.description ? `
-                        <div style="font-size: 0.82rem; color: #d4c8b8; line-height: 1.45; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.05);">
-                            ${escapeHtml(evt.description)}
-                        </div>
-                    ` : ''}
+                    <div style="font-size: 14px; font-weight: 700; color: var(--af-text); margin-bottom: 4px;">${escapeHtml(evt.name)}</div>
+                    ${evt.author ? `<div style="font-size: 11.5px; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-person me-1"></i>Posted by <strong>${escapeHtml(evt.author)}</strong></div>` : ''}
+                    ${evt.location ? `<div style="font-size: 11.5px; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-geo-alt me-1"></i>${escapeHtml(evt.location)}</div>` : ''}
+                    ${evt.description ? `<div style="font-size: 12.5px; color: var(--af-text-soft); line-height: 1.5; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--af-border);">${escapeHtml(evt.description)}</div>` : ''}
                 </div>
             `;
         });
         html += '</div>';
         body.innerHTML = html;
     }
-    
+
     document.getElementById('hcalDetailsModalOverlay').classList.add('active');
 }
 
@@ -540,6 +604,11 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
+}
+
+function escapeJs(str) {
+    if (!str) return '';
+    return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
 }
 
 function openHcalModal(prefillDate = null) {
