@@ -50,20 +50,25 @@ class Holiday extends Model
     public function scopeForDate($query, $date)
     {
         $dateStr = $date instanceof \DateTimeInterface ? $date->format('Y-m-d') : Carbon::parse($date)->format('Y-m-d');
-        return $query->whereDate('date', $dateStr);
+        return $query->where('date', $dateStr);
     }
 
     public function scopeForMonth($query, $year, $month)
     {
-        return $query->whereYear('date', $year)->whereMonth('date', $month);
+        $monthStart = Carbon::createFromDate((int) $year, (int) $month, 1);
+
+        return $query->whereBetween('date', [
+            $monthStart->copy()->startOfMonth()->format('Y-m-d'),
+            $monthStart->copy()->endOfMonth()->format('Y-m-d'),
+        ]);
     }
 
     // Helper methods
     public static function isHoliday($date)
     {
         $dateStr = $date instanceof \DateTimeInterface ? $date->format('Y-m-d') : Carbon::parse($date)->format('Y-m-d');
-        return self::active()->forDate($dateStr)->exists() || 
-               \App\Models\Event::where('type', 'holiday')->where('status', '!=', 'cancelled')->whereDate('date', $dateStr)->exists();
+        return self::active()->forDate($dateStr)->exists() ||
+               \App\Models\Event::where('type', 'holiday')->where('status', '!=', 'cancelled')->where('date', $dateStr)->exists();
     }
 
     public static function getHoliday($date)
@@ -72,7 +77,7 @@ class Holiday extends Model
         $holiday = self::active()->forDate($dateStr)->first();
         if ($holiday) return $holiday;
 
-        $event = \App\Models\Event::where('type', 'holiday')->where('status', '!=', 'cancelled')->whereDate('date', $dateStr)->first();
+        $event = \App\Models\Event::where('type', 'holiday')->where('status', '!=', 'cancelled')->where('date', $dateStr)->first();
         if ($event) {
             $h = new self([
                 'name' => $event->name,
@@ -92,15 +97,13 @@ class Holiday extends Model
         $endStr = $endDate instanceof \DateTimeInterface ? $endDate->format('Y-m-d') : Carbon::parse($endDate)->format('Y-m-d');
 
         $holidays = self::active()
-            ->whereDate('date', '>=', $startStr)
-            ->whereDate('date', '<=', $endStr)
+            ->whereBetween('date', [$startStr, $endStr])
             ->orderBy('date')
             ->get();
             
         $events = \App\Models\Event::where('type', 'holiday')
             ->where('status', '!=', 'cancelled')
-            ->whereDate('date', '>=', $startStr)
-            ->whereDate('date', '<=', $endStr)
+            ->whereBetween('date', [$startStr, $endStr])
             ->orderBy('date')
             ->get()
             ->map(function($e) {

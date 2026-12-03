@@ -1,13 +1,22 @@
 @php
+    $reqAttrs = request()->attributes;
     $versionService = app(\App\Services\VersionService::class);
     $installedVersion = $appInstalledVersion ?? $versionService->getInstalledVersion();
     $latestVersion = $appVersion ?? $versionService->getVersion();
     $buildId = $appBuild ?? $versionService->getBuild();
     $commitHash = $appCommit ?? $versionService->getCommit();
-    $swCacheVer = $versionService->getSwVersion();
-    $swFileMtime = file_exists(public_path('sw.js')) ? filemtime(public_path('sw.js')) : time();
-    $swQueryVer = 'v' . preg_replace('/[^0-9]/', '', (string)$swCacheVer) . '_' . $swFileMtime;
-    $initialChangelog = app(\App\Services\ChangelogService::class)->getRelease((string)$latestVersion);
+    if (!isset($swCacheVer)) {
+        $swCacheVer = $reqAttrs->has('pwa_sw_cache_ver')
+            ? $reqAttrs->get('pwa_sw_cache_ver')
+            : $versionService->getSwVersion();
+        $reqAttrs->set('pwa_sw_cache_ver', $swCacheVer);
+    }
+    if (!isset($swFileMtime)) {
+        $swFileMtime = $reqAttrs->has('pwa_sw_file_mtime')
+            ? $reqAttrs->get('pwa_sw_file_mtime')
+            : (file_exists(public_path('sw.js')) ? filemtime(public_path('sw.js')) : time());
+        $reqAttrs->set('pwa_sw_file_mtime', $swFileMtime);
+    }
 @endphp
 <!-- PWA Head Meta Tags -->
 <meta name="theme-color" content="#141010">

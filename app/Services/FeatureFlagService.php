@@ -20,10 +20,37 @@ class FeatureFlagService
 
     private const CACHE_KEY = 'application_feature_flags';
 
+    /** @var array<string, bool>|null */
+    private static ?array $runtimeFlags = null;
+    private static ?int $runtimeAppId = null;
+    private static ?int $runtimeRequestId = null;
+
+    /**
+     * Clear the per-request in-memory feature flag cache.
+     */
+    public static function flushRuntimeCache(): void
+    {
+        self::$runtimeFlags = null;
+        self::$runtimeAppId = null;
+        self::$runtimeRequestId = null;
+    }
+
     /** @return array<string, bool> */
     public function all(): array
     {
-        return Cache::remember(self::CACHE_KEY, now()->addMinutes(5), function (): array {
+        $appId = spl_object_id(app());
+        $reqId = app()->bound('request') ? spl_object_id(app('request')) : 0;
+
+        if (
+            !app()->runningUnitTests()
+            && self::$runtimeFlags !== null
+            && self::$runtimeAppId === $appId
+            && self::$runtimeRequestId === $reqId
+        ) {
+            return self::$runtimeFlags;
+        }
+
+        $flags = Cache::remember(self::CACHE_KEY, now()->addMinutes(5), function (): array {
             $flags = self::DEFAULTS;
 
             try {
@@ -41,6 +68,14 @@ class FeatureFlagService
 
             return $flags;
         });
+
+        if (!app()->runningUnitTests()) {
+            self::$runtimeFlags = $flags;
+            self::$runtimeAppId = $appId;
+            self::$runtimeRequestId = $reqId;
+        }
+
+        return $flags;
     }
 
     public function enabled(string $key): bool
@@ -71,6 +106,7 @@ class FeatureFlagService
         $setting->save();
 
         Cache::forget(self::CACHE_KEY);
+        self::flushRuntimeCache();
         if ($changed) {
             activity()
                 ->performedOn($setting)

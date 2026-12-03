@@ -166,9 +166,23 @@ class User extends Authenticatable
             return true;
         }
 
+        $passwordHash = (string) $this->getAuthPassword();
+        $fingerprint = $passwordHash !== '' ? hash('sha256', $this->getKey() . ':' . $passwordHash) : null;
+        $request = app()->bound('request') ? request() : null;
+
+        if ($fingerprint !== null && $request && $request->hasSession()) {
+            if ($request->session()->get('pw_checked_hash') === $fingerprint) {
+                return false;
+            }
+        }
+
         if ($this->usesSharedStarterPassword()) {
             $this->forceFill(['must_change_password' => true])->saveQuietly();
             return true;
+        }
+
+        if ($fingerprint !== null && $request && $request->hasSession()) {
+            $request->session()->put('pw_checked_hash', $fingerprint);
         }
 
         return false;
@@ -469,22 +483,33 @@ class User extends Authenticatable
         $normLower = strtolower($normalizedRaw);
         $phoneVariants = static::getPhoneVariants($raw);
 
-        // 1. Direct match on student_number, employee_id, or phone
-        $user = static::whereNull('deleted_at')
-            ->where(function ($q) use ($raw, $lower, $normalizedRaw, $normLower, $phoneVariants) {
+        // 0. Sargable indexed fast-path (avoids LOWER()/REPLACE() full-table scans on common lookups)
+        $fastUser = static::whereNull('deleted_at')
+            ->where(function ($q) use ($raw, $normalizedRaw, $phoneVariants) {
                 $q->where('student_number', $raw)
                   ->orWhere('employee_id', $raw)
-                  ->orWhere('phone', $raw)
-                  ->orWhereRaw('LOWER(student_number) = ?', [$lower])
-                  ->orWhereRaw('LOWER(employee_id) = ?', [$lower]);
+                  ->orWhere('phone', $raw);
                 if ($normalizedRaw !== $raw) {
                     $q->orWhere('student_number', $normalizedRaw)
-                      ->orWhere('employee_id', $normalizedRaw)
-                      ->orWhereRaw('LOWER(student_number) = ?', [$normLower])
-                      ->orWhereRaw('LOWER(employee_id) = ?', [$normLower]);
+                      ->orWhere('employee_id', $normalizedRaw);
                 }
                 if (!empty($phoneVariants)) {
                     $q->orWhereIn('phone', $phoneVariants);
+                }
+            })->first();
+
+        if ($fastUser) {
+            return $fastUser;
+        }
+
+        // 1. Case-insensitive fallback match on student_number or employee_id
+        $user = static::whereNull('deleted_at')
+            ->where(function ($q) use ($raw, $lower, $normalizedRaw, $normLower) {
+                $q->whereRaw('LOWER(student_number) = ?', [$lower])
+                  ->orWhereRaw('LOWER(employee_id) = ?', [$lower]);
+                if ($normalizedRaw !== $raw) {
+                    $q->orWhereRaw('LOWER(student_number) = ?', [$normLower])
+                      ->orWhereRaw('LOWER(employee_id) = ?', [$normLower]);
                 }
             })->first();
 
@@ -607,13 +632,22 @@ class User extends Authenticatable
             return null;
         }
 
-        // 1. If it contains '@', prioritize email lookup
+        // 1. If it contains '@', prioritize sargable indexed email lookup before LOWER()/TRIM() fallback
         if (str_contains($raw, '@')) {
             $lower = strtolower($raw);
+            $emailCandidates = $lower === $raw ? [$raw] : [$raw, $lower];
+
             $user = static::whereNull('deleted_at')
-                ->where(function ($q) use ($raw, $lower) {
-                    $q->where('email', $raw)
-                      ->orWhereRaw('LOWER(email) = ?', [$lower])
+                ->whereIn('email', $emailCandidates)
+                ->first();
+
+            if ($user) {
+                return $user;
+            }
+
+            $user = static::whereNull('deleted_at')
+                ->where(function ($q) use ($lower) {
+                    $q->whereRaw('LOWER(email) = ?', [$lower])
                       ->orWhereRaw('LOWER(TRIM(email)) = ?', [$lower]);
                 })
                 ->first();
@@ -684,6 +718,58 @@ class User extends Authenticatable
     public function children(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'parent_student', 'parent_id', 'student_id');
+    }
+
+    /**
+     * Per-request memoized linked children collection for parent accounts.
+     *
+     * @param  array<int, string>  $columns
+     * @return EloquentCollection<int, User>
+     */
+    public function cachedChildren(array $columns = ['users.*']): EloquentCollection
+    {
+        if (!$this->isParent()) {
+            return new EloquentCollection();
+        }
+
+        if ($this->relationLoaded('children') && $columns === ['users.*']) {
+            /** @var EloquentCollection<int, User> $loaded */
+            $loaded = $this->getRelation('children');
+            return $loaded;
+        }
+
+        $req = app()->bound('request') ? request() : null;
+        $memoKey = 'user_children_' . (int) $this->id;
+
+        if (!app()->runningUnitTests() && $req && $req->attributes->has($memoKey)) {
+            /** @var EloquentCollection<int, User> $cached */
+            $cached = $req->attributes->get($memoKey);
+            return $cached;
+        }
+
+        /** @var EloquentCollection<int, User> $children */
+        $children = (!app()->runningUnitTests() && $req)
+            ? $this->children()->get()
+            : $this->children()->select($columns)->get();
+
+        if (!app()->runningUnitTests() && $req) {
+            $req->attributes->set($memoKey, $children);
+            $this->setRelation('children', $children);
+        }
+
+        return $children;
+    }
+
+    /**
+     * Clear per-request memoized children for this parent account.
+     */
+    public function forgetCachedChildren(): void
+    {
+        $this->unsetRelation('children');
+        $req = app()->bound('request') ? request() : null;
+        if ($req) {
+            $req->attributes->remove('user_children_' . (int) $this->id);
+        }
     }
 
     /** @return BelongsToMany<User, $this> */

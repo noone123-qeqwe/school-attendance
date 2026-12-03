@@ -13,10 +13,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
+    @php
+        $reverbEnabled = config('broadcasting.default') === 'reverb'
+            && filled(config('broadcasting.connections.reverb.key'))
+            && filled(config('broadcasting.connections.reverb.options.host'))
+            && strtolower((string) config('broadcasting.connections.reverb.options.scheme', 'https')) === 'https';
+    @endphp
+    @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
     <meta name="reverb-host" content="{{ config('broadcasting.connections.reverb.options.host') }}">
     <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port') }}">
     <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme') }}">
+    @endif
     <title>{{ config('app.name') }} | @yield('portal-title', match(auth()->user()?->role) { 'admin' => 'Admin Portal', 'teacher' => 'Teacher Portal', 'parent' => 'Parent Portal', default => 'Student Portal' })</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -61,10 +69,12 @@
         @endif
     @endauth
     @include('partials.pwa-tags')
-    <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}"></script>
+    <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
     @vite(['resources/css/app.css'])
     @auth
-        @vite(['resources/js/app.js'])
+        @if($reverbEnabled)
+            @vite(['resources/js/app.js'])
+        @endif
     @endauth
     @stack('styles')
     @unless($isStandaloneScannerRoute)
@@ -112,20 +122,6 @@
             <link rel="stylesheet" href="{{ asset('css/student-dashboard.css') }}?v={{ filemtime(public_path('css/student-dashboard.css')) }}">
         @endif
         <link rel="stylesheet" href="{{ asset('css/student-motion-craft.css') }}?v={{ filemtime(public_path('css/student-motion-craft.css')) }}">
-        <script type="speculationrules" @cspNonce>
-            {!! json_encode([
-                'prefetch' => [[
-                    'source' => 'list',
-                    'urls' => [
-                        route('home'),
-                        route('student.classes'),
-                        route('student.calendar'),
-                        route('excuses'),
-                    ],
-                    'eagerness' => 'moderate',
-                ]],
-            ], JSON_UNESCAPED_SLASHES) !!}
-        </script>
     @endif
 </head>
 
@@ -762,9 +758,11 @@
 
         // ── Real-Time Notification Bell Poller & WebSocket Sync ──
         let notificationBellRefreshInFlight = false;
+        let lastNotificationBellRefreshAt = 0;
         window.refreshNotificationBell = async function() {
             if (notificationBellRefreshInFlight) return;
             notificationBellRefreshInFlight = true;
+            lastNotificationBellRefreshAt = Date.now();
             const showNotificationLoadError = () => {
                 const listEl = document.getElementById('topNavNotifList');
                 if (listEl) {
@@ -943,23 +941,10 @@
             }
         };
 
-        // Load the bell after the first render, and refresh immediately when opened.
+        // Refresh immediately when the bell dropdown is opened; avoid immediate post-load DB poll.
         const notificationDropdown = document.getElementById('topNavNotifBtn')?.closest('.dropdown');
         if (notificationDropdown) {
             notificationDropdown.addEventListener('show.bs.dropdown', () => window.refreshNotificationBell());
-        }
-        const scheduleNotificationRefresh = () => {
-            const refresh = () => window.refreshNotificationBell();
-            if ('requestIdleCallback' in window) {
-                window.requestIdleCallback(refresh, { timeout: 1200 });
-            } else {
-                window.setTimeout(refresh, 500);
-            }
-        };
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', scheduleNotificationRefresh, { once: true });
-        } else {
-            scheduleNotificationRefresh();
         }
 
         // Keep the fallback poll light; live updates are also delivered over WebSockets.
@@ -968,7 +953,11 @@
                 window.refreshNotificationBell();
             }
         }, 120000);
-        window.addEventListener('focus', () => window.refreshNotificationBell());
+        window.addEventListener('focus', () => {
+            if (document.visibilityState === 'visible' && (Date.now() - lastNotificationBellRefreshAt >= 60000)) {
+                window.refreshNotificationBell();
+            }
+        });
     </script>
     @endauth
 

@@ -33,8 +33,15 @@ class CalendarService
 
         $fetchedEvents = $eventQuery->get();
 
-        $events = $fetchedEvents->map(function ($event) use ($user) {
-            return $this->formatEvent($event, $user);
+        $ownedSubjectIds = null;
+        if ($user->isTeacher() && $fetchedEvents->isNotEmpty()) {
+            $ownedSubjectIds = ($user->relationLoaded('subjects')
+                ? $user->subjects->pluck('id')
+                : $user->subjects()->pluck('id'))->flip();
+        }
+
+        $events = $fetchedEvents->map(function ($event) use ($user, $ownedSubjectIds) {
+            return $this->formatEvent($event, $user, $ownedSubjectIds);
         });
 
         // Merge auto-populated holidays from the dedicated holidays table
@@ -62,25 +69,65 @@ class CalendarService
 
         // If the user is a parent, also fetch and format attendance records for their children
         if ($user->isParent()) {
-            $allChildIds = $user->children()->pluck('users.id');
+            $childrenCollection = $user->relationLoaded('children')
+                ? $user->children
+                : $user->children()->get();
+            $allChildIds = $childrenCollection->pluck('id');
             abort_if($childId !== null && !$allChildIds->contains($childId), 403);
-            $childIds = $childId === null ? $allChildIds : collect([$childId]);
-            
-            $attendanceQuery = Attendance::with(['subject.schedules', 'subject.instructorUser', 'user'])
-                ->whereIn('user_id', $childIds);
-                
-            if ($start) {
-                $attendanceQuery->where('date', '>=', Carbon::parse($start)->toDateString());
+            $selectedChildren = $childId === null
+                ? $childrenCollection
+                : $childrenCollection->where('id', $childId)->values();
+            $childIds = $selectedChildren->pluck('id');
+
+            if ($childIds->isNotEmpty()) {
+                $scheduleService = app(StudentScheduleService::class);
+                $subjectsByChildAndCode = [];
+                $childrenById = $selectedChildren->keyBy('id');
+
+                foreach ($selectedChildren as $child) {
+                    $subjectsByChildAndCode[(int) $child->id] = $scheduleService->subjectsFor($child)->keyBy('code');
+                }
+
+                $attendanceQuery = Attendance::whereIn('user_id', $childIds);
+
+                if ($start) {
+                    $attendanceQuery->where('date', '>=', Carbon::parse($start)->toDateString());
+                }
+                if ($end) {
+                    $attendanceQuery->where('date', '<=', Carbon::parse($end)->toDateString());
+                }
+
+                $attendanceRows = $attendanceQuery->get();
+
+                $missingCodes = $attendanceRows
+                    ->filter(function (Attendance $att) use ($subjectsByChildAndCode): bool {
+                        $code = $att->subject_code;
+                        return filled($code) && !($subjectsByChildAndCode[(int) $att->user_id]?->has($code) ?? false);
+                    })
+                    ->pluck('subject_code')
+                    ->unique()
+                    ->values();
+
+                $fallbackSubjectsByCode = $missingCodes->isNotEmpty()
+                    ? Subject::with(['schedules', 'instructorUser'])
+                        ->whereIn('code', $missingCodes->all())
+                        ->get()
+                        ->keyBy('code')
+                    : collect();
+
+                $attendances = $attendanceRows->map(function (Attendance $attendance) use ($user, $subjectsByChildAndCode, $fallbackSubjectsByCode, $childrenById) {
+                    $childSubjects = $subjectsByChildAndCode[(int) $attendance->user_id] ?? null;
+                    $subject = $childSubjects?->get($attendance->subject_code)
+                        ?? $fallbackSubjectsByCode->get($attendance->subject_code);
+                    $attendance->setRelation('subject', $subject);
+                    if ($childrenById->has($attendance->user_id)) {
+                        $attendance->setRelation('user', $childrenById->get($attendance->user_id));
+                    }
+                    return $this->formatAttendanceAsEvent($attendance, $user);
+                });
+
+                $events = $events->concat($attendances);
             }
-            if ($end) {
-                $attendanceQuery->where('date', '<=', Carbon::parse($end)->toDateString());
-            }
-            
-            $attendances = $attendanceQuery->get()->map(function ($attendance) use ($user) {
-                return $this->formatAttendanceAsEvent($attendance, $user);
-            });
-            
-            $events = $events->concat($attendances);
         }
 
         // If the user is a student, reuse cached/memoized StudentScheduleService subjects
@@ -135,7 +182,7 @@ class CalendarService
     /**
      * Map an Event to the FullCalendar format
      */
-    private function formatEvent(Event $event, User $user): array
+    private function formatEvent(Event $event, User $user, ?Collection $ownedSubjectIds = null): array
     {
         $color = match($event->type) {
             'class' => '#3b82f6', // blue
@@ -144,6 +191,16 @@ class CalendarService
             'school_event' => '#8b5cf6', // purple
             default => '#10b981', // green (holiday and others)
         };
+
+        $editable = false;
+        if ($user->isAdmin()) {
+            $editable = true;
+        } elseif ($user->isTeacher()) {
+            $editable = ($event->type === 'meeting' && (int) $event->organizer_id === (int) $user->id)
+                || (in_array($event->type, ['class', 'exam'], true) && $event->class_id && ($ownedSubjectIds?->has($event->class_id) ?? false));
+        } elseif ($user->isStudent()) {
+            $editable = $event->type === 'meeting' && (int) $event->organizer_id === (int) $user->id;
+        }
 
         return [
             'id' => 'event_' . $event->id,
@@ -155,7 +212,7 @@ class CalendarService
             'description' => $event->description,
             'status' => $event->status,
             'reschedule_reason' => $event->reschedule_reason,
-            'editable' => $user->isAdmin() || $user->can('update', $event),
+            'editable' => $editable,
             'color' => $color,
         ];
     }

@@ -488,18 +488,161 @@ class TeacherController extends Controller
     // ─────────────────────────────────────────
 
 
+    /**
+     * Check whether a student belongs to any of the teacher's subjects in at most 1 DB query.
+     */
+    private function teacherHasStudentAccess(\Illuminate\Support\Collection $teacherSubjects, User $student): bool
+    {
+        if ($student->role !== 'student' || $student->student_registration_pending || $teacherSubjects->isEmpty()) {
+            return false;
+        }
+
+        if ($teacherSubjects->contains(fn (Subject $subject) => $subject->matchesStudentProfile($student))) {
+            return true;
+        }
+
+        return DB::table('enrollments')
+            ->where('user_id', $student->id)
+            ->whereIn('subject_id', $teacherSubjects->pluck('id')->all())
+            ->exists();
+    }
+
+    /**
+     * Fetch SQL-aggregated attendance stats per student across the given subject codes.
+     */
+    private function fetchTeacherStudentSummaries(array $studentIds, array $subjectCodes): \Illuminate\Support\Collection
+    {
+        if ($studentIds === [] || $subjectCodes === []) {
+            return collect();
+        }
+
+        return Attendance::whereIn('user_id', $studentIds)
+            ->whereIn('subject_code', $subjectCodes)
+            ->selectRaw("
+                user_id,
+                COUNT(*) as total_count,
+                SUM(CASE WHEN COALESCE(excused, 0) = 1 THEN 1 ELSE 0 END) as excused_count,
+                SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Present' THEN 1 ELSE 0 END) as present_count,
+                SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Late' THEN 1 ELSE 0 END) as late_count,
+                SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Absent' THEN 1 ELSE 0 END) as absent_count,
+                SUM(CASE WHEN status IN ('Present', 'Late') THEN 1 ELSE 0 END) as present_late_count
+            ")
+            ->groupBy('user_id')
+            ->toBase()
+            ->get()
+            ->keyBy('user_id');
+    }
+
+    /**
+     * Attach SQL-aggregated attendance summaries to student models without hydrating historical Attendance rows.
+     */
+    private function attachAttendanceSummaries(\Illuminate\Support\Collection $students, \Illuminate\Support\Collection $summaryByUserId): void
+    {
+        foreach ($students as $student) {
+            $row = $summaryByUserId->get($student->id);
+            $total = (int) ($row->total_count ?? 0);
+            $present = (int) ($row->present_count ?? 0);
+            $late = (int) ($row->late_count ?? 0);
+            $absent = (int) ($row->absent_count ?? 0);
+            $excused = (int) ($row->excused_count ?? 0);
+            $presentLate = (int) ($row->present_late_count ?? 0);
+
+            $student->attendance_rate = $total > 0 ? round(($presentLate / $total) * 100) : 0;
+
+            $summaryCollection = new class($total, $present, $late, $absent, $excused, $presentLate) extends \Illuminate\Support\Collection {
+                private int $totalCount;
+                private int $presentCount;
+                private int $lateCount;
+                private int $absentCount;
+                private int $excusedCount;
+                private int $presentLateCount;
+
+                public function __construct(int $total, int $present, int $late, int $absent, int $excused, int $presentLate)
+                {
+                    parent::__construct([]);
+                    $this->totalCount = $total;
+                    $this->presentCount = $present;
+                    $this->lateCount = $late;
+                    $this->absentCount = $absent;
+                    $this->excusedCount = $excused;
+                    $this->presentLateCount = $presentLate;
+                }
+
+                public function count(): int
+                {
+                    return $this->totalCount;
+                }
+
+                public function where($key, $operator = null, $value = null)
+                {
+                    $target = func_num_args() === 2 ? $operator : $value;
+                    if ($key === 'excused') {
+                        if ((bool) $target) {
+                            return new self($this->excusedCount, 0, 0, 0, $this->excusedCount, 0);
+                        }
+                        $unexcusedTotal = max(0, $this->totalCount - $this->excusedCount);
+                        return new self($unexcusedTotal, $this->presentCount, $this->lateCount, $this->absentCount, 0, $this->presentCount + $this->lateCount);
+                    }
+                    if ($key === 'status') {
+                        $st = strtolower((string) $target);
+                        $cnt = match ($st) {
+                            'present' => $this->presentCount,
+                            'late' => $this->lateCount,
+                            'absent' => $this->absentCount,
+                            'excused' => $this->excusedCount,
+                            default => 0,
+                        };
+                        return new self(
+                            $cnt,
+                            $st === 'present' ? $cnt : 0,
+                            $st === 'late' ? $cnt : 0,
+                            $st === 'absent' ? $cnt : 0,
+                            $st === 'excused' ? $cnt : 0,
+                            in_array($st, ['present', 'late'], true) ? $cnt : 0
+                        );
+                    }
+                    return parent::where($key, $operator, $value);
+                }
+
+                public function whereIn($key, $values, $strict = false)
+                {
+                    if ($key === 'status') {
+                        $vals = array_map(
+                            fn ($v) => strtolower((string) $v),
+                            is_array($values) ? $values : iterator_to_array($values)
+                        );
+                        if (count($vals) === 2 && in_array('present', $vals, true) && in_array('late', $vals, true)) {
+                            return new self($this->presentLateCount, $this->presentCount, $this->lateCount, 0, 0, $this->presentLateCount);
+                        }
+                        $sum = 0;
+                        if (in_array('present', $vals, true)) $sum += $this->presentCount;
+                        if (in_array('late', $vals, true)) $sum += $this->lateCount;
+                        if (in_array('absent', $vals, true)) $sum += $this->absentCount;
+                        if (in_array('excused', $vals, true)) $sum += $this->excusedCount;
+                        return new self($sum, 0, 0, 0, 0, 0);
+                    }
+                    return parent::whereIn($key, $values, $strict);
+                }
+            };
+
+            $student->setRelation('attendances', $summaryCollection);
+        }
+    }
+
     public function students(Request $request)
     {
         $teacher = Auth::user();
-        $teacherSubjects = Subject::where('instructor_id', $teacher->id)
-            ->get();
+        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->get();
+        $subjectCodes = $teacherSubjects->pluck('code')->all();
+        $rosterIds = SubjectRosterService::studentIds($teacherSubjects);
 
-        $subjectCodes = $teacherSubjects->pluck('code');
+        if ($rosterIds === []) {
+            $students = collect();
+            return view('teacher.students.index', compact('students', 'teacherSubjects'));
+        }
+
         $query = User::where('role', 'student')
-            ->whereIn('id', SubjectRosterService::studentIds($teacherSubjects))
-            ->with(['attendances' => function($q) use ($subjectCodes) {
-                $q->whereIn('subject_code', $subjectCodes);
-            }]);
+            ->whereIn('id', $rosterIds);
 
         // Apply filters
         if ($request->filled('year_level')) {
@@ -512,12 +655,17 @@ class TeacherController extends Controller
             $query->where('course', $request->course);
         }
         if ($request->filled('search')) {
-            $query->where(function($q) use ($request) {
+            $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%'.$request->search.'%')
                   ->orWhere('student_number', 'like', '%'.$request->search.'%');
             });
         }
         $students = $query->orderBy('year_level')->orderBy('name')->get();
+
+        if ($students->isNotEmpty()) {
+            $summaries = $this->fetchTeacherStudentSummaries($students->modelKeys(), $subjectCodes);
+            $this->attachAttendanceSummaries($students, $summaries);
+        }
 
         return view('teacher.students.index', compact('students', 'teacherSubjects'));
     }
@@ -533,9 +681,7 @@ class TeacherController extends Controller
             ->where('role', 'student')
             ->firstOrFail();
         $teacherSubjects = Subject::where('instructor_id', Auth::id())->get();
-        $hasAccess = $teacherSubjects->contains(
-            fn (Subject $subject) => $subject->hasStudent($student)
-        );
+        $hasAccess = $this->teacherHasStudentAccess($teacherSubjects, $student);
         abort_unless($hasAccess, 403, 'You do not have access to this student.');
 
         \App\Models\StudentNote::create([
@@ -560,20 +706,14 @@ class TeacherController extends Controller
     public function studentDetail(User $student)
     {
         $teacher = Auth::user();
-        $teacherSubjects = Subject::where('instructor_id', $teacher->id)
-            ->get();
-        
+        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->get();
         $subjectCodes = $teacherSubjects->pluck('code');
-        
-        // Verify teacher has access to this student (student must match cohort criteria or be explicitly enrolled in one of the teacher's subjects)
-        $hasAccess = $teacherSubjects->contains(function ($subject) use ($student) {
-            return $subject->hasStudent($student);
-        });
-            
-        if (!$hasAccess) {
+
+        // Verify teacher has access to this student in at most 1 query
+        if (!$this->teacherHasStudentAccess($teacherSubjects, $student)) {
             abort(403, 'You do not have access to this student\'s records.');
         }
-        
+
         // Only show attendance records for teacher's subjects
         $records = Attendance::with('subject')
             ->where('user_id', $student->id)
@@ -597,32 +737,36 @@ class TeacherController extends Controller
     public function exportStudentsPdf(Request $request)
     {
         $teacher = Auth::user();
-        $teacherSubjects = Subject::where('instructor_id', $teacher->id)
-            ->get();
+        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->get();
+        $subjectCodes = $teacherSubjects->pluck('code')->all();
+        $rosterIds = SubjectRosterService::studentIds($teacherSubjects);
 
-        $subjectCodes = $teacherSubjects->pluck('code');
-        
-        $query = User::where('role', 'student')
-            ->whereIn('id', SubjectRosterService::studentIds($teacherSubjects))
-            ->with(['attendances' => function($q) use ($subjectCodes) {
-                $q->whereIn('subject_code', $subjectCodes);
-            }]);
+        if ($rosterIds === []) {
+            $students = collect();
+        } else {
+            $query = User::where('role', 'student')->whereIn('id', $rosterIds);
 
-        // Apply same filters as students method
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('student_number', 'like', "%{$search}%");
-            });
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhere('student_number', 'like', "%{$search}%");
+                });
+            }
+            if ($request->filled('course'))     $query->where('course', $request->course);
+            if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
+            if ($request->filled('semester'))   $query->where('semester', $request->semester);
+
+            $students = $query->orderBy('year_level')->orderBy('course')->orderBy('name')->get();
+
+            if ($students->isNotEmpty()) {
+                $summaries = $this->fetchTeacherStudentSummaries($students->modelKeys(), $subjectCodes);
+                $this->attachAttendanceSummaries($students, $summaries);
+            }
         }
-        if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
-        if ($request->filled('semester'))   $query->where('semester', $request->semester);
 
-        $students = $query->orderBy('year_level')->orderBy('course')->orderBy('name')->get();
         $filters = $request->only(['search', 'course', 'year_level', 'semester']);
-        
+
         $options = [
             'isRemoteEnabled' => true,
             'dpi' => 150,
@@ -640,32 +784,36 @@ class TeacherController extends Controller
     public function previewStudentsPdf(Request $request)
     {
         $teacher = Auth::user();
-        $teacherSubjects = Subject::where('instructor_id', $teacher->id)
-            ->get();
+        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->get();
+        $subjectCodes = $teacherSubjects->pluck('code')->all();
+        $rosterIds = SubjectRosterService::studentIds($teacherSubjects);
 
-        $subjectCodes = $teacherSubjects->pluck('code');
-        
-        $query = User::where('role', 'student')
-            ->whereIn('id', SubjectRosterService::studentIds($teacherSubjects))
-            ->with(['attendances' => function($q) use ($subjectCodes) {
-                $q->whereIn('subject_code', $subjectCodes);
-            }]);
+        if ($rosterIds === []) {
+            $students = collect();
+        } else {
+            $query = User::where('role', 'student')->whereIn('id', $rosterIds);
 
-        // Apply same filters as students method
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('student_number', 'like', "%{$search}%");
-            });
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhere('student_number', 'like', "%{$search}%");
+                });
+            }
+            if ($request->filled('course'))     $query->where('course', $request->course);
+            if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
+            if ($request->filled('semester'))   $query->where('semester', $request->semester);
+
+            $students = $query->orderBy('year_level')->orderBy('course')->orderBy('name')->get();
+
+            if ($students->isNotEmpty()) {
+                $summaries = $this->fetchTeacherStudentSummaries($students->modelKeys(), $subjectCodes);
+                $this->attachAttendanceSummaries($students, $summaries);
+            }
         }
-        if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
-        if ($request->filled('semester'))   $query->where('semester', $request->semester);
 
-        $students = $query->orderBy('year_level')->orderBy('course')->orderBy('name')->get();
         $filters = $request->only(['search', 'course', 'year_level', 'semester']);
-        
+
         return view('teacher.students.preview', compact('students', 'filters', 'teacher', 'teacherSubjects'));
     }
 
@@ -1066,10 +1214,15 @@ class TeacherController extends Controller
             ->orderBy('name')
             ->get();
 
-        $totalSubmissions = (clone $excuseBaseQuery)->count();
-        $pendingCount = (clone $excuseBaseQuery)->where('status', 'pending')->count();
-        $approvedCount = (clone $excuseBaseQuery)->where('status', 'approved')->count();
-        $rejectedCount = (clone $excuseBaseQuery)->where('status', 'rejected')->count();
+        $excuseStatusCounts = (clone $excuseBaseQuery)
+            ->setEagerLoads([])
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+        $pendingCount = (int) $excuseStatusCounts->get('pending', 0);
+        $approvedCount = (int) $excuseStatusCounts->get('approved', 0);
+        $rejectedCount = (int) $excuseStatusCounts->get('rejected', 0);
+        $totalSubmissions = (int) $excuseStatusCounts->sum();
 
         // 2. Correction Requests (student attendance adjustment requests for teacher's subjects)
         $correctionStatus = $request->filled('correction_status')
@@ -1081,8 +1234,13 @@ class TeacherController extends Controller
                 $q->whereIn('subject_code', $subjectCodes);
             });
 
-        $totalCorrectionsCount = (clone $correctionBaseQuery)->count();
-        $pendingCorrectionsTotal = (clone $correctionBaseQuery)->where('status', 'pending')->count();
+        $correctionStatusCounts = (clone $correctionBaseQuery)
+            ->setEagerLoads([])
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+        $totalCorrectionsCount = (int) $correctionStatusCounts->sum();
+        $pendingCorrectionsTotal = (int) $correctionStatusCounts->get('pending', 0);
 
         $correctionQuery = (clone $correctionBaseQuery)->latest();
         if ($correctionStatus && in_array($correctionStatus, ['pending', 'approved', 'rejected'], true)) {
@@ -1096,20 +1254,25 @@ class TeacherController extends Controller
         // 3. Absent Report (student absences across teacher's subjects)
         $absentDate = $request->filled('date') ? $request->input('date') : today()->toDateString();
 
-        $absentRecords = Attendance::with(['user', 'subject'])
+        $absentQuery = Attendance::with(['user', 'subject'])
             ->where('status', 'Absent')
             ->where('user_id', '!=', $teacher->id)
-            ->whereDate('date', $absentDate)
+            ->where('date', Carbon::parse($absentDate)->toDateString())
             ->whereIn('subject_code', $subjectCodes)
-            ->orderBy('created_at', 'desc')
-            ->get();
+            ->orderBy('created_at', 'desc');
 
-        if ($request->filled('year_level')) {
-            $absentRecords = $absentRecords->filter(fn ($r) => $r->user && $r->user->year_level == $request->year_level);
+        if ($request->filled('year_level') || $request->filled('semester')) {
+            $absentQuery->whereHas('user', function ($u) use ($request) {
+                if ($request->filled('year_level')) {
+                    $u->where('year_level', $request->year_level);
+                }
+                if ($request->filled('semester')) {
+                    $u->where('semester', $request->semester);
+                }
+            });
         }
-        if ($request->filled('semester')) {
-            $absentRecords = $absentRecords->filter(fn ($r) => $r->user && $r->user->semester == $request->semester);
-        }
+
+        $absentRecords = $absentQuery->get();
 
         $absentRecordsCount = $absentRecords->count();
         $absentUnexcusedCount = $absentRecords->where('excused', false)->count();
@@ -1344,52 +1507,63 @@ class TeacherController extends Controller
                 ->get();
 
             $approvedCount = 0;
-            foreach ($submissions as $submission) {
-                $submission->status = 'approved';
-                $submission->reviewed_at = now();
-                $submission->reviewed_by = $teacher->id;
-                $submission->admin_notes = $adminNotes;
-                $submission->save();
+            $notificationsToInsert = [];
+            $now = now();
 
-                if ($submission->attendance) {
-                    $submission->attendance->excused = true;
-                    $submission->attendance->excuse_note = $adminNotes;
-                    if ($statusOverride && $statusOverride !== 'keep') {
-                        $submission->attendance->status = $statusOverride;
+            DB::transaction(function () use ($submissions, $teacher, $adminNotes, $statusOverride, $now, &$approvedCount, &$notificationsToInsert) {
+                foreach ($submissions as $submission) {
+                    $submission->status = 'approved';
+                    $submission->reviewed_at = $now;
+                    $submission->reviewed_by = $teacher->id;
+                    $submission->admin_notes = $adminNotes;
+                    $submission->save();
+
+                    if ($submission->attendance) {
+                        $submission->attendance->excused = true;
+                        $submission->attendance->excuse_note = $adminNotes;
+                        if ($statusOverride && $statusOverride !== 'keep') {
+                            $submission->attendance->status = $statusOverride;
+                        }
+                        $submission->attendance->save();
                     }
-                    $submission->attendance->save();
-                }
 
-                // Notify student & parents
-                try {
                     $student = $submission->user;
                     $subjectName = $submission->attendance->subject->name ?? $submission->attendance->subject_code ?? 'class';
-                    $msg = "Your excuse request for {$subjectName} has been approved.";
-                    \App\Models\Notification::create([
+                    $notificationsToInsert[] = [
                         'user_id' => $submission->user_id,
                         'sent_by' => $teacher->id,
                         'type' => 'excuse_approved',
                         'subject_code' => $submission->attendance?->subject_code,
-                        'message' => $msg,
+                        'message' => "Your excuse request for {$subjectName} has been approved.",
                         'is_read' => false,
-                    ]);
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
 
                     if ($student && $student->parents->isNotEmpty()) {
                         foreach ($student->parents as $p) {
-                            \App\Models\Notification::create([
+                            $notificationsToInsert[] = [
                                 'user_id' => $p->id,
                                 'sent_by' => $teacher->id,
                                 'type' => 'excuse_approved',
                                 'subject_code' => $submission->attendance?->subject_code,
                                 'message' => "Excuse for {$student->name} in {$subjectName} was approved.",
                                 'is_read' => false,
-                            ]);
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ];
                         }
                     }
-                } catch (\Throwable $e) {}
 
-                $approvedCount++;
-            }
+                    $approvedCount++;
+                }
+
+                if ($notificationsToInsert !== []) {
+                    try {
+                        Notification::insert($notificationsToInsert);
+                    } catch (\Throwable $e) {}
+                }
+            });
 
             return response()->json([
                 'success' => true,
@@ -1427,35 +1601,44 @@ class TeacherController extends Controller
                 ->get();
 
             $rejectedCount = 0;
-            foreach ($submissions as $submission) {
-                $submission->status = 'rejected';
-                $submission->reviewed_at = now();
-                $submission->reviewed_by = $teacher->id;
-                $submission->admin_notes = $adminNotes;
-                $submission->save();
+            $notificationsToInsert = [];
+            $now = now();
 
-                if ($submission->attendance) {
-                    $submission->attendance->excused = false;
-                    $submission->attendance->excuse_note = 'Rejected: ' . $adminNotes;
-                    $submission->attendance->save();
-                }
+            DB::transaction(function () use ($submissions, $teacher, $adminNotes, $now, &$rejectedCount, &$notificationsToInsert) {
+                foreach ($submissions as $submission) {
+                    $submission->status = 'rejected';
+                    $submission->reviewed_at = $now;
+                    $submission->reviewed_by = $teacher->id;
+                    $submission->admin_notes = $adminNotes;
+                    $submission->save();
 
-                try {
-                    $student = $submission->user;
+                    if ($submission->attendance) {
+                        $submission->attendance->excused = false;
+                        $submission->attendance->excuse_note = 'Rejected: ' . $adminNotes;
+                        $submission->attendance->save();
+                    }
+
                     $subjectName = $submission->attendance->subject->name ?? $submission->attendance->subject_code ?? 'class';
-                    $msg = "Your excuse request for {$subjectName} was declined: {$adminNotes}";
-                    \App\Models\Notification::create([
+                    $notificationsToInsert[] = [
                         'user_id' => $submission->user_id,
                         'sent_by' => $teacher->id,
                         'type' => 'warning_2',
                         'subject_code' => $submission->attendance?->subject_code,
-                        'message' => $msg,
+                        'message' => "Your excuse request for {$subjectName} was declined: {$adminNotes}",
                         'is_read' => false,
-                    ]);
-                } catch (\Throwable $e) {}
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
 
-                $rejectedCount++;
-            }
+                    $rejectedCount++;
+                }
+
+                if ($notificationsToInsert !== []) {
+                    try {
+                        Notification::insert($notificationsToInsert);
+                    } catch (\Throwable $e) {}
+                }
+            });
 
             return response()->json([
                 'success' => true,
@@ -1592,22 +1775,20 @@ class TeacherController extends Controller
     public function calendar(Request $request)
     {
         $teacher = Auth::user();
-        $year = $request->get('year', now()->year);
-        $month = $request->get('month', now()->month);
+        $year = (int) $request->get('year', now()->year);
+        $month = (int) $request->get('month', now()->month);
 
-        // Get holidays for the current month
-        $holidays = Holiday::active()
-            ->forMonth($year, $month)
+        // Fetch all active holidays for the year ONCE and derive current month holidays in PHP
+        $yearHolidaysList = Holiday::active()
+            ->whereBetween('date', [sprintf('%04d-01-01', $year), sprintf('%04d-12-31', $year)])
             ->orderBy('date')
             ->get();
 
-        // Get all holidays for the year (for calendar display)
-        $yearHolidays = Holiday::active()
-            ->whereYear('date', $year)
-            ->get()
-            ->keyBy(function($holiday) {
-                return $holiday->date->format('Y-m-d');
-            });
+        $holidays = $yearHolidaysList
+            ->filter(fn (Holiday $holiday) => (int) $holiday->date->month === $month)
+            ->values();
+
+        $yearHolidays = $yearHolidaysList->keyBy(fn (Holiday $holiday) => $holiday->date->format('Y-m-d'));
 
         return view('teacher.calendar', compact('teacher', 'holidays', 'yearHolidays', 'year', 'month'));
     }
@@ -1818,15 +1999,30 @@ class TeacherController extends Controller
             ? $requestedTab
             : ($hasRecordFilters ? 'records' : 'overview');
 
-        // 1. Enrolled Students (scoped strictly to this class)
-        $students = $subject->getAllStudents();
-        $students->load(['attendances' => function ($q) use ($subject) {
-            $q->where(function ($sub) use ($subject) {
-                $sub->where('subject_id', $subject->id)
-                    ->orWhere(fn ($legacy) => $legacy->whereNull('subject_id')->where('subject_code', $subject->code));
-            });
-        }]);
-        $students = $students->sortBy('name')->values();
+        // 1. Enrolled Students (scoped strictly to this class) with SQL-aggregated roster stats
+        $students = $subject->getAllStudents()->sortBy('name')->values();
+        if ($students->isNotEmpty()) {
+            $rosterSummaries = Attendance::whereIn('user_id', $students->modelKeys())
+                ->where(function ($sub) use ($subject) {
+                    $sub->where('subject_id', $subject->id)
+                        ->orWhere(fn ($legacy) => $legacy->whereNull('subject_id')->where('subject_code', $subject->code));
+                })
+                ->selectRaw("
+                    user_id,
+                    COUNT(*) as total_count,
+                    SUM(CASE WHEN COALESCE(excused, 0) = 1 THEN 1 ELSE 0 END) as excused_count,
+                    SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Present' THEN 1 ELSE 0 END) as present_count,
+                    SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Late' THEN 1 ELSE 0 END) as late_count,
+                    SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Absent' THEN 1 ELSE 0 END) as absent_count,
+                    SUM(CASE WHEN status IN ('Present', 'Late') THEN 1 ELSE 0 END) as present_late_count
+                ")
+                ->groupBy('user_id')
+                ->toBase()
+                ->get()
+                ->keyBy('user_id');
+
+            $this->attachAttendanceSummaries($students, $rosterSummaries);
+        }
 
         // 2. Complete Class Attendance Stats & Recent Snapshot (strictly scoped by subject_id / code)
         $baseClassQuery = $reportService->recordsQuery(
@@ -1836,14 +2032,20 @@ class TeacherController extends Controller
         $classStats = $reportService->summarizeQuery($baseClassQuery);
         $recentClassRecords = (clone $baseClassQuery)->limit(5)->get();
 
-        // 3. Filtered Paginated Attendance Records for this class
+        // 3. Filtered Paginated Attendance Records for this class (skip duplicate summary when unfiltered)
         $recordFilters = $request->only($filterKeys);
-        $scopedRecordFilters = array_merge($recordFilters, [
-            'subject_id' => $subject->id,
-            'subject' => $subject->code,
-        ]);
-        $filteredRecordsQuery = $reportService->recordsQuery($scopedRecordFilters, [$subject->code]);
-        $filteredStats = $reportService->summarizeQuery($filteredRecordsQuery);
+        $hasActiveRecordFilterValues = count(array_filter($recordFilters, fn ($val) => filled($val))) > 0;
+        if ($hasActiveRecordFilterValues) {
+            $scopedRecordFilters = array_merge($recordFilters, [
+                'subject_id' => $subject->id,
+                'subject' => $subject->code,
+            ]);
+            $filteredRecordsQuery = $reportService->recordsQuery($scopedRecordFilters, [$subject->code]);
+            $filteredStats = $reportService->summarizeQuery($filteredRecordsQuery);
+        } else {
+            $filteredRecordsQuery = clone $baseClassQuery;
+            $filteredStats = $classStats;
+        }
         $attendanceRecords = $filteredRecordsQuery
             ->paginate(20)
             ->appends(array_merge($recordFilters, ['tab' => 'records']));
@@ -1963,26 +2165,28 @@ class TeacherController extends Controller
         $students = $subject->getAllStudents();
 
         $count = 0;
-        foreach ($students as $student) {
-            Attendance::updateOrCreateRecord(
-                [
-                    'user_id' => $student->id,
-                    'subject_id' => $subject->id,
-                    'subject_code' => $subject->code,
-                    'date' => $request->date,
-                ],
-                [
-                    'subject_id' => $subject->id,
-                    'subject_code' => $subject->code,
-                    'subject_name' => $subject->name,
-                    'status' => 'Present',
-                    'method' => 'manual',
-                    'excused' => false,
-                    'excuse_note' => null,
-                ]
-            );
-            $count++;
-        }
+        DB::transaction(function () use ($students, $subject, $request, &$count) {
+            foreach ($students as $student) {
+                Attendance::updateOrCreateRecord(
+                    [
+                        'user_id' => $student->id,
+                        'subject_id' => $subject->id,
+                        'subject_code' => $subject->code,
+                        'date' => $request->date,
+                    ],
+                    [
+                        'subject_id' => $subject->id,
+                        'subject_code' => $subject->code,
+                        'subject_name' => $subject->name,
+                        'status' => 'Present',
+                        'method' => 'manual',
+                        'excused' => false,
+                        'excuse_note' => null,
+                    ]
+                );
+                $count++;
+            }
+        });
 
         return redirect()
             ->route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records', 'date' => $request->date])
@@ -1993,8 +2197,15 @@ class TeacherController extends Controller
     {
         $teacher = Auth::user();
         $teacherSubjects = $teacher->subjects()->get();
+        $subjectCodes = $teacherSubjects->pluck('code')->all();
+        $rosterIds = SubjectRosterService::studentIds($teacherSubjects);
+
+        if ($rosterIds === []) {
+            return Excel::download(new StudentsExport(collect()), 'students.csv', \Maatwebsite\Excel\Excel::CSV);
+        }
+
         $query = User::where('role', 'student')
-            ->whereIn('id', SubjectRosterService::studentIds($teacherSubjects));
+            ->whereIn('id', $rosterIds);
 
         if ($request->filled('search')) {
             $search = strtolower($request->search);
@@ -2005,6 +2216,11 @@ class TeacherController extends Controller
         }
 
         $students = $query->get();
+        if ($students->isNotEmpty()) {
+            $summaries = $this->fetchTeacherStudentSummaries($students->modelKeys(), $subjectCodes);
+            $this->attachAttendanceSummaries($students, $summaries);
+        }
+
         return Excel::download(new StudentsExport($students), 'students.csv', \Maatwebsite\Excel\Excel::CSV);
     }
 

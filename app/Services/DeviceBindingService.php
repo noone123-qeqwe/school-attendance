@@ -331,15 +331,26 @@ class DeviceBindingService
     }
 
     /**
-     * Update the last_seen timestamp and session on the binding.
+     * Update the last_seen timestamp and session on the binding when stale or changed.
      */
     private function touchBinding(DeviceBinding $binding, Request $request): void
     {
+        $sessionId = $request->hasSession() ? $request->session()->getId() : $binding->session_id;
+        $ipAddress = $request->ip();
+        $sessionChanged = $sessionId !== $binding->session_id;
+        $ipChanged = $ipAddress !== $binding->ip_address;
+        $lastSeenStale = $binding->last_seen_at === null || $binding->last_seen_at->lt(now()->subMinutes(5));
+
+        if (!$lastSeenStale && !$sessionChanged && !$ipChanged) {
+            return;
+        }
+
+        $now = now();
         $binding->forceFill([
-            'session_id'        => $request->hasSession() ? $request->session()->getId() : $binding->session_id,
-            'last_seen_at'      => now(),
-            'last_verified_at'  => now(),
-            'ip_address'        => $request->ip(),
+            'session_id'       => $sessionId,
+            'last_seen_at'     => $now,
+            'last_verified_at' => $now,
+            'ip_address'       => $ipAddress,
         ])->save();
     }
 

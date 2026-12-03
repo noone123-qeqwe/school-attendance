@@ -135,6 +135,10 @@
     $bnExcuseFabActive = request()->routeIs('parent.excuses.create_general', 'parent.child.excuse');
     $bnSchedActive = request()->routeIs('parent.schedule');
     $bnReqActive = request()->routeIs('parent.excuses', 'parent.excuse.show');
+    $reverbEnabled = config('broadcasting.default') === 'reverb'
+        && filled(config('broadcasting.connections.reverb.key'))
+        && filled(config('broadcasting.connections.reverb.options.host'))
+        && strtolower((string) config('broadcasting.connections.reverb.options.scheme', 'https')) === 'https';
 @endphp
 <!doctype html>
 <html lang="en" data-parent-theme="dark" class="dark">
@@ -154,10 +158,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
+    @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
     <meta name="reverb-host" content="{{ config('broadcasting.connections.reverb.options.host') }}">
     <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port') }}">
     <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme') }}">
+    @endif
     <title>{{ config('app.name') }} | @yield('portal-title', 'Parent Portal')</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -173,24 +179,10 @@
     @endif
     <link rel="stylesheet" href="{{ asset('css/parent-frontend.css') }}?v={{ filemtime(public_path('css/parent-frontend.css')) }}">
 
-    @vite(['resources/js/app.js'])
+    @if($reverbEnabled)
+        @vite(['resources/js/app.js'])
+    @endif
     @stack('styles')
-
-    <script type="speculationrules" @cspNonce>
-        {!! json_encode([
-            'prefetch' => [[
-                'source' => 'list',
-                'urls' => [
-                    route('parent.dashboard'),
-                    route('parent.calendar'),
-                    route('parent.schedule'),
-                    route('parent.excuses'),
-                    route('parent.notifications'),
-                ],
-                'eagerness' => 'conservative',
-            ]],
-        ], JSON_UNESCAPED_SLASHES) !!}
-    </script>
 </head>
 <body @class([
     'pf-body',

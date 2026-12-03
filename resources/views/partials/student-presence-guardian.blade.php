@@ -96,24 +96,31 @@
         init() {
             // Defer initial presence check so page navigation & first paint never wait on a background poll.
             setTimeout(() => {
-                this.syncActiveSession(false);
+                if (!document.hidden) {
+                    this.syncActiveSession(false);
+                }
             }, 1200);
 
             // Set up lifecycle listeners (app reopen, visibility change, online)
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible' && this.activeSession) {
-                    this.pingNow(false);
+                if (document.visibilityState === 'visible') {
+                    if (this.activeSession) {
+                        this.pingNow(false);
+                    } else {
+                        this.syncActiveSession(false);
+                    }
                 }
             });
 
             window.addEventListener('online', () => {
-                if (this.activeSession) {
+                if (this.activeSession && !document.hidden) {
                     this.pingNow(false);
                 }
             });
         }
 
         async syncActiveSession(force = false) {
+            if (!force && document.hidden) return;
             if (!force) {
                 try {
                     const skipUntil = Number(sessionStorage.getItem(this.noneCacheKey) || 0);
@@ -136,7 +143,7 @@
                     try { sessionStorage.removeItem(this.noneCacheKey); } catch (e) {}
                     this.startMonitoring(data);
                 } else {
-                    try { sessionStorage.setItem(this.noneCacheKey, String(Date.now() + 15000)); } catch (e) {}
+                    try { sessionStorage.setItem(this.noneCacheKey, String(Date.now() + 90000)); } catch (e) {}
                     this.stopMonitoring();
                 }
             } catch (err) {
@@ -154,11 +161,17 @@
             this.updateUiState(sessionData);
 
             if (this.timer) clearInterval(this.timer);
-            // Periodic presence check every 45 seconds
-            this.timer = setInterval(() => this.pingNow(false), 45000);
+            // Periodic presence check every 45 seconds (paused while tab is hidden)
+            this.timer = setInterval(() => {
+                if (!document.hidden) {
+                    this.pingNow(false);
+                }
+            }, 45000);
 
             // Trigger immediate presence check
-            this.pingNow(false);
+            if (!document.hidden) {
+                this.pingNow(false);
+            }
         }
 
         stopMonitoring() {
@@ -180,6 +193,7 @@
 
         async pingNow(isManual = false) {
             if (!this.activeSession || this.isChecking) return;
+            if (!isManual && document.hidden) return;
 
             if (isManual && this.pingBtn) {
                 this.pingBtn.disabled = true;

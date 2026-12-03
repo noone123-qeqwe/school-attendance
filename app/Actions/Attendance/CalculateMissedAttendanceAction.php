@@ -2,14 +2,17 @@
 
 namespace App\Actions\Attendance;
 
-use App\Models\User;
-use App\Models\Subject;
-use App\Models\Holiday;
 use App\Models\AcademicYear;
 use App\Models\Attendance;
+use App\Models\Holiday;
+use App\Models\Subject;
+use App\Models\User;
+use App\Services\StudentScheduleService;
 use Carbon\Carbon;
-
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class CalculateMissedAttendanceAction
 {
@@ -27,19 +30,223 @@ class CalculateMissedAttendanceAction
         $now = now('Asia/Manila');
         $todayDate = $now->toDateString();
         $currentTime = $now->format('H:i:s');
+        $bypassCache = app()->runningUnitTests() || app()->environment('testing');
 
-        $cacheKey = "student_missed_att_{$student->id}_{$todayDate}_" . floor($now->minute / 5);
-        if (!app()->environment('testing')) {
-            $cachedMisses = \Illuminate\Support\Facades\Cache::get($cacheKey);
+        $cacheKey = $this->studentCacheKey($student->id, $todayDate, $now);
+        if (!$bypassCache) {
+            $cachedMisses = Cache::get($cacheKey);
             if (is_array($cachedMisses)) {
                 return $cachedMisses;
             }
         }
 
         // 1. Fetch relevant subjects with preloaded schedules
+        $subjects = $this->resolveStudentSubjects($student, $subjects);
+
+        if ($subjects->isEmpty()) {
+            return [];
+        }
+
+        // 2. Resolve tracking start date (bounded by student registration and enrollment)
+        $earliestRecord = Attendance::where('user_id', $student->id)->min('date');
+        $semesterStart = $this->resolveSemesterStart($bypassCache);
+
+        [$studentRegisteredAt, $startDate] = $this->resolveStudentStartWindow(
+            $student,
+            $earliestRecord,
+            $semesterStart,
+            $now
+        );
+
+        // Pre-fetch explicit pivot enrollments directly (no information_schema check)
+        $pivotEnrollments = DB::table('enrollments')
+            ->where('user_id', $student->id)
+            ->pluck('created_at', 'subject_id');
+
+        // 3. Pre-fetch active holidays in a single lookup list (cached outside tests)
+        $startDateStr = $startDate->toDateString();
+        $holidaySet = $this->loadActiveHolidaySet($startDateStr, $todayDate, $bypassCache);
+
+        // 4. Pre-fetch all actual attendance counts grouped by subject in 1 query
+        $actualCounts = Attendance::where('user_id', $student->id)
+            ->whereIn('subject_code', $subjects->pluck('code'))
+            ->whereBetween('date', [$startDateStr, $todayDate])
+            ->selectRaw('subject_code, count(*) as count')
+            ->groupBy('subject_code')
+            ->pluck('count', 'subject_code');
+
+        $missesPerSubject = $this->computeMissesForStudent(
+            $student,
+            $subjects,
+            $startDate,
+            $studentRegisteredAt,
+            $pivotEnrollments,
+            $holidaySet,
+            $actualCounts,
+            $now,
+            $todayDate,
+            $currentTime
+        );
+
+        if (!$bypassCache) {
+            Cache::put($cacheKey, $missesPerSubject, 300);
+        }
+
+        return $missesPerSubject;
+    }
+
+    /**
+     * Calculate total unrecorded missed class sessions for multiple students in 4 batched queries.
+     *
+     * @param Collection<int, User> $students
+     * @param array<int, Collection<int, Subject>> $subjectsByStudentId
+     * @return array<int, int> Associative array of [student_id => total_missed_count]
+     */
+    public function executeBatchForStudents(Collection $students, array $subjectsByStudentId = []): array
+    {
+        $results = [];
+        foreach ($students as $student) {
+            $results[(int) $student->id] = 0;
+        }
+
+        if ($students->isEmpty()) {
+            return $results;
+        }
+
+        $now = now('Asia/Manila');
+        $todayDate = $now->toDateString();
+        $currentTime = $now->format('H:i:s');
+        $bypassCache = app()->runningUnitTests() || app()->environment('testing');
+
+        $uncachedStudents = [];
+        $resolvedSubjectsById = [];
+        $allSubjectCodes = [];
+
+        foreach ($students as $student) {
+            $sid = (int) $student->id;
+            if (!$student->year_level || !$student->semester) {
+                continue;
+            }
+
+            if (!$bypassCache) {
+                $cachedMisses = Cache::get($this->studentCacheKey($sid, $todayDate, $now));
+                if (is_array($cachedMisses)) {
+                    $results[$sid] = array_sum($cachedMisses);
+                    continue;
+                }
+            }
+
+            $subjects = $this->resolveStudentSubjects($student, $subjectsByStudentId[$sid] ?? null);
+            if ($subjects->isEmpty()) {
+                continue;
+            }
+
+            $uncachedStudents[$sid] = $student;
+            $resolvedSubjectsById[$sid] = $subjects;
+            foreach ($subjects as $subj) {
+                if (!empty($subj->code)) {
+                    $allSubjectCodes[$subj->code] = true;
+                }
+            }
+        }
+
+        if ($uncachedStudents === []) {
+            return $results;
+        }
+
+        $studentIds = array_keys($uncachedStudents);
+        $semesterStart = $this->resolveSemesterStart($bypassCache);
+
+        // Batched Query 1: Earliest attendance date per student
+        $earliestByStudent = Attendance::whereIn('user_id', $studentIds)
+            ->selectRaw('user_id, MIN(date) as min_date')
+            ->groupBy('user_id')
+            ->pluck('min_date', 'user_id');
+
+        $studentWindows = [];
+        $globalMinStart = null;
+        foreach ($uncachedStudents as $sid => $student) {
+            [$studentRegisteredAt, $startDate] = $this->resolveStudentStartWindow(
+                $student,
+                $earliestByStudent->get($sid),
+                $semesterStart,
+                $now
+            );
+            $studentWindows[$sid] = [$studentRegisteredAt, $startDate];
+            if ($globalMinStart === null || $startDate->lt($globalMinStart)) {
+                $globalMinStart = $startDate->copy();
+            }
+        }
+
+        $globalStartStr = $globalMinStart->toDateString();
+
+        // Batched Query 2: Explicit enrollments for all students
+        $enrollmentsByStudent = DB::table('enrollments')
+            ->whereIn('user_id', $studentIds)
+            ->get(['user_id', 'subject_id', 'created_at'])
+            ->groupBy('user_id')
+            ->map(fn ($rows) => $rows->pluck('created_at', 'subject_id'));
+
+        // Batched Query 3: Active holidays across the combined window (cached outside tests)
+        $holidaySet = $this->loadActiveHolidaySet($globalStartStr, $todayDate, $bypassCache);
+
+        // Batched Query 4: Actual attendance counts per (user_id, subject_code)
+        $subjectCodesList = array_keys($allSubjectCodes);
+        $actualCountsByStudent = $subjectCodesList !== []
+            ? Attendance::whereIn('user_id', $studentIds)
+                ->whereIn('subject_code', $subjectCodesList)
+                ->whereBetween('date', [$globalStartStr, $todayDate])
+                ->selectRaw('user_id, subject_code, COUNT(*) as count')
+                ->groupBy('user_id', 'subject_code')
+                ->toBase()
+                ->get()
+                ->groupBy('user_id')
+                ->map(fn ($rows) => $rows->pluck('count', 'subject_code'))
+            : collect();
+
+        foreach ($uncachedStudents as $sid => $student) {
+            [$studentRegisteredAt, $startDate] = $studentWindows[$sid];
+            $missesPerSubject = $this->computeMissesForStudent(
+                $student,
+                $resolvedSubjectsById[$sid],
+                $startDate,
+                $studentRegisteredAt,
+                $enrollmentsByStudent->get($sid, collect()),
+                $holidaySet,
+                $actualCountsByStudent->get($sid, collect()),
+                $now,
+                $todayDate,
+                $currentTime
+            );
+
+            if (!$bypassCache) {
+                Cache::put($this->studentCacheKey($sid, $todayDate, $now), $missesPerSubject, 300);
+            }
+
+            $results[$sid] = array_sum($missesPerSubject);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Calculate unrecorded missed class sessions for a student across all subjects.
+     */
+    public function execute(User $student, ?Collection $subjects = null): int
+    {
+        return array_sum($this->executePerSubject($student, $subjects));
+    }
+
+    private function studentCacheKey(int $studentId, string $todayDate, Carbon $now): string
+    {
+        return "student_missed_att_{$studentId}_{$todayDate}_" . floor($now->minute / 5);
+    }
+
+    private function resolveStudentSubjects(User $student, ?Collection $subjects): Collection
+    {
         if ($subjects === null) {
             $subjects = $student->isStudent()
-                ? app(\App\Services\StudentScheduleService::class)->subjectsFor($student)
+                ? app(StudentScheduleService::class)->subjectsFor($student)
                 : Subject::where('year_level', $student->year_level)
                     ->where('semester', $student->semester)
                     ->where(function ($q) use ($student) {
@@ -51,29 +258,32 @@ class CalculateMissedAttendanceAction
                     ->get();
         }
 
-        if ($subjects->isEmpty()) {
-            return [];
-        }
-
-        if ($subjects instanceof \Illuminate\Database\Eloquent\Collection) {
+        if ($subjects instanceof EloquentCollection && $subjects->isNotEmpty()) {
             $subjects->loadMissing('schedules');
         }
 
-        // 2. Resolve tracking start date (bounded by student registration and enrollment)
-        $earliestRecord = Attendance::where('user_id', $student->id)->min('date');
-        $semesterStart = app()->environment('testing')
+        return $subjects;
+    }
+
+    private function resolveSemesterStart(bool $bypassCache): mixed
+    {
+        return $bypassCache
             ? AcademicYear::where('is_current', true)->value('start_date')
-            : \Illuminate\Support\Facades\Cache::remember('current_academic_year_start', 600, function () {
+            : Cache::remember('current_academic_year_start', 600, static function () {
                 return AcademicYear::where('is_current', true)->value('start_date');
             });
+    }
 
-        // Determine student registration timestamp and boundary (never count before registration)
-        $studentRegisteredAt = $student->created_at 
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function resolveStudentStartWindow(User $student, mixed $earliestRecord, mixed $semesterStart, Carbon $now): array
+    {
+        $studentRegisteredAt = $student->created_at
             ? Carbon::parse($student->created_at)->timezone('Asia/Manila')
             : $now->copy();
         $studentRegDate = $studentRegisteredAt->copy()->startOfDay();
 
-        // Earliest date of actual attendance record (if any historical record exists earlier)
         if ($earliestRecord) {
             $earliest = Carbon::parse($earliestRecord)->timezone('Asia/Manila')->startOfDay();
             if ($earliest->lt($studentRegDate)) {
@@ -81,44 +291,65 @@ class CalculateMissedAttendanceAction
             }
         }
 
-        // Pre-fetch explicit pivot enrollments if any
-        $pivotEnrollments = \Illuminate\Support\Facades\Schema::hasTable('enrollments')
-            ? \Illuminate\Support\Facades\DB::table('enrollments')
-                ->where('user_id', $student->id)
-                ->pluck('created_at', 'subject_id')
-            : collect();
-
         if ($semesterStart && Carbon::parse($semesterStart)->lt($now)) {
             $semStart = Carbon::parse($semesterStart)->timezone('Asia/Manila')->startOfDay();
-            // In both testing and production, a student registered after semester start only tracks from registration
             $startDate = $studentRegDate->gt($semStart) ? $studentRegDate : $semStart;
         } else {
-            // When no academic year is configured, tracking strictly begins at the student's registration date
             $startDate = $studentRegDate;
         }
 
-        // 3. Pre-fetch holidays in a single lookup list
-        $holidays = Holiday::active()
-            ->whereBetween('date', [$startDate->toDateString(), $todayDate])
+        return [$studentRegisteredAt, $startDate];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function loadActiveHolidaySet(string $start, string $today, bool $bypassCache): array
+    {
+        $resolver = static fn (): array => Holiday::active()
+            ->whereBetween('date', [$start, $today])
             ->pluck('date')
-            ->map(fn($d) => $d instanceof \DateTimeInterface ? $d->format('Y-m-d') : Carbon::parse($d)->format('Y-m-d'))
-            ->toArray();
+            ->map(fn ($d) => $d instanceof \DateTimeInterface ? $d->format('Y-m-d') : Carbon::parse($d)->format('Y-m-d'))
+            ->all();
 
-        $holidaySet = array_flip($holidays);
+        $holidays = $bypassCache
+            ? $resolver()
+            : Cache::remember("active_holidays:{$start}:{$today}", 300, $resolver);
 
-        // 4. Pre-fetch all actual attendance counts grouped by subject in 1 query
-        $actualCounts = Attendance::where('user_id', $student->id)
-            ->whereIn('subject_code', $subjects->pluck('code'))
-            ->whereBetween('date', [$startDate->toDateString(), $todayDate])
-            ->selectRaw('subject_code, count(*) as count')
-            ->groupBy('subject_code')
-            ->pluck('count', 'subject_code');
+        return array_flip($holidays);
+    }
 
+    /**
+     * @param array<string, int> $holidaySet
+     * @return array<string, int>
+     */
+    private function computeMissesForStudent(
+        User $student,
+        Collection $subjects,
+        Carbon $startDate,
+        Carbon $studentRegisteredAt,
+        Collection $pivotEnrollments,
+        array $holidaySet,
+        Collection $actualCounts,
+        Carbon $now,
+        string $todayDate,
+        string $currentTime
+    ): array {
         $missesPerSubject = [];
+        $studentRegDateStr = $studentRegisteredAt->toDateString();
+        $studentRegTime = $studentRegisteredAt->format('H:i:s');
 
         foreach ($subjects as $subj) {
-            $scheduledDays = $subj->schedules->pluck('day')->unique()->values();
-            if ($scheduledDays->isEmpty()) {
+            // Pre-group schedules by day name outside the date loop
+            $schedulesByDay = [];
+            foreach ($subj->schedules as $sched) {
+                $day = (string) ($sched->day ?? '');
+                if ($day !== '') {
+                    $schedulesByDay[$day][] = $sched;
+                }
+            }
+
+            if ($schedulesByDay === []) {
                 $missesPerSubject[$subj->code] = 0;
                 continue;
             }
@@ -126,15 +357,18 @@ class CalculateMissedAttendanceAction
             // Explicit-only subjects begin at enrollment; profile-matched subjects
             // were already available to the student before an optional pivot was added.
             $subjStartDate = $startDate->copy();
-            $enrolledAt = null;
+            $enrolledDateStr = null;
+            $enrolledTime = null;
             if (!$subj->matchesStudentProfile($student) && $pivotEnrollments->get($subj->id)) {
                 $enrolledAt = Carbon::parse($pivotEnrollments->get($subj->id))->timezone('Asia/Manila');
-                if ($enrolledAt->copy()->startOfDay()->gt($subjStartDate)) {
-                    $subjStartDate = $enrolledAt->copy()->startOfDay();
+                $enrolledDateStr = $enrolledAt->toDateString();
+                $enrolledTime = $enrolledAt->format('H:i:s');
+                $enrolledDayStart = $enrolledAt->copy()->startOfDay();
+                if ($enrolledDayStart->gt($subjStartDate)) {
+                    $subjStartDate = $enrolledDayStart;
                 }
             }
 
-            $scheduledDaysSet = array_flip($scheduledDays->toArray());
             $expectedSessions = 0;
             $cursor = $subjStartDate->copy();
 
@@ -142,46 +376,30 @@ class CalculateMissedAttendanceAction
                 $cursorDayName = $cursor->format('l');
                 $cursorDateStr = $cursor->toDateString();
 
-                if (!isset($holidaySet[$cursorDateStr]) && $cursorDayName !== 'Sunday') {
-                    if (isset($scheduledDaysSet[$cursorDayName])) {
-                        $daySchedules = $subj->schedules->where('day', $cursorDayName);
-                        foreach ($daySchedules as $sched) {
-                            // If today, only count sessions that have already concluded
-                            if ($cursorDateStr === $todayDate && $sched->end_time >= $currentTime) {
-                                continue;
-                            }
-                            // If the date is the student's registration date, skip sessions that started before registration!
-                            if ($cursorDateStr === $studentRegisteredAt->toDateString() && $sched->start_time <= $studentRegisteredAt->format('H:i:s')) {
-                                continue;
-                            }
-                            // Joining after a session began cannot create a retroactive absence.
-                            if ($enrolledAt && $cursorDateStr === $enrolledAt->toDateString() && $sched->start_time <= $enrolledAt->format('H:i:s')) {
-                                continue;
-                            }
-                            $expectedSessions++;
+                if ($cursorDayName !== 'Sunday' && !isset($holidaySet[$cursorDateStr]) && isset($schedulesByDay[$cursorDayName])) {
+                    foreach ($schedulesByDay[$cursorDayName] as $sched) {
+                        // If today, only count sessions that have already concluded
+                        if ($cursorDateStr === $todayDate && $sched->end_time >= $currentTime) {
+                            continue;
                         }
+                        // If the date is the student's registration date, skip sessions that started before registration!
+                        if ($cursorDateStr === $studentRegDateStr && $sched->start_time <= $studentRegTime) {
+                            continue;
+                        }
+                        // Joining after a session began cannot create a retroactive absence.
+                        if ($enrolledDateStr !== null && $cursorDateStr === $enrolledDateStr && $sched->start_time <= $enrolledTime) {
+                            continue;
+                        }
+                        $expectedSessions++;
                     }
                 }
                 $cursor->addDay();
             }
 
-            $actualRecords = $actualCounts->get($subj->code, 0);
-            $misses = max(0, $expectedSessions - $actualRecords);
-            $missesPerSubject[$subj->code] = $misses;
-        }
-
-        if (!app()->environment('testing')) {
-            \Illuminate\Support\Facades\Cache::put($cacheKey, $missesPerSubject, 300);
+            $actualRecords = (int) $actualCounts->get($subj->code, 0);
+            $missesPerSubject[$subj->code] = max(0, $expectedSessions - $actualRecords);
         }
 
         return $missesPerSubject;
-    }
-
-    /**
-     * Calculate unrecorded missed class sessions for a student across all subjects.
-     */
-    public function execute(User $student, ?Collection $subjects = null): int
-    {
-        return array_sum($this->executePerSubject($student, $subjects));
     }
 }

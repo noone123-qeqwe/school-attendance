@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Warning;
 use App\Models\Notification;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class AttendanceAutoCloseService
@@ -19,48 +20,76 @@ class AttendanceAutoCloseService
     public function closeExpiredSessions()
     {
         $now = now('Asia/Manila');
-        
-        // Find all sessions that have ended but are still marked active
-        $expiredSessions = AttendanceSession::where('active', true)
+
+        // Find all sessions that have ended but are still marked active (eager-load subject)
+        $expiredSessions = AttendanceSession::with('subject')
+            ->where('active', true)
             ->where('session_ends_at', '<', $now)
             ->get();
-        
+
+        if ($expiredSessions->isEmpty()) {
+            return 0;
+        }
+
+        // Fetch system admin ID once outside all loops
+        $adminUserId = User::where('role', 'admin')->value('id');
         $closedCount = 0;
-        
+
         foreach ($expiredSessions as $session) {
             Log::info('Auto-closing expired session', [
                 'session_id' => $session->id,
                 'subject_code' => $session->subject_code,
                 'session_ended_at' => $session->session_ends_at->toDateTimeString(),
             ]);
-            
+
             // Mark session as inactive
             $session->update(['active' => false]);
-            
+
             // Mark absent students for this session
-            $this->markAbsentStudentsForSession($session);
+            $this->markAbsentStudentsForSession($session, $adminUserId);
             $closedCount++;
         }
-        
+
         return $closedCount;
     }
-    
+
     /**
      * Mark students as absent if they didn't clock in during the session
      */
-    private function markAbsentStudentsForSession(AttendanceSession $session)
+    private function markAbsentStudentsForSession(AttendanceSession $session, ?int $adminUserId = null)
     {
         $subject = $session->subject;
         if (!$subject) {
             Log::warning('Cannot mark absent - subject not found', ['subject_code' => $session->subject_code]);
             return;
         }
-        
+
         $today = $session->session_ends_at->toDateString();
-        
+
         // Get all students who should attend this class
         $enrolledStudents = $subject->getAllStudents();
-        
+        $studentIds = $enrolledStudents->modelKeys();
+
+        // Pre-fetch explicit enrollments and already-recorded attendance user IDs in 2 batched queries
+        $enrollmentsByUserId = !empty($studentIds)
+            ? DB::table('enrollments')
+                ->where('subject_id', $subject->id)
+                ->whereIn('user_id', $studentIds)
+                ->pluck('created_at', 'user_id')
+            : collect();
+
+        $existingAttendanceUserIds = !empty($studentIds)
+            ? Attendance::withTrashed()
+                ->whereIn('user_id', $studentIds)
+                ->where('date', $today)
+                ->where(function ($q) use ($subject, $session) {
+                    $q->where('subject_id', $subject->id)
+                        ->orWhere('subject_code', $session->subject_code);
+                })
+                ->pluck('user_id')
+                ->flip()
+            : collect();
+
         $sessionEnd = Carbon::parse($session->session_ends_at ?? $session->expires_at ?? $session->created_at)->timezone('Asia/Manila');
         $sessionStart = $session->created_at
             ? Carbon::parse($session->created_at)->timezone('Asia/Manila')
@@ -69,8 +98,13 @@ class AttendanceAutoCloseService
             $sessionStart = $sessionEnd->copy();
         }
         $absentCount = 0;
-        
+
         foreach ($enrolledStudents as $student) {
+            // Skip students who already have an attendance record for this session date
+            if ($existingAttendanceUserIds->has($student->id)) {
+                continue;
+            }
+
             // Students/accounts added after this session began were not expected to attend it.
             if ($student->created_at) {
                 $studentCreated = Carbon::parse($student->created_at)->timezone('Asia/Manila');
@@ -80,16 +114,11 @@ class AttendanceAutoCloseService
             }
 
             // Explicit enrollment must also predate the session.
-            if (\Illuminate\Support\Facades\Schema::hasTable('enrollments')) {
-                $enrollment = \Illuminate\Support\Facades\DB::table('enrollments')
-                    ->where('user_id', $student->id)
-                    ->where('subject_id', $subject->id)
-                    ->first();
-                if ($enrollment && !empty($enrollment->created_at)) {
-                    $enrolledAt = Carbon::parse($enrollment->created_at)->timezone('Asia/Manila');
-                    if ($enrolledAt->greaterThan($sessionStart)) {
-                        continue;
-                    }
+            $enrolledAtRaw = $enrollmentsByUserId->get($student->id);
+            if (!empty($enrolledAtRaw)) {
+                $enrolledAt = Carbon::parse($enrolledAtRaw)->timezone('Asia/Manila');
+                if ($enrolledAt->greaterThan($sessionStart)) {
+                    continue;
                 }
             }
 
@@ -115,10 +144,10 @@ class AttendanceAutoCloseService
                 ]);
 
                 // Check for consecutive absences and send OSAS warning if needed
-                $this->checkConsecutiveAbsences($student->id, $session->subject_code);
+                $this->checkConsecutiveAbsences($student, $subject, $adminUserId);
             }
         }
-        
+
         Log::info('Auto-absent marking completed', [
             'session_id' => $session->id,
             'subject_code' => $session->subject_code,
@@ -126,12 +155,15 @@ class AttendanceAutoCloseService
             'marked_absent' => $absentCount,
         ]);
     }
-    
+
     /**
      * Check if a student has 3 consecutive absences and send OSAS warning
      */
-    private function checkConsecutiveAbsences($studentId, $subjectCode)
+    private function checkConsecutiveAbsences(User $student, Subject $subject, ?int $adminUserId = null)
     {
+        $studentId = $student->id;
+        $subjectCode = $subject->code;
+
         // Get the last 3 attendance records for this student in this subject
         $recentAttendance = Attendance::where('user_id', $studentId)
             ->where('subject_code', $subjectCode)
@@ -140,17 +172,17 @@ class AttendanceAutoCloseService
             ->get();
 
         // Check if all 3 are absent and consecutive
-        if ($recentAttendance->count() >= 3 && 
-            $recentAttendance->every(fn($record) => $record->status === 'Absent')) {
-            
+        if ($recentAttendance->count() >= 3 &&
+            $recentAttendance->every(fn ($record) => $record->status === 'Absent')) {
+
             // Check if dates are consecutive (allowing for weekends/holidays)
-            $dates = $recentAttendance->pluck('date')->map(function($date) {
+            $dates = $recentAttendance->pluck('date')->map(function ($date) {
                 return $date instanceof Carbon ? $date : Carbon::parse($date);
             })->sort()->values();
-            
+
             $isConsecutive = true;
             for ($i = 1; $i < $dates->count(); $i++) {
-                $daysDiff = $dates[$i]->diffInDays($dates[$i-1]);
+                $daysDiff = $dates[$i]->diffInDays($dates[$i - 1]);
                 // Allow up to 7 days difference (accounting for weekends)
                 if ($daysDiff > 7) {
                     $isConsecutive = false;
@@ -166,41 +198,38 @@ class AttendanceAutoCloseService
                     ->exists();
 
                 if (!$osasWarningExists) {
-                    $this->sendAutomaticOsasWarning($studentId, $subjectCode);
+                    $this->sendAutomaticOsasWarning($student, $subject, $adminUserId);
                 }
             }
         }
     }
-    
+
     /**
      * Send automatic OSAS warning for 3 consecutive absences
      */
-    private function sendAutomaticOsasWarning($studentId, $subjectCode)
+    private function sendAutomaticOsasWarning(User $student, Subject $subject, ?int $adminUserId = null)
     {
-        $student = User::find((int) $studentId);
-        $subject = Subject::where('code', $subjectCode)->first();
-        $subjectName = $subject ? $subject->name : $subjectCode;
+        $studentId = $student->id;
+        $subjectCode = $subject->code;
+        $subjectName = $subject->name ?: $subjectCode;
 
         $message = "🚨 URGENT: You have been absent for 3 CONSECUTIVE sessions in {$subjectName}. YOU HAVE TO GO TO THE OSAS TO GET THE READMISSION TO ENTER MY CLASS.";
 
-        // Save warning record (sent by system - use admin ID or null)
-        $adminUser = User::where('role', 'admin')->first();
-        
         Warning::create([
             'user_id' => $studentId,
             'subject_code' => $subjectCode,
             'type' => 'warning_consecutive_3',
             'message' => $message,
-            'sent_by' => $adminUser ? $adminUser->id : null,
+            'sent_by' => $adminUserId,
         ]);
 
         // Create notification
         Notification::create([
             'user_id' => $studentId,
-            'sent_by' => $adminUser ? $adminUser->id : null,
+            'sent_by' => $adminUserId,
             'type' => 'warning_consecutive_3',
             'subject_code' => $subjectCode,
-            'message' => $message
+            'message' => $message,
         ]);
 
         try {
@@ -217,10 +246,10 @@ class AttendanceAutoCloseService
                 'subject_code' => $subjectCode,
             ]);
         }
-        
+
         Log::info('Auto-sent OSAS warning', [
             'student_id' => $studentId,
-            'student_name' => $student?->name,
+            'student_name' => $student->name,
             'subject_code' => $subjectCode,
             'subject_name' => $subjectName,
         ]);

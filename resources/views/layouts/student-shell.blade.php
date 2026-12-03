@@ -114,6 +114,10 @@
     $bnClassesActive = request()->routeIs('student.classes', 'student.schedule');
     $bnCalendarActive = request()->routeIs('student.calendar', 'student.attendance.calendar', 'attendance.records');
     $bnExcusesActive = request()->routeIs('excuses*');
+    $reverbEnabled = config('broadcasting.default') === 'reverb'
+        && filled(config('broadcasting.connections.reverb.key'))
+        && filled(config('broadcasting.connections.reverb.options.host'))
+        && strtolower((string) config('broadcasting.connections.reverb.options.scheme', 'https')) === 'https';
 @endphp
 <!doctype html>
 <html lang="en" data-student-theme="dark" class="dark">
@@ -133,10 +137,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
+    @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
     <meta name="reverb-host" content="{{ config('broadcasting.connections.reverb.options.host') }}">
     <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port') }}">
     <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme') }}">
+    @endif
     <title>{{ config('app.name') }} | @yield('portal-title', 'Student Portal')</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -152,8 +158,10 @@
     @endif
     <link rel="stylesheet" href="{{ asset('css/student-frontend.css') }}?v={{ filemtime(public_path('css/student-frontend.css')) }}">
 
-    <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}"></script>
-    @vite(['resources/js/app.js'])
+    <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
+    @if($reverbEnabled)
+        @vite(['resources/js/app.js'])
+    @endif
     @stack('styles')
 
     <script type="speculationrules" @cspNonce>

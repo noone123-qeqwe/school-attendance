@@ -743,8 +743,15 @@ document.addEventListener('DOMContentLoaded', () => {
         startIntervals();
     } else {
         checkScheduleStatus();
-        scheduleCheckInterval = setInterval(checkScheduleStatus, 30000);
+        scheduleCheckInterval = setInterval(() => {
+            if (!document.hidden) checkScheduleStatus();
+        }, 30000);
     }
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && currentSession) {
+            updateClockIns();
+        }
+    });
     renderLocationHUD();
     if (!currentSession) captureTeacherLocation();
     subscribeToTeacherAttendanceUpdates();
@@ -1275,7 +1282,11 @@ function startIntervals() {
     startSessionTimer(currentSession.session_end);
     updateClockIns();
     if (clockinInterval) clearInterval(clockinInterval);
-    clockinInterval = setInterval(updateClockIns, 3000); // 3-second live polling loop
+    clockinInterval = setInterval(() => {
+        if (!document.hidden) {
+            updateClockIns();
+        }
+    }, 3000); // 3-second live polling loop (paused when tab is hidden)
 }
 
 // Manual Refresh QR button
@@ -1759,10 +1770,16 @@ function handleIncomingCheckIn(payload) {
     updateClockIns();
 }
 
+let echoSubscribeAttempts = 0;
 function subscribeToTeacherAttendanceUpdates() {
+    const hasReverbKey = Boolean(document.querySelector('meta[name="reverb-app-key"]')?.content?.trim());
+    if (!hasReverbKey) return;
+
     const echoInstance = window.teacherEcho || window.adminEcho || window.Echo;
     if (!echoInstance) {
-        setTimeout(subscribeToTeacherAttendanceUpdates, 300);
+        if (++echoSubscribeAttempts < 20) {
+            setTimeout(subscribeToTeacherAttendanceUpdates, 300);
+        }
         return;
     }
 

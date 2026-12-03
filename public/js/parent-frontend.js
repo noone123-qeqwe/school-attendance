@@ -540,9 +540,14 @@
             });
         });
 
+        // Unread counts are already server-rendered by SidebarComposer, and opening the bell
+        // fetches immediately; keep a gentle 120s background poll only while the tab is visible.
         if (document.body.dataset.notifPollUrl) {
-            setTimeout(() => window.refreshNotificationBell(), 900);
-            setInterval(() => window.refreshNotificationBell(), 60000);
+            setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    window.refreshNotificationBell();
+                }
+            }, 120000);
         }
     });
 })();

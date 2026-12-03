@@ -88,13 +88,38 @@ class ParentNavigation
         }, self::items());
     }
 
-    public static function unreadCount(User $parent): int
+    public static function unreadCount(User $parent, ?Collection $childIds = null): int
     {
-        $childIds = $parent->children()->pluck('users.id');
-        return Notification::where('user_id', $parent->id)->active()->where('is_read', false)->count()
-            + Notification::whereIn('user_id', $childIds)->active()->where('is_read', false)
-                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('parent_notification_reads')
-                    ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
-                    ->where('parent_notification_reads.parent_id', $parent->id))->count();
+        $resolvedChildIds = ($childIds ?? $parent->cachedChildren()->pluck('id'))
+            ->map(static fn ($id): int => (int) $id)
+            ->filter(static fn (int $id): bool => $id > 0 && $id !== (int) $parent->id)
+            ->unique()
+            ->values();
+
+        if ($resolvedChildIds->isEmpty()) {
+            return Notification::query()
+                ->where('user_id', $parent->id)
+                ->active()
+                ->where('is_read', false)
+                ->count();
+        }
+
+        $allUserIds = $resolvedChildIds->all();
+        $allUserIds[] = (int) $parent->id;
+
+        return Notification::query()
+            ->whereIn('user_id', $allUserIds)
+            ->active()
+            ->where('is_read', false)
+            ->where(function ($query) use ($parent) {
+                $query->where('user_id', $parent->id)
+                    ->orWhereNotExists(function ($sub) use ($parent) {
+                        $sub->selectRaw('1')
+                            ->from('parent_notification_reads')
+                            ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
+                            ->where('parent_notification_reads.parent_id', $parent->id);
+                    });
+            })
+            ->count();
     }
 }

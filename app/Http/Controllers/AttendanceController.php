@@ -271,16 +271,19 @@ if (!$scheduledDays->contains($todayFull)) {
         // Broadcast to teacher and parents if real-time events enabled
         try {
             if ($subject->instructor_id) {
-                // Get updated stats for this teacher's subjects
+                // Get updated stats for this teacher's subjects in 1 GROUP BY query
                 $teacherSubjects = \App\Models\Subject::where('instructor_id', $subject->instructor_id)->pluck('code');
-                $todayAttendance = \App\Models\Attendance::where('date', $todayDate)
-                    ->whereIn('subject_code', $teacherSubjects);
-                
+                $statusCounts = \App\Models\Attendance::where('date', $todayDate)
+                    ->whereIn('subject_code', $teacherSubjects)
+                    ->selectRaw('status, COUNT(*) as cnt')
+                    ->groupBy('status')
+                    ->pluck('cnt', 'status');
+
                 $stats = [
-                    'total_present' => $todayAttendance->clone()->where('status', 'Present')->count(),
-                    'total_late' => $todayAttendance->clone()->where('status', 'Late')->count(),
-                    'total_absent' => $todayAttendance->clone()->where('status', 'Absent')->count(),
-                    'total_students' => $todayAttendance->clone()->count()
+                    'total_present'  => (int) $statusCounts->get('Present', 0),
+                    'total_late'     => (int) $statusCounts->get('Late', 0),
+                    'total_absent'   => (int) $statusCounts->get('Absent', 0),
+                    'total_students' => (int) $statusCounts->sum(),
                 ];
 
                 broadcast(new \App\Events\TeacherAttendanceUpdated(

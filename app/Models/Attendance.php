@@ -315,7 +315,7 @@ class Attendance extends Model
         $findExisting = static function () use ($userId, $date, $subjectId, $subjectCode) {
             return static::withTrashed()
                 ->where('user_id', $userId)
-                ->whereDate('date', $date)
+                ->where('date', $date)
                 ->where(function ($query) use ($subjectId, $subjectCode) {
                     if ($subjectId && $subjectCode) {
                         $query->where('subject_id', $subjectId)

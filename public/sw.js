@@ -5,42 +5,29 @@ const STATIC_CACHE_NAME = CACHE_NAME;
 const RUNTIME_CACHE_NAME = `attendance-runtime-${CACHE_VERSION}`;
 const FALLBACK_IMAGE = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24" fill="none" stroke="%23CFA46F" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
 
-// Core essential resources to pre-cache on install
+// Core essential resources to pre-cache on install (lean footprint; heavy & role-specific assets cache on demand)
 const PRECACHE_ASSETS = [
     '/images/logo.png',
     '/images/icons/icon-192x192.png',
-    '/images/icons/icon-512x512.png',
-    '/images/icons/icon-maskable-512x512.png',
-    '/css/design-tokens.css',
     '/css/alert-banners.css',
-    '/css/premium.css',
-    '/css/dashboard-enterprise.css',
-    '/css/experience-refinements.css',
-    '/css/mobile-enterprise.css',
-    '/css/desktop-layout.css',
-    '/css/portal-layout-refinements.css',
-    '/css/system-ui-modern.css',
-    '/css/auth-login.css',
-    '/css/settings-page.css',
-    '/js/html5-qrcode.min.js',
+    '/css/pwa-ui.css',
     '/js/password-toggle.js',
     '/js/alert-banners.js',
     '/js/offline-attendance.js',
     '/js/gps-sampler.js',
-    '/js/settings-page.js',
 ];
 
 
 // Maximum items to keep in runtime cache
-const MAX_RUNTIME_ITEMS = 50;
+const MAX_RUNTIME_ITEMS = 100;
 
 async function trimCache(cacheName, maxItems) {
     try {
         const cache = await caches.open(cacheName);
         const keys = await cache.keys();
         if (keys.length > maxItems) {
-            await cache.delete(keys[0]);
-            await trimCache(cacheName, maxItems);
+            const excess = keys.slice(0, keys.length - maxItems);
+            await Promise.all(excess.map((key) => cache.delete(key)));
         }
     } catch (e) {
         console.warn('[PWA SW] Cache trim error:', e);
@@ -132,18 +119,27 @@ self.addEventListener('fetch', (event) => {
     );
 
     if (isStyleOrScript) {
+        const isVersionedAsset = (
+            url.pathname.startsWith('/build/') ||
+            ((url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/')) && url.searchParams.has('v'))
+        );
+
         event.respondWith(
             caches.match(request).then((cachedResponse) => {
+                // Versioned (?v=mtime) and Vite content-hashed (/build/) assets are immutable for that URL.
+                if (cachedResponse && isVersionedAsset) {
+                    return cachedResponse;
+                }
+
                 const fetchPromise = fetch(request).then((networkResponse) => {
                     if (networkResponse && (networkResponse.status === 200 || networkResponse.status === 0) && networkResponse.type !== 'error') {
                         const responseToCache = networkResponse.clone();
                         caches.open(RUNTIME_CACHE_NAME).then((cache) => {
-                            cache.put(request, responseToCache);
-                            trimCache(RUNTIME_CACHE_NAME, MAX_RUNTIME_ITEMS);
-                        });
+                            return cache.put(request, responseToCache).then(() => trimCache(RUNTIME_CACHE_NAME, MAX_RUNTIME_ITEMS));
+                        }).catch(() => {});
                     }
                     return networkResponse;
-                }).catch(() => null);
+                }).catch(() => cachedResponse || null);
 
                 return cachedResponse || fetchPromise;
             })

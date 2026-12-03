@@ -143,6 +143,10 @@
     $bnQrActive = request()->routeIs('teacher.qr*') || (request()->routeIs('teacher.classroom.index') && request('task') === 'attendance');
     $bnCalendarActive = request()->routeIs('teacher.calendar*');
     $bnExcusesActive = request()->routeIs('teacher.excuse.*', 'teacher.corrections*', 'teacher.absent*', 'teacher.excuses*');
+    $reverbEnabled = config('broadcasting.default') === 'reverb'
+        && filled(config('broadcasting.connections.reverb.key'))
+        && filled(config('broadcasting.connections.reverb.options.host'))
+        && strtolower((string) config('broadcasting.connections.reverb.options.scheme', 'https')) === 'https';
 @endphp
 <!doctype html>
 <html lang="en" data-teacher-theme="dark" class="dark">
@@ -162,10 +166,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
+    @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
     <meta name="reverb-host" content="{{ config('broadcasting.connections.reverb.options.host') }}">
     <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port') }}">
     <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme') }}">
+    @endif
     <title>{{ config('app.name') }} | @yield('portal-title', 'Teacher Portal')</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -181,25 +187,11 @@
     @endif
     <link rel="stylesheet" href="{{ asset('css/teacher-frontend.css') }}?v={{ filemtime(public_path('css/teacher-frontend.css')) }}">
 
-    <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}"></script>
-    @vite(['resources/js/app.js'])
+    <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
+    @if($reverbEnabled)
+        @vite(['resources/js/app.js'])
+    @endif
     @stack('styles')
-
-    <script type="speculationrules" @cspNonce>
-        {!! json_encode([
-            'prefetch' => [[
-                'source' => 'list',
-                'urls' => [
-                    route('teacher.dashboard'),
-                    route('teacher.classroom.index'),
-                    route('teacher.excuse.reviews'),
-                    route('teacher.calendar'),
-                    route('teacher.reports'),
-                ],
-                'eagerness' => 'conservative',
-            ]],
-        ], JSON_UNESCAPED_SLASHES) !!}
-    </script>
 </head>
 <body @class([
     'tf-body',

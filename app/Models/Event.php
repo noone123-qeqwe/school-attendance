@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,6 +42,21 @@ class Event extends Model
         'original_end' => 'datetime:H:i',
         'rescheduled_at' => 'datetime',
     ];
+
+    /**
+     * Always store date strictly as Y-m-d string for sargable index queries.
+     */
+    public function setDateAttribute($value): void
+    {
+        if ($value === null || $value === '') {
+            $this->attributes['date'] = null;
+            return;
+        }
+
+        $this->attributes['date'] = $value instanceof \DateTimeInterface
+            ? $value->format('Y-m-d')
+            : Carbon::parse($value)->format('Y-m-d');
+    }
 
     /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo

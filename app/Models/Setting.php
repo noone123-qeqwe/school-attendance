@@ -7,6 +7,13 @@ use Illuminate\Support\Facades\Cache;
 
 class Setting extends Model
 {
+    private const CACHE_KEY = 'app_settings_map_v1';
+    private const CACHE_TTL_SECONDS = 300;
+    private const LARGE_KEYS = [
+        'privacy_policy_content',
+        'terms_content',
+    ];
+
     protected $fillable = ['key', 'value'];
 
     /**
@@ -15,19 +22,49 @@ class Setting extends Model
     protected static array $runtimeCache = [];
     protected static bool $allLoaded = false;
 
+    private static function largeCacheKey(string $key): string
+    {
+        return 'app_setting_large_v1:' . $key;
+    }
+
+    private static function forgetPersistentCacheForKey(string $key): void
+    {
+        try {
+            if (in_array($key, self::LARGE_KEYS, true)) {
+                Cache::forget(self::largeCacheKey($key));
+            } else {
+                Cache::forget(self::CACHE_KEY);
+            }
+        } catch (\Throwable) {
+            // Cache store might not be ready during early bootstrap/migrations
+        }
+    }
+
     protected static function booted(): void
     {
         static::saved(function ($setting) {
-            self::$runtimeCache[$setting->key] = $setting->value;
-            if (str_starts_with($setting->key, 'feature.')) {
-                Cache::forget('application_feature_flags');
+            $key = (string) $setting->key;
+            self::$runtimeCache[$key] = $setting->value;
+            self::forgetPersistentCacheForKey($key);
+            if (str_starts_with($key, 'feature.')) {
+                try {
+                    Cache::forget('application_feature_flags');
+                } catch (\Throwable) {
+                }
+                \App\Services\FeatureFlagService::flushRuntimeCache();
             }
         });
 
         static::deleted(function ($setting) {
-            unset(self::$runtimeCache[$setting->key]);
-            if (str_starts_with($setting->key, 'feature.')) {
-                Cache::forget('application_feature_flags');
+            $key = (string) $setting->key;
+            unset(self::$runtimeCache[$key]);
+            self::forgetPersistentCacheForKey($key);
+            if (str_starts_with($key, 'feature.')) {
+                try {
+                    Cache::forget('application_feature_flags');
+                } catch (\Throwable) {
+                }
+                \App\Services\FeatureFlagService::flushRuntimeCache();
             }
         });
     }
@@ -50,20 +87,49 @@ class Setting extends Model
             return self::$runtimeCache[$key];
         }
 
+        // Fetch and cache large legal HTML payloads individually on demand so
+        // everyday pages never deserialize tens of kilobytes of unused policy HTML.
+        if (in_array($key, self::LARGE_KEYS, true)) {
+            try {
+                $entry = Cache::remember(self::largeCacheKey($key), self::CACHE_TTL_SECONDS, static function () use ($key): array {
+                    $item = self::where('key', $key)->first(['value']);
+                    return [
+                        'found' => $item !== null,
+                        'value' => $item?->value,
+                    ];
+                });
+
+                if (is_array($entry) && ($entry['found'] ?? false) === true) {
+                    self::$runtimeCache[$key] = $entry['value'];
+                    return $entry['value'];
+                }
+            } catch (\Throwable $e) {
+                // Table or cache store might not exist yet during migrations
+            }
+
+            return $default;
+        }
+
         if (!self::$allLoaded) {
             try {
-                $items = self::all(['key', 'value']);
-                foreach ($items as $item) {
-                    self::$runtimeCache[$item->key] = $item->value;
-                }
-                self::$allLoaded = true;
+                $map = Cache::remember(self::CACHE_KEY, self::CACHE_TTL_SECONDS, static function (): array {
+                    return self::query()
+                        ->whereNotIn('key', self::LARGE_KEYS)
+                        ->pluck('value', 'key')
+                        ->all();
+                });
 
-                if (array_key_exists($key, self::$runtimeCache)) {
-                    return self::$runtimeCache[$key];
+                if (is_array($map)) {
+                    self::$runtimeCache = self::$runtimeCache + $map;
+                    self::$allLoaded = true;
                 }
             } catch (\Throwable $e) {
                 // Table might not exist yet during migrations
             }
+        }
+
+        if (array_key_exists($key, self::$runtimeCache)) {
+            return self::$runtimeCache[$key];
         }
 
         return $default;
@@ -72,6 +138,14 @@ class Setting extends Model
     public static function set(string $key, $value, bool $syncVersionFile = true)
     {
         self::$runtimeCache[$key] = $value;
+        self::forgetPersistentCacheForKey($key);
+        if (str_starts_with($key, 'feature.')) {
+            try {
+                Cache::forget('application_feature_flags');
+            } catch (\Throwable) {
+            }
+            \App\Services\FeatureFlagService::flushRuntimeCache();
+        }
 
         if ($syncVersionFile && app()->runningUnitTests()) {
             try {
@@ -96,11 +170,22 @@ class Setting extends Model
     }
 
     /**
-     * Flush the in-memory runtime cache.
+     * Flush both in-memory runtime cache and persistent application cache entries.
      */
     public static function flushCache(): void
     {
         self::$runtimeCache = [];
         self::$allLoaded = false;
+
+        try {
+            Cache::forget(self::CACHE_KEY);
+            foreach (self::LARGE_KEYS as $largeKey) {
+                Cache::forget(self::largeCacheKey($largeKey));
+            }
+        } catch (\Throwable) {
+            // Cache store might not be ready during early bootstrap/migrations
+        }
+
+        \App\Services\FeatureFlagService::flushRuntimeCache();
     }
 }

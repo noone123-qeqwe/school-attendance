@@ -120,10 +120,21 @@
 
     @auth
         @php
-            if (Auth::user()->isParent()) {
-                $unreadNotifsCount = $parentUnreadCount ?? \App\Support\ParentNavigation::unreadCount(Auth::user());
-            } else {
-                $unreadNotifsCount = \App\Models\Notification::where('user_id', Auth::id())->where('is_read', false)->count();
+            $cmdUser = Auth::user();
+            $unreadNotifsCount = 0;
+            if (!$cmdUser->isAdmin() && !$cmdUser->isParent()) {
+                $shellAttrKey = $cmdUser->isTeacher()
+                    ? "teacher_shell_data_{$cmdUser->id}"
+                    : "student_shell_data_{$cmdUser->id}";
+                $shellData = request()->attributes->get($shellAttrKey);
+                if (is_array($shellData) && array_key_exists('unreadNotificationsCount', $shellData)) {
+                    $unreadNotifsCount = (int) $shellData['unreadNotificationsCount'];
+                } else {
+                    $unreadNotifsCount = \App\Models\Notification::where('user_id', $cmdUser->id)
+                        ->whereNull('archived_at')
+                        ->where('is_read', false)
+                        ->count();
+                }
             }
             $notifBadgeText = $unreadNotifsCount > 0 ? ($unreadNotifsCount > 9 ? '9+ New' : $unreadNotifsCount . ' New') : 'Alerts';
         @endphp

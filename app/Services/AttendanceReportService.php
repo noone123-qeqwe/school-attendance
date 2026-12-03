@@ -59,18 +59,18 @@ class AttendanceReportService
 
         foreach (['date' => '=', 'date_from' => '>=', 'date_to' => '<='] as $filter => $operator) {
             if (filled($filters[$filter] ?? null)) {
-                $query->whereDate('date', $operator, $filters[$filter]);
+                $query->where('date', $operator, Carbon::parse($filters[$filter])->toDateString());
             }
         }
 
-        $status = strtolower((string) ($filters['status'] ?? ''));
+        $status = strtolower(trim((string) ($filters['status'] ?? '')));
         if ($status === 'excused') {
             $query->where(function (Builder $attendance) {
                 $attendance->where('excused', true)
-                    ->orWhereRaw("LOWER(COALESCE(status, '')) = ?", ['excused']);
+                    ->orWhere('status', 'Excused');
             });
         } elseif ($status !== '') {
-            $query->whereRaw('LOWER(status) = ?', [$status])
+            $query->where('status', ucfirst($status))
                 ->where(fn (Builder $attendance) => $attendance->where('excused', false)->orWhereNull('excused'));
         }
 
@@ -168,23 +168,26 @@ class AttendanceReportService
         $summaryData = collect();
         $title = 'Attendance Report';
 
+        $dateStr = Carbon::parse($date)->toDateString();
+        $startDateStr = Carbon::parse($startDate)->toDateString();
+        $endDateStr = Carbon::parse($endDate)->toDateString();
+
         switch ($type) {
             case 'daily':
-                $title = 'Daily Attendance Report - ' . Carbon::parse($date)->format('F d, Y');
+                $title = 'Daily Attendance Report - ' . Carbon::parse($dateStr)->format('F d, Y');
                 $records = (clone $baseQuery)
-                    ->whereDate('date', $date)
+                    ->where('date', $dateStr)
                     ->orderBy('time_in', 'asc')
                     ->get();
                 break;
 
             case 'weekly':
-                $carbonDate = Carbon::parse($date);
+                $carbonDate = Carbon::parse($dateStr);
                 $weekStart = $carbonDate->copy()->startOfWeek();
                 $weekEnd = $carbonDate->copy()->endOfWeek();
                 $title = 'Weekly Attendance Report - ' . $weekStart->format('M d') . ' to ' . $weekEnd->format('M d, Y');
                 $records = (clone $baseQuery)
-                    ->whereDate('date', '>=', $weekStart->toDateString())
-                    ->whereDate('date', '<=', $weekEnd->toDateString())
+                    ->whereBetween('date', [$weekStart->toDateString(), $weekEnd->toDateString()])
                     ->orderBy('date', 'asc')
                     ->orderBy('time_in', 'asc')
                     ->get();
@@ -194,39 +197,36 @@ class AttendanceReportService
                 $parts = explode('-', $month);
                 $y = (int) $parts[0];
                 $m = (int) ($parts[1] ?? now()->month);
-                $title = 'Monthly Attendance Report - ' . Carbon::create($y, $m, 1)->format('F Y');
+                $monthAnchor = Carbon::create($y, $m, 1);
+                $title = 'Monthly Attendance Report - ' . $monthAnchor->format('F Y');
                 $records = (clone $baseQuery)
-                    ->whereYear('date', $y)
-                    ->whereMonth('date', $m)
+                    ->whereBetween('date', [$monthAnchor->copy()->startOfMonth()->toDateString(), $monthAnchor->copy()->endOfMonth()->toDateString()])
                     ->orderBy('date', 'asc')
                     ->get();
                 break;
 
             case 'range':
-                $title = 'Date Range Report - ' . Carbon::parse($startDate)->format('M d, Y') . ' to ' . Carbon::parse($endDate)->format('M d, Y');
+                $title = 'Date Range Report - ' . Carbon::parse($startDateStr)->format('M d, Y') . ' to ' . Carbon::parse($endDateStr)->format('M d, Y');
                 $records = (clone $baseQuery)
-                    ->whereDate('date', '>=', $startDate)
-                    ->whereDate('date', '<=', $endDate)
+                    ->whereBetween('date', [$startDateStr, $endDateStr])
                     ->orderBy('date', 'asc')
                     ->get();
                 break;
 
             case 'late':
-                $title = 'Late Students Report - ' . Carbon::parse($startDate)->format('M d, Y') . ' to ' . Carbon::parse($endDate)->format('M d, Y');
+                $title = 'Late Students Report - ' . Carbon::parse($startDateStr)->format('M d, Y') . ' to ' . Carbon::parse($endDateStr)->format('M d, Y');
                 $records = (clone $baseQuery)
                     ->where('status', 'Late')
-                    ->whereDate('date', '>=', $startDate)
-                    ->whereDate('date', '<=', $endDate)
+                    ->whereBetween('date', [$startDateStr, $endDateStr])
                     ->orderBy('date', 'desc')
                     ->get();
                 break;
 
             case 'absent':
-                $title = 'Absent Students Report - ' . Carbon::parse($startDate)->format('M d, Y') . ' to ' . Carbon::parse($endDate)->format('M d, Y');
+                $title = 'Absent Students Report - ' . Carbon::parse($startDateStr)->format('M d, Y') . ' to ' . Carbon::parse($endDateStr)->format('M d, Y');
                 $records = (clone $baseQuery)
                     ->where('status', 'Absent')
-                    ->whereDate('date', '>=', $startDate)
-                    ->whereDate('date', '<=', $endDate)
+                    ->whereBetween('date', [$startDateStr, $endDateStr])
                     ->orderBy('date', 'desc')
                     ->get();
                 break;
@@ -234,8 +234,7 @@ class AttendanceReportService
             case 'class_summary':
                 $title = 'Class & Section Attendance Summary';
                 $summaryData = (clone $baseQuery)->toBase()
-                    ->whereDate('attendances.date', '>=', $startDate)
-                    ->whereDate('attendances.date', '<=', $endDate)
+                    ->whereBetween('attendances.date', [$startDateStr, $endDateStr])
                     ->join('users', 'attendances.user_id', '=', 'users.id')
                     ->selectRaw("
                         COALESCE(users.course, 'Unassigned') as course,
@@ -263,9 +262,8 @@ class AttendanceReportService
 
             case 'subject_summary':
                 $title = 'Subject Attendance Summary';
-                $summaryData = (clone $baseQuery)->toBase()
-                    ->whereDate('attendances.date', '>=', $startDate)
-                    ->whereDate('attendances.date', '<=', $endDate)
+                $rawSubjectSummary = (clone $baseQuery)->toBase()
+                    ->whereBetween('attendances.date', [$startDateStr, $endDateStr])
                     ->selectRaw("
                         subject_code,
                         COUNT(id) as total_records,
@@ -276,15 +274,22 @@ class AttendanceReportService
                     ")
                     ->groupBy('subject_code')
                     ->orderBy('subject_code')
-                    ->get()
-                    ->map(function ($row) {
-                        $p = (int) $row->present_count;
-                        $l = (int) $row->late_count;
-                        $t = (int) $row->total_records;
-                        $row->rate = $t > 0 ? round((($p + $l) / $t) * 100, 1) : 0;
-                        $row->subject_name = Subject::where('code', $row->subject_code)->value('name') ?? $row->subject_code;
-                        return $row;
-                    });
+                    ->get();
+
+                // Preload subject names in 1 query (fixes N+1)
+                $summaryCodes = $rawSubjectSummary->pluck('subject_code')->filter()->unique()->values()->all();
+                $subjectNamesByCode = $summaryCodes !== []
+                    ? Subject::whereIn('code', $summaryCodes)->pluck('name', 'code')
+                    : collect();
+
+                $summaryData = $rawSubjectSummary->map(function ($row) use ($subjectNamesByCode) {
+                    $p = (int) $row->present_count;
+                    $l = (int) $row->late_count;
+                    $t = (int) $row->total_records;
+                    $row->rate = $t > 0 ? round((($p + $l) / $t) * 100, 1) : 0;
+                    $row->subject_name = $subjectNamesByCode->get($row->subject_code) ?? $row->subject_code;
+                    return $row;
+                });
                 break;
 
             case 'percentage':
@@ -303,34 +308,52 @@ class AttendanceReportService
                     $studentQuery->where('section', $params['section']);
                 }
 
+                $hasEmptyScope = false;
                 if ($scopedSubjectCodes !== null) {
                     $scopedSubjects = Subject::whereIn('code', $scopedSubjectCodes);
                     if (!empty($params['subject'])) {
                         $scopedSubjects->where('code', $params['subject']);
                     }
 
-                    $studentIds = SubjectRosterService::studentIds($scopedSubjects->get());
-                    $studentQuery->whereIn('id', $studentIds);
+                    $rosterIds = SubjectRosterService::studentIds($scopedSubjects->get());
+                    if ($rosterIds === []) {
+                        $hasEmptyScope = true;
+                    } else {
+                        $studentQuery->whereIn('id', $rosterIds);
+                    }
                 }
 
-                $students = $studentQuery->with(['attendances' => function ($q) use ($scopedSubjectCodes, $startDate, $endDate, $params) {
-                    if ($scopedSubjectCodes !== null) {
-                        $q->whereIn('subject_code', $scopedSubjectCodes);
-                    }
-                    if (!empty($params['subject'])) {
-                        $q->where('subject_code', $params['subject']);
-                    }
-                    if (!empty($params['start_date']) && !empty($params['end_date'])) {
-                        $q->whereDate('date', '>=', $startDate)->whereDate('date', '<=', $endDate);
-                    }
-                }])->get();
+                $students = $hasEmptyScope ? collect() : $studentQuery->get();
+                $studentIds = $students->modelKeys();
 
-                $percentageData = $students->map(function ($student) {
-                    $total = $student->attendances->count();
-                    $present = $student->attendances->where('status', 'Present')->count();
-                    $late = $student->attendances->where('status', 'Late')->count();
-                    $absent = $student->attendances->where('status', 'Absent')->where('excused', false)->count();
-                    $excused = $student->attendances->where('excused', true)->count();
+                // Aggregate student attendance stats in SQL instead of hydrating all Attendance models
+                $statsByStudentId = !empty($studentIds)
+                    ? Attendance::query()
+                        ->whereIn('user_id', $studentIds)
+                        ->when($scopedSubjectCodes !== null, fn ($q) => $q->whereIn('subject_code', $scopedSubjectCodes))
+                        ->when(!empty($params['subject']), fn ($q) => $q->where('subject_code', $params['subject']))
+                        ->when(!empty($params['start_date']) && !empty($params['end_date']), fn ($q) => $q->whereBetween('date', [$startDateStr, $endDateStr]))
+                        ->selectRaw("
+                            user_id,
+                            COUNT(*) as total_cnt,
+                            SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END) as present_cnt,
+                            SUM(CASE WHEN status = 'Late' THEN 1 ELSE 0 END) as late_cnt,
+                            SUM(CASE WHEN status = 'Absent' AND COALESCE(excused, 0) = 0 THEN 1 ELSE 0 END) as absent_cnt,
+                            SUM(CASE WHEN COALESCE(excused, 0) = 1 THEN 1 ELSE 0 END) as excused_cnt
+                        ")
+                        ->groupBy('user_id')
+                        ->toBase()
+                        ->get()
+                        ->keyBy('user_id')
+                    : collect();
+
+                $percentageData = $students->map(function ($student) use ($statsByStudentId) {
+                    $row = $statsByStudentId->get($student->id);
+                    $total = (int) ($row->total_cnt ?? 0);
+                    $present = (int) ($row->present_cnt ?? 0);
+                    $late = (int) ($row->late_cnt ?? 0);
+                    $absent = (int) ($row->absent_cnt ?? 0);
+                    $excused = (int) ($row->excused_cnt ?? 0);
                     $attended = $present + $late;
                     $rate = $total > 0 ? round(($attended / $total) * 100, 1) : 0;
 

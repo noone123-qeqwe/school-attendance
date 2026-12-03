@@ -680,11 +680,11 @@ class HomeController extends Controller
         }
 
         $user = Auth::user();
-        $subjects = $user->getAllSubjects();
-        
+        $subjects = app(\App\Services\StudentScheduleService::class)->subjectsFor($user);
+
         // Find any other absent records on the same date that don't have excuse submissions yet
         $sameDayAttendances = Attendance::where('user_id', $user->id)
-            ->whereDate('date', $attendance->date)
+            ->where('date', Carbon::parse($attendance->date)->toDateString())
             ->where('status', 'Absent')
             ->whereDoesntHave('excuseSubmission')
             ->get()
@@ -696,7 +696,7 @@ class HomeController extends Controller
     public function createGeneralExcuse()
     {
         $user = Auth::user();
-        $subjects = $user->getAllSubjects();
+        $subjects = app(\App\Services\StudentScheduleService::class)->subjectsFor($user);
         return view('excuses.create_general', compact('subjects'));
     }
 
@@ -713,8 +713,9 @@ class HomeController extends Controller
         ]);
 
         $user = Auth::user();
-        $enrolledSubjects = $user->getAllSubjects();
-        $allEnrolledCodes = $enrolledSubjects->pluck('code')->toArray();
+        $enrolledSubjects = app(\App\Services\StudentScheduleService::class)->subjectsFor($user);
+        $subjectsByCode = $enrolledSubjects->keyBy('code');
+        $allEnrolledCodes = $subjectsByCode->keys()->all();
 
         if (empty($allEnrolledCodes)) {
             return redirect()->back()->with('error', 'You are not enrolled in any subjects.')->withInput();
@@ -749,17 +750,23 @@ class HomeController extends Controller
             }
         }
 
+        // Batch-fetch all eligible unexcused absences for the selected subjects & date in 1 query
+        $excuseDateStr = Carbon::parse($request->date)->toDateString();
+        $excuseDateFormatted = Carbon::parse($excuseDateStr)->format('M d, Y');
+        $eligibleAttendancesByCode = Attendance::where('user_id', $user->id)
+            ->whereIn('subject_code', $selectedCodes)
+            ->where('date', $excuseDateStr)
+            ->where('status', 'Absent')
+            ->whereDoesntHave('excuseSubmission')
+            ->get()
+            ->keyBy('subject_code');
+
         $submittedCount = 0;
         foreach ($selectedCodes as $code) {
-            $subModel = \App\Models\Subject::where('code', $code)->first();
+            $subModel = $subjectsByCode->get($code);
             // Excuse submissions must refer to an existing official absence.
             // Students cannot create attendance rows through this form.
-            $attendance = Attendance::where([
-                'user_id' => $user->id,
-                'subject_code' => $code,
-                'date' => $request->date,
-                'status' => 'Absent',
-            ])->whereDoesntHave('excuseSubmission')->first();
+            $attendance = $eligibleAttendancesByCode->get($code);
 
             if (!$attendance) {
                 continue;
@@ -781,7 +788,7 @@ class HomeController extends Controller
                 \App\Models\Notification::create([
                     'user_id' => $subModel->instructor_id,
                     'title' => 'New Excuse Letter',
-                    'message' => "{$user->name} submitted an excuse letter for {$subModel->name} ({$code}) on " . \Carbon\Carbon::parse($request->date)->format('M d, Y'),
+                    'message' => "{$user->name} submitted an excuse letter for {$subModel->name} ({$code}) on {$excuseDateFormatted}",
                     'type' => 'custom',
                     'link' => route('teacher.excuse.reviews')
                 ]);
@@ -823,6 +830,7 @@ class HomeController extends Controller
         ]);
 
         $user = Auth::user();
+        $todayStr = today()->toDateString();
         $targetAttendances = collect();
 
         // 1. If explicit attendance_ids provided
@@ -830,7 +838,7 @@ class HomeController extends Controller
             $records = Attendance::whereIn('id', $request->attendance_ids)
                 ->where('user_id', $user->id)
                 ->where('status', 'Absent')
-                ->whereDate('date', '<=', today()->toDateString())
+                ->where('date', '<=', $todayStr)
                 ->whereDoesntHave('excuseSubmission')
                 ->get();
             $targetAttendances = $targetAttendances->merge($records);
@@ -841,7 +849,7 @@ class HomeController extends Controller
             $single = Attendance::where('id', $request->attendance_id)
                 ->where('user_id', $user->id)
                 ->where('status', 'Absent')
-                ->whereDate('date', '<=', today()->toDateString())
+                ->where('date', '<=', $todayStr)
                 ->whereDoesntHave('excuseSubmission')
                 ->first();
             if ($single) {
@@ -850,23 +858,22 @@ class HomeController extends Controller
         }
 
         // 3. If additional subject_codes provided for a date, only use existing
-        // official absence records. A student cannot manufacture attendance here.
+        // official absence records (batched in 1 query). A student cannot manufacture attendance here.
+        $enrolledSubjects = null;
         if ($request->has('subject_codes') && is_array($request->subject_codes)) {
-            $refDate = $request->input('date') ?? ($targetAttendances->first() ? $targetAttendances->first()->date : now()->toDateString());
-            $enrolledCodes = $user->getAllSubjects()->pluck('code')->toArray();
-            
-            foreach ($request->subject_codes as $code) {
-                if (!in_array($code, $enrolledCodes)) continue;
-                $att = Attendance::where([
-                    'user_id' => $user->id,
-                    'subject_code' => $code,
-                    'date' => $refDate,
-                    'status' => 'Absent',
-                ])->whereDoesntHave('excuseSubmission')->first();
+            $refDate = Carbon::parse($request->input('date') ?? ($targetAttendances->first() ? $targetAttendances->first()->date : $todayStr))->toDateString();
+            $enrolledSubjects = app(\App\Services\StudentScheduleService::class)->subjectsFor($user);
+            $enrolledCodes = $enrolledSubjects->pluck('code')->all();
+            $validCodes = array_values(array_intersect($request->subject_codes, $enrolledCodes));
 
-                if ($att) {
-                    $targetAttendances->push($att);
-                }
+            if ($validCodes !== []) {
+                $extraAttendances = Attendance::where('user_id', $user->id)
+                    ->whereIn('subject_code', $validCodes)
+                    ->where('date', $refDate)
+                    ->where('status', 'Absent')
+                    ->whereDoesntHave('excuseSubmission')
+                    ->get();
+                $targetAttendances = $targetAttendances->merge($extraAttendances);
             }
         }
 
@@ -884,6 +891,19 @@ class HomeController extends Controller
             }
         }
 
+        // Batch-preload all referenced subjects outside the loop
+        $subjectsByCode = $enrolledSubjects ? $enrolledSubjects->keyBy('code') : collect();
+        $missingSubjectCodes = $targetAttendances
+            ->pluck('subject_code')
+            ->filter(fn ($code) => filled($code) && !$subjectsByCode->has($code))
+            ->unique()
+            ->values();
+        if ($missingSubjectCodes->isNotEmpty()) {
+            $subjectsByCode = $subjectsByCode->merge(
+                Subject::whereIn('code', $missingSubjectCodes->all())->get()->keyBy('code')
+            );
+        }
+
         $count = 0;
         foreach ($targetAttendances as $attendance) {
             $excuseSubmission = ExcuseSubmission::create([
@@ -898,7 +918,7 @@ class HomeController extends Controller
             $count++;
 
             // Find teacher and notify
-            $subject = \App\Models\Subject::where('code', $attendance->subject_code)->first();
+            $subject = $subjectsByCode->get($attendance->subject_code);
             if ($subject && $subject->instructor_id) {
                 \App\Models\Notification::create([
                     'user_id' => $subject->instructor_id,
@@ -952,9 +972,9 @@ class HomeController extends Controller
         if ($status = $filters['status'] ?? null) {
             if ($status === 'Excused') {
                 $history->where(fn ($query) => $query->where('excused', true)
-                    ->orWhereRaw('LOWER(status) = ?', ['excused']));
+                    ->orWhere('status', 'Excused'));
             } else {
-                $history->whereRaw('LOWER(status) = ?', [strtolower($status)])->where('excused', false);
+                $history->where('status', $status)->where('excused', false);
             }
         }
         if ($date = $filters['record_date'] ?? null) {

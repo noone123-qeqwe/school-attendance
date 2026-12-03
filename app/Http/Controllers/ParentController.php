@@ -72,49 +72,50 @@ class ParentController extends Controller
                 $q->orderBy('date', 'desc')->take(10);
             },
             'attendances.subject',
-        ])
-        ->withCount([
-            'attendances as total_attendances',
-            'attendances as present_count' => fn($q) => $q->whereRaw('LOWER(status) = ?', ['present']),
-            'attendances as late_count' => fn($q) => $q->whereRaw('LOWER(status) = ?', ['late']),
-            'attendances as absent_count' => fn($q) => $q->whereRaw('LOWER(status) = ?', ['absent']),
         ])->get();
+
+        // Reuse loaded children on $user so Announcement::visibleTo and SidebarComposer skip re-querying parent_student
+        $user->setRelation('children', $children);
 
         // Fetch related data in bulk for all children to prevent N+1 queries
         $childIds = $children->pluck('id');
 
-        $allStreakRecords = Attendance::whereIn('user_id', $childIds)
-            ->whereDate('date', '>=', now()->subDays(60))
-            ->select('user_id', 'date', 'status')
-            ->orderBy('date', 'desc')
-            ->get()
-            ->groupBy('user_id');
+        $allStreakRecords = $childIds->isNotEmpty()
+            ? Attendance::whereIn('user_id', $childIds)
+                ->where('date', '>=', now()->subDays(60)->toDateString())
+                ->select('user_id', 'date', 'status')
+                ->orderBy('date', 'desc')
+                ->get()
+                ->groupBy('user_id')
+            : collect();
 
-        $allWarnings = Warning::whereIn('user_id', $childIds)
-            ->with('subject')
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->groupBy('user_id');
+        $allWarnings = $childIds->isNotEmpty()
+            ? Warning::whereIn('user_id', $childIds)
+                ->with('subject')
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->groupBy('user_id')
+            : collect();
 
-        $allPendingExcuses = ExcuseSubmission::whereIn('user_id', $childIds)
-            ->where('status', 'pending')
-            ->selectRaw('user_id, COUNT(*) as count')
-            ->groupBy('user_id')
-            ->pluck('count', 'user_id');
-
-        $allApprovedExcuses = ExcuseSubmission::whereIn('user_id', $childIds)
-            ->where('status', 'approved')
-            ->selectRaw('user_id, COUNT(*) as count')
-            ->groupBy('user_id')
-            ->pluck('count', 'user_id');
+        // Combine pending and approved excuse counts into ONE GROUP BY query
+        $excuseCountsByChild = $childIds->isNotEmpty()
+            ? ExcuseSubmission::whereIn('user_id', $childIds)
+                ->whereIn('status', ['pending', 'approved'])
+                ->selectRaw('user_id, status, COUNT(*) as count')
+                ->groupBy('user_id', 'status')
+                ->toBase()
+                ->get()
+                ->groupBy('user_id')
+            : collect();
 
         $allSubjectAttendanceRows = $childIds->isNotEmpty()
             ? Attendance::whereIn('user_id', $childIds)
                 ->selectRaw("user_id, subject_code,
-                    SUM(CASE WHEN LOWER(status) = 'present' THEN 1 ELSE 0 END) as present_cnt,
-                    SUM(CASE WHEN LOWER(status) = 'late' THEN 1 ELSE 0 END) as late_cnt,
-                    SUM(CASE WHEN LOWER(status) = 'absent' THEN 1 ELSE 0 END) as absent_cnt")
+                    SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END) as present_cnt,
+                    SUM(CASE WHEN status = 'Late' THEN 1 ELSE 0 END) as late_cnt,
+                    SUM(CASE WHEN status = 'Absent' THEN 1 ELSE 0 END) as absent_cnt")
                 ->groupBy('user_id', 'subject_code')
+                ->toBase()
                 ->get()
                 ->groupBy('user_id')
             : collect();
@@ -122,19 +123,54 @@ class ParentController extends Controller
         $now = now('Asia/Manila');
         $todayDate = $now->toDateString();
         $currentDayName = $now->format('l');
-        $currentTime = $now->format('H:i:s');
         $scheduleService = app(\App\Services\StudentScheduleService::class);
         $dayOrder = ['Monday' => 1, 'Tuesday' => 2, 'Wednesday' => 3, 'Thursday' => 4, 'Friday' => 5, 'Saturday' => 6, 'Sunday' => 7];
 
-        // Calculate stats per child
-        $childrenData = $children->map(function ($child) use ($allStreakRecords, $allWarnings, $allPendingExcuses, $allApprovedExcuses, $allSubjectAttendanceRows, $scheduleService, $dayOrder, $todayDate, $currentDayName) {
-            $present = (int) $child->present_count;
-            $late = (int) $child->late_count;
-            $absent = (int) $child->absent_count;
+        // Resolve each child's enrolled subjects once and share with batched missed-attendance calculation
+        $subjectsByChildId = [];
+        foreach ($children as $child) {
+            $subjectsByChildId[(int) $child->id] = $scheduleService->subjectsFor($child);
+        }
 
-            // ── Historical missed classes calculation ──
-            $historicalMisses = app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->execute($child);
-            $absent += $historicalMisses;
+        $missedByChildId = $childIds->isNotEmpty()
+            ? app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->executeBatchForStudents($children, $subjectsByChildId)
+            : [];
+
+        // Preload fallback subject names once for any child without enrolled subjects but with historical attendance rows
+        $fallbackCodesNeeded = [];
+        foreach ($children as $child) {
+            if (($subjectsByChildId[(int) $child->id] ?? collect())->isEmpty()) {
+                foreach ($allSubjectAttendanceRows->get($child->id, []) as $row) {
+                    if (!empty($row->subject_code)) {
+                        $fallbackCodesNeeded[$row->subject_code] = true;
+                    }
+                }
+            }
+        }
+        $fallbackSubjectLookup = $fallbackCodesNeeded !== []
+            ? Subject::whereIn('code', array_keys($fallbackCodesNeeded))->pluck('name', 'code')
+            : collect();
+
+        // Calculate stats per child
+        $childrenData = $children->map(function ($child) use (
+            $allStreakRecords,
+            $allWarnings,
+            $excuseCountsByChild,
+            $allSubjectAttendanceRows,
+            $subjectsByChildId,
+            $missedByChildId,
+            $fallbackSubjectLookup,
+            $dayOrder,
+            $todayDate,
+            $currentDayName
+        ) {
+            $childAttRows = collect($allSubjectAttendanceRows->get($child->id, []));
+            $present = (int) $childAttRows->sum('present_cnt');
+            $late = (int) $childAttRows->sum('late_cnt');
+            $absent = (int) $childAttRows->sum('absent_cnt');
+
+            // Historical missed classes calculation (precomputed in batch)
+            $absent += (int) ($missedByChildId[(int) $child->id] ?? 0);
             $total = $present + $late + $absent;
             $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
 
@@ -156,15 +192,14 @@ class ParentController extends Controller
             // Active warnings
             $warnings = collect($allWarnings->get($child->id, []))->take(5);
 
-            // Pending excuses
-            $pendingExcuses = $allPendingExcuses->get($child->id, 0);
-
-            // Approved (excused) absences
-            $excused = $allApprovedExcuses->get($child->id, 0);
+            // Pending & approved excuses from combined query
+            $childExcuseCounts = collect($excuseCountsByChild->get($child->id, []))->pluck('count', 'status');
+            $pendingExcuses = (int) $childExcuseCounts->get('pending', 0);
+            $excused = (int) $childExcuseCounts->get('approved', 0);
 
             // Subject attendance breakdown & upcoming class schedule
-            $enrolledSubjects = $scheduleService->subjectsFor($child);
-            $childAttByCode = collect($allSubjectAttendanceRows->get($child->id, []))->keyBy('subject_code');
+            $enrolledSubjects = $subjectsByChildId[(int) $child->id] ?? collect();
+            $childAttByCode = $childAttRows->keyBy('subject_code');
             $subjectStats = $enrolledSubjects->map(function ($subj) use ($childAttByCode) {
                 $row = $childAttByCode->get($subj->code);
                 $sp = (int) ($row->present_cnt ?? 0);
@@ -185,15 +220,14 @@ class ParentController extends Controller
             })->values();
 
             if ($subjectStats->isEmpty() && $childAttByCode->isNotEmpty()) {
-                $subjectLookup = Subject::whereIn('code', $childAttByCode->keys())->pluck('name', 'code');
-                $subjectStats = $childAttByCode->map(function ($row, $code) use ($subjectLookup) {
+                $subjectStats = $childAttByCode->map(function ($row, $code) use ($fallbackSubjectLookup) {
                     $sp = (int) ($row->present_cnt ?? 0);
                     $sl = (int) ($row->late_cnt ?? 0);
                     $sa = (int) ($row->absent_cnt ?? 0);
                     $st = $sp + $sl + $sa;
                     return (object) [
                         'code' => (string) $code,
-                        'name' => (string) ($subjectLookup->get($code) ?? $code),
+                        'name' => (string) ($fallbackSubjectLookup->get($code) ?? $code),
                         'present' => $sp,
                         'late' => $sl,
                         'absent' => $sa,
@@ -265,12 +299,16 @@ class ParentController extends Controller
         });
 
         $selectedChild = ParentNavigation::selectChild($children, $request);
-        $announcements = \App\Models\Announcement::with('author')
+        $announcementsResolver = static fn () => \App\Models\Announcement::with('author')
             ->published()
             ->visibleTo($user)
             ->latest()
             ->take(5)
             ->get();
+        $announcementsCacheKey = 'parent:announcements:' . $user->id . ':' . md5($childIds->sort()->implode(','));
+        $announcements = app()->runningUnitTests()
+            ? $announcementsResolver()
+            : \Illuminate\Support\Facades\Cache::remember($announcementsCacheKey, 60, $announcementsResolver);
 
         return view('parent.dashboard', compact('user', 'childrenData', 'children', 'selectedChild', 'announcements'));
     }
@@ -405,7 +443,7 @@ class ParentController extends Controller
         ]).'#attendance-records');
     }
 
-    private function calendarRecords(Request $request, User $child): array
+    private function calendarRecords(Request $request, User $child, ?\Illuminate\Support\Collection $enrolledSubjects = null): array
     {
         $filters = $request->validate([
             'subject' => ['nullable', 'string', 'max:255'],
@@ -413,8 +451,10 @@ class ParentController extends Controller
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d'],
         ]);
-        $query = Attendance::with('subject')
-            ->where('user_id', $child->id)
+        $enrolledSubjects = $enrolledSubjects ?? app(\App\Services\StudentScheduleService::class)->subjectsFor($child);
+        $subjectsByCode = $enrolledSubjects->keyBy('code');
+
+        $query = Attendance::where('user_id', $child->id)
             ->orderByDesc('date')->orderByDesc('time_in')->orderByDesc('id');
 
         if (isset($filters['subject'])) {
@@ -423,9 +463,9 @@ class ParentController extends Controller
         if ($status = $filters['status'] ?? null) {
             if ($status === 'Excused') {
                 $query->where(fn ($query) => $query->where('excused', true)
-                    ->orWhereRaw('LOWER(status) = ?', ['excused']));
+                    ->orWhere('status', 'Excused'));
             } else {
-                $query->whereRaw('LOWER(status) = ?', [strtolower($status)])->where('excused', false);
+                $query->where('status', $status)->where('excused', false);
             }
         }
         if (isset($filters['date_from'])) {
@@ -441,26 +481,40 @@ class ParentController extends Controller
         // Stats
         $stats = Attendance::where('user_id', $child->id)
             ->selectRaw('COUNT(*) as total')
-            ->selectRaw('SUM(CASE WHEN status = \'Present\' THEN 1 ELSE 0 END) as present')
-            ->selectRaw('SUM(CASE WHEN status = \'Late\' THEN 1 ELSE 0 END) as late')
-            ->selectRaw('SUM(CASE WHEN status = \'Absent\' THEN 1 ELSE 0 END) as absent')
+            ->selectRaw("SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END) as present")
+            ->selectRaw("SUM(CASE WHEN status = 'Late' THEN 1 ELSE 0 END) as late")
+            ->selectRaw("SUM(CASE WHEN status = 'Absent' THEN 1 ELSE 0 END) as absent")
             ->first();
 
-        $present = $stats->present ?? 0;
-        $late = $stats->late ?? 0;
-        $absent = $stats->absent ?? 0;
+        $present = (int) ($stats->present ?? 0);
+        $late = (int) ($stats->late ?? 0);
+        $absent = (int) ($stats->absent ?? 0);
 
-        // Historical missed classes calculation
-        $absent += app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->execute($child);
+        // Historical missed classes calculation (reusing already-resolved enrolled subjects)
+        $absent += app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->execute($child, $enrolledSubjects);
 
         $total = $present + $late + $absent;
         $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
 
-        // Subjects for filter
+        // Subjects for filter & hydrating record subject relations without duplicate subject queries
         $codes = Attendance::where('user_id', $child->id)->whereNotNull('subject_code')
             ->distinct()->orderBy('subject_code')->pluck('subject_code');
-        $names = Subject::withTrashed()->whereIn('code', $codes)->pluck('name', 'code');
-        $subjects = $codes->map(fn ($code) => (object) ['code' => $code, 'name' => $names->get($code, $code)]);
+        $missingCodes = $codes->merge($records->getCollection()->pluck('subject_code'))
+            ->filter(fn ($code) => filled($code) && !$subjectsByCode->has($code))
+            ->unique()
+            ->values();
+
+        if ($missingCodes->isNotEmpty()) {
+            $subjectsByCode = $subjectsByCode->merge(
+                Subject::withTrashed()->whereIn('code', $missingCodes->all())->get()->keyBy('code')
+            );
+        }
+
+        foreach ($records->getCollection() as $record) {
+            $record->setRelation('subject', $subjectsByCode->get($record->subject_code));
+        }
+
+        $subjects = $codes->map(fn ($code) => (object) ['code' => $code, 'name' => $subjectsByCode->get($code)?->name ?? $code]);
 
         return compact('records', 'total', 'present', 'late', 'absent', 'rate', 'subjects', 'filters');
     }
@@ -476,11 +530,14 @@ class ParentController extends Controller
         }
 
         $warnings = Warning::where('user_id', $child->id)
-            ->with('subject')
+            ->with(['subject', 'sender'])
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $children = Auth::user()->children()->orderBy('name')->get();
+        $parent = Auth::user();
+        $children = $parent->children()->orderBy('name')->get();
+        $parent->setRelation('children', $children);
+
         return view('parent.child-warnings', compact('child', 'children', 'warnings'));
     }
 
@@ -618,7 +675,9 @@ class ParentController extends Controller
     public function excuses(Request $request)
     {
         $parent = Auth::user();
-        $childIds = $parent->children()->pluck('users.id');
+        $children = $parent->children()->get();
+        $parent->setRelation('children', $children);
+        $childIds = $children->pluck('id');
 
         $query = ExcuseSubmission::with(['user', 'attendance.subject', 'reviewer'])
             ->whereIn('user_id', $childIds)
@@ -632,7 +691,6 @@ class ParentController extends Controller
         }
 
         $excuses = $query->paginate(20)->withQueryString();
-        $children = $parent->children()->get();
 
         return view('parent.excuses', compact('excuses', 'children'));
     }
@@ -678,7 +736,9 @@ class ParentController extends Controller
     public function notifications(Request $request)
     {
         $parent = Auth::user();
-        $childIds = $parent->children()->pluck('users.id');
+        $children = $parent->children()->get();
+        $parent->setRelation('children', $children);
+        $childIds = $children->pluck('id');
         $recipientIds = $childIds->all();
         $recipientIds[] = $parent->id;
 
@@ -714,7 +774,6 @@ class ParentController extends Controller
                 $notification->setAttribute('is_read', $notification->parentReads->isNotEmpty());
             }
         });
-        $children = $parent->children()->get();
 
         return view('parent.notifications', compact('notifications', 'children'));
     }
@@ -782,10 +841,14 @@ class ParentController extends Controller
     {
         $parent = Auth::user();
         $children = $parent->children()->get();
+        $parent->setRelation('children', $children);
         $selectedChild = ParentNavigation::selectChild($children, $request);
         $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: now()->year;
         $month = filter_var($request->query('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: now()->month;
-        $attendance = $selectedChild ? $this->calendarRecords($request, $selectedChild) : [];
+        $selectedChildSubjects = $selectedChild
+            ? app(\App\Services\StudentScheduleService::class)->subjectsFor($selectedChild)
+            : null;
+        $attendance = $selectedChild ? $this->calendarRecords($request, $selectedChild, $selectedChildSubjects) : [];
         $warnings = $selectedChild
             ? Warning::with(['subject', 'sender'])
                 ->where('user_id', $selectedChild->id)
@@ -872,11 +935,12 @@ class ParentController extends Controller
         $user = Auth::user();
         $linkedChildren = $user->children()
             ->withCount([
-                'attendances as present_count' => fn ($q) => $q->whereRaw('LOWER(status) = ?', ['present']),
-                'attendances as late_count' => fn ($q) => $q->whereRaw('LOWER(status) = ?', ['late']),
-                'attendances as absent_count' => fn ($q) => $q->whereRaw('LOWER(status) = ?', ['absent']),
+                'attendances as present_count' => fn ($q) => $q->where('status', 'Present'),
+                'attendances as late_count' => fn ($q) => $q->where('status', 'Late'),
+                'attendances as absent_count' => fn ($q) => $q->where('status', 'Absent'),
             ])
             ->get();
+        $user->setRelation('children', $linkedChildren);
 
         return view('parent.profile', compact('user', 'linkedChildren'));
     }

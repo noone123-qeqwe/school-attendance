@@ -396,6 +396,9 @@
 
 // Peer verification events update this dashboard without a page reload.
 (function subscribeToPeerAttendance() {
+    const hasReverbKey = Boolean(document.querySelector('meta[name="reverb-app-key"]')?.content?.trim());
+    if (!hasReverbKey) return;
+
     let attempts = 0;
     const status = document.getElementById('peerLiveConnection');
     const connectionResolved = document.getElementById('peerLiveConnectionResolved');

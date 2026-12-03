@@ -11,13 +11,24 @@ use Illuminate\Support\Facades\Log;
 class VersionService
 {
     protected ?array $fileData = null;
+    protected ?string $latestVersionCache = null;
+    protected ?string $installedVersionCache = null;
+    protected ?string $swVersionCache = null;
+    protected ?string $commitCache = null;
 
     /**
-     * Invalidate any in-memory cached file data so the next read is fresh from disk.
+     * Invalidate any in-memory cached file/version data so the next read is fresh from disk.
      */
     public function refresh(): void
     {
         $this->fileData = null;
+        $this->latestVersionCache = null;
+        $this->installedVersionCache = null;
+        $this->swVersionCache = null;
+        $this->commitCache = null;
+        $this->migrationsCountCache = null;
+        clearstatcache(true, base_path('version.json'));
+        clearstatcache(true, public_path('sw.js'));
         Setting::flushCache();
 
         $file = $this->getFileData();
@@ -37,23 +48,50 @@ class VersionService
 
     /**
      * Get the root version.json file contents if available.
-     * Always reads fresh from disk without static caching so that build/release
-     * updates are immediately detected.
+     * Memoized per-request and cached across requests keyed by file mtime so
+     * deployments bust the cache automatically without repeated disk I/O.
      */
     protected function getFileData(): array
     {
+        if (!app()->runningUnitTests() && $this->fileData !== null) {
+            return $this->fileData;
+        }
+
         $versionFile = base_path('version.json');
-        if (File::exists($versionFile)) {
-            $raw = @file_get_contents($versionFile);
-            if (!empty($raw)) {
-                $json = @json_decode($raw, true);
-                if (is_array($json)) {
-                    return $json;
+        $mtime = @filemtime($versionFile);
+        if ($mtime === false) {
+            return $this->fileData = [];
+        }
+
+        if (!app()->runningUnitTests()) {
+            try {
+                $cached = Cache::remember('version_file_data_v1:' . $mtime, 3600, static function () use ($versionFile): array {
+                    $raw = @file_get_contents($versionFile);
+                    if (!empty($raw)) {
+                        $json = @json_decode($raw, true);
+                        if (is_array($json)) {
+                            return $json;
+                        }
+                    }
+                    return [];
+                });
+                if (is_array($cached)) {
+                    return $this->fileData = $cached;
                 }
+            } catch (\Throwable) {
+                // Fall back to direct read if cache store is unavailable.
             }
         }
 
-        return [];
+        $raw = @file_get_contents($versionFile);
+        if (!empty($raw)) {
+            $json = @json_decode($raw, true);
+            if (is_array($json)) {
+                return $this->fileData = $json;
+            }
+        }
+
+        return $this->fileData = [];
     }
 
     /**
@@ -63,6 +101,10 @@ class VersionService
      */
     public function getLatestVersion(): string
     {
+        if (!app()->runningUnitTests() && $this->latestVersionCache !== null) {
+            return $this->latestVersionCache;
+        }
+
         // 0. Check explicit test overrides when running under test suites
         if (app()->runningUnitTests()) {
             $configVer = config('version.version_override');
@@ -109,36 +151,24 @@ class VersionService
             }
         }
 
-        // Database settings (updated at runtime via 1-click system updates or release commands)
-        $dbVersion = null;
+        // The deployed build is authoritative. Avoid querying/mutating DB settings
+        // on every request when version.json/config already defines a valid version.
+        if ($diskVer !== null) {
+            return $this->latestVersionCache = $diskVer;
+        }
+
+        // Database settings fallback ONLY when build metadata is absent
         try {
             $dbSetting = Setting::get('latest_version') ?: Setting::get('system_version');
             if (!empty($dbSetting)) {
                 $cleanDb = ltrim(trim((string)$dbSetting), 'vV ');
                 if (preg_match('/^\d+(\.\d+)*$/', $cleanDb)) {
-                    $dbVersion = $cleanDb;
+                    return $this->latestVersionCache = $cleanDb;
                 }
             }
         } catch (\Throwable $e) {}
 
-
-        // The deployed build is authoritative. A persisted value from an older
-        // update mechanism must not advertise an unavailable newer release.
-        if ($diskVer !== null) {
-            if ($dbVersion !== $diskVer) {
-                try {
-                        Setting::set('latest_version', $diskVer, false);
-                        Setting::set('system_version', $diskVer, false);
-                } catch (\Throwable $e) {}
-            }
-            return $diskVer;
-        }
-
-        if ($dbVersion !== null) {
-            return $dbVersion;
-        }
-
-        return config('version.version', '1.0.0');
+        return $this->latestVersionCache = (string) config('version.version', '1.0.0');
     }
 
     /**
@@ -190,6 +220,10 @@ class VersionService
      */
     public function getCommit(): string
     {
+        if (!app()->runningUnitTests() && $this->commitCache !== null) {
+            return $this->commitCache;
+        }
+
         // 1. Cloud deployment environment variables take highest priority because they reflect
         // the exact git revision built and deployed by the host platform (Render, Railway, Vercel, etc.).
         foreach (['RENDER_GIT_COMMIT', 'RAILWAY_GIT_COMMIT_SHA', 'VERCEL_GIT_COMMIT_SHA', 'GITHUB_SHA'] as $variable) {
@@ -198,7 +232,7 @@ class VersionService
                 $revision = $_SERVER[$variable] ?? $_ENV[$variable] ?? null;
             }
             if (is_string($revision) && preg_match('/^[a-f0-9]{7,40}$/i', trim($revision))) {
-                return substr(trim($revision), 0, 7);
+                return $this->commitCache = substr(trim($revision), 0, 7);
             }
         }
 
@@ -207,14 +241,14 @@ class VersionService
         if (!empty($configCommit) && $configCommit !== 'prod' && is_string($configCommit)) {
             $candidate = trim($configCommit);
             if (preg_match('/^[a-f0-9]{7,40}$/i', $candidate)) {
-                return substr($candidate, 0, 7);
+                return $this->commitCache = substr($candidate, 0, 7);
             }
         }
 
         // 3. Fallback to release manifest file (version.json)
         $file = $this->getFileData();
         if (!empty($file['commit'])) {
-            return (string)$file['commit'];
+            return $this->commitCache = (string)$file['commit'];
         }
 
         // 4. Local git repository checkout if available
@@ -225,15 +259,15 @@ class VersionService
                 if (str_starts_with($headContent, 'ref:')) {
                     $refPath = base_path('.git/' . trim(substr($headContent, 4)));
                     if (File::exists($refPath)) {
-                        return substr(trim(File::get($refPath)), 0, 7);
+                        return $this->commitCache = substr(trim(File::get($refPath)), 0, 7);
                     }
                 } elseif (strlen($headContent) >= 7) {
-                    return substr($headContent, 0, 7);
+                    return $this->commitCache = substr($headContent, 0, 7);
                 }
             }
         } catch (\Throwable $e) {}
 
-        return $configCommit ?: 'prod';
+        return $this->commitCache = ($configCommit ?: 'prod');
     }
 
     /**
@@ -296,6 +330,10 @@ class VersionService
      */
     public function getInstalledVersion(): string
     {
+        if (!app()->runningUnitTests() && $this->installedVersionCache !== null) {
+            return $this->installedVersionCache;
+        }
+
         // 0. Check explicit test overrides if specifically configured
         if (app()->runningUnitTests()) {
             $configOverride = config('version.installed_version_override') ?: config('changelog.installed_version');
@@ -307,10 +345,10 @@ class VersionService
         // 1. Check config overrides if set in environment
         $configInstalled = config('version.installed_version_override');
         if (!empty($configInstalled)) {
-            return ltrim(trim((string)$configInstalled), 'vV ');
+            return $this->installedVersionCache = ltrim(trim((string)$configInstalled), 'vV ');
         }
 
-        // 2. Discover build version from disk files (version.json) - fresh read, no static cache
+        // 2. Discover build version from disk files (version.json)
         $file = $this->getFileData();
         $diskVer = null;
         if (!empty($file['installed_version'])) {
@@ -337,19 +375,10 @@ class VersionService
             }
         }
 
-        // When build metadata defines the version, it is the authoritative installed version!
-        // Cached or persisted DB/localStorage data must NOT override the actual installed version from the build.
+        // When build metadata defines the version, it is the authoritative installed version.
+        // Avoid querying/mutating DB settings on every request when version.json/config provides it.
         if ($diskVer !== null) {
-            // Keep DB in sync with current installed build metadata if different
-            try {
-                $dbInstalled = Setting::get('installed_version');
-                if ($dbInstalled !== $diskVer) {
-                    Setting::set('installed_version', $diskVer, false);
-                    Setting::flushCache();
-                }
-            } catch (\Throwable $e) {}
-
-            return $diskVer;
+            return $this->installedVersionCache = $diskVer;
         }
 
         // 4. Fallback to database setting ONLY if no build metadata exists on disk or config
@@ -358,13 +387,13 @@ class VersionService
             if (!empty($installed)) {
                 $clean = ltrim(trim((string)$installed), 'vV ');
                 if (preg_match('/^\d+(\.\d+)*$/', $clean)) {
-                    return $clean;
+                    return $this->installedVersionCache = $clean;
                 }
             }
         } catch (\Throwable $e) {}
 
         // Fallback: If not explicitly set, default to the latest available version
-        return $this->getLatestVersion();
+        return $this->installedVersionCache = $this->getLatestVersion();
     }
 
     /**
@@ -711,6 +740,7 @@ class VersionService
         config(['version.build' => $targetBuild]);
         $newSwVersion = $this->bumpSwJs();
         Cache::forever('pwa_sw_version', $newSwVersion);
+        $this->refresh();
 
         try { \Illuminate\Support\Facades\Artisan::call('view:clear'); } catch (\Throwable $e) {}
 
@@ -810,18 +840,42 @@ class VersionService
 
     /**
      * Read the deployed service worker before any persisted cache entry.
+     * Memoized per-request and cached across requests keyed by sw.js mtime.
      */
     public function getSwVersion(): string
     {
+        if (!app()->runningUnitTests() && $this->swVersionCache !== null) {
+            return $this->swVersionCache;
+        }
+
         $swPath = public_path('sw.js');
-        if (File::exists($swPath)) {
-            $content = @file_get_contents($swPath);
-            if ($content && preg_match('/CACHE_VERSION\s*=\s*[\'"](v?\d+)[\'"]/', $content, $matches)) {
-                $ver = str_starts_with($matches[1], 'v') ? $matches[1] : 'v' . $matches[1];
-                return $ver;
+        $mtime = @filemtime($swPath);
+        if ($mtime !== false) {
+            $parseSw = static function () use ($swPath): ?string {
+                $content = @file_get_contents($swPath);
+                if ($content && preg_match('/CACHE_VERSION\s*=\s*[\'"](v?\d+)[\'"]/', $content, $matches)) {
+                    return str_starts_with($matches[1], 'v') ? $matches[1] : 'v' . $matches[1];
+                }
+                return null;
+            };
+
+            if (!app()->runningUnitTests()) {
+                try {
+                    $cached = Cache::remember('version_sw_ver_v1:' . $mtime, 3600, static fn (): string => $parseSw() ?? '');
+                    if (is_string($cached) && $cached !== '') {
+                        return $this->swVersionCache = $cached;
+                    }
+                } catch (\Throwable) {
+                    // Fall back to direct read if cache store is unavailable.
+                }
+            }
+
+            $parsed = $parseSw();
+            if ($parsed !== null) {
+                return $this->swVersionCache = $parsed;
             }
         }
 
-        return (string)(Cache::get('pwa_sw_version') ?: 'v1');
+        return $this->swVersionCache = (string)(Cache::get('pwa_sw_version') ?: 'v1');
     }
 }

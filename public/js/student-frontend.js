@@ -552,12 +552,14 @@
             if (document.visibilityState === 'hidden') window.sfStopNavProgress();
         });
 
-        // Lazy notification bell refresh — unread dot is already server-rendered by SidebarComposer,
-        // and clicking the bell button fetches immediately, so avoid hitting remote DB right on load.
-        setTimeout(() => {
-            if (document.visibilityState === 'visible') {
-                window.refreshNotificationBell();
-            }
-        }, 8000);
+        // Unread dot is already server-rendered by SidebarComposer, and opening the bell
+        // fetches immediately; keep a gentle 120s background poll only while the tab is visible.
+        if (document.body.dataset.notifPollUrl) {
+            setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    window.refreshNotificationBell();
+                }
+            }, 120000);
+        }
     });
 })();

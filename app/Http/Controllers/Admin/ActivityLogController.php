@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Spatie\Activitylog\Models\Activity;
 use Illuminate\Http\Request;
 use App\Exports\ActivityLogExport;
@@ -17,30 +19,51 @@ class ActivityLogController extends Controller
         $query = $this->buildQuery($request);
         $logs = $query->paginate(20)->withQueryString();
 
-        // High-level KPI Telemetry Stats (Fast & Aggregated)
-        $totalLogsCount = Activity::count();
-        $todayLogsCount = Activity::whereDate('created_at', today())->count();
-        $authLogsCount = Activity::where(function($q) {
-            $q->where('description', 'like', '%login%')
-              ->orWhere('description', 'like', '%auth%')
-              ->orWhere('description', 'like', '%password%')
-              ->orWhere('log_name', 'auth');
-        })->count();
-        $mutationLogsCount = Activity::whereIn('description', ['created', 'updated', 'deleted'])->count();
-        $uniqueCausersCount = Activity::whereNotNull('causer_id')->distinct('causer_id')->count('causer_id');
+        // Collapse all 5 KPI telemetry counts into 1 conditional aggregate query
+        $todayStart = today()->startOfDay()->toDateTimeString();
+        $tomorrowStart = today()->addDay()->startOfDay()->toDateTimeString();
 
-        // Distinct causers and actions for dynamic filter dropdowns
-        $causersList = \App\Models\User::whereIn('id', Activity::whereNotNull('causer_id')->select('causer_id')->distinct()->pluck('causer_id'))
+        $kpi = Activity::query()
+            ->toBase()
+            ->selectRaw(
+                "COUNT(*) as total_logs,
+                SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) as today_logs,
+                SUM(CASE WHEN description LIKE '%login%' OR description LIKE '%auth%' OR description LIKE '%password%' OR log_name = 'auth' THEN 1 ELSE 0 END) as auth_logs,
+                SUM(CASE WHEN description IN ('created', 'updated', 'deleted') THEN 1 ELSE 0 END) as mutation_logs,
+                COUNT(DISTINCT causer_id) as unique_causers",
+                [$todayStart, $tomorrowStart]
+            )
+            ->first();
+
+        $totalLogsCount = (int) ($kpi->total_logs ?? 0);
+        $todayLogsCount = (int) ($kpi->today_logs ?? 0);
+        $authLogsCount = (int) ($kpi->auth_logs ?? 0);
+        $mutationLogsCount = (int) ($kpi->mutation_logs ?? 0);
+        $uniqueCausersCount = (int) ($kpi->unique_causers ?? 0);
+
+        // Distinct causers and actions for dynamic filter dropdowns (cached 60s outside unit tests)
+        $causersResolver = static fn () => \App\Models\User::whereIn(
+            'id',
+            Activity::whereNotNull('causer_id')->select('causer_id')->distinct()
+        )
             ->select('id', 'name', 'email', 'role')
             ->orderBy('name')
             ->get();
 
-        $actionsList = Activity::select('description')
+        $actionsResolver = static fn () => Activity::select('description')
             ->whereNotNull('description')
             ->distinct()
+            ->orderBy('description')
             ->pluck('description')
-            ->sort()
             ->values();
+
+        $causersList = app()->runningUnitTests()
+            ? $causersResolver()
+            : Cache::remember('admin:activity_logs:causers', 60, $causersResolver);
+
+        $actionsList = app()->runningUnitTests()
+            ? $actionsResolver()
+            : Cache::remember('admin:activity_logs:actions', 60, $actionsResolver);
 
         return view('admin.activity_logs', compact(
             'logs',
@@ -82,12 +105,14 @@ class ActivityLogController extends Controller
         }
 
         if ($request->filled('date')) {
-            $query->whereDate('created_at', $request->date);
+            $targetDay = Carbon::parse($request->date);
+            $query->whereBetween('created_at', [$targetDay->copy()->startOfDay(), $targetDay->copy()->endOfDay()]);
         } elseif ($request->filled('date_preset')) {
             if ($request->date_preset === 'today') {
-                $query->whereDate('created_at', today());
+                $query->whereBetween('created_at', [today()->startOfDay(), today()->endOfDay()]);
             } elseif ($request->date_preset === 'yesterday') {
-                $query->whereDate('created_at', today()->subDay());
+                $yesterday = today()->subDay();
+                $query->whereBetween('created_at', [$yesterday->copy()->startOfDay(), $yesterday->copy()->endOfDay()]);
             } elseif ($request->date_preset === '7days') {
                 $query->where('created_at', '>=', now()->subDays(7));
             } elseif ($request->date_preset === '30days') {

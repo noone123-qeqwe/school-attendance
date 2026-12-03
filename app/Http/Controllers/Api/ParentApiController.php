@@ -32,26 +32,100 @@ class ParentApiController extends Controller
             'attendances.subject',
         ])->get();
 
-        $childrenData = $children->map(function ($child) {
-            $allAttendance = Attendance::where('user_id', $child->id)->get();
-            $present = $allAttendance->where('status', 'Present')->count();
-            $late = $allAttendance->where('status', 'Late')->count();
-            $absent = $allAttendance->where('status', 'Absent')->count();
+        $childIds = $children->pluck('id');
+        $today = now();
+        $thirtyDaysAgoStr = $today->copy()->subDays(29)->toDateString();
 
-            // Historical missed classes calculation
-            $absent += app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->execute($child);
+        // Bulk-fetch attendance rows (lightweight stdClass), warnings, pending excuse counts, and missed sessions
+        $allAttendanceByChild = $childIds->isNotEmpty()
+            ? Attendance::whereIn('user_id', $childIds)
+                ->select('user_id', 'date', 'status')
+                ->orderByDesc('date')
+                ->toBase()
+                ->get()
+                ->groupBy('user_id')
+            : collect();
+
+        $allWarningsByChild = $childIds->isNotEmpty()
+            ? Warning::whereIn('user_id', $childIds)
+                ->with('subject')
+                ->orderByDesc('created_at')
+                ->get()
+                ->groupBy('user_id')
+            : collect();
+
+        $pendingExcusesByChild = $childIds->isNotEmpty()
+            ? ExcuseSubmission::whereIn('user_id', $childIds)
+                ->where('status', 'pending')
+                ->selectRaw('user_id, COUNT(*) as count')
+                ->groupBy('user_id')
+                ->pluck('count', 'user_id')
+            : collect();
+
+        $missedByChild = $childIds->isNotEmpty()
+            ? app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->executeBatchForStudents($children)
+            : [];
+
+        $trendDays = [];
+        for ($i = 29; $i >= 0; $i--) {
+            $day = $today->copy()->subDays($i);
+            $trendDays[] = [
+                'key' => $day->toDateString(),
+                'label' => $day->format('M d'),
+            ];
+        }
+
+        $childrenData = $children->map(function ($child) use (
+            $allAttendanceByChild,
+            $allWarningsByChild,
+            $pendingExcusesByChild,
+            $missedByChild,
+            $trendDays,
+            $thirtyDaysAgoStr
+        ) {
+            $rows = $allAttendanceByChild->get($child->id, collect());
+
+            $present = 0;
+            $late = 0;
+            $absent = 0;
+            $byDate = [];
+            $trendBuckets = [];
+
+            foreach ($rows as $row) {
+                $status = ucfirst(strtolower(trim((string) $row->status)));
+                $dateStr = substr((string) $row->date, 0, 10);
+
+                if ($status === 'Present') {
+                    $present++;
+                } elseif ($status === 'Late') {
+                    $late++;
+                } elseif ($status === 'Absent') {
+                    $absent++;
+                }
+
+                $byDate[$dateStr][] = $status;
+
+                if ($dateStr >= $thirtyDaysAgoStr) {
+                    $trendBuckets[$dateStr][$status] = ($trendBuckets[$dateStr][$status] ?? 0) + 1;
+                }
+            }
+
+            // Historical missed classes calculation (batched)
+            $absent += (int) ($missedByChild[$child->id] ?? 0);
 
             $total = $present + $late + $absent;
             $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
 
-            // Attendance streak
+            // Attendance streak (rows are already ordered by date desc)
             $streakCount = 0;
-            $streakRecords = $allAttendance
-                ->sortByDesc('date')
-                ->groupBy(fn($r) => $r->date->toDateString());
-
-            foreach ($streakRecords as $dayRecords) {
-                $allOnTime = $dayRecords->every(fn($r) => in_array($r->status, ['Present', 'Late']));
+            foreach ($byDate as $statuses) {
+                $allOnTime = true;
+                foreach ($statuses as $st) {
+                    if ($st !== 'Present' && $st !== 'Late') {
+                        $allOnTime = false;
+                        break;
+                    }
+                }
                 if ($allOnTime) {
                     $streakCount++;
                 } else {
@@ -59,37 +133,20 @@ class ParentApiController extends Controller
                 }
             }
 
-            // 30-day trend data
-            $trendData = Attendance::selectRaw("DATE(date) as day, status, COUNT(*) as total")
-                ->where('user_id', $child->id)
-                ->whereBetween('date', [now()->subDays(30)->toDateString(), now()->toDateString()])
-                ->groupBy('day', 'status')
-                ->get()
-                ->groupBy('day');
-
+            // 30-day trend data derived from the same bulk query
             $trendLabels = [];
             $trendPresent = [];
             $trendAbsent = [];
-            for ($i = 29; $i >= 0; $i--) {
-                $day = now()->subDays($i);
-                $dayKey = $day->toDateString();
-                $trendLabels[] = $day->format('M d');
-                $dayData = $trendData->get($dayKey, collect());
-                $presentCount = ($dayData->firstWhere('status', 'Present')->total ?? 0) +
-                                ($dayData->firstWhere('status', 'Late')->total ?? 0);
-                $trendPresent[] = $presentCount;
-                $trendAbsent[] = $dayData->firstWhere('status', 'Absent')->total ?? 0;
+            foreach ($trendDays as $dayMeta) {
+                $dayKey = $dayMeta['key'];
+                $trendLabels[] = $dayMeta['label'];
+                $bucket = $trendBuckets[$dayKey] ?? [];
+                $trendPresent[] = ($bucket['Present'] ?? 0) + ($bucket['Late'] ?? 0);
+                $trendAbsent[] = $bucket['Absent'] ?? 0;
             }
 
-            $warnings = Warning::where('user_id', $child->id)
-                ->with('subject')
-                ->orderBy('created_at', 'desc')
-                ->take(5)
-                ->get();
-
-            $pendingExcuses = ExcuseSubmission::where('user_id', $child->id)
-                ->where('status', 'pending')
-                ->count();
+            $warnings = $allWarningsByChild->get($child->id, collect())->take(5)->values();
+            $pendingExcuses = (int) $pendingExcusesByChild->get($child->id, 0);
 
             return [
                 'child' => $child,

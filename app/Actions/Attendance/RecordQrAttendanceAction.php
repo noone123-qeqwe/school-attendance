@@ -155,7 +155,7 @@ class RecordQrAttendanceAction
                     $current = Attendance::withTrashed()
                         ->where('user_id', $user->id)
                         ->where('subject_code', $session->subject_code)
-                        ->whereDate('date', $todayDate)
+                        ->where('date', $todayDate)
                         ->lockForUpdate()
                         ->first();
 
@@ -191,11 +191,11 @@ class RecordQrAttendanceAction
     {
         try {
             $attendanceRecords = Attendance::where('subject_code', $session->subject_code)
-                ->whereDate('date', $todayDate)
+                ->where('date', $todayDate)
                 ->whereNotNull('time_in')
                 ->get(['id', 'status']);
 
-            $totalStudents = count(SubjectRosterService::studentIds(collect([$subject])));
+            $totalStudents = SubjectRosterService::countForSubject($subject);
             $checkedInCount = $attendanceRecords->count();
 
             $stats = [

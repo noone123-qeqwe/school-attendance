@@ -44,9 +44,11 @@ services:
       - key: SESSION_SECURE_COOKIE
         value: "true"
       - key: CACHE_STORE
-        value: database
+        value: file
       - key: QUEUE_CONNECTION
         value: database
+      - key: DB_PERSISTENT
+        value: "true"
       - key: PRIVATE_UPLOADS_DISK
         value: s3
       - key: AWS_ACCESS_KEY_ID

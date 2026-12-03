@@ -48,9 +48,10 @@ class StudentHomeService
         $schoolHolidays = $this->extractUpcomingHolidays($holidayWindow, $todayDate, $now->copy()->addDays(7)->toDateString());
         $todayHoliday = $schoolHolidays->first(fn ($holiday) => $holiday->date->isSameDay($now));
 
-        // Fetch all attendance rows and excuse submissions for this student ONCE
+        // Fetch all attendance rows and excuse submissions for this student ONCE (narrowed columns)
         // instead of 10+ separate remote-DB round-trips across dashboard widgets.
         $allAttendances = Attendance::where('user_id', $student->id)
+            ->select(['id', 'user_id', 'subject_id', 'subject_code', 'subject_name', 'date', 'time_in', 'status', 'excused'])
             ->orderByDesc('date')
             ->orderByDesc('time_in')
             ->orderByDesc('id')
@@ -93,6 +94,7 @@ class StudentHomeService
         $deviceLockReason = $deviceLocked ? ($deviceBinding->locked_reason ?: null) : null;
 
         $allExcuses = ExcuseSubmission::where('user_id', $student->id)
+            ->select(['id', 'user_id', 'attendance_id', 'status', 'reason', 'created_at', 'updated_at'])
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->get();
@@ -342,16 +344,17 @@ class StudentHomeService
     private function loadHolidayWindow(string $startDate, string $endDate): array
     {
         $resolver = static function () use ($startDate, $endDate): array {
+            $nextDayAfterEnd = Carbon::parse($endDate)->addDay()->toDateString();
+
             $holidays = Holiday::active()
-                ->whereDate('date', '>=', $startDate)
-                ->whereDate('date', '<=', $endDate)
+                ->whereBetween('date', [$startDate, $endDate])
                 ->orderBy('date')
                 ->get();
 
             $events = Event::where('type', 'holiday')
                 ->where('status', '!=', 'cancelled')
-                ->whereDate('date', '>=', $startDate)
-                ->whereDate('date', '<=', $endDate)
+                ->where('date', '>=', $startDate)
+                ->where('date', '<', $nextDayAfterEnd)
                 ->orderBy('date')
                 ->get()
                 ->map(function (Event $e): Holiday {
@@ -768,7 +771,7 @@ class StudentHomeService
             return collect();
         }
 
-        return AttendanceSession::with('subject')
+        return AttendanceSession::with('subject.schedules')
             ->whereIn('subject_code', $assignedCodes)
             ->where('active', true)
             ->where('session_ends_at', '>', $now)

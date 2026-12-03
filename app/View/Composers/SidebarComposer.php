@@ -2,8 +2,6 @@
 
 namespace App\View\Composers;
 
-use App\Models\Attendance;
-use App\Models\AttendanceCorrection;
 use App\Models\ExcuseSubmission;
 use App\Models\Notification;
 use App\Models\Subject;
@@ -194,24 +192,58 @@ class SidebarComposer
                     ];
                 })->values()->all();
 
-                if ($subjectCodes->isNotEmpty()) {
-                    $pendingExcuses = ExcuseSubmission::query()
-                        ->where('status', 'pending')
-                        ->where('user_id', '!=', $teacher->id)
-                        ->whereHas('attendance', fn ($q) => $q->whereIn('subject_code', $subjectCodes))
-                        ->count();
+                $codes = $subjectCodes->unique()->values()->all();
+                if (!empty($codes)) {
+                    $placeholders = implode(',', array_fill(0, count($codes), '?'));
+                    $bindings = array_merge(
+                        ['pending', $teacher->id],
+                        $codes,
+                        ['pending'],
+                        $codes,
+                        [$teacher->id]
+                    );
 
-                    $pendingCorrections = AttendanceCorrection::query()
-                        ->where('status', 'pending')
-                        ->whereHas('attendance', fn ($q) => $q->whereIn('subject_code', $subjectCodes))
+                    // Collapse 3 separate count queries (pending excuses, pending corrections,
+                    // unread notifications) into a single DB round-trip.
+                    $counts = DB::selectOne(
+                        "SELECT
+                            (SELECT COUNT(*) FROM excuse_submissions
+                                WHERE status = ?
+                                  AND user_id != ?
+                                  AND EXISTS (
+                                      SELECT 1 FROM attendances
+                                      WHERE attendances.id = excuse_submissions.attendance_id
+                                        AND attendances.deleted_at IS NULL
+                                        AND attendances.subject_code IN ({$placeholders})
+                                  )
+                            ) AS pending_excuses,
+                            (SELECT COUNT(*) FROM attendance_corrections
+                                WHERE status = ?
+                                  AND EXISTS (
+                                      SELECT 1 FROM attendances
+                                      WHERE attendances.id = attendance_corrections.attendance_id
+                                        AND attendances.deleted_at IS NULL
+                                        AND attendances.subject_code IN ({$placeholders})
+                                  )
+                            ) AS pending_corrections,
+                            (SELECT COUNT(*) FROM notifications
+                                WHERE user_id = ?
+                                  AND archived_at IS NULL
+                                  AND is_read = FALSE
+                            ) AS unread_notifications",
+                        $bindings
+                    );
+
+                    $pendingExcuses = (int) ($counts->pending_excuses ?? 0);
+                    $pendingCorrections = (int) ($counts->pending_corrections ?? 0);
+                    $unreadNotifications = (int) ($counts->unread_notifications ?? 0);
+                } else {
+                    $unreadNotifications = Notification::query()
+                        ->where('user_id', $teacher->id)
+                        ->whereNull('archived_at')
+                        ->where('is_read', false)
                         ->count();
                 }
-
-                $unreadNotifications = Notification::query()
-                    ->where('user_id', $teacher->id)
-                    ->whereNull('archived_at')
-                    ->where('is_read', false)
-                    ->count();
             } catch (\Throwable) {
                 // Fall back gracefully if any table is unavailable during early bootstrap.
             }
@@ -233,7 +265,7 @@ class SidebarComposer
 
         $data = app()->runningUnitTests()
             ? $resolver()
-            : Cache::remember("sidebar:teacher_shell:{$teacher->id}", now()->addSeconds(25), $resolver);
+            : Cache::remember("sidebar:teacher_shell:{$teacher->id}", now()->addSeconds(180), $resolver);
 
         $request->attributes->set($attrKey, $data);
 
@@ -320,7 +352,7 @@ class SidebarComposer
                         (SELECT COUNT(*) FROM attendances WHERE user_id = ? AND deleted_at IS NULL) AS records_count,
                         (SELECT COUNT(*) FROM excuse_submissions WHERE user_id = ?) AS excuses_count,
                         (SELECT COUNT(*) FROM excuse_submissions WHERE user_id = ? AND status = ?) AS pending_excuses_count,
-                        (SELECT COUNT(*) FROM notifications WHERE user_id = ? AND archived_at IS NULL AND is_read = 0) AS unread_notifications_count,
+                        (SELECT COUNT(*) FROM notifications WHERE user_id = ? AND archived_at IS NULL AND is_read = FALSE) AS unread_notifications_count,
                         ' . ($assistantFeatureEnabled
                             ? '(SELECT EXISTS(SELECT 1 FROM class_student_assistants WHERE student_id = ? AND active_slot IS NOT NULL AND revoked_at IS NULL AND starts_at <= ? AND expires_at >= ?)) AS has_assistant'
                             : '0 AS has_assistant'),
@@ -377,7 +409,7 @@ class SidebarComposer
 
         $data = app()->runningUnitTests()
             ? $resolver()
-            : Cache::remember("sidebar:student_shell:{$student->id}", now()->addSeconds(45), $resolver);
+            : Cache::remember("sidebar:student_shell:{$student->id}", now()->addSeconds(180), $resolver);
 
         $request->attributes->set($attrKey, $data);
 
@@ -434,9 +466,9 @@ class SidebarComposer
             $unreadAlerts = 0;
 
             try {
-                $children = $parent->children()
-                    ->select('users.id', 'users.name', 'users.student_number', 'users.course', 'users.section', 'users.year_level', 'users.semester')
-                    ->get();
+                $children = $parent->cachedChildren([
+                    'users.id', 'users.name', 'users.student_number', 'users.course', 'users.section', 'users.year_level', 'users.semester',
+                ]);
 
                 $childIds = $children->pluck('id');
 
@@ -466,7 +498,7 @@ class SidebarComposer
                         ->count();
                 }
 
-                $unreadAlerts = ParentNavigation::unreadCount($parent);
+                $unreadAlerts = ParentNavigation::unreadCount($parent, $childIds);
             } catch (\Throwable) {
                 // Fall back gracefully if any table is unavailable during early bootstrap.
             }
@@ -484,7 +516,7 @@ class SidebarComposer
 
         $data = app()->runningUnitTests()
             ? $resolver()
-            : Cache::remember("sidebar:parent_shell:{$parent->id}", now()->addSeconds(25), $resolver);
+            : Cache::remember("sidebar:parent_shell:{$parent->id}", now()->addSeconds(180), $resolver);
 
         // Reflect current query/session selected child without breaking shared cache.
         if (!empty($data['childrenList'])) {

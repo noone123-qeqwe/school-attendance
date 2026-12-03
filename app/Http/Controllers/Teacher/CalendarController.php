@@ -126,7 +126,17 @@ class CalendarController extends Controller
             }
 
             // Process bulk groups
-            if ($request->has('attendee_groups')) {
+            if ($request->has('attendee_groups') && is_array($request->attendee_groups)) {
+                $groupClassIds = collect($request->attendee_groups)
+                    ->pluck('class_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+                $subjectsById = $groupClassIds !== []
+                    ? \App\Models\Subject::whereIn('id', $groupClassIds)->get()->keyBy('id')
+                    : collect();
+
                 foreach ($request->attendee_groups as $group) {
                     // group structure expected: ['group_type' => 'class_parents', 'class_id' => 1]
                     $type = $group['group_type'];
@@ -139,15 +149,16 @@ class CalendarController extends Controller
                     ]);
 
                     // Resolve users for the group right away (can also be done via Job)
-                    $subject = \App\Models\Subject::find($classId);
+                    $subject = $subjectsById->get($classId);
                     if ($subject) {
-                        $students = $subject->getAllStudents();
-                        
                         if ($type === 'class_students') {
-                            $userIdsToInvite = array_merge($userIdsToInvite, $students->pluck('id')->toArray());
+                            $students = $subject->getAllStudents();
+                            $userIdsToInvite = array_merge($userIdsToInvite, $students->pluck('id')->all());
                         } elseif ($type === 'class_parents') {
+                            $students = $subject->getAllStudents();
+                            $students->load('parents:id');
                             foreach ($students as $student) {
-                                $userIdsToInvite = array_merge($userIdsToInvite, $student->parents->pluck('id')->toArray());
+                                $userIdsToInvite = array_merge($userIdsToInvite, $student->parents->pluck('id')->all());
                             }
                         } elseif ($type === 'class_instructors') {
                             if ($subject->instructor_id) {
@@ -160,29 +171,36 @@ class CalendarController extends Controller
 
             // Deduplicate and insert attendees
             $userIdsToInvite = array_unique($userIdsToInvite);
-            
-            // Exclude the organizer from being an invitee if they are already organizing (optional)
-            // But usually we just add them
-            
+
             $attendeeData = [];
             foreach ($userIdsToInvite as $uid) {
                 $attendeeData[$uid] = ['response' => 'pending'];
             }
-            
+
             $event->attendees()->syncWithoutDetaching($attendeeData);
 
             DB::commit();
 
-            // Send MeetingInviteNotification to $userIdsToInvite
+            // Batch-insert MeetingInviteNotifications for all invitees
+            $authId = Auth::id();
+            $now = now();
+            $inviteMessage = "You have been invited to a meeting: {$event->name} on {$event->date->format('M d, Y')} at {$event->start_time->format('h:i A')}.";
+            $notificationsToInsert = [];
             foreach ($userIdsToInvite as $uid) {
-                if ($uid !== Auth::id()) {
-                    \App\Models\Notification::create([
+                if ((int) $uid !== (int) $authId) {
+                    $notificationsToInsert[] = [
                         'user_id' => $uid,
-                        'sent_by' => Auth::id(),
+                        'sent_by' => $authId,
                         'type' => 'calendar_invite',
-                        'message' => "You have been invited to a meeting: {$event->name} on {$event->date->format('M d, Y')} at {$event->start_time->format('h:i A')}.",
-                    ]);
+                        'message' => $inviteMessage,
+                        'is_read' => false,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
+            }
+            if ($notificationsToInsert !== []) {
+                \App\Models\Notification::insert($notificationsToInsert);
             }
 
             return response()->json(['success' => true, 'event' => $event]);
@@ -257,21 +275,31 @@ class CalendarController extends Controller
 
             DB::commit();
 
-            // Send EventRescheduledNotification to appropriate users
+            // Batch-insert EventRescheduledNotifications for all attendees
             $attendees = $event->attendees()->pluck('users.id');
             $formattedDate = Carbon::parse($newDate)->format('M d, Y');
             $formattedTime = $newStart
                 ? Carbon::parse((string) $newStart)->format('h:i A')
                 : 'All Day';
+            $authId = Auth::id();
+            $now = now();
+            $rescheduleMessage = "The event '{$event->name}' has been rescheduled to {$formattedDate} at {$formattedTime}. Reason: {$request->reschedule_reason}";
+            $rescheduleNotifications = [];
             foreach ($attendees as $uid) {
-                if ($uid !== Auth::id()) {
-                    \App\Models\Notification::create([
+                if ((int) $uid !== (int) $authId) {
+                    $rescheduleNotifications[] = [
                         'user_id' => $uid,
-                        'sent_by' => Auth::id(),
+                        'sent_by' => $authId,
                         'type' => 'calendar_reschedule',
-                        'message' => "The event '{$event->name}' has been rescheduled to {$formattedDate} at {$formattedTime}. Reason: {$request->reschedule_reason}",
-                    ]);
+                        'message' => $rescheduleMessage,
+                        'is_read' => false,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
+            }
+            if ($rescheduleNotifications !== []) {
+                \App\Models\Notification::insert($rescheduleNotifications);
             }
 
             return response()->json(['success' => true, 'event' => $event]);

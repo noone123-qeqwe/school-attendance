@@ -7,10 +7,11 @@
     <title>Sign In - {{ config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="{{ asset('css/premium.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ filemtime(public_path('css/premium.css')) }}">
     <link rel="preload" as="image" href="/images/815973132_28114561508245819_4078090034639789685_n.jpg">
     @include('partials.pwa-tags')
     <link rel="stylesheet" href="{{ asset('css/auth-login.css') }}?v={{ filemtime(public_path('css/auth-login.css')) }}">
@@ -559,30 +560,38 @@ if (document.readyState === 'loading') {
         if (rkeyInput && !rkeyInput.value && devKey) rkeyInput.value = devKey;
     }
     initDeviceTokens();
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initDeviceTokens);
+
+    // Only import external FingerprintJS fallback if initDeviceTokens() could not populate #deviceFingerprint.
+    function loadFingerprintFallbackIfNeeded() {
+        initDeviceTokens();
+        var fpInput = document.getElementById('deviceFingerprint');
+        if (fpInput && fpInput.value) return;
+        try {
+            const fpPromise = import('https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@4/+esm')
+                .then(FingerprintJS => FingerprintJS.load())
+                .catch(() => null);
+
+            if (fpPromise) {
+                fpPromise.then(fp => {
+                    if (!fp) return;
+                    return fp.get();
+                }).then(result => {
+                    if (!result || !result.visitorId) return;
+                    var targetInput = document.getElementById('deviceFingerprint');
+                    if (targetInput && !targetInput.value) {
+                        targetInput.value = result.visitorId;
+                    }
+                }).catch(() => {});
+            }
+        } catch (e) {}
     }
-    window.addEventListener('load', initDeviceTokens);
 
-    // Optional FingerprintJS refinement if available
-    try {
-        const fpPromise = import('https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@4/+esm')
-            .then(FingerprintJS => FingerprintJS.load())
-            .catch(() => null);
-
-        if (fpPromise) {
-            fpPromise.then(fp => {
-                if (!fp) return;
-                return fp.get();
-            }).then(result => {
-                if (!result || !result.visitorId) return;
-                var fpInput = document.getElementById('deviceFingerprint');
-                if (fpInput && !fpInput.value) {
-                    fpInput.value = result.visitorId;
-                }
-            }).catch(() => {});
-        }
-    } catch (e) {}
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', loadFingerprintFallbackIfNeeded, { once: true });
+    } else {
+        loadFingerprintFallbackIfNeeded();
+    }
+    window.addEventListener('load', initDeviceTokens, { once: true });
 })();
 
 // Multi-Account Storage & Account Switcher on Device
@@ -2893,7 +2902,13 @@ if (forgotLinkElem) {
         var hasFinePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         if (!prefersReduced && hasFinePointer) {
             var activeTiltEl = null;
-            document.addEventListener('mousemove', function(e) {
+            var mouseMoveRaf = null;
+            var pendingMouseEvent = null;
+
+            function updateSpotlightAndTilt() {
+                mouseMoveRaf = null;
+                var e = pendingMouseEvent;
+                if (!e) return;
                 var card = e.target && e.target.closest ? e.target.closest('.spotlight-card') : null;
                 if (card) {
                     var rect = card.getBoundingClientRect();
@@ -2913,8 +2928,20 @@ if (forgotLinkElem) {
                     activeTiltEl.style.transform = '';
                     activeTiltEl = null;
                 }
-            });
+            }
+
+            document.addEventListener('mousemove', function(e) {
+                pendingMouseEvent = e;
+                if (mouseMoveRaf === null) {
+                    mouseMoveRaf = window.requestAnimationFrame(updateSpotlightAndTilt);
+                }
+            }, { passive: true });
             document.addEventListener('mouseleave', function() {
+                pendingMouseEvent = null;
+                if (mouseMoveRaf !== null) {
+                    window.cancelAnimationFrame(mouseMoveRaf);
+                    mouseMoveRaf = null;
+                }
                 if (activeTiltEl) {
                     activeTiltEl.style.transform = '';
                     activeTiltEl = null;

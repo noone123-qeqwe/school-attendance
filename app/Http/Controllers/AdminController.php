@@ -73,24 +73,31 @@ class AdminController extends Controller
                 break;
         }
 
-        // Stats for selected range
-        $stats = Attendance::selectRaw("status, COUNT(*) as total")
-            ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
-            ->groupBy('status')
-            ->pluck('total', 'status');
+        // Single sargable query for both summary stats and daily chart breakdown (no DATE(date))
+        $startStr = $startDate->toDateString();
+        $endStr = $endDate->toDateString();
 
-        $present = $stats->get('Present', 0);
-        $late = $stats->get('Late', 0);
-        $absent = $stats->get('Absent', 0);
+        $rows = Attendance::whereBetween('date', [$startStr, $endStr])
+            ->selectRaw('date, status, COUNT(*) as total')
+            ->groupBy('date', 'status')
+            ->toBase()
+            ->get();
+
+        $statusTotals = [];
+        $chartByDay = [];
+        foreach ($rows as $row) {
+            $dayKey = substr((string) $row->date, 0, 10);
+            $status = (string) $row->status;
+            $cnt = (int) $row->total;
+            $statusTotals[$status] = ($statusTotals[$status] ?? 0) + $cnt;
+            $chartByDay[$dayKey][$status] = ($chartByDay[$dayKey][$status] ?? 0) + $cnt;
+        }
+
+        $present = $statusTotals['Present'] ?? 0;
+        $late = $statusTotals['Late'] ?? 0;
+        $absent = $statusTotals['Absent'] ?? 0;
         $total = $present + $late + $absent;
         $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
-
-        // Chart data for the range
-        $chartRaw = Attendance::selectRaw("DATE(date) as day, status, COUNT(*) as total")
-            ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
-            ->groupBy('day', 'status')
-            ->get()
-            ->groupBy('day');
 
         $chartLabels = [];
         $chartPresent = [];
@@ -101,10 +108,10 @@ class AdminController extends Controller
         foreach ($period as $day) {
             $dayKey = $day->toDateString();
             $chartLabels[] = $day->format('M d');
-            $dayData = $chartRaw->get($dayKey, collect());
-            $chartPresent[] = $dayData->firstWhere('status', 'Present')->total ?? 0;
-            $chartLate[] = $dayData->firstWhere('status', 'Late')->total ?? 0;
-            $chartAbsent[] = $dayData->firstWhere('status', 'Absent')->total ?? 0;
+            $dayData = $chartByDay[$dayKey] ?? [];
+            $chartPresent[] = $dayData['Present'] ?? 0;
+            $chartLate[] = $dayData['Late'] ?? 0;
+            $chartAbsent[] = $dayData['Absent'] ?? 0;
         }
 
         return response()->json([
@@ -386,7 +393,7 @@ class AdminController extends Controller
 
     public function exportStudentsCsv(Request $request)
     {
-        $query = User::where('role', 'student')->with('attendances');
+        $query = User::where('role', 'student');
 
         if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
         if ($request->filled('semester'))   $query->where('semester', $request->semester);
@@ -399,7 +406,23 @@ class AdminController extends Controller
         }
 
         $students = $query->orderBy('year_level')->orderBy('name')->get();
-        
+
+        if ($students->isNotEmpty()) {
+            $ratesByUserId = Attendance::whereIn('user_id', $students->modelKeys())
+                ->selectRaw("user_id, COUNT(*) as total_cnt, SUM(CASE WHEN status IN ('Present', 'Late') THEN 1 ELSE 0 END) as attended_cnt")
+                ->groupBy('user_id')
+                ->toBase()
+                ->get()
+                ->keyBy('user_id');
+
+            foreach ($students as $student) {
+                $row = $ratesByUserId->get($student->id);
+                $tot = (int) ($row->total_cnt ?? 0);
+                $att = (int) ($row->attended_cnt ?? 0);
+                $student->attendance_rate = $tot > 0 ? round(($att / $tot) * 100) : 0;
+            }
+        }
+
         $filename = 'students-' . now()->format('Y-m-d-H-i-s') . '.csv';
         return Excel::download(new \App\Exports\StudentsExport($students), $filename);
     }
@@ -774,7 +797,7 @@ class AdminController extends Controller
     // ─────────────────────────────────────────
     public function subjects(Request $request)
     {
-        $query = Subject::query()->with('schedules');
+        $query = Subject::query()->with(['schedules', 'instructorUser:id,name']);
         if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
         if ($request->filled('semester'))   $query->where('semester', $request->semester);
         if ($request->filled('course'))     $query->where('course', $request->course);
@@ -1007,7 +1030,7 @@ class AdminController extends Controller
         ->groupBy('date', 'subject_code')
         ->orderBy('date', 'desc');
 
-        if ($request->filled('date'))    $query->whereDate('date', $request->date);
+        if ($request->filled('date'))    $query->where('date', Carbon::parse($request->date)->toDateString());
         if ($request->filled('subject')) $query->where('subject_code', $request->subject);
         
         $logs = $query->paginate(30)->withQueryString();
@@ -1202,34 +1225,26 @@ class AdminController extends Controller
         ]);
 
         $settingsToUpdate = [
-            'school_name', 'school_short_name', 'school_subtitle', 'academic_year', 
-            'current_semester', 'late_threshold', 'absent_threshold', 'warning_threshold', 
+            'school_name', 'school_short_name', 'school_subtitle', 'academic_year',
+            'current_semester', 'late_threshold', 'absent_threshold', 'warning_threshold',
             'attendance_rate_threshold', 'gps_lat', 'gps_lng', 'gps_radius', 'qr_expiry', 'admin_ip_whitelist',
             'face_lockout_minutes', 'face_verification_additional_factor'
         ];
 
+        $now = now();
+        $rows = [];
         foreach ($settingsToUpdate as $key) {
             if ($request->has($key)) {
-                \App\Models\Setting::updateOrCreate(['key' => $key], ['value' => $request->$key]);
+                $rows[] = ['key' => $key, 'value' => $request->$key, 'created_at' => $now, 'updated_at' => $now];
             }
         }
 
-        \App\Models\Setting::updateOrCreate(
-            ['key' => 'require_biometric'],
-            ['value' => $request->has('require_biometric') ? 1 : 0]
-        );
-        \App\Models\Setting::updateOrCreate(
-            ['key' => 'auto_holiday'],
-            ['value' => $request->has('auto_holiday') ? 1 : 0]
-        );
-        \App\Models\Setting::updateOrCreate(
-            ['key' => 'enforce_device_binding'],
-            ['value' => $request->has('enforce_device_binding') ? 1 : 0]
-        );
-        \App\Models\Setting::updateOrCreate(
-            ['key' => 'anti_proxy_device_check'],
-            ['value' => $request->has('anti_proxy_device_check') ? 1 : 0]
-        );
+        foreach (['require_biometric', 'auto_holiday', 'enforce_device_binding', 'anti_proxy_device_check'] as $toggleKey) {
+            $rows[] = ['key' => $toggleKey, 'value' => $request->has($toggleKey) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now];
+        }
+
+        \App\Models\Setting::upsert($rows, ['key'], ['value', 'updated_at']);
+        \App\Models\Setting::flushCache();
 
         if ($request->boolean('feature_flags_present')) {
             foreach ($featureFlagService->defaults() as $key => $default) {
@@ -1988,15 +2003,23 @@ class AdminController extends Controller
             return back()->with('error', 'No correction requests selected.');
         }
 
-        $corrections = \App\Models\AttendanceCorrection::whereIn('id', $ids)->where('status', 'pending')->get();
-        foreach ($corrections as $correction) {
-            $correction->update([
-                'status' => 'approved',
-                'teacher_notes' => 'Bulk approved by Administrator',
-            ]);
-            if ($correction->attendance) {
-                $correction->attendance->update(['status' => 'Present']);
-            }
+        $corrections = \App\Models\AttendanceCorrection::with('attendance')
+            ->whereIn('id', $ids)
+            ->where('status', 'pending')
+            ->get();
+
+        if ($corrections->isNotEmpty()) {
+            DB::transaction(function () use ($corrections) {
+                \App\Models\AttendanceCorrection::whereIn('id', $corrections->modelKeys())->update([
+                    'status' => 'approved',
+                    'teacher_notes' => 'Bulk approved by Administrator',
+                ]);
+
+                $attendanceIds = $corrections->pluck('attendance_id')->filter()->unique()->values()->all();
+                if ($attendanceIds !== []) {
+                    Attendance::whereIn('id', $attendanceIds)->update(['status' => 'Present']);
+                }
+            });
         }
 
         return back()->with('success', count($corrections) . ' correction requests approved.');
@@ -2073,20 +2096,24 @@ class AdminController extends Controller
     {
         $request->validate(['ids' => 'required|array', 'ids.*' => 'integer|exists:excuse_submissions,id']);
 
-        $submissions = \App\Models\ExcuseSubmission::whereIn('id', $request->ids)
+        $submissions = \App\Models\ExcuseSubmission::with('attendance')
+            ->whereIn('id', $request->ids)
             ->where('status', 'pending')
             ->get();
 
-        foreach ($submissions as $submission) {
-            $submission->update([
-                'status'      => 'approved',
-                'reviewed_at' => now(),
-                'reviewed_by' => auth()->id(),
-            ]);
+        if ($submissions->isNotEmpty()) {
+            DB::transaction(function () use ($submissions) {
+                \App\Models\ExcuseSubmission::whereIn('id', $submissions->modelKeys())->update([
+                    'status'      => 'approved',
+                    'reviewed_at' => now(),
+                    'reviewed_by' => auth()->id(),
+                ]);
 
-            if ($submission->attendance) {
-                $submission->attendance->update(['excused' => true]);
-            }
+                $attendanceIds = $submissions->pluck('attendance_id')->filter()->unique()->values()->all();
+                if ($attendanceIds !== []) {
+                    Attendance::whereIn('id', $attendanceIds)->update(['excused' => true]);
+                }
+            });
         }
 
         return back()->with('success', count($submissions) . ' excuse(s) approved.');

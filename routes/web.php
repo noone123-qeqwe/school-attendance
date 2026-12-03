@@ -195,14 +195,22 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
         ];
     };
 
-    $versionData = Cache::remember($cacheKey, 5, $resolver);
+    $versionData = Cache::remember($cacheKey, 60, $resolver);
 
     return response()->json($versionData, 200, [
         'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0',
         'Pragma'        => 'no-cache',
         'Expires'       => '0',
     ]);
-})->name('pwa.version');
+})->withoutMiddleware([
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \Illuminate\Session\Middleware\AuthenticateSession::class,
+    \App\Http\Middleware\CheckPasswordChange::class,
+    \App\Http\Middleware\CheckAccountStatus::class,
+    \App\Http\Middleware\EnsureStudentRegistrationApproved::class,
+])->name('pwa.version');
 
 // Client Update Endpoint: installs the target/latest version
 Route::post('/pwa/update', function (\Illuminate\Http\Request $request, \App\Services\VersionService $versionService) {

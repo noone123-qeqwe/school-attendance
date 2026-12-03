@@ -699,9 +699,35 @@ class QrAttendanceController extends Controller
         if ($subject) {
             try {
                 $students = $subject->getAllStudents();
-                
+                $studentIds = $students->modelKeys();
+
+                // Pre-fetch explicit enrollments and already-recorded students in 2 batched queries
+                $enrollmentsByUserId = !empty($studentIds)
+                    ? DB::table('enrollments')
+                        ->where('subject_id', $subject->id)
+                        ->whereIn('user_id', $studentIds)
+                        ->pluck('created_at', 'user_id')
+                    : collect();
+
+                $existingAttendanceUserIds = !empty($studentIds)
+                    ? Attendance::withTrashed()
+                        ->whereIn('user_id', $studentIds)
+                        ->where('date', $attendanceDate)
+                        ->where(function ($q) use ($subject, $session) {
+                            $q->where('subject_id', $subject->id)
+                                ->orWhere('subject_code', $session->subject_code);
+                        })
+                        ->pluck('user_id')
+                        ->flip()
+                    : collect();
+
                 foreach ($students as $student) {
                     try {
+                        // Skip students who already have an attendance row for today
+                        if ($existingAttendanceUserIds->has($student->id)) {
+                            continue;
+                        }
+
                         // A student created after the session began was not expected to attend it.
                         if ($student->created_at) {
                             $studentCreated = Carbon::parse($student->created_at)->timezone('Asia/Manila');
@@ -711,16 +737,11 @@ class QrAttendanceController extends Controller
                         }
 
                         // Explicit enrollment must also predate the session.
-                        if (\Illuminate\Support\Facades\Schema::hasTable('enrollments')) {
-                            $enrollment = \Illuminate\Support\Facades\DB::table('enrollments')
-                                ->where('user_id', $student->id)
-                                ->where('subject_id', $subject->id)
-                                ->first();
-                            if ($enrollment && !empty($enrollment->created_at)) {
-                                $enrolledAt = Carbon::parse($enrollment->created_at)->timezone('Asia/Manila');
-                                if ($enrolledAt->greaterThan($sessionStart)) {
-                                    continue;
-                                }
+                        $enrolledAtRaw = $enrollmentsByUserId->get($student->id);
+                        if (!empty($enrolledAtRaw)) {
+                            $enrolledAt = Carbon::parse($enrolledAtRaw)->timezone('Asia/Manila');
+                            if ($enrolledAt->greaterThan($sessionStart)) {
+                                continue;
                             }
                         }
 
@@ -762,7 +783,7 @@ class QrAttendanceController extends Controller
     // ─────────────────────────────────────────
     public function getTeacherClockIns(Request $request)
     {
-        $session = AttendanceSession::find($request->session_id);
+        $session = AttendanceSession::with('subject')->find($request->session_id);
 
         if ($session) {
             $user = $request->user();
@@ -809,11 +830,16 @@ class QrAttendanceController extends Controller
 
         $todayRecords = Attendance::with('user')
             ->where('subject_code', $session->subject_code)
-            ->whereDate('date', today())
+            ->where('date', today()->toDateString())
             ->get();
-        $peerVouchers = \App\Models\PeerVouchRequest::with('voucher')
-            ->where('session_id', $session->id)->where('status', 'verified')
-            ->get()->keyBy('subject_student_id');
+
+        // Only query PeerVouchRequest when at least one peer check-in exists
+        $hasPeerCheckIns = $todayRecords->contains('verification_channel', 'peer_biometric');
+        $peerVouchers = $hasPeerCheckIns
+            ? \App\Models\PeerVouchRequest::with('voucher')
+                ->where('session_id', $session->id)->where('status', 'verified')
+                ->get()->keyBy('subject_student_id')
+            : collect();
 
         $now = now();
         $graceMinutes = $session->getGracePeriodMinutes();
@@ -878,8 +904,10 @@ class QrAttendanceController extends Controller
             }
         }
 
-        $clockins = $students->toBase()->map(function (User $student) use ($todayRecords, $peerVouchers): array {
-            $record = $todayRecords->firstWhere('user_id', $student->id);
+        $todayRecordsByUserId = $todayRecords->keyBy('user_id');
+
+        $clockins = $students->toBase()->map(function (User $student) use ($todayRecordsByUserId, $peerVouchers): array {
+            $record = $todayRecordsByUserId->get($student->id);
             $rawStatus = $record ? $record->status : 'Missing';
             $monitoringStatus = $record ? ($record->monitoring_status ?? 'active') : null;
 

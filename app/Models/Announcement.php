@@ -67,11 +67,13 @@ class Announcement extends Model
             $subjectIds = $user->getAllSubjects()->pluck('id')->map(fn ($id) => (int) $id)->all();
         } elseif ($user->isParent()) {
             $roleAudiences[] = 'Parent';
-            foreach ($user->children()->get() as $child) {
+            $children = $user->relationLoaded('children') ? $user->children : $user->children()->get();
+            $scheduleService = app(\App\Services\StudentScheduleService::class);
+            foreach ($children as $child) {
                 if (!empty($child->course)) $courseNames[] = (string) $child->course;
                 if (!empty($child->section)) $sectionNames[] = (string) $child->section;
                 if (!empty($child->department)) $departmentNames[] = (string) $child->department;
-                foreach ($child->getAllSubjects() as $subj) {
+                foreach ($scheduleService->subjectsFor($child) as $subj) {
                     $subjectIds[] = (int) $subj->id;
                 }
             }

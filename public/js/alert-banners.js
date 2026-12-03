@@ -214,7 +214,6 @@
     }).observe(document.body, {
         subtree: true,
         childList: true,
-        characterData: true,
         attributes: true,
         attributeFilter: ['data-alert-banner', 'data-alert-key', 'data-alert-version', 'data-alert-transient', 'data-alert-required', 'data-alert-resolved'],
     });

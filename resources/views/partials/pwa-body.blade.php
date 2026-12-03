@@ -1,11 +1,12 @@
 @php
+    $reqAttrs = request()->attributes;
     $versionService = $versionService ?? app(\App\Services\VersionService::class);
     $installedVersion = $installedVersion ?? $appInstalledVersion ?? $versionService->getInstalledVersion();
     $latestVersion = $latestVersion ?? $appVersion ?? $versionService->getVersion();
     $buildId = $buildId ?? $appBuild ?? $versionService->getBuild();
     $commitHash = $commitHash ?? $appCommit ?? $versionService->getCommit();
-    $swCacheVer = $swCacheVer ?? $versionService->getSwVersion();
-    $swFileMtime = $swFileMtime ?? (file_exists(public_path('sw.js')) ? filemtime(public_path('sw.js')) : time());
+    $swCacheVer = $swCacheVer ?? $reqAttrs->get('pwa_sw_cache_ver') ?? $versionService->getSwVersion();
+    $swFileMtime = $swFileMtime ?? $reqAttrs->get('pwa_sw_file_mtime') ?? (file_exists(public_path('sw.js')) ? filemtime(public_path('sw.js')) : time());
     $swQueryVer = $swQueryVer ?? ('v' . preg_replace('/[^0-9]/', '', (string) $swCacheVer) . '_' . $swFileMtime);
     $initialChangelog = $initialChangelog ?? app(\App\Services\ChangelogService::class)->getRelease((string) $latestVersion);
 @endphp
@@ -212,61 +213,11 @@
 <!-- Real-time Connectivity Toast -->
 <div class="pwa-network-toast" id="pwaNetworkToast"></div>
 
-<script @cspNonce src="{{ asset('js/password-toggle.js') }}?v={{ file_exists(public_path('js/password-toggle.js')) ? filemtime(public_path('js/password-toggle.js')) : time() }}"></script>
+<style>
+    html, body { overscroll-behavior-y: contain; }
+</style>
+<script @cspNonce src="{{ asset('js/password-toggle.js') }}?v={{ file_exists(public_path('js/password-toggle.js')) ? filemtime(public_path('js/password-toggle.js')) : time() }}" defer></script>
 <script @cspNonce>
-    // ── Prevent Pull-to-Refresh & Overscroll System Reload ──
-    // When scrolling up or down, preserve user's position and page state.
-    // Prevent mobile browsers (Chrome / Safari / WebView) from triggering
-    // a page refresh or reload when reaching the top boundary.
-    (function() {
-        if (typeof window === 'undefined' || !window.document) return;
-        
-        let startY = 0;
-        let isTouching = false;
-
-        window.addEventListener('touchstart', function(e) {
-            if (e.touches && e.touches.length === 1) {
-                startY = e.touches[0].clientY;
-                isTouching = true;
-            }
-        }, { passive: true });
-
-        window.addEventListener('touchmove', function(e) {
-            if (!isTouching || !e.touches || e.touches.length !== 1) return;
-            const currentY = e.touches[0].clientY;
-            const deltaY = currentY - startY;
-
-            // When user pulls DOWN (deltaY > 0) while at the top of the page (scrollTop <= 0)
-            const scrollTop = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
-            if (scrollTop <= 0 && deltaY > 0) {
-                // Check if an ancestor scrollable element has scroll room upwards
-                let target = e.target;
-                let hasScrollableParent = false;
-                while (target && target !== document.body && target !== document.documentElement) {
-                    if (target.scrollHeight > target.clientHeight) {
-                        const overflow = window.getComputedStyle(target).overflowY;
-                        if ((overflow === 'auto' || overflow === 'scroll') && target.scrollTop > 0) {
-                            hasScrollableParent = true;
-                            break;
-                        }
-                    }
-                    target = target.parentElement;
-                }
-                if (!hasScrollableParent && e.cancelable) {
-                    e.preventDefault();
-                }
-            }
-        }, { passive: false });
-
-        window.addEventListener('touchend', function() {
-            isTouching = false;
-        }, { passive: true });
-
-        window.addEventListener('touchcancel', function() {
-            isTouching = false;
-        }, { passive: true });
-    })();
-
     // ── Universal Multi-Layer Persistent Device Key & Hardware Fingerprinting ──
     (function() {
         // Fast deterministic FNV-1a 32-bit hashing
@@ -520,6 +471,43 @@
 
         try { window.getOrCreateDeviceKey(); } catch(e) {}
 
+        var LIGHTWEIGHT_READONLY_PATHS = [
+            '/pwa/version',
+            '/notifications/poll',
+            '/api/ping',
+            '/student/calendar/data',
+            '/teacher/calendar/data',
+            '/parent/calendar/data',
+        ];
+
+        function isSameOriginUrl(urlInput) {
+            try {
+                var rawUrl = typeof urlInput === 'string'
+                    ? urlInput
+                    : (urlInput && typeof urlInput.url === 'string' ? urlInput.url : '');
+                if (!rawUrl) return false;
+                return new URL(rawUrl, window.location.origin).origin === window.location.origin;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function shouldSkipHeavyDeviceHeaders(urlInput, method) {
+            var m = String(method || 'GET').toUpperCase();
+            if (m !== 'GET' && m !== 'HEAD') return false;
+            try {
+                var rawUrl = typeof urlInput === 'string'
+                    ? urlInput
+                    : (urlInput && typeof urlInput.url === 'string' ? urlInput.url : '');
+                if (!rawUrl) return false;
+                var parsed = new URL(rawUrl, window.location.origin);
+                if (parsed.origin !== window.location.origin) return true;
+                return LIGHTWEIGHT_READONLY_PATHS.indexOf(parsed.pathname) !== -1;
+            } catch (e) {
+                return false;
+            }
+        }
+
         // Attach device headers to fetch requests
         if (typeof window.fetch === 'function' && !window.__deviceFetchIntercepted) {
             window.__deviceFetchIntercepted = true;
@@ -527,32 +515,44 @@
             window.fetch = function(input, init) {
                 try {
                     init = init || {};
-                    var devKey  = window.getOrCreateDeviceKey ? window.getOrCreateDeviceKey() : '';
-                    var devFp   = window.getDeviceFingerprint ? window.getDeviceFingerprint() : '';
-                    var devMod  = window.getDeviceModel ? window.getDeviceModel() : '';
-                    var devMeta = window.getDeviceTelemetry ? JSON.stringify(window.getDeviceTelemetry()) : '';
+                    var reqMethod = init.method || (input && typeof input === 'object' && input.method ? input.method : 'GET');
+                    var sameOrigin = isSameOriginUrl(input);
+                    var skipHeavy = !sameOrigin || shouldSkipHeavyDeviceHeaders(input, reqMethod);
 
-                    if (devKey) {
-                        if (!init.headers) init.headers = {};
-                        if (init.headers instanceof Headers) {
-                            if (!init.headers.has('X-Device-Key')) init.headers.set('X-Device-Key', devKey);
-                            if (!init.headers.has('X-Device-Fingerprint')) init.headers.set('X-Device-Fingerprint', devFp || devKey);
-                            if (!init.headers.has('X-Device-Model') && devMod) init.headers.set('X-Device-Model', devMod);
-                            if (!init.headers.has('X-Device-Metadata') && devMeta) init.headers.set('X-Device-Metadata', devMeta);
-                        } else if (Array.isArray(init.headers)) {
-                            init.headers.push(['X-Device-Key', devKey]);
-                            init.headers.push(['X-Device-Fingerprint', devFp || devKey]);
-                            if (devMod) init.headers.push(['X-Device-Model', devMod]);
-                            if (devMeta) init.headers.push(['X-Device-Metadata', devMeta]);
-                        } else {
-                            if (!init.headers['X-Device-Key']) init.headers['X-Device-Key'] = devKey;
-                            if (!init.headers['X-Device-Fingerprint']) init.headers['X-Device-Fingerprint'] = devFp || devKey;
-                            if (!init.headers['X-Device-Model'] && devMod) init.headers['X-Device-Model'] = devMod;
-                            if (!init.headers['X-Device-Metadata'] && devMeta) init.headers['X-Device-Metadata'] = devMeta;
+                    if (sameOrigin) {
+                        var devKey  = window.getOrCreateDeviceKey ? window.getOrCreateDeviceKey() : '';
+                        var devFp   = (!skipHeavy && window.getDeviceFingerprint) ? window.getDeviceFingerprint() : '';
+                        var devMod  = (!skipHeavy && window.getDeviceModel) ? window.getDeviceModel() : '';
+                        var devMeta = (!skipHeavy && window.getDeviceTelemetry) ? JSON.stringify(window.getDeviceTelemetry()) : '';
+
+                        if (devKey) {
+                            if (!init.headers) init.headers = {};
+                            if (init.headers instanceof Headers) {
+                                if (!init.headers.has('X-Device-Key')) init.headers.set('X-Device-Key', devKey);
+                                if (!skipHeavy) {
+                                    if (!init.headers.has('X-Device-Fingerprint')) init.headers.set('X-Device-Fingerprint', devFp || devKey);
+                                    if (!init.headers.has('X-Device-Model') && devMod) init.headers.set('X-Device-Model', devMod);
+                                    if (!init.headers.has('X-Device-Metadata') && devMeta) init.headers.set('X-Device-Metadata', devMeta);
+                                }
+                            } else if (Array.isArray(init.headers)) {
+                                init.headers.push(['X-Device-Key', devKey]);
+                                if (!skipHeavy) {
+                                    init.headers.push(['X-Device-Fingerprint', devFp || devKey]);
+                                    if (devMod) init.headers.push(['X-Device-Model', devMod]);
+                                    if (devMeta) init.headers.push(['X-Device-Metadata', devMeta]);
+                                }
+                            } else {
+                                if (!init.headers['X-Device-Key']) init.headers['X-Device-Key'] = devKey;
+                                if (!skipHeavy) {
+                                    if (!init.headers['X-Device-Fingerprint']) init.headers['X-Device-Fingerprint'] = devFp || devKey;
+                                    if (!init.headers['X-Device-Model'] && devMod) init.headers['X-Device-Model'] = devMod;
+                                    if (!init.headers['X-Device-Metadata'] && devMeta) init.headers['X-Device-Metadata'] = devMeta;
+                                }
+                            }
                         }
-                    }
-                    if (!init.credentials) {
-                        init.credentials = 'same-origin';
+                        if (!init.credentials) {
+                            init.credentials = 'same-origin';
+                        }
                     }
                 } catch(err) {}
                 return _origFetch.call(this, input, init);
@@ -565,7 +565,10 @@
             var _origOpen = XMLHttpRequest.prototype.open;
             var _origSend = XMLHttpRequest.prototype.send;
             XMLHttpRequest.prototype.open = function() {
+                var method = arguments[0] || 'GET';
                 var url = arguments[1] || '';
+                this.__requestMethod = method;
+                this.__requestUrl = url;
                 this.__isSameOrigin = (
                     typeof url === 'string' && (
                         url.startsWith('/') ||
@@ -578,15 +581,18 @@
             XMLHttpRequest.prototype.send = function() {
                 try {
                     if (this.__isSameOrigin) {
+                        var skipHeavy = shouldSkipHeavyDeviceHeaders(this.__requestUrl, this.__requestMethod);
                         var devKey  = window.getOrCreateDeviceKey ? window.getOrCreateDeviceKey() : '';
-                        var devFp   = window.getDeviceFingerprint ? window.getDeviceFingerprint() : '';
-                        var devMod  = window.getDeviceModel ? window.getDeviceModel() : '';
-                        var devMeta = window.getDeviceTelemetry ? JSON.stringify(window.getDeviceTelemetry()) : '';
+                        var devFp   = (!skipHeavy && window.getDeviceFingerprint) ? window.getDeviceFingerprint() : '';
+                        var devMod  = (!skipHeavy && window.getDeviceModel) ? window.getDeviceModel() : '';
+                        var devMeta = (!skipHeavy && window.getDeviceTelemetry) ? JSON.stringify(window.getDeviceTelemetry()) : '';
                         if (devKey) {
                             this.setRequestHeader('X-Device-Key', devKey);
-                            this.setRequestHeader('X-Device-Fingerprint', devFp || devKey);
-                            if (devMod) this.setRequestHeader('X-Device-Model', devMod);
-                            if (devMeta) this.setRequestHeader('X-Device-Metadata', devMeta);
+                            if (!skipHeavy) {
+                                this.setRequestHeader('X-Device-Fingerprint', devFp || devKey);
+                                if (devMod) this.setRequestHeader('X-Device-Model', devMod);
+                                if (devMeta) this.setRequestHeader('X-Device-Metadata', devMeta);
+                            }
                         }
                     }
                 } catch(e) {}
@@ -649,7 +655,8 @@
     let isCheckingVersion = false;
     let checkVersionPromise = null;
     let lastVersionCheckTime = 0;
-    const VERSION_CHECK_COOLDOWN_MS = 15 * 1000;
+    const VERSION_CHECK_POLL_MS = 600000; // 10 minutes
+    const VERSION_CHECK_COOLDOWN_MS = 300000; // 5 minutes
 
     // ── Handle URL Version Query Sync & Parameter Cleanup ──
     try {
@@ -1287,7 +1294,7 @@
             }
             try {
                 const lastTabCheck = Number(sessionStorage.getItem('pwa_last_version_check_at') || 0);
-                if (lastTabCheck > 0 && (now - lastTabCheck < 45000)) {
+                if (lastTabCheck > 0 && (now - lastTabCheck < VERSION_CHECK_COOLDOWN_MS)) {
                     lastVersionCheckTime = lastTabCheck;
                     return { upToDate: true };
                 }
@@ -1450,50 +1457,53 @@
         }
     } catch(e) {}
 
-    // Defer background version check so page navigation & back buttons never contend with /pwa/version.
-    // Recent checks within 45s across navigations in the same tab are skipped automatically.
+    // Defer initial background version check well past FCP/LCP/TTI so page loads never contend with /pwa/version.
     setTimeout(() => {
-        if (document.visibilityState === 'visible') {
+        if (document.visibilityState !== 'visible') return;
+        if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(() => {
+                if (document.visibilityState === 'visible') {
+                    checkServerVersion(false);
+                }
+            }, { timeout: 5000 });
+        } else {
             checkServerVersion(false);
         }
-    }, 2500);
+    }, 15000);
 
-    // Check active tabs often enough that a release is not delayed by a long polling interval.
-    // Focus, reconnect, and service-worker signals also trigger an immediate check.
+    // Light periodic check every 10 minutes while the tab is visible.
     setInterval(() => {
         if (document.visibilityState === 'visible') {
             checkServerVersion(false);
         }
-    }, 45 * 1000);
+    }, VERSION_CHECK_POLL_MS);
 
-    // Coalesce lifecycle signals into one immediate check when a user returns.
-    // Force bypasses the normal polling cooldown, which may have just elapsed in
-    // a backgrounded mobile tab while its interval timer was throttled.
+    // Coalesce focus/visibility signals with a 5-minute cooldown instead of forcing on every tab switch.
     let resumeVersionCheckTimer = null;
-    function checkVersionOnResume() {
+    function checkVersionOnResume(force = false) {
         if (document.visibilityState !== 'visible') return;
         if (resumeVersionCheckTimer) clearTimeout(resumeVersionCheckTimer);
         resumeVersionCheckTimer = setTimeout(() => {
             resumeVersionCheckTimer = null;
-            checkServerVersion(true);
+            checkServerVersion(force);
         }, 250);
     }
 
-    // 4. Tab visibility change (e.g. user returns to the app from another tab/app)
-    document.addEventListener('visibilitychange', checkVersionOnResume);
+    // 4. Tab visibility change (enforces 5-minute cooldown)
+    document.addEventListener('visibilitychange', () => checkVersionOnResume(false));
 
-    // 5. Window focus
-    window.addEventListener('focus', checkVersionOnResume);
+    // 5. Window focus (enforces 5-minute cooldown)
+    window.addEventListener('focus', () => checkVersionOnResume(false));
 
-    // 6. Page show — only re-check when restored from bfcache (persisted === true), not on every fresh navigation
+    // 6. Page show — only re-check when restored from bfcache (persisted === true), respecting cooldown
     window.addEventListener('pageshow', (event) => {
         if (event && event.persisted) {
-            checkVersionOnResume();
+            checkVersionOnResume(false);
         }
     });
 
     // 7. Network reconnect
-    window.addEventListener('online', checkVersionOnResume);
+    window.addEventListener('online', () => checkVersionOnResume(true));
 
     // 8. Navigation state changes
     window.addEventListener('popstate', () => {
@@ -1517,9 +1527,6 @@
                     updateViaCache: 'none'
                 });
                 swRegistration = reg;
-
-                // Check for waiting service worker updates in background without blocking initial navigation
-                try { reg.update().catch(() => {}); } catch(e) {}
 
                 // If an update is waiting:
                 if (reg.waiting) {
@@ -1551,11 +1558,11 @@
             }
         };
 
-        // Initialize immediately or on DOMContentLoaded — NEVER wait for window.load!
-        if (document.readyState !== 'loading') {
+        // Defer service worker registration until after window load so critical page resources win bandwidth.
+        if (document.readyState === 'complete') {
             initServiceWorker();
         } else {
-            document.addEventListener('DOMContentLoaded', initServiceWorker);
+            window.addEventListener('load', initServiceWorker, { once: true });
         }
     }
 

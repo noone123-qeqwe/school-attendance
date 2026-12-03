@@ -64,9 +64,9 @@ class AppServiceProvider extends ServiceProvider
             // per HTTP request instead of repeating file and database reads for
             // every component. Console jobs and tests can render views after
             // changing settings, so they continue to read fresh values.
-            $request = request();
+            $request = app()->bound('request') ? request() : null;
             $cacheKey = 'shared_version_view_data';
-            $cacheForRequest = !app()->runningUnitTests() && $request->route() !== null;
+            $cacheForRequest = !app()->runningUnitTests() && !app()->runningInConsole() && $request !== null;
             if ($cacheForRequest && $request->attributes->has($cacheKey)) {
                 $view->with($request->attributes->get($cacheKey));
                 return;
@@ -75,10 +75,13 @@ class AppServiceProvider extends ServiceProvider
             $versionService = app(VersionService::class);
             $latestVer = $versionService->getLatestVersion();
             $installedVer = $versionService->getInstalledVersion();
+            $swCacheVer = $versionService->getSwVersion();
+            $swFileMtime = @filemtime(public_path('sw.js')) ?: time();
+            $swQueryVer = 'v' . preg_replace('/[^0-9]/', '', (string) $swCacheVer) . '_' . $swFileMtime;
 
             $data = [
                 'appVersion'             => $latestVer,
-                'appVersionTag'          => $versionService->getVersionTag(),
+                'appVersionTag'          => 'v' . ltrim($latestVer, 'vV '),
                 'appCurrentVersion'      => $installedVer,
                 'appLatestVersion'       => $latestVer,
                 'appBuild'               => $versionService->getBuild(),
@@ -86,9 +89,11 @@ class AppServiceProvider extends ServiceProvider
                 'releaseDate'            => $versionService->getReleaseDate(),
                 'appReleaseDate'         => $versionService->getFormattedReleaseDate(),
                 'appInstalledVersion'    => $installedVer,
-                'appInstalledVersionTag' => $versionService->getInstalledVersionTag(),
-                'appIsUpToDate'          => $versionService->isUpToDate(),
-                'appMetadata'            => $versionService->getFullMetadata(),
+                'appInstalledVersionTag' => 'v' . ltrim($installedVer, 'vV '),
+                'appIsUpToDate'          => version_compare($installedVer, $latestVer, '>='),
+                'swCacheVer'             => $swCacheVer,
+                'swFileMtime'            => $swFileMtime,
+                'swQueryVer'             => $swQueryVer,
             ];
             if ($cacheForRequest) {
                 $request->attributes->set($cacheKey, $data);
