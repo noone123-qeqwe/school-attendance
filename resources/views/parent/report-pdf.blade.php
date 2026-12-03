@@ -41,7 +41,7 @@
         </tr>
         <tr>
             <td><strong>Course & Year:</strong> {{ $child->course }} - Year {{ $child->year_level }}</td>
-            <td><strong>Report Date:</strong> {{ now()->format('F d, Y') }}</td>
+            <td><strong>Report Date:</strong> {{ now('Asia/Manila')->format('F d, Y') }}</td>
         </tr>
     </table>
 

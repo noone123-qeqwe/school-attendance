@@ -905,11 +905,21 @@ class OtpController extends Controller
             return back()->withErrors(['otp' => 'This email address is unverified. ' . $result['message']])->withInput($request->except('current_password'));
         }
 
-        $oldMasked = OtpService::maskEmail((string) $user->email);
+        $oldEmail = strtolower(trim((string) $user->email));
+        $oldMasked = OtpService::maskEmail($oldEmail);
         $user->update([
             'email' => $newEmail,
             'email_verified_at' => $pendingTarget === 'current' ? null : now(),
         ]);
+
+        if ($user->isParent() && $oldEmail !== '') {
+            $childIds = $user->children()->pluck('users.id');
+            if ($childIds->isNotEmpty()) {
+                User::whereIn('id', $childIds)
+                    ->where('guardian_email', $oldEmail)
+                    ->update(['guardian_email' => $newEmail]);
+            }
+        }
         $user->tokens()->delete();
         session()->forget(['pending_new_email', 'pending_email_otp_target']);
         $request->session()->regenerate();

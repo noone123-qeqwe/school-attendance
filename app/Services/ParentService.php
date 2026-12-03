@@ -5,28 +5,40 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\Otp;
 use App\Models\Notification;
+use App\View\Composers\SidebarComposer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
+use DomainException;
 use Exception;
 
 class ParentService
 {
     /**
      * Start the linking process by finding the student and sending an OTP to them.
+     * Avoids revealing whether arbitrary student IDs exist or are inactive.
      */
     public function initiateLink(User $parent, string $studentNumber): void
     {
-        $student = $this->findStudent($studentNumber);
+        if (!$parent->isParent()) {
+            throw new DomainException('Only parent accounts can link to students.');
+        }
 
-        // Prevent duplicate link if student is already linked to this parent
+        try {
+            $student = $this->findStudent($studentNumber);
+        } catch (Exception) {
+            // Do not disclose whether a student ID belongs to an active account.
+            return;
+        }
+
+        // Only reveal already-linked state for a student already attached to this parent
         if ($parent->children()->where('student_id', $student->id)->exists()) {
-            throw new Exception("This student ({$student->name}) is already linked to your account.");
+            throw new DomainException("This student ({$student->name}) is already linked to your account.");
         }
 
         $cooldown = Otp::getCooldownRemaining($student->id, 'parent_link');
         if ($cooldown > 0) {
-            throw new Exception("Please wait {$cooldown} seconds before requesting another linking code.");
+            throw new DomainException("Please wait {$cooldown} seconds before requesting another linking code.");
         }
 
         // Generate OTP for the student
@@ -42,55 +54,93 @@ class ParentService
      */
     public function verifyAndLink(User $parent, string $studentNumber, string $otpCode): User
     {
-        $student = $this->findStudent($studentNumber);
+        if (!$parent->isParent()) {
+            throw new DomainException('Only parent accounts can link to students.');
+        }
+
+        $cleanOtp = trim($otpCode);
+        if (strlen($cleanOtp) !== 6 || !ctype_digit($cleanOtp)) {
+            throw new DomainException('Please enter a valid 6-digit confirmation code.');
+        }
+
+        try {
+            $student = $this->findStudent($studentNumber);
+        } catch (Exception) {
+            // Do not reveal whether a student ID belongs to an active account.
+            throw new DomainException('Invalid student ID or expired confirmation code.');
+        }
 
         if ($parent->children()->where('student_id', $student->id)->exists()) {
-            throw new Exception("This student ({$student->name}) is already linked to your account.");
+            throw new DomainException("This student ({$student->name}) is already linked to your account.");
         }
 
         if (Otp::hasExceededVerifyAttempts($student->id, 'parent_link')) {
             Otp::invalidatePrevious($student->id, 'parent_link');
-            throw new Exception('Too many failed attempts. Please request a new linking code.');
+            throw new DomainException('Too many failed attempts. Please request a new linking code.');
         }
 
-        $otpRecord = Otp::where('user_id', $student->id)
-                        ->where('code', trim($otpCode))
-                        ->where('purpose', 'parent_link')
-                        ->first();
+        $outcome = DB::transaction(function () use ($parent, $student, $cleanOtp) {
+            $otpRecord = Otp::where('user_id', $student->id)
+                ->where('code', $cleanOtp)
+                ->where('purpose', 'parent_link')
+                ->where('used', false)
+                ->where('expires_at', '>', now())
+                ->lockForUpdate()
+                ->first();
 
-        if (!$otpRecord || !$otpRecord->isValid()) {
+            if (!$otpRecord) {
+                return ['status' => 'invalid_code'];
+            }
+
+            if (DB::table('parent_student')
+                ->where('parent_id', $parent->id)
+                ->where('student_id', $student->id)
+                ->exists()) {
+                return ['status' => 'already_linked'];
+            }
+
+            $otpRecord->update(['used' => true]);
+            Otp::clearFailedVerify($student->id, 'parent_link');
+
+            DB::table('parent_student')->insertOrIgnore([
+                'parent_id' => $parent->id,
+                'student_id' => $student->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if (empty($student->guardian_email) && !empty($parent->email)) {
+                $student->update(['guardian_email' => $parent->email]);
+            }
+
+            return ['status' => 'ok', 'student' => $student->fresh()];
+        });
+
+        if ($outcome['status'] === 'already_linked') {
+            throw new DomainException("This student ({$student->name}) is already linked to your account.");
+        }
+
+        if ($outcome['status'] === 'invalid_code') {
             $fails = Otp::recordFailedVerify($student->id, 'parent_link');
             if ($fails >= Otp::MAX_VERIFY_ATTEMPTS) {
                 Otp::invalidatePrevious($student->id, 'parent_link');
-                throw new Exception('Too many failed attempts. This linking code has been invalidated.');
+                throw new DomainException('Too many failed attempts. This linking code has been invalidated.');
             }
-            throw new Exception("Invalid or expired OTP.");
+            throw new DomainException('Invalid student ID or expired confirmation code.');
         }
 
-        // Mark OTP used & clear failure count
-        $otpRecord->update(['used' => true]);
-        Otp::clearFailedVerify($student->id, 'parent_link');
+        /** @var User $student */
+        $student = $outcome['student'];
 
-        // Link parent to student in pivot table
-        DB::table('parent_student')->insertOrIgnore([
-            'parent_id' => $parent->id,
-            'student_id' => $student->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        // Keep student's guardian_email in sync if not set
-        if (empty($student->guardian_email) && !empty($parent->email)) {
-            $student->update(['guardian_email' => $parent->email]);
-        }
-
-        // Notify both parties
+        // Notify both parties and invalidate sidebar caches
         $this->notifyPair(
             $parent,
             $student,
             "You have successfully linked your account to student {$student->name} ({$student->student_number}).",
             "Your parent/guardian {$parent->name} ({$parent->email}) has linked to your student profile."
         );
+        SidebarComposer::forgetParentCache((int) $parent->id);
+        SidebarComposer::forgetStudentCache((int) $student->id);
 
         return $student;
     }
@@ -137,28 +187,28 @@ class ParentService
     public function verifyAndLinkWithStudentCode(User $parent, string $studentNumber, string $code): User
     {
         if (!$parent->isParent()) {
-            throw new Exception("Only parent accounts can link to students using this code.");
+            throw new DomainException("Only parent accounts can link to students using this code.");
         }
 
         $cleanCode = trim($code);
         if (strlen($cleanCode) !== 6 || !ctype_digit($cleanCode)) {
-            throw new Exception("Please enter a valid 6-digit linking code.");
+            throw new DomainException("Please enter a valid 6-digit linking code.");
         }
 
         try {
             $student = $this->findStudent($studentNumber);
         } catch (Exception) {
             // Do not reveal whether a student ID belongs to an active account.
-            throw new Exception('Invalid student ID or expired Link Code.');
+            throw new DomainException('Invalid student ID or expired Link Code.');
         }
 
         if ($parent->children()->where('student_id', $student->id)->exists()) {
-            throw new Exception("This student ({$student->name}) is already linked to your account.");
+            throw new DomainException("This student ({$student->name}) is already linked to your account.");
         }
 
         if (Otp::hasExceededVerifyAttempts($student->id, 'student_parent_invite')) {
             Otp::invalidatePrevious($student->id, 'student_parent_invite');
-            throw new Exception('Too many failed attempts. Ask the student to generate a new Link Code.');
+            throw new DomainException('Too many failed attempts. Ask the student to generate a new Link Code.');
         }
 
         $outcome = DB::transaction(function () use ($parent, $student, $cleanCode) {
@@ -201,27 +251,29 @@ class ParentService
         });
 
         if ($outcome['status'] === 'already_linked') {
-            throw new Exception("This student ({$student->name}) is already linked to your account.");
+            throw new DomainException("This student ({$student->name}) is already linked to your account.");
         }
 
         if ($outcome['status'] === 'invalid_code') {
             $fails = Otp::recordFailedVerify($student->id, 'student_parent_invite');
             if ($fails >= Otp::MAX_VERIFY_ATTEMPTS) {
                 Otp::invalidatePrevious($student->id, 'student_parent_invite');
-                throw new Exception('Too many failed attempts. Ask the student to generate a new Link Code.');
+                throw new DomainException('Too many failed attempts. Ask the student to generate a new Link Code.');
             }
-            throw new Exception('Invalid student ID or expired Link Code.');
+            throw new DomainException('Invalid student ID or expired Link Code.');
         }
 
         $student = $outcome['student'];
 
-        // Send notifications
+        // Send notifications and invalidate sidebar caches
         $this->notifyPair(
             $parent,
             $student,
             "Successfully linked to student {$student->name} ({$student->student_number}) via instant link code.",
             "Your parent/guardian {$parent->name} ({$parent->email}) has connected to your account using your Link Code."
         );
+        SidebarComposer::forgetParentCache((int) $parent->id);
+        SidebarComposer::forgetStudentCache((int) $student->id);
 
         return $student;
     }
@@ -233,12 +285,12 @@ class ParentService
     public function unlink(User $actor, User $parent, User $student): void
     {
         // Authorization check: Actor must be the parent or an admin (students cannot revoke guardian links)
-        if ($actor->id === $student->id && !$actor->isAdmin()) {
-            throw new Exception("Students are not authorized to revoke guardian connections.");
+        if ((int) $actor->id === (int) $student->id && !$actor->isAdmin()) {
+            throw new DomainException("Students are not authorized to revoke guardian connections.");
         }
 
-        if ($actor->id !== $parent->id && !$actor->isAdmin()) {
-            throw new Exception("You are not authorized to unlink this connection.");
+        if ((int) $actor->id !== (int) $parent->id && !$actor->isAdmin()) {
+            throw new DomainException("You are not authorized to unlink this connection.");
         }
 
         $deleted = DB::table('parent_student')
@@ -247,7 +299,7 @@ class ParentService
             ->delete();
 
         if (!$deleted) {
-            throw new Exception("No active connection found between this parent and student.");
+            throw new DomainException("No active connection found between this parent and student.");
         }
 
         // Manage guardian_email fallback
@@ -259,7 +311,7 @@ class ParentService
         }
 
         // Notify both parties about the unlink event
-        if ($actor->id === $parent->id) {
+        if ((int) $actor->id === (int) $parent->id) {
             Notification::create([
                 'user_id' => $student->id,
                 'sent_by' => $parent->id,
@@ -272,21 +324,6 @@ class ParentService
                 'sent_by' => null,
                 'type'    => 'student_unlinked',
                 'message' => "You have unlinked student {$student->name} from your account.",
-                'is_read' => false,
-            ]);
-        } elseif ($actor->id === $student->id) {
-            Notification::create([
-                'user_id' => $parent->id,
-                'sent_by' => $student->id,
-                'type'    => 'student_unlinked',
-                'message' => "Student {$student->name} has removed your guardian link from their profile.",
-                'is_read' => false,
-            ]);
-            Notification::create([
-                'user_id' => $student->id,
-                'sent_by' => null,
-                'type'    => 'parent_unlinked',
-                'message' => "You have removed {$parent->name} from your linked guardians.",
                 'is_read' => false,
             ]);
         } else {
@@ -306,6 +343,9 @@ class ParentService
                 'is_read' => false,
             ]);
         }
+
+        SidebarComposer::forgetParentCache((int) $parent->id);
+        SidebarComposer::forgetStudentCache((int) $student->id);
     }
 
     /**
@@ -314,17 +354,17 @@ class ParentService
     public function linkDirectlyByAdmin(User $admin, User $parent, User $student): void
     {
         if (!$admin->isAdmin()) {
-            throw new Exception("Only administrators can perform administrative parent linking.");
+            throw new DomainException("Only administrators can perform administrative parent linking.");
         }
         if (!$parent->isParent()) {
-            throw new Exception("The selected account is not registered as a parent.");
+            throw new DomainException("The selected account is not registered as a parent.");
         }
         if (!$student->isStudent()) {
-            throw new Exception("The selected account is not a student.");
+            throw new DomainException("The selected account is not a student.");
         }
 
         if ($parent->children()->where('student_id', $student->id)->exists()) {
-            throw new Exception("Parent {$parent->name} is already linked to {$student->name}.");
+            throw new DomainException("Parent {$parent->name} is already linked to {$student->name}.");
         }
 
         DB::table('parent_student')->insertOrIgnore([
@@ -344,6 +384,8 @@ class ParentService
             "An administrator linked your account to student {$student->name} ({$student->student_number}).",
             "An administrator linked parent/guardian {$parent->name} ({$parent->email}) to your profile."
         );
+        SidebarComposer::forgetParentCache((int) $parent->id);
+        SidebarComposer::forgetStudentCache((int) $student->id);
     }
 
     /**

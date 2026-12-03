@@ -7,12 +7,19 @@ use App\Models\Attendance;
 use App\Models\Notification;
 use App\Models\Warning;
 use App\Models\ExcuseSubmission;
+use App\Services\AnalyticsService;
+use App\View\Composers\SidebarComposer;
+use DomainException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Carbon\Carbon;
 use App\Services\ParentService;
 use Exception;
-use Illuminate\Support\Facades\Hash;
 use App\Models\Subject;
 use App\Support\ParentNavigation;
 
@@ -80,10 +87,14 @@ class ParentController extends Controller
         // Fetch related data in bulk for all children to prevent N+1 queries
         $childIds = $children->pluck('id');
 
+        $now = now('Asia/Manila');
+        $todayDate = $now->toDateString();
+        $currentDayName = $now->format('l');
+
         $allStreakRecords = $childIds->isNotEmpty()
             ? Attendance::whereIn('user_id', $childIds)
-                ->where('date', '>=', now()->subDays(60)->toDateString())
-                ->select('user_id', 'date', 'status')
+                ->where('date', '>=', $now->copy()->subDays(60)->toDateString())
+                ->select('user_id', 'date', 'status', 'excused')
                 ->orderBy('date', 'desc')
                 ->get()
                 ->groupBy('user_id')
@@ -111,18 +122,16 @@ class ParentController extends Controller
         $allSubjectAttendanceRows = $childIds->isNotEmpty()
             ? Attendance::whereIn('user_id', $childIds)
                 ->selectRaw("user_id, subject_code,
-                    SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END) as present_cnt,
-                    SUM(CASE WHEN status = 'Late' THEN 1 ELSE 0 END) as late_cnt,
-                    SUM(CASE WHEN status = 'Absent' THEN 1 ELSE 0 END) as absent_cnt")
+                    SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Present' THEN 1 ELSE 0 END) as present_cnt,
+                    SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Late' THEN 1 ELSE 0 END) as late_cnt,
+                    SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Absent' THEN 1 ELSE 0 END) as absent_cnt,
+                    SUM(CASE WHEN COALESCE(excused, 0) = 1 OR status = 'Excused' THEN 1 ELSE 0 END) as excused_cnt")
                 ->groupBy('user_id', 'subject_code')
                 ->toBase()
                 ->get()
                 ->groupBy('user_id')
             : collect();
 
-        $now = now('Asia/Manila');
-        $todayDate = $now->toDateString();
-        $currentDayName = $now->format('l');
         $scheduleService = app(\App\Services\StudentScheduleService::class);
         $dayOrder = ['Monday' => 1, 'Tuesday' => 2, 'Wednesday' => 3, 'Thursday' => 4, 'Friday' => 5, 'Saturday' => 6, 'Sunday' => 7];
 
@@ -168,20 +177,21 @@ class ParentController extends Controller
             $present = (int) $childAttRows->sum('present_cnt');
             $late = (int) $childAttRows->sum('late_cnt');
             $absent = (int) $childAttRows->sum('absent_cnt');
+            $excusedAtt = (int) $childAttRows->sum('excused_cnt');
 
             // Historical missed classes calculation (precomputed in batch)
             $absent += (int) ($missedByChildId[(int) $child->id] ?? 0);
-            $total = $present + $late + $absent;
-            $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
+            $total = $present + $late + $absent + $excusedAtt;
+            $rate = $total > 0 ? round((($present + $late + $excusedAtt) / $total) * 100) : 0;
 
-            // Attendance streak
+            // Attendance streak (excused absences do not break a valid streak)
             $streakCount = 0;
             $streakRecords = collect($allStreakRecords->get($child->id, []))
                 ->take(60)
                 ->groupBy(fn($r) => \Carbon\Carbon::parse($r->date)->toDateString());
 
             foreach ($streakRecords as $dayRecords) {
-                $allOnTime = $dayRecords->every(fn($r) => in_array(strtolower($r->status), ['present', 'late']));
+                $allOnTime = $dayRecords->every(fn($r) => (bool) ($r->excused ?? false) || in_array(strtolower((string) $r->status), ['present', 'late', 'excused'], true));
                 if ($allOnTime) {
                     $streakCount++;
                 } else {
@@ -195,7 +205,7 @@ class ParentController extends Controller
             // Pending & approved excuses from combined query
             $childExcuseCounts = collect($excuseCountsByChild->get($child->id, []))->pluck('count', 'status');
             $pendingExcuses = (int) $childExcuseCounts->get('pending', 0);
-            $excused = (int) $childExcuseCounts->get('approved', 0);
+            $excused = max($excusedAtt, (int) $childExcuseCounts->get('approved', 0));
 
             // Subject attendance breakdown & upcoming class schedule
             $enrolledSubjects = $subjectsByChildId[(int) $child->id] ?? collect();
@@ -205,8 +215,9 @@ class ParentController extends Controller
                 $sp = (int) ($row->present_cnt ?? 0);
                 $sl = (int) ($row->late_cnt ?? 0);
                 $sa = (int) ($row->absent_cnt ?? 0);
-                $st = $sp + $sl + $sa;
-                $sRate = $st > 0 ? (int) round((($sp + $sl) / $st) * 100) : 100;
+                $se = (int) ($row->excused_cnt ?? 0);
+                $st = $sp + $sl + $sa + $se;
+                $sRate = $st > 0 ? (int) round((($sp + $sl + $se) / $st) * 100) : 100;
 
                 return (object) [
                     'code' => (string) $subj->code,
@@ -214,6 +225,7 @@ class ParentController extends Controller
                     'present' => $sp,
                     'late' => $sl,
                     'absent' => $sa,
+                    'excused' => $se,
                     'total' => $st,
                     'rate' => $sRate,
                 ];
@@ -224,15 +236,17 @@ class ParentController extends Controller
                     $sp = (int) ($row->present_cnt ?? 0);
                     $sl = (int) ($row->late_cnt ?? 0);
                     $sa = (int) ($row->absent_cnt ?? 0);
-                    $st = $sp + $sl + $sa;
+                    $se = (int) ($row->excused_cnt ?? 0);
+                    $st = $sp + $sl + $sa + $se;
                     return (object) [
                         'code' => (string) $code,
                         'name' => (string) ($fallbackSubjectLookup->get($code) ?? $code),
                         'present' => $sp,
                         'late' => $sl,
                         'absent' => $sa,
+                        'excused' => $se,
                         'total' => $st,
-                        'rate' => $st > 0 ? (int) round((($sp + $sl) / $st) * 100) : 100,
+                        'rate' => $st > 0 ? (int) round((($sp + $sl + $se) / $st) * 100) : 100,
                     ];
                 })->values();
             }
@@ -319,9 +333,8 @@ class ParentController extends Controller
     public function linkChildForm()
     {
         $user = Auth::user();
-        $linkedChildren = $user->children()->with(['attendances' => function ($q) {
-            $q->orderBy('date', 'desc')->take(1);
-        }])->get();
+        $linkedChildren = $user->children()->orderBy('name')->get();
+        $user->setRelation('children', $linkedChildren);
 
         return view('parent.link-child', compact('linkedChildren'));
     }
@@ -337,10 +350,21 @@ class ParentController extends Controller
 
         try {
             $this->parentService->initiateLink(Auth::user(), $request->student_number);
-            return response()->json(['success' => true, 'message' => 'An OTP has been sent to the student\'s school email.']);
-        } catch (Exception $e) {
-            \Illuminate\Support\Facades\Log::error("Parent link failed: " . $e->getMessage());
+            return response()->json([
+                'success' => true,
+                'message' => 'If a matching active student account exists, a confirmation code has been sent to their registered school email.',
+            ]);
+        } catch (DomainException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('Parent link OTP failed', [
+                'parent_id' => Auth::id(),
+                'error' => $e->getMessage(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to send confirmation code right now. Please try again.',
+            ], 500);
         }
     }
 
@@ -365,8 +389,17 @@ class ParentController extends Controller
                     'student_number' => $student->student_number,
                 ],
             ]);
-        } catch (Exception $e) {
+        } catch (DomainException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('Parent verify OTP link failed', [
+                'parent_id' => Auth::id(),
+                'error' => $e->getMessage(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to verify linking code right now. Please try again.',
+            ], 500);
         }
     }
 
@@ -393,8 +426,17 @@ class ParentController extends Controller
                     'student_number' => $student->student_number,
                 ],
             ]);
-        } catch (Exception $e) {
+        } catch (DomainException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('Parent instant code link failed', [
+                'parent_id' => Auth::id(),
+                'error' => $e->getMessage(),
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to verify linking code right now. Please try again.',
+            ], 500);
         }
     }
 
@@ -404,13 +446,24 @@ class ParentController extends Controller
     public function unlinkChild(Request $request)
     {
         $request->validate([
-            'student_id' => 'required|exists:users,id',
+            'student_id' => 'required|integer|exists:users,id',
         ]);
 
-        $child = User::findOrFail((int) $request->student_id);
+        $parent = Auth::user();
+        $child = $parent->children()->where('users.id', $request->integer('student_id'))->first();
+        if (!$child) {
+            $msg = 'No active connection found between your account and this student.';
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 403);
+            }
+            return back()->with('error', $msg);
+        }
 
         try {
-            $this->parentService->unlink(Auth::user(), Auth::user(), $child);
+            $this->parentService->unlink($parent, $parent, $child);
+            if ((int) $request->session()->get(ParentNavigation::selectionKey($parent)) === (int) $child->id) {
+                $request->session()->forget(ParentNavigation::selectionKey($parent));
+            }
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
@@ -418,11 +471,22 @@ class ParentController extends Controller
                 ]);
             }
             return back()->with('success', "Successfully disconnected {$child->name}.");
-        } catch (Exception $e) {
+        } catch (DomainException $e) {
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
             }
             return back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('Parent unlink child failed', [
+                'parent_id' => $parent->id,
+                'student_id' => $child->id,
+                'error' => $e->getMessage(),
+            ]);
+            $msg = 'Unable to disconnect student right now. Please try again.';
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 500);
+            }
+            return back()->with('error', $msg);
         }
     }
 
@@ -434,7 +498,11 @@ class ParentController extends Controller
         $this->authorizeChild($child);
         $requestedChild = $request->integer('child_id');
         if ($requestedChild && $requestedChild !== (int) $child->id) {
-            $child = Auth::user()->children()->whereKey($requestedChild)->first() ?? $child;
+            $resolved = Auth::user()->children()->whereKey($requestedChild)->first();
+            if ($resolved) {
+                $child = $resolved;
+                $request->session()->put(ParentNavigation::selectionKey(Auth::user()), $child->id);
+            }
         }
 
         return redirect()->to(route('parent.calendar', [
@@ -465,7 +533,8 @@ class ParentController extends Controller
                 $query->where(fn ($query) => $query->where('excused', true)
                     ->orWhere('status', 'Excused'));
             } else {
-                $query->where('status', $status)->where('excused', false);
+                $query->where('status', $status)
+                    ->where(fn ($query) => $query->where('excused', false)->orWhereNull('excused'));
             }
         }
         if (isset($filters['date_from'])) {
@@ -478,23 +547,25 @@ class ParentController extends Controller
         $records = $query->paginate(20)->withQueryString()->appends(['child_id' => $child->id])
             ->fragment('attendance-records');
 
-        // Stats
+        // Stats (excused absences count as excused, not unexcused absences)
         $stats = Attendance::where('user_id', $child->id)
             ->selectRaw('COUNT(*) as total')
-            ->selectRaw("SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END) as present")
-            ->selectRaw("SUM(CASE WHEN status = 'Late' THEN 1 ELSE 0 END) as late")
-            ->selectRaw("SUM(CASE WHEN status = 'Absent' THEN 1 ELSE 0 END) as absent")
+            ->selectRaw("SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Present' THEN 1 ELSE 0 END) as present")
+            ->selectRaw("SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Late' THEN 1 ELSE 0 END) as late")
+            ->selectRaw("SUM(CASE WHEN COALESCE(excused, 0) = 0 AND status = 'Absent' THEN 1 ELSE 0 END) as absent")
+            ->selectRaw("SUM(CASE WHEN COALESCE(excused, 0) = 1 OR status = 'Excused' THEN 1 ELSE 0 END) as excused")
             ->first();
 
         $present = (int) ($stats->present ?? 0);
         $late = (int) ($stats->late ?? 0);
         $absent = (int) ($stats->absent ?? 0);
+        $excused = (int) ($stats->excused ?? 0);
 
         // Historical missed classes calculation (reusing already-resolved enrolled subjects)
         $absent += app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->execute($child, $enrolledSubjects);
 
-        $total = $present + $late + $absent;
-        $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
+        $total = $present + $late + $absent + $excused;
+        $rate = $total > 0 ? round((($present + $late + $excused) / $total) * 100) : 0;
 
         // Subjects for filter & hydrating record subject relations without duplicate subject queries
         $codes = Attendance::where('user_id', $child->id)->whereNotNull('subject_code')
@@ -549,8 +620,18 @@ class ParentController extends Controller
         $this->authorizeChild($child);
 
         // Ensure attendance belongs to the child
-        if ($attendance->user_id !== $child->id) {
+        if ((int) $attendance->user_id !== (int) $child->id) {
             abort(403, 'This attendance record does not belong to your child.');
+        }
+
+        if (!in_array($attendance->status, ['Absent', 'Late'], true)
+            || $attendance->excused
+            || $attendance->date->copy()->startOfDay()->isAfter(now('Asia/Manila')->endOfDay())) {
+            return redirect()->route('parent.excuses')->with('error', 'This attendance record is not eligible for an excuse submission.');
+        }
+
+        if (ExcuseSubmission::where('attendance_id', $attendance->id)->exists()) {
+            return redirect()->route('parent.excuses')->with('error', 'An excuse has already been submitted for this attendance record.');
         }
 
         $attendance->load('subject');
@@ -563,46 +644,7 @@ class ParentController extends Controller
      */
     public function storeExcuse(Request $request)
     {
-        $request->validate([
-            'attendance_id' => 'required|exists:attendances,id',
-            'reason' => 'required|string|max:1000',
-            'document' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
-        ]);
-
-        $attendance = Attendance::findOrFail($request->attendance_id);
-        $parent = Auth::user();
-
-        // Verify parent has access to this student
-        if (!$parent->children()->where('student_id', $attendance->user_id)->exists()) {
-            abort(403, 'Unauthorized.');
-        }
-
-        if (!in_array($attendance->status, ['Absent', 'Late'], true)
-            || $attendance->date->copy()->startOfDay()->isAfter(today())) {
-            return back()->with('error', 'Excuses can only be submitted for recorded absences or late arrivals.');
-        }
-
-        // Check if excuse already exists
-        $existingExcuse = ExcuseSubmission::where('attendance_id', $attendance->id)->first();
-        if ($existingExcuse) {
-            return back()->with('error', 'An excuse has already been submitted for this attendance record.');
-        }
-
-        $data = [
-            'user_id' => $attendance->user_id,
-            'attendance_id' => $attendance->id,
-            'reason' => $request->reason,
-            'status' => 'pending',
-        ];
-
-        if ($request->hasFile('document')) {
-            $path = app(\App\Services\ExcuseAttachmentStorage::class)->store($request->file('document'));
-            $data['attachments'] = [$path];
-        }
-
-        ExcuseSubmission::create($data);
-
-        return redirect()->route('parent.excuses')->with('success', 'Excuse submitted successfully. It will be reviewed by the teacher.');
+        return $this->persistParentExcuse($request, false);
     }
 
     /**
@@ -611,13 +653,17 @@ class ParentController extends Controller
     public function createGeneralExcuse()
     {
         $parent = Auth::user();
-        // Load children and their un-excused absent/late attendances
-        $children = $parent->children()->with(['attendances' => function ($q) {
+        $todayManila = now('Asia/Manila')->toDateString();
+        // Load children and their eligible un-excused absent/late attendances
+        $children = $parent->children()->with(['attendances' => function ($q) use ($todayManila) {
             $q->whereIn('status', ['Absent', 'Late'])
+              ->where(fn ($sub) => $sub->where('excused', false)->orWhereNull('excused'))
+              ->where('date', '<=', $todayManila)
               ->doesntHave('excuseSubmission')
               ->with('subject')
               ->orderBy('date', 'desc');
         }])->get();
+        $parent->setRelation('children', $children);
 
         return view('parent.excuse-form-general', compact('children'));
     }
@@ -627,13 +673,18 @@ class ParentController extends Controller
      */
     public function storeGeneralExcuse(Request $request)
     {
-        $request->validate([
-            'attendance_id' => 'required|exists:attendances,id',
+        return $this->persistParentExcuse($request, true);
+    }
+
+    private function persistParentExcuse(Request $request, bool $withInput)
+    {
+        $validated = $request->validate([
+            'attendance_id' => 'required|integer|exists:attendances,id',
             'reason' => 'required|string|max:1000',
             'document' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
-        $attendance = Attendance::findOrFail($request->attendance_id);
+        $attendance = Attendance::with(['subject', 'user'])->findOrFail((int) $validated['attendance_id']);
         $parent = Auth::user();
 
         // Verify parent has access to this student
@@ -641,30 +692,95 @@ class ParentController extends Controller
             abort(403, 'Unauthorized.');
         }
 
+        $errorRedirect = fn (string $message) => $withInput
+            ? back()->with('error', $message)->withInput()
+            : back()->with('error', $message);
+
         if (!in_array($attendance->status, ['Absent', 'Late'], true)
-            || $attendance->date->copy()->startOfDay()->isAfter(today())) {
-            return back()->with('error', 'Excuses can only be submitted for recorded absences or late arrivals.')->withInput();
+            || $attendance->excused
+            || $attendance->date->copy()->startOfDay()->isAfter(now('Asia/Manila')->endOfDay())) {
+            return $errorRedirect('Excuses can only be submitted for unexcused recorded absences or late arrivals.');
         }
 
-        // Check if excuse already exists
-        $existingExcuse = ExcuseSubmission::where('attendance_id', $attendance->id)->first();
-        if ($existingExcuse) {
-            return back()->with('error', 'An excuse has already been submitted for this attendance record.')->withInput();
+        if (ExcuseSubmission::where('attendance_id', $attendance->id)->exists()) {
+            return $errorRedirect('An excuse has already been submitted for this attendance record.');
         }
 
-        $data = [
-            'user_id' => $attendance->user_id,
-            'attendance_id' => $attendance->id,
-            'reason' => $request->reason,
-            'status' => 'pending',
-        ];
-
+        $storedPath = null;
         if ($request->hasFile('document')) {
-            $path = app(\App\Services\ExcuseAttachmentStorage::class)->store($request->file('document'));
-            $data['attachments'] = [$path];
+            $storedPath = app(\App\Services\ExcuseAttachmentStorage::class)->store($request->file('document'));
         }
 
-        ExcuseSubmission::create($data);
+        $cleanupFile = static function (?string $path): void {
+            if ($path) {
+                try {
+                    Storage::disk(app(\App\Services\ExcuseAttachmentStorage::class)->diskName())->delete($path);
+                } catch (\Throwable) {
+                }
+            }
+        };
+
+        $reason = trim($validated['reason']);
+        $description = "Submitted by Parent/Guardian: {$parent->name}\n\nExplanation:\n{$reason}";
+
+        try {
+            $created = DB::transaction(function () use ($attendance, $reason, $description, $storedPath) {
+                $existsLocked = ExcuseSubmission::where('attendance_id', $attendance->id)
+                    ->lockForUpdate()
+                    ->exists();
+                if ($existsLocked) {
+                    return false;
+                }
+
+                ExcuseSubmission::create([
+                    'user_id' => $attendance->user_id,
+                    'attendance_id' => $attendance->id,
+                    'reason' => Str::limit($reason, 250),
+                    'description' => $description,
+                    'attachments' => $storedPath ? [$storedPath] : null,
+                    'status' => 'pending',
+                ]);
+
+                return true;
+            });
+        } catch (QueryException) {
+            $cleanupFile($storedPath);
+            return $errorRedirect('An excuse has already been submitted for this attendance record.');
+        } catch (\Throwable $e) {
+            $cleanupFile($storedPath);
+            throw $e;
+        }
+
+        if (!$created) {
+            $cleanupFile($storedPath);
+            return $errorRedirect('An excuse has already been submitted for this attendance record.');
+        }
+
+        // Notify subject instructor and invalidate sidebar/dashboard caches
+        $subject = $attendance->subject ?? Subject::where('code', $attendance->subject_code)->first();
+        $instructorId = $subject?->instructor_id;
+        if ($instructorId) {
+            try {
+                $studentName = $attendance->user?->name ?? 'Student';
+                $dateLabel = $attendance->date?->format('M d, Y') ?? 'a class session';
+                Notification::create([
+                    'user_id' => $instructorId,
+                    'related_user_id' => $attendance->user_id,
+                    'sent_by' => $parent->id,
+                    'type' => 'excuse_submitted',
+                    'subject_code' => $attendance->subject_code,
+                    'message' => "Parent/Guardian {$parent->name} submitted an excuse letter for {$studentName} in {$attendance->subject_code} ({$dateLabel}).",
+                    'is_read' => false,
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('Failed notifying teacher of parent excuse submission: ' . $e->getMessage());
+            }
+            SidebarComposer::forgetTeacherCache((int) $instructorId);
+            AnalyticsService::forgetTeacherDashboardCache((int) $instructorId, $attendance->date?->toDateString());
+        }
+
+        SidebarComposer::forgetParentCache((int) $parent->id);
+        SidebarComposer::forgetStudentCache((int) $attendance->user_id);
 
         return redirect()->route('parent.excuses')->with('success', 'Excuse submitted successfully. It will be reviewed by the teacher.');
     }
@@ -683,11 +799,16 @@ class ParentController extends Controller
             ->whereIn('user_id', $childIds)
             ->orderBy('created_at', 'desc');
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        if ($request->filled('status') && in_array($request->input('status'), ['pending', 'approved', 'rejected'], true)) {
+            $query->where('status', $request->input('status'));
         }
         if ($request->filled('child_id')) {
-            $query->where('user_id', $request->child_id);
+            $childId = $request->integer('child_id');
+            if ($childIds->contains($childId)) {
+                $query->where('user_id', $childId);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         $excuses = $query->paginate(20)->withQueryString();
@@ -698,9 +819,7 @@ class ParentController extends Controller
     public function showExcuse(ExcuseSubmission $excuseSubmission)
     {
         $parent = Auth::user();
-        $childIds = $parent->children()->pluck('users.id');
-
-        if (!$childIds->contains($excuseSubmission->user_id)) {
+        if (!$parent->children()->where('student_id', $excuseSubmission->user_id)->exists()) {
             abort(403, 'Unauthorized access to this excuse submission.');
         }
 
@@ -712,20 +831,37 @@ class ParentController extends Controller
     public function storeExcuseComment(Request $request, ExcuseSubmission $excuseSubmission)
     {
         $parent = Auth::user();
-        $childIds = $parent->children()->pluck('users.id');
-
-        if (!$childIds->contains($excuseSubmission->user_id)) {
+        if (!$parent->children()->where('student_id', $excuseSubmission->user_id)->exists()) {
             abort(403, 'Unauthorized access to this excuse submission.');
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'body' => 'required|string|max:1000',
         ]);
 
         $excuseSubmission->comments()->create([
             'user_id' => $parent->id,
-            'body' => $request->body,
+            'body' => $validated['body'],
         ]);
+
+        $attendance = $excuseSubmission->attendance()->with('subject')->first();
+        $subject = $attendance?->subject ?? ($attendance?->subject_code ? Subject::where('code', $attendance->subject_code)->first() : null);
+        if ($subject?->instructor_id) {
+            try {
+                Notification::create([
+                    'user_id' => $subject->instructor_id,
+                    'related_user_id' => $excuseSubmission->user_id,
+                    'sent_by' => $parent->id,
+                    'type' => 'excuse_comment',
+                    'subject_code' => $attendance?->subject_code,
+                    'message' => "{$parent->name} commented on an excuse request for {$attendance->subject_code}.",
+                    'is_read' => false,
+                ]);
+                SidebarComposer::forgetTeacherCache((int) $subject->instructor_id);
+            } catch (\Throwable $e) {
+                Log::warning('Failed notifying teacher of parent excuse comment: ' . $e->getMessage());
+            }
+        }
 
         return back()->with('success', 'Comment added.');
     }
@@ -743,6 +879,7 @@ class ParentController extends Controller
         $recipientIds[] = $parent->id;
 
         $query = Notification::with(['user', 'relatedStudent', 'sender', 'subject', 'parentReads' => fn ($q) => $q->where('parent_id', $parent->id)])
+            ->active()
             ->whereIn('user_id', $recipientIds)
             ->orderBy('created_at', 'desc');
 
@@ -761,7 +898,7 @@ class ParentController extends Controller
             }
         }
         if ($request->query('type') === 'absence') {
-            $query->whereIn('type', ['absence', 'absence_alert']);
+            $query->whereIn('type', ['absence', 'absence_alert', 'absent_alert']);
         } elseif ($request->query('type') === 'warning') {
             $query->where('type', 'like', 'warning%');
         } elseif ($request->filled('type')) {
@@ -771,7 +908,7 @@ class ParentController extends Controller
         $notifications = $query->paginate(20)->withQueryString();
         $notifications->getCollection()->each(function (Notification $notification) use ($parent) {
             if ((int) $notification->user_id !== (int) $parent->id) {
-                $notification->setAttribute('is_read', $notification->parentReads->isNotEmpty());
+                $notification->setAttribute('is_read', (bool) $notification->is_read || $notification->parentReads->isNotEmpty());
             }
         });
 
@@ -785,20 +922,33 @@ class ParentController extends Controller
     {
         $parent = Auth::user();
         Notification::where('user_id', $parent->id)
+            ->active()
             ->where('is_read', false)
             ->update(['is_read' => true]);
 
-        $childNotificationIds = Notification::whereIn('user_id', $parent->children()->pluck('users.id'))
-            ->where('is_read', false)
-            ->pluck('id');
-        if ($childNotificationIds->isNotEmpty()) {
-            $now = now();
-            \App\Models\ParentNotificationRead::upsert(
-                $childNotificationIds->map(fn ($id) => ['parent_id' => $parent->id, 'notification_id' => $id, 'read_at' => $now])->all(),
-                ['parent_id', 'notification_id'],
-                ['read_at'],
-            );
+        $childIds = $parent->children()->pluck('users.id');
+        if ($childIds->isNotEmpty()) {
+            $childNotificationIds = Notification::whereIn('user_id', $childIds)
+                ->active()
+                ->where('is_read', false)
+                ->whereNotExists(function ($sub) use ($parent) {
+                    $sub->selectRaw('1')
+                        ->from('parent_notification_reads')
+                        ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
+                        ->where('parent_notification_reads.parent_id', $parent->id);
+                })
+                ->pluck('id');
+            if ($childNotificationIds->isNotEmpty()) {
+                $now = now();
+                \App\Models\ParentNotificationRead::upsert(
+                    $childNotificationIds->map(fn ($id) => ['parent_id' => $parent->id, 'notification_id' => $id, 'read_at' => $now])->all(),
+                    ['parent_id', 'notification_id'],
+                    ['read_at'],
+                );
+            }
         }
+
+        SidebarComposer::forgetParentCache((int) $parent->id);
 
         return response()->json(['success' => true]);
     }
@@ -820,21 +970,27 @@ class ParentController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $present = $attendances->where('status', 'Present')->count();
-        $late = $attendances->where('status', 'Late')->count();
-        $absent = $attendances->where('status', 'Absent')->count();
+        $excused = $attendances->filter(fn ($a) => (bool) $a->excused || $a->status === 'Excused')->count();
+        $present = $attendances->filter(fn ($a) => !$a->excused && $a->status === 'Present')->count();
+        $late = $attendances->filter(fn ($a) => !$a->excused && $a->status === 'Late')->count();
+        $absent = $attendances->filter(fn ($a) => !$a->excused && $a->status === 'Absent')->count();
 
         // Historical missed classes calculation
         $absent += app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->execute($child);
 
-        $total = $present + $late + $absent;
-        $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
+        $total = $present + $late + $absent + $excused;
+        $rate = $total > 0 ? round((($present + $late + $excused) / $total) * 100) : 0;
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('parent.report-pdf', compact(
-            'child', 'attendances', 'warnings', 'total', 'present', 'late', 'absent', 'rate'
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::setOptions([
+            'isRemoteEnabled' => false,
+            'dpi' => 150,
+            'isHtml5ParserEnabled' => true,
+        ])->loadView('parent.report-pdf', compact(
+            'child', 'attendances', 'warnings', 'total', 'present', 'late', 'absent', 'excused', 'rate'
         ));
 
-        return $pdf->download('Attendance_Report_' . $child->student_number . '.pdf');
+        $safeId = preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) ($child->student_number ?: $child->id)) ?: (string) $child->id;
+        return $pdf->download('Attendance_Report_' . $safeId . '.pdf');
     }
 
     public function calendar(Request $request)
@@ -843,8 +999,9 @@ class ParentController extends Controller
         $children = $parent->children()->get();
         $parent->setRelation('children', $children);
         $selectedChild = ParentNavigation::selectChild($children, $request);
-        $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: now()->year;
-        $month = filter_var($request->query('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: now()->month;
+        $nowManila = now('Asia/Manila');
+        $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: $nowManila->year;
+        $month = filter_var($request->query('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: $nowManila->month;
         $selectedChildSubjects = $selectedChild
             ? app(\App\Services\StudentScheduleService::class)->subjectsFor($selectedChild)
             : null;
@@ -858,21 +1015,30 @@ class ParentController extends Controller
 
         $monthStart = \Carbon\Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
         $monthEnd = \Carbon\Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
-        $initialCalendarEvents = $selectedChild
-            ? app(\App\Services\CalendarService::class)->getEventsForUser($parent, $monthStart, $monthEnd, (int) $selectedChild->id)
-            : collect();
+        $initialCalendarEvents = app(\App\Services\CalendarService::class)->getEventsForUser(
+            $parent,
+            $monthStart,
+            $monthEnd,
+            $selectedChild ? (int) $selectedChild->id : null
+        );
 
         return view('parent.calendar', compact('children', 'selectedChild', 'year', 'month', 'warnings', 'initialCalendarEvents') + $attendance);
     }
 
     public function data(Request $request, \App\Services\CalendarService $calendarService)
     {
-        $childId = $request->validate(['child_id' => ['nullable', 'integer', 'min:1']])['child_id'] ?? null;
+        $validated = $request->validate([
+            'child_id' => ['nullable', 'integer', 'min:1'],
+            'start' => ['nullable', 'date'],
+            'end' => ['nullable', 'date'],
+        ]);
+        $childId = $validated['child_id'] ?? null;
+
         return response()->json(
             $calendarService->getEventsForUser(
                 Auth::user(),
-                $request->query('start'),
-                $request->query('end'),
+                $validated['start'] ?? null,
+                $validated['end'] ?? null,
                 $childId !== null ? (int) $childId : null
             )
         )->header('Cache-Control', 'private, no-store');
@@ -882,6 +1048,7 @@ class ParentController extends Controller
     {
         $parent = Auth::user();
         $children = $parent->children()->get();
+        $parent->setRelation('children', $children);
         
         if ($children->isEmpty()) {
             return view('parent.schedule', ['children' => $children, 'selectedChild' => null, 'weeklySchedule' => [], 'days' => []]);
@@ -935,9 +1102,10 @@ class ParentController extends Controller
         $user = Auth::user();
         $linkedChildren = $user->children()
             ->withCount([
-                'attendances as present_count' => fn ($q) => $q->where('status', 'Present'),
-                'attendances as late_count' => fn ($q) => $q->where('status', 'Late'),
-                'attendances as absent_count' => fn ($q) => $q->where('status', 'Absent'),
+                'attendances as present_count' => fn ($q) => $q->where('status', 'Present')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused')),
+                'attendances as late_count' => fn ($q) => $q->where('status', 'Late')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused')),
+                'attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused')),
+                'attendances as excused_count' => fn ($q) => $q->where(fn ($s) => $s->where('excused', true)->orWhere('status', 'Excused')),
             ])
             ->get();
         $user->setRelation('children', $linkedChildren);
@@ -949,49 +1117,58 @@ class ParentController extends Controller
     {
         $user = Auth::user();
 
-        $rules = [
+        // Password and email updates must go through the OTP-verified endpoints (otp.change / otp.email.change)
+        $request->validate([
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:20',
-            'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif,heic,heif|max:10240',
-        ];
-
-        if ($request->filled('current_password') || $request->filled('password')) {
-            $rules['current_password'] = 'required|current_password';
-            $rules['password'] = ['required', strong_password_rule(), 'confirmed'];
-        }
-
-        $request->validate($rules, [
+            'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:5120|dimensions:min_width=50,min_height=50,max_width=5000,max_height=5000',
+        ], [
             'profile_image.image' => 'The selected file must be a valid image.',
-            'profile_image.mimes' => 'Allowed formats: JPG, JPEG, PNG, WEBP, GIF, HEIC.',
-            'profile_image.max' => 'The profile image size must not exceed 10 MB.',
+            'profile_image.mimes' => 'Allowed formats: JPG, JPEG, PNG, WEBP, GIF.',
+            'profile_image.max' => 'The profile image size must not exceed 5 MB.',
         ]);
 
-        $user->name = $request->name;
-        $user->phone = $request->phone;
+        $previousImage = $user->profile_image;
+        $newImagePath = null;
 
         if ($request->hasFile('profile_image')) {
-            if ($user->profile_image && !str_starts_with($user->profile_image, 'http')) {
-                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_image);
+            $file = $request->file('profile_image');
+            $ext = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+                $ext = 'jpg';
             }
-            $path = $request->file('profile_image')->store('profile_images', 'public');
-            $user->profile_image = $path;
+            $newImagePath = $file->storeAs('profile_images', Str::uuid()->toString() . '.' . $ext, 'public');
+            $user->profile_image = $newImagePath;
         }
 
-        if ($request->filled('password')) {
-            $user->password = Hash::make($request->password);
-            $user->must_change_password = false;
-            $user->tokens()->delete();
-        }
+        $user->name = trim((string) $request->name);
+        $user->phone = $request->filled('phone') ? trim((string) $request->phone) : null;
 
         // Update notification preferences
-        $preferences = $user->notification_preferences ?? [];
-        $preferences['email_notifications'] = $request->has('email_notifications');
-        $preferences['push_notifications'] = $request->has('push_notifications');
-        $preferences['email'] = $request->has('email_notifications');
-        $preferences['in_app'] = $request->has('push_notifications');
+        $preferences = is_array($user->notification_preferences) ? $user->notification_preferences : [];
+        $emailEnabled = $request->boolean('email_notifications');
+        $pushEnabled = $request->boolean('push_notifications');
+        $preferences['email_notifications'] = $emailEnabled;
+        $preferences['push_notifications'] = $pushEnabled;
+        $preferences['email'] = $emailEnabled;
+        $preferences['push'] = $pushEnabled;
+        $preferences['in_app'] = $pushEnabled;
         $user->notification_preferences = $preferences;
 
-        $user->save();
+        try {
+            $user->save();
+        } catch (\Throwable $e) {
+            if ($newImagePath) {
+                Storage::disk('public')->delete($newImagePath);
+            }
+            throw $e;
+        }
+
+        if ($newImagePath && $previousImage && !str_starts_with($previousImage, 'http')) {
+            Storage::disk('public')->delete($previousImage);
+        }
+
+        SidebarComposer::forgetParentCache((int) $user->id);
 
         return back()->with('success', 'Profile updated successfully.');
     }

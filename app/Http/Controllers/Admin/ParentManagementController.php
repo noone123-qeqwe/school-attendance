@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\OtpService;
 use App\Services\ParentService;
+use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -231,8 +232,10 @@ class ParentManagementController extends Controller
             if (empty($studentToLink->guardian_email)) {
                 $studentToLink->update(['guardian_email' => $parent->email]);
             }
+            SidebarComposer::forgetStudentCache((int) $studentToLink->id);
             $linkNotice = " and connected to student {$studentToLink->name}";
         }
+        SidebarComposer::forgetParentCache((int) $parent->id);
 
         return redirect()->route('admin.parents.index')->with('success', "Parent account '{$parent->name}' updated successfully{$linkNotice}.");
     }
@@ -268,6 +271,7 @@ class ParentManagementController extends Controller
 
         // Remove linked pivot records
         DB::table('parent_student')->where('parent_id', $parent->id)->delete();
+        SidebarComposer::forgetParentCache((int) $parent->id);
         $name = $parent->name;
         $parent->delete();
 

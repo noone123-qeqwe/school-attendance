@@ -16,12 +16,21 @@ class ParentMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!Auth::check()) {
+        $user = $request->user() ?? Auth::user();
+        $wantsJson = $request->expectsJson() || $request->ajax() || $request->is('api/*');
+
+        if (!$user) {
+            if ($wantsJson) {
+                return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+            }
+
             return redirect()->route('login')->with('error', 'Please log in to access the parent portal.');
         }
 
-        $user = Auth::user();
         if ($user->role !== 'parent') {
+            if ($wantsJson) {
+                return response()->json(['success' => false, 'message' => 'Access denied. Parent portal access required.'], 403);
+            }
             if ($user->isAdmin()) {
                 return redirect()->route('admin.dashboard')->with('error', 'Access denied. Parent portal access required.');
             } elseif ($user->isTeacher()) {
@@ -31,6 +40,11 @@ class ParentMiddleware
             }
             return redirect()->route('login')->with('error', 'Access denied. Parent portal access required.');
         }
+
+        if (!$request->is('api/*') && $request->hasSession() && $request->session()->get('user_role') !== $user->role) {
+            $request->session()->put('user_role', $user->role);
+        }
+
         return $next($request);
     }
 }

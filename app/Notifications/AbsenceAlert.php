@@ -30,13 +30,22 @@ class AbsenceAlert extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        // Support custom semaphore channel via App\Channels\SemaphoreChannel
-        return ['mail', \App\Channels\SemaphoreChannel::class];
+        $channels = [];
+        $prefs = is_array($notifiable->notification_preferences ?? null)
+            ? $notifiable->notification_preferences
+            : [];
+        $emailAllowed = ($prefs['email_notifications'] ?? $prefs['email'] ?? true) !== false;
+        if ($emailAllowed) {
+            $channels[] = 'mail';
+        }
+        $channels[] = \App\Channels\SemaphoreChannel::class;
+
+        return $channels;
     }
 
     private function isStudentNotifiable(object $notifiable): bool
     {
-        return ($notifiable->id ?? null) === $this->attendance->user_id
+        return (int) ($notifiable->id ?? 0) === (int) $this->attendance->user_id
             || (($notifiable->role ?? null) === 'student');
     }
 
@@ -94,15 +103,19 @@ class AbsenceAlert extends Notification implements ShouldQueue
         $studentName = $this->attendance->user->name ?? 'Student';
         $status = $this->attendance->status ?? 'Absent';
 
+        $dateLabel = $this->attendance->date
+            ? \Illuminate\Support\Carbon::parse($this->attendance->date)->format('Y-m-d')
+            : '';
+
         return [
             'type' => 'absence_alert',
             'attendance_id' => $this->attendance->id,
             'student_name' => $studentName,
             'subject_code' => $this->attendance->subject_code,
-            'date' => $this->attendance->date,
+            'date' => $dateLabel,
             'message' => $this->isStudentNotifiable($notifiable)
-                ? "You were marked {$status} in {$this->attendance->subject_code} on {$this->attendance->date}."
-                : "Your child, {$studentName}, was marked {$status} in {$this->attendance->subject_code} on {$this->attendance->date}.",
+                ? "You were marked {$status} in {$this->attendance->subject_code} on {$dateLabel}."
+                : "Your child, {$studentName}, was marked {$status} in {$this->attendance->subject_code} on {$dateLabel}.",
         ];
     }
 }

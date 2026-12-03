@@ -22,8 +22,38 @@ class CalendarService
         $startDate = $this->safeDateString($start);
         $endDate = $this->safeDateString($end);
 
-        // If user is a parent, we optionally fetch their children's attendance
-        // but for now, they want to see school events/holidays via Event model
+        // Authorize parent child selection early before querying events/holidays
+        $selectedChildren = collect();
+        $subjectsByChildAndCode = [];
+        $selectedChildSubjectIds = null;
+        if ($user->isParent()) {
+            $childrenCollection = $user->relationLoaded('children')
+                ? $user->children
+                : $user->children()->get();
+            $allChildIds = $childrenCollection->pluck('id');
+            abort_if($childId !== null && !$allChildIds->contains($childId), 403);
+            $selectedChildren = $childId === null
+                ? $childrenCollection
+                : $childrenCollection->where('id', $childId)->values();
+
+            if ($selectedChildren->isNotEmpty()) {
+                $scheduleService = app(StudentScheduleService::class);
+                $subjectIds = [];
+                foreach ($selectedChildren as $child) {
+                    $childSubjects = $scheduleService->subjectsFor($child);
+                    $subjectsByChildAndCode[(int) $child->id] = $childSubjects->keyBy('code');
+                    foreach ($childSubjects as $subj) {
+                        $subjectIds[] = (int) $subj->id;
+                    }
+                }
+                if ($childId !== null) {
+                    $selectedChildSubjectIds = array_flip(array_values(array_unique(array_filter($subjectIds))));
+                }
+            } elseif ($childId !== null) {
+                $selectedChildSubjectIds = [];
+            }
+        }
+
         $eventQuery = Event::visibleTo($user)->where('status', '!=', 'cancelled');
 
         if ($startDate !== null) {
@@ -34,6 +64,16 @@ class CalendarService
         }
 
         $fetchedEvents = $eventQuery->get();
+
+        // When a parent filters by a specific child, restrict class/exam events to that child's subjects
+        if ($user->isParent() && $selectedChildSubjectIds !== null) {
+            $fetchedEvents = $fetchedEvents->filter(function (Event $event) use ($selectedChildSubjectIds): bool {
+                if (!in_array($event->type, ['class', 'exam'], true)) {
+                    return true;
+                }
+                return $event->class_id !== null && isset($selectedChildSubjectIds[(int) $event->class_id]);
+            })->values();
+        }
 
         $ownedSubjectIds = null;
         if ($user->isTeacher() && $fetchedEvents->isNotEmpty()) {
@@ -71,24 +111,10 @@ class CalendarService
 
         // If the user is a parent, also fetch and format attendance records for their children
         if ($user->isParent()) {
-            $childrenCollection = $user->relationLoaded('children')
-                ? $user->children
-                : $user->children()->get();
-            $allChildIds = $childrenCollection->pluck('id');
-            abort_if($childId !== null && !$allChildIds->contains($childId), 403);
-            $selectedChildren = $childId === null
-                ? $childrenCollection
-                : $childrenCollection->where('id', $childId)->values();
             $childIds = $selectedChildren->pluck('id');
 
             if ($childIds->isNotEmpty()) {
-                $scheduleService = app(StudentScheduleService::class);
-                $subjectsByChildAndCode = [];
                 $childrenById = $selectedChildren->keyBy('id');
-
-                foreach ($selectedChildren as $child) {
-                    $subjectsByChildAndCode[(int) $child->id] = $scheduleService->subjectsFor($child)->keyBy('code');
-                }
 
                 $attendanceQuery = Attendance::whereIn('user_id', $childIds);
 

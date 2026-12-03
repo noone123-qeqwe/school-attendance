@@ -24,22 +24,46 @@ class ParentApiController extends Controller
 
     public function dashboard(Request $request)
     {
-        $user = Auth::user();
-        $children = $user->children()->with([
-            'attendances' => function ($q) {
-                $q->orderBy('date', 'desc')->take(10);
-            },
-            'attendances.subject',
-        ])->get();
+        $user = $request->user() ?? Auth::user();
+        $children = $user->children()
+            ->select([
+                'users.id',
+                'users.name',
+                'users.student_number',
+                'users.course',
+                'users.year_level',
+                'users.semester',
+                'users.section',
+                'users.profile_image',
+            ])
+            ->with([
+                'attendances' => function ($q) {
+                    $q->select([
+                        'id',
+                        'user_id',
+                        'subject_id',
+                        'subject_code',
+                        'subject_name',
+                        'status',
+                        'excused',
+                        'time_in',
+                        'time_out',
+                        'date',
+                        'method',
+                    ])->orderByDesc('date')->orderByDesc('id')->take(10);
+                },
+                'attendances.subject:id,code,name',
+            ])
+            ->get();
 
         $childIds = $children->pluck('id');
-        $today = now();
+        $today = now('Asia/Manila');
         $thirtyDaysAgoStr = $today->copy()->subDays(29)->toDateString();
 
         // Bulk-fetch attendance rows (lightweight stdClass), warnings, pending excuse counts, and missed sessions
         $allAttendanceByChild = $childIds->isNotEmpty()
             ? Attendance::whereIn('user_id', $childIds)
-                ->select('user_id', 'date', 'status')
+                ->select('user_id', 'date', 'status', 'excused')
                 ->orderByDesc('date')
                 ->toBase()
                 ->get()
@@ -48,7 +72,8 @@ class ParentApiController extends Controller
 
         $allWarningsByChild = $childIds->isNotEmpty()
             ? Warning::whereIn('user_id', $childIds)
-                ->with('subject')
+                ->select(['id', 'user_id', 'subject_code', 'type', 'message', 'created_at'])
+                ->with('subject:id,code,name')
                 ->orderByDesc('created_at')
                 ->get()
                 ->groupBy('user_id')
@@ -76,6 +101,7 @@ class ParentApiController extends Controller
         }
 
         $childrenData = $children->map(function ($child) use (
+            $request,
             $allAttendanceByChild,
             $allWarningsByChild,
             $pendingExcusesByChild,
@@ -88,40 +114,50 @@ class ParentApiController extends Controller
             $present = 0;
             $late = 0;
             $absent = 0;
+            $excused = 0;
             $byDate = [];
             $trendBuckets = [];
 
             foreach ($rows as $row) {
                 $status = ucfirst(strtolower(trim((string) $row->status)));
+                $isExcused = (bool) ($row->excused ?? false) || $status === 'Excused';
                 $dateStr = substr((string) $row->date, 0, 10);
 
-                if ($status === 'Present') {
+                if ($isExcused) {
+                    $excused++;
+                    $effectiveStatus = 'Excused';
+                } elseif ($status === 'Present') {
                     $present++;
+                    $effectiveStatus = 'Present';
                 } elseif ($status === 'Late') {
                     $late++;
+                    $effectiveStatus = 'Late';
                 } elseif ($status === 'Absent') {
                     $absent++;
+                    $effectiveStatus = 'Absent';
+                } else {
+                    $effectiveStatus = $status;
                 }
 
-                $byDate[$dateStr][] = $status;
+                $byDate[$dateStr][] = $effectiveStatus;
 
                 if ($dateStr >= $thirtyDaysAgoStr) {
-                    $trendBuckets[$dateStr][$status] = ($trendBuckets[$dateStr][$status] ?? 0) + 1;
+                    $trendBuckets[$dateStr][$effectiveStatus] = ($trendBuckets[$dateStr][$effectiveStatus] ?? 0) + 1;
                 }
             }
 
             // Historical missed classes calculation (batched)
             $absent += (int) ($missedByChild[$child->id] ?? 0);
 
-            $total = $present + $late + $absent;
-            $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
+            $total = $present + $late + $absent + $excused;
+            $rate = $total > 0 ? round((($present + $late + $excused) / $total) * 100) : 0;
 
-            // Attendance streak (rows are already ordered by date desc)
+            // Attendance streak (rows are already ordered by date desc; excused counts as valid)
             $streakCount = 0;
             foreach ($byDate as $statuses) {
                 $allOnTime = true;
                 foreach ($statuses as $st) {
-                    if ($st !== 'Present' && $st !== 'Late') {
+                    if (!in_array($st, ['Present', 'Late', 'Excused'], true)) {
                         $allOnTime = false;
                         break;
                     }
@@ -141,7 +177,7 @@ class ParentApiController extends Controller
                 $dayKey = $dayMeta['key'];
                 $trendLabels[] = $dayMeta['label'];
                 $bucket = $trendBuckets[$dayKey] ?? [];
-                $trendPresent[] = ($bucket['Present'] ?? 0) + ($bucket['Late'] ?? 0);
+                $trendPresent[] = ($bucket['Present'] ?? 0) + ($bucket['Late'] ?? 0) + ($bucket['Excused'] ?? 0);
                 $trendAbsent[] = $bucket['Absent'] ?? 0;
             }
 
@@ -149,12 +185,26 @@ class ParentApiController extends Controller
             $pendingExcuses = (int) $pendingExcusesByChild->get($child->id, 0);
 
             return [
-                'child' => $child,
+                'child' => [
+                    'id' => $child->id,
+                    'name' => $child->name,
+                    'student_number' => $child->student_number,
+                    'course' => $child->course,
+                    'year_level' => $child->year_level,
+                    'semester' => $child->semester,
+                    'section' => $child->section,
+                    'profile_photo_url' => $child->profile_photo_url,
+                    'recent_attendances' => $child->attendances
+                        ->map(fn (Attendance $att) => (new ParentAttendanceResource($att))->toArray($request))
+                        ->values()
+                        ->all(),
+                ],
                 'stats' => [
                     'total' => $total,
                     'present' => $present,
                     'late' => $late,
                     'absent' => $absent,
+                    'excused' => $excused,
                     'rate' => $rate,
                     'streak' => $streakCount,
                 ],
@@ -171,6 +221,8 @@ class ParentApiController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => $childrenData,
+        ], 200, [
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 
@@ -202,9 +254,10 @@ class ParentApiController extends Controller
         }
         if (isset($filters['status'])) {
             if ($filters['status'] === 'Excused') {
-                $query->where('excused', true);
+                $query->where(fn ($q) => $q->where('excused', true)->orWhere('status', 'Excused'));
             } else {
-                $query->where('status', $filters['status'])->where('excused', false);
+                $query->where('status', $filters['status'])
+                    ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'));
             }
         }
         if (isset($filters['date_from'])) {

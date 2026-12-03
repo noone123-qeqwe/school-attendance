@@ -126,6 +126,23 @@ class Event extends Model
                       $subQ->whereIn('class_id', $user->subjects()->pluck('id'));
                   } elseif ($user->isStudent()) {
                       $subQ->whereIn('class_id', app(\App\Services\StudentScheduleService::class)->subjectsFor($user)->pluck('id')->all());
+                  } elseif ($user->isParent()) {
+                      $children = $user->relationLoaded('children') ? $user->children : $user->children()->get();
+                      $scheduleService = app(\App\Services\StudentScheduleService::class);
+                      $childSubjectIds = [];
+                      foreach ($children as $child) {
+                          foreach ($scheduleService->subjectsFor($child) as $subj) {
+                              $childSubjectIds[] = (int) $subj->id;
+                          }
+                      }
+                      $childSubjectIds = array_values(array_unique(array_filter($childSubjectIds)));
+                      if ($childSubjectIds !== []) {
+                          $subQ->whereIn('class_id', $childSubjectIds);
+                      } else {
+                          $subQ->whereRaw('1 = 0');
+                      }
+                  } else {
+                      $subQ->whereRaw('1 = 0');
                   }
               });
         });

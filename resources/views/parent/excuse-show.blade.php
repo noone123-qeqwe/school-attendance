@@ -28,11 +28,11 @@
                 </div>
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Subject</span>
-                    <span style="font-size:12.5px;text-align:right;font-weight:500;">{{ $excuseSubmission->attendance->subject->name ?? $excuseSubmission->attendance->subject_code }}</span>
+                    <span style="font-size:12.5px;text-align:right;font-weight:500;">{{ $excuseSubmission->attendance?->subject?->name ?? $excuseSubmission->attendance?->subject_code ?? 'Unavailable' }}</span>
                 </div>
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Date of Absence</span>
-                    <span class="pf-mono" style="font-size:12px;">{{ \Carbon\Carbon::parse($excuseSubmission->attendance->date)->format('l, M d, Y') }}</span>
+                    <span class="pf-mono" style="font-size:12px;">{{ $excuseSubmission->attendance?->date ? \Carbon\Carbon::parse($excuseSubmission->attendance->date)->format('l, M d, Y') : 'Unavailable' }}</span>
                 </div>
             </div>
 

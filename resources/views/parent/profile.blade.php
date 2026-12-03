@@ -213,8 +213,9 @@
                             <div class="pf-stack" style="gap:8px;">
                                 @foreach($linkedChildren as $lc)
                                     @php
-                                        $lcTotal = (int) $lc->present_count + (int) $lc->late_count + (int) $lc->absent_count;
-                                        $lcRate = $lcTotal > 0 ? round((($lc->present_count + $lc->late_count) / $lcTotal) * 100) : null;
+                                        $lcExcused = (int) ($lc->excused_count ?? 0);
+                                        $lcTotal = (int) $lc->present_count + (int) $lc->late_count + (int) $lc->absent_count + $lcExcused;
+                                        $lcRate = $lcTotal > 0 ? round((($lc->present_count + $lc->late_count + $lcExcused) / $lcTotal) * 100) : null;
                                         $lcParts = preg_split('/\s+/', trim((string) $lc->name)) ?: [];
                                         $lcInit = mb_strtoupper(mb_substr($lcParts[0] ?? 'S', 0, 1)) . mb_strtoupper(mb_substr($lcParts[count($lcParts) - 1] ?? '', 0, 1));
                                     @endphp

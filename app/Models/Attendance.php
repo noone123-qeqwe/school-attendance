@@ -113,27 +113,40 @@ class Attendance extends Model
                     }
 
                     $formattedDate = $attendance->date ? $attendance->date->format('M d, Y') : 'Session';
-                    $signedUrl = \Illuminate\Support\Facades\URL::signedRoute('guest.excuse', ['attendance' => $attendance->id]);
+                    $signedUrl = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+                        'guest.excuse',
+                        now()->addDays(14),
+                        ['attendance' => $attendance->id]
+                    );
 
                     \App\Models\Notification::create([
                         'user_id' => $attendance->user_id,
                         'type' => 'absence_alert',
                         'subject_code' => $attendance->subject_code,
                         'message' => "{$student->name} was marked Absent in {$attendance->subject_code} on {$formattedDate}.",
-                        'is_read' => false
+                        'is_read' => false,
                     ]);
-                    
+                    \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
+
                     $parents = $student->parents;
                     if ($parents && $parents->isNotEmpty()) {
                         foreach ($parents as $parent) {
-                            \App\Models\Notification::create([
-                                'user_id' => $parent->id,
-                                'related_user_id' => $student->id,
-                                'type' => 'absence_alert',
-                                'subject_code' => $attendance->subject_code,
-                                'message' => "{$student->name} was marked Absent in {$attendance->subject_code} on {$formattedDate}.",
-                                'is_read' => false
-                            ]);
+                            if (!$parent->isActive()) {
+                                continue;
+                            }
+
+                            $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
+                            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) !== false) {
+                                \App\Models\Notification::create([
+                                    'user_id' => $parent->id,
+                                    'related_user_id' => $student->id,
+                                    'type' => 'absence_alert',
+                                    'subject_code' => $attendance->subject_code,
+                                    'message' => "{$student->name} was marked Absent in {$attendance->subject_code} on {$formattedDate}.",
+                                    'is_read' => false,
+                                ]);
+                                \App\View\Composers\SidebarComposer::forgetParentCache((int) $parent->id);
+                            }
 
                             try {
                                 $parent->notify(new \App\Notifications\AbsenceAlert($attendance, $signedUrl));

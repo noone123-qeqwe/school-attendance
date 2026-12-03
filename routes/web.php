@@ -582,26 +582,26 @@ Route::middleware(['auth', 'parent'])->prefix('parent')->name('parent.')->group(
     Route::post('/link-child/verify-otp', [App\Http\Controllers\ParentController::class, 'verifyLinkOtp'])->middleware('throttle:otp.verify')->name('link.verify-otp');
     Route::post('/link-child/code', [App\Http\Controllers\ParentController::class, 'linkWithCode'])
         ->middleware('throttle:parent-link-code')->name('link.code');
-    Route::post('/link-child/unlink', [App\Http\Controllers\ParentController::class, 'unlinkChild'])->name('link.unlink');
+    Route::post('/link-child/unlink', [App\Http\Controllers\ParentController::class, 'unlinkChild'])->middleware('throttle:20,1')->name('link.unlink');
     
     Route::get('/child/{child}', [App\Http\Controllers\ParentController::class, 'childDetail'])->name('child');
-    Route::get('/child/{child}/report', [App\Http\Controllers\ParentController::class, 'downloadReport'])->name('child.report');
+    Route::get('/child/{child}/report', [App\Http\Controllers\ParentController::class, 'downloadReport'])->middleware('throttle:20,1')->name('child.report');
     Route::get('/child/{child}/warnings', [App\Http\Controllers\ParentController::class, 'childWarnings'])->name('child.warnings');
     Route::get('/child/{child}/excuse/{attendance}', [App\Http\Controllers\ParentController::class, 'submitExcuse'])->name('child.excuse');
-    Route::post('/excuse', [App\Http\Controllers\ParentController::class, 'storeExcuse'])->name('excuse.store');
+    Route::post('/excuse', [App\Http\Controllers\ParentController::class, 'storeExcuse'])->middleware('throttle:15,1')->name('excuse.store');
     Route::get('/excuses', [App\Http\Controllers\ParentController::class, 'excuses'])->name('excuses');
     Route::get('/excuses/new', [App\Http\Controllers\ParentController::class, 'createGeneralExcuse'])->name('excuses.create_general');
-    Route::post('/excuses/new', [App\Http\Controllers\ParentController::class, 'storeGeneralExcuse'])->name('excuses.store_general');
+    Route::post('/excuses/new', [App\Http\Controllers\ParentController::class, 'storeGeneralExcuse'])->middleware('throttle:15,1')->name('excuses.store_general');
     Route::get('/excuse/{excuseSubmission}/detail', [App\Http\Controllers\ParentController::class, 'showExcuse'])->name('excuse.show');
-    Route::post('/excuse/{excuseSubmission}/comment', [App\Http\Controllers\ParentController::class, 'storeExcuseComment'])->name('excuse.comment');
+    Route::post('/excuse/{excuseSubmission}/comment', [App\Http\Controllers\ParentController::class, 'storeExcuseComment'])->middleware('throttle:30,1')->name('excuse.comment');
     Route::get('/notifications', [App\Http\Controllers\ParentController::class, 'notifications'])->name('notifications');
-    Route::post('/notifications/read', [App\Http\Controllers\ParentController::class, 'markNotificationsRead'])->name('notifications.read');
+    Route::post('/notifications/read', [App\Http\Controllers\ParentController::class, 'markNotificationsRead'])->middleware('throttle:30,1')->name('notifications.read');
     Route::get('/calendar', [App\Http\Controllers\ParentController::class, 'calendar'])->name('calendar');
     Route::get('/calendar/data', [App\Http\Controllers\ParentController::class, 'data'])->name('calendar.data');
     Route::get('/attendance-calendar', [App\Http\Controllers\ParentController::class, 'attendanceCalendar'])->name('attendance.calendar');
     Route::get('/schedule', [App\Http\Controllers\ParentController::class, 'schedule'])->name('schedule');
     Route::get('/profile', [App\Http\Controllers\ParentController::class, 'profile'])->name('profile');
-    Route::post('/profile', [App\Http\Controllers\ParentController::class, 'updateProfile'])->name('profile.update');
+    Route::post('/profile', [App\Http\Controllers\ParentController::class, 'updateProfile'])->middleware('throttle:20,1')->name('profile.update');
 });
 
 // Admin Routes (Admins only)

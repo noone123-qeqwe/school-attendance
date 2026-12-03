@@ -451,7 +451,7 @@
                     <div class="info-chip">
                         <div class="info-chip-label"><i class="bi bi-clock-history me-1"></i> Submission Deadline</div>
                         <div class="info-chip-val text-info">
-                            {{ now()->addDays(3)->format('M d, Y') }} (Standard)
+                            {{ now('Asia/Manila')->addDays(3)->format('M d, Y') }} (Standard)
                         </div>
                     </div>
                 </div>
@@ -466,7 +466,7 @@
                     <i class="bi bi-exclamation-circle me-2"></i> <span id="clientErrorMsg"></span>
                 </div>
 
-                <form id="guestExcuseForm" action="{{ \Illuminate\Support\Facades\URL::signedRoute('guest.excuse.store', ['attendance' => $attendance->id]) }}" method="POST" enctype="multipart/form-data">
+                <form id="guestExcuseForm" action="{{ \Illuminate\Support\Facades\URL::temporarySignedRoute('guest.excuse.store', now()->addHours(2), ['attendance' => $attendance->id]) }}" method="POST" enctype="multipart/form-data">
                     @csrf
 
                     <!-- Reason Category -->

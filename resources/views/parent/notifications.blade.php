@@ -56,7 +56,7 @@
                 @php
                     $t = strtolower((string) ($notif->type ?? 'info'));
                     $isWarning = str_starts_with($t, 'warning');
-                    $isAbsence = in_array($t, ['absence', 'absence_alert'], true);
+                    $isAbsence = in_array($t, ['absence', 'absence_alert', 'absent_alert'], true);
                     $isCheckin = in_array($t, ['checkin', 'attendance', 'present'], true);
                     $iconTone = $isWarning ? 'is-warning' : ($isAbsence ? 'is-absence' : ($isCheckin ? 'is-checkin' : 'is-info'));
                     $studentName = $notif->relatedStudent?->name ?? ($notif->user && (int) $notif->user_id !== (int) Auth::id() ? $notif->user->name : null);
