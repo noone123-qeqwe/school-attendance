@@ -302,7 +302,7 @@
                         </a>
                     </div>
                     @if($peerAvailable)
-                        <a href="{{ route('mobile.peer-snap') }}" class="sf-link" style="margin-top:9px;font-size:11.5px;">
+                        <a href="{{ route('peer-snap.index') }}" class="sf-link" style="margin-top:9px;font-size:11.5px;">
                             Need phone backup? Use Peer Snap →
                         </a>
                     @endif

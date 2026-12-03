@@ -1123,10 +1123,12 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'message' => 'Attendance session not found.'], 404);
         }
 
+        $todayManila = now('Asia/Manila')->toDateString();
+
         // Check if session has expired or ended
         if (!$session->active || now()->gt($session->session_ends_at)) {
             $att = Attendance::where('user_id', $user->id)
-                ->where('date', today()->toDateString())
+                ->where('date', $todayManila)
                 ->where(function ($q) use ($session) {
                     $q->where('session_id', $session->id);
                     if ($session->subject) {
@@ -1151,7 +1153,7 @@ class QrAttendanceController extends Controller
 
         // Find student attendance record
         $attendance = Attendance::where('user_id', $user->id)
-            ->where('date', today()->toDateString())
+            ->where('date', $todayManila)
             ->where(function ($q) use ($session) {
                 $q->where('session_id', $session->id);
                 if ($session->subject) {
@@ -1166,6 +1168,17 @@ class QrAttendanceController extends Controller
                 'success' => false,
                 'message' => 'No clock-in record found for this session. Please scan or enter attendance code first.'
             ], 404);
+        }
+
+        // Peer-verified students do not have a phone running GPS presence checks; retain peer status.
+        if (($attendance->verification_channel ?? '') === 'peer_biometric'
+            || ($attendance->method ?? '') === 'peer_biometric') {
+            return response()->json([
+                'success'           => true,
+                'status'            => $attendance->status,
+                'monitoring_status' => 'peer_verified',
+                'message'           => 'Attendance was verified via Peer Snap.',
+            ]);
         }
 
         // If student is already marked Escaped, escape remains final unless teacher overrides
@@ -1504,7 +1517,7 @@ class QrAttendanceController extends Controller
             return response()->json(['has_active_session' => false], 401);
         }
 
-        $todayDate = today()->toDateString();
+        $todayDate = now('Asia/Manila')->toDateString();
         $attendance = Attendance::with('session.subject')
             ->where('user_id', $user->id)
             ->where('date', $todayDate)
@@ -1525,9 +1538,11 @@ class QrAttendanceController extends Controller
 
         $now = now();
         $graceMinutes = $session->getGracePeriodMinutes();
+        $isPeerBiometric = ($attendance->verification_channel ?? '') === 'peer_biometric'
+            || ($attendance->method ?? '') === 'peer_biometric';
         $gpsVerificationEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
         if (!$gpsVerificationEnabled) {
-            if (!in_array($attendance->status, ['Escaped']) && $attendance->monitoring_status !== 'completed') {
+            if (!$isPeerBiometric && !in_array($attendance->status, ['Escaped']) && $attendance->monitoring_status !== 'completed') {
                 $attendance->update([
                     'monitoring_status' => 'disabled',
                     'last_location_check_at' => $now,
@@ -1542,7 +1557,7 @@ class QrAttendanceController extends Controller
                 'subject_code' => $session->subject_code,
                 'subject_name' => $session->subject->name ?? $session->subject_code,
                 'status' => $attendance->status,
-                'monitoring_status' => $attendance->status === 'Escaped' ? 'escaped' : 'disabled',
+                'monitoring_status' => $isPeerBiometric ? 'peer_verified' : ($attendance->status === 'Escaped' ? 'escaped' : 'disabled'),
                 'radius' => 0,
                 'grace_period_minutes' => 0,
                 'session_ends_at' => $session->session_ends_at->timestamp,
@@ -1560,7 +1575,7 @@ class QrAttendanceController extends Controller
             ?? $session->created_at 
             ?? now();
 
-        if (in_array($attendance->status, ['Present', 'Late'])) {
+        if (!$isPeerBiometric && in_array($attendance->status, ['Present', 'Late'])) {
             $minutesSinceLast = abs($now->diffInMinutes(Carbon::parse($lastCheck)));
             if ($minutesSinceLast >= $graceMinutes) {
                 $attendance->update([
@@ -1984,7 +1999,7 @@ class QrAttendanceController extends Controller
         if (!$subject) {
             return response()->json(['success' => false, 'message' => 'Class subject not found.'], 404);
         }
-        $now       = now();
+        $now       = now('Asia/Manila');
         $todayDate = $now->toDateString();
 
         $mismatchReason = $this->scheduleMismatchReason($subject, $user);
@@ -2122,10 +2137,26 @@ class QrAttendanceController extends Controller
             })
             ->first();
 
-        if ($existing && in_array($existing->status, ['Present', 'Late'])) {
+        if ($existing && ($existing->status !== 'Absent' || $existing->excused)) {
+            $isCheckedIn = in_array($existing->status, ['Present', 'Late'], true);
             $subj = $session->subject;
             $subjName = $subj->name;
             $subjId = (string) $subj->id;
+
+            if (!$isCheckedIn) {
+                $finalizedLabel = $existing->excused ? 'Excused' : $existing->status;
+                return response()->json([
+                    'success'            => false,
+                    'already_clocked_in' => true,
+                    'error_type'         => 'attendance_finalized',
+                    'message'            => "Attendance has already been finalized ({$finalizedLabel}). Ask your instructor for help.",
+                    'attendance_id'      => (string) $existing->id,
+                    'student_id'         => (string) $user->id,
+                    'session_id'         => (string) $session->id,
+                    'status'             => $existing->status,
+                ], 409);
+            }
+
             return response()->json([
                 'success'            => true,
                 'already_clocked_in' => true,
@@ -2295,6 +2326,7 @@ class QrAttendanceController extends Controller
         }
 
         event(new \App\Events\AttendanceMarked($attendance));
+        \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
 
         // Broadcast a real-time update to the teacher dashboard / QR session view.
         $recordAction->broadcastTeacherUpdate($session, $subject, $user, $status, $todayDate);
@@ -2737,8 +2769,8 @@ class QrAttendanceController extends Controller
             ], 404);
         }
 
-        $todayDate = now()->toDateString();
         $now = now('Asia/Manila');
+        $todayDate = $now->toDateString();
 
         // 1. Schedule & Class / Section Validation
         $mismatchReason = $this->scheduleMismatchReason($subject, $user);
@@ -2767,12 +2799,29 @@ class QrAttendanceController extends Controller
             })
             ->first();
 
-        if ($existing && in_array($existing->status, ['Present', 'Late'])) {
+        if ($existing && ($existing->status !== 'Absent' || $existing->excused)) {
+            $isCheckedIn = in_array($existing->status, ['Present', 'Late'], true);
             $existingTime = $existing->time_in ? Carbon::parse($existing->time_in)->format('h:i A') : 'Earlier';
             $legacyInstructor = $subject->getAttribute('instructor');
             $instructorName = $subject->instructorUser()->value('name')
                 ?? (is_string($legacyInstructor) ? $legacyInstructor : null)
                 ?? 'Instructor';
+
+            if (!$isCheckedIn) {
+                $finalizedLabel = $existing->excused ? 'Excused' : $existing->status;
+                return response()->json([
+                    'success'            => false,
+                    'already_clocked_in' => true,
+                    'error_type'         => 'attendance_finalized',
+                    'status'             => $existing->status,
+                    'time'               => $existingTime,
+                    'subject'            => $subject->name,
+                    'subject_code'       => $subject->code,
+                    'instructor'         => $instructorName,
+                    'message'            => "Your attendance for {$subject->name} has already been finalized ({$finalizedLabel}). Please ask your instructor for help.",
+                ], 409);
+            }
+
             return response()->json([
                 'success'            => true,
                 'already_clocked_in' => true,
@@ -2918,21 +2967,28 @@ class QrAttendanceController extends Controller
             }
         }
 
-        // A student approved for guided camera attendance must use the same
-        // verifier when scanning in-app or typing the teacher's code.
-        if ($this->faceAttendanceApproved($user)) {
+        // A student approved for guided camera attendance — or any student when biometric
+        // verification is required — must complete identity verification via /qr/scan/{token}.
+        $biometricRequired = filter_var(Setting::get('require_biometric', 1), FILTER_VALIDATE_BOOLEAN);
+        if ($this->faceAttendanceApproved($user) || $biometricRequired) {
             $verificationToken = $signedQr ? $extractedToken : (string) $session->token;
-            app(FaceAttendanceChallenge::class)->admitScan($request, $session, $verificationToken);
+            if ($this->faceAttendanceApproved($user)) {
+                app(FaceAttendanceChallenge::class)->admitScan($request, $session, $verificationToken);
+            }
 
-            return response()->json(['success' => true, 'verification_url' => route('qr.scan', $verificationToken, false)])
-                ->header('Cache-Control', 'private, no-store');
+            return response()->json([
+                'success' => true,
+                'verification_required' => true,
+                'verification_url' => route('qr.scan', $verificationToken, false),
+            ])->header('Cache-Control', 'private, no-store');
         }
 
         // 4. Calculate Timing (Present vs Late threshold) & persist via shared action
         $recordAction = app(RecordQrAttendanceAction::class);
         $status = $recordAction->resolveStatus($subject, $now, false);
 
-        // 5. Record Attendance in Database
+        // 5. Record Attendance in Database (never overwrite Present/Late/Escaped/Excused rows)
+        $alreadyRecorded = false;
         try {
             $persisted = $recordAction->persistCheckIn(
                 $user,
@@ -2946,9 +3002,10 @@ class QrAttendanceController extends Controller
                 isset($distance) ? (float) $distance : 0.0,
                 $isCodeMethod ? 'code' : 'qr',
                 $signedQr ? $extractedToken : null,
-                true
+                false
             );
             $attendance = $persisted['attendance'];
+            $alreadyRecorded = (bool) ($persisted['already_recorded'] ?? false);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
@@ -2976,6 +3033,26 @@ class QrAttendanceController extends Controller
                 'message' => 'Unable to save attendance record. Please try again or notify your instructor.'
             ], 500);
         }
+
+        if ($alreadyRecorded) {
+            $checkedIn = in_array($attendance->status, ['Present', 'Late'], true);
+            $finalizedLabel = $attendance->excused ? 'Excused' : $attendance->status;
+            return response()->json([
+                'success'            => $checkedIn,
+                'already_clocked_in' => true,
+                'error_type'         => $checkedIn ? null : 'attendance_finalized',
+                'status'             => $attendance->status,
+                'subject'            => $subject->name,
+                'subject_code'       => $subject->code,
+                'attendance_id'      => (string) $attendance->id,
+                'message'            => $checkedIn
+                    ? "Already recorded as {$attendance->status} for {$subject->name}."
+                    : "Your attendance for {$subject->name} has already been finalized ({$finalizedLabel}). Please ask your instructor for help.",
+            ], $checkedIn ? 200 : 409);
+        }
+
+        event(new \App\Events\AttendanceMarked($attendance));
+        \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
 
         // 6. Broadcast Real-Time Update to Teacher using canonical SubjectRosterService
         $recordAction->broadcastTeacherUpdate($session, $subject, $user, $status, $todayDate);
@@ -3112,8 +3189,7 @@ class QrAttendanceController extends Controller
         $alreadyClockedInPeer = Attendance::where('session_id', $session->id)
             ->whereIn('user_id', $otherUserIdsOnSameDevice)
             ->whereIn('status', ['Present', 'Late'])
-            ->with('user')
-            ->first();
+            ->first(['id', 'user_id']);
 
         if (!$alreadyClockedInPeer) {
             return null;
@@ -3131,7 +3207,7 @@ class QrAttendanceController extends Controller
         return response()->json([
             'success'    => false,
             'error_type' => 'proxy_device_detected',
-            'message'    => 'Proxy attendance detected. This device was already used by another student (' . ($alreadyClockedInPeer->user->name ?? 'peer') . ') to clock in for this session. Each student must use their own personal device.',
+            'message'    => 'Proxy attendance detected. This device was already used by another student to clock in for this session. Each student must use their own personal device.',
         ], 422);
     }
 

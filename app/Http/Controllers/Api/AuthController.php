@@ -127,6 +127,16 @@ class AuthController extends Controller
         }
 
         if ($resolution['status'] === 'ok' && $user) {
+            if ($user->isStudent() && $user->student_registration_pending) {
+                Auth::logout();
+                return response()->json([
+                    'status' => 'error',
+                    'success' => false,
+                    'code' => 'registration_pending',
+                    'message' => 'Your student registration is still pending administrator approval.',
+                ], 403);
+            }
+
             if ($user->ensurePasswordChangeRequired()) {
                 Auth::logout();
                 return response()->json([
@@ -226,7 +236,21 @@ class AuthController extends Controller
             return response()->json([
                 'status' => 'success',
                 'success' => true,
-                'user' => $user,
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'student_number' => $user->student_number,
+                    'employee_id' => $user->employee_id,
+                    'role' => $user->role,
+                    'course' => $user->course,
+                    'year_level' => $user->year_level,
+                    'semester' => $user->semester,
+                    'section' => $user->section,
+                    'profile_photo_url' => $user->profile_photo_url,
+                    'has_custom_profile_image' => $user->has_custom_profile_image,
+                    'is_active' => $user->is_active,
+                ],
                 'token' => $token,
                 'role' => $user->role,
                 'device_bound' => $deviceBound,

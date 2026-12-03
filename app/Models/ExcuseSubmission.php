@@ -67,10 +67,11 @@ class ExcuseSubmission extends Model
 
     public function getStatusBadgeAttribute()
     {
-        return match($this->status) {
+        return match ($this->status) {
             'pending' => '<span class="badge-pending">Pending</span>',
             'approved' => '<span class="badge-approved">Approved</span>',
             'rejected' => '<span class="badge-rejected">Rejected</span>',
+            default => '<span class="badge-pending">Pending</span>',
         };
     }
 }

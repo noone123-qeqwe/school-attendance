@@ -17,7 +17,8 @@ class DeviceBindingController extends Controller
     public function status(Request $request, DeviceBindingService $service): JsonResponse
     {
         $user = $request->user();
-        $binding = $user->deviceBinding ?: DeviceBinding::where('user_id', $user->id)->first();
+        $binding = DeviceBinding::where('user_id', $user->id)->first();
+        $user->setRelation('deviceBinding', $binding);
         $isBound = !is_null($binding);
         $isCurrent = $isBound && $service->isCurrentDevice($user, $request);
 
@@ -52,7 +53,8 @@ class DeviceBindingController extends Controller
     public function bind(Request $request, DeviceBindingService $service): JsonResponse|RedirectResponse
     {
         $user = $request->user();
-        $oldBinding = $user->deviceBinding ?: DeviceBinding::where('user_id', $user->id)->first();
+        $oldBinding = DeviceBinding::where('user_id', $user->id)->first();
+        $user->setRelation('deviceBinding', $oldBinding);
 
         if ($oldBinding) {
             $request->validate(['password' => 'required|string']);
@@ -123,6 +125,18 @@ class DeviceBindingController extends Controller
                 ? response()->json(['success' => false, 'message' => 'Incorrect password.'], 422)
                 : back()->with('error', 'Incorrect password.');
         }
+
+        $binding = DeviceBinding::where('user_id', $user->id)->first();
+        $user->setRelation('deviceBinding', $binding);
+        if ($binding && $binding->isLocked()) {
+            $lockedMsg = $binding->isAdminLocked()
+                ? 'This device is locked by an administrator and cannot be unbound. Please contact your school administrator.'
+                : 'Unlock the device before unbinding it.';
+            return $request->expectsJson() || $request->ajax()
+                ? response()->json(['success' => false, 'message' => $lockedMsg], 423)
+                : back()->with('error', $lockedMsg);
+        }
+
         $service->resetBinding($user);
 
         if ($request->expectsJson() || $request->ajax()) {
@@ -145,8 +159,21 @@ class DeviceBindingController extends Controller
     public function lock(Request $request, DeviceBindingService $service): JsonResponse|RedirectResponse
     {
         $user = $request->user();
-        $reason = $request->input('reason', 'Student anti-theft freeze');
-        $success = $service->lockBinding($user, (string) $reason);
+        $binding = DeviceBinding::where('user_id', $user->id)->first();
+        $user->setRelation('deviceBinding', $binding);
+        if ($binding && $binding->isAdminLocked() && !$user->isAdmin()) {
+            $msg = 'This device is already locked by an administrator.';
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 403);
+            }
+            return back()->with('error', $msg);
+        }
+
+        $reason = mb_substr(trim((string) $request->input('reason', 'Student anti-theft freeze')), 0, 255);
+        if ($reason === '') {
+            $reason = 'Student anti-theft freeze';
+        }
+        $success = $service->lockBinding($user, $reason, $user->role);
 
         if (!$success) {
             $msg = 'No bound device found to lock.';
@@ -184,6 +211,24 @@ class DeviceBindingController extends Controller
                 ], 422);
             }
             return back()->with('error', 'Incorrect password.');
+        }
+
+        $binding = DeviceBinding::where('user_id', $user->id)->first();
+        $user->setRelation('deviceBinding', $binding);
+        if (!$binding) {
+            $msg = 'No bound device found to unlock.';
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 404);
+            }
+            return back()->with('error', $msg);
+        }
+
+        if ($binding->isAdminLocked() && !$user->isAdmin()) {
+            $msg = 'This device was locked by an administrator and cannot be self-unlocked. Please contact your school administrator.';
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 403);
+            }
+            return back()->with('error', $msg);
         }
 
         $success = $service->unlockBinding($user);

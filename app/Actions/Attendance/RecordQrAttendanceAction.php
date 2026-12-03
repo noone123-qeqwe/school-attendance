@@ -87,7 +87,7 @@ class RecordQrAttendanceAction
         bool $allowChallengeGrace = false
     ): array {
         $todayDate = $now->toDateString();
-        $academicYearId = AcademicYear::where('is_current', true)->value('id');
+        $academicYearId = AcademicYear::currentId();
 
         $attendanceData = [
             'user_id'                   => $user->id,
@@ -190,17 +190,18 @@ class RecordQrAttendanceAction
     public function broadcastTeacherUpdate(AttendanceSession $session, Subject $subject, User $student, string $status, string $todayDate): void
     {
         try {
-            $attendanceRecords = Attendance::where('subject_code', $session->subject_code)
+            $counts = Attendance::where('subject_code', $session->subject_code)
                 ->where('date', $todayDate)
                 ->whereNotNull('time_in')
-                ->get(['id', 'status']);
+                ->selectRaw("COUNT(*) as checked_in, SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END) as total_present, SUM(CASE WHEN status = 'Late' THEN 1 ELSE 0 END) as total_late")
+                ->first();
 
             $totalStudents = SubjectRosterService::countForSubject($subject);
-            $checkedInCount = $attendanceRecords->count();
+            $checkedInCount = (int) ($counts->checked_in ?? 0);
 
             $stats = [
-                'total_present'  => $attendanceRecords->where('status', 'Present')->count(),
-                'total_late'     => $attendanceRecords->where('status', 'Late')->count(),
+                'total_present'  => (int) ($counts->total_present ?? 0),
+                'total_late'     => (int) ($counts->total_late ?? 0),
                 'total_absent'   => max($totalStudents - $checkedInCount, 0),
                 'total_students' => $totalStudents,
             ];

@@ -48,13 +48,22 @@ class ParentService
             throw new Exception("This student ({$student->name}) is already linked to your account.");
         }
 
+        if (Otp::hasExceededVerifyAttempts($student->id, 'parent_link')) {
+            Otp::invalidatePrevious($student->id, 'parent_link');
+            throw new Exception('Too many failed attempts. Please request a new linking code.');
+        }
+
         $otpRecord = Otp::where('user_id', $student->id)
                         ->where('code', trim($otpCode))
                         ->where('purpose', 'parent_link')
                         ->first();
 
         if (!$otpRecord || !$otpRecord->isValid()) {
-            Otp::recordFailedVerify($student->id, 'parent_link');
+            $fails = Otp::recordFailedVerify($student->id, 'parent_link');
+            if ($fails >= Otp::MAX_VERIFY_ATTEMPTS) {
+                Otp::invalidatePrevious($student->id, 'parent_link');
+                throw new Exception('Too many failed attempts. This linking code has been invalidated.');
+            }
             throw new Exception("Invalid or expired OTP.");
         }
 
@@ -96,8 +105,9 @@ class ParentService
             throw new Exception("Only student accounts can generate parent link codes.");
         }
 
-        // Invalidate previous link codes for this student
+        // Invalidate previous link codes for this student and reset attempt counter
         Otp::invalidatePrevious($student->id, 'student_parent_invite');
+        Otp::clearFailedVerify($student->id, 'student_parent_invite');
 
         // Generate fresh 6-digit code with 15-minute expiration
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
@@ -146,7 +156,12 @@ class ParentService
             throw new Exception("This student ({$student->name}) is already linked to your account.");
         }
 
-        $student = DB::transaction(function () use ($parent, $student, $cleanCode) {
+        if (Otp::hasExceededVerifyAttempts($student->id, 'student_parent_invite')) {
+            Otp::invalidatePrevious($student->id, 'student_parent_invite');
+            throw new Exception('Too many failed attempts. Ask the student to generate a new Link Code.');
+        }
+
+        $outcome = DB::transaction(function () use ($parent, $student, $cleanCode) {
             // Bind the bearer code to the student ID supplied by the parent;
             // codes are no longer resolved globally, so equal numeric codes
             // for different students cannot link the wrong child.
@@ -159,17 +174,18 @@ class ParentService
                 ->first();
 
             if (!$otpRecord) {
-                throw new Exception('Invalid student ID or expired Link Code.');
+                return ['status' => 'invalid_code'];
             }
 
             if (DB::table('parent_student')
                 ->where('parent_id', $parent->id)
                 ->where('student_id', $student->id)
                 ->exists()) {
-                throw new Exception("This student ({$student->name}) is already linked to your account.");
+                return ['status' => 'already_linked'];
             }
 
             $otpRecord->update(['used' => true]);
+            Otp::clearFailedVerify($student->id, 'student_parent_invite');
             DB::table('parent_student')->insertOrIgnore([
                 'parent_id'  => $parent->id,
                 'student_id' => $student->id,
@@ -181,8 +197,23 @@ class ParentService
                 $student->update(['guardian_email' => $parent->email]);
             }
 
-            return $student->fresh();
+            return ['status' => 'ok', 'student' => $student->fresh()];
         });
+
+        if ($outcome['status'] === 'already_linked') {
+            throw new Exception("This student ({$student->name}) is already linked to your account.");
+        }
+
+        if ($outcome['status'] === 'invalid_code') {
+            $fails = Otp::recordFailedVerify($student->id, 'student_parent_invite');
+            if ($fails >= Otp::MAX_VERIFY_ATTEMPTS) {
+                Otp::invalidatePrevious($student->id, 'student_parent_invite');
+                throw new Exception('Too many failed attempts. Ask the student to generate a new Link Code.');
+            }
+            throw new Exception('Invalid student ID or expired Link Code.');
+        }
+
+        $student = $outcome['student'];
 
         // Send notifications
         $this->notifyPair(

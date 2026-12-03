@@ -21,18 +21,38 @@ class PeerBiometricAttendanceService
 
     public function eligibleSessions(User $host): array
     {
-        if (!$this->isAvailable()) return [];
-        return AttendanceSession::where('active', true)
+        if (!$this->isAvailable() || $this->locked($host->id, null)) {
+            return [];
+        }
+
+        $maxVouches = (int) config('peer_snap.max_vouches');
+        $sessions = AttendanceSession::with('subject')
+            ->where('active', true)
             ->where('session_ends_at', '>', now())
-            ->get()->filter(fn ($session) => $this->policy->create($host, $session)
-                && !$this->locked($host->id, null)
-                && $this->successfulVouches($session->id, $host->id) < config('peer_snap.max_vouches'))
+            ->get();
+
+        if ($sessions->isEmpty()) {
+            return [];
+        }
+
+        $vouchCounts = PeerVouchRequest::where('voucher_student_id', $host->id)
+            ->where('status', 'verified')
+            ->whereIn('session_id', $sessions->pluck('id'))
+            ->selectRaw('session_id, COUNT(*) as cnt')
+            ->groupBy('session_id')
+            ->pluck('cnt', 'session_id');
+
+        return $sessions
+            ->filter(fn ($session) => $this->policy->create($host, $session)
+                && ((int) ($vouchCounts[$session->id] ?? 0)) < $maxVouches)
             ->map(fn ($session) => [
                 'id' => $session->id,
                 'subject_code' => $session->subject_code,
                 'subject_name' => $session->subject?->name,
-                'remaining_vouches' => max(0, config('peer_snap.max_vouches') - $this->successfulVouches($session->id, $host->id)),
-            ])->values()->all();
+                'remaining_vouches' => max(0, $maxVouches - ((int) ($vouchCounts[$session->id] ?? 0))),
+            ])
+            ->values()
+            ->all();
     }
 
     public function start(User $host, int $sessionId, string $studentNumber): array
@@ -179,7 +199,8 @@ class PeerBiometricAttendanceService
                     $lockedAttempt->update(['status' => 'rejected', 'failure_reason' => 'eligibility_changed', 'consumed_at' => now()]);
                     return ['error' => 409, 'message' => 'Session eligibility changed. Please try again.'];
                 }
-                $today = now('Asia/Manila')->toDateString();
+                $nowManila = now('Asia/Manila');
+                $today = $nowManila->toDateString();
                 $attendance = Attendance::withTrashed()->where('user_id', $subject->id)
                     ->where('subject_code', $session->subject_code)->whereDate('date', $today)
                     ->lockForUpdate()->first();
@@ -188,12 +209,16 @@ class PeerBiometricAttendanceService
                     return ['error' => 409, 'message' => 'Attendance has already been recorded.'];
                 }
                 $previousStatus = $attendance?->status;
+                $session->subject->loadMissing('schedules');
+                $resolvedStatus = app(\App\Actions\Attendance\RecordQrAttendanceAction::class)
+                    ->resolveStatus($session->subject, $nowManila, true);
                 $data = [
                     'user_id' => $subject->id, 'subject_id' => $session->subject->id,
                     'subject_code' => $session->subject_code, 'subject_name' => $session->subject->name,
                     'class' => $session->subject->section ?? $subject->section ?? 'Regular',
-                    'session_id' => $session->id, 'date' => $today, 'status' => 'Present',
-                    'time_in' => now('Asia/Manila')->format('H:i:s'), 'checked_in_at' => now(),
+                    'session_id' => $session->id, 'academic_year_id' => \App\Models\AcademicYear::currentId(),
+                    'date' => $today, 'status' => $resolvedStatus,
+                    'time_in' => $nowManila->format('H:i:s'), 'checked_in_at' => now(),
                     'method' => 'peer_biometric', 'verification_channel' => 'peer_biometric',
                     'is_provisional' => false, 'monitoring_status' => 'peer_verified',
                 ];
@@ -222,6 +247,8 @@ class PeerBiometricAttendanceService
         }
         if (isset($result['error'])) abort($result['error'], $result['message']);
 
+        \App\View\Composers\SidebarComposer::forgetStudentCache((int) $result['subject']->id);
+
         try {
             event(new PeerAttendanceVerified(
                 (int) $result['session']->created_by, (int) $result['session']->id,
@@ -232,7 +259,7 @@ class PeerBiometricAttendanceService
         } catch (Throwable $e) {
             Log::warning('peer_snap.broadcast_failed', ['verification_id' => $verificationId, 'error_class' => get_class($e)]);
         }
-        return ['attendance_id' => $result['attendance']->id, 'status' => 'Present',
+        return ['attendance_id' => $result['attendance']->id, 'status' => $result['attendance']->status,
             'student_name' => $result['subject']->name, 'verification_channel' => 'peer_biometric',
             'is_provisional' => false];
     }

@@ -447,6 +447,8 @@
                                 <input type="hidden" name="otp" id="emailOtpHidden">
                                 <label class="sl" for="confirmNewEmailInput" style="font-size:0.82rem;margin:14px 0 6px;">New email address</label>
                                 <input type="email" name="new_email" id="confirmNewEmailInput" class="si" placeholder="name@gmail.com" value="{{ old('new_email') }}" readonly required style="margin-bottom:8px;padding:11px 13px;font-size:0.94rem;">
+                                <label class="sl" for="emailChangeCurrentPassword" style="font-size:0.82rem;margin:8px 0 6px;">Current password</label>
+                                <input type="password" name="current_password" id="emailChangeCurrentPassword" class="si" placeholder="Enter your current password to confirm" autocomplete="current-password" required style="margin-bottom:10px;padding:11px 13px;font-size:0.94rem;">
                                 <div class="account-form-actions">
                                     <button type="button" onclick="cancelEmailOtp()" class="cancel-btn">Back</button>
                                     <button type="button" class="sec-action-btn sec-btn-blue" onclick="collectEmailOtp(this)"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Verify and update email</button>

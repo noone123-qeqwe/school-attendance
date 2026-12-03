@@ -823,7 +823,13 @@ class OtpController extends Controller
             }
 
             $targetEmail = $rawNew;
-            session(['pending_new_email' => $targetEmail]);
+            session([
+                'pending_new_email' => $targetEmail,
+                'pending_email_otp_target' => 'new',
+            ]);
+        } else {
+            session()->forget('pending_new_email');
+            session(['pending_email_otp_target' => 'current']);
         }
 
         try {
@@ -859,33 +865,60 @@ class OtpController extends Controller
     {
         $newEmail = strtolower(trim((string) $request->new_email));
         $otpClean = trim((string) $request->otp);
+        $currentPassword = (string) $request->input('current_password', '');
 
-        if (!OtpService::isValidGmailFormat($newEmail)) {
-            return back()->withErrors(['new_email' => 'Please enter a valid Gmail address (e.g., username@gmail.com).'])->withInput();
-        }
-
-        if (User::where('email', $newEmail)->where('id', '!=', Auth::id())->exists()) {
-            return back()->withErrors(['new_email' => 'This Gmail address is already registered. Please sign in or use another email.'])->withInput();
-        }
-
-        if (strlen($otpClean) !== 6 || !ctype_digit($otpClean)) {
-            return back()->withErrors(['otp' => 'The verification code must be exactly 6 digits.'])->withInput();
+        if ($currentPassword === '') {
+            return back()->withErrors(['current_password' => 'Please enter your current password to confirm the email change.'])->withInput($request->except('current_password'));
         }
 
         $user = Auth::user();
+        if (!Hash::check($currentPassword, $user->password)) {
+            return back()->withErrors(['current_password' => 'Current password is incorrect.'])->withInput($request->except('current_password'));
+        }
 
-        // Check if OTP was verified against new_email or current user email
-        $result = $this->otpService->verifyOtp($newEmail, $otpClean, 'change_email', $user->id);
-        if (!$result['success']) {
-            $result = $this->otpService->verifyOtp($user->email, $otpClean, 'change_email', $user->id);
+        if (!OtpService::isValidGmailFormat($newEmail)) {
+            return back()->withErrors(['new_email' => 'Please enter a valid Gmail address (e.g., username@gmail.com).'])->withInput($request->except('current_password'));
+        }
+
+        if (User::where('email', $newEmail)->where('id', '!=', $user->id)->exists()) {
+            return back()->withErrors(['new_email' => 'This Gmail address is already registered. Please sign in or use another email.'])->withInput($request->except('current_password'));
+        }
+
+        if (strlen($otpClean) !== 6 || !ctype_digit($otpClean)) {
+            return back()->withErrors(['otp' => 'The verification code must be exactly 6 digits.'])->withInput($request->except('current_password'));
+        }
+
+        $pendingTarget = session('pending_email_otp_target');
+        $pendingNewEmail = session('pending_new_email');
+
+        // Bind OTP verification strictly to the address that actually received the OTP.
+        if ($pendingTarget === 'current') {
+            $result = $this->otpService->verifyOtp(strtolower(trim((string) $user->email)), $otpClean, 'change_email', $user->id);
+        } else {
+            if (is_string($pendingNewEmail) && $pendingNewEmail !== '' && !hash_equals($pendingNewEmail, $newEmail)) {
+                return back()->withErrors(['new_email' => 'The submitted email does not match the email address that received the verification code.'])->withInput($request->except('current_password'));
+            }
+            $result = $this->otpService->verifyOtp($newEmail, $otpClean, 'change_email', $user->id);
         }
 
         if (!$result['success']) {
-            return back()->withErrors(['otp' => 'This email address is unverified. ' . $result['message']])->withInput();
+            return back()->withErrors(['otp' => 'This email address is unverified. ' . $result['message']])->withInput($request->except('current_password'));
         }
 
-        $user->update(['email' => $newEmail]);
-        session()->forget('pending_new_email');
+        $oldMasked = OtpService::maskEmail((string) $user->email);
+        $user->update([
+            'email' => $newEmail,
+            'email_verified_at' => $pendingTarget === 'current' ? null : now(),
+        ]);
+        $user->tokens()->delete();
+        session()->forget(['pending_new_email', 'pending_email_otp_target']);
+        $request->session()->regenerate();
+
+        Log::info('User email address updated', [
+            'user_id' => $user->id,
+            'old_email_masked' => $oldMasked,
+            'new_email_masked' => OtpService::maskEmail($newEmail),
+        ]);
 
         return redirect()->route($this->roleRedirect())->with('success', 'Email address updated successfully!');
     }
@@ -906,10 +939,20 @@ class OtpController extends Controller
             ]);
         } catch (\Exception $e) {
             $status = $e->getCode() === 429 ? 429 : 500;
+            $cooldown = $status === 429 ? Otp::getCooldownRemaining($user->email, 'change_password') : 0;
+            if ($status !== 429) {
+                Log::error('Failed to send change-password OTP', [
+                    'user_id' => $user->id,
+                    'exception' => get_class($e),
+                    'message' => $e->getMessage(),
+                ]);
+            }
             return response()->json([
                 'success'  => false,
-                'message'  => $e->getMessage() ?: 'Unable to send verification code. Please try again.',
-                'cooldown' => $status === 429 ? Otp::getCooldownRemaining($user->id, 'change_password') : 0,
+                'message'  => $status === 429
+                    ? "Please wait {$cooldown} seconds before requesting another code."
+                    : 'Unable to send verification code. Please try again.',
+                'cooldown' => $cooldown,
             ], $status);
         }
     }
@@ -936,6 +979,7 @@ class OtpController extends Controller
 
         $user->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
         $user->tokens()->delete();
+        $request->session()->regenerate();
 
         return redirect()->route($this->roleRedirect())->with('success', 'Password changed successfully!');
     }
@@ -980,6 +1024,7 @@ class OtpController extends Controller
 
         $user->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
         $user->tokens()->delete();
+        $request->session()->regenerate();
 
         return redirect()->route('teacher.profile')->with('success', 'Password changed successfully!');
     }

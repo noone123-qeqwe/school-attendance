@@ -331,7 +331,11 @@
                             <input type="hidden" name="otp" id="admEmailOtpHidden">
                             <div class="mb-3">
                                 <label class="adm-form-label" for="admConfirmNewEmailInput">New Email Address</label>
-                                <input type="email" name="new_email" id="admConfirmNewEmailInput" class="adm-input" placeholder="name@example.com" required>
+                                <input type="email" name="new_email" id="admConfirmNewEmailInput" class="adm-input" placeholder="name@gmail.com" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="adm-form-label" for="admEmailCurrentPassword">Current Password</label>
+                                <input type="password" name="current_password" id="admEmailCurrentPassword" class="adm-input" placeholder="Enter your current password to confirm" autocomplete="current-password" required>
                             </div>
                             <div style="display:flex;gap:10px;">
                                 <button type="button" onclick="admCancelEmailOtp()" class="adm-cancel-btn">Cancel</button>

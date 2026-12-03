@@ -282,6 +282,15 @@
                                        readonly
                                        required>
 
+                                <label class="ts-label" for="teacherEmailCurrentPassword">Current password</label>
+                                <input type="password"
+                                       name="current_password"
+                                       id="teacherEmailCurrentPassword"
+                                       class="ts-input"
+                                       placeholder="Enter your current password to confirm"
+                                       autocomplete="current-password"
+                                       required>
+
                                 <div class="ts-form-actions">
                                     <button type="button" id="cancelEmailOtpBtn" class="ts-btn ts-btn-ghost">Back</button>
                                     <button type="button" id="verifyEmailOtpBtn" class="ts-btn ts-btn-gold">

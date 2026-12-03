@@ -118,6 +118,7 @@ class DeviceBindingService
                 'trust_score'           => $trustScore,
                 'is_locked'             => false,
                 'locked_reason'         => null,
+                'locked_by_role'        => null,
                 'last_seen_at'          => now(),
                 'last_verified_at'      => now(),
             ]
@@ -509,15 +510,16 @@ class DeviceBindingService
     /**
      * Lock a student's device binding (anti-theft or policy enforcement).
      */
-    public function lockBinding(User $user, string $reason = 'manual'): bool
+    public function lockBinding(User $user, string $reason = 'manual', ?string $lockedByRole = null): bool
     {
         $binding = $user->deviceBinding ?: DeviceBinding::where('user_id', $user->id)->first();
         if ($binding) {
-            $binding->lock($reason);
+            $binding->lock($reason, $lockedByRole);
             Log::info('Device binding locked', [
                 'user_id' => $user->id,
                 'student_number' => $user->student_number,
                 'reason' => $reason,
+                'locked_by_role' => $lockedByRole,
             ]);
             return true;
         }

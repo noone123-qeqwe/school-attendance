@@ -102,66 +102,115 @@ class AttendanceController extends Controller
     'location_timestamp_ms' => 'nullable|integer',
 ]);
     $user = auth()->user();
-    if (app(\App\Services\FaceAttendanceConsent::class)->requiredForSelfCheckIn($user)) {
-        $message = 'Scan your teacher’s QR code to verify your identity, or ask your teacher to help record attendance.';
-        return $request->expectsJson()
-            ? response()->json(['success' => false, 'message' => $message], 422)
-            : back()->with('error', $message);
+    $respondError = static function (string $message, int $status = 422) use ($request) {
+        return ($request->expectsJson() || $request->ajax())
+            ? response()->json(['success' => false, 'message' => $message], $status)
+            : redirect()->back()->with('error', $message);
+    };
+
+    $biometricRequired = filter_var(\App\Models\Setting::get('require_biometric', 1), FILTER_VALIDATE_BOOLEAN);
+    if ($biometricRequired || app(\App\Services\FaceAttendanceConsent::class)->requiredForSelfCheckIn($user)) {
+        return $respondError('Scan your teacher’s QR code to verify your identity, or ask your teacher to help record attendance.');
     }
-    $now = now(); 
+
+    $now = now('Asia/Manila');
     $todayDate = $now->toDateString();
+
+    if (filter_var(\App\Models\Setting::get('auto_holiday', 1), FILTER_VALIDATE_BOOLEAN)
+        && \App\Models\Holiday::isHoliday($todayDate)) {
+        return $respondError('Attendance check-in is disabled on declared school holidays.');
+    }
 
     $subject = Subject::with('schedules')->where('code', $request->subject_code)->first();
 
     if (!$subject) {
-        return redirect()->back()->with('error', 'Subject not found.');
+        return $respondError('Subject not found.', 404);
     }
 
     $isEnrolled = $user->getAllSubjects()->contains('id', $subject->id);
 
     if (!$isEnrolled) {
-        return redirect()->back()->with('error', 'You are not enrolled in this subject.');
+        return $respondError('You are not enrolled in this subject.', 403);
     }
 
-    // CENTRAL LOCATION — The teacher's laptop is the only central device for the geofence
+    // Require an active teacher-started AttendanceSession (even when GPS verification is disabled)
     $activeSession = \App\Models\AttendanceSession::where('subject_code', $subject->code)
         ->where('active', true)
-        ->where('session_ends_at', '>', $now)
+        ->where('session_ends_at', '>', now())
         ->latest('id')
         ->first();
 
-    $radiusMeters = $gpsVerificationEnabled ? (int) ($activeSession ? $activeSession->getAllowedRadius() : 50) : 0;
+    if (!$activeSession) {
+        return $respondError('No active attendance session is currently open for this class. Wait for your instructor to start attendance.');
+    }
+
+    // Anti-proxy device check (mirrors QrAttendanceController::checkAntiProxyDeviceUsage)
+    if (filter_var(\App\Models\Setting::get('anti_proxy_device_check', 1), FILTER_VALIDATE_BOOLEAN)) {
+        $bindingService = app(\App\Services\DeviceBindingService::class);
+        $rawKey = $request->header('X-Device-Key')
+            ?? $request->input('device_key')
+            ?? $request->cookie(\App\Services\DeviceBindingService::COOKIE_NAME);
+        $currentDeviceHash = $rawKey ? $bindingService->hashDeviceKey((string) $rawKey) : $user->deviceBinding?->device_hash;
+        $rawHwFp = $request->header('X-Device-Fingerprint') ?? $request->input('device_fingerprint');
+        $currentHwFp = $rawHwFp ? $bindingService->hashDeviceKey((string) $rawHwFp) : $user->deviceBinding?->hardware_fingerprint;
+
+        if ($currentDeviceHash || $currentHwFp) {
+            $otherUserIds = \App\Models\DeviceBinding::where(function ($q) use ($currentDeviceHash, $currentHwFp) {
+                if ($currentDeviceHash) {
+                    $q->orWhere('device_hash', $currentDeviceHash);
+                }
+                if ($currentHwFp) {
+                    $q->orWhere('hardware_fingerprint', $currentHwFp);
+                }
+            })
+                ->where('user_id', '!=', $user->id)
+                ->pluck('user_id');
+
+            if ($otherUserIds->isNotEmpty()) {
+                $peerExists = Attendance::where('session_id', $activeSession->id)
+                    ->whereIn('user_id', $otherUserIds)
+                    ->whereIn('status', ['Present', 'Late'])
+                    ->exists();
+
+                if ($peerExists) {
+                    return $respondError('Proxy attendance detected. This device was already used by another student to clock in for this session. Each student must use their own personal device.');
+                }
+            }
+        }
+    }
+
+    $radiusMeters = $gpsVerificationEnabled ? (int) $activeSession->getAllowedRadius() : 0;
 
     if ($radiusMeters > 0) {
-        if (!$activeSession || $activeSession->classroom_lat === null || $activeSession->classroom_lng === null) {
-            return redirect()->back()->with('error', 'The teacher\'s laptop location is not available for this session. Please ask your instructor to enable location on their laptop.');
+        if ($activeSession->classroom_lat === null || $activeSession->classroom_lng === null) {
+            return $respondError('The teacher\'s laptop location is not available for this session. Please ask your instructor to enable location on their laptop.');
         }
 
         try {
             [$schoolLat, $schoolLng] = \App\Http\Controllers\QrAttendanceController::normalizeCoordinates((float) $activeSession->classroom_lat, (float) $activeSession->classroom_lng);
         } catch (\InvalidArgumentException) {
-            return redirect()->back()->with('error', 'The teacher session has an invalid location center. Please ask your instructor to refresh the session location.');
+            return $respondError('The teacher session has an invalid location center. Please ask your instructor to refresh the session location.');
         }
 
         // GPS VALIDATION — use is_null() so 0.0 is accepted
         if (is_null($request->latitude) || is_null($request->longitude)) {
-            return redirect()->back()->with('error', 'GPS location is required for clock-in.');
+            return $respondError('GPS location is required for clock-in.');
         }
 
         [$studentLat, $studentLng] = \App\Http\Controllers\QrAttendanceController::normalizeCoordinates((float) $request->latitude, (float) $request->longitude);
         $accuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
 
         if ($accuracy === null || $accuracy <= 0) {
-            return redirect()->back()->with('error', 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.');
+            return $respondError('Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.');
         }
 
         if ($accuracy > 50) {
-            return redirect()->back()->with('error', "GPS signal accuracy is too low (±" . round($accuracy) . "m) to verify your proximity. Please move near a window, enable High Accuracy GPS, and try again.");
+            return $respondError("GPS signal accuracy is too low (±" . round($accuracy) . "m) to verify your proximity. Please move near a window, enable High Accuracy GPS, and try again.");
         }
 
         $integrity = app(\App\Services\LocationIntegrityService::class);
         if ($integrity->isStaleClientFix($request->filled('location_timestamp_ms') ? (int) $request->input('location_timestamp_ms') : null)) {
-            return redirect()->back()->with('error', 'Your GPS reading is stale. Acquire a fresh location fix and try again.');
+            return $respondError('Your GPS reading is stale. Acquire a fresh location fix and try again.');
         }
 
         // CALCULATE DISTANCE (Haversine formula in meters)
@@ -173,90 +222,130 @@ class AttendanceController extends Controller
         );
 
         if ($integrity->isUncertainBoundary($distance, $radiusMeters, $accuracy)) {
-            return redirect()->back()->with('error', 'GPS uncertainty overlaps the classroom boundary (' . round($distance) . 'm). Wait for a clearer GPS fix and retry, or ask your instructor for help.');
+            return $respondError('GPS uncertainty overlaps the classroom boundary (' . round($distance) . 'm). Wait for a clearer GPS fix and retry, or ask your instructor for help.');
         }
         if ($distance > $radiusMeters) {
-            return redirect()->back()->with('error', "You are outside the attendance boundary (" . round($distance) . "m away, allowed within {$radiusMeters}m). Attendance can only be marked while near the teacher's laptop.");
+            return $respondError("You are outside the attendance boundary (" . round($distance) . "m away, allowed within {$radiusMeters}m). Attendance can only be marked while near the teacher's laptop.");
         }
     }
 
     // 1. DAY VALIDATION
-$todayFull = $now->format('l'); // e.g. "Monday", "Thursday"
+    $todayFull = $now->format('l'); // e.g. "Monday", "Thursday"
+    $scheduledDays = $subject->schedules->pluck('day');
 
-$scheduledDays = $subject->schedules->pluck('day'); // ["Monday", "Wednesday", "Friday"]
-
-if (!$scheduledDays->contains($todayFull)) {
-    return redirect()->back()->with('error', "This class does not meet on {$todayFull}.");
-}
+    if (!$scheduledDays->contains($todayFull)) {
+        return $respondError("This class does not meet on {$todayFull}.");
+    }
 
     // 2. TIME & LOCKOUT VALIDATION
     $todaySchedules = $subject->schedules->filter(function ($sched) use ($todayFull) {
         return strcasecmp(trim($sched->day ?? ''), $todayFull) === 0;
     });
-    
+
     if ($todaySchedules->isEmpty()) {
-        return redirect()->back()->with('error', 'No schedule found for this subject today.');
+        return $respondError('No schedule found for this subject today.');
     }
 
     // Match the specific schedule slot for the current time
     $todaySchedule = $todaySchedules->first(function ($sched) use ($now, $todayDate) {
-        $slotStart = \Carbon\Carbon::parse($todayDate . ' ' . $sched->start_time)->subMinutes(15);
-        $slotEnd = \Carbon\Carbon::parse($todayDate . ' ' . $sched->end_time);
+        $slotStart = \Carbon\Carbon::parse($todayDate . ' ' . $sched->start_time, 'Asia/Manila')->subMinutes(15);
+        $slotEnd = \Carbon\Carbon::parse($todayDate . ' ' . $sched->end_time, 'Asia/Manila');
         return $now->between($slotStart, $slotEnd);
     }) ?? $todaySchedules->first();
-    
-    $startTime = \Carbon\Carbon::parse($todayDate . ' ' . $todaySchedule->start_time);
-    $endTime = \Carbon\Carbon::parse($todayDate . ' ' . $todaySchedule->end_time);
-    
-    // Lockout Logic: 20 minutes after class starts
-    $lockoutTime = $startTime->copy()->addMinutes(20);
+
+    $startTime = \Carbon\Carbon::parse($todayDate . ' ' . $todaySchedule->start_time, 'Asia/Manila');
+    $endTime = \Carbon\Carbon::parse($todayDate . ' ' . $todaySchedule->end_time, 'Asia/Manila');
+
+    $lateMinutes = max(1, (int) \App\Models\Setting::get('late_threshold', 15));
+    $absentMinutes = max($lateMinutes, (int) \App\Models\Setting::get('absent_threshold', 45));
+    $lockoutTime = $startTime->copy()->addMinutes($absentMinutes);
 
     // Guard Clause: Too Early
     if ($now->lt($startTime->copy()->subMinutes(5))) {
-        return redirect()->back()->with('error', 'Too early! You can only clock in 5 minutes before class.');
+        return $respondError('Too early! You can only clock in 5 minutes before class.');
     }
 
     // Guard Clause: Class Ended (check BEFORE lockout — more specific message)
     if ($now->gt($endTime)) {
-        return redirect()->back()->with('error', 'This class session has already ended.');
+        return $respondError('This class session has already ended.');
     }
 
-    // Guard Clause: 20-Minute Lockout
+    // Guard Clause: Lockout window
     if ($now->gt($lockoutTime)) {
-        return redirect()->back()->with('error', 'Attendance Closed. You cannot clock in after the 20-minute grace period.');
+        return $respondError("Attendance Closed. You cannot clock in after the {$absentMinutes}-minute attendance window.");
     }
 
     // 3. DETERMINE STATUS (Present vs Late)
-    $lateThreshold = $startTime->copy()->addMinutes(15);
+    $lateThreshold = $startTime->copy()->addMinutes($lateMinutes);
     $status = $now->lte($lateThreshold) ? 'Present' : 'Late';
 
-    // 4. SAVE RECORD (Atomic transaction with 3-attempt concurrency retry)
-    $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $request, $todayDate, $status, $now) {
-        $record = Attendance::updateOrCreateRecord(
-            [
-                'user_id'      => $user->id,
-                'subject_id'   => $subject->id,
-                'subject_code' => $request->subject_code,
-                'date'         => $todayDate,
-            ],
-            [
-                'subject_name' => $subject->name,
-                'class'        => $subject->section ?? $user->section ?? 'Regular',
-                // If attendance is marked Present/Late, it cannot also be "excused" (excused applies only to Absent).
-                'status'       => $status,
-                'excused'      => false,
-                'excuse_note'  => null,
-                'time_in'      => $now->format('H:i:s'),
-                'latitude'     => $request->latitude,
-                'longitude'    => $request->longitude,
-                'gps_accuracy' => $request->accuracy,
-                'method'       => 'manual_gps',
-            ]
-        );
+    // 4. SAVE RECORD (Atomic transaction, guarding against overwriting finalized/Escaped rows)
+    $alreadyFinalized = null;
+    $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $activeSession, $request, $todayDate, $status, $now, &$alreadyFinalized) {
+        $current = Attendance::withTrashed()
+            ->where('user_id', $user->id)
+            ->where('date', $todayDate)
+            ->where(function ($q) use ($subject) {
+                $q->where('subject_id', $subject->id)
+                    ->orWhere('subject_code', $subject->code);
+            })
+            ->lockForUpdate()
+            ->first();
+
+        if ($current && ($current->status !== 'Absent' || $current->excused)) {
+            $alreadyFinalized = $current;
+            return $current;
+        }
+
+        $payload = [
+            'user_id'                   => $user->id,
+            'subject_id'                => $subject->id,
+            'subject_code'              => $subject->code,
+            'subject_name'              => $subject->name,
+            'class'                     => $subject->section ?? $user->section ?? 'Regular',
+            'session_id'                => $activeSession->id,
+            'academic_year_id'          => \App\Models\AcademicYear::currentId(),
+            'date'                      => $todayDate,
+            'status'                    => $status,
+            'excused'                   => false,
+            'excuse_note'               => null,
+            'time_in'                   => $now->format('H:i:s'),
+            'checked_in_at'             => $now,
+            'last_location_check_at'    => $now,
+            'last_latitude'             => $request->latitude,
+            'last_longitude'            => $request->longitude,
+            'last_accuracy'             => $request->accuracy,
+            'last_distance_meters'      => isset($distance) ? (float) $distance : 0.0,
+            'outside_since'             => null,
+            'consecutive_outside_count' => 0,
+            'escaped_at'                => null,
+            'latitude'                  => $request->latitude,
+            'longitude'                 => $request->longitude,
+            'gps_accuracy'              => $request->accuracy,
+            'method'                    => 'manual_gps',
+            'monitoring_status'         => 'active',
+        ];
+
+        if ($current) {
+            if ($current->trashed()) {
+                $current->restore();
+            }
+            $current->fill($payload)->save();
+            $record = $current;
+        } else {
+            $record = Attendance::create($payload);
+        }
 
         event(new \App\Events\AttendanceMarked($record));
         return $record;
     }, 3);
+
+    if ($alreadyFinalized !== null) {
+        $label = $alreadyFinalized->excused ? 'Excused' : $alreadyFinalized->status;
+        return $respondError("Attendance for {$subject->name} has already been recorded ({$label}).", 409);
+    }
+
+    \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
 
     // 5. BROADCAST real-time events
     try {
@@ -310,6 +399,15 @@ if (!$scheduledDays->contains($todayFull)) {
         }
     } catch (\Exception $e) {
         // Broadcasting not available — skip, app continues normally
+    }
+
+    if ($request->expectsJson() || $request->ajax()) {
+        return response()->json([
+            'success' => true,
+            'status' => $status,
+            'attendance_id' => (string) $attendance->id,
+            'message' => "Clock-in successful! Status: {$status}",
+        ]);
     }
 
     return redirect()->route('home')->with('success', "Clock-in successful! Status: $status");

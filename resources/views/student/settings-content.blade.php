@@ -338,7 +338,9 @@
                         </div>
                         <input type="hidden" name="otp" id="emailOtpHidden">
                         <label class="sf-label" for="confirmNewEmailInput">New email address</label>
-                        <input type="email" name="new_email" id="confirmNewEmailInput" class="sf-input" value="{{ old('new_email') }}" readonly required style="margin-bottom:12px;">
+                        <input type="email" name="new_email" id="confirmNewEmailInput" class="sf-input" value="{{ old('new_email') }}" readonly required style="margin-bottom:10px;">
+                        <label class="sf-label" for="emailChangeCurrentPassword">Current password</label>
+                        <input type="password" name="current_password" id="emailChangeCurrentPassword" class="sf-input" placeholder="Enter your current password to confirm" autocomplete="current-password" required style="margin-bottom:12px;">
                         <div style="display:flex;justify-content:flex-end;gap:8px;">
                             <button type="button" onclick="cancelEmailOtp()" class="sf-btn sf-btn-ghost">Back</button>
                             <button type="button" class="sf-btn sf-btn-primary" onclick="collectEmailOtp(this)">Verify &amp; update email</button>

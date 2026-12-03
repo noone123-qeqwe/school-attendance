@@ -20,6 +20,7 @@ class DeviceBinding extends Model
         'trust_score',
         'is_locked',
         'locked_reason',
+        'locked_by_role',
         'last_seen_at',
         'last_verified_at',
     ];
@@ -43,20 +44,47 @@ class DeviceBinding extends Model
         return (bool) $this->is_locked;
     }
 
-    public function lock(?string $reason = 'manual'): self
+    public function isAdminLocked(): bool
     {
-        $this->update([
+        if (!$this->isLocked()) {
+            return false;
+        }
+
+        if (is_string($this->locked_by_role) && $this->locked_by_role !== '') {
+            return $this->locked_by_role !== 'student';
+        }
+
+        $reason = strtolower(trim((string) ($this->locked_reason ?? '')));
+        if ($reason === '') {
+            return false;
+        }
+
+        return str_starts_with($reason, 'admin')
+            || str_starts_with($reason, 'fraud')
+            || str_starts_with($reason, 'policy')
+            || str_starts_with($reason, 'security')
+            || str_contains($reason, 'administrator');
+    }
+
+    public function lock(?string $reason = 'manual', ?string $lockedByRole = null): self
+    {
+        $payload = [
             'is_locked'     => true,
-            'locked_reason' => $reason,
-        ]);
+            'locked_reason' => $reason !== null ? mb_substr(trim($reason), 0, 255) : 'manual',
+        ];
+        if ($lockedByRole !== null) {
+            $payload['locked_by_role'] = $lockedByRole;
+        }
+        $this->update($payload);
         return $this;
     }
 
     public function unlock(): self
     {
         $this->update([
-            'is_locked'     => false,
-            'locked_reason' => null,
+            'is_locked'      => false,
+            'locked_reason'  => null,
+            'locked_by_role' => null,
         ]);
         return $this;
     }

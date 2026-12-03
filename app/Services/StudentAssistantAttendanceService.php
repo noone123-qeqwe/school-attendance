@@ -137,11 +137,12 @@ class StudentAssistantAttendanceService
                 'subject_name' => $subject->name,
                 'class' => $subject->section ?? $student->section ?? 'Regular',
                 'date' => $this->attendanceDate($session),
-                'academic_year_id' => AcademicYear::where('is_current', true)->value('id'),
+                'academic_year_id' => AcademicYear::currentId(),
             ]);
         }
 
         DB::afterCommit(function () use ($teacher, $student, $subject, $attendance): void {
+            \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
             try {
                 TeacherAttendanceUpdated::dispatch(
                     $teacher->id, $student->name, $subject->code, $attendance->status,

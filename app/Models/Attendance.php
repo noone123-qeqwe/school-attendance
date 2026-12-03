@@ -89,6 +89,18 @@ class Attendance extends Model
 
     protected static function booted()
     {
+        static::creating(function (self $attendance) {
+            if (!empty($attendance->subject_code) && empty($attendance->subject_id)) {
+                $subject = \App\Models\Subject::where('code', $attendance->subject_code)->first(['id', 'name']);
+                if ($subject) {
+                    $attendance->subject_id = $subject->id;
+                    if (empty($attendance->subject_name)) {
+                        $attendance->subject_name = $subject->name;
+                    }
+                }
+            }
+        });
+
         static::saved(function ($attendance) {
             $isNewAbsentRecord = $attendance->wasRecentlyCreated;
             $statusChangedToAbsent = $attendance->wasChanged('status');
@@ -166,15 +178,6 @@ class Attendance extends Model
     public function setSubjectCodeAttribute($value)
     {
         $this->attributes['subject_code'] = $value;
-        if ($value && !isset($this->attributes['subject_id'])) {
-            $subject = \App\Models\Subject::where('code', $value)->first();
-            if ($subject) {
-                $this->attributes['subject_id'] = $subject->id;
-                if (!isset($this->attributes['subject_name'])) {
-                    $this->attributes['subject_name'] = $subject->name;
-                }
-            }
-        }
     }
 
     /** @return BelongsTo<User, $this> */

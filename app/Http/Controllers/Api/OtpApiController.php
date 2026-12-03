@@ -14,14 +14,30 @@ use Illuminate\Support\Facades\Cache;
 use App\Services\Email\EmailDeliveryService;
 class OtpApiController extends Controller
 {
+    private const PUBLIC_OTP_PURPOSES = [
+        'verification',
+        'register',
+        'forgot_password',
+        'reset',
+        'email_verify',
+    ];
+
     /**
      * Send or request an OTP (/api/otp, /api/otp/send).
      */
     public function sendOtp(Request $request)
     {
         $identifier = strtolower(trim((string) $request->input('email', $request->input('identifier', $request->input('username', $request->input('phone', ''))))));
-        $purpose = $request->input('purpose', 'verification');
+        $purpose = strtolower(trim((string) $request->input('purpose', 'verification')));
         $ip = $request->ip() ?: 'unknown';
+
+        if (!in_array($purpose, self::PUBLIC_OTP_PURPOSES, true)) {
+            return response()->json([
+                'status' => 'error',
+                'success' => false,
+                'message' => 'Invalid verification purpose.',
+            ], 422);
+        }
 
         // 1. Enforce OTP Cooldown by identifier
         $cooldown = $identifier !== '' ? Otp::getCooldownRemaining($identifier, $purpose) : 0;
@@ -173,12 +189,34 @@ class OtpApiController extends Controller
         ]);
 
         $identifier = strtolower(trim((string) $request->input('email')));
-        $purpose    = $request->input('purpose', 'verification');
+        $purpose    = strtolower(trim((string) $request->input('purpose', 'verification')));
         $code       = trim((string) $request->input('otp'));
+
+        if (!in_array($purpose, self::PUBLIC_OTP_PURPOSES, true)) {
+            return response()->json([
+                'status' => 'error',
+                'success' => false,
+                'message' => 'Invalid verification purpose.',
+            ], 422);
+        }
 
         // Resolve user by email, student_number, or employee_id
         $user   = User::findByIdentifier($identifier);
         $userId = $user->id ?? $identifier;
+
+        if (Otp::hasExceededVerifyAttempts($userId, $purpose)) {
+            if ($user) {
+                Otp::invalidatePrevious($user->id, $purpose);
+                Otp::invalidatePrevious($user->email, $purpose);
+            } else {
+                Cache::forget('guest_otp:' . sha1($identifier . ':' . $purpose));
+            }
+            return response()->json([
+                'status' => 'error',
+                'success' => false,
+                'message' => 'Too many failed verification attempts. This OTP has been invalidated. Please request a new one.',
+            ], 422);
+        }
 
         $otpRecord = null;
         if ($user) {
@@ -410,6 +448,15 @@ class OtpApiController extends Controller
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Invalid or expired reset code.',
+            ], 422);
+        }
+
+        if (Otp::hasExceededVerifyAttempts($user->id, 'forgot_password')) {
+            Otp::invalidatePrevious($user->email, 'forgot_password');
+            Otp::invalidatePrevious($user->id, 'forgot_password');
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Too many failed attempts. Reset code invalidated.',
             ], 422);
         }
 

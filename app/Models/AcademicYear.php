@@ -35,6 +35,14 @@ class AcademicYear extends Model
         };
     }
 
+    private const CURRENT_ID_CACHE_KEY = 'academic_year:current_id:v1';
+
+    protected static function booted(): void
+    {
+        static::saved(static fn () => \Illuminate\Support\Facades\Cache::forget(self::CURRENT_ID_CACHE_KEY));
+        static::deleted(static fn () => \Illuminate\Support\Facades\Cache::forget(self::CURRENT_ID_CACHE_KEY));
+    }
+
     public function scopeCurrent($query)
     {
         return $query->where('is_current', true);
@@ -43,6 +51,25 @@ class AcademicYear extends Model
     public static function current(): ?self
     {
         return static::where('is_current', true)->first();
+    }
+
+    public static function currentId(): ?int
+    {
+        if (app()->runningUnitTests()) {
+            $id = static::where('is_current', true)->value('id');
+            return $id !== null ? (int) $id : null;
+        }
+
+        $cached = \Illuminate\Support\Facades\Cache::remember(
+            self::CURRENT_ID_CACHE_KEY,
+            300,
+            static function (): int {
+                $id = static::where('is_current', true)->value('id');
+                return $id !== null ? (int) $id : 0;
+            }
+        );
+
+        return $cached > 0 ? $cached : null;
     }
 
     /** @return HasMany<Attendance, $this> */

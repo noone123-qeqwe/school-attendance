@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\AttendanceCorrection;
 use App\Models\Attendance;
+use App\Models\Notification;
+use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class AttendanceCorrectionController extends Controller
 {
@@ -19,30 +22,57 @@ class AttendanceCorrectionController extends Controller
             'reason' => 'required|string|max:500',
         ]);
 
-        $attendance = Attendance::findOrFail($request->attendance_id);
+        $student = Auth::user();
 
-        if ($attendance->user_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
+        $result = DB::transaction(function () use ($request, $student) {
+            $attendance = Attendance::with('subject')->whereKey($request->attendance_id)->lockForUpdate()->firstOrFail();
 
-        // Prevent duplicate pending requests
-        $existing = AttendanceCorrection::where('attendance_id', $attendance->id)
-            ->where('status', 'pending')
-            ->first();
+            if ((int) $attendance->user_id !== (int) $student->id) {
+                abort(403, 'Unauthorized');
+            }
 
-        if ($existing) {
+            $existing = AttendanceCorrection::where('attendance_id', $attendance->id)
+                ->where('status', 'pending')
+                ->exists();
+
+            if ($existing) {
+                return ['duplicate' => true, 'attendance' => $attendance];
+            }
+
+            $correction = AttendanceCorrection::create([
+                'attendance_id' => $attendance->id,
+                'student_id' => $student->id,
+                'reason' => $request->reason,
+                'status' => 'pending',
+            ]);
+
+            return ['duplicate' => false, 'attendance' => $attendance, 'correction' => $correction];
+        }, 3);
+
+        if ($result['duplicate']) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => 'A correction request is already pending for this attendance record.'], 422);
             }
             return back()->with('error', 'A correction request is already pending for this attendance record.');
         }
 
-        $correction = AttendanceCorrection::create([
-            'attendance_id' => $attendance->id,
-            'student_id' => Auth::id(),
-            'reason' => $request->reason,
-            'status' => 'pending',
-        ]);
+        /** @var Attendance $attendance */
+        $attendance = $result['attendance'];
+        $instructorId = $attendance->subject?->instructor_id;
+        if ($instructorId) {
+            $dateLabel = $attendance->date ? \Carbon\Carbon::parse($attendance->date)->format('M j, Y') : 'recent session';
+            Notification::create([
+                'user_id' => $instructorId,
+                'related_user_id' => $student->id,
+                'sent_by' => $student->id,
+                'subject_code' => $attendance->subject_code,
+                'type' => 'correction_submitted',
+                'message' => "{$student->name} requested an attendance correction for {$attendance->subject_code} ({$dateLabel}).",
+                'is_read' => false,
+            ]);
+            SidebarComposer::forgetTeacherCache((int) $instructorId);
+        }
+        SidebarComposer::forgetStudentCache((int) $student->id);
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['success' => true, 'message' => 'Correction request submitted successfully.']);
@@ -66,7 +96,7 @@ class AttendanceCorrectionController extends Controller
         $attendance = $correction->attendance;
         $subject = $attendance?->subject;
 
-        if (!$subject || $subject->instructor_id !== $teacher->id) {
+        if (!$subject || (int) $subject->instructor_id !== (int) $teacher->id) {
             abort(403, 'Unauthorized');
         }
 
@@ -105,6 +135,11 @@ class AttendanceCorrectionController extends Controller
                 'status' => 'rejected',
                 'teacher_notes' => $request->notes,
             ]);
+        }
+
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        if ($attendance?->user_id) {
+            SidebarComposer::forgetStudentCache((int) $attendance->user_id);
         }
 
         if ($request->expectsJson() || $request->ajax()) {

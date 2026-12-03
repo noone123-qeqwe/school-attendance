@@ -298,7 +298,11 @@
                                 </div>
                                 <div>
                                     <label class="pf-label" for="pfNewEmailInput">New Email Address</label>
-                                    <input type="email" id="pfNewEmailInput" name="new_email" class="pf-input" placeholder="newemail@example.com" required>
+                                    <input type="email" id="pfNewEmailInput" name="new_email" class="pf-input" placeholder="newemail@gmail.com" required>
+                                </div>
+                                <div>
+                                    <label class="pf-label" for="pfEmailCurrentPassword">Current Password</label>
+                                    <input type="password" id="pfEmailCurrentPassword" name="current_password" class="pf-input" placeholder="Enter your current password to confirm" autocomplete="current-password" required>
                                 </div>
                                 <div style="display:flex;gap:8px;">
                                     <button type="button" onclick="cancelEmailOtp()" class="pf-btn pf-btn-ghost">Cancel</button>

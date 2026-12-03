@@ -302,7 +302,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/otp/change-email', [App\Http\Controllers\OtpController::class, 'changeEmail'])->middleware('throttle:otp.verify')->name('otp.email.change');
 
     // Generate Recovery Codes
-    Route::post('/recovery/generate', [App\Http\Controllers\RecoveryCodeController::class, 'generate'])->name('recovery.generate');
+    Route::post('/recovery/generate', [App\Http\Controllers\RecoveryCodeController::class, 'generate'])->middleware('throttle:10,1')->name('recovery.generate');
 
     // Profile Image Management (all authenticated roles)
     Route::post('/profile/face-enrollment', [App\Http\Controllers\ProfilePhotoController::class, 'enrollFace'])->middleware('throttle:profile-photo')->name('profile.face.enroll');
@@ -365,14 +365,14 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::post('/student-assistant/sessions/{session}/qr/rotate', [App\Http\Controllers\AttendanceQrTokenController::class, 'rotate'])->middleware(['feature:student_assistant_qr', 'throttle:12,1'])->name('student-assistant.qr.rotate');
     Route::post('/student-assistant/sessions/{session}/qr/replace', [App\Http\Controllers\AttendanceQrTokenController::class, 'replace'])->middleware(['feature:student_assistant_qr', 'throttle:6,1'])->name('student-assistant.qr.replace');
     Route::get('/profile', [PTController::class, 'profile'])->name('profile');
-    Route::post('/attendance/store', [AttendanceController::class, 'store'])->name('attendance.store')->middleware('device.bound');
+    Route::post('/attendance/store', [AttendanceController::class, 'store'])->name('attendance.store')->middleware(['throttle:30,1', 'device.bound']);
     Route::get('/attendance/records', [AttendanceController::class, 'index'])->name('attendance.records');
     Route::get('/attendance/history-data', [AttendanceController::class, 'historyData'])->name('attendance.history.data');
     Route::get('/attendance/history', [AttendanceController::class, 'index'])->name('attendance.history');
     Route::get('/student/attendance-history', [AttendanceController::class, 'index']);
     
     // Attendance Corrections
-    Route::post('/corrections', [App\Http\Controllers\AttendanceCorrectionController::class, 'store'])->name('corrections.store');
+    Route::post('/corrections', [App\Http\Controllers\AttendanceCorrectionController::class, 'store'])->middleware('throttle:20,1')->name('corrections.store');
 
     Route::get('/my-classes', [PTController::class, 'myClasses'])->name('student.classes');
     Route::get('/my-classes/pdf', [PTController::class, 'myClassesPdf'])->name('student.classes.pdf');
@@ -383,8 +383,8 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::get('/student/calendar/export-csv', [App\Http\Controllers\HomeController::class, 'exportCalendarCsv'])->name('student.calendar.export-csv');
     Route::delete('/student/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'withdraw'])->name('student.face-attendance-consent.withdraw');
     Route::get('/student/calendar/data', [App\Http\Controllers\HomeController::class, 'calendarData'])->name('student.calendar.data');
-    Route::get('/student/calendar/search-invitees', [App\Http\Controllers\HomeController::class, 'searchInvitees'])->name('student.calendar.search-invitees');
-    Route::post('/student/calendar/meetings', [App\Http\Controllers\HomeController::class, 'storeMeeting'])->name('student.calendar.meetings.store');
+    Route::get('/student/calendar/search-invitees', [App\Http\Controllers\HomeController::class, 'searchInvitees'])->middleware('throttle:30,1')->name('student.calendar.search-invitees');
+    Route::post('/student/calendar/meetings', [App\Http\Controllers\HomeController::class, 'storeMeeting'])->middleware('throttle:15,1')->name('student.calendar.meetings.store');
 
     Route::get('/classes', [ClassController::class, 'index'])->name('classes.index');
     Route::get('/home', [HomeController::class, 'index'])->name('home');
@@ -403,9 +403,9 @@ Route::middleware(['auth', 'student'])->group(function () {
     // Excuse Submissions
     Route::get('/excuses', [App\Http\Controllers\HomeController::class, 'excuses'])->name('excuses');
     Route::get('/excuses/general/new', [App\Http\Controllers\HomeController::class, 'createGeneralExcuse'])->name('excuses.create_general');
-    Route::post('/excuses/general/store', [App\Http\Controllers\HomeController::class, 'storeGeneralExcuse'])->name('excuses.store_general');
+    Route::post('/excuses/general/store', [App\Http\Controllers\HomeController::class, 'storeGeneralExcuse'])->middleware('throttle:20,1')->name('excuses.store_general');
     Route::get('/excuses/create/{attendance}', [App\Http\Controllers\HomeController::class, 'createExcuse'])->name('excuses.create');
-    Route::post('/excuses', [App\Http\Controllers\HomeController::class, 'storeExcuse'])->name('excuses.store');
+    Route::post('/excuses', [App\Http\Controllers\HomeController::class, 'storeExcuse'])->middleware('throttle:20,1')->name('excuses.store');
 });
 
 Route::middleware(['auth', 'admin.ip'])->get('/notifications/poll', [App\Http\Controllers\HomeController::class, 'pollNotifications'])->name('notifications.poll');
@@ -414,7 +414,7 @@ Route::middleware(['auth', 'admin.ip'])->get('/notifications/poll', [App\Http\Co
 Route::get('/qr/scan/{token}', [App\Http\Controllers\QrAttendanceController::class, 'scan'])->middleware(['throttle:120,1', 'audit.attendance.qr'])->name('qr.scan');
 
 Route::middleware(['auth', 'student'])->group(function () {
-    Route::post('/qr/confirm', [App\Http\Controllers\QrAttendanceController::class, 'confirm'])->name('qr.confirm')->middleware('device.bound');
+    Route::post('/qr/confirm', [App\Http\Controllers\QrAttendanceController::class, 'confirm'])->middleware(['throttle:30,1', 'audit.attendance.qr', 'device.bound'])->name('qr.confirm');
 
 
 
@@ -427,12 +427,12 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::post('/qr/scan-direct', [App\Http\Controllers\QrAttendanceController::class, 'processScan'])->name('qr.scan.direct')->middleware(['throttle:30,1', 'audit.attendance.qr', 'device.bound']);
 
     // Continuous Presence Verification
-    Route::post('/student/presence-verify', [App\Http\Controllers\QrAttendanceController::class, 'verifyPresence'])->name('student.presence.verify')->middleware('device.bound');
-    Route::get('/student/active-presence-session', [App\Http\Controllers\QrAttendanceController::class, 'getActivePresenceSession'])->name('student.presence.active');
+    Route::post('/student/presence-verify', [App\Http\Controllers\QrAttendanceController::class, 'verifyPresence'])->name('student.presence.verify')->middleware(['throttle:60,1', 'device.bound']);
+    Route::get('/student/active-presence-session', [App\Http\Controllers\QrAttendanceController::class, 'getActivePresenceSession'])->middleware('throttle:60,1')->name('student.presence.active');
 
     // Student Parent Linking & Guardian Controls
-    Route::post('/student/parent-link/generate-code', [App\Http\Controllers\HomeController::class, 'generateParentLinkCode'])->name('student.parent_link.generate_code');
-    Route::post('/student/parent-link/unlink', [App\Http\Controllers\HomeController::class, 'unlinkParent'])->name('student.parent_link.unlink');
+    Route::post('/student/parent-link/generate-code', [App\Http\Controllers\HomeController::class, 'generateParentLinkCode'])->middleware('throttle:parent-link-code')->name('student.parent_link.generate_code');
+    Route::post('/student/parent-link/unlink', [App\Http\Controllers\HomeController::class, 'unlinkParent'])->middleware('throttle:10,1')->name('student.parent_link.unlink');
 });
 
 // WebAuthn (Device Biometric / Passkey Management for all authenticated users)
