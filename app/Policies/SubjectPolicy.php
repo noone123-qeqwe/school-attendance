@@ -24,7 +24,7 @@ class SubjectPolicy
      */
     public function view(User $user, Subject $subject): bool
     {
-        return $user->id === $subject->instructor_id;
+        return (int) $user->id === (int) $subject->instructor_id;
     }
 
     /**
@@ -32,7 +32,7 @@ class SubjectPolicy
      */
     public function update(User $user, Subject $subject): bool
     {
-        return $user->id === $subject->instructor_id;
+        return (int) $user->id === (int) $subject->instructor_id;
     }
 
     /**
@@ -40,6 +40,6 @@ class SubjectPolicy
      */
     public function manage(User $user, Subject $subject): bool
     {
-        return $user->id === $subject->instructor_id;
+        return (int) $user->id === (int) $subject->instructor_id;
     }
 }

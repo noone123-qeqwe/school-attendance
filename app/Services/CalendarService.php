@@ -19,16 +19,18 @@ class CalendarService
     public function getEventsForUser(User $user, ?string $start = null, ?string $end = null, ?int $childId = null): Collection
     {
         $events = collect();
+        $startDate = $this->safeDateString($start);
+        $endDate = $this->safeDateString($end);
 
         // If user is a parent, we optionally fetch their children's attendance
         // but for now, they want to see school events/holidays via Event model
         $eventQuery = Event::visibleTo($user)->where('status', '!=', 'cancelled');
 
-        if ($start) {
-            $eventQuery->where('date', '>=', Carbon::parse($start)->toDateString());
+        if ($startDate !== null) {
+            $eventQuery->where('date', '>=', $startDate);
         }
-        if ($end) {
-            $eventQuery->where('date', '<=', Carbon::parse($end)->toDateString());
+        if ($endDate !== null) {
+            $eventQuery->where('date', '<=', $endDate);
         }
 
         $fetchedEvents = $eventQuery->get();
@@ -45,15 +47,15 @@ class CalendarService
         });
 
         // Merge auto-populated holidays from the dedicated holidays table
-        $startKey = $start ? Carbon::parse($start)->toDateString() : 'all';
-        $endKey = $end ? Carbon::parse($end)->toDateString() : 'all';
-        $holidayResolver = static function () use ($start, $end) {
+        $startKey = $startDate ?? 'all';
+        $endKey = $endDate ?? 'all';
+        $holidayResolver = static function () use ($startDate, $endDate) {
             $holidayQuery = Holiday::active();
-            if ($start) {
-                $holidayQuery->where('date', '>=', Carbon::parse($start)->toDateString());
+            if ($startDate !== null) {
+                $holidayQuery->where('date', '>=', $startDate);
             }
-            if ($end) {
-                $holidayQuery->where('date', '<=', Carbon::parse($end)->toDateString());
+            if ($endDate !== null) {
+                $holidayQuery->where('date', '<=', $endDate);
             }
             return $holidayQuery->get();
         };
@@ -90,11 +92,11 @@ class CalendarService
 
                 $attendanceQuery = Attendance::whereIn('user_id', $childIds);
 
-                if ($start) {
-                    $attendanceQuery->where('date', '>=', Carbon::parse($start)->toDateString());
+                if ($startDate !== null) {
+                    $attendanceQuery->where('date', '>=', $startDate);
                 }
-                if ($end) {
-                    $attendanceQuery->where('date', '<=', Carbon::parse($end)->toDateString());
+                if ($endDate !== null) {
+                    $attendanceQuery->where('date', '<=', $endDate);
                 }
 
                 $attendanceRows = $attendanceQuery->get();
@@ -137,11 +139,11 @@ class CalendarService
 
             $attendanceQuery = Attendance::where('user_id', $user->id);
 
-            if ($start) {
-                $attendanceQuery->where('date', '>=', Carbon::parse($start)->toDateString());
+            if ($startDate !== null) {
+                $attendanceQuery->where('date', '>=', $startDate);
             }
-            if ($end) {
-                $attendanceQuery->where('date', '<=', Carbon::parse($end)->toDateString());
+            if ($endDate !== null) {
+                $attendanceQuery->where('date', '<=', $endDate);
             }
 
             $attendanceRows = $attendanceQuery->get();
@@ -177,6 +179,19 @@ class CalendarService
             $typePart = $item['type'] ?? '';
             return "{$datePart}_{$titlePart}_{$typePart}";
         })->values();
+    }
+
+    private function safeDateString(?string $value): ?string
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

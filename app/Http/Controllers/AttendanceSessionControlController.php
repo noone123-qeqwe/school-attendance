@@ -37,15 +37,35 @@ class AttendanceSessionControlController extends Controller
 
     public function extend(ExtendAttendanceSessionRequest $request, AttendanceSession $session)
     {
-        $session = DB::transaction(function () use ($session, $request) {
+        $minutes = (int) $request->integer('minutes');
+        $session = DB::transaction(function () use ($session, $request, $minutes) {
             $locked = AttendanceSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
             if (!$locked->isSessionActive()) {
                 throw ValidationException::withMessages(['session' => 'Attendance session has ended.']);
             }
 
+            $maxEnd = ($locked->created_at ?? now())->copy()->addHours(4);
+            $newEnd = $locked->session_ends_at->copy()->addMinutes($minutes);
+            if ($newEnd->greaterThan($maxEnd)) {
+                throw ValidationException::withMessages([
+                    'minutes' => 'A session cannot be extended more than 4 hours past its start time.',
+                ]);
+            }
+
             $locked->update([
-                'session_ends_at' => $locked->session_ends_at->copy()->addMinutes((int) $request->integer('minutes')),
+                'session_ends_at' => $newEnd,
             ]);
+
+            activity('attendance-session')
+                ->causedBy($request->user())
+                ->performedOn($locked)
+                ->withProperties([
+                    'minutes' => $minutes,
+                    'session_ends_at' => $newEnd->toIso8601String(),
+                    'reason' => "Extended by {$minutes} minute(s)",
+                ])
+                ->log('session_extended');
+
             return $locked;
         });
 

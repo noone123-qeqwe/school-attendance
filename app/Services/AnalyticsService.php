@@ -251,12 +251,24 @@ class AnalyticsService
         return $this->getHolidayCalendarData($year, $month);
     }
 
+    public static function forgetTeacherDashboardCache(int $teacherId, ?string $date = null): void
+    {
+        $todayManila = now('Asia/Manila')->toDateString();
+        $todayApp = now()->toDateString();
+        $dates = array_unique(array_filter([$date, $todayManila, $todayApp]));
+        foreach ($dates as $d) {
+            Cache::forget("teacher_dash_{$teacherId}_{$d}");
+        }
+    }
+
     /**
      * Get Holiday and Event calendar map and upcoming events for any year/month (cached).
      */
     public function getHolidayCalendarData(int $calYear, int $calMonth): array
     {
-        $todayStr = now()->toDateString();
+        $calYear = max(1900, min(2200, $calYear));
+        $calMonth = max(1, min(12, $calMonth));
+        $todayStr = now('Asia/Manila')->toDateString();
         $cacheKey = "hcal_events_{$calYear}_{$calMonth}_{$todayStr}";
 
         return \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function () use ($calYear, $calMonth, $todayStr) {
@@ -270,13 +282,16 @@ class AnalyticsService
                 ->get()
                 ->unique(fn($h) => $h->date->format('Y-m-d') . '_' . strtolower(trim($h->name)));
 
+            // Only school-wide public events/holidays belong in the shared cache (never private meetings).
             $calendarEvents = Event::where('status', '!=', 'cancelled')
+                ->whereIn('type', ['school_event', 'holiday'])
                 ->whereBetween('date', [$rangeStart, $rangeEnd])
                 ->orderBy('date')
                 ->get();
 
             $calendarAnnouncements = Announcement::with('author')
                 ->published()
+                ->where('target_audience', 'All')
                 ->orderBy('created_at', 'desc')
                 ->take(20)
                 ->get();
@@ -350,8 +365,9 @@ class AnalyticsService
                 ]);
             }
 
-            // Upcoming Events
+            // Upcoming School-Wide Events (exclude private meetings)
             $upcomingSchoolEvents = Event::where('status', '!=', 'cancelled')
+                ->whereIn('type', ['school_event', 'holiday'])
                 ->where('date', '>=', $todayStr)
                 ->orderBy('date')
                 ->take(15)
@@ -409,12 +425,19 @@ class AnalyticsService
      */
     public function getTeacherDashboardData(Request $request, User $teacher)
     {
-        $targetDateStr = $request->input('date', now()->toDateString());
-        $targetDate = Carbon::parse($targetDateStr);
+        $rawDate = $request->input('date');
+        try {
+            $targetDate = is_string($rawDate) && trim($rawDate) !== ''
+                ? Carbon::parse($rawDate, 'Asia/Manila')
+                : now('Asia/Manila');
+        } catch (\Throwable) {
+            $targetDate = now('Asia/Manila');
+        }
+        $targetDateStr = $targetDate->toDateString();
 
         $cacheKey = "teacher_dash_{$teacher->id}_{$targetDateStr}";
 
-        return \Illuminate\Support\Facades\Cache::remember($cacheKey, 60, function () use ($teacher, $targetDate) {
+        $resolver = function () use ($teacher, $targetDate) {
             // Get subjects taught by this teacher
             $teacherSubjects = Subject::where('instructor_id', $teacher->id)
                 ->with('schedules')
@@ -426,19 +449,20 @@ class AnalyticsService
                 return $subject->schedules->where('day', $targetDayName)->isNotEmpty();
             });
 
-            // Get attendance statistics for teacher's subjects only
+            // Get attendance statistics for teacher's subjects only (excluding teacher's own faculty-excuse rows)
             $subjectCodes = $teacherSubjects->pluck('code');
             $targetDateStr = $targetDate->toDateString();
             $sevenDaysAgoStr = $targetDate->copy()->subDays(6)->toDateString();
 
-            // Single sargable 7-day scan grouped by (date, subject_code, status)
+            // Single sargable 7-day scan grouped by (date, subject_code, status, excused)
             // derives today's per-subject stats, today's status totals, and the 7-day weekly breakdown.
             $windowRows = $subjectCodes->isNotEmpty()
                 ? Attendance::query()
+                    ->where('user_id', '!=', $teacher->id)
                     ->whereIn('subject_code', $subjectCodes)
                     ->whereBetween('date', [$sevenDaysAgoStr, $targetDateStr])
-                    ->selectRaw('date, subject_code, status, COUNT(*) as total')
-                    ->groupBy('date', 'subject_code', 'status')
+                    ->selectRaw('date, subject_code, status, COALESCE(excused, 0) as is_excused, COUNT(*) as total')
+                    ->groupBy('date', 'subject_code', 'status', DB::raw('COALESCE(excused, 0)'))
                     ->toBase()
                     ->get()
                 : collect();
@@ -450,19 +474,21 @@ class AnalyticsService
             foreach ($windowRows as $row) {
                 $dayKey = substr((string) $row->date, 0, 10);
                 $status = (string) $row->status;
+                $isExcused = (int) ($row->is_excused ?? 0) === 1;
                 $cnt = (int) $row->total;
 
-                $weeklyBuckets[$dayKey][$status] = ($weeklyBuckets[$dayKey][$status] ?? 0) + $cnt;
+                $bucketStatus = ($status === 'Absent' && $isExcused) ? 'Excused' : $status;
+                $weeklyBuckets[$dayKey][$bucketStatus] = ($weeklyBuckets[$dayKey][$bucketStatus] ?? 0) + $cnt;
 
                 if ($dayKey === $targetDateStr) {
-                    $todayStatusCounts[$status] = ($todayStatusCounts[$status] ?? 0) + $cnt;
+                    $todayStatusCounts[$bucketStatus] = ($todayStatusCounts[$bucketStatus] ?? 0) + $cnt;
 
                     $code = (string) $row->subject_code;
                     if (!isset($todayBySubject[$code])) {
                         $todayBySubject[$code] = ['total' => 0, 'present_count' => 0];
                     }
                     $todayBySubject[$code]['total'] += $cnt;
-                    if (in_array($status, ['Present', 'Late', 'Excused'], true)) {
+                    if ($isExcused || in_array($status, ['Present', 'Late', 'Excused'], true)) {
                         $todayBySubject[$code]['present_count'] += $cnt;
                     }
                 }
@@ -481,11 +507,8 @@ class AnalyticsService
                 return $subject;
             });
 
-            $totalStudents = $subjectCodes->isNotEmpty()
-                ? Attendance::whereIn('subject_code', $subjectCodes)
-                    ->distinct('user_id')
-                    ->count('user_id')
-                : 0;
+            $rosterStudentIds = SubjectRosterService::studentIds($teacherSubjects);
+            $totalStudents = count($rosterStudentIds);
 
             $totalPresent = ($todayStatusCounts['Present'] ?? 0) + ($todayStatusCounts['Late'] ?? 0);
             $totalAbsent  = $todayStatusCounts['Absent'] ?? 0;
@@ -506,12 +529,13 @@ class AnalyticsService
                 $weeklyAbsent[] = $dayCounts['Absent'] ?? 0;
             }
 
-            // Recent attendance records (for teacher's subjects only - constrained columns)
+            // Recent attendance records (for teacher's subjects only - constrained columns, excluding teacher's own rows)
             $recentAttendance = $subjectCodes->isNotEmpty()
                 ? Attendance::with([
                         'user:id,name,student_number',
                         'subject:id,code,name'
                     ])
+                    ->where('user_id', '!=', $teacher->id)
                     ->whereIn('subject_code', $subjectCodes)
                     ->orderBy('created_at', 'desc')
                     ->take(10)
@@ -549,14 +573,15 @@ class AnalyticsService
                 $pendingExcuseItems = collect();
             }
 
-            // Per-subject overall attendance rates & overall faculty average
+            // Per-subject overall attendance rates & overall faculty average (students only)
             $subjectOverallStats = $subjectCodes->isNotEmpty()
                 ? Attendance::select(
                     'subject_code',
                     DB::raw('COUNT(*) as total'),
-                    DB::raw("SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR excused = 1 THEN 1 ELSE 0 END) as attended"),
+                    DB::raw("SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR COALESCE(excused, 0) = 1 THEN 1 ELSE 0 END) as attended"),
                     DB::raw('COUNT(DISTINCT user_id) as unique_students')
                 )
+                    ->where('user_id', '!=', $teacher->id)
                     ->whereIn('subject_code', $subjectCodes)
                     ->groupBy('subject_code')
                     ->get()
@@ -577,18 +602,19 @@ class AnalyticsService
             });
             $overallAttendanceRate = $overallTotalLogs > 0 ? round(($overallAttendedLogs / $overallTotalLogs) * 100, 1) : null;
 
-            // "At-Risk" Students logic pushed into SQL (HAVING rate < 80% ORDER BY rate ASC LIMIT 5)
+            // "At-Risk" Students logic pushed into SQL (HAVING rate < 80% ORDER BY rate ASC LIMIT 5; excused counts as attended)
             $atRiskStudents = collect();
             if ($subjectCodes->isNotEmpty()) {
                 $atRiskStudents = Attendance::select(
                     'user_id',
                     DB::raw('COUNT(*) as total_sessions'),
-                    DB::raw("SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') THEN 1 ELSE 0 END) as present_sessions")
+                    DB::raw("SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR COALESCE(excused, 0) = 1 THEN 1 ELSE 0 END) as present_sessions")
                 )
+                    ->where('user_id', '!=', $teacher->id)
                     ->whereIn('subject_code', $subjectCodes)
                     ->groupBy('user_id')
-                    ->havingRaw("COUNT(*) > 0 AND (SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') THEN 1 ELSE 0 END) * 200) < (COUNT(*) * 159)")
-                    ->orderByRaw("(SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') THEN 1 ELSE 0 END) * 100.0) / COUNT(*) ASC")
+                    ->havingRaw("COUNT(*) > 0 AND (SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR COALESCE(excused, 0) = 1 THEN 1 ELSE 0 END) * 200) < (COUNT(*) * 159)")
+                    ->orderByRaw("(SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR COALESCE(excused, 0) = 1 THEN 1 ELSE 0 END) * 100.0) / COUNT(*) ASC")
                     ->limit(5)
                     ->get();
 
@@ -610,6 +636,10 @@ class AnalyticsService
                 'recentAttendance', 'pendingExcuses', 'pendingExcuseItems',
                 'overallAttendanceRate', 'atRiskStudents'
             );
-        });
+        };
+
+        return app()->runningUnitTests()
+            ? $resolver()
+            : Cache::remember($cacheKey, 60, $resolver);
     }
 }

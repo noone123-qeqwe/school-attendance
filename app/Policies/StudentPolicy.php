@@ -2,7 +2,9 @@
 
 namespace App\Policies;
 
+use App\Models\Subject;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 class StudentPolicy
 {
@@ -11,7 +13,31 @@ class StudentPolicy
      */
     public function view(User $user, User $student): bool
     {
-        return $user->role === 'admin' || $user->role === 'teacher';
+        if ($user->role === 'admin') {
+            return true;
+        }
+
+        if ($user->role === 'teacher') {
+            if ($student->role !== 'student' || $student->student_registration_pending) {
+                return false;
+            }
+
+            $teacherSubjects = Subject::where('instructor_id', $user->id)->get();
+            if ($teacherSubjects->isEmpty()) {
+                return false;
+            }
+
+            if ($teacherSubjects->contains(fn (Subject $subject) => $subject->matchesStudentProfile($student))) {
+                return true;
+            }
+
+            return DB::table('enrollments')
+                ->where('user_id', $student->id)
+                ->whereIn('subject_id', $teacherSubjects->pluck('id')->all())
+                ->exists();
+        }
+
+        return (int) $user->id === (int) $student->id;
     }
 
     /**
@@ -19,7 +45,7 @@ class StudentPolicy
      */
     public function update(User $user, User $student): bool
     {
-        return $user->role === 'admin' || $user->id === $student->id;
+        return $user->role === 'admin' || (int) $user->id === (int) $student->id;
     }
 
     /**

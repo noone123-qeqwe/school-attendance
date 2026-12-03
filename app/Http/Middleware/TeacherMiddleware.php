@@ -16,6 +16,9 @@ class TeacherMiddleware
     public function handle(Request $request, Closure $next): Response
     {
         if (!auth()->check()) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+            }
             return redirect()->route('login')->with('error', 'Please log in to access this area.');
         }
 
@@ -23,6 +26,9 @@ class TeacherMiddleware
 
         // Check if user has teacher role
         if (!$user->isTeacher()) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Access denied. Instructor access required.'], 403);
+            }
             if ($user->isAdmin()) {
                 return redirect()->route('admin.dashboard')->with('error', 'Access denied. Instructor access required.');
             } elseif ($user->isParent()) {

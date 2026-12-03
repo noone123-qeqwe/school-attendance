@@ -33,8 +33,11 @@ class QrSessionService
             // Allow ad-hoc / makeup class attendance session (20 minutes duration)
             $sessionEnd = $now->copy()->addMinutes(20);
         } else {
-            $startTime = Carbon::parse($todayDate . ' ' . $todaySchedule->start_time);
-            $endTime = Carbon::parse($todayDate . ' ' . $todaySchedule->end_time);
+            $startTime = Carbon::parse($todayDate . ' ' . $todaySchedule->start_time, 'Asia/Manila');
+            $endTime = Carbon::parse($todayDate . ' ' . $todaySchedule->end_time, 'Asia/Manila');
+            if ($endTime->lte($startTime)) {
+                $endTime->addDay();
+            }
             $sessionEnd = $endTime;
 
             // If start time is far in future or class ended, ensure a viable 30-minute attendance window
@@ -43,31 +46,48 @@ class QrSessionService
             }
         }
 
-        // End any active sessions for this subject
-        AttendanceSession::where('subject_code', $subjectCode)
-            ->where('active', true)
-            ->update(['active' => false]);
+        return DB::transaction(function () use ($teacherId, $subjectCode, $lat, $lng, $radiusMeters, $gracePeriodMinutes, $now, $sessionEnd) {
+            // End any active sessions for this subject and invalidate their signed QR tokens
+            $priorSessionIds = AttendanceSession::where('subject_code', $subjectCode)
+                ->where('active', true)
+                ->lockForUpdate()
+                ->pluck('id');
 
-        $sessionCode = AttendanceSession::generateSessionCode();
-        while (AttendanceSession::where('session_code', $sessionCode)->where('active', true)->exists()) {
+            if ($priorSessionIds->isNotEmpty()) {
+                AttendanceSession::whereIn('id', $priorSessionIds)->update([
+                    'active' => false,
+                    'expires_at' => now(),
+                    'webauthn_challenge' => null,
+                ]);
+                \App\Models\AttendanceQrToken::whereIn('attendance_session_id', $priorSessionIds)
+                    ->whereNull('invalidated_at')
+                    ->update([
+                        'active_session_id' => null,
+                        'invalidated_at' => now(),
+                    ]);
+            }
+
             $sessionCode = AttendanceSession::generateSessionCode();
-        }
-            
-        return AttendanceSession::create([
-            'subject_code'          => $subjectCode,
-            'created_by'            => $teacherId,
-            'token'                 => AttendanceSession::generateToken($subjectCode),
-            'session_code'          => $sessionCode,
-            'previous_session_code' => null,
-            'previous_token'        => null,
-            'expires_at'            => $now->copy()->addSeconds(15)->min($sessionEnd),
-            'session_ends_at'       => $sessionEnd,
-            'active'                => true,
-            'classroom_lat'         => $lat,
-            'classroom_lng'         => $lng,
-            'radius_meters'         => $radiusMeters ?? (int) \App\Models\Setting::get('gps_radius', 50),
-            'grace_period_minutes'  => $gracePeriodMinutes ?? (int) \App\Models\Setting::get('presence_grace_minutes', 5),
-        ]);
+            while (AttendanceSession::where('session_code', $sessionCode)->where('active', true)->exists()) {
+                $sessionCode = AttendanceSession::generateSessionCode();
+            }
+
+            return AttendanceSession::create([
+                'subject_code'          => $subjectCode,
+                'created_by'            => $teacherId,
+                'token'                 => AttendanceSession::generateToken($subjectCode),
+                'session_code'          => $sessionCode,
+                'previous_session_code' => null,
+                'previous_token'        => null,
+                'expires_at'            => $now->copy()->addSeconds(15)->min($sessionEnd),
+                'session_ends_at'       => $sessionEnd,
+                'active'                => true,
+                'classroom_lat'         => $lat,
+                'classroom_lng'         => $lng,
+                'radius_meters'         => $radiusMeters ?? (int) \App\Models\Setting::get('gps_radius', 50),
+                'grace_period_minutes'  => $gracePeriodMinutes ?? (int) \App\Models\Setting::get('presence_grace_minutes', 5),
+            ]);
+        });
     }
     
     /**

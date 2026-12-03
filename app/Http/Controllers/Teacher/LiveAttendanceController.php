@@ -16,19 +16,19 @@ class LiveAttendanceController extends Controller
      */
     public function show(Subject $subject)
     {
+        $teacher = auth()->user();
+        abort_unless($teacher && ($teacher->isAdmin() || (int) $subject->instructor_id === (int) $teacher->id), 403);
+
         // Get the active session if one exists
         $session = AttendanceSession::where('subject_code', $subject->code)
-            ->where('status', 'active')
+            ->where('active', true)
+            ->where('session_ends_at', '>', now())
+            ->latest('id')
             ->first();
 
         if (!$session) {
             return redirect()->route('teacher.dashboard')->with('error', 'No active attendance session found for this subject.');
         }
-
-        $subject->load('enrolledStudents');
-
-        // Get current attendance records for this session
-        $attendances = Attendance::where('session_id', $session->id)->get()->keyBy('user_id');
 
         return redirect()->route('teacher.qr', $subject->code);
     }
@@ -38,33 +38,51 @@ class LiveAttendanceController extends Controller
      */
     public function override(Request $request, Subject $subject, AttendanceSession $session)
     {
+        $teacher = $request->user();
+        abort_unless(
+            $teacher
+                && ($teacher->isAdmin() || (int) $subject->instructor_id === (int) $teacher->id)
+                && strcasecmp((string) $session->subject_code, (string) $subject->code) === 0,
+            403
+        );
+
         $request->validate([
             'student_id' => 'required|exists:users,id',
             'status'     => 'required|in:present,late,absent'
         ]);
 
         // Ensure student is enrolled
-        $studentExists = $subject->getAllStudents()->contains('id', $request->student_id);
-        if (!$studentExists) {
+        $student = $subject->getAllStudents()->firstWhere('id', (int) $request->student_id);
+        if (!$student) {
             return back()->with('error', 'Student is not enrolled in this subject.');
         }
 
         $normalizedStatus = ucfirst(strtolower($request->status));
+        $nowManila = now('Asia/Manila');
 
-        // Update or create the attendance record
-        Attendance::updateOrCreate(
+        // Update or create the attendance record safely
+        Attendance::updateOrCreateRecord(
             [
-                'user_id' => $request->student_id,
-                'session_id' => $session->id,
+                'user_id' => $student->id,
+                'subject_id' => $subject->id,
                 'subject_code' => $subject->code,
-                'date' => $session->created_at->toDateString(),
+                'date' => $session->created_at->copy()->timezone('Asia/Manila')->toDateString(),
             ],
             [
+                'session_id' => $session->id,
+                'subject_name' => $subject->name,
+                'class' => $subject->section ?? $student->section ?? 'Regular',
+                'academic_year_id' => \App\Models\AcademicYear::currentId(),
                 'status' => $normalizedStatus,
-                'time_in' => in_array($normalizedStatus, ['Present', 'Late']) ? now()->toTimeString() : null,
-                'method' => 'manual', // indicates teacher override
+                'excused' => false,
+                'excuse_note' => null,
+                'time_in' => in_array($normalizedStatus, ['Present', 'Late'], true) ? $nowManila->format('H:i:s') : null,
+                'method' => 'manual',
             ]
         );
+
+        \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
+        \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) ($subject->instructor_id ?: $teacher->id));
 
         return back()->with('success', 'Attendance status overridden manually.');
     }

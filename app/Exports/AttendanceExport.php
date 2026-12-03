@@ -47,7 +47,7 @@ class AttendanceExport implements FromCollection, WithHeadings, WithMapping, Wit
             $this->sanitizeField($row->user->student_number ?? 'N/A'),
             $this->sanitizeField($row->subject_code),
             $this->sanitizeField($row->subject->name ?? 'N/A'),
-            $this->sanitizeField($row->date),
+            $this->sanitizeField($row->date instanceof \DateTimeInterface ? $row->date->format('Y-m-d') : ($row->date ?? 'N/A')),
             $this->sanitizeField($row->status),
             $row->excused ? 'Yes' : 'No',
         ];

@@ -93,54 +93,90 @@ class AttendanceCorrectionController extends Controller
         ]);
 
         $teacher = Auth::user();
-        $attendance = $correction->attendance;
-        $subject = $attendance?->subject;
 
-        if (!$subject || (int) $subject->instructor_id !== (int) $teacher->id) {
-            abort(403, 'Unauthorized');
-        }
+        $outcome = DB::transaction(function () use ($request, $correction, $teacher) {
+            $lockedCorrection = AttendanceCorrection::whereKey($correction->id)->lockForUpdate()->firstOrFail();
+            $attendance = $lockedCorrection->attendance()->with('subject')->lockForUpdate()->first();
+            $subject = $attendance?->subject;
 
-        if ($correction->status !== 'pending') {
+            if (!$subject || (int) $subject->instructor_id !== (int) $teacher->id) {
+                abort(403, 'Unauthorized');
+            }
+
+            if ($lockedCorrection->status !== 'pending') {
+                return ['already_processed' => true, 'attendance' => $attendance];
+            }
+
+            if ($request->action === 'approve') {
+                $lockedCorrection->update([
+                    'status' => 'approved',
+                    'teacher_notes' => $request->notes,
+                ]);
+
+                $targetStatus = $request->input('target_status', 'Present');
+                $oldStatus = $attendance->status . ($attendance->excused ? ' (Excused)' : '');
+                $isExcused = $targetStatus === 'Excused';
+                $actualStatus = $isExcused ? 'Absent' : $targetStatus;
+
+                $updatePayload = [
+                    'status' => $actualStatus,
+                    'excused' => $isExcused,
+                    'excuse_note' => $isExcused ? $lockedCorrection->reason : null,
+                    'escaped_at' => null,
+                    'outside_since' => null,
+                    'consecutive_outside_count' => 0,
+                ];
+                if (in_array($actualStatus, ['Present', 'Late'], true) && empty($attendance->time_in)) {
+                    $updatePayload['time_in'] = now('Asia/Manila')->format('H:i:s');
+                }
+                $attendance->update($updatePayload);
+
+                activity()
+                    ->performedOn($attendance)
+                    ->causedBy($teacher)
+                    ->withProperties(['reason' => 'Correction Approved: ' . $lockedCorrection->reason, 'old_status' => $oldStatus, 'new_status' => $targetStatus])
+                    ->log("Attendance corrected to {$targetStatus}. Reviewer notes: {$request->notes}");
+
+                return ['already_processed' => false, 'attendance' => $attendance, 'target_status' => $targetStatus];
+            }
+
+            $lockedCorrection->update([
+                'status' => 'rejected',
+                'teacher_notes' => $request->notes,
+            ]);
+
+            return ['already_processed' => false, 'attendance' => $attendance, 'target_status' => null];
+        }, 3);
+
+        if ($outcome['already_processed']) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => 'Request has already been processed.'], 422);
             }
             return back()->with('error', 'Request has already been processed.');
         }
 
-        if ($request->action === 'approve') {
-            $correction->update([
-                'status' => 'approved',
-                'teacher_notes' => $request->notes,
-            ]);
+        /** @var Attendance|null $attendance */
+        $attendance = $outcome['attendance'];
+        if ($attendance?->user_id) {
+            $dateLabel = $attendance->date ? \Carbon\Carbon::parse($attendance->date)->format('M j, Y') : 'recent session';
+            $notesSuffix = $request->filled('notes') ? ' Note: ' . $request->notes : '';
+            $studentMsg = $request->action === 'approve'
+                ? "Your attendance correction for {$attendance->subject_code} ({$dateLabel}) was approved ({$outcome['target_status']}).{$notesSuffix}"
+                : "Your attendance correction for {$attendance->subject_code} ({$dateLabel}) was rejected.{$notesSuffix}";
 
-            $targetStatus = $request->input('target_status', 'Present');
-            $oldStatus = $attendance->status . ($attendance->excused ? ' (Excused)' : '');
-            $isExcused = $targetStatus === 'Excused';
-            $actualStatus = $isExcused ? 'Absent' : $targetStatus;
-
-            $attendance->update([
-                'status' => $actualStatus,
-                'excused' => $isExcused,
-                'excuse_note' => $correction->reason,
+            Notification::create([
+                'user_id' => $attendance->user_id,
+                'sent_by' => $teacher->id,
+                'subject_code' => $attendance->subject_code,
+                'type' => $request->action === 'approve' ? 'correction_approved' : 'correction_rejected',
+                'message' => $studentMsg,
+                'is_read' => false,
             ]);
-            
-            activity()
-                ->performedOn($attendance)
-                ->causedBy($teacher)
-                ->withProperties(['reason' => 'Correction Approved: ' . $correction->reason, 'old_status' => $oldStatus, 'new_status' => $targetStatus])
-                ->log("Attendance corrected to {$targetStatus}. Reviewer notes: {$request->notes}");
-
-        } else {
-            $correction->update([
-                'status' => 'rejected',
-                'teacher_notes' => $request->notes,
-            ]);
+            SidebarComposer::forgetStudentCache((int) $attendance->user_id);
         }
 
         SidebarComposer::forgetTeacherCache((int) $teacher->id);
-        if ($attendance?->user_id) {
-            SidebarComposer::forgetStudentCache((int) $attendance->user_id);
-        }
+        \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['success' => true, 'message' => 'Correction request ' . $request->action . 'd.']);

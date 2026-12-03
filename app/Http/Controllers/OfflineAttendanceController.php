@@ -46,13 +46,26 @@ class OfflineAttendanceController extends Controller
         $synced = [];
         $failed = [];
         $skipped = [];
+        $affectedStudentIds = [];
+        $academicYearId = \App\Models\AcademicYear::currentId();
 
         foreach ($records as $index => $record) {
+            if (!is_array($record)) {
+                $failed[] = [
+                    'index' => $index,
+                    'local_id' => null,
+                    'reason' => 'Invalid attendance record payload.',
+                    'retryable' => false,
+                ];
+                continue;
+            }
+
             $validator = Validator::make($record, [
                 'subject_code' => 'required|string|max:50',
                 'user_id'      => 'required|integer|exists:users,id',
                 'status'       => 'required|string|in:Present,Absent,Late,Excused,present,absent,late,excused',
                 'date'         => 'required|date',
+                'time'         => ['nullable', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
             ]);
 
             if ($validator->fails()) {
@@ -68,7 +81,7 @@ class OfflineAttendanceController extends Controller
             $subjectCode = strtoupper(trim($record['subject_code']));
 
             // Verify teacher owns this subject
-            if (!in_array($subjectCode, $teacherSubjectCodes)) {
+            if (!in_array($subjectCode, $teacherSubjectCodes, true)) {
                 $failed[] = [
                     'index'    => $index,
                     'local_id' => $record['local_id'] ?? null,
@@ -78,12 +91,13 @@ class OfflineAttendanceController extends Controller
                 continue;
             }
 
+            $subjectModel = $teacherSubjects[$subjectCode];
             $date = \Carbon\Carbon::parse($record['date'])->format('Y-m-d');
             $userId = (int) $record['user_id'];
             $statusNormalized = ucfirst(strtolower(trim($record['status'])));
 
             if (!isset($rosterIdsBySubject[$subjectCode])) {
-                $rosterIdsBySubject[$subjectCode] = $teacherSubjects[$subjectCode]
+                $rosterIdsBySubject[$subjectCode] = $subjectModel
                     ->getAllStudents()
                     ->where('role', 'student')
                     ->pluck('id')
@@ -100,52 +114,60 @@ class OfflineAttendanceController extends Controller
                 continue;
             }
 
-            // Check for existing record
+            // Check for existing active record
             $existing = Attendance::where('user_id', $userId)
-                ->where('subject_code', $subjectCode)
+                ->where(function ($q) use ($subjectModel) {
+                    $q->where('subject_id', $subjectModel->id)
+                        ->orWhere('subject_code', $subjectModel->code);
+                })
                 ->where('date', $date)
                 ->first();
 
-            // If a record already exists and was created by the system (QR scan, etc.),
-            // skip it to avoid overwriting verified attendance.
-            if ($existing && $existing->method && $existing->method !== 'offline_sync') {
+            // Never overwrite verified check-ins (QR, code, peer, manual) or Escaped records.
+            // Offline sync may only update prior offline_sync rows or automatic_absence rows.
+            $overwritableMethods = ['offline_sync', Attendance::METHOD_AUTOMATIC_ABSENCE];
+            if ($existing && ($existing->status === 'Escaped'
+                || ($existing->method && !in_array($existing->method, $overwritableMethods, true)))) {
                 $skipped[] = [
                     'index'    => $index,
                     'local_id' => $record['local_id'] ?? null,
-                    'reason'   => 'Record already exists (created via ' . $existing->method . ').',
+                    'reason'   => 'Record already exists (created via ' . ($existing->method ?: $existing->status) . ').',
                     'existing_status' => $existing->status,
                 ];
                 continue;
             }
 
             try {
+                $isExcused = $statusNormalized === 'Excused';
                 $updateData = [
-                    'status' => $statusNormalized,
-                    'method' => 'offline_sync',
+                    'subject_id'       => $subjectModel->id,
+                    'subject_code'     => $subjectModel->code,
+                    'subject_name'     => $subjectModel->name,
+                    'class'            => $subjectModel->section ?? 'Regular',
+                    'academic_year_id' => $academicYearId,
+                    'status'           => $statusNormalized,
+                    'method'           => 'offline_sync',
+                    'excused'          => $isExcused,
+                    'excuse_note'      => $isExcused ? 'Marked excused via offline sync' : null,
                 ];
 
-                // When teacher marks a student as Present/Late, clear excused flag
-                if ($statusNormalized !== 'Absent') {
-                    $updateData['excused'] = false;
-                    $updateData['excuse_note'] = null;
+                if ($statusNormalized === 'Absent') {
+                    $updateData['time_in'] = null;
+                } elseif (!empty($record['time'])) {
+                    $updateData['time_in'] = strlen($record['time']) === 5 ? $record['time'] . ':00' : $record['time'];
                 }
 
-                // Store time_in if provided
-                if (!empty($record['time'])) {
-                    $updateData['time_in'] = $record['time'];
-                }
-
-                $updateData['subject_name'] = $teacherSubjects[$subjectCode]->name;
-
-                $attendance = Attendance::updateOrCreate(
+                $attendance = Attendance::updateOrCreateRecord(
                     [
                         'user_id'      => $userId,
-                        'subject_code' => $subjectCode,
+                        'subject_id'   => $subjectModel->id,
+                        'subject_code' => $subjectModel->code,
                         'date'         => $date,
                     ],
                     $updateData
                 );
 
+                $affectedStudentIds[$userId] = true;
                 $synced[] = [
                     'index'         => $index,
                     'local_id'      => $record['local_id'] ?? null,
@@ -166,6 +188,13 @@ class OfflineAttendanceController extends Controller
                     'retryable' => true,
                 ];
             }
+        }
+
+        if ($affectedStudentIds !== []) {
+            foreach (array_keys($affectedStudentIds) as $sid) {
+                \App\View\Composers\SidebarComposer::forgetStudentCache($sid);
+            }
+            \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
         }
 
         return response()->json([

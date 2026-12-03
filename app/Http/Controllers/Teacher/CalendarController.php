@@ -11,6 +11,7 @@ use App\Models\EventRescheduleLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 
 class CalendarController extends Controller
@@ -22,8 +23,9 @@ class CalendarController extends Controller
     {
         $user = Auth::user();
 
-        $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: now()->year;
-        $month = filter_var($request->query('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: now()->month;
+        $nowManila = now('Asia/Manila');
+        $year = filter_var($request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: $nowManila->year;
+        $month = filter_var($request->query('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: $nowManila->month;
 
         // We also need the teacher's classes for the "Notify all of this class" buttons
         $classes = $user->subjects; // Using the subjects relationship on User
@@ -40,11 +42,16 @@ class CalendarController extends Controller
      */
     public function data(Request $request, \App\Services\CalendarService $calendarService)
     {
+        $validated = $request->validate([
+            'start' => 'nullable|date',
+            'end' => 'nullable|date',
+        ]);
+
         return response()->json(
             $calendarService->getEventsForUser(
                 Auth::user(),
-                $request->query('start'),
-                $request->query('end')
+                $validated['start'] ?? null,
+                $validated['end'] ?? null
             )
         )->header('Cache-Control', 'private, no-store');
     }
@@ -54,32 +61,34 @@ class CalendarController extends Controller
      */
     public function searchInvitees(Request $request)
     {
-        $q = $request->query('q');
-        $role = $request->query('role'); // Student, Parent-Guardian, Instructor
+        $validated = $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:80'],
+            'role' => ['nullable', 'string', 'in:Student,Parent-Guardian,Instructor'],
+        ]);
 
-        $query = User::query();
+        $q = trim($validated['q']);
+        $role = $validated['role'] ?? null;
 
-        if ($q) {
-            $query->where(function($sq) use ($q) {
-                $sq->where('name', 'like', "%{$q}%")
-                   ->orWhere('email', 'like', "%{$q}%");
-            });
+        $query = User::query()
+            ->where('is_active', true)
+            ->where('student_registration_pending', false)
+            ->where('id', '!=', Auth::id())
+            ->whereIn('role', ['student', 'parent', 'teacher'])
+            ->where('name', 'like', "%{$q}%");
+
+        if ($role === 'Student') {
+            $query->where('role', 'student');
+        } elseif ($role === 'Parent-Guardian') {
+            $query->where('role', 'parent');
+        } elseif ($role === 'Instructor') {
+            $query->where('role', 'teacher');
         }
 
-        if ($role) {
-            if ($role === 'Student') {
-                $query->where('role', 'student');
-            } elseif ($role === 'Parent-Guardian') {
-                $query->where('role', 'parent');
-            } elseif ($role === 'Instructor') {
-                $query->where('role', 'teacher');
-            }
-        }
-
-        $results = $query->select('id', 'name', 'email', 'role', 'profile_image')
+        $results = $query->select('id', 'name', 'role', 'profile_image')
+                         ->orderBy('name')
                          ->paginate(10);
 
-        return response()->json($results);
+        return response()->json($results)->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -89,95 +98,109 @@ class CalendarController extends Controller
     {
         $this->authorize('create', [Event::class, 'meeting']);
 
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:2000',
             'date' => 'required|date',
-            'start_time' => 'required',
-            'end_time' => 'required|after:start_time',
+            'start_time' => 'required|date_format:H:i',
+            'end_time' => 'required|date_format:H:i|after:start_time',
             'location' => 'nullable|string|max:255',
-            'attendee_ids' => 'nullable|array',
-            'attendee_ids.*' => 'exists:users,id',
-            'attendee_groups' => 'nullable|array',
+            'attendee_ids' => 'nullable|array|max:100',
+            'attendee_ids.*' => 'integer|exists:users,id',
+            'attendee_groups' => 'nullable|array|max:20',
+            'attendee_groups.*.group_type' => 'required_with:attendee_groups|string|in:class_students,class_parents,class_instructors',
+            'attendee_groups.*.class_id' => 'required_with:attendee_groups|integer|exists:subjects,id',
         ]);
+
+        $attendeeGroups = $validated['attendee_groups'] ?? [];
+        $subjectsById = collect();
+        if ($attendeeGroups !== []) {
+            $groupClassIds = collect($attendeeGroups)
+                ->pluck('class_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $subjectsById = \App\Models\Subject::whereIn('id', $groupClassIds)
+                ->where('instructor_id', Auth::id())
+                ->get()
+                ->keyBy('id');
+
+            if ($subjectsById->count() !== count($groupClassIds)) {
+                abort(403, 'You can only invite groups from classes you teach.');
+            }
+        }
+
+        $manualAttendeeIds = [];
+        if (!empty($validated['attendee_ids'])) {
+            $manualAttendeeIds = User::whereIn('id', array_map('intval', $validated['attendee_ids']))
+                ->where('is_active', true)
+                ->where('student_registration_pending', false)
+                ->whereIn('role', ['student', 'parent', 'teacher'])
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
 
         DB::beginTransaction();
         try {
             $event = Event::create([
-                'name' => $request->name,
-                'description' => $request->description,
-                'date' => $request->date,
-                'start_time' => $request->start_time,
-                'end_time' => $request->end_time,
+                'name' => $validated['name'],
+                'description' => $validated['description'] ?? null,
+                'date' => $validated['date'],
+                'start_time' => $validated['start_time'],
+                'end_time' => $validated['end_time'],
                 'type' => 'meeting',
                 'status' => 'scheduled',
-                'location' => $request->location,
+                'location' => $validated['location'] ?? null,
                 'organizer_id' => Auth::id(),
                 'created_by' => Auth::id(),
             ]);
 
-            $userIdsToInvite = [];
+            $userIdsToInvite = $manualAttendeeIds;
 
-            // Add manually selected attendees
-            if ($request->has('attendee_ids')) {
-                foreach ($request->attendee_ids as $id) {
-                    $userIdsToInvite[] = $id;
-                }
-            }
+            // Process bulk groups (already authorized against Auth::id())
+            foreach ($attendeeGroups as $group) {
+                $type = $group['group_type'];
+                $classId = (int) $group['class_id'];
 
-            // Process bulk groups
-            if ($request->has('attendee_groups') && is_array($request->attendee_groups)) {
-                $groupClassIds = collect($request->attendee_groups)
-                    ->pluck('class_id')
-                    ->filter()
-                    ->unique()
-                    ->values()
-                    ->all();
-                $subjectsById = $groupClassIds !== []
-                    ? \App\Models\Subject::whereIn('id', $groupClassIds)->get()->keyBy('id')
-                    : collect();
+                EventAttendeeGroup::create([
+                    'event_id' => $event->id,
+                    'group_type' => $type,
+                    'class_id' => $classId,
+                ]);
 
-                foreach ($request->attendee_groups as $group) {
-                    // group structure expected: ['group_type' => 'class_parents', 'class_id' => 1]
-                    $type = $group['group_type'];
-                    $classId = $group['class_id'];
-
-                    EventAttendeeGroup::create([
-                        'event_id' => $event->id,
-                        'group_type' => $type,
-                        'class_id' => $classId
-                    ]);
-
-                    // Resolve users for the group right away (can also be done via Job)
-                    $subject = $subjectsById->get($classId);
-                    if ($subject) {
-                        if ($type === 'class_students') {
-                            $students = $subject->getAllStudents();
-                            $userIdsToInvite = array_merge($userIdsToInvite, $students->pluck('id')->all());
-                        } elseif ($type === 'class_parents') {
-                            $students = $subject->getAllStudents();
-                            $students->load('parents:id');
-                            foreach ($students as $student) {
-                                $userIdsToInvite = array_merge($userIdsToInvite, $student->parents->pluck('id')->all());
-                            }
-                        } elseif ($type === 'class_instructors') {
-                            if ($subject->instructor_id) {
-                                $userIdsToInvite[] = $subject->instructor_id;
-                            }
+                $subject = $subjectsById->get($classId);
+                if ($subject) {
+                    if ($type === 'class_students') {
+                        $students = $subject->getAllStudents();
+                        $userIdsToInvite = array_merge($userIdsToInvite, $students->pluck('id')->all());
+                    } elseif ($type === 'class_parents') {
+                        $students = $subject->getAllStudents();
+                        $students->load('parents:id');
+                        foreach ($students as $student) {
+                            $userIdsToInvite = array_merge($userIdsToInvite, $student->parents->pluck('id')->all());
+                        }
+                    } elseif ($type === 'class_instructors') {
+                        if ($subject->instructor_id) {
+                            $userIdsToInvite[] = $subject->instructor_id;
                         }
                     }
                 }
             }
 
             // Deduplicate and insert attendees
-            $userIdsToInvite = array_unique($userIdsToInvite);
+            $userIdsToInvite = array_values(array_unique(array_map('intval', $userIdsToInvite)));
 
             $attendeeData = [];
             foreach ($userIdsToInvite as $uid) {
                 $attendeeData[$uid] = ['response' => 'pending'];
             }
 
-            $event->attendees()->syncWithoutDetaching($attendeeData);
+            if ($attendeeData !== []) {
+                $event->attendees()->syncWithoutDetaching($attendeeData);
+            }
 
             DB::commit();
 
@@ -204,9 +227,17 @@ class CalendarController extends Controller
             }
 
             return response()->json(['success' => true, 'event' => $event]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            Log::error('Teacher meeting creation failed.', [
+                'teacher_id' => Auth::id(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to schedule meeting. Please try again.',
+            ], 500);
         }
     }
 
@@ -222,13 +253,21 @@ class CalendarController extends Controller
             'start_time' => 'nullable|date_format:H:i',
             'end_time' => 'nullable|date_format:H:i|after:start_time',
             'location' => 'nullable|string|max:255',
-            'reschedule_reason' => 'required|string',
+            'reschedule_reason' => 'required|string|max:500',
         ]);
 
         $newDate = $request->date ? Carbon::parse($request->date)->format('Y-m-d') : $event->date->format('Y-m-d');
-        $newStart = $request->start_time ?: $event->start_time->format('H:i:s');
-        $newEnd = $request->end_time ?: $event->end_time->format('H:i:s');
+        $newStart = $request->filled('start_time')
+            ? Carbon::createFromFormat('H:i', (string) $request->start_time)->format('H:i:s')
+            : $event->start_time->format('H:i:s');
+        $newEnd = $request->filled('end_time')
+            ? Carbon::createFromFormat('H:i', (string) $request->end_time)->format('H:i:s')
+            : $event->end_time->format('H:i:s');
         $newLocation = $request->has('location') ? $request->location : $event->location;
+
+        if ($newEnd <= $newStart) {
+            return response()->json(['message' => 'End time must be after start time.'], 422);
+        }
         
         $timeChanged = ($newDate !== $event->date->format('Y-m-d')) || 
                        ($newStart !== $event->start_time->format('H:i:s')) || 
@@ -303,9 +342,18 @@ class CalendarController extends Controller
             }
 
             return response()->json(['success' => true, 'event' => $event]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            Log::error('Teacher calendar reschedule failed.', [
+                'teacher_id' => Auth::id(),
+                'event_id' => $event->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to reschedule event. Please try again.',
+            ], 500);
         }
     }
 }

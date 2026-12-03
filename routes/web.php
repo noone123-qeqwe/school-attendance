@@ -453,12 +453,12 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::get('/classroom/{subjectCode}', [App\Http\Controllers\TeacherController::class, 'classroomShow'])->name('classroom.show');
     Route::get('/classroom/{subjectCode}/assistant-attendance', [App\Http\Controllers\TeacherAssistantAttendanceController::class, 'index'])->name('classroom.assistant-attendance.index');
     Route::patch('/classroom/{subjectCode}/assistant-attendance/{report}', [App\Http\Controllers\TeacherAssistantAttendanceController::class, 'update'])->middleware('throttle:60,1')->name('classroom.assistant-attendance.update');
-    Route::post('/classroom/{subjectCode}/student-assistants', [App\Http\Controllers\StudentAssistantAssignmentController::class, 'store'])->name('classroom.assistants.store');
-    Route::put('/classroom/{subjectCode}/student-assistants/{assignment}', [App\Http\Controllers\StudentAssistantAssignmentController::class, 'replace'])->name('classroom.assistants.replace');
-    Route::patch('/classroom/{subjectCode}/student-assistants/{assignment}', [App\Http\Controllers\StudentAssistantAssignmentController::class, 'updatePermissions'])->name('classroom.assistants.permissions');
-    Route::delete('/classroom/{subjectCode}/student-assistants/{assignment}', [App\Http\Controllers\StudentAssistantAssignmentController::class, 'destroy'])->name('classroom.assistants.destroy');
-    Route::post('/classroom/{subjectCode}/attendance', [App\Http\Controllers\TeacherController::class, 'classroomStoreAttendance'])->name('classroom.attendance.store');
-    Route::post('/classroom/{subjectCode}/mark-all-present', [App\Http\Controllers\TeacherController::class, 'markAllPresent'])->name('classroom.markAllPresent');
+    Route::post('/classroom/{subjectCode}/student-assistants', [App\Http\Controllers\StudentAssistantAssignmentController::class, 'store'])->middleware('throttle:30,1')->name('classroom.assistants.store');
+    Route::put('/classroom/{subjectCode}/student-assistants/{assignment}', [App\Http\Controllers\StudentAssistantAssignmentController::class, 'replace'])->middleware('throttle:30,1')->name('classroom.assistants.replace');
+    Route::patch('/classroom/{subjectCode}/student-assistants/{assignment}', [App\Http\Controllers\StudentAssistantAssignmentController::class, 'updatePermissions'])->middleware('throttle:30,1')->name('classroom.assistants.permissions');
+    Route::delete('/classroom/{subjectCode}/student-assistants/{assignment}', [App\Http\Controllers\StudentAssistantAssignmentController::class, 'destroy'])->middleware('throttle:30,1')->name('classroom.assistants.destroy');
+    Route::post('/classroom/{subjectCode}/attendance', [App\Http\Controllers\TeacherController::class, 'classroomStoreAttendance'])->middleware('throttle:30,1')->name('classroom.attendance.store');
+    Route::post('/classroom/{subjectCode}/mark-all-present', [App\Http\Controllers\TeacherController::class, 'markAllPresent'])->middleware('throttle:20,1')->name('classroom.markAllPresent');
 
 
 
@@ -470,21 +470,21 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::put('/subjects/{subject}', [App\Http\Controllers\TeacherController::class, 'updateSubject'])->name('subjects.update');
     Route::delete('/subjects/{subject}', [App\Http\Controllers\TeacherController::class, 'destroySubject'])->name('subjects.destroy');
     Route::get('/subjects/{subjectCode}/students', [App\Http\Controllers\TeacherController::class, 'subjectStudents'])->name('subjects.students');
-    Route::post('/subjects/{subjectCode}/materials', [App\Http\Controllers\TeacherController::class, 'storeMaterial'])->name('materials.store');
-    Route::delete('/subjects/{subjectCode}/materials/{material}', [App\Http\Controllers\TeacherController::class, 'destroyMaterial'])->name('materials.destroy');
+    Route::post('/subjects/{subjectCode}/materials', [App\Http\Controllers\TeacherController::class, 'storeMaterial'])->middleware('throttle:20,1')->name('materials.store');
+    Route::delete('/subjects/{subjectCode}/materials/{material}', [App\Http\Controllers\TeacherController::class, 'destroyMaterial'])->middleware('throttle:30,1')->name('materials.destroy');
     
     // QR Attendance for Teachers
     // Specific routes must come BEFORE the parameterized route
     Route::get('/qr/schedule-info', [App\Http\Controllers\QrAttendanceController::class, 'getScheduleInfo'])->name('qr.schedule');
-    Route::post('/qr/start', [App\Http\Controllers\QrAttendanceController::class, 'startTeacherSession'])->name('qr.start');
+    Route::post('/qr/start', [App\Http\Controllers\QrAttendanceController::class, 'startTeacherSession'])->middleware('throttle:20,1')->name('qr.start');
     Route::post('/qr/refresh', [App\Http\Controllers\QrAttendanceController::class, 'refreshTeacherToken'])->middleware('throttle:30,1')->name('qr.refresh');
     Route::post('/qr/sessions/{session}/emergency', [App\Http\Controllers\AttendanceQrTokenController::class, 'emergency'])->middleware('throttle:6,1')->name('qr.emergency');
     Route::post('/qr/sessions/{session}/extend', [App\Http\Controllers\AttendanceSessionControlController::class, 'extend'])->middleware('throttle:6,1')->name('qr.extend');
     Route::get('/qr/sessions/{session}/timeline', [App\Http\Controllers\AttendanceSessionControlController::class, 'timeline'])->name('qr.timeline');
-    Route::post('/qr/stop', [App\Http\Controllers\QrAttendanceController::class, 'stopTeacherSession'])->name('qr.stop');
-    Route::post('/qr/override', [App\Http\Controllers\QrAttendanceController::class, 'overrideStudentStatus'])->name('qr.override');
+    Route::post('/qr/stop', [App\Http\Controllers\QrAttendanceController::class, 'stopTeacherSession'])->middleware('throttle:20,1')->name('qr.stop');
+    Route::post('/qr/override', [App\Http\Controllers\QrAttendanceController::class, 'overrideStudentStatus'])->middleware('throttle:60,1')->name('qr.override');
     Route::get('/qr/clockins', [App\Http\Controllers\QrAttendanceController::class, 'getTeacherClockIns'])->name('qr.clockins');
-    Route::post('/qr/update-location', [App\Http\Controllers\QrAttendanceController::class, 'updateSessionLocation'])->name('qr.update-location');
+    Route::post('/qr/update-location', [App\Http\Controllers\QrAttendanceController::class, 'updateSessionLocation'])->middleware('throttle:30,1')->name('qr.update-location');
     // Parameterized route comes last
     Route::get('/qr/{subjectCode}', [App\Http\Controllers\QrAttendanceController::class, 'showTeacherQrPage'])->name('qr');
     
@@ -494,16 +494,16 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::get('/attendance/export-pdf', [App\Http\Controllers\TeacherController::class, 'exportAttendancePdf'])->name('attendance.pdf');
     Route::get('/attendance/export-csv', [App\Http\Controllers\TeacherController::class, 'exportAttendanceCsv'])->name('attendance.csv');
     Route::get('/attendance/export-xlsx', [App\Http\Controllers\TeacherController::class, 'exportAttendanceExcel'])->name('attendance.xlsx');
-    Route::post('/attendance/{attendance}/excuse', [App\Http\Controllers\TeacherController::class, 'excuseAttendance'])->name('attendance.excuse');
-    Route::post('/attendance/{attendance}/override', [App\Http\Controllers\TeacherController::class, 'overrideAttendance'])->name('attendance.override');
+    Route::post('/attendance/{attendance}/excuse', [App\Http\Controllers\TeacherController::class, 'excuseAttendance'])->middleware('throttle:60,1')->name('attendance.excuse');
+    Route::post('/attendance/{attendance}/override', [App\Http\Controllers\TeacherController::class, 'overrideAttendance'])->middleware('throttle:60,1')->name('attendance.override');
     Route::get('/corrections', [App\Http\Controllers\TeacherController::class, 'corrections'])->name('corrections');
-    Route::post('/corrections/{correction}', [App\Http\Controllers\AttendanceCorrectionController::class, 'update'])->name('corrections.update');
+    Route::post('/corrections/{correction}', [App\Http\Controllers\AttendanceCorrectionController::class, 'update'])->middleware('throttle:60,1')->name('corrections.update');
     
     // Student Management - Full CRUD
     Route::get('/students', [App\Http\Controllers\TeacherController::class, 'students'])->name('students');
     Route::get('/students/preview-pdf', [App\Http\Controllers\TeacherController::class, 'previewStudentsPdf'])->name('students.preview');
-    Route::post('/student-notes', [App\Http\Controllers\TeacherController::class, 'storeStudentNote'])->name('notes.store');
-    Route::delete('/student-notes/{note}', [App\Http\Controllers\TeacherController::class, 'destroyStudentNote'])->name('notes.destroy');
+    Route::post('/student-notes', [App\Http\Controllers\TeacherController::class, 'storeStudentNote'])->middleware('throttle:30,1')->name('notes.store');
+    Route::delete('/student-notes/{note}', [App\Http\Controllers\TeacherController::class, 'destroyStudentNote'])->middleware('throttle:30,1')->name('notes.destroy');
     Route::get('/students/export-pdf', [App\Http\Controllers\TeacherController::class, 'exportStudentsPdf'])->name('students.pdf');
     Route::get('/students/export-csv', [App\Http\Controllers\TeacherController::class, 'exportStudentsCsv'])->name('students.csv');
     Route::get('/student/{student}', [App\Http\Controllers\TeacherController::class, 'studentDetail'])->name('student');
@@ -519,15 +519,15 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::delete('/notifications/{notification}', [App\Http\Controllers\TeacherController::class, 'deleteNotification'])->name('notifications.delete');
     
     // Warning System
-    Route::post('/student/{student}/warn', [App\Http\Controllers\TeacherController::class, 'sendWarning'])->name('student.warn');
+    Route::post('/student/{student}/warn', [App\Http\Controllers\TeacherController::class, 'sendWarning'])->middleware('throttle:30,1')->name('student.warn');
     Route::get('/student/{student}/absences', [App\Http\Controllers\TeacherController::class, 'absenceSummary'])->name('student.absences');
     
     // Holiday & Events Calendar Management
     Route::get('/calendar', [App\Http\Controllers\Teacher\CalendarController::class, 'index'])->name('calendar');
     Route::get('/calendar/data', [App\Http\Controllers\Teacher\CalendarController::class, 'data'])->name('calendar.data');
-    Route::post('/calendar/meetings', [App\Http\Controllers\Teacher\CalendarController::class, 'storeMeeting'])->name('calendar.meetings.store');
-    Route::put('/calendar/reschedule/{event}', [App\Http\Controllers\Teacher\CalendarController::class, 'reschedule'])->name('calendar.reschedule');
-    Route::get('/calendar/search-invitees', [App\Http\Controllers\Teacher\CalendarController::class, 'searchInvitees'])->name('calendar.search-invitees');
+    Route::post('/calendar/meetings', [App\Http\Controllers\Teacher\CalendarController::class, 'storeMeeting'])->middleware('throttle:20,1')->name('calendar.meetings.store');
+    Route::put('/calendar/reschedule/{event}', [App\Http\Controllers\Teacher\CalendarController::class, 'reschedule'])->middleware('throttle:20,1')->name('calendar.reschedule');
+    Route::get('/calendar/search-invitees', [App\Http\Controllers\Teacher\CalendarController::class, 'searchInvitees'])->middleware('throttle:60,1')->name('calendar.search-invitees');
     
     // Reports
     Route::get('/reports', [App\Http\Controllers\TeacherController::class, 'reports'])->name('reports');
@@ -544,23 +544,23 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     
     // Excuse Reviews
     Route::get('/excuse-reviews', [App\Http\Controllers\TeacherController::class, 'excuseReviews'])->name('excuse.reviews');
-    Route::post('/excuse-reviews/bulk-approve', [App\Http\Controllers\TeacherController::class, 'bulkApproveExcuses'])->name('excuse.bulk.approve');
-    Route::post('/excuse-reviews/bulk-reject', [App\Http\Controllers\TeacherController::class, 'bulkRejectExcuses'])->name('excuse.bulk.reject');
-    Route::post('/excuse/{excuseSubmission}/approve', [App\Http\Controllers\TeacherController::class, 'approveExcuse'])->name('excuse.approve');
-    Route::post('/excuse/{excuseSubmission}/reject', [App\Http\Controllers\TeacherController::class, 'rejectExcuse'])->name('excuse.reject');
+    Route::post('/excuse-reviews/bulk-approve', [App\Http\Controllers\TeacherController::class, 'bulkApproveExcuses'])->middleware('throttle:20,1')->name('excuse.bulk.approve');
+    Route::post('/excuse-reviews/bulk-reject', [App\Http\Controllers\TeacherController::class, 'bulkRejectExcuses'])->middleware('throttle:20,1')->name('excuse.bulk.reject');
+    Route::post('/excuse/{excuseSubmission}/approve', [App\Http\Controllers\TeacherController::class, 'approveExcuse'])->middleware('throttle:60,1')->name('excuse.approve');
+    Route::post('/excuse/{excuseSubmission}/reject', [App\Http\Controllers\TeacherController::class, 'rejectExcuse'])->middleware('throttle:60,1')->name('excuse.reject');
     Route::get('/excuse/{excuseSubmission}/detail', [App\Http\Controllers\TeacherController::class, 'viewExcuseDetail'])->name('excuse.detail');
-    Route::post('/excuse/{excuseSubmission}/comment', [App\Http\Controllers\TeacherController::class, 'storeExcuseComment'])->name('excuse.comment');
+    Route::post('/excuse/{excuseSubmission}/comment', [App\Http\Controllers\TeacherController::class, 'storeExcuseComment'])->middleware('throttle:30,1')->name('excuse.comment');
 
     // My Excuses (Teacher Submitting)
     Route::get('/my-excuses', [App\Http\Controllers\TeacherController::class, 'myExcuses'])->name('excuses');
     Route::get('/my-excuses/create', [App\Http\Controllers\TeacherController::class, 'createExcuse'])->name('excuses.create');
-    Route::post('/my-excuses', [App\Http\Controllers\TeacherController::class, 'storeExcuse'])->name('excuses.store');
+    Route::post('/my-excuses', [App\Http\Controllers\TeacherController::class, 'storeExcuse'])->middleware('throttle:15,1')->name('excuses.store');
 
     // Announcements
-    Route::post('/announcements', [App\Http\Controllers\TeacherController::class, 'storeAnnouncement'])->name('announcements.store');
+    Route::post('/announcements', [App\Http\Controllers\TeacherController::class, 'storeAnnouncement'])->middleware('throttle:20,1')->name('announcements.store');
 
     // Offline Attendance Sync
-    Route::post('/offline-attendance/sync', [App\Http\Controllers\OfflineAttendanceController::class, 'sync'])->middleware('feature:offline_attendance')->name('offline.sync');
+    Route::post('/offline-attendance/sync', [App\Http\Controllers\OfflineAttendanceController::class, 'sync'])->middleware(['feature:offline_attendance', 'throttle:20,1'])->name('offline.sync');
     Route::get('/offline-attendance/roster', [App\Http\Controllers\OfflineAttendanceController::class, 'roster'])->middleware('feature:offline_attendance')->name('offline.roster');
 });
 
@@ -569,7 +569,7 @@ Route::get('/excuse/{attendance}/submit', [App\Http\Controllers\GuestExcuseContr
     ->middleware('signed')
     ->name('guest.excuse');
 Route::post('/excuse/{attendance}/submit', [App\Http\Controllers\GuestExcuseController::class, 'storeExcuse'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:10,1'])
     ->name('guest.excuse.store');
 
 // Parent Routes (Parents/Guardians only)

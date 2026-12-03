@@ -143,6 +143,7 @@ class StudentAssistantAttendanceService
 
         DB::afterCommit(function () use ($teacher, $student, $subject, $attendance): void {
             \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
+            \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $attendance->date?->toDateString());
             try {
                 TeacherAttendanceUpdated::dispatch(
                     $teacher->id, $student->name, $subject->code, $attendance->status,

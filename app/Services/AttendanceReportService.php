@@ -20,6 +20,18 @@ class AttendanceReportService
 {
     use SanitizesExport;
 
+    private function safeDateString(mixed $value, ?string $fallback = null): ?string
+    {
+        if (!is_string($value) || trim($value) === '') {
+            return $fallback;
+        }
+        try {
+            return Carbon::parse(trim($value))->toDateString();
+        } catch (\Throwable) {
+            return $fallback;
+        }
+    }
+
     /**
      * @param list<string>|null $subjectCodes
      * @return Builder<Attendance>
@@ -27,6 +39,12 @@ class AttendanceReportService
     public function recordsQuery(array $filters, ?array $subjectCodes = null): Builder
     {
         $query = Attendance::with(['user', 'subject', 'academicYear', 'session'])
+            ->whereNotExists(function ($sub) {
+                $sub->selectRaw('1')
+                    ->from('users')
+                    ->whereColumn('users.id', 'attendances.user_id')
+                    ->where('users.role', '!=', 'student');
+            })
             ->orderByDesc('date')->orderByDesc('time_in')->orderByDesc('id');
 
         if ($subjectCodes !== null) {
@@ -59,7 +77,10 @@ class AttendanceReportService
 
         foreach (['date' => '=', 'date_from' => '>=', 'date_to' => '<='] as $filter => $operator) {
             if (filled($filters[$filter] ?? null)) {
-                $query->where('date', $operator, Carbon::parse($filters[$filter])->toDateString());
+                $parsed = $this->safeDateString($filters[$filter]);
+                if ($parsed !== null) {
+                    $query->where('date', $operator, $parsed);
+                }
             }
         }
 
@@ -134,14 +155,21 @@ class AttendanceReportService
     public function generate(array $params, ?array $scopedSubjectCodes = null): array
     {
         $type = $params['type'] ?? 'daily';
-        $today = today()->toDateString();
+        $nowManila = now('Asia/Manila');
+        $today = $nowManila->toDateString();
         $date = $params['date'] ?? $today;
-        $month = $params['month'] ?? today()->format('Y-m');
-        $startDate = $params['start_date'] ?? today()->subDays(7)->toDateString();
+        $month = $params['month'] ?? $nowManila->format('Y-m');
+        $startDate = $params['start_date'] ?? $nowManila->copy()->subDays(7)->toDateString();
         $endDate = $params['end_date'] ?? $today;
 
-        // Base attendance query
-        $baseQuery = Attendance::with(['user', 'subject', 'academicYear']);
+        // Base attendance query (exclude faculty-excuse rows from student attendance reports)
+        $baseQuery = Attendance::with(['user', 'subject', 'academicYear'])
+            ->whereNotExists(function ($sub) {
+                $sub->selectRaw('1')
+                    ->from('users')
+                    ->whereColumn('users.id', 'attendances.user_id')
+                    ->where('users.role', '!=', 'student');
+            });
 
         if ($scopedSubjectCodes !== null) {
             $baseQuery->whereIn('attendances.subject_code', $scopedSubjectCodes);
@@ -168,9 +196,19 @@ class AttendanceReportService
         $summaryData = collect();
         $title = 'Attendance Report';
 
-        $dateStr = Carbon::parse($date)->toDateString();
-        $startDateStr = Carbon::parse($startDate)->toDateString();
-        $endDateStr = Carbon::parse($endDate)->toDateString();
+        $dateStr = $this->safeDateString($date, $today);
+        $startDateStr = $this->safeDateString($startDate, $nowManila->copy()->subDays(7)->toDateString());
+        $endDateStr = $this->safeDateString($endDate, $today);
+        $monthParts = explode('-', (string) $month);
+        $monthYear = (int) ($monthParts[0] ?? $nowManila->year);
+        $monthNum = (int) ($monthParts[1] ?? $nowManila->month);
+        if ($monthYear < 1900 || $monthYear > 2200) {
+            $monthYear = $nowManila->year;
+        }
+        if ($monthNum < 1 || $monthNum > 12) {
+            $monthNum = $nowManila->month;
+        }
+        $monthStr = sprintf('%04d-%02d', $monthYear, $monthNum);
 
         switch ($type) {
             case 'daily':
@@ -194,10 +232,7 @@ class AttendanceReportService
                 break;
 
             case 'monthly':
-                $parts = explode('-', $month);
-                $y = (int) $parts[0];
-                $m = (int) ($parts[1] ?? now()->month);
-                $monthAnchor = Carbon::create($y, $m, 1);
+                $monthAnchor = Carbon::create($monthYear, $monthNum, 1);
                 $title = 'Monthly Attendance Report - ' . $monthAnchor->format('F Y');
                 $records = (clone $baseQuery)
                     ->whereBetween('date', [$monthAnchor->copy()->startOfMonth()->toDateString(), $monthAnchor->copy()->endOfMonth()->toDateString()])
@@ -296,7 +331,8 @@ class AttendanceReportService
             default:
                 $type = 'percentage';
                 $title = 'Student Attendance Ranking & Percentages';
-                $studentQuery = User::where('role', 'student');
+                $studentQuery = User::where('role', 'student')
+                    ->where('student_registration_pending', false);
 
                 if (!empty($params['course'])) {
                     $studentQuery->where('course', $params['course']);
@@ -387,10 +423,10 @@ class AttendanceReportService
         return [
             'type' => $type,
             'title' => $title,
-            'date' => $date,
-            'month' => $month,
-            'start_date' => $startDate,
-            'end_date' => $endDate,
+            'date' => $dateStr,
+            'month' => $monthStr,
+            'start_date' => $startDateStr,
+            'end_date' => $endDateStr,
             'data' => $data,
             'records' => $records,
             'percentageData' => $percentageData,

@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use App\Models\Attendance;
 use App\Models\ExcuseSubmission;
 use App\Models\Notification;
 use App\Models\Subject;
+use App\View\Composers\SidebarComposer;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class GuestExcuseController extends Controller
 {
@@ -34,11 +39,11 @@ class GuestExcuseController extends Controller
         $attendance->loadMissing(['user.parents', 'subject.instructorUser']);
 
         if (!in_array($attendance->status, ['Absent', 'Late'], true)
-            || $attendance->date->isAfter(today())) {
+            || $attendance->date->isAfter(now('Asia/Manila')->endOfDay())) {
             abort(422, 'An excuse can only be submitted for a recorded absence or late arrival.');
         }
 
-        // Check if an excuse already exists
+        // Fast pre-check before validating/storing attachment
         $existing = ExcuseSubmission::where('attendance_id', $attendance->id)->first();
         if ($existing) {
             return view('parent.guest-excuse-result', [
@@ -58,7 +63,6 @@ class GuestExcuseController extends Controller
         ]);
 
         $filePath = null;
-
         if ($request->hasFile('attachment')) {
             $filePath = app(\App\Services\ExcuseAttachmentStorage::class)->store($request->file('attachment'));
         }
@@ -80,14 +84,61 @@ class GuestExcuseController extends Controller
         $descParts[] = "Explanation:\n" . $rawReason;
         $description = implode("\n\n", $descParts);
 
-        $excuse = ExcuseSubmission::create([
-            'attendance_id' => $attendance->id,
-            'user_id' => $attendance->user_id,
-            'reason' => $fullReason,
-            'description' => $description,
-            'attachments' => $filePath ? [$filePath] : null,
-            'status' => 'pending',
-        ]);
+        $cleanupFile = static function (?string $path): void {
+            if ($path) {
+                try {
+                    Storage::disk(app(\App\Services\ExcuseAttachmentStorage::class)->diskName())->delete($path);
+                } catch (\Throwable) {
+                }
+            }
+        };
+
+        try {
+            $result = DB::transaction(function () use ($attendance, $fullReason, $description, $filePath) {
+                $existingLocked = ExcuseSubmission::where('attendance_id', $attendance->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingLocked) {
+                    return ['created' => false, 'excuse' => $existingLocked];
+                }
+
+                $excuse = ExcuseSubmission::create([
+                    'attendance_id' => $attendance->id,
+                    'user_id' => $attendance->user_id,
+                    'reason' => $fullReason,
+                    'description' => $description,
+                    'attachments' => $filePath ? [$filePath] : null,
+                    'status' => 'pending',
+                ]);
+
+                return ['created' => true, 'excuse' => $excuse];
+            });
+        } catch (QueryException) {
+            $cleanupFile($filePath);
+            $existing = ExcuseSubmission::where('attendance_id', $attendance->id)->first();
+            return view('parent.guest-excuse-result', [
+                'status' => 'info',
+                'attendance' => $attendance,
+                'excuse' => $existing,
+                'message' => 'An excuse letter has already been submitted for this attendance record.'
+            ]);
+        } catch (\Throwable $e) {
+            $cleanupFile($filePath);
+            throw $e;
+        }
+
+        if (!$result['created']) {
+            $cleanupFile($filePath);
+            return view('parent.guest-excuse-result', [
+                'status' => 'info',
+                'attendance' => $attendance,
+                'excuse' => $result['excuse'],
+                'message' => 'An excuse letter has already been submitted for this attendance record.'
+            ]);
+        }
+
+        $excuse = $result['excuse'];
 
         // Notify the Instructor for this subject
         $subject = $attendance->subject ?? Subject::where('code', $attendance->subject_code)->first();
@@ -105,8 +156,9 @@ class GuestExcuseController extends Controller
                     'message' => "Parent submitted an excuse letter for {$studentName} in {$attendance->subject_code} ({$formattedDate}).",
                     'is_read' => false,
                 ]);
+                SidebarComposer::forgetTeacherCache((int) $instructorId);
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Failed notifying instructor of parent excuse: ' . $e->getMessage());
+                Log::warning('Failed notifying instructor of parent excuse: ' . $e->getMessage());
             }
         }
 

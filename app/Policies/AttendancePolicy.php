@@ -2,21 +2,39 @@
 
 namespace App\Policies;
 
+use App\Models\Subject;
 use App\Models\User;
 use App\Models\Attendance;
 
 class AttendancePolicy
 {
+    private function teacherOwnsAttendance(User $teacher, Attendance $attendance): bool
+    {
+        if ($attendance->subject_id) {
+            return Subject::whereKey($attendance->subject_id)
+                ->where('instructor_id', $teacher->id)
+                ->exists();
+        }
+
+        return Subject::where('code', $attendance->subject_code)
+            ->where('instructor_id', $teacher->id)
+            ->exists();
+    }
+
     /**
      * Determine whether the user can view the attendance record.
      */
     public function view(User $user, Attendance $attendance): bool
     {
-        if ($user->role === 'admin' || $user->role === 'teacher') {
+        if ($user->role === 'admin') {
             return true;
         }
+
+        if ($user->role === 'teacher') {
+            return $this->teacherOwnsAttendance($user, $attendance);
+        }
         
-        return $user->id === $attendance->user_id;
+        return (int) $user->id === (int) $attendance->user_id;
     }
 
     /**
@@ -32,6 +50,14 @@ class AttendancePolicy
      */
     public function update(User $user, Attendance $attendance): bool
     {
-        return $user->role === 'admin' || $user->role === 'teacher';
+        if ($user->role === 'admin') {
+            return true;
+        }
+
+        if ($user->role === 'teacher') {
+            return $this->teacherOwnsAttendance($user, $attendance);
+        }
+
+        return false;
     }
 }

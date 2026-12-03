@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicYear;
 use App\Models\User;
 use App\Models\Attendance;
+use App\Models\AttendanceQrToken;
 use App\Models\AttendanceSession;
 use App\Models\Subject;
 use App\Models\ClassSchedule;
@@ -11,11 +13,15 @@ use App\Models\Notification;
 use App\Models\Holiday;
 use App\Models\ExcuseSubmission;
 use App\Events\NotificationSent;
+use App\View\Composers\SidebarComposer;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -27,6 +33,7 @@ use App\Services\SubjectRosterService;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\StudentsExport;
 use App\Exports\AttendanceExport;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class TeacherController extends Controller
 {
@@ -39,8 +46,9 @@ class TeacherController extends Controller
         $teacher = Auth::user();
         
         // ── Holiday & Events Calendar Data ──
-        $calYear = (int) $request->input('hcal_year', now()->year);
-        $calMonth = (int) $request->input('hcal_month', now()->month);
+        $nowManila = now('Asia/Manila');
+        $calYear = filter_var($request->input('hcal_year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: $nowManila->year;
+        $calMonth = filter_var($request->input('hcal_month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: $nowManila->month;
         $hcalData = $analyticsService->getHolidayCalendarData($calYear, $calMonth);
         $hcalEventsMap = $hcalData['hcalEventsMap'];
         $hcalUpcoming = $hcalData['hcalUpcoming'];
@@ -74,26 +82,36 @@ class TeacherController extends Controller
     public function storeSubject(Request $request)
     {
         $teacher = Auth::user();
-        
-        $request->validate([
-            'code'       => 'required|string|unique:subjects,code',
-            'name'       => 'required|string',
-            'year_level' => 'required',
-            'semester'   => 'required',
-            'units'      => 'nullable|integer|min:1|max:6',
-            'days'       => 'nullable|string',
-            'start_time' => 'nullable|date_format:H:i',
-            'end_time'   => 'nullable|date_format:H:i',
-            'section'    => 'nullable|string',
+
+        $request->merge([
+            'start_time' => $request->start_time ?: null,
+            'end_time'   => $request->end_time ?: null,
         ]);
 
-        $subject = Subject::create(array_merge($request->only([
-            'code', 'name', 'year_level', 'semester', 'units', 'section'
-        ]), [
-            'instructor_id' => $teacher->id
-        ]));
+        $request->validate([
+            'code'       => 'required|string|max:50|unique:subjects,code',
+            'name'       => 'required|string|max:255',
+            'year_level' => 'required|max:50',
+            'semester'   => 'required|max:50',
+            'units'      => 'nullable|integer|min:1|max:6',
+            'days'       => 'nullable|string|max:100',
+            'start_time' => 'nullable|date_format:H:i',
+            'end_time'   => 'nullable|date_format:H:i|after:start_time',
+            'section'    => 'nullable|string|max:50',
+        ]);
 
-        $this->saveSubjectSchedules($subject, $request);
+        DB::transaction(function () use ($request, $teacher) {
+            $subject = Subject::create(array_merge($request->only([
+                'code', 'name', 'year_level', 'semester', 'units', 'section'
+            ]), [
+                'instructor_id' => $teacher->id,
+            ]));
+
+            $this->saveSubjectSchedules($subject, $request);
+        });
+
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
 
         return redirect()->route('teacher.classroom.index')->with('success', 'Subject added successfully.');
     }
@@ -104,7 +122,7 @@ class TeacherController extends Controller
         
         $request->validate([
             'title' => 'required|string|max:255',
-            'content' => 'required|string',
+            'content' => 'required|string|max:5000',
             'target_id' => 'required|exists:subjects,id',
             'scheduled_for' => 'nullable|date',
         ]);
@@ -129,7 +147,7 @@ class TeacherController extends Controller
         $teacher = Auth::user();
         
         // Verify teacher owns this subject
-        if ($subject->instructor_id !== $teacher->id) {
+        if ((int) $subject->instructor_id !== (int) $teacher->id) {
             abort(403, 'Unauthorized access to this subject.');
         }
 
@@ -143,7 +161,7 @@ class TeacherController extends Controller
         $teacher = Auth::user();
         
         // Verify teacher owns this subject
-        if ($subject->instructor_id !== $teacher->id) {
+        if ((int) $subject->instructor_id !== (int) $teacher->id) {
             abort(403, 'Unauthorized access to this subject.');
         }
 
@@ -153,15 +171,15 @@ class TeacherController extends Controller
         ]);
 
         $request->validate([
-            'code'       => 'required|string|unique:subjects,code,'.$subject->id,
-            'name'       => 'required|string',
-            'year_level' => 'required',
-            'semester'   => 'required',
+            'code'       => 'required|string|max:50|unique:subjects,code,'.$subject->id,
+            'name'       => 'required|string|max:255',
+            'year_level' => 'required|max:50',
+            'semester'   => 'required|max:50',
             'units'      => 'nullable|integer|min:1|max:6',
-            'days'       => 'nullable|string',
+            'days'       => 'nullable|string|max:100',
             'start_time' => 'nullable|date_format:H:i',
-            'end_time'   => 'nullable|date_format:H:i',
-            'section'    => 'nullable|string',
+            'end_time'   => 'nullable|date_format:H:i|after:start_time',
+            'section'    => 'nullable|string|max:50',
         ]);
 
         DB::transaction(function () use ($request, $subject, $teacher) {
@@ -194,6 +212,9 @@ class TeacherController extends Controller
             }
         }, 3);
 
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
+
         return redirect()->route('teacher.classroom.index')->with('success', 'Subject updated successfully.');
     }
 
@@ -202,11 +223,35 @@ class TeacherController extends Controller
         $teacher = Auth::user();
         
         // Verify teacher owns this subject
-        if ($subject->instructor_id !== $teacher->id) {
+        if ((int) $subject->instructor_id !== (int) $teacher->id) {
             abort(403, 'Unauthorized access to this subject.');
         }
 
-        $subject->delete();
+        DB::transaction(function () use ($subject) {
+            $activeSessionIds = AttendanceSession::where('subject_code', $subject->code)
+                ->where('active', true)
+                ->pluck('id');
+
+            if ($activeSessionIds->isNotEmpty()) {
+                AttendanceSession::whereIn('id', $activeSessionIds)->update([
+                    'active' => false,
+                    'expires_at' => now(),
+                    'webauthn_challenge' => null,
+                ]);
+                AttendanceQrToken::whereIn('attendance_session_id', $activeSessionIds)
+                    ->whereNull('invalidated_at')
+                    ->update([
+                        'active_session_id' => null,
+                        'invalidated_at' => now(),
+                    ]);
+            }
+
+            $subject->delete();
+        });
+
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
+
         return redirect()->route('teacher.classroom.index')->with('success', 'Subject deleted successfully.');
     }
 
@@ -234,16 +279,23 @@ class TeacherController extends Controller
             $formattedSize = round($fileSize / 1024, 2) . ' KB';
         }
 
-        $path = $file->store('materials/' . $subjectCode, 'public');
+        $path = $file->store('materials/' . $subject->id, 'public');
 
-        $subject->materials()->create([
-            'title' => $request->title,
-            'description' => $request->description,
-            'file_path' => $path,
-            'file_type' => strtolower($file->getClientOriginalExtension()),
-            'original_filename' => $originalName,
-            'file_size' => $formattedSize,
-        ]);
+        try {
+            $subject->materials()->create([
+                'title' => $request->title,
+                'description' => $request->description,
+                'file_path' => $path,
+                'file_type' => strtolower($file->getClientOriginalExtension()),
+                'original_filename' => $originalName,
+                'file_size' => $formattedSize,
+            ]);
+        } catch (\Throwable $e) {
+            if ($path) {
+                Storage::disk('public')->delete($path);
+            }
+            throw $e;
+        }
 
         return redirect()->back()->with('success', 'Material uploaded successfully.');
     }
@@ -255,7 +307,7 @@ class TeacherController extends Controller
             ->where('instructor_id', $teacher->id)
             ->firstOrFail();
 
-        if ($material->subject_id !== $subject->id) {
+        if ((int) $material->subject_id !== (int) $subject->id) {
             abort(403, 'Unauthorized access.');
         }
 
@@ -272,24 +324,47 @@ class TeacherController extends Controller
             $subject->schedules()->delete();
 
             if ($request->filled('days') && $request->filled('start_time') && $request->filled('end_time')) {
-                $daysString = strtoupper($request->days);
-                $dayMap = [
-                    'M' => 'Monday', 'T' => 'Tuesday', 'W' => 'Wednesday', 
-                    'TH' => 'Thursday', 'F' => 'Friday', 'S' => 'Saturday'
+                $rawDays = strtoupper(trim((string) $request->days));
+                $fullDayAliases = [
+                    'MONDAY' => 'Monday', 'MON' => 'Monday',
+                    'TUESDAY' => 'Tuesday', 'TUE' => 'Tuesday', 'TUES' => 'Tuesday',
+                    'WEDNESDAY' => 'Wednesday', 'WED' => 'Wednesday',
+                    'THURSDAY' => 'Thursday', 'THU' => 'Thursday', 'THUR' => 'Thursday', 'THURS' => 'Thursday',
+                    'FRIDAY' => 'Friday', 'FRI' => 'Friday',
+                    'SATURDAY' => 'Saturday', 'SAT' => 'Saturday',
+                    'SUNDAY' => 'Sunday', 'SUN' => 'Sunday',
                 ];
 
                 $days = [];
-                // Handle special cases like "TH" first
-                if (strpos($daysString, 'TH') !== false) {
-                    $days[] = 'Thursday';
-                    $daysString = str_replace('TH', '', $daysString);
+                $tokens = preg_split('/[\s,\/&]+/', $rawDays, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                $matchedNamedToken = false;
+
+                foreach ($tokens as $token) {
+                    if (isset($fullDayAliases[$token])) {
+                        $days[] = $fullDayAliases[$token];
+                        $matchedNamedToken = true;
+                    }
                 }
-                
-                // Handle remaining single characters
-                for ($i = 0; $i < strlen($daysString); $i++) {
-                    $char = $daysString[$i];
-                    if (isset($dayMap[$char])) {
-                        $days[] = $dayMap[$char];
+
+                if (!$matchedNamedToken) {
+                    $compact = preg_replace('/[^A-Z]/', '', $rawDays) ?? '';
+                    $dayMap = [
+                        'M' => 'Monday', 'T' => 'Tuesday', 'W' => 'Wednesday',
+                        'F' => 'Friday', 'S' => 'Saturday',
+                    ];
+
+                    foreach (['SUN' => 'Sunday', 'SAT' => 'Saturday', 'TH' => 'Thursday'] as $multi => $dayName) {
+                        if (str_contains($compact, $multi)) {
+                            $days[] = $dayName;
+                            $compact = str_replace($multi, '', $compact);
+                        }
+                    }
+
+                    for ($i = 0; $i < strlen($compact); $i++) {
+                        $char = $compact[$i];
+                        if (isset($dayMap[$char])) {
+                            $days[] = $dayMap[$char];
+                        }
                     }
                 }
 
@@ -311,12 +386,12 @@ class TeacherController extends Controller
             ->where('instructor_id', $teacher->id)
             ->firstOrFail();
 
-        // Get students enrolled in this subject
-        $students = $subject->getAllStudents();
-        $students->load(['attendances' => function($q) use ($subjectCode) {
-            $q->where('subject_code', $subjectCode);
-        }]);
-        $students = $students->sortBy('name');
+        // Get students enrolled in this subject with SQL-aggregated attendance stats
+        $students = $subject->getAllStudents()->sortBy('name')->values();
+        if ($students->isNotEmpty()) {
+            $summaries = $this->fetchTeacherStudentSummaries($students->modelKeys(), [$subject->code]);
+            $this->attachAttendanceSummaries($students, $summaries);
+        }
 
         return view('teacher.subject-students', compact('subject', 'students'));
     }
@@ -393,10 +468,18 @@ class TeacherController extends Controller
             abort(403, 'Unauthorized access to this attendance record.');
         }
 
+        $validated = $request->validate([
+            'excuse_note' => 'nullable|string|max:500',
+        ]);
+
         $attendance->update([
             'excused' => true,
-            'excuse_note' => $request->excuse_note
+            'excuse_note' => $validated['excuse_note'] ?? $attendance->excuse_note,
         ]);
+
+        SidebarComposer::forgetStudentCache((int) $attendance->user_id);
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $attendance->date?->toDateString());
 
         return back()->with('success', 'Attendance marked as excused.');
     }
@@ -411,7 +494,7 @@ class TeacherController extends Controller
         $filters = $request->only(['date', 'date_from', 'date_to', 'status', 'subject', 'subject_id', 'student_id', 'student_name', 'session_id']);
 
         $options = [
-            'isRemoteEnabled' => true,
+            'isRemoteEnabled' => false,
             'dpi' => 150,
             'isHtml5ParserEnabled' => true,
         ];
@@ -421,7 +504,7 @@ class TeacherController extends Controller
             ->loadView('teacher.attendance.pdf', compact('attendanceRecords', 'filters', 'teacher', 'teacherSubjects', 'scopedSubject'));
 
         $prefix = $scopedSubject ? strtolower($scopedSubject->code) . '-' : 'teacher-';
-        $filename = $prefix . 'attendance-records-' . now()->format('Y-m-d-H-i-s') . '.pdf';
+        $filename = $prefix . 'attendance-records-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
         return $pdf->download($filename);
     }
 
@@ -462,11 +545,31 @@ class TeacherController extends Controller
             $attendance->excuse_note = $request->filled('excuse_note')
                 ? $request->input('excuse_note')
                 : ($attendance->excuse_note ?: $reason);
+            $attendance->monitoring_status = 'inactive';
+            $attendance->escaped_at = null;
+            $attendance->outside_since = null;
+            $attendance->consecutive_outside_count = 0;
         } else {
             $attendance->excused = false;
             $attendance->excuse_note = null;
+            if (in_array($newStatus, ['Present', 'Late'], true)) {
+                $attendance->time_in = $attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
+                $attendance->monitoring_status = 'active';
+                $attendance->escaped_at = null;
+                $attendance->outside_since = null;
+                $attendance->consecutive_outside_count = 0;
+            } elseif ($newStatus === 'Absent') {
+                $attendance->monitoring_status = 'inactive';
+                $attendance->escaped_at = null;
+                $attendance->outside_since = null;
+                $attendance->consecutive_outside_count = 0;
+            }
         }
         $attendance->save();
+
+        SidebarComposer::forgetStudentCache((int) $attendance->user_id);
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $attendance->date?->toDateString());
 
         activity()
             ->performedOn($attendance)
@@ -478,7 +581,7 @@ class TeacherController extends Controller
             'success' => true,
             'message' => 'Attendance status updated successfully.',
             'status' => $newStatus,
-            'excused' => $attendance->excused,
+            'excused' => (bool) $attendance->excused,
             'excuse_note' => $attendance->excuse_note,
         ]);
     }
@@ -575,6 +678,9 @@ class TeacherController extends Controller
 
                 public function where($key, $operator = null, $value = null)
                 {
+                    if ($key === 'subject_code') {
+                        return $this;
+                    }
                     $target = func_num_args() === 2 ? $operator : $value;
                     if ($key === 'excused') {
                         if ((bool) $target) {
@@ -695,7 +801,7 @@ class TeacherController extends Controller
 
     public function destroyStudentNote(\App\Models\StudentNote $note)
     {
-        if ($note->teacher_id !== Auth::id()) {
+        if ((int) $note->teacher_id !== (int) Auth::id()) {
             abort(403);
         }
 
@@ -768,7 +874,7 @@ class TeacherController extends Controller
         $filters = $request->only(['search', 'course', 'year_level', 'semester']);
 
         $options = [
-            'isRemoteEnabled' => true,
+            'isRemoteEnabled' => false,
             'dpi' => 150,
             'isHtml5ParserEnabled' => true,
         ];
@@ -777,7 +883,7 @@ class TeacherController extends Controller
             ->setPaper('a4', 'portrait')
             ->loadView('teacher.students.pdf', compact('students', 'filters', 'teacher', 'teacherSubjects'));
 
-        $filename = 'teacher-students-list-' . now()->format('Y-m-d-H-i-s') . '.pdf';
+        $filename = 'teacher-students-list-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
         return $pdf->download($filename);
     }
 
@@ -823,8 +929,7 @@ class TeacherController extends Controller
     public function reports(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $teacher = Auth::user();
-        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->get();
-        $subjectCodes = $teacherSubjects->pluck('code')->toArray();
+        [$teacherSubjects, $subjectCodes] = $this->authorizeAttendanceFilters($request, $teacher);
 
         $report = $reportService->generate($request->all(), $subjectCodes);
 
@@ -834,21 +939,23 @@ class TeacherController extends Controller
     public function exportPdf(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $teacher = Auth::user();
-        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->get();
-        $subjectCodes = $teacherSubjects->pluck('code')->toArray();
+        [, $subjectCodes] = $this->authorizeAttendanceFilters($request, $teacher);
 
         $report = $reportService->generate($request->all(), $subjectCodes);
 
-        $pdf = Pdf::loadView('admin.reports.pdf', $report);
-        $filename = "teacher-report-{$report['type']}-" . now()->format('Y-m-d') . ".pdf";
+        $pdf = Pdf::setOptions([
+            'isRemoteEnabled' => false,
+            'dpi' => 150,
+            'isHtml5ParserEnabled' => true,
+        ])->loadView('admin.reports.pdf', $report);
+        $filename = "teacher-report-{$report['type']}-" . now('Asia/Manila')->format('Y-m-d') . ".pdf";
         return $pdf->download($filename);
     }
 
     public function exportCsv(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $teacher = Auth::user();
-        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->get();
-        $subjectCodes = $teacherSubjects->pluck('code')->toArray();
+        [, $subjectCodes] = $this->authorizeAttendanceFilters($request, $teacher);
 
         $report = $reportService->generate($request->all(), $subjectCodes);
 
@@ -857,7 +964,7 @@ class TeacherController extends Controller
 
     public function exportExcel(Request $request, \App\Services\AttendanceReportService $reportService)
     {
-        $subjectCodes = $request->user()->subjects()->pluck('code')->all();
+        [, $subjectCodes] = $this->authorizeAttendanceFilters($request, $request->user());
 
         return $reportService->downloadExcel($reportService->generate($request->query(), $subjectCodes));
     }
@@ -889,6 +996,8 @@ class TeacherController extends Controller
             ->where('is_read', false)
             ->update(['is_read' => true]);
 
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+
         return response()->json(['success' => true]);
     }
 
@@ -900,11 +1009,12 @@ class TeacherController extends Controller
         
         $subjectCodes = $teacherSubjects->pluck('code');
         
-        // The teacher may review notifications for their classes, but the row's
-        // read/archive state belongs to its recipient.
+        // The teacher may review direct notifications addressed to them as well
+        // as notifications sent by them or scoped to their classes.
         $query = Notification::with(['user', 'sender', 'subject'])
             ->where(function($q) use ($teacher, $subjectCodes) {
-                $q->where('sent_by', $teacher->id)
+                $q->where('user_id', $teacher->id)
+                  ->orWhere('sent_by', $teacher->id)
                   ->orWhereIn('subject_code', $subjectCodes);
             })
             ->orderBy('created_at', 'desc');
@@ -927,19 +1037,19 @@ class TeacherController extends Controller
 
         // Filter by user (only students in teacher's subjects)
         if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
+            $query->where('user_id', $request->integer('user_id'));
         }
 
         $notifications = $query->paginate(20)->withQueryString();
         
-        // Only show students who have attendance in teacher's subjects
-        $studentIds = Attendance::whereIn('subject_code', $subjectCodes)
-            ->distinct()
-            ->pluck('user_id');
-        $users = User::where('role', 'student')
-            ->whereIn('id', $studentIds)
-            ->orderBy('name')
-            ->get();
+        // Show roster students for teacher's subjects without scanning all attendance logs
+        $rosterIds = SubjectRosterService::studentIds($teacherSubjects);
+        $users = $rosterIds === []
+            ? collect()
+            : User::where('role', 'student')
+                ->whereIn('id', $rosterIds)
+                ->orderBy('name')
+                ->get();
 
         return view('teacher.notifications.index', compact('notifications', 'users', 'teacherSubjects'));
     }
@@ -948,6 +1058,7 @@ class TeacherController extends Controller
     {
         $this->authorizeTeacherNotificationRecipient($notification);
         $notification->archive();
+        SidebarComposer::forgetTeacherCache((int) Auth::id());
         return response()->json(['success' => true]);
     }
 
@@ -955,6 +1066,7 @@ class TeacherController extends Controller
     {
         $this->authorizeTeacherNotificationRecipient($notification);
         $notification->unarchive();
+        SidebarComposer::forgetTeacherCache((int) Auth::id());
         return response()->json(['success' => true]);
     }
 
@@ -962,6 +1074,7 @@ class TeacherController extends Controller
     {
         $this->authorizeTeacherNotificationRecipient($notification);
         $notification->delete();
+        SidebarComposer::forgetTeacherCache((int) Auth::id());
         return response()->json(['success' => true]);
     }
 
@@ -988,23 +1101,12 @@ class TeacherController extends Controller
         }
 
         // Verify student is enrolled in this subject
-        $isEnrolled = $student->getAllSubjects()->contains('code', $request->subject_code);
-            
-        if (!$isEnrolled) {
+        $subject = $teacherSubjects->firstWhere('code', $request->subject_code);
+        if (!$subject || !$subject->hasStudent($student)) {
             return back()->with('error', 'This student is not enrolled in your subject.');
         }
 
-        // Prevent duplicate warning
-        $exists = Warning::where('user_id', $student->id)
-            ->where('subject_code', $request->subject_code)
-            ->exists();
-
-        if ($exists) {
-            return back()->with('error', 'This student is already warned for this subject.');
-        }
-
-        $subject = Subject::where('code', $request->subject_code)->first();
-        $subjectName = $subject ? $subject->name : $request->subject_code;
+        $subjectName = $subject->name ?: $request->subject_code;
 
         $messages = [
             'warning_2' => "⚠️ Warning: You have been absent for 2 consecutive sessions in {$subjectName}.",
@@ -1013,22 +1115,56 @@ class TeacherController extends Controller
             'custom'    => $request->message ?? "You have been flagged for excessive absences in {$subjectName}.",
         ];
 
-        // Save warning record
-        Warning::create([
-            'user_id' => $student->id,
-            'subject_code' => $request->subject_code,
-            'type' => $request->type,
-            'message' => $messages[$request->type],
-            'sent_by' => $teacher->id,
-        ]);
+        $created = false;
+        try {
+            DB::transaction(function () use ($student, $request, $messages, $teacher, &$created) {
+                $exists = Warning::where('user_id', $student->id)
+                    ->where('subject_code', $request->subject_code)
+                    ->lockForUpdate()
+                    ->exists();
 
-        Notification::create([
-            'user_id'=>$student->id,
-            'sent_by'=>$teacher->id,
-            'type'=>$request->type,
-            'subject_code'=>$request->subject_code,
-            'message'=>$messages[$request->type]
-        ]);
+                if ($exists) {
+                    return;
+                }
+
+                Warning::create([
+                    'user_id' => $student->id,
+                    'subject_code' => $request->subject_code,
+                    'type' => $request->type,
+                    'message' => $messages[$request->type],
+                    'sent_by' => $teacher->id,
+                ]);
+
+                Notification::create([
+                    'user_id' => $student->id,
+                    'sent_by' => $teacher->id,
+                    'type' => $request->type,
+                    'subject_code' => $request->subject_code,
+                    'message' => $messages[$request->type],
+                ]);
+
+                $student->loadMissing('parents:id');
+                foreach ($student->parents as $parent) {
+                    Notification::create([
+                        'user_id' => $parent->id,
+                        'sent_by' => $teacher->id,
+                        'type' => $request->type,
+                        'subject_code' => $request->subject_code,
+                        'message' => "Warning for {$student->name}: " . $messages[$request->type],
+                    ]);
+                }
+
+                $created = true;
+            });
+        } catch (QueryException $e) {
+            return back()->with('error', 'This student is already warned for this subject.');
+        }
+
+        if (!$created) {
+            return back()->with('error', 'This student is already warned for this subject.');
+        }
+
+        SidebarComposer::forgetStudentCache((int) $student->id);
 
         try {
             broadcast(new NotificationSent(
@@ -1063,9 +1199,9 @@ class TeacherController extends Controller
             ->take(3)
             ->get();
 
-        // Check if all 3 are absent and consecutive
+        // Check if all 3 are unexcused absences and consecutive
         if ($recentAttendance->count() >= 3 && 
-            $recentAttendance->every(fn($record) => $record->status === 'Absent')) {
+            $recentAttendance->every(fn($record) => $record->status === 'Absent' && !$record->excused)) {
             
             // Check if dates are consecutive (allowing for weekends/holidays)
             $dates = $recentAttendance->pluck('date')->sort()->values();
@@ -1103,23 +1239,42 @@ class TeacherController extends Controller
 
         $message = "🚨 URGENT: You have been absent for 3 CONSECUTIVE sessions in {$subjectName}. YOU HAVE TO GO TO THE OSAS TO GET THE READMISSION TO ENTER MY CLASS.";
 
-        // Save warning record
-        Warning::create([
-            'user_id' => $studentId,
-            'subject_code' => $subjectCode,
-            'type' => 'warning_consecutive_3',
-            'message' => $message,
-            'sent_by' => $teacher->id,
-        ]);
+        // Save or escalate warning record without tripping unique(user_id, subject_code)
+        Warning::updateOrCreate(
+            [
+                'user_id' => $studentId,
+                'subject_code' => $subjectCode,
+            ],
+            [
+                'type' => 'warning_consecutive_3',
+                'message' => $message,
+                'sent_by' => $teacher?->id,
+            ]
+        );
 
         // Create notification
         Notification::create([
             'user_id' => $studentId,
-            'sent_by' => $teacher->id,
+            'sent_by' => $teacher?->id,
             'type' => 'warning_consecutive_3',
             'subject_code' => $subjectCode,
             'message' => $message
         ]);
+
+        if ($student) {
+            $student->loadMissing('parents:id');
+            foreach ($student->parents as $parent) {
+                Notification::create([
+                    'user_id' => $parent->id,
+                    'sent_by' => $teacher?->id,
+                    'type' => 'warning_consecutive_3',
+                    'subject_code' => $subjectCode,
+                    'message' => "OSAS Warning for {$student->name}: {$message}",
+                ]);
+            }
+        }
+
+        SidebarComposer::forgetStudentCache((int) $studentId);
 
         try {
             broadcast(new NotificationSent(
@@ -1133,20 +1288,28 @@ class TeacherController extends Controller
     public function absenceSummary(User $student)
     {
         $teacher = Auth::user();
-        $teacherSubjects = Subject::where('instructor_id', $teacher->id)
-            ->pluck('code');
+        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->get();
+
+        if (!$this->teacherHasStudentAccess($teacherSubjects, $student)) {
+            abort(403, 'You do not have access to this student\'s records.');
+        }
+
+        $subjectCodes = $teacherSubjects->pluck('code');
         
-        // Only show absence summary for teacher's subjects
+        // Only show unexcused absence summary for teacher's subjects
         $summary = Attendance::with('subject')
-            ->where('user_id',$student->id)
-            ->where('status','Absent')
-            ->whereIn('subject_code', $teacherSubjects)
+            ->where('user_id', $student->id)
+            ->where('status', 'Absent')
+            ->where(function ($q) {
+                $q->where('excused', false)->orWhereNull('excused');
+            })
+            ->whereIn('subject_code', $subjectCodes)
             ->get()
             ->groupBy('subject_code')
             ->map(fn($r) => [
-                'subject_code'=>$r->first()->subject_code,
-                'subject_name'=>$r->first()->subject->name??$r->first()->subject_code,
-                'count'=>$r->count()
+                'subject_code' => $r->first()->subject_code,
+                'subject_name' => $r->first()->subject->name ?? $r->first()->subject_code,
+                'count' => $r->count(),
             ])
             ->values();
             
@@ -1190,7 +1353,7 @@ class TeacherController extends Controller
         }
 
         if ($request->filled('student_id')) {
-            $excuseQuery->where('user_id', $request->student_id);
+            $excuseQuery->where('user_id', $request->integer('student_id'));
         }
 
         if ($request->filled('subject')) {
@@ -1252,12 +1415,17 @@ class TeacherController extends Controller
             ->withQueryString();
 
         // 3. Absent Report (student absences across teacher's subjects)
-        $absentDate = $request->filled('date') ? $request->input('date') : today()->toDateString();
+        $rawAbsentDate = $request->filled('date') ? (string) $request->input('date') : now('Asia/Manila')->toDateString();
+        try {
+            $absentDate = Carbon::parse($rawAbsentDate)->toDateString();
+        } catch (\Throwable) {
+            $absentDate = now('Asia/Manila')->toDateString();
+        }
 
         $absentQuery = Attendance::with(['user', 'subject'])
             ->where('status', 'Absent')
             ->where('user_id', '!=', $teacher->id)
-            ->where('date', Carbon::parse($absentDate)->toDateString())
+            ->where('date', $absentDate)
             ->whereIn('subject_code', $subjectCodes)
             ->orderBy('created_at', 'desc');
 
@@ -1315,55 +1483,102 @@ class TeacherController extends Controller
         $teacherSubjects = Subject::where('instructor_id', $teacher->id)
             ->pluck('code');
 
+        if ((int) $excuseSubmission->user_id === (int) $teacher->id) {
+            abort(403, 'You cannot review your own faculty excuse submission.');
+        }
+
         if (!$excuseSubmission->attendance || !$teacherSubjects->contains($excuseSubmission->attendance->subject_code)) {
             abort(403, 'Unauthorized access to this excuse submission.');
         }
 
+        $validated = $request->validate([
+            'admin_notes' => 'nullable|string|max:500',
+            'status_override' => 'nullable|string|in:keep,Excused,Present,Late',
+        ]);
+
+        $adminNotes = $validated['admin_notes'] ?? null;
+        $statusOverride = $validated['status_override'] ?? 'keep';
+
         try {
-            $request->validate([
-                'admin_notes' => 'nullable|string|max:500',
-                'status_override' => 'nullable|string|in:keep,Excused,Present,Late',
-            ]);
+            $result = DB::transaction(function () use ($excuseSubmission, $teacher, $adminNotes, $statusOverride) {
+                $lockedSubmission = ExcuseSubmission::with(['attendance.subject', 'user.parents'])
+                    ->whereKey($excuseSubmission->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $adminNotes = $request->input('admin_notes');
-            $statusOverride = $request->input('status_override', 'keep');
+                if ($lockedSubmission->status !== 'pending') {
+                    return ['already_reviewed' => true];
+                }
 
-            // Step 1: Update excuse submission
-            $excuseSubmission->status = 'approved';
-            $excuseSubmission->reviewed_at = now();
-            $excuseSubmission->reviewed_by = $teacher->id;
-            if ($adminNotes !== null) {
-                $excuseSubmission->admin_notes = $adminNotes;
+                $lockedSubmission->status = 'approved';
+                $lockedSubmission->reviewed_at = now();
+                $lockedSubmission->reviewed_by = $teacher->id;
+                if ($adminNotes !== null) {
+                    $lockedSubmission->admin_notes = $adminNotes;
+                }
+                $lockedSubmission->save();
+
+                $attendance = $lockedSubmission->attendance;
+                if ($attendance) {
+                    $overrideToPresentOrLate = in_array($statusOverride, ['Present', 'Late'], true);
+                    $attendance->excused = !$overrideToPresentOrLate;
+                    $attendance->excuse_note = $overrideToPresentOrLate
+                        ? null
+                        : ($adminNotes ?: 'Approved by instructor ' . $teacher->name);
+
+                    if ($statusOverride && $statusOverride !== 'keep') {
+                        $attendance->status = $statusOverride;
+                    }
+                    if ($overrideToPresentOrLate) {
+                        $attendance->time_in = $attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
+                        $attendance->monitoring_status = 'active';
+                    } else {
+                        $attendance->monitoring_status = 'inactive';
+                    }
+                    $attendance->escaped_at = null;
+                    $attendance->outside_since = null;
+                    $attendance->consecutive_outside_count = 0;
+                    $attendance->save();
+                }
+
+                return [
+                    'already_reviewed' => false,
+                    'submission' => $lockedSubmission,
+                    'attendance' => $attendance,
+                ];
+            });
+
+            if ($result['already_reviewed']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This excuse submission has already been reviewed.',
+                ], 409);
             }
-            $excuseSubmission->save();
 
-            // Step 2: Update attendance record
-            $attendance = $excuseSubmission->attendance;
-            $attendance->excused = true;
-            $attendance->excuse_note = $adminNotes ?: 'Approved by instructor ' . $teacher->name;
+            /** @var ExcuseSubmission $submission */
+            $submission = $result['submission'];
+            /** @var Attendance|null $attendance */
+            $attendance = $result['attendance'];
 
-            if ($statusOverride && $statusOverride !== 'keep') {
-                $attendance->status = $statusOverride;
-            }
-            $attendance->save();
-
-            // Step 3: Notifications
-            $student = $excuseSubmission->user;
-            $subjectLabel = $attendance->subject->name ?? $attendance->subject_code ?: 'class';
-            $dateLabel = $attendance->date->format('M j, Y');
+            // Notifications
+            $student = $submission->user;
+            $subjectLabel = $attendance?->subject?->name ?? $attendance?->subject_code ?: 'class';
+            $dateLabel = $attendance?->date?->format('M j, Y') ?? 'the scheduled date';
             $approvalMessage = "Your excuse request for {$subjectLabel} on {$dateLabel} has been approved" . ($adminNotes ? ": {$adminNotes}" : ".");
 
-            // 3a. In-App Notification to Student
-            \App\Models\Notification::create([
-                'user_id' => $excuseSubmission->user_id,
-                'sent_by' => $teacher->id,
-                'type' => 'excuse_approved',
-                'subject_code' => $attendance->subject_code,
-                'message' => $approvalMessage,
-                'is_read' => false,
-            ]);
+            try {
+                \App\Models\Notification::create([
+                    'user_id' => $submission->user_id,
+                    'sent_by' => $teacher->id,
+                    'type' => 'excuse_approved',
+                    'subject_code' => $attendance?->subject_code,
+                    'message' => $approvalMessage,
+                    'is_read' => false,
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('Student notification failed on approve: ' . $e->getMessage());
+            }
 
-            // 3b. Notify Linked Parents
             if ($student && $student->parents->isNotEmpty()) {
                 $parentMessage = "Excuse letter for {$student->name} in {$subjectLabel} ({$dateLabel}) was approved by {$teacher->name}" . ($adminNotes ? ": {$adminNotes}" : ".");
                 foreach ($student->parents as $parent) {
@@ -1372,30 +1587,39 @@ class TeacherController extends Controller
                             'user_id' => $parent->id,
                             'sent_by' => $teacher->id,
                             'type' => 'excuse_approved',
-                            'subject_code' => $attendance->subject_code,
+                            'subject_code' => $attendance?->subject_code,
                             'message' => $parentMessage,
                             'is_read' => false,
                         ]);
                     } catch (\Throwable $e) {
-                        \Log::warning('Parent notification failed on approve: ' . $e->getMessage());
+                        Log::warning('Parent notification failed on approve: ' . $e->getMessage());
                     }
                 }
             }
 
+            SidebarComposer::forgetTeacherCache((int) $teacher->id);
+            SidebarComposer::forgetStudentCache((int) $submission->user_id);
+            AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $attendance?->date?->toDateString());
+
             return response()->json([
-                'success' => true, 
+                'success' => true,
                 'message' => 'Excuse approved successfully!',
                 'status' => 'approved',
-                'attendance_status' => $attendance->status,
-                'excused' => true,
+                'attendance_status' => $attendance?->status,
+                'excused' => (bool) ($attendance?->excused ?? false),
             ]);
-            
-        } catch (\Exception $e) {
-            \Log::error('Excuse approval error: ' . $e->getMessage());
-            
+        } catch (ValidationException|HttpExceptionInterface $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('Excuse approval error', [
+                'teacher_id' => $teacher->id,
+                'excuse_id' => $excuseSubmission->id,
+                'error' => $e->getMessage(),
+            ]);
+
             return response()->json([
-                'success' => false, 
-                'message' => 'Error: ' . $e->getMessage()
+                'success' => false,
+                'message' => 'Unable to approve excuse submission right now. Please try again.',
             ], 500);
         }
     }
@@ -1406,51 +1630,86 @@ class TeacherController extends Controller
         $teacherSubjects = Subject::where('instructor_id', $teacher->id)
             ->pluck('code');
 
+        if ((int) $excuseSubmission->user_id === (int) $teacher->id) {
+            abort(403, 'You cannot review your own faculty excuse submission.');
+        }
+
         // Verify teacher has access to this excuse submission
         if (!$excuseSubmission->attendance || !$teacherSubjects->contains($excuseSubmission->attendance->subject_code)) {
             abort(403, 'Unauthorized access to this excuse submission.');
         }
 
+        $validated = $request->validate([
+            'admin_notes' => 'required|string|max:500',
+        ]);
+
+        $adminNotes = $validated['admin_notes'];
+
         try {
-            $request->validate([
-                'admin_notes' => 'required|string|max:500'
-            ]);
+            $result = DB::transaction(function () use ($excuseSubmission, $teacher, $adminNotes) {
+                $lockedSubmission = ExcuseSubmission::with(['attendance', 'user.parents'])
+                    ->whereKey($excuseSubmission->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $adminNotes = $request->input('admin_notes');
+                if ($lockedSubmission->status !== 'pending') {
+                    return ['already_reviewed' => true];
+                }
 
-            $excuseSubmission->update([
-                'status' => 'rejected',
-                'reviewed_at' => now(),
-                'reviewed_by' => $teacher->id,
-                'admin_notes' => $adminNotes,
-            ]);
+                $lockedSubmission->update([
+                    'status' => 'rejected',
+                    'reviewed_at' => now(),
+                    'reviewed_by' => $teacher->id,
+                    'admin_notes' => $adminNotes,
+                ]);
 
-            // Update attendance record
-            $attendance = $excuseSubmission->attendance;
-            $attendance->excused = false;
-            $attendance->excuse_note = 'Rejected: ' . $adminNotes;
-            $attendance->save();
+                $attendance = $lockedSubmission->attendance;
+                if ($attendance) {
+                    if ($attendance->status === 'Excused') {
+                        $attendance->status = 'Absent';
+                    }
+                    $attendance->excused = false;
+                    $attendance->excuse_note = 'Rejected: ' . $adminNotes;
+                    $attendance->save();
+                }
 
-            $student = $excuseSubmission->user;
-            $subjectCode = $attendance->subject_code ?: 'Class';
-            $dateLabel = $attendance->date->format('M j, Y');
+                return [
+                    'already_reviewed' => false,
+                    'submission' => $lockedSubmission,
+                    'attendance' => $attendance,
+                ];
+            });
+
+            if ($result['already_reviewed']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This excuse submission has already been reviewed.',
+                ], 409);
+            }
+
+            /** @var ExcuseSubmission $submission */
+            $submission = $result['submission'];
+            /** @var Attendance|null $attendance */
+            $attendance = $result['attendance'];
+
+            $student = $submission->user;
+            $subjectCode = $attendance?->subject_code ?: 'Class';
+            $dateLabel = $attendance?->date?->format('M j, Y') ?? 'the scheduled date';
             $rejectMessage = "Your excuse for {$subjectCode} on {$dateLabel} was declined. Reason: {$adminNotes}";
 
-            // In-app notification for student
             try {
                 \App\Models\Notification::create([
-                    'user_id' => $excuseSubmission->user_id,
+                    'user_id' => $submission->user_id,
                     'sent_by' => $teacher->id,
-                    'subject_code' => $subjectCode,
+                    'subject_code' => $attendance?->subject_code,
                     'type' => 'warning_2',
                     'message' => $rejectMessage,
                     'is_read' => false,
                 ]);
-            } catch (\Exception $notifError) {
-                \Log::warning('Notification creation failed on reject: ' . $notifError->getMessage());
+            } catch (\Throwable $notifError) {
+                Log::warning('Notification creation failed on reject: ' . $notifError->getMessage());
             }
 
-            // Notify Linked Parents
             if ($student && $student->parents->isNotEmpty()) {
                 $parentRejectMessage = "Excuse letter for {$student->name} in {$subjectCode} ({$dateLabel}) was declined by {$teacher->name}. Reason: {$adminNotes}";
                 foreach ($student->parents as $parent) {
@@ -1458,59 +1717,77 @@ class TeacherController extends Controller
                         \App\Models\Notification::create([
                             'user_id' => $parent->id,
                             'sent_by' => $teacher->id,
-                            'subject_code' => $subjectCode,
+                            'subject_code' => $attendance?->subject_code,
                             'type' => 'warning_2',
                             'message' => $parentRejectMessage,
                             'is_read' => false,
                         ]);
                     } catch (\Throwable $e) {
-                        \Log::warning('Parent notification failed on reject: ' . $e->getMessage());
+                        Log::warning('Parent notification failed on reject: ' . $e->getMessage());
                     }
                 }
             }
 
+            SidebarComposer::forgetTeacherCache((int) $teacher->id);
+            SidebarComposer::forgetStudentCache((int) $submission->user_id);
+            AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $attendance?->date?->toDateString());
+
             return response()->json([
-                'success' => true, 
+                'success' => true,
                 'message' => 'Excuse rejected with feedback.',
                 'status' => 'rejected',
             ]);
-        } catch (\Exception $e) {
-            \Log::error('Excuse reject error: ' . $e->getMessage());
+        } catch (ValidationException|HttpExceptionInterface $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('Excuse reject error', [
+                'teacher_id' => $teacher->id,
+                'excuse_id' => $excuseSubmission->id,
+                'error' => $e->getMessage(),
+            ]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Unable to reject excuse submission right now. Please try again.',
             ], 500);
         }
     }
 
     public function bulkApproveExcuses(Request $request)
     {
+        $teacher = Auth::user();
+        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->pluck('code');
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'integer|exists:excuse_submissions,id',
+            'admin_notes' => 'nullable|string|max:500',
+            'status_override' => 'nullable|string|in:keep,Excused,Present,Late',
+        ]);
+
+        $adminNotes = $validated['admin_notes'] ?? 'Approved by teacher';
+        $statusOverride = $validated['status_override'] ?? 'keep';
+
         try {
-            $teacher = Auth::user();
-            $teacherSubjects = Subject::where('instructor_id', $teacher->id)->pluck('code');
-
-            $request->validate([
-                'ids' => 'required|array',
-                'ids.*' => 'integer|exists:excuse_submissions,id',
-                'admin_notes' => 'nullable|string|max:500',
-                'status_override' => 'nullable|string|in:keep,Excused,Present,Late',
-            ]);
-
-            $adminNotes = $request->input('admin_notes', 'Approved by teacher');
-            $statusOverride = $request->input('status_override', 'keep');
-
-            $submissions = ExcuseSubmission::with(['attendance.subject', 'user.parents'])
-                ->whereIn('id', $request->ids)
-                ->whereHas('attendance', function ($q) use ($teacherSubjects) {
-                    $q->whereIn('subject_code', $teacherSubjects);
-                })
-                ->get();
-
             $approvedCount = 0;
+            $affectedStudentIds = [];
+            $affectedDates = [];
             $notificationsToInsert = [];
             $now = now();
 
-            DB::transaction(function () use ($submissions, $teacher, $adminNotes, $statusOverride, $now, &$approvedCount, &$notificationsToInsert) {
+            DB::transaction(function () use ($validated, $teacher, $teacherSubjects, $adminNotes, $statusOverride, $now, &$approvedCount, &$affectedStudentIds, &$affectedDates, &$notificationsToInsert) {
+                $submissions = ExcuseSubmission::with(['attendance.subject', 'user.parents'])
+                    ->whereIn('id', $validated['ids'])
+                    ->where('user_id', '!=', $teacher->id)
+                    ->where('status', 'pending')
+                    ->whereHas('attendance', function ($q) use ($teacherSubjects) {
+                        $q->whereIn('subject_code', $teacherSubjects);
+                    })
+                    ->lockForUpdate()
+                    ->get();
+
+                $overrideToPresentOrLate = in_array($statusOverride, ['Present', 'Late'], true);
+
                 foreach ($submissions as $submission) {
                     $submission->status = 'approved';
                     $submission->reviewed_at = $now;
@@ -1519,16 +1796,30 @@ class TeacherController extends Controller
                     $submission->save();
 
                     if ($submission->attendance) {
-                        $submission->attendance->excused = true;
-                        $submission->attendance->excuse_note = $adminNotes;
+                        $submission->attendance->excused = !$overrideToPresentOrLate;
+                        $submission->attendance->excuse_note = $overrideToPresentOrLate ? null : $adminNotes;
                         if ($statusOverride && $statusOverride !== 'keep') {
                             $submission->attendance->status = $statusOverride;
                         }
+                        if ($overrideToPresentOrLate) {
+                            $submission->attendance->time_in = $submission->attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
+                            $submission->attendance->monitoring_status = 'active';
+                        } else {
+                            $submission->attendance->monitoring_status = 'inactive';
+                        }
+                        $submission->attendance->escaped_at = null;
+                        $submission->attendance->outside_since = null;
+                        $submission->attendance->consecutive_outside_count = 0;
                         $submission->attendance->save();
+
+                        if ($submission->attendance->date) {
+                            $affectedDates[] = $submission->attendance->date->toDateString();
+                        }
                     }
 
+                    $affectedStudentIds[] = (int) $submission->user_id;
                     $student = $submission->user;
-                    $subjectName = $submission->attendance->subject->name ?? $submission->attendance->subject_code ?? 'class';
+                    $subjectName = $submission->attendance?->subject?->name ?? $submission->attendance?->subject_code ?? 'class';
                     $notificationsToInsert[] = [
                         'user_id' => $submission->user_id,
                         'sent_by' => $teacher->id,
@@ -1561,50 +1852,72 @@ class TeacherController extends Controller
                 if ($notificationsToInsert !== []) {
                     try {
                         Notification::insert($notificationsToInsert);
-                    } catch (\Throwable $e) {}
+                    } catch (\Throwable $e) {
+                        Log::warning('Bulk approve notifications failed: ' . $e->getMessage());
+                    }
                 }
             });
+
+            SidebarComposer::forgetTeacherCache((int) $teacher->id);
+            foreach (array_unique($affectedStudentIds) as $sid) {
+                SidebarComposer::forgetStudentCache($sid);
+            }
+            AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
+            foreach (array_unique($affectedDates) as $d) {
+                AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $d);
+            }
 
             return response()->json([
                 'success' => true,
                 'message' => "Successfully approved {$approvedCount} excuse submission(s).",
                 'count' => $approvedCount,
             ]);
-        } catch (\Exception $e) {
-            \Log::error('Bulk approve error: ' . $e->getMessage());
+        } catch (ValidationException|HttpExceptionInterface $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('Bulk approve error', [
+                'teacher_id' => $teacher->id,
+                'error' => $e->getMessage(),
+            ]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Unable to bulk approve excuses right now. Please try again.',
             ], 500);
         }
     }
 
     public function bulkRejectExcuses(Request $request)
     {
+        $teacher = Auth::user();
+        $teacherSubjects = Subject::where('instructor_id', $teacher->id)->pluck('code');
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'integer|exists:excuse_submissions,id',
+            'admin_notes' => 'required|string|max:500',
+        ]);
+
+        $adminNotes = $validated['admin_notes'];
+
         try {
-            $teacher = Auth::user();
-            $teacherSubjects = Subject::where('instructor_id', $teacher->id)->pluck('code');
-
-            $request->validate([
-                'ids' => 'required|array',
-                'ids.*' => 'integer|exists:excuse_submissions,id',
-                'admin_notes' => 'required|string|max:500',
-            ]);
-
-            $adminNotes = $request->input('admin_notes');
-
-            $submissions = ExcuseSubmission::with(['attendance.subject', 'user.parents'])
-                ->whereIn('id', $request->ids)
-                ->whereHas('attendance', function ($q) use ($teacherSubjects) {
-                    $q->whereIn('subject_code', $teacherSubjects);
-                })
-                ->get();
-
             $rejectedCount = 0;
+            $affectedStudentIds = [];
+            $affectedDates = [];
             $notificationsToInsert = [];
             $now = now();
 
-            DB::transaction(function () use ($submissions, $teacher, $adminNotes, $now, &$rejectedCount, &$notificationsToInsert) {
+            DB::transaction(function () use ($validated, $teacher, $teacherSubjects, $adminNotes, $now, &$rejectedCount, &$affectedStudentIds, &$affectedDates, &$notificationsToInsert) {
+                $submissions = ExcuseSubmission::with(['attendance.subject', 'user.parents'])
+                    ->whereIn('id', $validated['ids'])
+                    ->where('user_id', '!=', $teacher->id)
+                    ->where('status', 'pending')
+                    ->whereHas('attendance', function ($q) use ($teacherSubjects) {
+                        $q->whereIn('subject_code', $teacherSubjects);
+                    })
+                    ->lockForUpdate()
+                    ->get();
+
                 foreach ($submissions as $submission) {
                     $submission->status = 'rejected';
                     $submission->reviewed_at = $now;
@@ -1613,12 +1926,21 @@ class TeacherController extends Controller
                     $submission->save();
 
                     if ($submission->attendance) {
+                        if ($submission->attendance->status === 'Excused') {
+                            $submission->attendance->status = 'Absent';
+                        }
                         $submission->attendance->excused = false;
                         $submission->attendance->excuse_note = 'Rejected: ' . $adminNotes;
                         $submission->attendance->save();
+
+                        if ($submission->attendance->date) {
+                            $affectedDates[] = $submission->attendance->date->toDateString();
+                        }
                     }
 
-                    $subjectName = $submission->attendance->subject->name ?? $submission->attendance->subject_code ?? 'class';
+                    $affectedStudentIds[] = (int) $submission->user_id;
+                    $student = $submission->user;
+                    $subjectName = $submission->attendance?->subject?->name ?? $submission->attendance?->subject_code ?? 'class';
                     $notificationsToInsert[] = [
                         'user_id' => $submission->user_id,
                         'sent_by' => $teacher->id,
@@ -1630,26 +1952,58 @@ class TeacherController extends Controller
                         'updated_at' => $now,
                     ];
 
+                    if ($student && $student->parents->isNotEmpty()) {
+                        foreach ($student->parents as $p) {
+                            $notificationsToInsert[] = [
+                                'user_id' => $p->id,
+                                'sent_by' => $teacher->id,
+                                'type' => 'warning_2',
+                                'subject_code' => $submission->attendance?->subject_code,
+                                'message' => "Excuse for {$student->name} in {$subjectName} was declined: {$adminNotes}",
+                                'is_read' => false,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ];
+                        }
+                    }
+
                     $rejectedCount++;
                 }
 
                 if ($notificationsToInsert !== []) {
                     try {
                         Notification::insert($notificationsToInsert);
-                    } catch (\Throwable $e) {}
+                    } catch (\Throwable $e) {
+                        Log::warning('Bulk reject notifications failed: ' . $e->getMessage());
+                    }
                 }
             });
+
+            SidebarComposer::forgetTeacherCache((int) $teacher->id);
+            foreach (array_unique($affectedStudentIds) as $sid) {
+                SidebarComposer::forgetStudentCache($sid);
+            }
+            AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
+            foreach (array_unique($affectedDates) as $d) {
+                AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $d);
+            }
 
             return response()->json([
                 'success' => true,
                 'message' => "Successfully rejected {$rejectedCount} excuse submission(s).",
                 'count' => $rejectedCount,
             ]);
-        } catch (\Exception $e) {
-            \Log::error('Bulk reject error: ' . $e->getMessage());
+        } catch (ValidationException|HttpExceptionInterface $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('Bulk reject error', [
+                'teacher_id' => $teacher->id,
+                'error' => $e->getMessage(),
+            ]);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Unable to bulk reject excuses right now. Please try again.',
             ], 500);
         }
     }
@@ -1661,11 +2015,16 @@ class TeacherController extends Controller
             ->pluck('code');
 
         // Verify teacher has access to this excuse submission
-        if (!$teacherSubjects->contains($excuseSubmission->attendance->subject_code)) {
+        if (!$excuseSubmission->attendance || !$teacherSubjects->contains($excuseSubmission->attendance->subject_code)) {
             abort(403, 'Unauthorized access to this excuse submission.');
         }
 
-        $excuseSubmission->load(['user', 'attendance.subject', 'reviewer', 'comments.user']);
+        $excuseSubmission->load([
+            'user:id,name,student_number,course,year_level,section,profile_image',
+            'attendance.subject:id,code,name',
+            'reviewer:id,name',
+            'comments.user:id,name,role',
+        ]);
 
         if (is_array($excuseSubmission->attachments)) {
             $attachmentPaths = array_values($excuseSubmission->attachments);
@@ -1681,7 +2040,7 @@ class TeacherController extends Controller
 
         return response()->json([
             'success' => true,
-            'excuse' => $excuseSubmission
+            'excuse' => $excuseSubmission,
         ]);
     }
 
@@ -1691,18 +2050,34 @@ class TeacherController extends Controller
         $teacherSubjects = Subject::where('instructor_id', $teacher->id)
             ->pluck('code');
 
-        if (!$teacherSubjects->contains($excuseSubmission->attendance->subject_code)) {
+        if (!$excuseSubmission->attendance || !$teacherSubjects->contains($excuseSubmission->attendance->subject_code)) {
             abort(403, 'Unauthorized access to this excuse submission.');
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'body' => 'required|string|max:1000',
         ]);
 
         $excuseSubmission->comments()->create([
             'user_id' => $teacher->id,
-            'body' => $request->body,
+            'body' => $validated['body'],
         ]);
+
+        if ((int) $excuseSubmission->user_id !== (int) $teacher->id) {
+            try {
+                Notification::create([
+                    'user_id' => $excuseSubmission->user_id,
+                    'sent_by' => $teacher->id,
+                    'type' => 'excuse_comment',
+                    'subject_code' => $excuseSubmission->attendance->subject_code,
+                    'message' => "{$teacher->name} commented on your excuse request for {$excuseSubmission->attendance->subject_code}.",
+                    'is_read' => false,
+                ]);
+                SidebarComposer::forgetStudentCache((int) $excuseSubmission->user_id);
+            } catch (\Throwable $e) {
+                Log::warning('Student notification failed on excuse comment: ' . $e->getMessage());
+            }
+        }
 
         return back()->with('success', 'Comment added.');
     }
@@ -1723,14 +2098,14 @@ class TeacherController extends Controller
         $teacher = Auth::user();
 
         // Handle Notification Preferences Update
-        if ($request->has('notif_email') || $request->has('notif_push') || $request->isMethod('post')) {
+        if ($request->has('notif_email') || $request->has('notif_push') || !$request->has('name')) {
             $rawPrefs = $teacher->notification_preferences;
             $prefs = is_array($rawPrefs) ? $rawPrefs : [];
             
             // Only update if it's the notification form (it won't have name)
             if (!$request->has('name')) {
-                $prefs['email'] = $request->has('notif_email');
-                $prefs['push'] = $request->has('notif_push');
+                $prefs['email'] = $request->boolean('notif_email');
+                $prefs['push'] = $request->boolean('notif_push');
                 
                 $teacher->notification_preferences = $prefs;
                 $teacher->save();
@@ -1739,18 +2114,9 @@ class TeacherController extends Controller
             }
         }
 
+        // Email updates must go through the OTP + password verification flow (otp.email.change)
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => [
-                'required',
-                'email',
-                'unique:users,email,' . $teacher->id,
-                function ($attribute, $value, $fail) {
-                    if (!\App\Services\OtpService::isValidGmailFormat((string) $value)) {
-                        $fail('The email must be a valid Gmail address (e.g., username@gmail.com).');
-                    }
-                },
-            ],
             'phone' => 'nullable|string|max:20',
             'department' => 'nullable|string|max:255',
             'position' => 'nullable|string|max:255',
@@ -1758,7 +2124,7 @@ class TeacherController extends Controller
         ]);
 
         $teacher->update($request->only([
-            'name', 'email', 'phone', 'department', 'position', 'specialization'
+            'name', 'phone', 'department', 'position', 'specialization'
         ]));
 
         return redirect()->route('teacher.profile')->with('success', 'Profile updated successfully!');
@@ -1775,8 +2141,9 @@ class TeacherController extends Controller
     public function calendar(Request $request)
     {
         $teacher = Auth::user();
-        $year = (int) $request->get('year', now()->year);
-        $month = (int) $request->get('month', now()->month);
+        $nowManila = now('Asia/Manila');
+        $year = filter_var($request->get('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: $nowManila->year;
+        $month = filter_var($request->get('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: $nowManila->month;
 
         // Fetch all active holidays for the year ONCE and derive current month holidays in PHP
         $yearHolidaysList = Holiday::active()
@@ -1832,7 +2199,7 @@ class TeacherController extends Controller
     {
         $teacher = Auth::user();
 
-        if ($holiday->created_by !== $teacher->id && !$teacher->isAdmin()) {
+        if ((int) $holiday->created_by !== (int) $teacher->id && !$teacher->isAdmin()) {
             abort(403, 'You do not have permission to modify this calendar event.');
         }
 
@@ -1859,7 +2226,7 @@ class TeacherController extends Controller
     {
         $teacher = Auth::user();
 
-        if ($holiday->created_by !== $teacher->id && !$teacher->isAdmin()) {
+        if ((int) $holiday->created_by !== (int) $teacher->id && !$teacher->isAdmin()) {
             abort(403, 'You do not have permission to remove this calendar event.');
         }
 
@@ -1869,8 +2236,9 @@ class TeacherController extends Controller
 
     public function getCalendarData(Request $request)
     {
-        $year = $request->get('year', now()->year);
-        $month = $request->get('month', now()->month);
+        $nowManila = now('Asia/Manila');
+        $year = filter_var($request->get('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: $nowManila->year;
+        $month = filter_var($request->get('month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: $nowManila->month;
 
         $holidays = Holiday::active()
             ->forMonth($year, $month)
@@ -1907,53 +2275,126 @@ class TeacherController extends Controller
 
     public function storeExcuse(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'subject_code' => 'required|exists:subjects,code',
             'date' => 'required|date',
             'reason' => 'required|string|max:255',
             'description' => 'required|string|max:1000',
+            'attachments' => 'nullable|array|max:5',
             'attachments.*' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:5120',
         ]);
 
         $teacher = Auth::user();
 
         // Ensure teacher is the instructor for this subject
-        if (!\App\Models\Subject::where('code', $request->subject_code)->where('instructor_id', $teacher->id)->exists()) {
+        $subject = Subject::where('code', $validated['subject_code'])
+            ->where('instructor_id', $teacher->id)
+            ->first();
+        if (!$subject) {
             abort(403, 'You are not the instructor for this subject.');
         }
 
-        // Get or create the attendance record
-        $attendance = \App\Models\Attendance::firstOrCreate([
-            'user_id' => $teacher->id,
-            'subject_code' => $request->subject_code,
-            'date' => $request->date,
-        ], [
-            'status' => 'Absent',
-            'time_in' => null,
-            'excused' => false
-        ]);
+        $date = Carbon::parse($validated['date'])->toDateString();
 
-        // If it already has an excuse, reject
-        if ($attendance->excuseSubmission) {
+        // Pre-check before storing attachments on disk
+        $existingAttendance = Attendance::withTrashed()
+            ->where('user_id', $teacher->id)
+            ->where('subject_code', $subject->code)
+            ->where('date', $date)
+            ->first();
+        if ($existingAttendance && ExcuseSubmission::where('attendance_id', $existingAttendance->id)->exists()) {
             return redirect()->route('teacher.excuses')->with('error', 'Excuse already submitted for this class and date.');
         }
 
         $attachmentPaths = [];
+        $storage = app(\App\Services\ExcuseAttachmentStorage::class);
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = app(\App\Services\ExcuseAttachmentStorage::class)->store($file);
-                $attachmentPaths[] = $path;
+                $attachmentPaths[] = $storage->store($file);
             }
         }
 
-        \App\Models\ExcuseSubmission::create([
-            'user_id' => $teacher->id,
-            'attendance_id' => $attendance->id,
-            'reason' => $request->reason,
-            'description' => $request->description,
-            'attachments' => empty($attachmentPaths) ? null : $attachmentPaths,
-            'status' => 'pending',
-        ]);
+        try {
+            $created = DB::transaction(function () use ($teacher, $subject, $date, $validated, $attachmentPaths) {
+                $attendance = Attendance::updateOrCreateRecord([
+                    'user_id' => $teacher->id,
+                    'subject_id' => $subject->id,
+                    'subject_code' => $subject->code,
+                    'date' => $date,
+                ], [
+                    'subject_id' => $subject->id,
+                    'subject_code' => $subject->code,
+                    'subject_name' => $subject->name,
+                    'academic_year_id' => AcademicYear::currentId(),
+                    'status' => 'Absent',
+                    'time_in' => null,
+                    'excused' => false,
+                ]);
+
+                $alreadySubmitted = ExcuseSubmission::where('attendance_id', $attendance->id)
+                    ->lockForUpdate()
+                    ->exists();
+                if ($alreadySubmitted) {
+                    return false;
+                }
+
+                ExcuseSubmission::create([
+                    'user_id' => $teacher->id,
+                    'attendance_id' => $attendance->id,
+                    'reason' => $validated['reason'],
+                    'description' => $validated['description'],
+                    'attachments' => empty($attachmentPaths) ? null : $attachmentPaths,
+                    'status' => 'pending',
+                ]);
+
+                return true;
+            });
+        } catch (\Throwable $e) {
+            foreach ($attachmentPaths as $storedPath) {
+                try {
+                    Storage::disk(config('filesystems.private_uploads_disk', 'local'))->delete($storedPath);
+                } catch (\Throwable) {
+                }
+            }
+            if ($e instanceof QueryException) {
+                return redirect()->route('teacher.excuses')->with('error', 'Excuse already submitted for this class and date.');
+            }
+            throw $e;
+        }
+
+        if (!$created) {
+            foreach ($attachmentPaths as $storedPath) {
+                try {
+                    Storage::disk(config('filesystems.private_uploads_disk', 'local'))->delete($storedPath);
+                } catch (\Throwable) {
+                }
+            }
+            return redirect()->route('teacher.excuses')->with('error', 'Excuse already submitted for this class and date.');
+        }
+
+        // Notify active administrators about the pending faculty excuse
+        try {
+            $adminIds = User::where('role', 'admin')->where('is_active', true)->pluck('id');
+            if ($adminIds->isNotEmpty()) {
+                $now = now();
+                $dateFormatted = Carbon::parse($date)->format('M j, Y');
+                $adminNotifications = $adminIds->map(fn ($adminId) => [
+                    'user_id' => $adminId,
+                    'sent_by' => $teacher->id,
+                    'type' => 'faculty_excuse',
+                    'subject_code' => $subject->code,
+                    'message' => "{$teacher->name} submitted a faculty excuse for {$subject->code} on {$dateFormatted}.",
+                    'is_read' => false,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ])->all();
+                Notification::insert($adminNotifications);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Admin notification failed on faculty excuse: ' . $e->getMessage());
+        }
+
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
 
         return redirect()->route('teacher.excuses')->with('success', 'Excuse submitted successfully. It is pending administrative review.');
     }
@@ -2103,34 +2544,52 @@ class TeacherController extends Controller
             'attendance.*' => 'required|string|in:Present,Late,Absent,Excused,present,late,absent,excused',
         ]);
 
-        $allowedStudentIds = $subject->getAllStudents()
+        $rosterStudents = $subject->getAllStudents()
             ->where('role', 'student')
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+            ->keyBy('id');
+        $allowedStudentIds = $rosterStudents->keys()->map(fn ($id) => (int) $id)->all();
         $submittedStudentIds = array_map('intval', array_keys($request->attendance));
         if (array_diff($submittedStudentIds, $allowedStudentIds)) {
             abort(403, 'Attendance can only be recorded for students enrolled in this subject.');
         }
 
+        $date = Carbon::parse($request->date)->toDateString();
+        $academicYearId = AcademicYear::currentId();
+        $nowTime = now('Asia/Manila')->format('H:i:s');
+
         $count = 0;
-        DB::transaction(function () use ($request, $subject, &$count) {
+        DB::transaction(function () use ($request, $subject, $rosterStudents, $date, $academicYearId, $nowTime, &$count) {
             foreach ($request->attendance as $userId => $status) {
                 $statusNormalized = ucfirst(strtolower($status));
+                $student = $rosterStudents->get((int) $userId);
+                $classLabel = $student ? trim(($student->course ?? '') . ' ' . ($student->year_level ?? '')) : null;
 
                 $updateData = [
                     'subject_id' => $subject->id,
                     'subject_code' => $subject->code,
                     'subject_name' => $subject->name,
+                    'class' => $classLabel ?: null,
+                    'academic_year_id' => $academicYearId,
                     'status' => $statusNormalized,
                     'method' => 'manual',
+                    'escaped_at' => null,
+                    'outside_since' => null,
+                    'consecutive_outside_count' => 0,
                 ];
 
                 if ($statusNormalized === 'Excused') {
                     $updateData['excused'] = true;
-                } elseif ($statusNormalized !== 'Absent') {
+                    $updateData['monitoring_status'] = 'inactive';
+                } elseif (in_array($statusNormalized, ['Present', 'Late'], true)) {
                     $updateData['excused'] = false;
                     $updateData['excuse_note'] = null;
+                    $updateData['time_in'] = $nowTime;
+                    $updateData['monitoring_status'] = 'active';
+                } else {
+                    $updateData['excused'] = false;
+                    $updateData['excuse_note'] = null;
+                    $updateData['time_in'] = null;
+                    $updateData['monitoring_status'] = 'inactive';
                 }
 
                 Attendance::updateOrCreateRecord(
@@ -2138,7 +2597,7 @@ class TeacherController extends Controller
                         'user_id' => (int) $userId,
                         'subject_id' => $subject->id,
                         'subject_code' => $subject->code,
-                        'date' => $request->date,
+                        'date' => $date,
                     ],
                     $updateData
                 );
@@ -2146,9 +2605,15 @@ class TeacherController extends Controller
             }
         });
 
+        foreach ($submittedStudentIds as $studentId) {
+            SidebarComposer::forgetStudentCache($studentId);
+        }
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $date);
+
         return redirect()
-            ->route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records', 'date' => $request->date])
-            ->with('success', "Attendance saved for {$count} student(s) on " . Carbon::parse($request->date)->format('M d, Y') . ".");
+            ->route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records', 'date' => $date])
+            ->with('success', "Attendance saved for {$count} student(s) on " . Carbon::parse($date)->format('M d, Y') . ".");
     }
 
     public function markAllPresent(Request $request, $subjectCode)
@@ -2163,34 +2628,51 @@ class TeacherController extends Controller
         ]);
 
         $students = $subject->getAllStudents();
+        $date = Carbon::parse($request->date)->toDateString();
+        $academicYearId = AcademicYear::currentId();
+        $nowTime = now('Asia/Manila')->format('H:i:s');
 
         $count = 0;
-        DB::transaction(function () use ($students, $subject, $request, &$count) {
+        DB::transaction(function () use ($students, $subject, $date, $academicYearId, $nowTime, &$count) {
             foreach ($students as $student) {
+                $classLabel = trim(($student->course ?? '') . ' ' . ($student->year_level ?? ''));
                 Attendance::updateOrCreateRecord(
                     [
                         'user_id' => $student->id,
                         'subject_id' => $subject->id,
                         'subject_code' => $subject->code,
-                        'date' => $request->date,
+                        'date' => $date,
                     ],
                     [
                         'subject_id' => $subject->id,
                         'subject_code' => $subject->code,
                         'subject_name' => $subject->name,
+                        'class' => $classLabel ?: null,
+                        'academic_year_id' => $academicYearId,
                         'status' => 'Present',
+                        'time_in' => $nowTime,
                         'method' => 'manual',
                         'excused' => false,
                         'excuse_note' => null,
+                        'monitoring_status' => 'active',
+                        'escaped_at' => null,
+                        'outside_since' => null,
+                        'consecutive_outside_count' => 0,
                     ]
                 );
                 $count++;
             }
         });
 
+        foreach ($students as $student) {
+            SidebarComposer::forgetStudentCache((int) $student->id);
+        }
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $date);
+
         return redirect()
-            ->route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records', 'date' => $request->date])
-            ->with('success', "Marked all {$count} student(s) present for " . Carbon::parse($request->date)->format('M d, Y') . ".");
+            ->route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records', 'date' => $date])
+            ->with('success', "Marked all {$count} student(s) present for " . Carbon::parse($date)->format('M d, Y') . ".");
     }
 
     public function exportStudentsCsv(Request $request)
@@ -2208,14 +2690,23 @@ class TeacherController extends Controller
             ->whereIn('id', $rosterIds);
 
         if ($request->filled('search')) {
-            $search = strtolower($request->search);
+            $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'LIKE', "%{$search}%")
                   ->orWhere('student_number', 'LIKE', "%{$search}%");
             });
         }
+        if ($request->filled('course')) {
+            $query->where('course', $request->course);
+        }
+        if ($request->filled('year_level')) {
+            $query->where('year_level', $request->year_level);
+        }
+        if ($request->filled('semester')) {
+            $query->where('semester', $request->semester);
+        }
 
-        $students = $query->get();
+        $students = $query->orderBy('year_level')->orderBy('course')->orderBy('name')->get();
         if ($students->isNotEmpty()) {
             $summaries = $this->fetchTeacherStudentSummaries($students->modelKeys(), $subjectCodes);
             $this->attachAttendanceSummaries($students, $summaries);

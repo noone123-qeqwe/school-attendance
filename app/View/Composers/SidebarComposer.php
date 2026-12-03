@@ -194,7 +194,6 @@ class SidebarComposer
             try {
                 $subjects = Subject::query()
                     ->where('instructor_id', $teacher->id)
-                    ->orWhere('instructor', $teacher->name)
                     ->with('schedules:id,subject_id,room,day,start_time,end_time')
                     ->orderBy('code')
                     ->get();
