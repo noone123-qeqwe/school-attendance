@@ -42,12 +42,21 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('password.rotate.api')->group(function () {
         Route::get('/user', function (Request $request) {
-            return $request->user();
-        });
+            $user = $request->user();
+            if ($user && $user->isAdmin()) {
+                $token = $user->currentAccessToken();
+                $abilities = $token instanceof \Laravel\Sanctum\PersonalAccessToken ? ($token->abilities ?? []) : [];
+                if (!in_array('admin-2fa-verified', $abilities, true)) {
+                    return response()->json(['message' => 'Admin verification is required.'], 403);
+                }
+            }
+
+            return response()->json($user, 200, ['Cache-Control' => 'private, no-store']);
+        })->middleware('admin.ip');
 
         // Version mutation changes server-side release metadata and is restricted
         // to authenticated super administrators. Version reads remain public.
-        Route::middleware(['admin.super', 'admin.api.2fa'])->group(function () {
+        Route::middleware(['admin.super', 'admin.ip', 'admin.api.2fa', 'throttle:admin.sensitive'])->group(function () {
             Route::post('/version/update', [App\Http\Controllers\Api\VersionController::class, 'update']);
             Route::post('/version/release', [App\Http\Controllers\Api\VersionController::class, 'release']);
         });

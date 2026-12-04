@@ -17,10 +17,10 @@ class RestrictAuditor
     {
         $user = $request->user();
 
-        if ($user && $user->isAdmin() && $user->admin_sub_role === 'auditor') {
-            // Check if request is a state-modifying action (POST, PUT, PATCH, DELETE)
-            if (in_array(strtolower($request->method()), ['post', 'put', 'patch', 'delete'])) {
-                if ($request->expectsJson() || $request->ajax()) {
+        if ($user && $user->isAdmin() && !$user->canMutateAsAdmin()) {
+            // Block any non-safe HTTP method (POST, PUT, PATCH, DELETE, etc.) for auditors and unknown/null sub-roles
+            if (!$request->isMethodSafe()) {
+                if ($request->expectsJson() || $request->wantsJson() || $request->ajax() || $request->is('api/*')) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Unauthorized action. Auditors have read-only access.',

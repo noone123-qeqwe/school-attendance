@@ -20,8 +20,8 @@
     $yearLevels = $yearLevelAttendance ?? [];
     $teacherFeed = $teacherAbsenceFeed ?? collect();
     $auditFeed = $recentAuditLogs ?? collect();
-    $isAuditor = (auth()->user()?->admin_sub_role ?? '') === 'auditor';
-    $canViewAudit = (auth()->user()?->admin_sub_role ?? '') !== 'data_entry';
+    $isAuditor = !(auth()->user()?->canMutateAsAdmin() ?? false);
+    $canViewAudit = auth()->user()?->canViewAdminAuditLogs() ?? false;
     $totalRecorded7d = collect($dailyAttendance)->sum('recorded');
 @endphp
 
@@ -263,14 +263,18 @@
             <div class="af-card-head">
                 <h2 class="af-card-title">
                     <span>System Health &amp; Recent Audit</span>
-                    <span class="af-pill af-pill-emerald">{{ $kpi['backupLabel'] }}</span>
+                    @if(auth()->user()?->isSuperAdmin())
+                        <span class="af-pill af-pill-emerald">{{ $kpi['backupLabel'] }}</span>
+                    @endif
                 </h2>
                 @if($canViewAudit)
                     <a href="{{ route('admin.activity.log') }}" class="af-link">Full logs &rarr;</a>
                 @endif
             </div>
 
-            @if($auditFeed->isEmpty())
+            @if(!$canViewAudit)
+                <div class="af-empty-box">Audit logs and system backup status are restricted to Super Admins and Auditors.</div>
+            @elseif($auditFeed->isEmpty())
                 <div class="af-empty-box">No recent system or audit activity logged yet.</div>
             @else
                 <div class="af-feed-list">

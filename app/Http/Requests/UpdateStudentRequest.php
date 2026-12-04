@@ -15,9 +15,13 @@ class UpdateStudentRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $student = $this->route('student');
-        $this->merge([
+        $merged = [
             'course' => $this->input('course') ?: ($student?->course ?: 'BSCS'),
-        ]);
+        ];
+        if ($this->filled('email')) {
+            $merged['email'] = strtolower(trim((string) $this->input('email')));
+        }
+        $this->merge($merged);
     }
 
     public function rules()
@@ -28,7 +32,7 @@ class UpdateStudentRequest extends FormRequest
             'name'       => 'required|string|max:255',
             'course'     => 'nullable|string',
             'year_level' => 'required|integer|between:1,4',
-            'semester'   => 'required|integer',
+            'semester'   => 'required|in:1,2,Summer',
             'section_id' => 'required|integer|exists:sections,id',
             'email'      => [
                 'required',

@@ -16,9 +16,19 @@ class CheckPasswordChange
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check() && Auth::user()->ensurePasswordChangeRequired()) {
+        $user = $request->user() ?? Auth::user();
+
+        if ($user && $user->ensurePasswordChangeRequired()) {
             // Allow them to visit the password reset form and submission route
             if (!$request->routeIs('password.change.form') && !$request->routeIs('password.change.submit') && !$request->routeIs('logout')) {
+                if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'You must change your password before continuing.',
+                        'must_change_password' => true,
+                    ], 403);
+                }
+
                 return redirect()->route('password.change.form');
             }
         }

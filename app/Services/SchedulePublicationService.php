@@ -8,7 +8,9 @@ use App\Models\Notification;
 use App\Models\SchedulePublication;
 use App\Models\Subject;
 use App\Models\User;
+use App\View\Composers\SidebarComposer;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class SchedulePublicationService
@@ -73,13 +75,26 @@ final class SchedulePublicationService
         $messages = [];
         $recipientModels = User::query()
             ->whereIn('id', $changedRecipientIds)
-            ->whereIn('role', ['student', 'teacher'])
+            ->where(function ($query) {
+                $query->where('role', 'teacher')
+                    ->orWhere(function ($studentQuery) {
+                        $studentQuery->where('role', 'student')
+                            ->where('student_registration_pending', false);
+                    });
+            })
             ->where(function ($query) {
                 $query->where('is_active', true)->orWhereNull('is_active');
             })
-            ->get(['id', 'role']);
+            ->get(['id', 'role', 'notification_preferences']);
 
+        $notifiedStudents = [];
+        $notifiedTeachers = [];
         foreach ($recipientModels as $recipient) {
+            $prefs = is_array($recipient->notification_preferences) ? $recipient->notification_preferences : [];
+            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+                continue;
+            }
+
             $kind = $firstPublication || !isset($previousHashes[(string) $recipient->id])
                 ? 'published'
                 : 'updated';
@@ -97,11 +112,26 @@ final class SchedulePublicationService
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
+
+            if ($recipient->role === 'teacher') {
+                $notifiedTeachers[] = (int) $recipient->id;
+            } else {
+                $notifiedStudents[] = (int) $recipient->id;
+            }
         }
 
         foreach (array_chunk($messages, 500) as $chunk) {
             Notification::query()->insert($chunk);
         }
+
+        DB::afterCommit(static function () use ($notifiedStudents, $notifiedTeachers) {
+            foreach ($notifiedStudents as $sid) {
+                SidebarComposer::forgetStudentCache($sid);
+            }
+            foreach ($notifiedTeachers as $tid) {
+                SidebarComposer::forgetTeacherCache($tid);
+            }
+        });
 
         SchedulePublication::query()->updateOrCreate(
             ['academic_year_id' => $academicYear->id],
@@ -132,6 +162,7 @@ final class SchedulePublicationService
             ? collect()
             : ClassSchedule::query()
                 ->whereIn('subject_id', $subjectIds)
+                ->whereHas('section')
                 ->with('section.course')
                 ->orderBy('subject_id')
                 ->orderBy('day_of_week')

@@ -3,18 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\ClassSchedule;
 use App\Models\AcademicYear;
-use App\Models\SchedulePublication;
-use App\Models\Subject;
-use App\Models\Section;
+use App\Models\ClassSchedule;
 use App\Models\Schedule;
+use App\Models\SchedulePublication;
+use App\Models\Section;
+use App\Models\Subject;
 use App\Models\User;
 use App\Rules\ValidScheduleSlot;
+use App\Services\AnalyticsService;
 use App\Services\ClassScheduleLock;
 use App\Services\SchedulePublicationService;
+use App\View\Composers\SidebarComposer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -23,41 +26,51 @@ class ClassScheduleController extends Controller
 {
     public function index(Request $request)
     {
+        $filters = $request->validate([
+            'search' => 'nullable|string|max:100',
+            'day' => 'nullable|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday',
+            'section_id' => 'nullable|integer',
+            'subject_id' => 'nullable|integer',
+        ]);
+
         $query = ClassSchedule::with(['subject', 'teacher', 'section.course'])->latest();
 
-        if ($request->filled('search')) {
-            $search = trim($request->search);
-            $query->where(function ($q) use ($search) {
-                $q->where('room', 'like', "%{$search}%")
-                  ->orWhereHas('subject', function ($sq) use ($search) {
-                      $sq->where('code', 'like', "%{$search}%")
-                         ->orWhere('name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('teacher', function ($tq) use ($search) {
-                      $tq->where('name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('section', function ($secq) use ($search) {
-                      $secq->where('name', 'like', "%{$search}%");
-                  });
+        if (($search = trim($filters['search'] ?? '')) !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+            $query->where(function ($q) use ($escaped) {
+                $q->where('room', 'like', "%{$escaped}%")
+                    ->orWhereHas('subject', function ($sq) use ($escaped) {
+                        $sq->where('code', 'like', "%{$escaped}%")
+                            ->orWhere('name', 'like', "%{$escaped}%");
+                    })
+                    ->orWhereHas('teacher', function ($tq) use ($escaped) {
+                        $tq->where('name', 'like', "%{$escaped}%");
+                    })
+                    ->orWhereHas('section', function ($secq) use ($escaped) {
+                        $secq->where('name', 'like', "%{$escaped}%");
+                    });
             });
         }
 
-        if ($request->filled('day')) {
-            $query->where('day_of_week', $request->day);
+        if (!empty($filters['day'])) {
+            $query->where('day_of_week', $filters['day']);
         }
 
-        if ($request->filled('section_id')) {
-            $query->where('section_id', $request->section_id);
+        if (!empty($filters['section_id'])) {
+            $query->where('section_id', (int) $filters['section_id']);
         }
 
-        if ($request->filled('subject_id')) {
-            $query->where('subject_id', $request->subject_id);
+        if (!empty($filters['subject_id'])) {
+            $query->where('subject_id', (int) $filters['subject_id']);
         }
 
         $schedules = $query->paginate(15)->withQueryString();
         $subjects = Subject::orderBy('code')->get();
         $sections = Section::with('course')->orderBy('name')->get();
-        $teachers = User::where('role', 'teacher')->orderBy('name')->get();
+        $teachers = User::where('role', 'teacher')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
 
         $stats = [
             'total' => ClassSchedule::count(),
@@ -91,7 +104,17 @@ class ClassScheduleController extends Controller
                 ]);
             }
 
-            return $publicationService->publish($academicYear, (int) $request->user()->id);
+            $res = $publicationService->publish($academicYear, (int) $request->user()->id);
+
+            if ($res['published']) {
+                activity('academic')
+                    ->causedBy($request->user())
+                    ->performedOn($academicYear)
+                    ->withProperties(['notified' => $res['notified']])
+                    ->log("Published class schedules for {$academicYear->name} ({$academicYear->semester_label})");
+            }
+
+            return $res;
         }, 3);
 
         if (!$result['published']) {
@@ -107,19 +130,19 @@ class ClassScheduleController extends Controller
 
     public function store(Request $request)
     {
-        DB::transaction(function () use ($request) {
+        $teacherId = DB::transaction(function () use ($request) {
             ClassScheduleLock::acquire();
             $subject = $this->validateScheduleRequest($request);
 
             $startTime = Carbon::parse($request->start_time)->format('H:i');
             $endTime = Carbon::parse($request->end_time)->format('H:i');
-            $room = trim($request->room);
+            $room = trim((string) $request->room);
             $slot = $this->attendanceSlot((int) $request->subject_id, $request->day_of_week, $startTime, $endTime);
 
-            ClassSchedule::create([
-                'subject_id' => $request->subject_id,
-                'teacher_id' => $request->teacher_id,
-                'section_id' => $request->section_id,
+            $created = ClassSchedule::create([
+                'subject_id' => (int) $request->subject_id,
+                'teacher_id' => (int) $request->teacher_id,
+                'section_id' => (int) $request->section_id,
                 'day_of_week' => $request->day_of_week,
                 'start_time' => $startTime,
                 'end_time' => $endTime,
@@ -128,16 +151,26 @@ class ClassScheduleController extends Controller
 
             $this->assignUnownedSubject($subject, (int) $request->teacher_id);
             $this->syncAttendanceSchedule(null, $slot, $room);
+
+            activity('academic')
+                ->causedBy(Auth::user())
+                ->performedOn($created)
+                ->log("Created class schedule for {$subject->code} ({$request->day_of_week} {$startTime}-{$endTime})");
+
+            return (int) $request->teacher_id;
         }, 3);
+
+        $this->flushScheduleCaches([$teacherId]);
 
         return redirect()->route('admin.class-schedules.index')->with('success', 'Class schedule assigned successfully.');
     }
 
     public function update(Request $request, ClassSchedule $classSchedule)
     {
-        DB::transaction(function () use ($request, $classSchedule) {
+        $teacherIds = DB::transaction(function () use ($request, $classSchedule) {
             ClassScheduleLock::acquire();
-            $classSchedule = ClassSchedule::findOrFail($classSchedule->id);
+            $classSchedule = ClassSchedule::whereKey($classSchedule->id)->lockForUpdate()->firstOrFail();
+            $oldTeacherId = (int) $classSchedule->teacher_id;
             $subject = $this->validateScheduleRequest($request, $classSchedule);
 
             $startTime = Carbon::parse($request->start_time)->format('H:i');
@@ -149,12 +182,12 @@ class ClassScheduleController extends Controller
                 Carbon::parse($classSchedule->end_time)->format('H:i'),
             );
             $newSlot = $this->attendanceSlot((int) $request->subject_id, $request->day_of_week, $startTime, $endTime);
-            $room = trim($request->room);
+            $room = trim((string) $request->room);
 
             $classSchedule->update([
-                'subject_id' => $request->subject_id,
-                'teacher_id' => $request->teacher_id,
-                'section_id' => $request->section_id,
+                'subject_id' => (int) $request->subject_id,
+                'teacher_id' => (int) $request->teacher_id,
+                'section_id' => (int) $request->section_id,
                 'day_of_week' => $request->day_of_week,
                 'start_time' => $startTime,
                 'end_time' => $endTime,
@@ -163,7 +196,16 @@ class ClassScheduleController extends Controller
 
             $this->assignUnownedSubject($subject, (int) $request->teacher_id);
             $this->syncAttendanceSchedule($oldSlot, $newSlot, $room);
+
+            activity('academic')
+                ->causedBy(Auth::user())
+                ->performedOn($classSchedule)
+                ->log("Updated class schedule for {$subject->code} ({$request->day_of_week} {$startTime}-{$endTime})");
+
+            return array_values(array_unique([$oldTeacherId, (int) $request->teacher_id]));
         }, 3);
+
+        $this->flushScheduleCaches($teacherIds);
 
         return redirect()->route('admin.class-schedules.index')->with('success', 'Class schedule updated successfully.');
     }
@@ -171,12 +213,19 @@ class ClassScheduleController extends Controller
     private function validateScheduleRequest(Request $request, ?ClassSchedule $current = null): Subject
     {
         $request->validate([
-            'subject_id' => 'required|exists:subjects,id',
-            'teacher_id' => ['required', Rule::exists('users', 'id')->where('role', 'teacher')],
-            'section_id' => 'required|exists:sections,id',
+            'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->whereNull('deleted_at')],
+            'teacher_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')
+                    ->where('role', 'teacher')
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
+            'section_id' => ['required', 'integer', Rule::exists('sections', 'id')->whereNull('deleted_at')],
             'day_of_week' => 'required|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday',
             'start_time' => 'required|date_format:H:i',
-            'end_time' => 'required|after:start_time',
+            'end_time' => 'required|date_format:H:i|after:start_time',
             'room' => [
                 'required',
                 'string',
@@ -220,18 +269,29 @@ class ClassScheduleController extends Controller
 
     public function destroy(ClassSchedule $classSchedule)
     {
-        DB::transaction(function () use ($classSchedule) {
+        $teacherId = DB::transaction(function () use ($classSchedule) {
             ClassScheduleLock::acquire();
-            $classSchedule = ClassSchedule::findOrFail($classSchedule->id);
+            $classSchedule = ClassSchedule::whereKey($classSchedule->id)->lockForUpdate()->firstOrFail();
+            $teacherId = (int) $classSchedule->teacher_id;
             $slot = $this->attendanceSlot(
                 (int) $classSchedule->subject_id,
                 $classSchedule->day_of_week,
                 Carbon::parse($classSchedule->start_time)->format('H:i'),
                 Carbon::parse($classSchedule->end_time)->format('H:i'),
             );
+            $scheduleId = $classSchedule->id;
             $classSchedule->delete();
             $this->removeAttendanceScheduleIfUnused($slot);
+
+            activity('academic')
+                ->causedBy(Auth::user())
+                ->withProperties(['class_schedule_id' => $scheduleId, 'subject_id' => $slot['subject_id']])
+                ->log("Deleted class schedule #{$scheduleId} ({$slot['day']} {$slot['start_time']}-{$slot['end_time']})");
+
+            return $teacherId;
         }, 3);
+
+        $this->flushScheduleCaches([$teacherId]);
 
         return redirect()->route('admin.class-schedules.index')->with('success', 'Class schedule deleted successfully.');
     }
@@ -256,7 +316,7 @@ class ClassScheduleController extends Controller
     }
 
     /**
-     * @param array{subject_id: int, day: string, start_time: string, end_time: string} $oldSlot
+     * @param array{subject_id: int, day: string, start_time: string, end_time: string}|null $oldSlot
      * @param array{subject_id: int, day: string, start_time: string, end_time: string} $newSlot
      */
     private function syncAttendanceSchedule(?array $oldSlot, array $newSlot, string $room): void
@@ -271,15 +331,37 @@ class ClassScheduleController extends Controller
     /** @param array{subject_id: int, day: string, start_time: string, end_time: string} $slot */
     private function removeAttendanceScheduleIfUnused(array $slot): void
     {
-        $stillAssigned = ClassSchedule::query()
+        $remaining = ClassSchedule::query()
             ->where('subject_id', $slot['subject_id'])
             ->where('day_of_week', $slot['day'])
-            ->where('start_time', $slot['start_time'])
-            ->where('end_time', $slot['end_time'])
-            ->exists();
+            ->whereIn('start_time', [$slot['start_time'], $slot['start_time'] . ':00'])
+            ->whereIn('end_time', [$slot['end_time'], $slot['end_time'] . ':00'])
+            ->first();
 
-        if (!$stillAssigned) {
-            Schedule::where($slot)->delete();
+        if (!$remaining) {
+            Schedule::where('subject_id', $slot['subject_id'])
+                ->where('day', $slot['day'])
+                ->whereIn('start_time', [$slot['start_time'], $slot['start_time'] . ':00'])
+                ->whereIn('end_time', [$slot['end_time'], $slot['end_time'] . ':00'])
+                ->delete();
+        } else {
+            Schedule::where('subject_id', $slot['subject_id'])
+                ->where('day', $slot['day'])
+                ->whereIn('start_time', [$slot['start_time'], $slot['start_time'] . ':00'])
+                ->whereIn('end_time', [$slot['end_time'], $slot['end_time'] . ':00'])
+                ->update(['room' => $remaining->room]);
+        }
+    }
+
+    /** @param int[] $teacherIds */
+    private function flushScheduleCaches(array $teacherIds): void
+    {
+        AnalyticsService::forgetAdminDashboardCache();
+        foreach ($teacherIds as $tid) {
+            if ($tid > 0) {
+                SidebarComposer::forgetTeacherCache($tid);
+                AnalyticsService::forgetTeacherDashboardCache($tid);
+            }
         }
     }
 }

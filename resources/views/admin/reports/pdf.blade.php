@@ -106,16 +106,58 @@
             </tbody>
         </table>
 
+    @elseif($type === 'class_summary' || $type === 'subject_summary')
+        <table class="pdf-table">
+            <thead>
+                <tr>
+                    <th style="width: 6%;">#</th>
+                    <th style="width: 34%;">{{ $type === 'class_summary' ? 'Class / Cohort' : 'Subject' }}</th>
+                    <th style="width: 15%;" class="text-center">Total Records</th>
+                    <th style="width: 15%;" class="text-center">Present</th>
+                    <th style="width: 15%;" class="text-center">Late</th>
+                    <th style="width: 15%;" class="text-center">Rate</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($data as $i => $row)
+                @php
+                    $rowTotal = (int) ($row->total ?? $row->total_records ?? 0);
+                    $rowPresent = (int) ($row->present_count ?? $row->present ?? 0);
+                    $rowLate = (int) ($row->late_count ?? $row->late ?? 0);
+                    $rowRate = isset($row->rate) ? round((float) $row->rate, 1) : ($rowTotal > 0 ? round((($rowPresent + $rowLate) / $rowTotal) * 100, 1) : 0);
+                    $rowLabel = $type === 'class_summary'
+                        ? trim(($row->course ?? '') . ' Year ' . ($row->year_level ?? '—') . (isset($row->section) && $row->section !== '' ? ' · ' . $row->section : ''))
+                        : trim(($row->subject_code ?? '—') . (isset($row->subject_name) && $row->subject_name !== '' ? ' — ' . $row->subject_name : ''));
+                @endphp
+                <tr>
+                    <td class="text-center text-muted">{{ $i + 1 }}</td>
+                    <td class="font-semibold text-maroon">{{ $rowLabel }}</td>
+                    <td class="text-center">{{ $rowTotal }}</td>
+                    <td class="text-center">{{ $rowPresent }}</td>
+                    <td class="text-center">{{ $rowLate }}</td>
+                    <td class="text-center font-bold">{{ $rowRate }}%</td>
+                </tr>
+                @empty
+                <tr>
+                    <td colspan="6" class="text-center text-muted" style="padding: 40px;">
+                        No summary data found for this report.
+                    </td>
+                </tr>
+                @endforelse
+            </tbody>
+        </table>
     @else
         <!-- Daily/Monthly Report -->
         @php
             $totalRecords = is_countable($data) ? count($data) : $data->count();
             $presentCount = 0;
             $lateCount = 0;
+            $excusedCount = 0;
             $absentCount = 0;
             
             foreach($data as $record) {
-                if($record->status === 'Present') $presentCount++;
+                if(!empty($record->excused) || $record->status === 'Excused') $excusedCount++;
+                elseif($record->status === 'Present') $presentCount++;
                 elseif($record->status === 'Late') $lateCount++;
                 else $absentCount++;
             }
@@ -134,6 +176,10 @@
             <div class="stat-card">
                 <div class="stat-number">{{ $lateCount }}</div>
                 <div class="stat-label">Late</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ $excusedCount }}</div>
+                <div class="stat-label">Excused</div>
             </div>
             <div class="stat-card">
                 <div class="stat-number">{{ $absentCount }}</div>
@@ -172,7 +218,9 @@
                     </td>
                     <td>{{ \Carbon\Carbon::parse($log->date)->format('M d, Y') }}</td>
                     <td class="text-center">
-                        @if($log->status === 'Present')
+                        @if(!empty($log->excused) || $log->status === 'Excused')
+                            <span class="badge badge-present">Excused</span>
+                        @elseif($log->status === 'Present')
                             <span class="badge badge-present">Present</span>
                         @elseif($log->status === 'Late')
                             <span class="badge badge-late">Late</span>

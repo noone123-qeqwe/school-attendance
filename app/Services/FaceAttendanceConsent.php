@@ -51,5 +51,15 @@ class FaceAttendanceConsent
                 ]);
             }
         });
+
+        activity('privacy')
+            ->performedOn($student)
+            ->causedBy($actor)
+            ->withProperties([
+                'action' => $source === null ? 'withdrawn' : 'recorded',
+                'source' => $source,
+                'notice_version' => self::NOTICE_VERSION,
+            ])
+            ->log($source === null ? 'Withdrew camera attendance consent' : 'Recorded camera attendance consent');
     }
 }

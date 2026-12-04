@@ -17,7 +17,11 @@ class AttendanceSessionPolicy
             return null;
         }
 
-        return $user->isAdmin() ? true : null;
+        if ($ability === 'view') {
+            return $user->isAdmin() && $user->isActive() ? true : null;
+        }
+
+        return $user->canMutateAsAdmin() ? true : null;
     }
 
     public function view(User $user, AttendanceSession $session): bool

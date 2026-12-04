@@ -14,34 +14,34 @@ class CheckAccountStatus
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check()) {
-            $user = Auth::user();
+        $user = $request->user() ?? Auth::user();
+        if (!$user && $request->is('api/*') && $request->bearerToken()) {
+            $user = Auth::guard('sanctum')->user();
+        }
 
-            if (isset($user->is_active) && !$user->is_active) {
-                Auth::logout();
-
-                if ($request->hasSession()) {
-                    $request->session()->invalidate();
-                    $request->session()->regenerateToken();
-                }
-
-                // Revoke Sanctum tokens for API requests
-                /** @var \Laravel\Sanctum\PersonalAccessToken|\Laravel\Sanctum\TransientToken|null $token */
-                $token = $user->currentAccessToken();
-                if ($token instanceof \Laravel\Sanctum\PersonalAccessToken) {
-                    $token->delete();
-                }
-
-                if ($request->expectsJson() || $request->ajax()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Your account has been deactivated. Please contact the school administrator.',
-                        'account_disabled' => true
-                    ], 403);
-                }
-
-                return redirect()->route('login')->with('error', 'Your account has been deactivated. Please contact the school administrator.');
+        if ($user && isset($user->is_active) && !$user->is_active) {
+            // Revoke Sanctum tokens first (RequestGuard has no logout() method)
+            /** @var \Laravel\Sanctum\PersonalAccessToken|\Laravel\Sanctum\TransientToken|null $token */
+            $token = method_exists($user, 'currentAccessToken') ? $user->currentAccessToken() : null;
+            if ($token instanceof \Laravel\Sanctum\PersonalAccessToken) {
+                $token->delete();
             }
+
+            if ($request->hasSession()) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Your account has been deactivated. Please contact the school administrator.',
+                    'account_disabled' => true,
+                ], 403);
+            }
+
+            return redirect()->route('login')->with('error', 'Your account has been deactivated. Please contact the school administrator.');
         }
 
         return $next($request);

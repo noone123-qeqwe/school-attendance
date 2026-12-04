@@ -922,6 +922,9 @@ class OtpController extends Controller
         }
         $user->tokens()->delete();
         session()->forget(['pending_new_email', 'pending_email_otp_target']);
+        if ($user->isAdmin()) {
+            \App\Http\Middleware\AdminTwoFactor::clear($request);
+        }
         $request->session()->regenerate();
 
         Log::info('User email address updated', [
@@ -989,6 +992,9 @@ class OtpController extends Controller
 
         $user->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
         $user->tokens()->delete();
+        if ($user->isAdmin()) {
+            \App\Http\Middleware\AdminTwoFactor::clear($request);
+        }
         $request->session()->regenerate();
 
         return redirect()->route($this->roleRedirect())->with('success', 'Password changed successfully!');
@@ -1034,6 +1040,9 @@ class OtpController extends Controller
 
         $user->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
         $user->tokens()->delete();
+        if ($user->isAdmin()) {
+            \App\Http\Middleware\AdminTwoFactor::clear($request);
+        }
         $request->session()->regenerate();
 
         return redirect()->route('teacher.profile')->with('success', 'Password changed successfully!');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\VersionService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class VersionController extends Controller
 {
@@ -18,28 +19,38 @@ class VersionController extends Controller
     /**
      * Get centralized application version, build, and compatibility metadata.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $metadata = $this->versionService->getFullMetadata();
+        $isSuperAdmin = $request->user('sanctum')?->isSuperAdmin() ?? $request->user()?->isSuperAdmin() ?? false;
+        $latest = $this->versionService->getLatestVersion();
 
-        return response()->json([
-            'success'            => true,
-            'name'               => $metadata['name'],
-            'version'            => $metadata['version'],
-            'version_tag'        => $metadata['version_tag'],
-            'version_display'    => $metadata['version_display'],
-            'build'              => $metadata['build'],
-            'commit'             => $metadata['commit'],
-            'release_date'       => $metadata['release_date'],
-            'releaseDate'        => $metadata['release_date'],
-            'environment'        => $metadata['environment'],
-            'database_version'   => $metadata['database_migrations_count'],
-            'current_version'    => $metadata['installed_version'],
-            'installed_version'  => $metadata['installed_version'],
-            'latest_version'     => $metadata['latest_version'],
-            'is_up_to_date'      => $metadata['is_up_to_date'],
-            'update'             => $metadata['update'],
-        ], 200, [
+        $payload = [
+            'success'         => true,
+            'name'            => config('version.name', 'Smart Classroom Attendance System'),
+            'version'         => $latest,
+            'version_tag'     => 'v' . $latest,
+            'version_display' => 'Version ' . $latest,
+            'build'           => $this->versionService->getBuild(),
+            'release_date'    => $this->versionService->getReleaseDate(),
+            'releaseDate'     => $this->versionService->getReleaseDate(),
+            'update'          => $this->versionService->getUpdatePolicy(),
+        ];
+
+        // Restrict internal environment, git commit, and migration counts to authenticated Super Admins
+        if ($isSuperAdmin) {
+            $metadata = $this->versionService->getFullMetadata();
+            $payload = array_merge($payload, [
+                'commit'            => $metadata['commit'],
+                'environment'       => $metadata['environment'],
+                'database_version'  => $metadata['database_migrations_count'],
+                'current_version'   => $metadata['installed_version'],
+                'installed_version' => $metadata['installed_version'],
+                'latest_version'    => $metadata['latest_version'],
+                'is_up_to_date'     => $metadata['is_up_to_date'],
+            ]);
+        }
+
+        return response()->json($payload, 200, [
             'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0',
         ]);
     }
@@ -47,10 +58,20 @@ class VersionController extends Controller
     /**
      * Apply/install update to the specified or latest version.
      */
-    public function update(\Illuminate\Http\Request $request): JsonResponse
+    public function update(Request $request): JsonResponse
     {
-        $targetVer = $request->input('version');
-        $newInstalled = $this->versionService->installUpdate($targetVer);
+        abort_if(!$request->user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+
+        $validated = $request->validate([
+            'version' => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
+        ]);
+
+        $newInstalled = $this->versionService->installUpdate($validated['version'] ?? null);
+
+        activity('system')
+            ->causedBy($request->user())
+            ->withProperties(['installed_version' => $newInstalled, 'ip' => $request->ip()])
+            ->log('Applied application version update via API');
 
         return response()->json([
             'success'           => true,
@@ -58,21 +79,35 @@ class VersionController extends Controller
             'installed_version' => $newInstalled,
             'latest_version'    => $this->versionService->getLatestVersion(),
             'is_up_to_date'     => $this->versionService->isUpToDate(),
-            'message'           => "Application successfully updated to Version {$newInstalled}."
-        ]);
+            'message'           => "Application successfully updated to Version {$newInstalled}.",
+        ], 200, ['Cache-Control' => 'private, no-store']);
     }
 
     /**
      * Publish a new release version (e.g. Version 2 -> Version 3).
      */
-    public function release(\Illuminate\Http\Request $request): JsonResponse
+    public function release(Request $request): JsonResponse
     {
-        $request->validate(['update_mode' => ['sometimes', 'in:silent,announcement,critical']]);
-        $explicitVer = $request->input('version');
-        $type = $request->input('type', 'patch');
-        $installImmediately = (bool)$request->input('install', false);
+        abort_if(!$request->user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
 
-        $release = $this->versionService->createRelease($type, $explicitVer, $installImmediately, $request->input('update_mode', 'silent'));
+        $validated = $request->validate([
+            'version'     => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
+            'type'        => ['sometimes', 'string', 'in:patch,minor,major'],
+            'install'     => ['sometimes', 'boolean'],
+            'update_mode' => ['sometimes', 'in:silent,announcement,critical'],
+        ]);
+
+        $release = $this->versionService->createRelease(
+            $validated['type'] ?? 'patch',
+            $validated['version'] ?? null,
+            (bool) ($validated['install'] ?? false),
+            $validated['update_mode'] ?? 'silent'
+        );
+
+        activity('system')
+            ->causedBy($request->user())
+            ->withProperties(['version' => $release['version'], 'type' => $validated['type'] ?? 'patch', 'ip' => $request->ip()])
+            ->log('Published application release via API');
 
         return response()->json([
             'success'           => true,
@@ -81,7 +116,7 @@ class VersionController extends Controller
             'installed_version' => $this->versionService->getInstalledVersion(),
             'is_up_to_date'     => $this->versionService->isUpToDate(),
             'release'           => $release,
-            'message'           => "Release Version {$release['version']} published successfully."
-        ]);
+            'message'           => "Release Version {$release['version']} published successfully.",
+        ], 200, ['Cache-Control' => 'private, no-store']);
     }
 }

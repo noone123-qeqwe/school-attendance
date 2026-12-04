@@ -37,31 +37,59 @@ class ValidScheduleSlot implements ValidationRule
             return;
         }
 
-        $conflicts = ClassSchedule::query()
-            ->where('day_of_week', $this->day)
-            ->where('start_time', '<', $end)
-            ->where('end_time', '>', $start);
+        $room = trim((string) $this->room);
+        $roomLower = mb_strtolower($room);
 
-        if ($this->excludeScheduleId !== null) {
-            $conflicts->whereKeyNot($this->excludeScheduleId);
+        if ($this->sectionId === null && $this->teacherId === null && $room === '') {
+            return;
         }
 
-        if ($this->sectionId !== null && (clone $conflicts)->where('section_id', $this->sectionId)->exists()) {
+        $candidates = ClassSchedule::query()
+            ->where('day_of_week', $this->day)
+            ->whereHas('subject')
+            ->whereHas('section')
+            ->when($this->excludeScheduleId !== null, fn ($q) => $q->whereKeyNot($this->excludeScheduleId))
+            ->where(function ($q) use ($roomLower, $room) {
+                $hasClause = false;
+                if ($this->sectionId !== null) {
+                    $q->where('section_id', $this->sectionId);
+                    $hasClause = true;
+                }
+                if ($this->teacherId !== null) {
+                    $hasClause ? $q->orWhere('teacher_id', $this->teacherId) : $q->where('teacher_id', $this->teacherId);
+                    $hasClause = true;
+                }
+                if ($room !== '') {
+                    $hasClause
+                        ? $q->orWhereRaw('LOWER(TRIM(room)) = ?', [$roomLower])
+                        : $q->whereRaw('LOWER(TRIM(room)) = ?', [$roomLower]);
+                }
+            })
+            ->get(['id', 'section_id', 'teacher_id', 'room', 'start_time', 'end_time']);
+
+        $overlapping = $candidates->filter(function (ClassSchedule $existing) use ($start, $end) {
+            $existingStart = self::normalizeTime((string) $existing->start_time);
+            $existingEnd = self::normalizeTime((string) $existing->end_time);
+            if ($existingStart === null || $existingEnd === null) {
+                return false;
+            }
+
+            return $existingStart < $end && $existingEnd > $start;
+        });
+
+        if ($this->sectionId !== null && $overlapping->contains(fn (ClassSchedule $s) => (int) $s->section_id === $this->sectionId)) {
             $fail('This section already has a class scheduled during this time slot on ' . $this->day . '.');
 
             return;
         }
 
-        if ($this->teacherId !== null && (clone $conflicts)->where('teacher_id', $this->teacherId)->exists()) {
+        if ($this->teacherId !== null && $overlapping->contains(fn (ClassSchedule $s) => (int) $s->teacher_id === $this->teacherId)) {
             $fail('This teacher already has a class scheduled during this time slot on ' . $this->day . '.');
 
             return;
         }
 
-        $room = trim((string) $this->room);
-        if ($room !== '' && (clone $conflicts)
-            ->whereRaw('LOWER(TRIM(room)) = ?', [mb_strtolower($room)])
-            ->exists()) {
+        if ($room !== '' && $overlapping->contains(fn (ClassSchedule $s) => mb_strtolower(trim((string) $s->room)) === $roomLower)) {
             $fail('This room is already booked during this time slot on ' . $this->day . '.');
         }
     }

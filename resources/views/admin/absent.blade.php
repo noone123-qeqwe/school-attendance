@@ -143,7 +143,13 @@
                             <a href="{{ route('admin.student', $record->user->id) }}" class="view-btn adm-btn-ghost" style="border:none;">
                                 <i class="bi bi-eye"></i> View
                             </a>
-                            <button onclick="openWarnModal({{ $record->user->id }}, '{{ addslashes($record->user->name) }}', '{{ $record->subject_code }}', '{{ addslashes($record->subject->name ?? $record->subject_code) }}', {{ $totalAbsences }})"
+                            <button type="button"
+                                    data-warn-student="1"
+                                    data-user-id="{{ $record->user->id }}"
+                                    data-user-name="{{ $record->user->name }}"
+                                    data-subject-code="{{ $record->subject_code }}"
+                                    data-subject-name="{{ $record->subject->name ?? $record->subject_code }}"
+                                    data-absences="{{ $totalAbsences }}"
                                     style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:7px;
                                            background:{{ $totalAbsences >= 3 ? '#fef2f2' : ($totalAbsences == 2 ? '#fffbeb' : '#f8fafc') }};
                                            color:{{ $totalAbsences >= 3 ? '#dc2626' : ($totalAbsences == 2 ? '#d97706' : '#475569') }};
@@ -214,7 +220,7 @@ function openWarnModal(userId, name, subjectCode, subjectName, absenceCount) {
     const form     = document.getElementById('warnForm');
     const submitBtn = document.getElementById('warnSubmitBtn');
 
-    form.action = `/admin/student/${userId}/warn`;
+    form.action = `/admin/student/${Number.parseInt(userId, 10)}/warn`;
     document.getElementById('warnSubjectCode').value = subjectCode;
 
     if (absenceCount >= 3) {
@@ -261,6 +267,18 @@ function openWarnModal(userId, name, subjectCode, subjectName, absenceCount) {
 function closeWarnModal() {
     document.getElementById('warnModal').style.display = 'none';
 }
+
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-warn-student]');
+    if (!btn) return;
+    openWarnModal(
+        btn.getAttribute('data-user-id'),
+        btn.getAttribute('data-user-name') || '',
+        btn.getAttribute('data-subject-code') || '',
+        btn.getAttribute('data-subject-name') || '',
+        Number.parseInt(btn.getAttribute('data-absences'), 10) || 0
+    );
+});
 
 document.getElementById('warnModal').addEventListener('click', function(e) {
     if (e.target === this) closeWarnModal();

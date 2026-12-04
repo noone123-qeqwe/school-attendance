@@ -49,7 +49,7 @@
             </div>
         </div>
         <!-- Warning Button -->
-        <button onclick="openWarningModal({{ $student->id }}, '{{ $student->name }}')" 
+        <button type="button" onclick="openWarningModal()"
                 class="adm-btn" style="background: #dc2626; color: white; display: flex; align-items: center; gap: 8px;">
             <i class="bi bi-exclamation-triangle"></i> Send Warning
         </button>

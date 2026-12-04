@@ -16,10 +16,19 @@ class SuperAdminMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check() && Auth::user()->isSuperAdmin()) {
+        $user = $request->user() ?? Auth::user();
+
+        if ($user && $user->isSuperAdmin()) {
             return $next($request);
         }
-        
+
+        if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized. Super Admin privileges required.',
+            ], 403);
+        }
+
         return abort(403, 'Unauthorized. Super Admin privileges required.');
     }
 }

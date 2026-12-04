@@ -11,6 +11,9 @@ class EnsureStudentRegistrationApproved
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
+        if (!$user && $request->is('api/*') && $request->bearerToken()) {
+            $user = \Illuminate\Support\Facades\Auth::guard('sanctum')->user();
+        }
         if (!$user?->isStudent() || !$user->student_registration_pending) {
             return $next($request);
         }

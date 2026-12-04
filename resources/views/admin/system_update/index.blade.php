@@ -522,7 +522,7 @@
 
                 <div class="secret-token-box">
                     <span class="secret-label">Bypass Key:</span>
-                    <code class="secret-code">admin-access-portal</code>
+                    <code class="secret-code" id="maintSecretDisplay">Generated per activation</code>
                     <button type="button" class="copy-token-btn" onclick="copyBypassLink()" title="Copy full bypass URL">
                         <i class="bi bi-clipboard"></i>
                     </button>
@@ -691,14 +691,14 @@
                                         <i class="bi bi-download"></i>
                                         <span>Download</span>
                                     </a>
-                                    <form action="{{ route('admin.backups.restore', $backup) }}" method="POST" style="margin:0; display:inline;" onsubmit="return confirm('⚠️ RESTORE DATABASE WARNING:\n\nThis will roll back the database to snapshot: {{ $backup->filename }}.\nCurrent unsaved modifications will be replaced.\n\nAre you sure you want to proceed with the restore?');">
+                                    <form action="{{ route('admin.backups.restore', $backup) }}" method="POST" style="margin:0; display:inline;" onsubmit="return confirm({{ \Illuminate\Support\Js::from("RESTORE DATABASE WARNING:\n\nThis will roll back the database to snapshot: " . $backup->filename . ".\nCurrent unsaved modifications will be replaced.\n\nAre you sure you want to proceed with the restore?") }});">
                                         @csrf
                                         <button type="submit" class="vault-btn vault-btn-restore" title="Restore this snapshot">
                                             <i class="bi bi-arrow-counterclockwise"></i>
                                             <span>Restore</span>
                                         </button>
                                     </form>
-                                    <form action="{{ route('admin.backups.destroy', $backup) }}" method="POST" style="margin:0; display:inline;" onsubmit="return confirm('Permanently delete {{ $backup->filename }} from disk?');">
+                                    <form action="{{ route('admin.backups.destroy', $backup) }}" method="POST" style="margin:0; display:inline;" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Permanently delete ' . $backup->filename . ' from disk?') }});">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="vault-btn vault-btn-delete" title="Delete archive">
@@ -3274,21 +3274,34 @@ function updateSelectedFilename(input) {
     }
 }
 
+function escapeUpdateHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 // Global Toast System
 function showToast(message, type = 'info') {
     const container = document.getElementById('toastNotificationContainer');
     const toast = document.createElement('div');
-    toast.className = `custom-toast toast-${type}`;
-    
-    let iconClass = 'bi-info-circle-fill';
-    if (type === 'success') iconClass = 'bi-check-circle-fill';
-    if (type === 'error') iconClass = 'bi-exclamation-octagon-fill';
-    if (type === 'warning') iconClass = 'bi-exclamation-triangle-fill';
+    const safeType = ['info', 'success', 'error', 'warning'].includes(type) ? type : 'info';
+    toast.className = `custom-toast toast-${safeType}`;
 
-    toast.innerHTML = `
-        <i class="bi ${iconClass} toast-icon"></i>
-        <div class="toast-msg">${message}</div>
-    `;
+    let iconClass = 'bi-info-circle-fill';
+    if (safeType === 'success') iconClass = 'bi-check-circle-fill';
+    if (safeType === 'error') iconClass = 'bi-exclamation-octagon-fill';
+    if (safeType === 'warning') iconClass = 'bi-exclamation-triangle-fill';
+
+    const icon = document.createElement('i');
+    icon.className = `bi ${iconClass} toast-icon`;
+    const msgEl = document.createElement('div');
+    msgEl.className = 'toast-msg';
+    msgEl.textContent = String(message ?? '');
+    toast.appendChild(icon);
+    toast.appendChild(msgEl);
 
     container.appendChild(toast);
 
@@ -3302,9 +3315,14 @@ function showToast(message, type = 'info') {
 function appendTerminalLog(msg, type = 'info') {
     const term = document.getElementById('terminalLogsBody');
     const time = new Date().toTimeString().split(' ')[0];
+    const safeType = ['info', 'success', 'error', 'warning', 'muted'].includes(type) ? type : 'info';
     const line = document.createElement('div');
-    line.className = `term-line term-${type}`;
-    line.innerHTML = `<span class="term-time">[${time}]</span> ${msg}`;
+    line.className = `term-line term-${safeType}`;
+    const timeSpan = document.createElement('span');
+    timeSpan.className = 'term-time';
+    timeSpan.textContent = `[${time}]`;
+    line.appendChild(timeSpan);
+    line.appendChild(document.createTextNode(' ' + String(msg ?? '')));
     term.appendChild(line);
     term.scrollTop = term.scrollHeight;
 }
@@ -3327,12 +3345,18 @@ function copyTerminalLogs() {
     });
 }
 
+window.__activeMaintenanceSecret = null;
+
 function copyBypassLink() {
-    const url = window.location.origin + '/admin-access-portal';
+    if (!window.__activeMaintenanceSecret) {
+        showToast('Activate Maintenance Mode first to generate a one-time bypass URL.', 'info');
+        return;
+    }
+    const url = window.location.origin + '/' + encodeURIComponent(window.__activeMaintenanceSecret);
     navigator.clipboard.writeText(url).then(() => {
-        showToast('Secret bypass URL copied: ' + url, 'success');
+        showToast('Secret bypass URL copied to clipboard.', 'success');
     }).catch(() => {
-        showToast('Key: admin-access-portal', 'info');
+        showToast('Unable to copy bypass URL automatically.', 'warning');
     });
 }
 
@@ -3432,15 +3456,18 @@ async function runFullSystemUpdate() {
             }
 
             stepsList.style.display = 'flex';
-            stepsList.innerHTML = data.results.map(r => `
-                <div class="result-step-card result-${r.status}">
-                    <i class="bi ${r.status === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} result-icon"></i>
+            stepsList.innerHTML = data.results.map(r => {
+                const status = ['success', 'warning', 'error'].includes(r.status) ? r.status : 'warning';
+                return `
+                <div class="result-step-card result-${status}">
+                    <i class="bi ${status === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} result-icon"></i>
                     <div class="result-content">
-                        <div class="result-title">${r.step}</div>
-                        <div class="result-msg">${r.message}</div>
+                        <div class="result-title">${escapeUpdateHtml(r.step)}</div>
+                        <div class="result-msg">${escapeUpdateHtml(r.message)}</div>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
 
             data.results.forEach(r => {
                 appendTerminalLog(`[${r.step}] ${r.message}`, r.status === 'success' ? 'success' : 'warning');
@@ -3675,7 +3702,7 @@ async function promptMaintenanceToggle() {
     const isCurrentlyDown = {{ $isDown ? 'true' : 'false' }};
     const confirmMsg = isCurrentlyDown 
         ? 'Deactivate Maintenance Mode and restore public access?' 
-        : 'Activate Maintenance Mode? Non-admin users will see an offline page. Super admins can bypass with /admin-access-portal.';
+        : 'Activate Maintenance Mode? Non-admin users will see an offline page and a fresh bypass token will be issued to your session.';
     
     if (!confirm(confirmMsg)) return;
 
@@ -3685,8 +3712,15 @@ async function promptMaintenanceToggle() {
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
         });
         const data = await res.json();
+        if (data.success && data.secret) {
+            window.__activeMaintenanceSecret = String(data.secret);
+            const secretEl = document.getElementById('maintSecretDisplay');
+            if (secretEl) secretEl.textContent = window.__activeMaintenanceSecret;
+        } else if (data.success && data.is_down === false) {
+            window.__activeMaintenanceSecret = null;
+        }
         showToast(data.message, 'info');
-        setTimeout(() => window.location.reload(), 1200);
+        setTimeout(() => window.location.reload(), 1500);
     } catch (e) {
         showToast('Error toggling maintenance mode: ' + e.message, 'error');
     }
@@ -3725,12 +3759,15 @@ async function triggerHealthScan() {
             
             // Render Pre-flight Readiness Chips
             if (container && data.checks) {
-                container.innerHTML = data.checks.map(c => `
-                    <span class="readiness-chip chip-${c.status}" title="${c.message}">
-                        <i class="bi ${c.status === 'pass' ? 'bi-check-circle-fill' : (c.status === 'fail' ? 'bi-x-circle-fill' : 'bi-exclamation-triangle-fill')}"></i>
-                        ${c.name}
+                container.innerHTML = data.checks.map(c => {
+                    const st = ['pass', 'warn', 'fail'].includes(c.status) ? c.status : 'warn';
+                    return `
+                    <span class="readiness-chip chip-${st}" title="${escapeUpdateHtml(c.message)}">
+                        <i class="bi ${st === 'pass' ? 'bi-check-circle-fill' : (st === 'fail' ? 'bi-x-circle-fill' : 'bi-exclamation-triangle-fill')}"></i>
+                        ${escapeUpdateHtml(c.name)}
                     </span>
-                `).join('');
+                `;
+                }).join('');
             }
 
             // Render Deep Diagnostic Audit Card in Tab 3
@@ -3744,20 +3781,23 @@ async function triggerHealthScan() {
                     auditLastTime.textContent = `Executed at ${new Date().toLocaleTimeString()} • ${data.checks.length} Subsystems Probed`;
                 }
 
-                auditContainer.innerHTML = data.checks.map(c => `
-                    <div class="audit-check-item check-${c.status}">
+                auditContainer.innerHTML = data.checks.map(c => {
+                    const st = ['pass', 'warn', 'fail'].includes(c.status) ? c.status : 'warn';
+                    return `
+                    <div class="audit-check-item check-${st}">
                         <div class="audit-check-icon">
-                            <i class="bi ${c.status === 'pass' ? 'bi-check-circle-fill' : (c.status === 'fail' ? 'bi-x-circle-fill' : 'bi-exclamation-triangle-fill')}"></i>
+                            <i class="bi ${st === 'pass' ? 'bi-check-circle-fill' : (st === 'fail' ? 'bi-x-circle-fill' : 'bi-exclamation-triangle-fill')}"></i>
                         </div>
                         <div class="audit-check-body">
-                            <div class="audit-check-name">${c.name}</div>
-                            <div class="audit-check-msg">${c.message}</div>
+                            <div class="audit-check-name">${escapeUpdateHtml(c.name)}</div>
+                            <div class="audit-check-msg">${escapeUpdateHtml(c.message)}</div>
                         </div>
-                        <span class="audit-check-status-badge badge-${c.status}">
-                            ${c.status === 'pass' ? 'PASSED' : (c.status === 'warn' ? 'WARN' : 'FAIL')}
+                        <span class="audit-check-status-badge badge-${st}">
+                            ${st === 'pass' ? 'PASSED' : (st === 'warn' ? 'WARN' : 'FAIL')}
                         </span>
                     </div>
-                `).join('');
+                `;
+                }).join('');
             }
 
             showToast(`Diagnostics benchmark complete! Health score: ${data.score}%`, 'success');

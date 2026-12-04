@@ -673,7 +673,7 @@
                                     <span class="par-child-chip">
                                         <i class="bi bi-mortarboard-fill"></i>
                                         <span>{{ $child->name }}</span>
-                                        <form action="{{ route('admin.parents.unlink_student', ['parent' => $parent->id, 'student' => $child->id]) }}" method="POST" style="display: inline;" onsubmit="return confirm('Unlink {{ $child->name }} from {{ $parent->name }}?');">
+                                        <form action="{{ route('admin.parents.unlink_student', ['parent' => $parent->id, 'student' => $child->id]) }}" method="POST" style="display: inline;" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Unlink ' . $child->name . ' from ' . $parent->name . '?') }});">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="par-child-unlink-btn" title="Unlink Student">
@@ -682,10 +682,12 @@
                                         </form>
                                     </span>
                                 @endforeach
-                                <button type="button" 
-                                        onclick="openLinkModal({{ $parent->id }}, '{{ addslashes($parent->name) }}')"
-                                        class="btn btn-sm" 
-                                        style="font-size: 0.72rem; padding: 2px 8px; border-radius: 6px; background: rgba(212,175,55,0.12); color: #D4AF37; border: 1px dashed rgba(212,175,55,0.3);" 
+                                <button type="button"
+                                        data-link-parent="1"
+                                        data-parent-id="{{ $parent->id }}"
+                                        data-parent-name="{{ $parent->name }}"
+                                        class="btn btn-sm"
+                                        style="font-size: 0.72rem; padding: 2px 8px; border-radius: 6px; background: rgba(212,175,55,0.12); color: #D4AF37; border: 1px dashed rgba(212,175,55,0.3);"
                                         title="Link Another Student">
                                     <i class="bi bi-plus"></i> Add
                                 </button>
@@ -693,9 +695,11 @@
                         @else
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <span style="font-size: 0.8rem; color: #A39683; font-style: italic;">No student linked</span>
-                                <button type="button" 
-                                        onclick="openLinkModal({{ $parent->id }}, '{{ addslashes($parent->name) }}')"
-                                        class="btn btn-sm" 
+                                <button type="button"
+                                        data-link-parent="1"
+                                        data-parent-id="{{ $parent->id }}"
+                                        data-parent-name="{{ $parent->name }}"
+                                        class="btn btn-sm"
                                         style="font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; background: rgba(212,175,55,0.15); color: #D4AF37; border: 1px solid rgba(212,175,55,0.3);">
                                     <i class="bi bi-link-45deg"></i> Link Student
                                 </button>
@@ -721,22 +725,28 @@
                     </td>
                     <td style="text-align: right;">
                         <div style="display: inline-flex; gap: 6px;">
-                            <button type="button" 
-                                    class="par-action-btn" 
+                            <button type="button"
+                                    class="par-action-btn"
                                     title="Edit Parent"
-                                    onclick="openEditModal({{ $parent->id }}, '{{ addslashes($parent->name) }}', '{{ addslashes($parent->email) }}', '{{ addslashes($parent->phone ?? '') }}')">
+                                    data-edit-parent="1"
+                                    data-id="{{ $parent->id }}"
+                                    data-name="{{ $parent->name }}"
+                                    data-email="{{ $parent->email }}"
+                                    data-phone="{{ $parent->phone ?? '' }}">
                                 <i class="bi bi-pencil-square"></i>
                             </button>
-                            
-                            <button type="button" 
-                                    class="par-action-btn" 
+
+                            <button type="button"
+                                    class="par-action-btn"
                                     title="Link Student"
-                                    onclick="openLinkModal({{ $parent->id }}, '{{ addslashes($parent->name) }}')">
+                                    data-link-parent="1"
+                                    data-parent-id="{{ $parent->id }}"
+                                    data-parent-name="{{ $parent->name }}">
                                 <i class="bi bi-link-45deg"></i>
                             </button>
 
                             @if($parent->is_active ?? true)
-                                <form action="{{ route('admin.parents.deactivate', $parent) }}" method="POST" style="display: inline;" onsubmit="return confirm('Deactivate account for {{ $parent->name }}?');">
+                                <form action="{{ route('admin.parents.deactivate', $parent) }}" method="POST" style="display: inline;" onsubmit="return confirm('Deactivate this parent account?');">
                                     @csrf
                                     @method('PATCH')
                                     <button type="submit" class="par-action-btn par-action-btn-danger" title="Deactivate Parent">
@@ -744,7 +754,7 @@
                                     </button>
                                 </form>
                             @else
-                                <form action="{{ route('admin.parents.reactivate', $parent->id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Reactivate account for {{ $parent->name }}?');">
+                                <form action="{{ route('admin.parents.reactivate', $parent->id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Reactivate this parent account?');">
                                     @csrf
                                     @method('PATCH')
                                     <button type="submit" class="par-action-btn par-action-btn-success" title="Reactivate Parent">
@@ -753,7 +763,7 @@
                                 </form>
                             @endif
 
-                            <form action="{{ route('admin.parents.destroy', $parent) }}" method="POST" style="display: inline;" onsubmit="return confirm('Permanently delete {{ $parent->name }}? This action cannot be undone.');">
+                            <form action="{{ route('admin.parents.destroy', $parent) }}" method="POST" style="display: inline;" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Permanently delete ' . $parent->name . '? This action cannot be undone.') }});">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="par-action-btn par-action-btn-danger" title="Delete Account">
@@ -1012,22 +1022,42 @@
 
     function openEditModal(id, name, email, phone) {
         const form = document.getElementById('editParentForm');
-        form.action = "{{ url('admin/parents') }}/" + id;
-        
-        document.getElementById('edit_name').value = name;
-        document.getElementById('edit_email').value = email;
+        form.action = "{{ url('admin/parents') }}/" + Number.parseInt(id, 10);
+
+        document.getElementById('edit_name').value = name || '';
+        document.getElementById('edit_email').value = email || '';
         document.getElementById('edit_phone').value = phone || '';
-        
+
         openModal('editParentModal');
     }
 
     function openLinkModal(parentId, parentName) {
         const form = document.getElementById('linkStudentForm');
-        form.action = "{{ url('admin/parents') }}/" + parentId + "/link-student";
-        document.getElementById('linkModalParentName').textContent = parentName;
-        
+        form.action = "{{ url('admin/parents') }}/" + Number.parseInt(parentId, 10) + "/link-student";
+        document.getElementById('linkModalParentName').textContent = parentName || '';
+
         openModal('linkStudentModal');
     }
+
+    document.addEventListener('click', function(e) {
+        const editBtn = e.target.closest('[data-edit-parent]');
+        if (editBtn) {
+            openEditModal(
+                editBtn.getAttribute('data-id'),
+                editBtn.getAttribute('data-name'),
+                editBtn.getAttribute('data-email'),
+                editBtn.getAttribute('data-phone')
+            );
+            return;
+        }
+        const linkBtn = e.target.closest('[data-link-parent]');
+        if (linkBtn) {
+            openLinkModal(
+                linkBtn.getAttribute('data-parent-id'),
+                linkBtn.getAttribute('data-parent-name')
+            );
+        }
+    });
 
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {

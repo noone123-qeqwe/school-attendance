@@ -121,6 +121,7 @@
                 </div>
                 <div class="saas-form-group">
                     <label class="saas-label" style="display:flex; align-items:center; gap:8px;">
+                        <input type="hidden" name="security_toggles_present" value="1">
                         <input type="checkbox" name="require_biometric" id="setting_require_biometric" value="1" {{ \App\Models\Setting::get('require_biometric', 1) ? 'checked' : '' }} style="accent-color:var(--saas-primary); width:16px; height:16px;">
                         Require Biometrics
                     </label>

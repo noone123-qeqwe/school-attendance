@@ -135,7 +135,11 @@
             </td>
             <td data-label="Actions" style="text-align:right;">
                 <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 10px; font-size:0.75rem;"
-                        onclick="openOverrideModal({{ $rec->id }}, '{{ addslashes($rec->user->name ?? 'Student') }}', '{{ $rec->status }}', {{ $rec->excused ? 'true' : 'false' }})">
+                        data-override-btn="1"
+                        data-id="{{ $rec->id }}"
+                        data-student-name="{{ $rec->user->name ?? 'Student' }}"
+                        data-status="{{ $rec->status }}"
+                        data-excused="{{ $rec->excused ? '1' : '0' }}">
                     <i class="bi bi-pencil-square me-1"></i> Override
                 </button>
             </td>
@@ -284,8 +288,8 @@
 <script @cspNonce>
 function openOverrideModal(id, studentName, status, isExcused) {
     const form = document.getElementById('overrideForm');
-    form.action = `/admin/attendance/${id}/override`;
-    document.getElementById('overrideStudentName').textContent = studentName;
+    form.action = `/admin/attendance/${Number.parseInt(id, 10)}/override`;
+    document.getElementById('overrideStudentName').textContent = studentName || 'Student';
     const select = document.getElementById('overrideStatusSelect');
     if (isExcused) {
         select.value = 'Excused';
@@ -295,6 +299,17 @@ function openOverrideModal(id, studentName, status, isExcused) {
     const modal = document.getElementById('overrideModal');
     if (modal) modal.style.display = 'flex';
 }
+
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-override-btn]');
+    if (!btn) return;
+    openOverrideModal(
+        btn.getAttribute('data-id'),
+        btn.getAttribute('data-student-name'),
+        btn.getAttribute('data-status'),
+        btn.getAttribute('data-excused') === '1'
+    );
+});
 
 function closeOverrideModal() {
     const modal = document.getElementById('overrideModal');

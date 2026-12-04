@@ -21,11 +21,15 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use App\Http\Controllers\Controller;
 use App\Exports\AttendanceExport;
 use Maatwebsite\Excel\Facades\Excel;
+use App\Http\Middleware\AdminTwoFactor;
+use App\Http\Middleware\EnsureAdminIpWhitelisted;
 use App\Services\AnalyticsService;
 use App\Services\ClassScheduleLock;
+use App\View\Composers\SidebarComposer;
 use App\Http\Requests\UpdateStudentRequest;
 use App\Http\Requests\SendWarningRequest;
 use App\Traits\SanitizesExport;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
@@ -37,7 +41,18 @@ class AdminController extends Controller
     // ─────────────────────────────────────────
     public function index(AnalyticsService $analyticsService)
     {
-        return view('admin.dashboard', $analyticsService->getAdminDashboardData());
+        $data = $analyticsService->getAdminDashboardData();
+        $user = Auth::user();
+
+        // Enforce sub-role visibility on cached ops telemetry (data_entry must not see audit logs or backups)
+        if (!$user?->canViewAdminAuditLogs()) {
+            $data['recentAuditLogs'] = collect();
+        }
+        if (!$user?->isSuperAdmin() && isset($data['kpi']['backupLabel'])) {
+            $data['kpi']['backupLabel'] = null;
+        }
+
+        return view('admin.dashboard', $data);
     }
 
     public function academicOverview(AnalyticsService $analyticsService)
@@ -50,36 +65,57 @@ class AdminController extends Controller
      */
     public function dashboardStats(Request $request)
     {
-        $range = $request->get('range', 'today');
-        $startDate = today();
-        $endDate = today();
+        $validated = $request->validate([
+            'range' => 'nullable|in:today,yesterday,this_week,this_month,custom',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+        ]);
+
+        $range = $validated['range'] ?? 'today';
+        $today = now('Asia/Manila')->startOfDay();
+        $startDate = $today->copy();
+        $endDate = $today->copy();
 
         switch ($range) {
             case 'yesterday':
-                $startDate = today()->subDay();
-                $endDate = today()->subDay();
+                $startDate = $today->copy()->subDay();
+                $endDate = $today->copy()->subDay();
                 break;
             case 'this_week':
-                $startDate = today()->startOfWeek();
-                $endDate = today();
+                $startDate = $today->copy()->startOfWeek();
+                $endDate = $today->copy();
                 break;
             case 'this_month':
-                $startDate = today()->startOfMonth();
-                $endDate = today();
+                $startDate = $today->copy()->startOfMonth();
+                $endDate = $today->copy();
                 break;
             case 'custom':
-                $startDate = Carbon::parse($request->get('start_date', today()->toDateString()));
-                $endDate = Carbon::parse($request->get('end_date', today()->toDateString()));
+                $startDate = !empty($validated['start_date'])
+                    ? Carbon::parse($validated['start_date'], 'Asia/Manila')->startOfDay()
+                    : $today->copy();
+                $endDate = !empty($validated['end_date'])
+                    ? Carbon::parse($validated['end_date'], 'Asia/Manila')->startOfDay()
+                    : $today->copy();
+                if ($startDate->diffInDays($endDate) > 366) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Custom date range cannot exceed 366 days.',
+                    ], 422);
+                }
                 break;
         }
 
-        // Single sargable query for both summary stats and daily chart breakdown (no DATE(date))
+        // Single sargable query for student attendance summary stats and daily chart breakdown
         $startStr = $startDate->toDateString();
         $endStr = $endDate->toDateString();
 
-        $rows = Attendance::whereBetween('date', [$startStr, $endStr])
-            ->selectRaw('date, status, COUNT(*) as total')
-            ->groupBy('date', 'status')
+        $rows = Attendance::query()
+            ->join('users', 'attendances.user_id', '=', 'users.id')
+            ->where('users.role', 'student')
+            ->whereNull('users.deleted_at')
+            ->whereBetween('attendances.date', [$startStr, $endStr])
+            ->selectRaw("attendances.date, CASE WHEN attendances.status = 'Excused' OR attendances.excused = TRUE THEN 'Excused' ELSE attendances.status END as effective_status, COUNT(*) as total")
+            ->groupBy('attendances.date', 'effective_status')
             ->toBase()
             ->get();
 
@@ -87,7 +123,7 @@ class AdminController extends Controller
         $chartByDay = [];
         foreach ($rows as $row) {
             $dayKey = substr((string) $row->date, 0, 10);
-            $status = (string) $row->status;
+            $status = (string) $row->effective_status;
             $cnt = (int) $row->total;
             $statusTotals[$status] = ($statusTotals[$status] ?? 0) + $cnt;
             $chartByDay[$dayKey][$status] = ($chartByDay[$dayKey][$status] ?? 0) + $cnt;
@@ -95,9 +131,10 @@ class AdminController extends Controller
 
         $present = $statusTotals['Present'] ?? 0;
         $late = $statusTotals['Late'] ?? 0;
+        $excused = $statusTotals['Excused'] ?? 0;
         $absent = $statusTotals['Absent'] ?? 0;
-        $total = $present + $late + $absent;
-        $rate = $total > 0 ? round((($present + $late) / $total) * 100) : 0;
+        $total = $present + $late + $excused + $absent;
+        $rate = $total > 0 ? round((($present + $late + $excused) / $total) * 100) : 0;
 
         $chartLabels = [];
         $chartPresent = [];
@@ -109,7 +146,7 @@ class AdminController extends Controller
             $dayKey = $day->toDateString();
             $chartLabels[] = $day->format('M d');
             $dayData = $chartByDay[$dayKey] ?? [];
-            $chartPresent[] = $dayData['Present'] ?? 0;
+            $chartPresent[] = ($dayData['Present'] ?? 0) + ($dayData['Excused'] ?? 0);
             $chartLate[] = $dayData['Late'] ?? 0;
             $chartAbsent[] = $dayData['Absent'] ?? 0;
         }
@@ -117,6 +154,7 @@ class AdminController extends Controller
         return response()->json([
             'present' => $present,
             'late' => $late,
+            'excused' => $excused,
             'absent' => $absent,
             'total' => $total,
             'rate' => $rate,
@@ -126,7 +164,7 @@ class AdminController extends Controller
                 'late' => $chartLate,
                 'absent' => $chartAbsent,
             ],
-        ]);
+        ], 200, ['Cache-Control' => 'private, no-store']);
     }
 
     // ─────────────────────────────────────────
@@ -144,29 +182,30 @@ class AdminController extends Controller
 
     public function exportEarlyWarnings()
     {
-        $warnings = \App\Models\Warning::where('type', 'chronic_absenteeism')
-            ->with('user')
-            ->orderBy('created_at', 'desc')
-            ->get();
-
         $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="early-warnings-' . now()->format('Y-m-d') . '.csv"',
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="early-warnings-' . now('Asia/Manila')->format('Y-m-d') . '.csv"',
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
         ];
 
-        $callback = function () use ($warnings) {
+        $callback = function () {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Student Name', 'Student ID', 'Subject Code', 'Warning Message', 'Date Flagged']);
+            fputcsv($handle, ['Student Name', 'Student ID', 'Subject Code', 'Warning Message', 'Date Flagged'], ',', '"', '');
 
-            foreach ($warnings as $w) {
-                fputcsv($handle, [
-                    $this->sanitizeField($w->user->name ?? 'Unknown'),
-                    $this->sanitizeField($w->user->student_number ?? 'N/A'),
-                    $this->sanitizeField($w->subject_code ?? 'N/A'),
-                    $this->sanitizeField($w->message ?? ''),
-                    $this->sanitizeField($w->created_at ? $w->created_at->format('Y-m-d H:i:s') : 'N/A'),
-                ]);
-            }
+            \App\Models\Warning::where('type', 'chronic_absenteeism')
+                ->with('user:id,name,student_number')
+                ->orderBy('created_at', 'desc')
+                ->chunk(500, function ($warnings) use ($handle) {
+                    foreach ($warnings as $w) {
+                        fputcsv($handle, [
+                            $this->sanitizeField($w->user->name ?? 'Unknown'),
+                            $this->sanitizeField($w->user->student_number ?? 'N/A'),
+                            $this->sanitizeField($w->subject_code ?? 'N/A'),
+                            $this->sanitizeField($w->message ?? ''),
+                            $this->sanitizeField($w->created_at ? $w->created_at->format('Y-m-d H:i:s') : 'N/A'),
+                        ], ',', '"', '');
+                    }
+                });
             fclose($handle);
         };
 
@@ -188,7 +227,7 @@ class AdminController extends Controller
         $query = User::query()
             ->where('role', 'student')
             ->with('deviceBinding')
-            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')]);
+            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
 
         if ($status === 'active') {
             $query->whereNull('deleted_at')->where(function($q) {
@@ -209,8 +248,8 @@ class AdminController extends Controller
         if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
         if ($request->filled('semester'))   $query->where('semester', $request->semester);
         if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('search')) {
-            $q = $request->search;
+        if ($request->filled('search') && is_string($request->search)) {
+            $q = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q2) => $q2
                 ->where('name', 'like', "%{$q}%")
                 ->orWhere('student_number', 'like', "%{$q}%")
@@ -242,9 +281,6 @@ class AdminController extends Controller
          if (!$verifiedEmail || strtolower($verifiedEmail) !== strtolower($request->email)) {
              return back()->withInput()->withErrors(['email' => 'This email address is unverified. Please verify the student\'s email with the verification code before adding the student.']);
          }
-         
-         // Clear the session so it cannot be reused
-         session()->forget('admin_reg_email_verified');
 
          $section = Section::findOrFail($request->integer('section_id'));
 
@@ -258,16 +294,17 @@ class AdminController extends Controller
                          : User::generateStudentNumber();
 
                      return User::create([
-                         'name'              => trim($request->name),
-                         'student_number'    => $studentNumber,
-                         'email'             => strtolower(trim($request->email)),
-                         'course'            => $request->course ?: 'BSCS',
-                         'year_level'        => $request->year_level,
-                         'semester'          => $request->semester,
-                         'section'           => $section->name,
-                         'password'          => Hash::make($request->password),
-                         'role'              => 'student',
-                         'email_verified_at' => now(),
+                         'name'                 => trim($request->name),
+                         'student_number'       => $studentNumber,
+                         'email'                => strtolower(trim($request->email)),
+                         'course'               => $request->course ?: 'BSCS',
+                         'year_level'           => $request->year_level,
+                         'semester'             => $request->semester,
+                         'section'              => $section->name,
+                         'password'             => Hash::make($request->password),
+                         'role'                 => 'student',
+                         'must_change_password' => true,
+                         'email_verified_at'    => now(),
                      ]);
                  });
                  break;
@@ -279,6 +316,15 @@ class AdminController extends Controller
              }
          }
 
+         // Clear the OTP session ONLY after creation succeeds
+         session()->forget('admin_reg_email_verified');
+
+         activity()
+             ->performedOn($student)
+             ->causedBy(Auth::user())
+             ->log("Created student account: {$student->name} ({$student->student_number})");
+         AnalyticsService::forgetAdminDashboardCache();
+
          return redirect()->route('admin.students')
              ->with('success', "Student '{$student->name}' added successfully.")
              ->with('created_student_id', $student->student_number)
@@ -289,7 +335,7 @@ class AdminController extends Controller
     {
         $query = User::where('role', 'student')
             ->with('deviceBinding')
-            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')]);
+            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
 
         $status = $request->input('status', 'active');
         if ($status === 'pending') {
@@ -311,8 +357,8 @@ class AdminController extends Controller
         if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
         if ($request->filled('semester'))   $query->where('semester', $request->semester);
         if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('search')) {
-            $q = $request->search;
+        if ($request->filled('search') && is_string($request->search)) {
+            $q = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q2) => $q2
                 ->where('name', 'like', "%{$q}%")
                 ->orWhere('student_number', 'like', "%{$q}%")
@@ -334,9 +380,29 @@ class AdminController extends Controller
     public function approveStudentRegistration(User $student)
     {
         abort_unless($student->role === 'student', 404);
-        abort_unless($student->student_registration_pending, 409, 'This student registration is no longer pending.');
+        abort_unless($student->isActive(), 422, 'Cannot approve a deactivated student account.');
 
-        $student->forceFill(['student_registration_pending' => false])->save();
+        $approved = DB::transaction(function () use ($student): bool {
+            $locked = User::whereKey($student->id)->lockForUpdate()->firstOrFail();
+            if (!$locked->student_registration_pending) {
+                return false;
+            }
+            $locked->forceFill(['student_registration_pending' => false])->save();
+            return true;
+        });
+
+        abort_unless($approved, 409, 'This student registration is no longer pending.');
+
+        Notification::create([
+            'user_id' => $student->id,
+            'sent_by' => Auth::id(),
+            'type' => 'system',
+            'message' => 'Your student registration has been approved by the school administration. You may now access your classes and attendance.',
+            'is_read' => false,
+        ]);
+        SidebarComposer::forgetStudentCache((int) $student->id);
+        AnalyticsService::forgetAdminDashboardCache();
+
         activity()
             ->performedOn($student)
             ->causedBy(Auth::user())
@@ -349,71 +415,87 @@ class AdminController extends Controller
     public function previewStudentsPdf(Request $request)
     {
         $query = User::where('role', 'student')
-            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')]);
+            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+            ->where('student_registration_pending', false)
+            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
 
         if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
         if ($request->filled('semester'))   $query->where('semester', $request->semester);
         if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('search')) {
+        if ($request->filled('search') && is_string($request->search)) {
+            $escaped = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', '%'.$request->search.'%')
-                ->orWhere('student_number', 'like', '%'.$request->search.'%')
+                ->where('name', 'like', "%{$escaped}%")
+                ->orWhere('student_number', 'like', "%{$escaped}%")
             );
         }
 
-        $students = $query->orderBy('year_level')->orderBy('name')->get();
+        $students = $query->orderBy('year_level')->orderBy('name')->limit(500)->get();
         $filters = $request->only(['year_level', 'semester', 'course', 'search']);
-        
-        return view('admin.students.preview', compact('students', 'filters'));
+
+        return response()
+            ->view('admin.students.preview', compact('students', 'filters'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function exportStudentsPdf(Request $request)
     {
         $query = User::where('role', 'student')
-            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')]);
+            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+            ->where('student_registration_pending', false)
+            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
 
         if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
         if ($request->filled('semester'))   $query->where('semester', $request->semester);
         if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('search')) {
+        if ($request->filled('search') && is_string($request->search)) {
+            $escaped = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', '%'.$request->search.'%')
-                ->orWhere('student_number', 'like', '%'.$request->search.'%')
+                ->where('name', 'like', "%{$escaped}%")
+                ->orWhere('student_number', 'like', "%{$escaped}%")
             );
         }
 
-        $students = $query->orderBy('year_level')->orderBy('name')->get();
+        $students = $query->orderBy('year_level')->orderBy('name')->limit(2000)->get();
         $filters = $request->only(['year_level', 'semester', 'course', 'search']);
-        
-        $pdf = Pdf::loadView('admin.students.pdf', compact('students', 'filters'));
-        
-        $filename = 'students-' . now()->format('Y-m-d-H-i-s') . '.pdf';
-        return $pdf->download($filename);
+
+        $pdf = Pdf::loadView('admin.students.pdf', compact('students', 'filters'))
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
+
+        $filename = 'students-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
+        return $pdf->download($filename)->header('Cache-Control', 'private, no-store');
     }
 
     public function exportStudentsCsv(Request $request)
     {
-        $query = User::where('role', 'student');
+        $query = User::where('role', 'student')
+            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+            ->where('student_registration_pending', false);
 
         if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
         if ($request->filled('semester'))   $query->where('semester', $request->semester);
         if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('search')) {
+        if ($request->filled('search') && is_string($request->search)) {
+            $escaped = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', '%'.$request->search.'%')
-                ->orWhere('student_number', 'like', '%'.$request->search.'%')
+                ->where('name', 'like', "%{$escaped}%")
+                ->orWhere('student_number', 'like', "%{$escaped}%")
             );
         }
 
-        $students = $query->orderBy('year_level')->orderBy('name')->get();
+        $students = $query->orderBy('year_level')->orderBy('name')->limit(5000)->get();
 
         if ($students->isNotEmpty()) {
-            $ratesByUserId = Attendance::whereIn('user_id', $students->modelKeys())
-                ->selectRaw("user_id, COUNT(*) as total_cnt, SUM(CASE WHEN status IN ('Present', 'Late') THEN 1 ELSE 0 END) as attended_cnt")
-                ->groupBy('user_id')
-                ->toBase()
-                ->get()
-                ->keyBy('user_id');
+            $ratesByUserId = collect();
+            foreach (array_chunk($students->modelKeys(), 500) as $idChunk) {
+                $chunkRates = Attendance::whereIn('user_id', $idChunk)
+                    ->selectRaw("user_id, COUNT(*) as total_cnt, SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR excused = TRUE THEN 1 ELSE 0 END) as attended_cnt")
+                    ->groupBy('user_id')
+                    ->toBase()
+                    ->get()
+                    ->keyBy('user_id');
+                $ratesByUserId = $ratesByUserId->union($chunkRates);
+            }
 
             foreach ($students as $student) {
                 $row = $ratesByUserId->get($student->id);
@@ -423,8 +505,10 @@ class AdminController extends Controller
             }
         }
 
-        $filename = 'students-' . now()->format('Y-m-d-H-i-s') . '.csv';
-        return Excel::download(new \App\Exports\StudentsExport($students), $filename);
+        $filename = 'students-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.csv';
+        $response = Excel::download(new \App\Exports\StudentsExport($students), $filename);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response;
     }
 
     /**
@@ -447,6 +531,43 @@ class AdminController extends Controller
     }
 
     /**
+     * Stream-parse a CSV file with UTF-8 BOM stripping and a synchronous row cap.
+     *
+     * @return array{headers: array<int, string>, rows: array<int, array<int, string|null>>}
+     */
+    private function readCsvRows(string $path, int $maxRows = 500): array
+    {
+        $handle = fopen($path, 'rb');
+        if ($handle === false) {
+            return ['headers' => [], 'rows' => []];
+        }
+
+        try {
+            $headers = fgetcsv($handle, 0, ',', '"', '') ?: [];
+            if (isset($headers[0]) && is_string($headers[0])) {
+                $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]) ?? $headers[0];
+            }
+
+            $rows = [];
+            while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+                if ($row === [null] || count(array_filter($row, static fn ($v) => trim((string) $v) !== '')) === 0) {
+                    continue;
+                }
+                if (count($rows) >= $maxRows) {
+                    throw ValidationException::withMessages([
+                        'csv_file' => "CSV import is limited to {$maxRows} rows per upload. Please split larger files into batches.",
+                    ]);
+                }
+                $rows[] = $row;
+            }
+
+            return ['headers' => $headers, 'rows' => $rows];
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
      * Bulk import students from a CSV file.
      */
     public function importStudentsCsv(Request $request)
@@ -455,19 +576,17 @@ class AdminController extends Controller
             'csv_file' => 'required|file|mimes:csv,txt|max:5120',
         ]);
 
-        $file = $request->file('csv_file');
-        $path = $file->getRealPath();
-
-        $rows = array_map('str_getcsv', file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
-        if (empty($rows) || count($rows) < 2) {
+        $parsed = $this->readCsvRows($request->file('csv_file')->getRealPath(), 500);
+        $rawHeaders = $parsed['headers'];
+        $rows = $parsed['rows'];
+        if (empty($rawHeaders) || empty($rows)) {
             return back()->with('error', 'The uploaded CSV file is empty or missing data rows.');
         }
 
         // Normalize headers
-        $rawHeaders = array_shift($rows);
         $headerMap = [];
         foreach ($rawHeaders as $idx => $headerName) {
-            $clean = strtolower(trim(str_replace([' ', '_', '-'], '', $headerName)));
+            $clean = strtolower(trim(str_replace([' ', '_', '-'], '', (string) $headerName)));
             $headerMap[$clean] = $idx;
         }
 
@@ -494,43 +613,35 @@ class AdminController extends Controller
 
         $chunks = array_chunk($rows, 100);
         foreach ($chunks as $chunk) {
-            \Illuminate\Support\Facades\DB::transaction(function () use ($chunk, $nameIdx, $emailIdx, $idIdx, $courseIdx, $yearIdx, $semIdx, $sectionIdx, $passIdx, &$created, &$updated, &$skipped, &$passwordSkipped, &$unassignedSections, &$usedPasswordFingerprints) {
+            DB::transaction(function () use ($chunk, $nameIdx, $emailIdx, $idIdx, $courseIdx, $yearIdx, $semIdx, $sectionIdx, $passIdx, &$created, &$updated, &$skipped, &$passwordSkipped, &$unassignedSections, &$usedPasswordFingerprints) {
                 foreach ($chunk as $row) {
-                    $name  = isset($row[$nameIdx]) ? trim($row[$nameIdx]) : '';
-                    $email = isset($row[$emailIdx]) ? strtolower(trim($row[$emailIdx])) : '';
+                    $name  = isset($row[$nameIdx]) ? trim((string) $row[$nameIdx]) : '';
+                    $email = isset($row[$emailIdx]) ? strtolower(trim((string) $row[$emailIdx])) : '';
 
-                    if (empty($name) || empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    if ($name === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                         $skipped++;
                         continue;
                     }
 
-                    $studentNumber = ($idIdx !== null && isset($row[$idIdx])) ? trim($row[$idIdx]) : null;
-                    $course        = ($courseIdx !== null && isset($row[$courseIdx]) && !empty(trim($row[$courseIdx]))) ? trim($row[$courseIdx]) : 'BSCS';
-                    $yearLevel     = ($yearIdx !== null && isset($row[$yearIdx]) && is_numeric(trim($row[$yearIdx]))) ? (int)trim($row[$yearIdx]) : null;
-                    $semester      = ($semIdx !== null && isset($row[$semIdx]) && is_numeric(trim($row[$semIdx]))) ? (int)trim($row[$semIdx]) : null;
-                    $sectionInput  = ($sectionIdx !== null && isset($row[$sectionIdx])) ? trim($row[$sectionIdx]) : '';
-                    $plainPassword = ($passIdx !== null && isset($row[$passIdx]) && trim($row[$passIdx]) !== '') ? trim($row[$passIdx]) : null;
+                    $studentNumber = ($idIdx !== null && isset($row[$idIdx]) && trim((string) $row[$idIdx]) !== '') ? trim((string) $row[$idIdx]) : null;
+                    $course        = ($courseIdx !== null && isset($row[$courseIdx]) && trim((string) $row[$courseIdx]) !== '') ? trim((string) $row[$courseIdx]) : 'BSCS';
+                    $rawYear       = ($yearIdx !== null && isset($row[$yearIdx])) ? trim((string) $row[$yearIdx]) : '';
+                    $yearLevel     = ($rawYear !== '' && ctype_digit($rawYear) && (int) $rawYear >= 1 && (int) $rawYear <= 4) ? (int) $rawYear : null;
+                    $rawSem        = ($semIdx !== null && isset($row[$semIdx])) ? trim((string) $row[$semIdx]) : '';
+                    $semester      = in_array($rawSem, ['1', '2', 'Summer'], true) ? $rawSem : null;
+                    $sectionInput  = ($sectionIdx !== null && isset($row[$sectionIdx])) ? trim((string) $row[$sectionIdx]) : '';
+                    $plainPassword = ($passIdx !== null && isset($row[$passIdx]) && trim((string) $row[$passIdx]) !== '') ? trim((string) $row[$passIdx]) : null;
 
-                    $existing = User::withTrashed()
-                        ->where(function ($q) use ($studentNumber, $email) {
-                            if (!empty($studentNumber)) {
-                                $q->where('student_number', $studentNumber);
-                            }
-                            $q->orWhere('email', $email);
-                        })
-                        ->first();
+                    $byEmail = User::withTrashed()->where('email', $email)->first();
+                    $byNumber = $studentNumber !== null ? User::withTrashed()->where('student_number', $studentNumber)->first() : null;
 
-                    $attributes = [
-                        'name'              => $name,
-                        'email'             => $email,
-                        'student_number'    => $studentNumber ?: ($existing ? $existing->student_number : null),
-                        'course'            => $course,
-                        'year_level'        => $yearLevel,
-                        'semester'          => $semester,
-                        'section'           => $sectionInput !== '' ? $sectionInput : ($existing?->section),
-                        'role'              => 'student',
-                        'email_verified_at' => now(),
-                    ];
+                    // Cross-record unique conflict (email belongs to one user and student_number to another)
+                    if ($byEmail && $byNumber && (int) $byEmail->id !== (int) $byNumber->id) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    $existing = $byEmail ?: $byNumber;
 
                     if ($existing) {
                         // Security check: Refuse to downgrade or overwrite existing non-student accounts (e.g. admins, teachers)
@@ -543,16 +654,33 @@ class AdminController extends Controller
                         if ($existing->trashed()) {
                             $existing->restore();
                         }
-                        $existing->update($attributes);
+                        $existing->update([
+                            'name'              => $name,
+                            'email'             => $email,
+                            'student_number'    => $studentNumber ?: $existing->student_number,
+                            'course'            => $course,
+                            'year_level'        => $yearLevel ?? $existing->year_level,
+                            'semester'          => $semester ?? $existing->semester,
+                            'section'           => $sectionInput !== '' ? $sectionInput : $existing->section,
+                            'is_active'         => true,
+                            'email_verified_at' => $existing->email_verified_at ?? now(),
+                        ]);
                         $updated++;
+                        if (blank($existing->section)) {
+                            $unassignedSections++;
+                        }
                     } else {
-                        if ($plainPassword === null || strlen($plainPassword) < 12) {
+                        $passValidator = \Illuminate\Support\Facades\Validator::make(
+                            ['password' => $plainPassword],
+                            ['password' => ['required', strong_password_rule()]]
+                        );
+                        if ($passValidator->fails()) {
                             $skipped++;
                             $passwordSkipped++;
                             continue;
                         }
 
-                        $passwordFingerprint = hash('sha256', $plainPassword);
+                        $passwordFingerprint = hash('sha256', (string) $plainPassword);
                         if (isset($usedPasswordFingerprints[$passwordFingerprint])) {
                             $skipped++;
                             $passwordSkipped++;
@@ -560,22 +688,38 @@ class AdminController extends Controller
                         }
                         $usedPasswordFingerprints[$passwordFingerprint] = true;
 
-                        $attributes['password'] = Hash::make($plainPassword);
-                        $attributes['must_change_password'] = true;
-                        User::create($attributes);
+                        $createdStudent = User::create([
+                            'name'                 => $name,
+                            'email'                => $email,
+                            'student_number'       => $studentNumber,
+                            'course'               => $course,
+                            'year_level'           => $yearLevel,
+                            'semester'             => $semester,
+                            'section'              => $sectionInput !== '' ? $sectionInput : null,
+                            'role'                 => 'student',
+                            'is_active'            => true,
+                            'password'             => Hash::make((string) $plainPassword),
+                            'must_change_password' => true,
+                            'email_verified_at'    => now(),
+                        ]);
                         $created++;
-                    }
-
-                    if (blank($attributes['section'])) {
-                        $unassignedSections++;
+                        if (blank($createdStudent->section)) {
+                            $unassignedSections++;
+                        }
                     }
                 }
             });
         }
 
+        activity('system')
+            ->causedBy(Auth::user())
+            ->withProperties(['created' => $created, 'updated' => $updated, 'skipped' => $skipped, 'ip' => $request->ip()])
+            ->log('Imported students via CSV');
+        AnalyticsService::forgetAdminDashboardCache();
+
         $message = "Import completed: {$created} new students added, {$updated} updated.";
         if ($passwordSkipped > 0) {
-            $message .= " ({$passwordSkipped} new rows skipped because each needs a distinct password of at least 12 characters.)";
+            $message .= " ({$passwordSkipped} new rows skipped because each needs a distinct strong password.)";
         }
         if ($skipped > $passwordSkipped) {
             $message .= ' (' . ($skipped - $passwordSkipped) . ' invalid or conflicting rows skipped).';
@@ -597,19 +741,20 @@ class AdminController extends Controller
             ->where('user_id', $student->id)
             ->orderBy('date', 'desc')->get();
 
-        $totalPresent = $records->where('status', 'Present')->count();
-        $totalLate    = $records->where('status', 'Late')->count();
-        $totalAbsent  = $records->where('status', 'Absent')->count();
+        $totalExcused = $records->filter(fn ($a) => (bool) $a->excused || $a->status === 'Excused')->count();
+        $totalPresent = $records->filter(fn ($a) => !$a->excused && $a->status === 'Present')->count();
+        $totalLate    = $records->filter(fn ($a) => !$a->excused && $a->status === 'Late')->count();
+        $totalAbsent  = $records->filter(fn ($a) => !$a->excused && $a->status === 'Absent')->count();
         $total        = $records->count();
-        $rate         = $total > 0 ? round((($totalPresent + $totalLate) / $total) * 100) : 0;
+        $rate         = $total > 0 ? round((($totalPresent + $totalLate + $totalExcused) / $total) * 100) : 0;
 
         $availableParents = User::where('role', 'parent')
-            ->where('is_active', true)
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
             ->whereNotIn('id', $student->parents->pluck('id'))
             ->orderBy('name')
-            ->get();
+            ->get(['id', 'name', 'email']);
 
-        return view('admin.student', compact('student','records','totalPresent','totalLate','totalAbsent','total','rate', 'availableParents'));
+        return view('admin.student', compact('student', 'records', 'totalPresent', 'totalLate', 'totalAbsent', 'totalExcused', 'total', 'rate', 'availableParents'));
     }
 
     public function linkParent(Request $request, User $student, \App\Services\ParentService $parentService)
@@ -617,16 +762,26 @@ class AdminController extends Controller
         abort_unless($student->role === 'student', 404);
 
         $request->validate([
-            'parent_id' => 'required|exists:users,id',
+            'parent_id' => ['required', 'integer', Rule::exists('users', 'id')->where('role', 'parent')->whereNull('deleted_at')],
         ]);
 
-        $parent = User::findOrFail($request->integer('parent_id'));
+        $parent = User::where('role', 'parent')->findOrFail($request->integer('parent_id'));
 
         try {
             $parentService->linkDirectlyByAdmin(Auth::user(), $parent, $student);
+            SidebarComposer::forgetAllAdminCaches();
+            AnalyticsService::forgetAdminDashboardCache();
+            activity()
+                ->performedOn($student)
+                ->causedBy(Auth::user())
+                ->withProperties(['parent_id' => $parent->id, 'student_id' => $student->id])
+                ->log("Linked parent {$parent->name} to student {$student->name}");
             return back()->with('success', "Parent account {$parent->name} has been linked to {$student->name} successfully.");
-        } catch (\Exception $e) {
+        } catch (\DomainException $e) {
             return back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin linkParent failed', ['student_id' => $student->id, 'parent_id' => $parent->id, 'exception' => get_class($e)]);
+            return back()->with('error', 'Failed to link parent account. Please try again.');
         }
     }
 
@@ -637,28 +792,56 @@ class AdminController extends Controller
 
         try {
             $parentService->unlink(Auth::user(), $parent, $student);
+            SidebarComposer::forgetAllAdminCaches();
+            AnalyticsService::forgetAdminDashboardCache();
+            activity()
+                ->performedOn($student)
+                ->causedBy(Auth::user())
+                ->withProperties(['parent_id' => $parent->id, 'student_id' => $student->id])
+                ->log("Unlinked parent {$parent->name} from student {$student->name}");
             return back()->with('success', "Parent account {$parent->name} unlinked from {$student->name} successfully.");
-        } catch (\Exception $e) {
+        } catch (\DomainException $e) {
             return back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin unlinkParent failed', ['student_id' => $student->id, 'parent_id' => $parent->id, 'exception' => get_class($e)]);
+            return back()->with('error', 'Failed to unlink parent account. Please try again.');
         }
     }
 
     public function resetDevice(User $student)
     {
         abort_unless($student->role === 'student', 404);
-        app(\App\Services\DeviceBindingService::class)->resetBinding($student);
-        if ($student->deviceBinding) {
-            $student->deviceBinding()->delete();
+        $reset = app(\App\Services\DeviceBindingService::class)->resetBinding($student);
+        if (!$reset) {
+            return back()->with('info', "No active device binding was found for {$student->name}.");
         }
-        
+
+        activity('security')
+            ->performedOn($student)
+            ->causedBy(Auth::user())
+            ->withProperties(['ip' => request()->ip()])
+            ->log("Reset device binding for {$student->name}");
+
         return back()->with('success', "Device binding for {$student->name} has been reset successfully.");
     }
 
     public function lockDevice(Request $request, User $student)
     {
         abort_unless($student->role === 'student', 404);
-        $reason = $request->input('reason', 'Administrative freeze');
-        app(\App\Services\DeviceBindingService::class)->lockBinding($student, (string) $reason);
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:255',
+        ]);
+        $reason = trim((string) ($validated['reason'] ?? '')) ?: 'Administrative freeze';
+        $locked = app(\App\Services\DeviceBindingService::class)->lockBinding($student, $reason, 'admin');
+        if (!$locked) {
+            return back()->with('error', "No active device binding found to lock for {$student->name}.");
+        }
+
+        activity('security')
+            ->performedOn($student)
+            ->causedBy(Auth::user())
+            ->withProperties(['reason' => $reason, 'ip' => $request->ip()])
+            ->log("Admin-locked attendance device for {$student->name}");
 
         return back()->with('success', "Attendance device for {$student->name} has been locked.");
     }
@@ -666,7 +849,16 @@ class AdminController extends Controller
     public function unlockDevice(User $student)
     {
         abort_unless($student->role === 'student', 404);
-        app(\App\Services\DeviceBindingService::class)->unlockBinding($student);
+        $unlocked = app(\App\Services\DeviceBindingService::class)->unlockBinding($student);
+        if (!$unlocked) {
+            return back()->with('error', "No active device binding found to unlock for {$student->name}.");
+        }
+
+        activity('security')
+            ->performedOn($student)
+            ->causedBy(Auth::user())
+            ->withProperties(['ip' => request()->ip()])
+            ->log("Admin-unlocked attendance device for {$student->name}");
 
         return back()->with('success', "Attendance device for {$student->name} has been unlocked.");
     }
@@ -676,58 +868,99 @@ class AdminController extends Controller
     public function sendWarning(SendWarningRequest $request, User $student)
     {
         abort_unless($student->role === 'student', 404);
+        if (!$student->isActive()) {
+            return back()->with('error', 'Cannot send an absence warning to a deactivated student account.');
+        }
+
         $admin = Auth::user();
 
         // Verify student is enrolled in this subject
         $isEnrolled = $student->getAllSubjects()->contains('code', $request->subject_code);
-
         if (!$isEnrolled) {
             return back()->with('error', 'This student is not enrolled in the selected subject.');
         }
 
-        // Prevent duplicate warning
-        $exists = Warning::where('user_id', $student->id)
-            ->where('subject_code', $request->subject_code)
-            ->exists();
-
-        if ($exists) {
-            return back()->with('error', 'This student is already warned for this subject.');
-        }
-
         $subject = Subject::where('code', $request->subject_code)->first();
         $subjectName = $subject ? $subject->name : $request->subject_code;
+        $customMessage = trim((string) $request->input('message', ''));
 
         $messages = [
             'warning_2' => "⚠️ Warning: You have been absent for 2 consecutive sessions in {$subjectName}.",
             'warning_3' => "🚨 Final Notice: You have been absent 3 or more times in {$subjectName}.",
             'warning_consecutive_3' => "🚨 URGENT: You have been absent for 3 CONSECUTIVE sessions in {$subjectName}. YOU HAVE TO GO TO THE OSAS TO GET THE READMISSION TO ENTER MY CLASS.",
-            'custom' => $request->message ?? "You have been flagged for excessive absences in {$subjectName}.",
+            'custom' => $customMessage !== '' ? $customMessage : "You have been flagged for excessive absences in {$subjectName}.",
         ];
 
-        // Save warning record
-        Warning::create([
-            'user_id' => $student->id,
-            'subject_code' => $request->subject_code,
-            'type' => $request->type,
-            'message' => $messages[$request->type],
-            'sent_by' => $admin->id,
-        ]);
+        $messageText = $messages[$request->type];
 
-        Notification::create([
-            'user_id' => $student->id,
-            'sent_by' => $admin->id,
-            'type' => $request->type,
-            'subject_code' => $request->subject_code,
-            'message' => $messages[$request->type]
-        ]);
+        try {
+            $created = DB::transaction(function () use ($student, $request, $messageText, $admin): bool {
+                $exists = Warning::where('user_id', $student->id)
+                    ->where('subject_code', $request->subject_code)
+                    ->lockForUpdate()
+                    ->exists();
+                if ($exists) {
+                    return false;
+                }
+
+                Warning::create([
+                    'user_id' => $student->id,
+                    'subject_code' => $request->subject_code,
+                    'type' => $request->type,
+                    'message' => $messageText,
+                    'sent_by' => $admin->id,
+                ]);
+
+                Notification::create([
+                    'user_id' => $student->id,
+                    'sent_by' => $admin->id,
+                    'type' => $request->type,
+                    'subject_code' => $request->subject_code,
+                    'message' => $messageText,
+                ]);
+
+                return true;
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            return back()->with('error', 'This student is already warned for this subject.');
+        }
+
+        if (!$created) {
+            return back()->with('error', 'This student is already warned for this subject.');
+        }
+
+        SidebarComposer::forgetStudentCache((int) $student->id);
+
+        // Also notify active linked parents (respecting in-app preferences)
+        foreach ($student->parents()->get() as $parent) {
+            if (!$parent->isActive()) {
+                continue;
+            }
+            $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
+            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+                continue;
+            }
+            Notification::create([
+                'user_id' => $parent->id,
+                'related_user_id' => $student->id,
+                'sent_by' => $admin->id,
+                'type' => $request->type,
+                'subject_code' => $request->subject_code,
+                'message' => "Attendance Warning for {$student->name} ({$subjectName}): {$messageText}",
+                'is_read' => false,
+            ]);
+            SidebarComposer::forgetParentCache((int) $parent->id);
+        }
 
         try {
             broadcast(new NotificationSent(
                 userId: $student->id,
-                message: $messages[$request->type],
+                message: $messageText,
                 type: $request->type
             ));
-        } catch (\Exception $e) {}
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Admin sendWarning broadcast failed', ['student_id' => $student->id, 'exception' => get_class($e)]);
+        }
 
         return back()->with('success', "Warning sent to {$student->name}.");
     }
@@ -752,9 +985,15 @@ class AdminController extends Controller
         abort_unless($student->role === 'student', 404);
         $section = Section::findOrFail($request->integer('section_id'));
         $student->update([
-            ...$request->only('name', 'course', 'year_level', 'semester', 'email'),
+            'name' => trim((string) $request->name),
+            'course' => $request->course,
+            'year_level' => $request->year_level,
+            'semester' => $request->semester,
+            'email' => strtolower(trim((string) $request->email)),
             'section' => $section->name,
         ]);
+        SidebarComposer::forgetStudentCache((int) $student->id);
+        AnalyticsService::forgetAdminDashboardCache();
         return redirect()->route('admin.students')->with('success', 'Student updated successfully.');
     }
 
@@ -763,7 +1002,10 @@ class AdminController extends Controller
         abort_unless($student->role === 'student', 404);
         $student->is_active = false;
         $student->save();
+        $student->tokens()->delete();
         $student->delete();
+        SidebarComposer::forgetStudentCache((int) $student->id);
+        AnalyticsService::forgetAdminDashboardCache();
         activity()->performedOn($student)->causedBy(Auth::user())->log("Deleted student account: {$student->name} ({$student->student_number})");
         return redirect()->route('admin.students')->with('success', 'Student deleted.');
     }
@@ -773,6 +1015,9 @@ class AdminController extends Controller
         abort_unless($student->role === 'student', 404);
         $student->is_active = false;
         $student->save();
+        $student->tokens()->delete();
+        SidebarComposer::forgetStudentCache((int) $student->id);
+        AnalyticsService::forgetAdminDashboardCache();
         activity()->performedOn($student)->causedBy(Auth::user())->log("Deactivated student account: {$student->name} ({$student->student_number})");
         return back()->with('success', "Student {$student->name} has been deactivated.");
     }
@@ -786,6 +1031,8 @@ class AdminController extends Controller
         }
         $student->is_active = true;
         $student->save();
+        SidebarComposer::forgetStudentCache((int) $student->id);
+        AnalyticsService::forgetAdminDashboardCache();
         activity()->performedOn($student)->causedBy(Auth::user())->log("Reactivated student account: {$student->name} ({$student->student_number})");
         return back()->with('success', "Student {$student->name} has been reactivated.");
     }
@@ -831,17 +1078,21 @@ class AdminController extends Controller
             );
         }
 
-        $subjects = $query->orderBy('year_level')->orderBy('code')->get();
+        $subjects = $query->orderBy('year_level')->orderBy('code')->limit(2000)->get();
         $filters = $request->only(['year_level', 'semester', 'course', 'search']);
-        $pdf = Pdf::loadView('admin.subjects._report', ['subjects' => $subjects, 'filters' => $filters, 'forPdf' => true]);
-        return $pdf->download('subjects-directory-' . now()->format('Y-m-d') . '.pdf');
+        $pdf = Pdf::loadView('admin.subjects._report', ['subjects' => $subjects, 'filters' => $filters, 'forPdf' => true])
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
+        return $pdf->download('subjects-directory-' . now('Asia/Manila')->format('Y-m-d') . '.pdf')
+            ->header('Cache-Control', 'private, no-store');
     }
 
 
 
     public function createSubject()
     {
-        $teachers = User::where('role', 'teacher')->orderBy('name')->get();
+        $teachers = User::where('role', 'teacher')
+            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+            ->orderBy('name')->get();
         return view('admin.subjects.create', compact('teachers'));
     }
 
@@ -859,15 +1110,25 @@ class AdminController extends Controller
         ]);
 
         if (!empty($data['instructor_id'])) {
-            $teacher = User::find((int) $data['instructor_id']);
+            $teacher = User::where('role', 'teacher')->find((int) $data['instructor_id']);
             if ($teacher) {
                 $data['instructor'] = $teacher->name;
             }
+        } else {
+            $data['instructor'] = null;
         }
 
-        $subject = Subject::create($data);
+        $subject = DB::transaction(function () use ($data, $request) {
+            $subject = Subject::create($data);
+            $this->saveSubjectSchedules($subject, $request);
+            return $subject;
+        });
 
-        $this->saveSubjectSchedules($subject, $request);
+        if ($subject->instructor_id) {
+            SidebarComposer::forgetTeacherCache((int) $subject->instructor_id);
+            AnalyticsService::forgetTeacherDashboardCache((int) $subject->instructor_id);
+        }
+        AnalyticsService::forgetAdminDashboardCache();
 
         return redirect()->route('admin.subjects')->with('success', 'Subject added.');
     }
@@ -876,17 +1137,22 @@ class AdminController extends Controller
     {
         $subject->load('schedules');
         $hasClassSchedules = ClassSchedule::where('subject_id', $subject->id)->exists();
-        $teachers = User::where('role', 'teacher')->orderBy('name')->get();
+        $teachers = User::where('role', 'teacher')
+            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+            ->orderBy('name')->get();
         return view('admin.subjects.edit', compact('subject', 'teachers', 'hasClassSchedules'));
     }
 
 
 
 
-    
+
     public function updateSubject(\App\Http\Requests\UpdateSubjectRequest $request, Subject $subject)
     {
-        DB::transaction(function () use ($request, $subject) {
+        $previousInstructorId = $subject->instructor_id;
+        $updatedInstructorId = null;
+
+        DB::transaction(function () use ($request, $subject, &$updatedInstructorId) {
             ClassScheduleLock::acquire();
             $subject = Subject::findOrFail($subject->id);
             $data = $request->only([
@@ -912,21 +1178,59 @@ class AdminController extends Controller
             }
 
             if (!empty($data['instructor_id'])) {
-                $data['instructor'] = User::findOrFail((int) $data['instructor_id'])->name;
+                $data['instructor'] = User::where('role', 'teacher')->findOrFail((int) $data['instructor_id'])->name;
+            } else {
+                $data['instructor'] = null;
             }
 
             $subject->update($data);
+            $updatedInstructorId = $subject->instructor_id;
             if (!$hasClassSchedules) {
                 $this->saveSubjectSchedules($subject, $request);
             }
         }, 3);
+
+        foreach (array_unique(array_filter([(int) $previousInstructorId, (int) $updatedInstructorId])) as $tid) {
+            SidebarComposer::forgetTeacherCache($tid);
+            AnalyticsService::forgetTeacherDashboardCache($tid);
+        }
+        AnalyticsService::forgetAdminDashboardCache();
 
         return redirect()->route('admin.subjects')->with('success', 'Subject updated successfully.');
     }
 
     public function destroySubject(Subject $subject)
     {
-        $subject->delete();
+        $blockedReason = DB::transaction(function () use ($subject): ?string {
+            ClassScheduleLock::acquire();
+            $locked = Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
+
+            if (ClassSchedule::where('subject_id', $locked->id)->exists()) {
+                return 'Remove all class schedules assigned to this subject before deleting it.';
+            }
+            if (\App\Models\AttendanceSession::where('subject_id', $locked->id)->where('active', true)->exists()) {
+                return 'Close active attendance sessions for this subject before deleting it.';
+            }
+
+            $locked->delete();
+            return null;
+        }, 3);
+
+        if ($blockedReason !== null) {
+            return redirect()->route('admin.subjects')->with('error', $blockedReason);
+        }
+
+        if ($subject->instructor_id) {
+            SidebarComposer::forgetTeacherCache((int) $subject->instructor_id);
+            AnalyticsService::forgetTeacherDashboardCache((int) $subject->instructor_id);
+        }
+        AnalyticsService::forgetAdminDashboardCache();
+
+        activity()
+            ->performedOn($subject)
+            ->causedBy(Auth::user())
+            ->log("Deleted subject: {$subject->code} ({$subject->name})");
+
         return redirect()->route('admin.subjects')->with('success', 'Subject deleted.');
     }
 
@@ -959,40 +1263,39 @@ class AdminController extends Controller
 
         $result = [];
         $i = 0;
-        
-        while ($i < strlen($days)) {
-            // Check for TH first (two characters)
-            if ($i < strlen($days) - 1 && substr($days, $i, 2) === 'TH') {
+        $len = strlen($days);
+
+        while ($i < $len) {
+            // Check multi-character tokens (SUN, SAT, THU, TUE, MON, WED, FRI, TH) BEFORE single characters
+            if ($i <= $len - 3 && substr($days, $i, 3) === 'SUN') {
+                $result[] = 'Sunday';
+                $i += 3;
+            } elseif ($i <= $len - 3 && substr($days, $i, 3) === 'SAT') {
+                $result[] = 'Saturday';
+                $i += 3;
+            } elseif ($i <= $len - 2 && substr($days, $i, 2) === 'TH') {
                 $result[] = 'Thursday';
                 $i += 2;
-            }
-            // Then check single characters
-            elseif ($days[$i] === 'M') {
+            } elseif ($days[$i] === 'M') {
                 $result[] = 'Monday';
                 $i++;
-            }
-            elseif ($days[$i] === 'T') {
+            } elseif ($days[$i] === 'T') {
                 $result[] = 'Tuesday';
                 $i++;
-            }
-            elseif ($days[$i] === 'W') {
+            } elseif ($days[$i] === 'W') {
                 $result[] = 'Wednesday';
                 $i++;
-            }
-            elseif ($days[$i] === 'F') {
+            } elseif ($days[$i] === 'F') {
                 $result[] = 'Friday';
                 $i++;
-            }
-            elseif ($days[$i] === 'S') {
+            } elseif ($days[$i] === 'S') {
                 $result[] = 'Saturday';
                 $i++;
-            }
-            elseif ($days[$i] === 'U') {
+            } elseif ($days[$i] === 'U') {
                 $result[] = 'Sunday';
                 $i++;
-            }
-            else {
-                // Skip unknown characters
+            } else {
+                // Skip separators / unknown characters
                 $i++;
             }
         }
@@ -1016,24 +1319,44 @@ class AdminController extends Controller
             return view('admin.attendance.index', compact('logs', 'records', 'subjects', 'tab'));
         }
 
-        // Summary View by Class & Subject
-        $query = Attendance::selectRaw('
-            date, 
-            subject_code, 
-            COUNT(id) as total,
-            SUM(CASE WHEN status = \'Present\' THEN 1 ELSE 0 END) as present_count,
-            SUM(CASE WHEN status = \'Late\' THEN 1 ELSE 0 END) as late_count,
-            SUM(CASE WHEN status = \'Absent\' AND (excused IS FALSE OR excused IS NULL) THEN 1 ELSE 0 END) as absent_count,
-            SUM(CASE WHEN excused IS TRUE THEN 1 ELSE 0 END) as excused_count
-        ')
-        ->with('subject')
-        ->groupBy('date', 'subject_code')
-        ->orderBy('date', 'desc');
+        // Summary View by Date & Subject (students only)
+        $query = Attendance::query()
+            ->join('users', 'attendances.user_id', '=', 'users.id')
+            ->where('users.role', 'student')
+            ->whereNull('users.deleted_at')
+            ->selectRaw("
+                attendances.date,
+                attendances.subject_code,
+                COUNT(attendances.id) as total,
+                SUM(CASE WHEN attendances.status = 'Present' AND (attendances.excused IS FALSE OR attendances.excused IS NULL) THEN 1 ELSE 0 END) as present_count,
+                SUM(CASE WHEN attendances.status = 'Late' AND (attendances.excused IS FALSE OR attendances.excused IS NULL) THEN 1 ELSE 0 END) as late_count,
+                SUM(CASE WHEN attendances.status = 'Absent' AND (attendances.excused IS FALSE OR attendances.excused IS NULL) THEN 1 ELSE 0 END) as absent_count,
+                SUM(CASE WHEN attendances.excused IS TRUE OR attendances.status = 'Excused' THEN 1 ELSE 0 END) as excused_count
+            ")
+            ->groupBy('attendances.date', 'attendances.subject_code')
+            ->orderBy('attendances.date', 'desc');
 
-        if ($request->filled('date'))    $query->where('date', Carbon::parse($request->date)->toDateString());
-        if ($request->filled('subject')) $query->where('subject_code', $request->subject);
-        
+        if ($request->filled('date') && is_string($request->date)) {
+            try {
+                $query->where('attendances.date', Carbon::parse($request->date, 'Asia/Manila')->toDateString());
+            } catch (\Throwable) {
+            }
+        }
+        if ($request->filled('subject') && is_string($request->subject)) {
+            $query->where('attendances.subject_code', trim($request->subject));
+        }
+
         $logs = $query->paginate(30)->withQueryString();
+
+        // Hydrate subject relation in one batch by subject_code so summary rows never show "Unknown Subject"
+        $codes = $logs->getCollection()->pluck('subject_code')->filter()->unique()->values();
+        if ($codes->isNotEmpty()) {
+            $subjectsByCode = Subject::withTrashed()->whereIn('code', $codes)->get()->keyBy('code');
+            $logs->getCollection()->each(static function ($row) use ($subjectsByCode): void {
+                $row->setRelation('subject', $subjectsByCode->get($row->subject_code));
+            });
+        }
+
         $records = collect();
 
         return view('admin.attendance.index', compact('logs', 'records', 'subjects', 'tab'));
@@ -1041,28 +1364,52 @@ class AdminController extends Controller
 
     public function overrideAttendanceRecord(Request $request, Attendance $attendance)
     {
-        $request->validate([
+        $validated = $request->validate([
             'status' => 'required|in:Present,Late,Absent,Excused',
             'reason' => 'required|string|max:255',
         ]);
 
-        $oldStatus = $attendance->status . ($attendance->excused ? ' (Excused)' : '');
-        $newStatus = $request->status;
-        $isExcused = $request->status === 'Excused';
-        $actualStatus = $isExcused ? 'Absent' : $request->status;
+        $newStatus = $validated['status'];
+        $reason = trim($validated['reason']);
+        $isExcused = $newStatus === 'Excused';
+        $actualStatus = $isExcused ? 'Absent' : $newStatus;
+        $oldStatus = '';
 
-        $attendance->update([
-            'status' => $actualStatus,
-            'excused' => $isExcused,
-            'excuse_note' => $request->reason,
-            'time_in' => in_array($actualStatus, ['Present', 'Late']) ? ($attendance->time_in ?? now()->format('H:i:s')) : null,
-        ]);
+        DB::transaction(function () use ($attendance, $actualStatus, $isExcused, $reason, &$oldStatus): void {
+            $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->firstOrFail();
+            $oldStatus = $locked->status . ($locked->excused ? ' (Excused)' : '');
+
+            $updatePayload = [
+                'status' => $actualStatus,
+                'excused' => $isExcused,
+                'excuse_note' => $isExcused ? $reason : null,
+                'escaped_at' => null,
+                'outside_since' => null,
+                'consecutive_outside_count' => 0,
+                'monitoring_status' => in_array($actualStatus, ['Present', 'Late'], true) ? 'verified' : 'cleared',
+            ];
+
+            if (in_array($actualStatus, ['Present', 'Late'], true) && empty($locked->time_in)) {
+                $updatePayload['time_in'] = now('Asia/Manila')->format('H:i:s');
+            }
+
+            $locked->update($updatePayload);
+        });
+
+        $attendance->refresh();
+        SidebarComposer::forgetStudentCache((int) $attendance->user_id);
+        $subject = $attendance->subject ?? Subject::where('code', $attendance->subject_code)->first();
+        if ($subject?->instructor_id) {
+            AnalyticsService::forgetTeacherDashboardCache((int) $subject->instructor_id, $attendance->date?->toDateString());
+        }
+        AnalyticsService::forgetAdminDashboardCache();
 
         $studentName = $attendance->user->name ?? 'Student';
         activity()
             ->performedOn($attendance)
             ->causedBy(Auth::user())
-            ->log("Admin override: Attendance ID #{$attendance->id} for {$studentName} changed from {$oldStatus} to {$newStatus}. Reason: {$request->reason}");
+            ->withProperties(['old_status' => $oldStatus, 'new_status' => $newStatus, 'reason' => $reason])
+            ->log("Admin override: Attendance ID #{$attendance->id} for {$studentName} changed from {$oldStatus} to {$newStatus}. Reason: {$reason}");
 
         return back()->with('success', "Attendance record updated to {$newStatus}.");
     }
@@ -1070,33 +1417,38 @@ class AdminController extends Controller
     public function exportAttendancePdf(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $query = $reportService->recordsQuery($request->query());
-        $logs = $query->get();
+        $logs = $query->limit(2000)->get();
         $filters = $request->only(['date', 'date_from', 'date_to', 'status', 'year_level', 'semester', 'course', 'subject']);
         $filters['student_name'] = $request->query('search', $request->query('student_name'));
-        
-        $pdf = Pdf::loadView('admin.attendance.pdf', compact('logs', 'filters'));
-        
-        $filename = 'attendance-logs-' . now()->format('Y-m-d-H-i-s') . '.pdf';
-        return $pdf->download($filename);
+
+        $pdf = Pdf::loadView('admin.attendance.pdf', compact('logs', 'filters'))
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
+
+        $filename = 'attendance-logs-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
+        return $pdf->download($filename)->header('Cache-Control', 'private, no-store');
     }
 
     public function previewAttendancePdf(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $query = $reportService->recordsQuery($request->query());
-        $logs = $query->get();
+        $logs = $query->limit(500)->get();
         $filters = $request->only(['date', 'date_from', 'date_to', 'status', 'year_level', 'semester', 'course', 'subject']);
         $filters['student_name'] = $request->query('search', $request->query('student_name'));
-        
-        return view('admin.attendance.preview', compact('logs', 'filters'));
+
+        return response()
+            ->view('admin.attendance.preview', compact('logs', 'filters'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function exportAttendanceCsv(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $query = $reportService->recordsQuery($request->query());
-        $logs = $query->get();
-        $filename = 'attendance-logs-' . now()->format('Y-m-d-H-i-s') . '.csv';
-        
-        return Excel::download(new AttendanceExport($logs), $filename);
+        $logs = $query->limit(5000)->get();
+        $filename = 'attendance-logs-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.csv';
+
+        $response = Excel::download(new AttendanceExport($logs), $filename);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response;
     }
 
     public function exportAttendanceExcel(Request $request, \App\Services\AttendanceReportService $reportService)
@@ -1107,28 +1459,44 @@ class AdminController extends Controller
 
 
     // ─────────────────────────────────────────
-    // NOTIFICATIONS (System-wide monitoring only)
+    // NOTIFICATIONS (Admin inbox & super-admin monitoring)
     // ─────────────────────────────────────────
 
     public function markAllNotificationsRead()
     {
-        Notification::where('user_id', auth()->id())->where('is_read', false)->update(['is_read' => true]);
+        Notification::where('user_id', auth()->id())
+            ->active()
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+        SidebarComposer::forgetAdminCache((int) auth()->id());
         return back()->with('success', 'All notifications marked as read.');
     }
 
     public function markNotificationRead(Notification $notification)
     {
-        abort_unless(auth()->user()->isAdmin(), 403);
+        $actor = auth()->user();
+        abort_unless($actor && $actor->isAdmin(), 403);
+        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403, 'You may only update your own notifications.');
+
         $notification->update(['is_read' => true]);
+        SidebarComposer::forgetAdminCache((int) $actor->id);
         return back()->with('success', 'Notification marked as read.');
     }
 
     public function notifications(Request $request)
     {
+        $actor = Auth::user();
         $query = Notification::query()->latest()->orderByDesc('id');
 
+        // Restrict data_entry admins strictly to their own notifications; super_admin & auditor may monitor system-wide
+        if (!$actor?->canViewAdminAuditLogs()) {
+            $query->where('user_id', $actor->id);
+        } elseif ($request->filled('user_id') && is_scalar($request->user_id) && ctype_digit((string) $request->user_id)) {
+            $query->where('user_id', (int) $request->user_id);
+        }
+
         // Filter by status (active/archived)
-        if ($request->filled('status')) {
+        if ($request->filled('status') && is_string($request->status)) {
             if ($request->status === 'archived') {
                 $query->archived();
             } else {
@@ -1139,18 +1507,14 @@ class AdminController extends Controller
         }
 
         // Filter by type
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-
-        // Filter by user
-        if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
+        if ($request->filled('type') && is_string($request->type)) {
+            $query->where('type', mb_substr(trim($request->type), 0, 60));
         }
 
         $search = $request->query('q');
         if (is_string($search) && trim($search) !== '') {
-            $query->whereLike('message', '%'.mb_substr(trim($search), 0, 100).'%');
+            $escaped = addcslashes(mb_substr(trim($search), 0, 100), '%_\\');
+            $query->whereLike('message', "%{$escaped}%");
         }
 
         $notifications = $query->paginate(20)->withQueryString();
@@ -1160,23 +1524,46 @@ class AdminController extends Controller
 
     public function archiveNotification(Notification $notification)
     {
-        // Verify the notification exists in the system (admin has system-wide access)
-        abort_unless(auth()->user()->isAdmin(), 403);
+        $actor = auth()->user();
+        abort_unless($actor && $actor->isAdmin(), 403);
+        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403);
+
         $notification->archive();
+        SidebarComposer::forgetAdminCache((int) $actor->id);
         return response()->json(['success' => true]);
     }
 
     public function unarchiveNotification(Notification $notification)
     {
-        abort_unless(auth()->user()->isAdmin(), 403);
+        $actor = auth()->user();
+        abort_unless($actor && $actor->isAdmin(), 403);
+        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403);
+
         $notification->unarchive();
+        SidebarComposer::forgetAdminCache((int) $actor->id);
         return response()->json(['success' => true]);
     }
 
     public function deleteNotification(Notification $notification)
     {
-        abort_unless(auth()->user()->isAdmin(), 403);
+        $actor = auth()->user();
+        abort_unless($actor && $actor->isAdmin(), 403);
+        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403);
+
+        $targetUserId = (int) $notification->user_id;
         $notification->delete();
+        SidebarComposer::forgetAdminCache((int) $actor->id);
+        if ($targetUserId !== (int) $actor->id) {
+            SidebarComposer::forgetStudentCache($targetUserId);
+            SidebarComposer::forgetTeacherCache($targetUserId);
+            SidebarComposer::forgetParentCache($targetUserId);
+        }
+
+        activity('system')
+            ->causedBy($actor)
+            ->withProperties(['notification_id' => $notification->id, 'target_user_id' => $targetUserId])
+            ->log('Deleted notification');
+
         return response()->json(['success' => true]);
     }
 
@@ -1201,14 +1588,16 @@ class AdminController extends Controller
 
     public function updateSettings(Request $request, \App\Services\FeatureFlagService $featureFlagService)
     {
+        abort_unless(Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+
         $request->validate([
             'school_name'               => 'nullable|string|max:255',
             'school_short_name'         => 'nullable|string|max:50',
             'school_subtitle'           => 'nullable|string|max:255',
             'academic_year'             => 'nullable|string|max:20',
             'current_semester'          => 'nullable|string|max:20',
-            'late_threshold'            => 'nullable|integer|min:1',
-            'absent_threshold'          => 'nullable|integer|min:1',
+            'late_threshold'            => 'nullable|integer|min:1|max:240',
+            'absent_threshold'          => 'nullable|integer|min:1|max:480',
             'warning_threshold'         => 'nullable|integer|min:1|max:10',
             'attendance_rate_threshold' => 'nullable|integer|min:1|max:100',
             'gps_lat'                   => 'nullable|numeric|between:-90,90',
@@ -1216,43 +1605,97 @@ class AdminController extends Controller
             'gps_radius'                => 'nullable|integer|min:10|max:1000',
             'qr_expiry'                 => 'nullable|integer|min:5|max:300',
             'require_biometric'         => 'nullable|in:0,1',
+            'auto_holiday'              => 'nullable|in:0,1',
+            'enforce_device_binding'    => 'nullable|in:0,1',
+            'anti_proxy_device_check'   => 'nullable|in:0,1',
+            'security_toggles_present'  => 'sometimes|in:1',
             'face_lockout_minutes'      => 'sometimes|required|integer|min:1|max:60',
             'face_verification_additional_factor' => 'sometimes|required|in:none,fingerprint,device,fingerprint_and_device',
-            'admin_ip_whitelist'        => 'nullable|string',
-            'feature_flags_present'    => 'sometimes|in:1',
-            'features'                 => 'sometimes|array',
-            'features.*'               => 'sometimes|boolean',
+            'admin_ip_whitelist'        => 'nullable|string|max:2000',
+            'feature_flags_present'     => 'sometimes|in:1',
+            'features'                  => 'sometimes|array',
+            'features.*'                => 'sometimes|boolean',
         ]);
+
+        // Ensure absent_threshold stays greater than late_threshold when both are configured
+        $lateVal = $request->filled('late_threshold') ? (int) $request->input('late_threshold') : (int) \App\Models\Setting::get('late_threshold', 15);
+        $absentVal = $request->filled('absent_threshold') ? (int) $request->input('absent_threshold') : (int) \App\Models\Setting::get('absent_threshold', 30);
+        if ($request->filled('late_threshold') || $request->filled('absent_threshold')) {
+            if ($absentVal <= $lateVal) {
+                throw ValidationException::withMessages([
+                    'absent_threshold' => 'Absent threshold must be greater than late threshold.',
+                ]);
+            }
+        }
+
+        // Validate every IP/CIDR entry and prevent the super admin from locking themselves out
+        if ($request->has('admin_ip_whitelist')) {
+            $entries = EnsureAdminIpWhitelisted::parseEntries($request->input('admin_ip_whitelist'));
+            foreach ($entries as $entry) {
+                if (!EnsureAdminIpWhitelisted::isValidEntry($entry)) {
+                    throw ValidationException::withMessages([
+                        'admin_ip_whitelist' => "Invalid IP address or CIDR entry: {$entry}",
+                    ]);
+                }
+            }
+
+            if ($entries !== [] && config('app.env') !== 'local') {
+                $currentIp = EnsureAdminIpWhitelisted::resolveClientIp($request);
+                if ($currentIp !== null && !EnsureAdminIpWhitelisted::isIpAllowed($currentIp, $entries)) {
+                    throw ValidationException::withMessages([
+                        'admin_ip_whitelist' => "Your current IP address ({$currentIp}) must be included in the whitelist to prevent admin lockout.",
+                    ]);
+                }
+            }
+        }
 
         $settingsToUpdate = [
             'school_name', 'school_short_name', 'school_subtitle', 'academic_year',
             'current_semester', 'late_threshold', 'absent_threshold', 'warning_threshold',
             'attendance_rate_threshold', 'gps_lat', 'gps_lng', 'gps_radius', 'qr_expiry', 'admin_ip_whitelist',
-            'face_lockout_minutes', 'face_verification_additional_factor'
+            'face_lockout_minutes', 'face_verification_additional_factor',
         ];
 
         $now = now();
         $rows = [];
+        $changedKeys = [];
         foreach ($settingsToUpdate as $key) {
             if ($request->has($key)) {
-                $rows[] = ['key' => $key, 'value' => $request->$key, 'created_at' => $now, 'updated_at' => $now];
+                $val = $key === 'admin_ip_whitelist'
+                    ? implode(', ', EnsureAdminIpWhitelisted::parseEntries($request->input($key)))
+                    : $request->input($key);
+                $rows[] = ['key' => $key, 'value' => $val, 'created_at' => $now, 'updated_at' => $now];
+                $changedKeys[] = $key;
             }
         }
 
+        $togglesSubmitted = $request->boolean('security_toggles_present');
         foreach (['require_biometric', 'auto_holiday', 'enforce_device_binding', 'anti_proxy_device_check'] as $toggleKey) {
-            $rows[] = ['key' => $toggleKey, 'value' => $request->has($toggleKey) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now];
+            if ($togglesSubmitted || $request->has($toggleKey)) {
+                $rows[] = ['key' => $toggleKey, 'value' => $request->boolean($toggleKey) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now];
+                $changedKeys[] = $toggleKey;
+            }
         }
 
-        \App\Models\Setting::upsert($rows, ['key'], ['value', 'updated_at']);
+        DB::transaction(function () use ($rows, $request, $featureFlagService, &$changedKeys): void {
+            if ($rows !== []) {
+                \App\Models\Setting::upsert($rows, ['key'], ['value', 'updated_at']);
+            }
+            if ($request->boolean('feature_flags_present')) {
+                foreach ($featureFlagService->defaults() as $key => $default) {
+                    $shortName = substr($key, strlen('feature.'));
+                    $enabled = $request->boolean('features.' . $shortName);
+                    $featureFlagService->set($key, $enabled, Auth::user());
+                    $changedKeys[] = $key;
+                }
+            }
+        });
         \App\Models\Setting::flushCache();
 
-        if ($request->boolean('feature_flags_present')) {
-            foreach ($featureFlagService->defaults() as $key => $default) {
-                $shortName = substr($key, strlen('feature.'));
-                $enabled = $request->boolean('features.' . $shortName);
-                $featureFlagService->set($key, $enabled, Auth::user());
-            }
-        }
+        activity('security')
+            ->causedBy(Auth::user())
+            ->withProperties(['keys' => array_values(array_unique($changedKeys)), 'ip' => $request->ip()])
+            ->log('Updated system settings');
 
         return back()->with('success', 'System settings updated successfully!');
     }
@@ -1264,31 +1707,53 @@ class AdminController extends Controller
             'password' => ['required', strong_password_rule(), 'confirmed'],
         ]);
 
-        if (!Hash::check($request->current_password, Auth::user()->password)) {
+        $user = Auth::user();
+        if (!Hash::check($request->current_password, $user->password)) {
             return back()->withErrors(['current_password' => 'Current password is incorrect']);
         }
 
-        Auth::user()->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
-        Auth::user()->tokens()->delete();
+        $user->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
+        $user->tokens()->delete();
+        AdminTwoFactor::clear($request);
+        $request->session()->regenerate();
+
+        activity('security')
+            ->performedOn($user)
+            ->causedBy($user)
+            ->withProperties(['ip' => $request->ip()])
+            ->log('Admin updated own password');
+
         return back()->with('success', 'Password updated successfully!');
     }
 
     public function resetPassword(Request $request, User $user)
     {
+        $actor = Auth::user();
+        abort_if((int) $user->id === (int) $actor->id, 403, 'You cannot reset your own password from this endpoint.');
+        abort_if($user->isAdmin() && !$actor->isSuperAdmin(), 403, 'Only super admins can reset an administrator account\'s password.');
+
         $request->validate([
             'password' => ['required', strong_password_rule(), 'confirmed'],
         ]);
 
-        // Prevent non-super-admins from resetting admin accounts
-        if ($user->isAdmin() && !Auth::user()->isSuperAdmin()) {
-            return back()->with('error', 'Only super admins can reset an administrator account\'s password.');
-        }
-
         $user->update([
             'password' => Hash::make($request->password),
             'must_change_password' => true,
+            'remember_token' => \Illuminate\Support\Str::random(60),
         ]);
         $user->tokens()->delete();
+        try {
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+            }
+        } catch (\Throwable) {
+        }
+
+        activity('security')
+            ->performedOn($user)
+            ->causedBy($actor)
+            ->withProperties(['target_role' => $user->role, 'ip' => $request->ip()])
+            ->log("Reset password for {$user->name}");
 
         return back()->with('success', "Password for {$user->name} has been reset successfully.");
     }
@@ -1296,11 +1761,17 @@ class AdminController extends Controller
     // ─────────────────────────────────────────
     // 2FA Admin Authentication
     // ─────────────────────────────────────────
-    public function twoFactorForm()
+    public function twoFactorForm(Request $request)
     {
         $user = Auth::user();
-        if (!$user || !$user->isAdmin()) return redirect()->route('login');
-        
+        if (!$user || !$user->isAdmin()) {
+            return redirect()->route('login');
+        }
+
+        if ($request->session()->has('admin_2fa_user_id') && AdminTwoFactor::isVerifiedFor($request, $user)) {
+            return redirect()->route('admin.dashboard');
+        }
+
         // Only send a new OTP if no valid unexpired one exists (prevents spam on page refresh)
         $validOtp = \App\Models\Otp::where('user_id', $user->id)
             ->where('purpose', 'admin_login')
@@ -1312,25 +1783,37 @@ class AdminController extends Controller
         $emailError = null;
 
         if (!$validOtp) {
-            $validOtp = \App\Models\Otp::generate($user->id, 'admin_login');
-            \Illuminate\Support\Facades\Log::info('Admin 2FA OTP generated', ['user_id' => $user->id]);
+            // Do NOT auto-generate (which resets failed attempts) when locked out or cooling down
+            if (\App\Models\Otp::hasExceededVerifyAttempts($user->id, 'admin_login')) {
+                $emailError = 'Too many failed verification attempts. Please wait for the lockout window or use Resend Code after cooldown.';
+            } elseif (\App\Models\Otp::getCooldownRemaining($user->id, 'admin_login') > 0) {
+                $cooldown = \App\Models\Otp::getCooldownRemaining($user->id, 'admin_login');
+                $emailError = "Please wait {$cooldown} seconds before requesting a new verification code.";
+            } else {
+                $validOtp = \App\Models\Otp::generate($user->id, 'admin_login');
+                \Illuminate\Support\Facades\Log::info('Admin 2FA OTP generated', ['user_id' => $user->id]);
 
-            try {
-                $deliveryResult = app(\App\Services\Email\EmailDeliveryService::class)->sendOtp($user->email, $validOtp->code, 'admin_login', $user->name);
-                if (!$deliveryResult->success) {
-                    $emailError = 'Unable to send the verification code to ' . $user->email . '. Please ensure the email address is valid and reachable, or use the Resend Code button below.';
-                    \Illuminate\Support\Facades\Log::error('Failed to deliver 2FA OTP: ' . $deliveryResult->error);
+                try {
+                    $deliveryResult = app(\App\Services\Email\EmailDeliveryService::class)->sendOtp($user->email, $validOtp->code, 'admin_login', $user->name);
+                    if (!$deliveryResult->success) {
+                        $validOtp->update(['used' => true]);
+                        $validOtp = null;
+                        $emailError = 'Unable to send the verification code to your email. Please use the Resend Code button below.';
+                        \Illuminate\Support\Facades\Log::error('Failed to deliver 2FA OTP: ' . $deliveryResult->error);
+                    }
+                } catch (\Throwable $e) {
+                    $validOtp->update(['used' => true]);
+                    $validOtp = null;
+                    \Illuminate\Support\Facades\Log::error('Failed to send 2FA OTP: ' . $e->getMessage());
+                    $emailError = 'Unable to send the verification code to your email. Please use the Resend Code button below.';
                 }
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error('Failed to send 2FA OTP: ' . $e->getMessage());
-                $emailError = 'Unable to send the verification code to ' . $user->email . '. Please ensure the email address is valid and reachable, or use the Resend Code button below.';
             }
         }
 
-        if (app()->environment('local', 'testing')) {
+        if ($validOtp && app()->environment('local', 'testing')) {
             session()->flash('dev_otp', $validOtp->code);
         }
-        
+
         return view('auth.admin_2fa', compact('emailError'));
     }
 
@@ -1352,7 +1835,9 @@ class AdminController extends Controller
         ]);
 
         $user = Auth::user();
-        if (!$user || !$user->isAdmin()) return redirect()->route('login');
+        if (!$user || !$user->isAdmin()) {
+            return redirect()->route('login');
+        }
 
         $otpClean = trim((string) $request->otp);
 
@@ -1361,14 +1846,27 @@ class AdminController extends Controller
             return back()->withErrors(['otp' => 'Too many attempts. Try again later or request a new code.']);
         }
 
-        $otpRecord = \App\Models\Otp::where('user_id', $user->id)
-            ->where('code', $otpClean)
-            ->where('purpose', 'admin_login')
-            ->where('used', false)
-            ->where('expires_at', '>', now())
-            ->latest()->first();
+        // Atomic locked lookup + constant-time code match to prevent concurrent OTP replay
+        $consumed = DB::transaction(function () use ($user, $otpClean): bool {
+            $candidates = \App\Models\Otp::where('user_id', $user->id)
+                ->where('purpose', 'admin_login')
+                ->where('used', false)
+                ->where('expires_at', '>', now())
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->get();
 
-        if (!$otpRecord) {
+            foreach ($candidates as $candidate) {
+                if (hash_equals((string) $candidate->code, $otpClean)) {
+                    $candidate->update(['used' => true]);
+                    return true;
+                }
+            }
+
+            return false;
+        });
+
+        if (!$consumed) {
             if (\App\Models\Otp::recordFailedVerify($user->id, 'admin_login') >= \App\Models\Otp::MAX_VERIFY_ATTEMPTS) {
                 \App\Models\Otp::invalidatePrevious($user->id, 'admin_login');
                 return back()->withErrors(['otp' => 'Too many attempts. Try again later or request a new code.']);
@@ -1379,15 +1877,16 @@ class AdminController extends Controller
                     ->where('used', false)
                     ->where('expires_at', '>', now())
                     ->latest()->first();
-                if ($latest) session()->flash('dev_otp', $latest->code);
+                if ($latest) {
+                    session()->flash('dev_otp', $latest->code);
+                }
             }
             return back()->withErrors(['otp' => 'Invalid or expired OTP. Please try again.']);
         }
 
-        $otpRecord->update(['used' => true]);
         \App\Models\Otp::clearFailedVerify($user->id, 'admin_login');
         $request->session()->regenerate();
-        $request->session()->put('admin_2fa_verified', true);
+        AdminTwoFactor::markVerified($request, $user);
 
         return redirect()->route('admin.dashboard')->with('success', 'Authentication successful.');
     }
@@ -1395,18 +1894,20 @@ class AdminController extends Controller
     public function resendTwoFactor(Request $request)
     {
         $user = Auth::user();
-        if (!$user || !$user->isAdmin()) return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        if (!$user || !$user->isAdmin()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
 
         $cooldown = \App\Models\Otp::getCooldownRemaining($user->id, 'admin_login');
         if ($cooldown > 0) {
             return response()->json([
-                'success'    => false,
-                'status'     => 'error',
-                'error'      => 'OTP_RATE_LIMITED',
-                'message'    => "Please wait {$cooldown} seconds before requesting a new verification code.",
-                'cooldown'   => $cooldown,
-                'retryAfter' => $cooldown,
-                'retry_after'=> $cooldown,
+                'success'     => false,
+                'status'      => 'error',
+                'error'       => 'OTP_RATE_LIMITED',
+                'message'     => "Please wait {$cooldown} seconds before requesting a new verification code.",
+                'cooldown'    => $cooldown,
+                'retryAfter'  => $cooldown,
+                'retry_after' => $cooldown,
             ], 429);
         }
 
@@ -1425,14 +1926,9 @@ class AdminController extends Controller
                 $resp['dev_otp'] = $otp->code;
             }
             return response()->json($resp);
-        } catch (\Exception $e) {
-            if (app()->environment('local', 'testing')) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'OTP generated (Email delivery failed: ' . $e->getMessage() . ')',
-                    'dev_otp' => $otp->code,
-                ]);
-            }
+        } catch (\Throwable $e) {
+            $otp->update(['used' => true]);
+            \Illuminate\Support\Facades\Log::error('Failed resending Admin 2FA OTP', ['user_id' => $user->id, 'exception' => get_class($e)]);
             return response()->json(['success' => false, 'message' => 'Failed to send OTP.'], 500);
         }
     }
@@ -1444,31 +1940,41 @@ class AdminController extends Controller
     // ─────────────────────────────────────────
     public function admins(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         $query = User::where('role', 'admin');
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($request->filled('search') && is_string($request->search)) {
+            $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
+                ->orWhere('employee_id', 'like', "%{$search}%")
             );
         }
 
-        $admins = $query->orderBy('name')->get();
+        if ($request->filled('department') && is_string($request->department)) {
+            $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
+            $query->where('department', 'like', "%{$dept}%");
+        }
+
+        $admins = $query->orderBy('name')->paginate(50)->withQueryString();
         return view('admin.admins.index', compact('admins'));
     }
 
     public function createAdmin()
     {
-        abort_if(!\Illuminate\Support\Facades\Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         return view('admin.admins.create');
     }
 
     public function storeAdmin(Request $request)
     {
-        abort_if(!\Illuminate\Support\Facades\Auth::user()->isSuperAdmin(), 403);
-        
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email', ''))),
+        ]);
+
         $request->validate([
             'name'        => 'required|string|max:255',
             'email'       => [
@@ -1487,35 +1993,42 @@ class AdminController extends Controller
         ]);
 
         $admin = User::create([
-            'name'        => $request->name,
-            'email'       => $request->email,
-            'password'    => Hash::make($request->password),
-            'role'        => 'admin',
-            'admin_sub_role' => 'data_entry',
-            'phone'       => $request->phone,
-            'department'  => $request->department,
+            'name'                 => trim((string) $request->name),
+            'email'                => strtolower(trim((string) $request->email)),
+            'password'             => Hash::make($request->password),
+            'role'                 => 'admin',
+            'admin_sub_role'       => 'data_entry',
+            'phone'                => $request->filled('phone') ? trim((string) $request->phone) : null,
+            'department'           => $request->filled('department') ? trim((string) $request->department) : null,
             'must_change_password' => true,
-            'email_verified_at' => now(),
+            'email_verified_at'    => now(),
         ]);
+
+        activity('security')
+            ->performedOn($admin)
+            ->causedBy(Auth::user())
+            ->withProperties(['admin_sub_role' => 'data_entry', 'ip' => $request->ip()])
+            ->log("Created admin account: {$admin->name} ({$admin->email})");
+
+        SidebarComposer::forgetAllAdminCaches();
 
         return redirect()->route('admin.admins')->with('success', 'Admin created successfully.');
     }
 
     public function editAdmin(User $admin)
     {
-        abort_if(!\Illuminate\Support\Facades\Auth::user()->isSuperAdmin(), 403);
-        if ($admin->role !== 'admin') {
-            abort(404);
-        }
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_unless($admin->role === 'admin', 404);
         return view('admin.admins.edit', compact('admin'));
     }
 
     public function updateAdmin(Request $request, User $admin)
     {
-        abort_if(!\Illuminate\Support\Facades\Auth::user()->isSuperAdmin(), 403);
-        if ($admin->role !== 'admin') {
-            abort(404);
-        }
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_unless($admin->role === 'admin', 404);
+
+        $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
+        $request->merge(['email' => $normalizedEmail]);
 
         $request->validate([
             'name'       => 'required|string|max:255',
@@ -1533,45 +2046,129 @@ class AdminController extends Controller
             'department' => 'nullable|string|max:255',
         ]);
 
-        $admin->update($request->only([
-            'name', 'email', 'phone', 'department'
-        ]));
+        $emailChanged = strtolower((string) $admin->email) !== $normalizedEmail;
+        if ($emailChanged && (int) $admin->id === (int) Auth::id()) {
+            return back()->withErrors(['email' => 'Use your Profile Email OTP flow to change your own administrator email address.']);
+        }
+
+        $admin->update([
+            'name' => trim((string) $request->name),
+            'email' => $normalizedEmail,
+            'phone' => $request->filled('phone') ? trim((string) $request->phone) : null,
+            'department' => $request->filled('department') ? trim((string) $request->department) : null,
+        ]);
+
+        if ($emailChanged) {
+            $admin->tokens()->delete();
+            try {
+                if (config('session.driver') === 'database') {
+                    DB::table(config('session.table', 'sessions'))->where('user_id', $admin->id)->delete();
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        activity('security')
+            ->performedOn($admin)
+            ->causedBy(Auth::user())
+            ->withProperties(['email_changed' => $emailChanged, 'ip' => $request->ip()])
+            ->log("Updated admin account: {$admin->name} ({$admin->email})");
+
+        SidebarComposer::forgetAdminCache((int) $admin->id);
 
         return redirect()->route('admin.admins')->with('success', 'Admin updated successfully.');
     }
 
     public function destroyAdmin(User $admin)
     {
-        abort_if(!\Illuminate\Support\Facades\Auth::user()->isSuperAdmin(), 403);
-        if ($admin->role !== 'admin') {
-            abort(404);
-        }
-        
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_unless($admin->role === 'admin', 404);
+
         // Prevent deleting oneself
-        if ($admin->id === Auth::id()) {
+        if ((int) $admin->id === (int) Auth::id()) {
             return redirect()->route('admin.admins')->with('error', 'You cannot delete your own account.');
         }
 
-        $admin->is_active = false;
-        $admin->save();
-        $admin->delete();
-        activity()->performedOn($admin)->causedBy(Auth::user())->log("Deleted admin account: {$admin->name} ({$admin->email})");
+        $blockedLastSuperAdmin = DB::transaction(function () use ($admin): bool {
+            $locked = User::whereKey($admin->id)->lockForUpdate()->firstOrFail();
+            if ($locked->isSuperAdmin() && $locked->isActive()) {
+                $activeSuperAdmins = User::where('role', 'admin')
+                    ->where('admin_sub_role', 'super_admin')
+                    ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+                    ->lockForUpdate()
+                    ->count();
+                if ($activeSuperAdmins <= 1) {
+                    return true;
+                }
+            }
+
+            $locked->is_active = false;
+            $locked->save();
+            $locked->tokens()->delete();
+            $locked->delete();
+            return false;
+        });
+
+        if ($blockedLastSuperAdmin) {
+            return redirect()->route('admin.admins')->with('error', 'Cannot delete the last active Super Admin account.');
+        }
+
+        try {
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $admin->id)->delete();
+            }
+        } catch (\Throwable) {
+        }
+
+        SidebarComposer::forgetAllAdminCaches();
+        activity('security')->performedOn($admin)->causedBy(Auth::user())->log("Deleted admin account: {$admin->name} ({$admin->email})");
         return redirect()->route('admin.admins')->with('success', 'Admin deleted.');
     }
 
     public function deactivateAdmin(User $admin)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
-        abort_if($admin->id === Auth::id(), 400, 'You cannot deactivate your own account.');
-        $admin->is_active = false;
-        $admin->save();
-        activity()->performedOn($admin)->causedBy(Auth::user())->log("Deactivated admin account: {$admin->name} ({$admin->email})");
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_unless($admin->role === 'admin', 404);
+        abort_if((int) $admin->id === (int) Auth::id(), 400, 'You cannot deactivate your own account.');
+
+        $blockedLastSuperAdmin = DB::transaction(function () use ($admin): bool {
+            $locked = User::whereKey($admin->id)->lockForUpdate()->firstOrFail();
+            if ($locked->isSuperAdmin() && $locked->isActive()) {
+                $activeSuperAdmins = User::where('role', 'admin')
+                    ->where('admin_sub_role', 'super_admin')
+                    ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+                    ->lockForUpdate()
+                    ->count();
+                if ($activeSuperAdmins <= 1) {
+                    return true;
+                }
+            }
+
+            $locked->is_active = false;
+            $locked->save();
+            $locked->tokens()->delete();
+            return false;
+        });
+
+        if ($blockedLastSuperAdmin) {
+            return back()->with('error', 'Cannot deactivate the last active Super Admin account.');
+        }
+
+        try {
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $admin->id)->delete();
+            }
+        } catch (\Throwable) {
+        }
+
+        SidebarComposer::forgetAllAdminCaches();
+        activity('security')->performedOn($admin)->causedBy(Auth::user())->log("Deactivated admin account: {$admin->name} ({$admin->email})");
         return back()->with('success', "Admin {$admin->name} has been deactivated.");
     }
 
     public function reactivateAdmin($id)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         $admin = User::withTrashed()->findOrFail((int) $id);
         abort_unless($admin->role === 'admin', 404);
         if ($admin->trashed()) {
@@ -1579,7 +2176,8 @@ class AdminController extends Controller
         }
         $admin->is_active = true;
         $admin->save();
-        activity()->performedOn($admin)->causedBy(Auth::user())->log("Reactivated admin account: {$admin->name} ({$admin->email})");
+        SidebarComposer::forgetAllAdminCaches();
+        activity('security')->performedOn($admin)->causedBy(Auth::user())->log("Reactivated admin account: {$admin->name} ({$admin->email})");
         return back()->with('success', "Admin {$admin->name} has been reactivated.");
     }
 
@@ -1603,8 +2201,8 @@ class AdminController extends Controller
             $query->withTrashed();
         }
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($request->filled('search') && is_string($request->search)) {
+            $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
@@ -1612,8 +2210,9 @@ class AdminController extends Controller
             );
         }
 
-        if ($request->filled('department')) {
-            $query->where('department', 'like', "%{$request->department}%");
+        if ($request->filled('department') && is_string($request->department)) {
+            $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
+            $query->where('department', 'like', "%{$dept}%");
         }
 
         $teachers = $query->orderBy('name')->paginate(50)->withQueryString();
@@ -1622,10 +2221,19 @@ class AdminController extends Controller
 
     public function searchTeachers(Request $request)
     {
+        $status = $request->input('status', 'active');
         $query = User::where('role', 'teacher');
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($status === 'deactivated') {
+            $query->withTrashed()->where(fn ($q) => $q->whereNotNull('deleted_at')->orWhere('is_active', false));
+        } elseif ($status === 'all') {
+            $query->withTrashed();
+        } else {
+            $query->whereNull('deleted_at')->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true));
+        }
+
+        if ($request->filled('search') && is_string($request->search)) {
+            $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
@@ -1633,16 +2241,17 @@ class AdminController extends Controller
             );
         }
 
-        if ($request->filled('department')) {
-            $query->where('department', 'like', "%{$request->department}%");
+        if ($request->filled('department') && is_string($request->department)) {
+            $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
+            $query->where('department', 'like', "%{$dept}%");
         }
 
-        $teachers = $query->orderBy('name')->get();
+        $teachers = $query->orderBy('name')->paginate(50)->withQueryString();
 
         return response()->json([
             'html'  => view('admin.teachers._rows', compact('teachers'))->render(),
-            'total' => $teachers->count(),
-        ]);
+            'total' => $teachers->total(),
+        ], 200, ['Cache-Control' => 'private, no-store']);
     }
 
     /**
@@ -1657,7 +2266,7 @@ class AdminController extends Controller
 
         $callback = function () {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Name', 'Employee ID', 'Email', 'Department', 'Position', 'Specialization', 'Password']);
+            fputcsv($handle, ['Name', 'Employee ID', 'Email', 'Department', 'Position', 'Specialization', 'Password'], ',', '"', '');
             fclose($handle);
         };
 
@@ -1673,19 +2282,17 @@ class AdminController extends Controller
             'csv_file' => 'required|file|mimes:csv,txt|max:5120',
         ]);
 
-        $file = $request->file('csv_file');
-        $path = $file->getRealPath();
-
-        $rows = array_map('str_getcsv', file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
-        if (empty($rows) || count($rows) < 2) {
+        $parsed = $this->readCsvRows($request->file('csv_file')->getRealPath(), 500);
+        $rawHeaders = $parsed['headers'];
+        $rows = $parsed['rows'];
+        if (empty($rawHeaders) || empty($rows)) {
             return back()->with('error', 'The uploaded CSV file is empty or missing data rows.');
         }
 
         // Normalize headers
-        $rawHeaders = array_shift($rows);
         $headerMap = [];
         foreach ($rawHeaders as $idx => $headerName) {
-            $clean = strtolower(trim(str_replace([' ', '_', '-'], '', $headerName)));
+            $clean = strtolower(trim(str_replace([' ', '_', '-'], '', (string) $headerName)));
             $headerMap[$clean] = $idx;
         }
 
@@ -1707,72 +2314,102 @@ class AdminController extends Controller
         $passwordSkipped = 0;
         $usedPasswordFingerprints = [];
 
-        foreach ($rows as $row) {
-            $name  = isset($row[$nameIdx]) ? trim($row[$nameIdx]) : '';
-            $email = isset($row[$emailIdx]) ? strtolower(trim($row[$emailIdx])) : '';
+        foreach (array_chunk($rows, 100) as $chunk) {
+            DB::transaction(function () use ($chunk, $nameIdx, $emailIdx, $idIdx, $deptIdx, $posIdx, $specIdx, $passIdx, &$created, &$updated, &$skipped, &$passwordSkipped, &$usedPasswordFingerprints) {
+                foreach ($chunk as $row) {
+                    $name  = isset($row[$nameIdx]) ? trim((string) $row[$nameIdx]) : '';
+                    $email = isset($row[$emailIdx]) ? strtolower(trim((string) $row[$emailIdx])) : '';
 
-            if (empty($name) || empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $skipped++;
-                continue;
-            }
-
-            $employeeId    = ($idIdx !== null && isset($row[$idIdx])) ? trim($row[$idIdx]) : null;
-            $department    = ($deptIdx !== null && isset($row[$deptIdx])) ? trim($row[$deptIdx]) : null;
-            $position      = ($posIdx !== null && isset($row[$posIdx])) ? trim($row[$posIdx]) : 'Instructor';
-            $specialization= ($specIdx !== null && isset($row[$specIdx])) ? trim($row[$specIdx]) : null;
-            $plainPassword = ($passIdx !== null && isset($row[$passIdx]) && trim($row[$passIdx]) !== '') ? trim($row[$passIdx]) : null;
-
-            $existing = User::withTrashed()
-                ->where(function ($q) use ($employeeId, $email) {
-                    if (!empty($employeeId)) {
-                        $q->where('employee_id', $employeeId);
+                    if ($name === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                        $skipped++;
+                        continue;
                     }
-                    $q->orWhere('email', $email);
-                })
-                ->first();
 
-            $attributes = [
-                'name'              => $name,
-                'email'             => $email,
-                'employee_id'       => $employeeId ?: null,
-                'department'        => $department ?: null,
-                'position'          => $position ?: 'Instructor',
-                'specialization'    => $specialization ?: null,
-                'role'              => 'teacher',
-                'email_verified_at' => now(),
-            ];
+                    $employeeId     = ($idIdx !== null && isset($row[$idIdx]) && trim((string) $row[$idIdx]) !== '') ? trim((string) $row[$idIdx]) : null;
+                    $department     = ($deptIdx !== null && isset($row[$deptIdx]) && trim((string) $row[$deptIdx]) !== '') ? trim((string) $row[$deptIdx]) : null;
+                    $position       = ($posIdx !== null && isset($row[$posIdx]) && trim((string) $row[$posIdx]) !== '') ? trim((string) $row[$posIdx]) : 'Instructor';
+                    $specialization = ($specIdx !== null && isset($row[$specIdx]) && trim((string) $row[$specIdx]) !== '') ? trim((string) $row[$specIdx]) : null;
+                    $plainPassword  = ($passIdx !== null && isset($row[$passIdx]) && trim((string) $row[$passIdx]) !== '') ? trim((string) $row[$passIdx]) : null;
 
-            if ($existing) {
-                if ($existing->trashed()) {
-                    $existing->restore();
+                    $byEmail = User::withTrashed()->where('email', $email)->first();
+                    $byEmpId = $employeeId !== null ? User::withTrashed()->where('employee_id', $employeeId)->first() : null;
+
+                    if ($byEmail && $byEmpId && (int) $byEmail->id !== (int) $byEmpId->id) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    $existing = $byEmail ?: $byEmpId;
+
+                    if ($existing) {
+                        // CRITICAL SECURITY CHECK: Never overwrite, promote, or demote non-teacher accounts (e.g. super_admin, student, parent)
+                        if ($existing->role !== 'teacher') {
+                            $skipped++;
+                            \Illuminate\Support\Facades\Log::warning("CSV Teacher Import skipped row for '{$email}': Account exists with role '{$existing->role}'.");
+                            continue;
+                        }
+
+                        if ($existing->trashed()) {
+                            $existing->restore();
+                        }
+                        $existing->update([
+                            'name'              => $name,
+                            'email'             => $email,
+                            'employee_id'       => $employeeId ?: $existing->employee_id,
+                            'department'        => $department ?? $existing->department,
+                            'position'          => $position ?: ($existing->position ?? 'Instructor'),
+                            'specialization'    => $specialization ?? $existing->specialization,
+                            'is_active'         => true,
+                            'email_verified_at' => $existing->email_verified_at ?? now(),
+                        ]);
+                        $updated++;
+                    } else {
+                        $passValidator = \Illuminate\Support\Facades\Validator::make(
+                            ['password' => $plainPassword],
+                            ['password' => ['required', strong_password_rule()]]
+                        );
+                        if ($passValidator->fails()) {
+                            $skipped++;
+                            $passwordSkipped++;
+                            continue;
+                        }
+
+                        $passwordFingerprint = hash('sha256', (string) $plainPassword);
+                        if (isset($usedPasswordFingerprints[$passwordFingerprint])) {
+                            $skipped++;
+                            $passwordSkipped++;
+                            continue;
+                        }
+                        $usedPasswordFingerprints[$passwordFingerprint] = true;
+
+                        User::create([
+                            'name'                 => $name,
+                            'email'                => $email,
+                            'employee_id'          => $employeeId,
+                            'department'           => $department,
+                            'position'             => $position,
+                            'specialization'       => $specialization,
+                            'role'                 => 'teacher',
+                            'is_active'            => true,
+                            'password'             => Hash::make((string) $plainPassword),
+                            'must_change_password' => true,
+                            'email_verified_at'    => now(),
+                        ]);
+                        $created++;
+                    }
                 }
-                $existing->update($attributes);
-                $updated++;
-            } else {
-                if ($plainPassword === null || strlen($plainPassword) < 12) {
-                    $skipped++;
-                    $passwordSkipped++;
-                    continue;
-                }
-
-                $passwordFingerprint = hash('sha256', $plainPassword);
-                if (isset($usedPasswordFingerprints[$passwordFingerprint])) {
-                    $skipped++;
-                    $passwordSkipped++;
-                    continue;
-                }
-                $usedPasswordFingerprints[$passwordFingerprint] = true;
-
-                $attributes['password'] = Hash::make($plainPassword);
-                $attributes['must_change_password'] = true;
-                User::create($attributes);
-                $created++;
-            }
+            });
         }
+
+        activity('system')
+            ->causedBy(Auth::user())
+            ->withProperties(['created' => $created, 'updated' => $updated, 'skipped' => $skipped, 'ip' => $request->ip()])
+            ->log('Imported teachers via CSV');
+        AnalyticsService::forgetAdminDashboardCache();
 
         $message = "Import completed: {$created} new instructors added, {$updated} updated.";
         if ($passwordSkipped > 0) {
-            $message .= " ({$passwordSkipped} new rows skipped because each needs a distinct password of at least 12 characters.)";
+            $message .= " ({$passwordSkipped} new rows skipped because each needs a distinct strong password.)";
         }
         if ($skipped > $passwordSkipped) {
             $message .= ' (' . ($skipped - $passwordSkipped) . ' invalid or conflicting rows skipped).';
@@ -1783,10 +2420,11 @@ class AdminController extends Controller
 
     public function exportTeachersCsv(Request $request)
     {
-        $query = User::where('role', 'teacher');
+        $query = User::where('role', 'teacher')
+            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true));
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($request->filled('search') && is_string($request->search)) {
+            $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
@@ -1794,30 +2432,32 @@ class AdminController extends Controller
             );
         }
 
-        if ($request->filled('department')) {
-            $query->where('department', 'like', "%{$request->department}%");
+        if ($request->filled('department') && is_string($request->department)) {
+            $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
+            $query->where('department', 'like', "%{$dept}%");
         }
-
-        $teachers = $query->orderBy('name')->get();
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="teachers-' . now()->format('Y-m-d-H-i-s') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="teachers-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.csv"',
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
         ];
 
-        $callback = function () use ($teachers) {
+        $callback = function () use ($query) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Name', 'Employee ID', 'Email', 'Department', 'Position', 'Specialization']);
-            foreach ($teachers as $teacher) {
-                fputcsv($handle, [
-                    $this->sanitizeField($teacher->name),
-                    $this->sanitizeField($teacher->employee_id ?? 'N/A'),
-                    $this->sanitizeField($teacher->email),
-                    $this->sanitizeField($teacher->department ?? 'General'),
-                    $this->sanitizeField($teacher->position ?? 'Instructor'),
-                    $this->sanitizeField($teacher->specialization ?? 'N/A'),
-                ]);
-            }
+            fputcsv($handle, ['Name', 'Employee ID', 'Email', 'Department', 'Position', 'Specialization'], ',', '"', '');
+            $query->orderBy('name')->chunk(500, function ($teachers) use ($handle) {
+                foreach ($teachers as $teacher) {
+                    fputcsv($handle, [
+                        $this->sanitizeField($teacher->name),
+                        $this->sanitizeField($teacher->employee_id ?? 'N/A'),
+                        $this->sanitizeField($teacher->email),
+                        $this->sanitizeField($teacher->department ?? 'General'),
+                        $this->sanitizeField($teacher->position ?? 'Instructor'),
+                        $this->sanitizeField($teacher->specialization ?? 'N/A'),
+                    ], ',', '"', '');
+                }
+            });
             fclose($handle);
         };
 
@@ -1826,10 +2466,11 @@ class AdminController extends Controller
 
     public function exportTeachersPdf(Request $request)
     {
-        $query = User::where('role', 'teacher');
+        $query = User::where('role', 'teacher')
+            ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true));
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($request->filled('search') && is_string($request->search)) {
+            $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
@@ -1837,15 +2478,17 @@ class AdminController extends Controller
             );
         }
 
-        if ($request->filled('department')) {
-            $query->where('department', 'like', "%{$request->department}%");
+        if ($request->filled('department') && is_string($request->department)) {
+            $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
+            $query->where('department', 'like', "%{$dept}%");
         }
 
-        $teachers = $query->orderBy('name')->get();
-        $pdf = Pdf::loadView('admin.teachers.pdf', compact('teachers'));
+        $teachers = $query->orderBy('name')->limit(2000)->get();
+        $pdf = Pdf::loadView('admin.teachers.pdf', compact('teachers'))
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
 
-        $filename = 'teachers-' . now()->format('Y-m-d-H-i-s') . '.pdf';
-        return $pdf->download($filename);
+        $filename = 'teachers-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
+        return $pdf->download($filename)->header('Cache-Control', 'private, no-store');
     }
 
     public function createTeacher()
@@ -1855,18 +2498,28 @@ class AdminController extends Controller
 
     public function storeTeacher(RegisterUserRequest $request)
     {
+        $department = $request->department === 'Other' && $request->filled('custom_department')
+            ? trim((string) $request->custom_department)
+            : ($request->filled('department') ? trim((string) $request->department) : null);
 
         $teacher = User::create([
-            'name'        => trim($request->name),
-            'employee_id' => $request->employee_id,
-            'email'       => strtolower(trim($request->email)),
-            'department'  => $request->department,
-            'position'    => $request->position,
-            'password'    => Hash::make($request->password),
-            'role'        => 'teacher',
+            'name'                 => trim((string) $request->name),
+            'employee_id'          => $request->filled('employee_id') ? trim((string) $request->employee_id) : null,
+            'email'                => strtolower(trim((string) $request->email)),
+            'department'           => $department,
+            'position'             => $request->filled('position') ? trim((string) $request->position) : null,
+            'specialization'       => $request->filled('specialization') ? trim((string) $request->specialization) : null,
+            'password'             => Hash::make($request->password),
+            'role'                 => 'teacher',
             'must_change_password' => true,
-            'email_verified_at' => now(),
+            'email_verified_at'    => now(),
         ]);
+
+        activity()
+            ->performedOn($teacher)
+            ->causedBy(Auth::user())
+            ->log("Created teacher account: {$teacher->name} ({$teacher->employee_id})");
+        AnalyticsService::forgetAdminDashboardCache();
 
         return redirect()->route('admin.teachers')
             ->with('success', "Teacher '{$teacher->name}' added successfully.");
@@ -1881,6 +2534,8 @@ class AdminController extends Controller
     public function updateTeacher(Request $request, User $teacher)
     {
         abort_unless($teacher->role === 'teacher', 404);
+
+        $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
 
         $request->validate([
             'name'        => 'required|string|max:255',
@@ -1899,7 +2554,23 @@ class AdminController extends Controller
             'position'    => 'nullable|string|max:100',
         ]);
 
-        $teacher->update($request->only('name', 'employee_id', 'email', 'department', 'position'));
+        $oldName = (string) $teacher->name;
+        $newName = trim((string) $request->name);
+
+        $teacher->update([
+            'name'        => $newName,
+            'employee_id' => trim((string) $request->employee_id),
+            'email'       => strtolower(trim((string) $request->email)),
+            'department'  => $request->filled('department') ? trim((string) $request->department) : null,
+            'position'    => $request->filled('position') ? trim((string) $request->position) : null,
+        ]);
+
+        if ($oldName !== (string) $teacher->name) {
+            Subject::where('instructor_id', $teacher->id)->update(['instructor' => $teacher->name]);
+        }
+
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetAdminDashboardCache();
 
         return redirect()->route('admin.teachers')
             ->with('success', 'Teacher updated successfully.');
@@ -1910,7 +2581,10 @@ class AdminController extends Controller
         abort_unless($teacher->role === 'teacher', 404);
         $teacher->is_active = false;
         $teacher->save();
+        $teacher->tokens()->delete();
         $teacher->delete();
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetAdminDashboardCache();
         activity()->performedOn($teacher)->causedBy(Auth::user())->log("Deleted teacher account: {$teacher->name} ({$teacher->employee_id})");
         return redirect()->route('admin.teachers')->with('success', 'Teacher deleted.');
     }
@@ -1920,6 +2594,9 @@ class AdminController extends Controller
         abort_unless($teacher->role === 'teacher', 404);
         $teacher->is_active = false;
         $teacher->save();
+        $teacher->tokens()->delete();
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetAdminDashboardCache();
         activity()->performedOn($teacher)->causedBy(Auth::user())->log("Deactivated teacher account: {$teacher->name} ({$teacher->employee_id})");
         return back()->with('success', "Teacher {$teacher->name} has been deactivated.");
     }
@@ -1933,13 +2610,14 @@ class AdminController extends Controller
         }
         $teacher->is_active = true;
         $teacher->save();
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetAdminDashboardCache();
         activity()->performedOn($teacher)->causedBy(Auth::user())->log("Reactivated teacher account: {$teacher->name} ({$teacher->employee_id})");
         return back()->with('success', "Teacher {$teacher->name} has been reactivated.");
     }
 
 
 
-    // ─────────────────────────────────────────
     // ─────────────────────────────────────────
     // CORRECTION MANAGEMENT (Admin-level)
     // ─────────────────────────────────────────
@@ -1948,7 +2626,7 @@ class AdminController extends Controller
         $query = \App\Models\AttendanceCorrection::with(['user', 'attendance.subject'])
             ->orderBy('created_at', 'desc');
 
-        if ($request->filled('status')) {
+        if ($request->filled('status') && is_string($request->status)) {
             $query->where('status', $request->status);
         }
 
@@ -1958,86 +2636,218 @@ class AdminController extends Controller
 
     public function approveCorrection(\App\Models\AttendanceCorrection $correction)
     {
+        $actor = Auth::user();
+
         try {
-            \Illuminate\Support\Facades\DB::beginTransaction();
+            $result = DB::transaction(function () use ($correction, $actor): array {
+                $locked = \App\Models\AttendanceCorrection::whereKey($correction->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $correction->update([
-                'status' => 'approved',
-                'teacher_notes' => 'Approved by Administrator ' . Auth::user()->name,
-            ]);
+                if ($locked->status !== 'pending') {
+                    return ['processed' => false, 'status' => $locked->status, 'attendance' => null];
+                }
 
-            // Update original attendance
-            $attendance = $correction->attendance;
-            if ($attendance) {
-                $attendance->status = 'Present';
-                $attendance->save();
-            }
+                $locked->update([
+                    'status' => 'approved',
+                    'teacher_notes' => 'Approved by Administrator ' . $actor->name,
+                ]);
 
-            \Illuminate\Support\Facades\DB::commit();
-            return back()->with('success', 'Correction request approved.');
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\DB::rollBack();
-            \Illuminate\Support\Facades\Log::error('Correction approval error: ' . $e->getMessage());
+                $attendance = $locked->attendance_id
+                    ? Attendance::whereKey($locked->attendance_id)->lockForUpdate()->first()
+                    : null;
+
+                if ($attendance) {
+                    $attendance->update([
+                        'status' => 'Present',
+                        'excused' => false,
+                        'excuse_note' => null,
+                        'escaped_at' => null,
+                        'outside_since' => null,
+                        'consecutive_outside_count' => 0,
+                        'monitoring_status' => 'verified',
+                        'time_in' => $attendance->time_in ?: now('Asia/Manila')->format('H:i:s'),
+                    ]);
+                }
+
+                return ['processed' => true, 'status' => 'approved', 'attendance' => $attendance, 'correction' => $locked];
+            });
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Correction approval error', ['correction_id' => $correction->id, 'exception' => get_class($e)]);
             return back()->with('error', 'Error approving correction.');
         }
+
+        if (!$result['processed']) {
+            return back()->with('error', 'This correction request has already been ' . $result['status'] . '.');
+        }
+
+        $this->notifyAndClearAfterCorrectionReview($result['correction'], 'approved', $actor);
+
+        return back()->with('success', 'Correction request approved.');
     }
 
     public function rejectCorrection(Request $request, \App\Models\AttendanceCorrection $correction)
     {
         $request->validate([
-            'admin_notes' => 'nullable|string|max:500'
+            'admin_notes' => 'nullable|string|max:500',
         ]);
 
-        $correction->update([
-            'status' => 'rejected',
-            'teacher_notes' => $request->admin_notes ?: 'Rejected by Administrator ' . Auth::user()->name,
-        ]);
+        $actor = Auth::user();
+        $notes = trim((string) $request->input('admin_notes', '')) ?: ('Rejected by Administrator ' . $actor->name);
+
+        $result = DB::transaction(function () use ($correction, $notes): array {
+            $locked = \App\Models\AttendanceCorrection::whereKey($correction->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== 'pending') {
+                return ['processed' => false, 'status' => $locked->status, 'correction' => $locked];
+            }
+
+            $locked->update([
+                'status' => 'rejected',
+                'teacher_notes' => $notes,
+            ]);
+
+            return ['processed' => true, 'status' => 'rejected', 'correction' => $locked];
+        });
+
+        if (!$result['processed']) {
+            return back()->with('error', 'This correction request has already been ' . $result['status'] . '.');
+        }
+
+        $this->notifyAndClearAfterCorrectionReview($result['correction'], 'rejected', $actor);
 
         return back()->with('success', 'Correction request rejected.');
     }
 
     public function bulkApproveCorrections(Request $request)
     {
-        $ids = $request->input('selected_ids', []);
-        if (empty($ids)) {
-            return back()->with('error', 'No correction requests selected.');
-        }
+        // Support both `ids` (UI checkbox name) and legacy `selected_ids`
+        $rawIds = $request->input('ids', $request->input('selected_ids', []));
+        $request->merge(['ids' => $rawIds]);
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'integer|exists:attendance_corrections,id',
+        ]);
 
-        $corrections = \App\Models\AttendanceCorrection::with('attendance')
-            ->whereIn('id', $ids)
-            ->where('status', 'pending')
-            ->get();
+        $actor = Auth::user();
+        $processed = DB::transaction(function () use ($validated, $actor) {
+            $corrections = \App\Models\AttendanceCorrection::whereIn('id', $validated['ids'])
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->get();
 
-        if ($corrections->isNotEmpty()) {
-            DB::transaction(function () use ($corrections) {
-                \App\Models\AttendanceCorrection::whereIn('id', $corrections->modelKeys())->update([
+            if ($corrections->isEmpty()) {
+                return collect();
+            }
+
+            $nowTime = now('Asia/Manila')->format('H:i:s');
+            foreach ($corrections as $item) {
+                $item->update([
                     'status' => 'approved',
-                    'teacher_notes' => 'Bulk approved by Administrator',
+                    'teacher_notes' => 'Bulk approved by Administrator ' . $actor->name,
                 ]);
-
-                $attendanceIds = $corrections->pluck('attendance_id')->filter()->unique()->values()->all();
-                if ($attendanceIds !== []) {
-                    Attendance::whereIn('id', $attendanceIds)->update(['status' => 'Present']);
+                if ($item->attendance_id) {
+                    $att = Attendance::whereKey($item->attendance_id)->lockForUpdate()->first();
+                    if ($att) {
+                        $att->update([
+                            'status' => 'Present',
+                            'excused' => false,
+                            'excuse_note' => null,
+                            'escaped_at' => null,
+                            'outside_since' => null,
+                            'consecutive_outside_count' => 0,
+                            'monitoring_status' => 'verified',
+                            'time_in' => $att->time_in ?: $nowTime,
+                        ]);
+                    }
                 }
-            });
+            }
+
+            return $corrections;
+        });
+
+        foreach ($processed as $item) {
+            $this->notifyAndClearAfterCorrectionReview($item, 'approved', $actor);
         }
 
-        return back()->with('success', count($corrections) . ' correction requests approved.');
+        if ($processed->isNotEmpty()) {
+            activity('system')
+                ->causedBy($actor)
+                ->withProperties(['count' => $processed->count(), 'ids' => $processed->modelKeys()])
+                ->log('Bulk approved attendance corrections');
+        }
+
+        return back()->with('success', $processed->count() . ' correction requests approved.');
     }
 
     public function bulkRejectCorrections(Request $request)
     {
-        $ids = $request->input('selected_ids', []);
-        if (empty($ids)) {
-            return back()->with('error', 'No correction requests selected.');
-        }
-
-        $count = \App\Models\AttendanceCorrection::whereIn('id', $ids)->where('status', 'pending')->update([
-            'status' => 'rejected',
-            'teacher_notes' => 'Bulk rejected by Administrator',
+        $rawIds = $request->input('ids', $request->input('selected_ids', []));
+        $request->merge(['ids' => $rawIds]);
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'integer|exists:attendance_corrections,id',
         ]);
 
-        return back()->with('success', $count . ' correction requests rejected.');
+        $actor = Auth::user();
+        $processed = DB::transaction(function () use ($validated, $actor) {
+            $corrections = \App\Models\AttendanceCorrection::whereIn('id', $validated['ids'])
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($corrections as $item) {
+                $item->update([
+                    'status' => 'rejected',
+                    'teacher_notes' => 'Bulk rejected by Administrator ' . $actor->name,
+                ]);
+            }
+
+            return $corrections;
+        });
+
+        foreach ($processed as $item) {
+            $this->notifyAndClearAfterCorrectionReview($item, 'rejected', $actor);
+        }
+
+        if ($processed->isNotEmpty()) {
+            activity('system')
+                ->causedBy($actor)
+                ->withProperties(['count' => $processed->count(), 'ids' => $processed->modelKeys()])
+                ->log('Bulk rejected attendance corrections');
+        }
+
+        return back()->with('success', $processed->count() . ' correction requests rejected.');
+    }
+
+    private function notifyAndClearAfterCorrectionReview(\App\Models\AttendanceCorrection $correction, string $decision, User $actor): void
+    {
+        $correction->loadMissing('attendance.subject');
+        $att = $correction->attendance;
+        $subjectCode = $att?->subject_code;
+        $dateLabel = $att?->date?->format('M d, Y') ?? 'your session';
+        $message = $decision === 'approved'
+            ? "Your attendance correction request for {$subjectCode} ({$dateLabel}) was approved by the administrator."
+            : "Your attendance correction request for {$subjectCode} ({$dateLabel}) was rejected by the administrator.";
+
+        Notification::create([
+            'user_id' => $correction->student_id,
+            'sent_by' => $actor->id,
+            'type' => 'correction_' . $decision,
+            'subject_code' => $subjectCode,
+            'message' => $message,
+            'is_read' => false,
+        ]);
+
+        SidebarComposer::forgetStudentCache((int) $correction->student_id);
+        SidebarComposer::forgetAllAdminCaches();
+        if ($att?->subject?->instructor_id) {
+            SidebarComposer::forgetTeacherCache((int) $att->subject->instructor_id);
+            AnalyticsService::forgetTeacherDashboardCache((int) $att->subject->instructor_id, $att->date?->toDateString());
+        }
+        AnalyticsService::forgetAdminDashboardCache();
     }
 
     // ─────────────────────────────────────────
@@ -2048,7 +2858,7 @@ class AdminController extends Controller
         $query = \App\Models\ExcuseSubmission::with(['user', 'attendance.subject'])
             ->orderBy('created_at', 'desc');
 
-        if ($request->filled('status')) {
+        if ($request->filled('status') && is_string($request->status)) {
             $query->where('status', $request->status);
         }
 
@@ -2058,80 +2868,224 @@ class AdminController extends Controller
 
     public function approveExcuse(\App\Models\ExcuseSubmission $excuseSubmission)
     {
-        // Guard against re-processing already-handled excuses
-        if ($excuseSubmission->status !== 'pending') {
-            return back()->with('error', 'This excuse has already been ' . $excuseSubmission->status . '.');
+        $actor = Auth::user();
+
+        $result = DB::transaction(function () use ($excuseSubmission, $actor): array {
+            $locked = \App\Models\ExcuseSubmission::whereKey($excuseSubmission->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== 'pending') {
+                return ['processed' => false, 'status' => $locked->status, 'excuse' => $locked];
+            }
+
+            $locked->update([
+                'status'      => 'approved',
+                'reviewed_at' => now(),
+                'reviewed_by' => $actor->id,
+            ]);
+
+            if ($locked->attendance_id) {
+                $att = Attendance::whereKey($locked->attendance_id)->lockForUpdate()->first();
+                if ($att && in_array($att->status, ['Absent', 'Late', 'Excused'], true)) {
+                    $att->update([
+                        'excused' => true,
+                        'excuse_note' => $locked->reason,
+                        'escaped_at' => null,
+                        'outside_since' => null,
+                        'consecutive_outside_count' => 0,
+                        'monitoring_status' => 'cleared',
+                    ]);
+                }
+            }
+
+            return ['processed' => true, 'status' => 'approved', 'excuse' => $locked];
+        });
+
+        if (!$result['processed']) {
+            return back()->with('error', 'This excuse has already been ' . $result['status'] . '.');
         }
 
-        $excuseSubmission->update([
-            'status'      => 'approved',
-            'reviewed_at' => now(),
-            'reviewed_by' => auth()->id(),
-        ]);
-
-        if ($excuseSubmission->attendance) {
-            $excuseSubmission->attendance->update(['excused' => true]);
-        }
+        $this->notifyAndClearAfterExcuseReview($result['excuse'], 'approved', $actor);
 
         return back()->with('success', 'Excuse approved.');
     }
 
     public function rejectExcuse(\App\Models\ExcuseSubmission $excuseSubmission)
     {
-        // Guard against re-processing already-handled excuses
-        if ($excuseSubmission->status !== 'pending') {
-            return back()->with('error', 'This excuse has already been ' . $excuseSubmission->status . '.');
+        $actor = Auth::user();
+
+        $result = DB::transaction(function () use ($excuseSubmission, $actor): array {
+            $locked = \App\Models\ExcuseSubmission::whereKey($excuseSubmission->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== 'pending') {
+                return ['processed' => false, 'status' => $locked->status, 'excuse' => $locked];
+            }
+
+            $locked->update([
+                'status'      => 'rejected',
+                'reviewed_at' => now(),
+                'reviewed_by' => $actor->id,
+            ]);
+
+            return ['processed' => true, 'status' => 'rejected', 'excuse' => $locked];
+        });
+
+        if (!$result['processed']) {
+            return back()->with('error', 'This excuse has already been ' . $result['status'] . '.');
         }
 
-        $excuseSubmission->update([
-            'status'      => 'rejected',
-            'reviewed_at' => now(),
-            'reviewed_by' => auth()->id(),
-        ]);
+        $this->notifyAndClearAfterExcuseReview($result['excuse'], 'rejected', $actor);
 
         return back()->with('success', 'Excuse rejected.');
     }
 
     public function bulkApproveExcuses(Request $request)
     {
-        $request->validate(['ids' => 'required|array', 'ids.*' => 'integer|exists:excuse_submissions,id']);
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'integer|exists:excuse_submissions,id',
+        ]);
 
-        $submissions = \App\Models\ExcuseSubmission::with('attendance')
-            ->whereIn('id', $request->ids)
-            ->where('status', 'pending')
-            ->get();
+        $actor = Auth::user();
+        $processed = DB::transaction(function () use ($validated, $actor) {
+            $submissions = \App\Models\ExcuseSubmission::whereIn('id', $validated['ids'])
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->get();
 
-        if ($submissions->isNotEmpty()) {
-            DB::transaction(function () use ($submissions) {
-                \App\Models\ExcuseSubmission::whereIn('id', $submissions->modelKeys())->update([
+            foreach ($submissions as $submission) {
+                $submission->update([
                     'status'      => 'approved',
                     'reviewed_at' => now(),
-                    'reviewed_by' => auth()->id(),
+                    'reviewed_by' => $actor->id,
                 ]);
 
-                $attendanceIds = $submissions->pluck('attendance_id')->filter()->unique()->values()->all();
-                if ($attendanceIds !== []) {
-                    Attendance::whereIn('id', $attendanceIds)->update(['excused' => true]);
+                if ($submission->attendance_id) {
+                    $att = Attendance::whereKey($submission->attendance_id)->lockForUpdate()->first();
+                    if ($att && in_array($att->status, ['Absent', 'Late', 'Excused'], true)) {
+                        $att->update([
+                            'excused' => true,
+                            'excuse_note' => $submission->reason,
+                            'escaped_at' => null,
+                            'outside_since' => null,
+                            'consecutive_outside_count' => 0,
+                            'monitoring_status' => 'cleared',
+                        ]);
+                    }
                 }
-            });
+            }
+
+            return $submissions;
+        });
+
+        foreach ($processed as $submission) {
+            $this->notifyAndClearAfterExcuseReview($submission, 'approved', $actor);
         }
 
-        return back()->with('success', count($submissions) . ' excuse(s) approved.');
+        if ($processed->isNotEmpty()) {
+            activity('system')
+                ->causedBy($actor)
+                ->withProperties(['count' => $processed->count(), 'ids' => $processed->modelKeys()])
+                ->log('Bulk approved excuse submissions');
+        }
+
+        return back()->with('success', $processed->count() . ' excuse(s) approved.');
     }
 
     public function bulkRejectExcuses(Request $request)
     {
-        $request->validate(['ids' => 'required|array', 'ids.*' => 'integer|exists:excuse_submissions,id']);
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'integer|exists:excuse_submissions,id',
+        ]);
 
-        $count = \App\Models\ExcuseSubmission::whereIn('id', $request->ids)
-            ->where('status', 'pending')
-            ->update([
-                'status'      => 'rejected',
-                'reviewed_at' => now(),
-                'reviewed_by' => auth()->id(),
+        $actor = Auth::user();
+        $processed = DB::transaction(function () use ($validated, $actor) {
+            $submissions = \App\Models\ExcuseSubmission::whereIn('id', $validated['ids'])
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($submissions as $submission) {
+                $submission->update([
+                    'status'      => 'rejected',
+                    'reviewed_at' => now(),
+                    'reviewed_by' => $actor->id,
+                ]);
+            }
+
+            return $submissions;
+        });
+
+        foreach ($processed as $submission) {
+            $this->notifyAndClearAfterExcuseReview($submission, 'rejected', $actor);
+        }
+
+        if ($processed->isNotEmpty()) {
+            activity('system')
+                ->causedBy($actor)
+                ->withProperties(['count' => $processed->count(), 'ids' => $processed->modelKeys()])
+                ->log('Bulk rejected excuse submissions');
+        }
+
+        return back()->with('success', $processed->count() . ' excuse(s) rejected.');
+    }
+
+    private function notifyAndClearAfterExcuseReview(\App\Models\ExcuseSubmission $excuse, string $decision, User $actor): void
+    {
+        $excuse->loadMissing(['user.parents', 'attendance.subject']);
+        $student = $excuse->user;
+        $att = $excuse->attendance;
+        $subjectCode = $att?->subject_code;
+        $dateLabel = $att?->date?->format('M d, Y') ?? 'your absence';
+        $type = 'excuse_' . $decision;
+
+        if ($student && $student->isActive()) {
+            Notification::create([
+                'user_id' => $student->id,
+                'sent_by' => $actor->id,
+                'type' => $type,
+                'subject_code' => $subjectCode,
+                'message' => "Your excuse letter for {$subjectCode} ({$dateLabel}) was {$decision} by the administrator.",
+                'is_read' => false,
             ]);
+            SidebarComposer::forgetStudentCache((int) $student->id);
+            if ($student->isTeacher()) {
+                SidebarComposer::forgetTeacherCache((int) $student->id);
+            }
 
-        return back()->with('success', $count . ' excuse(s) rejected.');
+            if ($student->isStudent()) {
+                foreach ($student->parents as $parent) {
+                    if (!$parent->isActive()) {
+                        continue;
+                    }
+                    $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
+                    if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+                        continue;
+                    }
+                    Notification::create([
+                        'user_id' => $parent->id,
+                        'related_user_id' => $student->id,
+                        'sent_by' => $actor->id,
+                        'type' => $type,
+                        'subject_code' => $subjectCode,
+                        'message' => "The excuse letter for {$student->name} in {$subjectCode} ({$dateLabel}) was {$decision}.",
+                        'is_read' => false,
+                    ]);
+                    SidebarComposer::forgetParentCache((int) $parent->id);
+                }
+            }
+        }
+
+        if ($att?->subject?->instructor_id) {
+            SidebarComposer::forgetTeacherCache((int) $att->subject->instructor_id);
+            AnalyticsService::forgetTeacherDashboardCache((int) $att->subject->instructor_id, $att->date?->toDateString());
+        }
+        SidebarComposer::forgetAllAdminCaches();
+        AnalyticsService::forgetAdminDashboardCache();
     }
 
     public function reports(Request $request, \App\Services\AttendanceReportService $reportService)
@@ -2146,8 +3100,11 @@ class AdminController extends Controller
     public function exportReportsPdf(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $report = $reportService->generate($request->all());
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.reports.pdf', $report);
-        return $pdf->download('attendance-report-' . $report['type'] . '-' . now()->format('Y-m-d') . '.pdf');
+        $safeType = preg_replace('/[^a-z0-9_-]+/i', '-', (string) ($report['type'] ?? 'report')) ?: 'report';
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.reports.pdf', $report)
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
+        return $pdf->download('attendance-report-' . $safeType . '-' . now('Asia/Manila')->format('Y-m-d') . '.pdf')
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function exportReportsCsv(Request $request, \App\Services\AttendanceReportService $reportService)

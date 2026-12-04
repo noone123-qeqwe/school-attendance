@@ -4,22 +4,44 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Event;
-use App\Models\Holiday;
 use App\Models\EventRescheduleLog;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use App\Models\Holiday;
+use App\Models\Notification;
+use App\Services\AnalyticsService;
+use App\Services\CalendarService;
+use App\View\Composers\SidebarComposer;
 use Carbon\Carbon;
+use DateTimeImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CalendarController extends Controller
 {
+    private const HOLIDAY_TYPES = ['national', 'local', 'school', 'no_class'];
+
+    private const EVENT_TYPES = ['class', 'exam', 'meeting', 'school_event', 'holiday'];
+
     /**
      * Admin calendar view (Holiday & Events Calendar).
      */
-    public function index(Request $request, \App\Services\AnalyticsService $analyticsService)
+    public function index(Request $request, AnalyticsService $analyticsService)
     {
-        $calYear = (int)$request->input('hcal_year', $request->input('year', now()->year));
-        $calMonth = (int)$request->input('hcal_month', $request->input('month', now()->month));
+        $rawYear = $request->input('hcal_year', $request->input('year', now()->year));
+        $rawMonth = $request->input('hcal_month', $request->input('month', now()->month));
+
+        $calYear = is_numeric($rawYear) ? (int) $rawYear : now()->year;
+        $calMonth = is_numeric($rawMonth) ? (int) $rawMonth : now()->month;
+
+        if ($calYear < 2000 || $calYear > 2100) {
+            $calYear = now()->year;
+        }
+        if ($calMonth < 1 || $calMonth > 12) {
+            $calMonth = now()->month;
+        }
 
         // Get Holiday & Events calendar data
         $dashData = $analyticsService->getHolidayCalendarData($calYear, $calMonth);
@@ -34,15 +56,30 @@ class CalendarController extends Controller
     /**
      * JSON feed for FullCalendar.
      */
-    public function data(Request $request, \App\Services\CalendarService $calendarService)
+    public function data(Request $request, CalendarService $calendarService)
     {
+        $validated = $request->validate([
+            'start' => 'nullable|date',
+            'end' => 'nullable|date',
+        ]);
+
+        if (!empty($validated['start']) && !empty($validated['end'])) {
+            $start = Carbon::parse($validated['start']);
+            $end = Carbon::parse($validated['end']);
+            if ($end->lt($start) || $start->diffInDays($end) > 400) {
+                return response()->json([
+                    'message' => 'Date range must be valid and cannot exceed 400 days.',
+                ], 422);
+            }
+        }
+
         return response()->json(
             $calendarService->getEventsForUser(
                 Auth::user(),
-                $request->query('start'),
-                $request->query('end')
+                $validated['start'] ?? null,
+                $validated['end'] ?? null
             )
-        );
+        )->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -50,30 +87,46 @@ class CalendarController extends Controller
      */
     public function store(Request $request)
     {
-        $this->authorize('create', Event::class);
+        $type = (string) $request->input('type', 'school_event');
+        $this->authorize('create', [Event::class, $type]);
 
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'type' => 'required|in:class,exam,meeting,school_event,holiday,national,local,school,no_class',
             'date' => 'required|date',
-            'start_time' => 'required_unless:type,holiday,national,local,school,no_class',
-            'end_time' => 'required_unless:type,holiday,national,local,school,no_class|after:start_time',
+            'start_time' => 'nullable|string|max:8',
+            'end_time' => 'nullable|string|max:8',
             'location' => 'nullable|string|max:255',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:5000',
         ]);
 
-        if (in_array($request->type, ['national', 'local', 'school', 'no_class'])) {
-            $cleanDate = Carbon::parse($request->date)->format('Y-m-d');
-            $holiday = Holiday::updateOrCreate(
-                ['date' => $cleanDate],
-                [
-                    'name' => $request->name,
-                    'description' => $request->description,
-                    'type' => $request->type,
-                    'is_active' => true,
-                    'created_by' => Auth::id(),
-                ]
-            );
+        $cleanDate = Carbon::parse($validated['date'])->format('Y-m-d');
+        $cleanName = trim($validated['name']);
+        $cleanDescription = isset($validated['description']) ? trim($validated['description']) : null;
+
+        if (in_array($validated['type'], self::HOLIDAY_TYPES, true)) {
+            $holiday = DB::transaction(function () use ($cleanDate, $cleanName, $cleanDescription, $validated) {
+                $holiday = Holiday::updateOrCreate(
+                    ['date' => $cleanDate],
+                    [
+                        'name' => $cleanName,
+                        'description' => $cleanDescription,
+                        'type' => $validated['type'],
+                        'is_active' => true,
+                        'created_by' => Auth::id(),
+                    ]
+                );
+
+                activity('calendar')
+                    ->causedBy(Auth::user())
+                    ->performedOn($holiday)
+                    ->withProperties(['date' => $cleanDate, 'type' => $validated['type']])
+                    ->log("Saved calendar holiday '{$holiday->name}'");
+
+                return $holiday;
+            });
+
+            AnalyticsService::forgetCalendarCache();
 
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json(['success' => true, 'holiday' => $holiday]);
@@ -81,19 +134,36 @@ class CalendarController extends Controller
             return back()->with('success', 'Holiday saved successfully!');
         }
 
-        $cleanDate = Carbon::parse($request->date)->format('Y-m-d');
-        $event = Event::create([
-            'name' => $request->name,
-            'description' => $request->description,
-            'type' => $request->type,
-            'date' => $cleanDate,
-            'start_time' => $request->type === 'holiday' ? '00:00:00' : $request->start_time,
-            'end_time' => $request->type === 'holiday' ? '23:59:59' : $request->end_time,
-            'location' => $request->type === 'holiday' ? null : $request->location,
-            'status' => 'scheduled',
-            'created_by' => Auth::id(),
-            'organizer_id' => $request->type === 'meeting' ? Auth::id() : null,
-        ]);
+        [$startTime, $endTime] = $this->resolveEventTimeRange(
+            $validated['type'],
+            $validated['start_time'] ?? null,
+            $validated['end_time'] ?? null
+        );
+
+        $event = DB::transaction(function () use ($cleanDate, $cleanName, $cleanDescription, $validated, $startTime, $endTime) {
+            $event = Event::create([
+                'name' => $cleanName,
+                'description' => $cleanDescription,
+                'type' => $validated['type'],
+                'date' => $cleanDate,
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'location' => $validated['type'] === 'holiday' ? null : (isset($validated['location']) ? trim($validated['location']) : null),
+                'status' => 'scheduled',
+                'created_by' => Auth::id(),
+                'organizer_id' => $validated['type'] === 'meeting' ? Auth::id() : null,
+            ]);
+
+            activity('calendar')
+                ->causedBy(Auth::user())
+                ->performedOn($event)
+                ->withProperties(['date' => $cleanDate, 'type' => $validated['type']])
+                ->log("Created calendar event '{$event->name}'");
+
+            return $event;
+        });
+
+        AnalyticsService::forgetCalendarCache();
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json(['success' => true, 'event' => $event]);
@@ -106,135 +176,232 @@ class CalendarController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $event = Event::find($id);
+        if (!ctype_digit((string) $id) || (int) $id <= 0) {
+            abort(404);
+        }
+        $numericId = (int) $id;
 
-        if (!$event) {
-            $holiday = Holiday::findOrFail($id);
-            $request->validate([
+        $request->validate([
+            'entity_type' => 'nullable|in:event,holiday',
+        ]);
+
+        $entityType = $request->input('entity_type');
+        $event = null;
+        $holiday = null;
+
+        if ($entityType === 'holiday') {
+            $holiday = Holiday::findOrFail($numericId);
+        } elseif ($entityType === 'event') {
+            $event = Event::findOrFail($numericId);
+        } elseif (in_array((string) $request->input('type'), self::HOLIDAY_TYPES, true)) {
+            $holiday = Holiday::find($numericId);
+            if (!$holiday) {
+                $event = Event::findOrFail($numericId);
+            }
+        } else {
+            $event = Event::find($numericId);
+            if (!$event) {
+                $holiday = Holiday::findOrFail($numericId);
+            }
+        }
+
+        if ($holiday !== null) {
+            $this->authorize('create', [Event::class, 'holiday']);
+
+            $validated = $request->validate([
                 'name' => 'sometimes|required|string|max:255',
                 'type' => 'sometimes|required|in:national,local,school,no_class,holiday',
                 'date' => 'sometimes|required|date',
-                'description' => 'nullable|string',
+                'description' => 'nullable|string|max:5000',
             ]);
 
-            $holidayType = in_array($request->type, ['national', 'local', 'school', 'no_class']) ? $request->type : $holiday->type;
-            $holiday->update([
-                'name' => $request->name ?? $holiday->name,
-                'description' => $request->has('description') ? $request->description : $holiday->description,
-                'type' => $holidayType,
-                'date' => $request->date ? Carbon::parse($request->date)->format('Y-m-d') : $holiday->date,
-            ]);
+            $updatedHoliday = DB::transaction(function () use ($request, $holiday, $validated) {
+                $locked = Holiday::whereKey($holiday->id)->lockForUpdate()->firstOrFail();
+
+                $newDate = array_key_exists('date', $validated)
+                    ? Carbon::parse($validated['date'])->format('Y-m-d')
+                    : $locked->date->format('Y-m-d');
+
+                if (Holiday::where('date', $newDate)->whereKeyNot($locked->id)->exists()) {
+                    throw ValidationException::withMessages([
+                        'date' => 'Another holiday is already scheduled on that date.',
+                    ]);
+                }
+
+                $holidayType = isset($validated['type']) && in_array($validated['type'], self::HOLIDAY_TYPES, true)
+                    ? $validated['type']
+                    : $locked->type;
+
+                $locked->update([
+                    'name' => isset($validated['name']) ? trim($validated['name']) : $locked->name,
+                    'description' => $request->has('description') ? (isset($validated['description']) ? trim($validated['description']) : null) : $locked->description,
+                    'type' => $holidayType,
+                    'date' => $newDate,
+                ]);
+
+                activity('calendar')
+                    ->causedBy(Auth::user())
+                    ->performedOn($locked)
+                    ->withProperties(['date' => $newDate, 'type' => $holidayType])
+                    ->log("Updated calendar holiday '{$locked->name}'");
+
+                return $locked;
+            });
+
+            AnalyticsService::forgetCalendarCache();
 
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => true, 'holiday' => $holiday]);
+                return response()->json(['success' => true, 'holiday' => $updatedHoliday]);
             }
             return back()->with('success', 'Holiday updated successfully!');
         }
 
         $this->authorize('update', $event);
 
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'type' => 'sometimes|required|in:class,exam,meeting,school_event,holiday,national,local,school,no_class',
+            'type' => 'sometimes|required|in:' . implode(',', self::EVENT_TYPES),
             'date' => 'sometimes|required|date',
-            'start_time' => 'sometimes|required',
-            'end_time' => 'sometimes|required|after:start_time',
+            'start_time' => 'sometimes|required|string|max:8',
+            'end_time' => 'sometimes|required|string|max:8',
             'location' => 'nullable|string|max:255',
-            'reschedule_reason' => 'nullable|string',
-            'description' => 'nullable|string',
+            'reschedule_reason' => 'nullable|string|max:1000',
+            'description' => 'nullable|string|max:5000',
         ]);
 
-        $existingDate = $event->date->format('Y-m-d');
-        $existingStart = $event->start_time->format('H:i:s');
-        $existingEnd = $event->end_time->format('H:i:s');
+        $normalizedStartInput = null;
+        if (array_key_exists('start_time', $validated)) {
+            $normalizedStartInput = self::normalizeTime($validated['start_time']);
+            if ($normalizedStartInput === null) {
+                throw ValidationException::withMessages(['start_time' => 'Start time must be a valid HH:MM time.']);
+            }
+        }
 
-        $newDate = $request->has('date') ? Carbon::parse($request->date)->format('Y-m-d') : $existingDate;
-        $newStart = $request->has('start_time') ? $request->start_time : $existingStart;
-        $newEnd = $request->has('end_time') ? $request->end_time : $existingEnd;
-        $newLocation = $request->has('location') ? $request->location : $event->location;
+        $normalizedEndInput = null;
+        if (array_key_exists('end_time', $validated)) {
+            $normalizedEndInput = self::normalizeTime($validated['end_time']);
+            if ($normalizedEndInput === null) {
+                throw ValidationException::withMessages(['end_time' => 'End time must be a valid HH:MM time.']);
+            }
+        }
 
-        $timeChanged = ($newDate !== $existingDate) || 
-                       ($newStart !== $existingStart) || 
-                       ($newEnd !== $existingEnd);
-                       
-        $locationChanged = $newLocation !== $event->location;
-        $isReschedule = $timeChanged || $locationChanged;
-
-        DB::beginTransaction();
         try {
-            if ($isReschedule) {
-                EventRescheduleLog::create([
-                    'event_id' => $event->id,
-                    'changed_by' => Auth::id(),
-                    'old_start' => $event->start_time,
-                    'old_end' => $event->end_time,
-                    'new_start' => $newStart,
-                    'new_end' => $newEnd,
-                    'old_location' => $event->location,
-                    'new_location' => $newLocation,
-                    'reason' => $request->reschedule_reason
-                ]);
+            $result = DB::transaction(function () use ($request, $event, $validated, $normalizedStartInput, $normalizedEndInput) {
+                $locked = Event::whereKey($event->id)->lockForUpdate()->firstOrFail();
 
-                if ($event->status !== 'rescheduled') {
-                    $event->original_start = $event->start_time;
-                    $event->original_end = $event->end_time;
-                    $event->original_location = $event->location;
+                $existingDate = $locked->date->format('Y-m-d');
+                $existingStart = $locked->start_time ? $locked->start_time->format('H:i:s') : '00:00:00';
+                $existingEnd = $locked->end_time ? $locked->end_time->format('H:i:s') : '23:59:59';
+
+                $newType = $validated['type'] ?? $locked->type;
+                $newDate = array_key_exists('date', $validated)
+                    ? Carbon::parse($validated['date'])->format('Y-m-d')
+                    : $existingDate;
+                $newStart = $newType === 'holiday' ? '00:00:00' : ($normalizedStartInput ?? $existingStart);
+                $newEnd = $newType === 'holiday' ? '23:59:59' : ($normalizedEndInput ?? $existingEnd);
+                $newLocation = $newType === 'holiday'
+                    ? null
+                    : ($request->has('location') ? (isset($validated['location']) ? trim($validated['location']) : null) : $locked->location);
+
+                if ($newType !== 'holiday' && $newEnd <= $newStart) {
+                    throw ValidationException::withMessages([
+                        'end_time' => 'The end time must be after the start time.',
+                    ]);
                 }
 
-                $event->status = 'rescheduled';
-                $event->rescheduled_by = Auth::id();
-                $event->rescheduled_at = now();
-                $event->reschedule_reason = $request->reschedule_reason;
-            }
+                $timeChanged = ($newDate !== $existingDate)
+                    || ($newStart !== $existingStart)
+                    || ($newEnd !== $existingEnd);
+                $locationChanged = $newLocation !== $locked->location;
+                $isReschedule = $timeChanged || $locationChanged;
+                $reason = isset($validated['reschedule_reason']) ? trim($validated['reschedule_reason']) : null;
 
-            if ($request->has('name')) $event->name = $request->name;
-            if ($request->has('description')) $event->description = $request->description;
-            if ($request->has('type')) {
-                $event->type = $request->type;
-                if ($event->type === 'holiday') {
-                    $event->location = null;
-                }
-            }
-            
-            $event->date = Carbon::parse($newDate);
-            $event->start_time = $newStart;
-            $event->end_time = $newEnd;
-            if ($event->type !== 'holiday') {
-                $event->location = $newLocation;
-            }
+                if ($isReschedule) {
+                    EventRescheduleLog::create([
+                        'event_id' => $locked->id,
+                        'changed_by' => Auth::id(),
+                        'old_start' => $locked->start_time,
+                        'old_end' => $locked->end_time,
+                        'new_start' => $newStart,
+                        'new_end' => $newEnd,
+                        'old_location' => $locked->location,
+                        'new_location' => $newLocation,
+                        'reason' => $reason,
+                    ]);
 
-            $event->save();
-            DB::commit();
-
-            if ($isReschedule) {
-                // Send EventRescheduledNotification to appropriate users
-                $attendees = $event->attendees()->pluck('users.id');
-                $formattedDate = Carbon::parse($newDate)->format('M d, Y');
-                $formattedTime = $newStart
-                    ? Carbon::parse((string) $newStart)->format('h:i A')
-                    : 'All Day';
-                foreach ($attendees as $uid) {
-                    if ($uid !== Auth::id()) {
-                        \App\Models\Notification::create([
-                            'user_id' => $uid,
-                            'sent_by' => Auth::id(),
-                            'type' => 'calendar_reschedule',
-                            'message' => "The event '{$event->name}' has been rescheduled to {$formattedDate} at {$formattedTime}. Reason: {$request->reschedule_reason}",
-                        ]);
+                    if ($locked->status !== 'rescheduled') {
+                        $locked->original_start = $locked->start_time;
+                        $locked->original_end = $locked->end_time;
+                        $locked->original_location = $locked->location;
                     }
+
+                    $locked->status = 'rescheduled';
+                    $locked->rescheduled_by = Auth::id();
+                    $locked->rescheduled_at = now();
+                    $locked->reschedule_reason = $reason;
                 }
+
+                if (array_key_exists('name', $validated)) {
+                    $locked->name = trim($validated['name']);
+                }
+                if ($request->has('description')) {
+                    $locked->description = isset($validated['description']) ? trim($validated['description']) : null;
+                }
+
+                $locked->type = $newType;
+                $locked->date = Carbon::parse($newDate);
+                $locked->start_time = $newStart;
+                $locked->end_time = $newEnd;
+                $locked->location = $newLocation;
+                $locked->save();
+
+                activity('calendar')
+                    ->causedBy(Auth::user())
+                    ->performedOn($locked)
+                    ->withProperties([
+                        'date' => $newDate,
+                        'start_time' => $newStart,
+                        'end_time' => $newEnd,
+                        'rescheduled' => $isReschedule,
+                    ])
+                    ->log("Updated calendar event '{$locked->name}'");
+
+                return [
+                    'event' => $locked,
+                    'isReschedule' => $isReschedule,
+                    'newDate' => $newDate,
+                    'newStart' => $newStart,
+                    'reason' => $reason,
+                ];
+            });
+
+            AnalyticsService::forgetCalendarCache();
+
+            if ($result['isReschedule']) {
+                $formattedDate = Carbon::parse($result['newDate'])->format('M d, Y');
+                $formattedTime = $result['newStart']
+                    ? Carbon::parse($result['newStart'])->format('h:i A')
+                    : 'All Day';
+                $reasonSuffix = filled($result['reason']) ? " Reason: {$result['reason']}" : '';
+                $this->notifyActiveAttendees(
+                    $result['event'],
+                    'calendar_reschedule',
+                    "The event '{$result['event']->name}' has been rescheduled to {$formattedDate} at {$formattedTime}.{$reasonSuffix}"
+                );
             }
 
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => true, 'event' => $event]);
+                return response()->json(['success' => true, 'event' => $result['event']]);
             }
             return back()->with('success', 'Event updated successfully!');
-        } catch (\Exception $e) {
-            DB::rollBack();
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+                return response()->json(['success' => false, 'message' => 'Unable to update event. Please try again.'], 500);
             }
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', 'Unable to update event. Please try again.');
         }
     }
 
@@ -243,17 +410,60 @@ class CalendarController extends Controller
      */
     public function destroy(Request $request, $id)
     {
-        $event = Event::find($id);
+        if (!ctype_digit((string) $id) || (int) $id <= 0) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Event not found.'], 404);
+            }
+            return back()->with('error', 'Event not found.');
+        }
+        $numericId = (int) $id;
+
+        $request->validate([
+            'entity_type' => 'nullable|in:event,holiday',
+        ]);
+
+        $entityType = $request->input('entity_type');
+        $event = null;
+        $holiday = null;
+
+        if ($entityType === 'holiday') {
+            $holiday = Holiday::find($numericId);
+        } elseif ($entityType === 'event') {
+            $event = Event::find($numericId);
+        } else {
+            $event = Event::find($numericId);
+            if (!$event) {
+                $holiday = Holiday::find($numericId);
+            }
+        }
+
+        if ($holiday !== null) {
+            $this->authorize('create', [Event::class, 'holiday']);
+
+            DB::transaction(function () use ($holiday) {
+                $locked = Holiday::whereKey($holiday->id)->lockForUpdate()->first();
+                if (!$locked) {
+                    return;
+                }
+                $holidayName = $locked->name;
+                $holidayDate = $locked->date?->format('Y-m-d');
+                $locked->delete();
+
+                activity('calendar')
+                    ->causedBy(Auth::user())
+                    ->withProperties(['holiday_id' => $holiday->id, 'date' => $holidayDate])
+                    ->log("Deleted calendar holiday '{$holidayName}'");
+            });
+
+            AnalyticsService::forgetCalendarCache();
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => true]);
+            }
+            return back()->with('success', 'Holiday deleted successfully!');
+        }
 
         if (!$event) {
-            $holiday = Holiday::find($id);
-            if ($holiday) {
-                $holiday->delete();
-                if ($request->wantsJson() || $request->ajax()) {
-                    return response()->json(['success' => true]);
-                }
-                return back()->with('success', 'Holiday deleted successfully!');
-            }
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => 'Event not found.'], 404);
             }
@@ -262,20 +472,30 @@ class CalendarController extends Controller
 
         $this->authorize('delete', $event);
 
-        $event->status = 'cancelled';
-        $event->save();
-
-        // Send EventCancelledNotification
-        $attendees = $event->attendees()->pluck('users.id');
-        foreach ($attendees as $uid) {
-            if ($uid !== Auth::id()) {
-                \App\Models\Notification::create([
-                    'user_id' => $uid,
-                    'sent_by' => Auth::id(),
-                    'type' => 'calendar_cancel',
-                    'message' => "The event '{$event->name}' scheduled for {$event->date->format('M d, Y')} has been cancelled.",
-                ]);
+        $cancelled = DB::transaction(function () use ($event) {
+            $locked = Event::whereKey($event->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'cancelled') {
+                return ['changed' => false, 'event' => $locked];
             }
+
+            $locked->status = 'cancelled';
+            $locked->save();
+
+            activity('calendar')
+                ->causedBy(Auth::user())
+                ->performedOn($locked)
+                ->log("Cancelled calendar event '{$locked->name}'");
+
+            return ['changed' => true, 'event' => $locked];
+        });
+
+        if ($cancelled['changed']) {
+            AnalyticsService::forgetCalendarCache();
+            $this->notifyActiveAttendees(
+                $cancelled['event'],
+                'calendar_cancel',
+                "The event '{$cancelled['event']->name}' scheduled for {$cancelled['event']->date->format('M d, Y')} has been cancelled."
+            );
         }
 
         if ($request->wantsJson() || $request->ajax()) {
@@ -289,27 +509,144 @@ class CalendarController extends Controller
      */
     public function syncHolidays(Request $request)
     {
-        $this->authorize('create', Event::class);
+        $this->authorize('create', [Event::class, 'holiday']);
+
+        $lock = Cache::lock('holidays:sync', 30);
+        if (!$lock->get()) {
+            $msg = 'Holiday synchronization is already in progress. Please try again shortly.';
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 409);
+            }
+            return back()->with('info', $msg);
+        }
 
         try {
-            \Illuminate\Support\Facades\Artisan::call('db:seed', [
+            Artisan::call('db:seed', [
                 '--class' => 'Database\\Seeders\\HolidaySeeder',
                 '--force' => true,
             ]);
 
-            \Illuminate\Support\Facades\Cache::forget('calendar_events');
-            \Illuminate\Support\Facades\Cache::forget('active_holidays_list');
-            \Illuminate\Support\Facades\Cache::forget('admin_core_counts');
+            AnalyticsService::forgetCalendarCache();
+
+            activity('calendar')
+                ->causedBy(Auth::user())
+                ->log('Synchronized official Philippine and school holidays');
 
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json(['success' => true, 'message' => 'Official Philippine & school holidays auto-populated successfully!']);
             }
             return back()->with('success', 'Official Philippine & school holidays auto-populated successfully!');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            report($e);
+            $msg = 'Failed to auto-populate holidays. Please try again.';
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+                return response()->json(['success' => false, 'message' => $msg], 500);
             }
-            return back()->with('error', 'Failed to auto-populate holidays: ' . $e->getMessage());
+            return back()->with('error', $msg);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function resolveEventTimeRange(string $type, ?string $rawStart, ?string $rawEnd): array
+    {
+        if ($type === 'holiday') {
+            return ['00:00:00', '23:59:59'];
+        }
+
+        $hasStart = filled($rawStart);
+        $hasEnd = filled($rawEnd);
+
+        if ($type === 'school_event' && !$hasStart && !$hasEnd) {
+            return ['00:00:00', '23:59:59'];
+        }
+
+        if (!$hasStart) {
+            throw ValidationException::withMessages(['start_time' => 'Start time is required for this event type.']);
+        }
+        if (!$hasEnd) {
+            throw ValidationException::withMessages(['end_time' => 'End time is required for this event type.']);
+        }
+
+        $startTime = self::normalizeTime((string) $rawStart);
+        if ($startTime === null) {
+            throw ValidationException::withMessages(['start_time' => 'Start time must be a valid HH:MM time.']);
+        }
+
+        $endTime = self::normalizeTime((string) $rawEnd);
+        if ($endTime === null) {
+            throw ValidationException::withMessages(['end_time' => 'End time must be a valid HH:MM time.']);
+        }
+
+        if ($endTime <= $startTime) {
+            throw ValidationException::withMessages(['end_time' => 'The end time must be after the start time.']);
+        }
+
+        return [$startTime, $endTime];
+    }
+
+    private static function normalizeTime(string $time): ?string
+    {
+        $trimmed = trim($time);
+        foreach (['!H:i', '!H:i:s'] as $format) {
+            $parsed = DateTimeImmutable::createFromFormat($format, $trimmed);
+            $errors = DateTimeImmutable::getLastErrors();
+            if ($parsed !== false && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+                return $parsed->format('H:i:s');
+            }
+        }
+
+        return null;
+    }
+
+    private function notifyActiveAttendees(Event $event, string $type, string $message): void
+    {
+        $actorId = Auth::id();
+        $attendees = $event->attendees()
+            ->where(function ($q) {
+                $q->where('users.is_active', true)->orWhereNull('users.is_active');
+            })
+            ->whereNull('users.deleted_at')
+            ->get(['users.id', 'users.role', 'users.notification_preferences']);
+
+        if ($attendees->isEmpty()) {
+            return;
+        }
+
+        $now = now();
+        $rows = [];
+        foreach ($attendees as $attendee) {
+            if ($actorId !== null && (int) $attendee->id === (int) $actorId) {
+                continue;
+            }
+            $prefs = is_array($attendee->notification_preferences) ? $attendee->notification_preferences : [];
+            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+                continue;
+            }
+            $rows[] = [
+                'user_id' => $attendee->id,
+                'sent_by' => $actorId,
+                'type' => $type,
+                'message' => $message,
+                'is_read' => false,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            if ($attendee->role === 'student') {
+                SidebarComposer::forgetStudentCache((int) $attendee->id);
+            } elseif ($attendee->role === 'teacher') {
+                SidebarComposer::forgetTeacherCache((int) $attendee->id);
+            } elseif ($attendee->role === 'parent') {
+                SidebarComposer::forgetParentCache((int) $attendee->id);
+            }
+        }
+
+        foreach (array_chunk($rows, 500) as $chunk) {
+            Notification::query()->insert($chunk);
         }
     }
 }

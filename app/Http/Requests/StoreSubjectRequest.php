@@ -33,7 +33,7 @@ class StoreSubjectRequest extends FormRequest
             'days'       => 'nullable|string|max:30',
             'start_time' => 'nullable|date_format:H:i',
             'end_time'   => 'nullable|date_format:H:i|after_or_equal:start_time',
-            'instructor_id' => ['nullable', Rule::exists('users', 'id')->where('role', 'teacher')],
+            'instructor_id' => ['nullable', Rule::exists('users', 'id')->where('role', 'teacher')->whereNull('deleted_at')->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))],
             'section'    => 'nullable|string',
         ];
     }

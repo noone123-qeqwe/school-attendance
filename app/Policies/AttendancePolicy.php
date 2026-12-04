@@ -50,7 +50,7 @@ class AttendancePolicy
      */
     public function update(User $user, Attendance $attendance): bool
     {
-        if ($user->role === 'admin') {
+        if ($user->canMutateAsAdmin()) {
             return true;
         }
 

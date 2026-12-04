@@ -97,16 +97,26 @@
                         @endif
                     </td>
                     <td>
-                        <span class="saas-badge saas-badge-success" style="background:transparent; border:1px solid var(--saas-success);">
-                            <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--saas-success);margin-right:4px;"></span> Active
-                        </span>
+                        @if($user->isActive())
+                            <span class="saas-badge saas-badge-success" style="background:transparent; border:1px solid var(--saas-success);">
+                                <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--saas-success);margin-right:4px;"></span> Active
+                            </span>
+                        @else
+                            <span class="saas-badge saas-badge-danger" style="background:transparent; border:1px solid var(--saas-danger);">
+                                <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--saas-danger);margin-right:4px;"></span> Inactive
+                            </span>
+                        @endif
                     </td>
                     <td style="text-align:right;">
-                        <button class="saas-btn saas-btn-secondary" style="padding:4px 8px;" title="Edit Roles" onclick="openEditRoleModal({{ $user->id }}, '{{ $user->role }}', '{{ $user->admin_sub_role }}', '{{ $user->name }}')">
+                        <button type="button"
+                            class="saas-btn saas-btn-secondary js-edit-role-btn"
+                            style="padding:4px 8px;"
+                            title="Edit Roles"
+                            data-user-id="{{ $user->id }}"
+                            data-user-role="{{ $user->role }}"
+                            data-user-sub-role="{{ $user->admin_sub_role ?? '' }}"
+                            data-user-name="{{ $user->name }}">
                             <i class="bi bi-shield-check"></i>
-                        </button>
-                        <button class="saas-btn saas-btn-secondary" style="padding:4px 8px;" title="Edit Details">
-                            <i class="bi bi-pencil"></i>
                         </button>
                     </td>
                 </tr>
@@ -160,7 +170,6 @@
                 <div class="saas-form-group" id="adminSubRoleGroup" style="display:none; margin-bottom:16px;">
                     <label class="saas-label">Admin Sub-Role</label>
                     <select name="admin_sub_role" id="editSubRoleSelect" class="saas-input saas-select">
-                        <option value="">Standard Admin (Full Access)</option>
                         <option value="super_admin">Super Admin (IT/System)</option>
                         <option value="data_entry">Data Entry</option>
                         <option value="auditor">Auditor (Read Only)</option>
@@ -211,11 +220,22 @@
         if (role === 'admin' && subRole) {
             document.getElementById('editSubRoleSelect').value = subRole;
         } else {
-            document.getElementById('editSubRoleSelect').value = '';
+            document.getElementById('editSubRoleSelect').value = 'data_entry';
         }
 
         openModal('editRoleModal');
     }
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.js-edit-role-btn');
+        if (!btn) return;
+        openEditRoleModal(
+            btn.getAttribute('data-user-id'),
+            btn.getAttribute('data-user-role'),
+            btn.getAttribute('data-user-sub-role') || '',
+            btn.getAttribute('data-user-name') || ''
+        );
+    });
 
     function toggleSubRole(role) {
         if (role === 'admin') {

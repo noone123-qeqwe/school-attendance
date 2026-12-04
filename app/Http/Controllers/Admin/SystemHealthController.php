@@ -3,17 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Auth;
 
 class SystemHealthController extends Controller
 {
     public function index()
     {
-        abort_if(!auth()->user()->isSuperAdmin() && !auth()->user()->isAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         return redirect()->route('admin.system-update.index', ['tab' => 'health']);
     }
 }

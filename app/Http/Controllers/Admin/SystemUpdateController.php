@@ -331,30 +331,32 @@ class SystemUpdateController extends Controller
                 'status' => 'success',
                 'message' => $migrateOutput ?: 'Database schema is completely up to date. No pending migrations.'
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('System update migration failed', ['admin_id' => Auth::id(), 'exception' => get_class($e), 'message' => $e->getMessage()]);
             $overallSuccess = false;
             $results[] = [
                 'step' => 'Database Migrations',
                 'status' => 'error',
-                'message' => 'Migration failed: ' . $e->getMessage()
+                'message' => 'Migration failed. Please check the server logs for details.'
             ];
         }
 
         // 3. Clear compiled application caches without flushing the shared data store.
         try {
             Artisan::call('view:clear');
-            try { Artisan::call('config:clear'); } catch (\Exception $ex) {}
-            try { Artisan::call('route:clear'); } catch (\Exception $ex) {}
+            try { Artisan::call('config:clear'); } catch (\Throwable $ex) {}
+            try { Artisan::call('route:clear'); } catch (\Throwable $ex) {}
             $results[] = [
                 'step' => 'Cache Invalidation & Warmup',
                 'status' => 'success',
                 'message' => 'Compiled views, route tables, and configuration cache cleared. Shared application and authentication data caches were preserved.'
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('System update cache warning', ['admin_id' => Auth::id(), 'exception' => get_class($e)]);
             $results[] = [
                 'step' => 'Cache Invalidation & Warmup',
                 'status' => 'warning',
-                'message' => 'Cache warning: ' . $e->getMessage()
+                'message' => 'Cache clear completed with warnings. Please check the server logs.'
             ];
         }
 
@@ -374,11 +376,12 @@ class SystemUpdateController extends Controller
                 'status' => 'success',
                 'message' => "Application semantic release synchronized to v{$newAppVer}. Telemetry headers, client manifests, and service caches aligned."
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('System update version sync notice', ['admin_id' => Auth::id(), 'exception' => get_class($e)]);
             $results[] = [
                 'step' => 'Semantic Version Synchronization',
                 'status' => 'warning',
-                'message' => 'Version synchronization notice: ' . $e->getMessage()
+                'message' => 'Version synchronization completed with a notice. Please check the server logs.'
             ];
         }
 
@@ -413,25 +416,27 @@ class SystemUpdateController extends Controller
 
     public function runMigrations(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         try {
             Artisan::call('migrate', ['--force' => true]);
             $output = trim(Artisan::output());
+            activity('system')->causedBy(Auth::user())->withProperties(['ip' => $request->ip()])->log('Executed database migrations');
             return response()->json([
                 'success' => true,
-                'message' => $output ?: 'Database schema is already up to date.'
-            ]);
-        } catch (\Exception $e) {
+                'message' => $output ?: 'Database schema is already up to date.',
+            ], 200, ['Cache-Control' => 'private, no-store']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin runMigrations failed', ['admin_id' => Auth::id(), 'exception' => get_class($e), 'message' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Migration error: ' . $e->getMessage()
-            ], 500);
+                'message' => 'Migration failed. Please check the server logs for details.',
+            ], 500, ['Cache-Control' => 'private, no-store']);
         }
     }
 
     public function checkMigrations(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         try {
             $pending = $this->getPendingMigrationsInternal();
             $appliedCount = Schema::hasTable('migrations') ? DB::table('migrations')->count() : 0;
@@ -443,97 +448,120 @@ class SystemUpdateController extends Controller
                 'is_up_to_date' => count($pending) === 0,
                 'message' => count($pending) === 0
                     ? 'All database migrations are applied. Database schema is completely up to date.'
-                    : count($pending) . ' pending migration(s) ready to be applied.'
-            ]);
-        } catch (\Exception $e) {
+                    : count($pending) . ' pending migration(s) ready to be applied.',
+            ], 200, ['Cache-Control' => 'private, no-store']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin checkMigrations failed', ['admin_id' => Auth::id(), 'exception' => get_class($e), 'message' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to check migration status: ' . $e->getMessage()
-            ], 500);
+                'message' => 'Failed to check migration status. Please check the server logs.',
+            ], 500, ['Cache-Control' => 'private, no-store']);
         }
     }
 
     public function clearCaches(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         try {
+            // Clear compiled framework caches and UI caches WITHOUT flushing the shared
+            // cache store (which preserves brute-force rate limiters, lockouts, and OTP counters).
             Artisan::call('view:clear');
-            Artisan::call('cache:clear');
-            try { Artisan::call('config:clear'); } catch (\Exception $ex) {}
-            try { Artisan::call('route:clear'); } catch (\Exception $ex) {}
+            try { Artisan::call('config:clear'); } catch (\Throwable $ex) {}
+            try { Artisan::call('route:clear'); } catch (\Throwable $ex) {}
+            \App\Models\Setting::flushCache();
+            \App\Services\AnalyticsService::forgetAdminDashboardCache();
+            \App\Services\AnalyticsService::forgetCalendarCache();
+            \App\View\Composers\SidebarComposer::forgetAllAdminCaches();
+
+            activity('system')->causedBy(Auth::user())->withProperties(['ip' => $request->ip()])->log('Cleared compiled application and UI caches');
+
             return response()->json([
                 'success' => true,
-                'message' => 'Application view cache, config cache, route cache, and system cache cleared successfully!'
-            ]);
-        } catch (\Exception $e) {
+                'message' => 'Compiled views, route tables, config cache, and UI caches cleared. Security rate-limit and lockout state was preserved.',
+            ], 200, ['Cache-Control' => 'private, no-store']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin clearCaches failed', ['admin_id' => Auth::id(), 'exception' => get_class($e), 'message' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to clear caches: ' . $e->getMessage()
-            ], 500);
+                'message' => 'Failed to clear caches. Please check the server logs.',
+            ], 500, ['Cache-Control' => 'private, no-store']);
         }
     }
 
     public function bumpPwaVersion(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         try {
             $newVer = $this->bumpPwaVersionInternal();
 
             // Clear compiled view cache so new asset query hashes take effect immediately
             try { Artisan::call('view:clear'); } catch (\Throwable $ex) {}
 
+            activity('system')->causedBy(Auth::user())->withProperties(['sw_version' => $newVer, 'ip' => $request->ip()])->log('Bumped PWA asset version');
+
             return response()->json([
                 'success' => true,
                 'version' => $newVer,
                 'pushed_count' => 0,
-                'message' => "Client assets refreshed to {$newVer}. Changes will load quietly on the next visit."
-            ]);
-        } catch (\Exception $e) {
+                'message' => "Client assets refreshed to {$newVer}. Changes will load quietly on the next visit.",
+            ], 200, ['Cache-Control' => 'private, no-store']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin bumpPwaVersion failed', ['admin_id' => Auth::id(), 'exception' => get_class($e), 'message' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to bump version: ' . $e->getMessage()
-            ], 500);
+                'message' => 'Failed to bump PWA version. Please check the server logs.',
+            ], 500, ['Cache-Control' => 'private, no-store']);
         }
     }
 
     public function toggleMaintenance(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         try {
             if (app()->isDownForMaintenance()) {
                 Artisan::call('up');
+                activity('system')->causedBy(Auth::user())->withProperties(['is_down' => false, 'ip' => $request->ip()])->log('Deactivated maintenance mode');
 
                 return response()->json([
                     'success' => true,
                     'is_down' => false,
                     'status_label' => 'Live & Operational',
-                    'message' => 'Application is now LIVE and accessible to all users.'
-                ]);
-            } else {
-                Artisan::call('down', [
-                    '--render' => 'offline',
-                    '--secret' => 'admin-access-portal'
-                ]);
-
-                return response()->json([
-                    'success' => true,
-                    'is_down' => true,
-                    'status_label' => 'Maintenance Mode Active',
-                    'secret' => 'admin-access-portal',
-                    'message' => 'Application placed in MAINTENANCE MODE. Super admins can bypass with secret token (/admin-access-portal).'
-                ]);
+                    'message' => 'Application is now LIVE and accessible to all users.',
+                ], 200, ['Cache-Control' => 'private, no-store']);
             }
-        } catch (\Exception $e) {
+
+            $secret = bin2hex(random_bytes(24));
+            Artisan::call('down', [
+                '--render' => 'offline',
+                '--secret' => $secret,
+            ]);
+            activity('system')->causedBy(Auth::user())->withProperties(['is_down' => true, 'ip' => $request->ip()])->log('Activated maintenance mode');
+
+            $response = response()->json([
+                'success' => true,
+                'is_down' => true,
+                'status_label' => 'Maintenance Mode Active',
+                'secret' => $secret,
+                'message' => 'Application placed in MAINTENANCE MODE. A fresh bypass cookie has been issued to your session.',
+            ], 200, ['Cache-Control' => 'private, no-store']);
+
+            if (class_exists(\Illuminate\Foundation\Http\MaintenanceModeBypassCookie::class)) {
+                $response->withCookie(\Illuminate\Foundation\Http\MaintenanceModeBypassCookie::create($secret));
+            }
+
+            return $response;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin toggleMaintenance failed', ['admin_id' => Auth::id(), 'exception' => get_class($e), 'message' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to toggle maintenance mode: ' . $e->getMessage()
-            ], 500);
+                'message' => 'Failed to toggle maintenance mode. Please check the server logs.',
+            ], 500, ['Cache-Control' => 'private, no-store']);
         }
     }
 
     public function runHealthCheck(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
         
         $checks = [];
 
@@ -547,11 +575,12 @@ class SystemUpdateController extends Controller
                 'status' => 'pass',
                 'message' => "Connected to " . DB::connection()->getDriverName() . " ({$dbLatency} ms)"
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Health check DB connectivity failed', ['exception' => get_class($e)]);
             $checks[] = [
                 'name' => 'Database Connectivity',
                 'status' => 'fail',
-                'message' => 'Database error: ' . $e->getMessage()
+                'message' => 'Database connection failed. Check server logs for details.'
             ];
         }
 
@@ -581,11 +610,12 @@ class SystemUpdateController extends Controller
                 'status' => $cachedVal === 'ok' ? 'pass' : 'warn',
                 'message' => 'Cache driver (' . config('cache.default') . ') operational'
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Health check cache test failed', ['exception' => get_class($e)]);
             $checks[] = [
                 'name' => 'Cache Engine Read/Write',
                 'status' => 'warn',
-                'message' => 'Cache test failed: ' . $e->getMessage()
+                'message' => 'Cache read/write check failed. Check server logs.'
             ];
         }
 
@@ -601,7 +631,7 @@ class SystemUpdateController extends Controller
         // 6. Queue status
         $failedJobs = 0;
         if (Schema::hasTable('failed_jobs')) {
-            try { $failedJobs = DB::table('failed_jobs')->count(); } catch (\Exception $e) {}
+            try { $failedJobs = DB::table('failed_jobs')->count(); } catch (\Throwable $e) {}
         }
         $checks[] = [
             'name' => 'Background Job Queue',
@@ -617,8 +647,8 @@ class SystemUpdateController extends Controller
             'success' => true,
             'score' => $score,
             'checks' => $checks,
-            'timestamp' => now()->format('h:i:s A')
-        ]);
+            'timestamp' => now('Asia/Manila')->format('h:i:s A')
+        ], 200, ['Cache-Control' => 'private, no-store']);
     }
 
     private function getPendingMigrationsInternal(): array
@@ -632,7 +662,7 @@ class SystemUpdateController extends Controller
                 ->map(fn($file) => $file->getFilenameWithoutExtension())
                 ->toArray();
             return array_values(array_diff($allMigrationFiles, $ranMigrations));
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return [];
         }
     }
@@ -645,15 +675,25 @@ class SystemUpdateController extends Controller
     /** Endpoint to bump the semantic application release version (Super Admin). */
     public function bumpAppVersion(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
-        $request->validate(['update_mode' => ['sometimes', 'in:silent,announcement,critical']]);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        $validated = $request->validate([
+            'version'     => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
+            'type'        => ['sometimes', 'string', 'in:patch,minor,major'],
+            'update_mode' => ['sometimes', 'in:silent,announcement,critical'],
+        ]);
+
         try {
-            $specified = $request->input('version');
-            $type = $request->input('type', 'patch');
-            $release = app(\App\Services\VersionService::class)->createRelease($type, $specified, true, $request->input('update_mode', 'silent'));
+            $specified = $validated['version'] ?? null;
+            $type = $validated['type'] ?? 'patch';
+            $release = app(\App\Services\VersionService::class)->createRelease($type, $specified, true, $validated['update_mode'] ?? 'silent');
             $newAppVer = $release['version'];
 
             try { Artisan::call('view:clear'); } catch (\Throwable $ex) {}
+
+            activity('system')
+                ->causedBy(Auth::user())
+                ->withProperties(['version' => $newAppVer, 'type' => $type, 'ip' => $request->ip()])
+                ->log('Bumped application release version');
 
             return response()->json([
                 'success' => true,
@@ -662,18 +702,19 @@ class SystemUpdateController extends Controller
                 'sw_version' => $release['sw_version'],
                 'release_date' => $release['release_date'],
                 'update' => $release['update'],
-                'message' => "Application release version successfully bumped to v{$newAppVer} (Build {$release['build']})."
-            ]);
-        } catch (\Exception $e) {
+                'message' => "Application release version successfully bumped to v{$newAppVer} (Build {$release['build']}).",
+            ], 200, ['Cache-Control' => 'private, no-store']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Admin bumpAppVersion failed', ['admin_id' => Auth::id(), 'exception' => get_class($e), 'message' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to bump application release: ' . $e->getMessage()
-            ], 500);
+                'message' => 'Failed to bump application release. Please check the server logs.',
+            ], 500, ['Cache-Control' => 'private, no-store']);
         }
     }
 
     /** Bump the semantic application version. */
-    public function bumpAppVersionInternal(?string $specifiedVersion = null): string
+    private function bumpAppVersionInternal(?string $specifiedVersion = null): string
     {
         $versionService = app(\App\Services\VersionService::class);
         $versionService->refresh();
@@ -685,7 +726,7 @@ class SystemUpdateController extends Controller
     }
 
     /** Synchronize the semantic release and advance it when already current. */
-    public function syncOrBumpAppVersionInternal(?string $targetVersion = null): string
+    private function syncOrBumpAppVersionInternal(?string $targetVersion = null): string
     {
         $versionService = app(\App\Services\VersionService::class);
         $versionService->refresh();
@@ -704,22 +745,24 @@ class SystemUpdateController extends Controller
     /** Send an independent diagnostic test email (Super Admin tool). */
     public function sendTestEmail(Request $request, \App\Services\Email\EmailDeliveryService $emailDeliveryService)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
 
-        $request->validate(['email' => 'required|email']);
+        $request->validate(['email' => 'required|email|max:255']);
         $email = trim((string) $request->input('email'));
         $result = $emailDeliveryService->sendDiagnosticTestEmail($email);
 
+        activity('system')
+            ->causedBy(Auth::user())
+            ->withProperties(['recipient' => $email, 'success' => $result->success, 'ip' => $request->ip()])
+            ->log('Sent diagnostic test email');
+
         return response()->json([
             'success' => $result->success,
-            'provider' => $result->provider,
             'message_id' => $result->messageId,
-            'response' => $result->response,
             'message' => $result->success
-                ? "Diagnostic test email successfully delivered to {$email} via {$result->provider}."
-                : ($result->error ?: 'Failed to deliver test email.'),
-            'diagnostics' => $result->diagnostics,
-        ], $result->success ? 200 : 500);
+                ? "Diagnostic test email successfully delivered to {$email}."
+                : 'Failed to deliver test email. Please verify outbound mail configuration in server logs.',
+        ], $result->success ? 200 : 500, ['Cache-Control' => 'private, no-store']);
     }
 
 }

@@ -15,7 +15,14 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
         <div class="info-title">Applied Filters</div>
         <div class="filter-tags">
             @if(!empty($filters['date']))
-                <div class="filter-tag"><strong>Date:</strong> {{ \Carbon\Carbon::parse($filters['date'])->format('M d, Y') }}</div>
+                @php
+                    try {
+                        $formattedFilterDate = \Carbon\Carbon::parse($filters['date'])->format('M d, Y');
+                    } catch (\Throwable) {
+                        $formattedFilterDate = (string) $filters['date'];
+                    }
+                @endphp
+                <div class="filter-tag"><strong>Date:</strong> {{ $formattedFilterDate }}</div>
             @endif
             @if(!empty($filters['student_name']))
                 <div class="filter-tag"><strong>Student:</strong> {{ $filters['student_name'] }}</div>
@@ -27,7 +34,7 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
                 <div class="filter-tag"><strong>Year:</strong> {{ $filters['year_level'] }}</div>
             @endif
             @if(!empty($filters['semester']))
-                <div class="filter-tag"><strong>Semester:</strong> {{ $filters['semester'] == '1' ? '1st' : '2nd' }}</div>
+                <div class="filter-tag"><strong>Semester:</strong> {{ match((string) $filters['semester']) { '1' => '1st', '2' => '2nd', '3', 'Summer' => 'Summer', default => (string) $filters['semester'] } }}</div>
             @endif
             @if(!empty($filters['subject']))
                 <div class="filter-tag"><strong>Subject:</strong> {{ $filters['subject'] }}</div>
@@ -40,10 +47,10 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
     <!-- Statistics -->
     @php
         $totalRecords = $logs->count();
-        $presentCount = $logs->where('status', 'Present')->count();
-        $lateCount = $logs->where('status', 'Late')->count();
-        $absentCount = $logs->where('status', 'Absent')->count();
-        $excusedCount = $logs->where('excused', true)->count();
+        $excusedCount = $logs->filter(fn ($l) => (bool) $l->excused || $l->status === 'Excused')->count();
+        $presentCount = $logs->filter(fn ($l) => !(bool) $l->excused && $l->status === 'Present')->count();
+        $lateCount = $logs->filter(fn ($l) => !(bool) $l->excused && $l->status === 'Late')->count();
+        $absentCount = $logs->filter(fn ($l) => !(bool) $l->excused && $l->status === 'Absent')->count();
     @endphp
     
     <div class="stats-grid">

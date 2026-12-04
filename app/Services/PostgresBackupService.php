@@ -32,6 +32,7 @@ class PostgresBackupService
 
     public function restoreFrom(string $filepath): void
     {
+        $this->assertSafeSqlFile($filepath);
         $connection = $this->connectionDetails();
 
         $this->runProcess(new Process([
@@ -45,6 +46,51 @@ class PostgresBackupService
             '--single-transaction',
             '--file', $filepath,
         ], null, $this->processEnvironment($connection), null, $this->timeout()));
+    }
+
+    /**
+     * Strictly inspect plain-SQL PostgreSQL dumps before invoking psql so
+     * interactive backslash meta-commands (\!, \i, \o, \copy) or COPY PROGRAM
+     * payloads cannot achieve OS command execution on the application host.
+     */
+    public function assertSafeSqlFile(string $filepath): void
+    {
+        $handle = @fopen($filepath, 'rb');
+        if ($handle === false) {
+            throw new RuntimeException('PostgreSQL backup file could not be opened for validation.');
+        }
+
+        $inCopyStdin = false;
+        try {
+            while (($line = fgets($handle)) !== false) {
+                $trimmed = ltrim($line);
+
+                if ($inCopyStdin) {
+                    if (rtrim($line, "\r\n") === '\.') {
+                        $inCopyStdin = false;
+                    }
+                    continue;
+                }
+
+                // Outside COPY ... FROM stdin blocks, ANY backslash line is a psql meta-command
+                if (str_starts_with($trimmed, '\\')) {
+                    throw new RuntimeException('Backup file contains disallowed psql meta-commands.');
+                }
+
+                if (preg_match('/^\s*COPY\b.*\bFROM\s+stdin\s*;/i', $line)) {
+                    $inCopyStdin = true;
+                    continue;
+                }
+
+                if (preg_match('/\bCOPY\b.*\b(?:FROM|TO)\s+PROGRAM\b/i', $line)
+                    || preg_match('/\bLANGUAGE\s+(?:c|internal|plpython\w*|plperl\w*|plsh)\b/i', $line)
+                    || preg_match('/\b(?:pg_read_file|pg_read_binary_file|pg_ls_dir|lo_import|lo_export)\s*\(/i', $line)) {
+                    throw new RuntimeException('Backup file contains disallowed PostgreSQL directives.');
+                }
+            }
+        } finally {
+            fclose($handle);
+        }
     }
 
     /** @return array{host: string, port: string, database: string, username: string, password: string, sslmode: string} */
@@ -128,14 +174,47 @@ class PostgresBackupService
             return;
         }
 
-        $contents = file_get_contents($filepath);
-        if ($contents === false) {
+        $readHandle = @fopen($filepath, 'rb');
+        if ($readHandle === false) {
             throw new RuntimeException('PostgreSQL backup file could not be read after creation.');
         }
 
-        $normalized = str_replace("SET transaction_timeout = 0;\n", '', $contents);
-        if ($normalized !== $contents && file_put_contents($filepath, $normalized, LOCK_EX) === false) {
+        $tmpPath = $filepath . '.norm.' . bin2hex(random_bytes(6));
+        $writeHandle = @fopen($tmpPath, 'wb');
+        if ($writeHandle === false) {
+            fclose($readHandle);
             throw new RuntimeException('PostgreSQL backup file could not be normalized.');
+        }
+
+        $changed = false;
+        try {
+            while (($line = fgets($readHandle)) !== false) {
+                if (rtrim($line, "\r\n") === 'SET transaction_timeout = 0;') {
+                    $changed = true;
+                    continue;
+                }
+                if (fwrite($writeHandle, $line) === false) {
+                    throw new RuntimeException('PostgreSQL backup file could not be normalized.');
+                }
+            }
+        } catch (\Throwable $e) {
+            fclose($readHandle);
+            fclose($writeHandle);
+            @unlink($tmpPath);
+            throw $e;
+        }
+
+        fclose($readHandle);
+        fclose($writeHandle);
+
+        if ($changed) {
+            @chmod($tmpPath, 0600);
+            if (!@rename($tmpPath, $filepath)) {
+                @unlink($tmpPath);
+                throw new RuntimeException('PostgreSQL backup file could not be normalized.');
+            }
+        } else {
+            @unlink($tmpPath);
         }
     }
 

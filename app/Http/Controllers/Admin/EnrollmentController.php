@@ -3,10 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\ClassStudentAssistant;
 use App\Models\Subject;
 use App\Models\User;
-use App\Models\Enrollment;
+use App\Services\AnalyticsService;
+use App\Services\StudentAssistantAssignmentService;
+use App\View\Composers\SidebarComposer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class EnrollmentController extends Controller
 {
@@ -16,9 +23,11 @@ class EnrollmentController extends Controller
     public function index(Subject $subject)
     {
         $subject->load('enrolledStudents');
-        
-        // Get all active students not enrolled in this subject (for adding new ones)
+
+        // Get all active, approved students not explicitly enrolled in this subject
         $availableStudents = User::where('role', 'student')
+            ->where('is_active', true)
+            ->where('student_registration_pending', false)
             ->whereNotIn('id', $subject->enrolledStudents->pluck('id'))
             ->orderBy('name')
             ->get();
@@ -31,18 +40,41 @@ class EnrollmentController extends Controller
      */
     public function store(Request $request, Subject $subject)
     {
-        $request->validate([
-            'student_id' => 'required|exists:users,id',
+        $validated = $request->validate([
+            'student_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')
+                    ->where('role', 'student')
+                    ->where('is_active', true)
+                    ->where('student_registration_pending', false)
+                    ->whereNull('deleted_at'),
+            ],
         ]);
 
-        // Ensure the user is actually a student
-        $student = User::findOrFail((int) $request->student_id);
-        if ($student->role !== 'student') {
-            return back()->with('error', 'Only students can be enrolled in a subject.');
-        }
+        $student = User::where('role', 'student')
+            ->where('is_active', true)
+            ->where('student_registration_pending', false)
+            ->findOrFail((int) $validated['student_id']);
 
-        // Attach safely without duplicates
-        $subject->enrolledStudents()->syncWithoutDetaching([$request->student_id]);
+        DB::transaction(function () use ($subject, $student) {
+            $lockedSubject = Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
+
+            DB::table('enrollments')->insertOrIgnore([
+                'subject_id' => $lockedSubject->id,
+                'user_id' => $student->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            activity('academic')
+                ->causedBy(Auth::user())
+                ->performedOn($lockedSubject)
+                ->withProperties(['student_id' => $student->id])
+                ->log("Enrolled student {$student->name} in {$lockedSubject->code}");
+        });
+
+        $this->flushEnrollmentCaches($subject, $student);
 
         return back()->with('success', "Student {$student->name} successfully enrolled in {$subject->code}.");
     }
@@ -50,10 +82,52 @@ class EnrollmentController extends Controller
     /**
      * Remove the specified enrollment from storage.
      */
-    public function destroy(Subject $subject, User $student)
+    public function destroy(Subject $subject, User $student, StudentAssistantAssignmentService $assistantService)
     {
-        $subject->enrolledStudents()->detach($student->id);
+        abort_unless($student->role === 'student', 404);
+
+        DB::transaction(function () use ($subject, $student, $assistantService) {
+            $lockedSubject = Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
+            $lockedSubject->enrolledStudents()->detach($student->id);
+
+            // If the student is no longer on this subject's roster at all, revoke any active assistant assignment
+            if (!$lockedSubject->hasStudent($student)) {
+                $activeAssignments = ClassStudentAssistant::where('subject_id', $lockedSubject->id)
+                    ->where('student_id', $student->id)
+                    ->whereNotNull('active_slot')
+                    ->whereNull('revoked_at')
+                    ->lockForUpdate()
+                    ->get();
+
+                $actor = Auth::user();
+                foreach ($activeAssignments as $assignment) {
+                    if ($actor instanceof User) {
+                        $assistantService->revoke($lockedSubject, $actor, $assignment);
+                    }
+                }
+            }
+
+            activity('academic')
+                ->causedBy(Auth::user())
+                ->performedOn($lockedSubject)
+                ->withProperties(['student_id' => $student->id])
+                ->log("Removed student {$student->name} from {$lockedSubject->code}");
+        });
+
+        $this->flushEnrollmentCaches($subject, $student);
 
         return back()->with('success', "Student {$student->name} removed from {$subject->code}.");
+    }
+
+    private function flushEnrollmentCaches(Subject $subject, User $student): void
+    {
+        Cache::forget("subject_roster_count:{$subject->id}");
+        Cache::forget("student:assistant_codes:{$student->id}");
+        SidebarComposer::forgetStudentCache((int) $student->id);
+
+        if ($subject->instructor_id) {
+            SidebarComposer::forgetTeacherCache((int) $subject->instructor_id);
+            AnalyticsService::forgetTeacherDashboardCache((int) $subject->instructor_id);
+        }
     }
 }

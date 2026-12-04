@@ -333,10 +333,11 @@ class EmailDeliveryService
      */
     protected function sanitizeErrorMessage(string $message): string
     {
-        // Replace potential password/token patterns
-        $sanitized = preg_replace('/password=[^\s&]+/i', 'password=***', $message);
-        $sanitized = preg_replace('/key=[^\s&]+/i', 'key=***', $sanitized ?? $message);
-        return $sanitized ?? $message;
+        // Replace potential passwords, tokens, API keys, Bearer headers, and URI credentials
+        $sanitized = preg_replace('/:\/\/[^\s@]+@/i', '://***:***@', $message) ?? $message;
+        $sanitized = preg_replace('/\bBearer\s+[A-Za-z0-9._\-]+/i', 'Bearer ***', $sanitized) ?? $sanitized;
+        $sanitized = preg_replace('/(\b(?:password|passwd|pwd|secret|token|api[-_]?key|key)\s*[:=]\s*)[^\s&;,\'"]+/i', '$1***', $sanitized) ?? $sanitized;
+        return $sanitized;
     }
 
     /**

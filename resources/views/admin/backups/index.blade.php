@@ -162,7 +162,7 @@
                                     <i class="bi bi-download"></i>
                                     <span>Download</span>
                                 </a>
-                                <form action="{{ route('admin.backups.restore', $backup) }}" method="POST" style="margin:0; display:inline;" onsubmit="return confirm('⚠️ RESTORE DATABASE WARNING:\n\nThis will restore the database to this exact snapshot ({{ $backup->filename }}).\nCurrent unsaved data will be replaced.\n\nDo you want to proceed?');">
+                                <form action="{{ route('admin.backups.restore', $backup) }}" method="POST" style="margin:0; display:inline;" onsubmit="return confirm({{ \Illuminate\Support\Js::from("RESTORE DATABASE WARNING:\n\nThis will restore the database to snapshot: " . $backup->filename . ".\nCurrent unsaved data will be replaced.\n\nDo you want to proceed?") }});">
                                     @csrf
                                     <button type="submit" class="vault-btn vault-btn-restore" title="Restore Snapshot">
                                         <i class="bi bi-arrow-counterclockwise"></i>

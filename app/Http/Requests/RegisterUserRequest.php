@@ -20,13 +20,15 @@ class RegisterUserRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        // Inject role for admin routes if not provided
-        if (!$this->has('role')) {
-            if ($this->routeIs('admin.student.store')) {
-                $this->merge(['role' => 'student']);
-            } elseif ($this->routeIs('admin.teacher.store')) {
-                $this->merge(['role' => 'teacher']);
-            }
+        // Unconditionally enforce role on admin creation routes so forged role inputs cannot skip validation
+        if ($this->routeIs('admin.student.store')) {
+            $this->merge(['role' => 'student']);
+        } elseif ($this->routeIs('admin.teacher.store')) {
+            $this->merge(['role' => 'teacher']);
+        }
+
+        if ($this->filled('email')) {
+            $this->merge(['email' => strtolower(trim((string) $this->input('email')))]);
         }
 
         if ($this->has('first_name') && $this->has('surname')) {
@@ -81,6 +83,8 @@ class RegisterUserRequest extends FormRequest
         // Strict role validation based on the route
         if ($this->routeIs('admin.teacher.store')) {
             $rules['role'] = 'required|in:teacher';
+        } elseif ($this->routeIs('admin.student.store')) {
+            $rules['role'] = 'required|in:student';
         } else {
             $rules['role'] = 'required|in:student,parent';
         }

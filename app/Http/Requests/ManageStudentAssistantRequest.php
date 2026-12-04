@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\ClassStudentAssistant;
 use App\Models\Subject;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ManageStudentAssistantRequest extends FormRequest
 {
@@ -22,9 +23,17 @@ class ManageStudentAssistantRequest extends FormRequest
             'DELETE' => [],
             'PATCH' => ['can_submit_attendance' => ['required', 'boolean']],
             default => [
-                'student_id' => ['required', 'integer', 'exists:users,id'],
+                'student_id' => [
+                    'required',
+                    'integer',
+                    Rule::exists('users', 'id')
+                        ->where('role', 'student')
+                        ->where('is_active', true)
+                        ->where('student_registration_pending', false)
+                        ->whereNull('deleted_at'),
+                ],
                 'starts_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-                'expires_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_at'],
+                'expires_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_at', 'before_or_equal:' . now()->addYear()->toDateString()],
                 'can_submit_attendance' => ['sometimes', 'boolean'],
             ],
         };

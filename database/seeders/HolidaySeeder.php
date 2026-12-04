@@ -16,7 +16,7 @@ class HolidaySeeder extends Seeder
         $admin = \App\Models\User::where('role', 'admin')->first();
         
         if (!$admin) {
-            $this->command->error('No admin user found. Please create an admin user first.');
+            $this->command?->error('No admin user found. Please create an admin user first.');
             return;
         }
 
@@ -28,6 +28,9 @@ class HolidaySeeder extends Seeder
             2027 => ['cny' => '02-06', 'fitr' => '03-10', 'adha' => '05-16'],
             2028 => ['cny' => '01-26', 'fitr' => '02-28', 'adha' => '05-05'],
         ];
+
+        $now = now();
+        $rowsByDate = [];
 
         for ($year = 2026; $year <= 2050; $year++) {
             // Use a Gregorian computus implementation so seeding does not depend
@@ -77,24 +80,28 @@ class HolidaySeeder extends Seeder
 
             foreach ($yearHolidays as $holiday) {
                 $cleanDate = \Carbon\Carbon::parse($holiday['date'])->format('Y-m-d');
-                \Illuminate\Support\Facades\DB::table('holidays')->upsert(
-                    [
-                        'date'        => $cleanDate,
-                        'name'        => $holiday['name'],
-                        'description' => $holiday['description'],
-                        'type'        => $holiday['type'],
-                        'is_active'   => 1,
-                        'created_by'  => $admin->id,
-                        'created_at'  => now(),
-                        'updated_at'  => now(),
-                    ],
-                    ['date'], // unique key
-                    ['name', 'description', 'type', 'updated_at'] // columns to update on conflict
-                );
+                $rowsByDate[$cleanDate] = [
+                    'date'        => $cleanDate,
+                    'name'        => $holiday['name'],
+                    'description' => $holiday['description'],
+                    'type'        => $holiday['type'],
+                    'is_active'   => true,
+                    'created_by'  => $admin->id,
+                    'created_at'  => $now,
+                    'updated_at'  => $now,
+                ];
             }
         }
 
-        $this->command->info('Default holidays for 2026-2050 seeded successfully!');
+        foreach (array_chunk(array_values($rowsByDate), 200) as $chunk) {
+            \Illuminate\Support\Facades\DB::table('holidays')->upsert(
+                $chunk,
+                ['date'], // unique key
+                ['name', 'description', 'type', 'updated_at'] // columns to update on conflict
+            );
+        }
+
+        $this->command?->info('Default holidays for 2026-2050 seeded successfully!');
     }
 
     private function gregorianEasterSunday(int $year): \DateTimeImmutable

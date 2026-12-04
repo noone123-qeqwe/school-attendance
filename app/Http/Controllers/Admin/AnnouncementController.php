@@ -4,31 +4,47 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
+use App\Services\AnalyticsService;
+use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class AnnouncementController extends Controller
 {
+    private const SCOPED_AUDIENCES = ['Subject', 'Department', 'Course', 'Section'];
+
     public function index(Request $request)
     {
+        $filters = $request->validate([
+            'search' => 'nullable|string|max:100',
+            'audience' => 'nullable|in:all,student,teacher,parent,subject,department,course,section',
+        ]);
+
         $query = Announcement::with('author')->latest();
 
-        if ($request->filled('search')) {
-            $search = trim($request->search);
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('content', 'like', "%{$search}%");
+        if (($search = trim($filters['search'] ?? '')) !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+            $query->where(function ($q) use ($escaped) {
+                $q->where('title', 'like', "%{$escaped}%")
+                    ->orWhere('content', 'like', "%{$escaped}%");
             });
         }
 
-        if ($request->filled('audience') && $request->audience !== 'all') {
-            $audience = match(strtolower($request->audience)) {
+        if (!empty($filters['audience'])) {
+            $audience = match (strtolower($filters['audience'])) {
+                'all' => 'All',
                 'student' => 'Student',
                 'teacher' => 'Teacher',
                 'parent' => 'Parent',
-                default => $request->audience,
+                'subject' => 'Subject',
+                'department' => 'Department',
+                'course' => 'Course',
+                'section' => 'Section',
+                default => null,
             };
-            $query->where('target_audience', $audience);
+            if ($audience !== null) {
+                $query->where('target_audience', $audience);
+            }
         }
 
         $announcements = $query->paginate(10)->withQueryString();
@@ -45,57 +61,97 @@ class AnnouncementController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'content' => 'required|string',
+            'content' => 'required|string|max:5000',
             'target_role' => 'nullable|string|in:all,student,teacher,parent',
         ]);
 
-        $audience = match(strtolower($request->target_role ?? 'all')) {
+        $audience = match (strtolower($validated['target_role'] ?? 'all')) {
             'student' => 'Student',
             'teacher' => 'Teacher',
             'parent' => 'Parent',
             default => 'All',
         };
 
-        Announcement::create([
-            'title' => trim($request->title),
-            'content' => trim($request->content),
+        $announcement = Announcement::create([
+            'title' => trim($validated['title']),
+            'content' => trim($validated['content']),
             'target_audience' => $audience,
+            'target_id' => null,
             'author_id' => Auth::id(),
             'scheduled_for' => now(),
         ]);
+
+        AnalyticsService::forgetCalendarCache();
+        SidebarComposer::forgetAllAdminCaches();
+
+        activity('announcements')
+            ->causedBy(Auth::user())
+            ->performedOn($announcement)
+            ->withProperties(['target_audience' => $audience])
+            ->log("Published announcement '{$announcement->title}'");
 
         return redirect()->route('admin.announcements.index')->with('success', 'Announcement broadcasted successfully.');
     }
 
     public function update(Request $request, Announcement $announcement)
     {
-        $request->validate([
+        $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'content' => 'required|string',
-            'target_role' => 'nullable|string|in:all,student,teacher,parent',
+            'content' => 'required|string|max:5000',
+            'target_role' => 'nullable|string|in:all,student,teacher,parent,keep_scoped',
         ]);
 
-        $audience = match(strtolower($request->target_role ?? 'all')) {
-            'student' => 'Student',
-            'teacher' => 'Teacher',
-            'parent' => 'Parent',
-            default => 'All',
-        };
+        $requestedRole = strtolower((string) ($validated['target_role'] ?? ''));
+        $isScoped = in_array((string) $announcement->target_audience, self::SCOPED_AUDIENCES, true);
+
+        if ($isScoped && ($requestedRole === '' || $requestedRole === 'keep_scoped')) {
+            $audience = $announcement->target_audience;
+            $targetId = $announcement->target_id;
+        } else {
+            $audience = match ($requestedRole) {
+                'student' => 'Student',
+                'teacher' => 'Teacher',
+                'parent' => 'Parent',
+                default => 'All',
+            };
+            $targetId = null;
+        }
 
         $announcement->update([
-            'title' => trim($request->title),
-            'content' => trim($request->content),
+            'title' => trim($validated['title']),
+            'content' => trim($validated['content']),
             'target_audience' => $audience,
+            'target_id' => $targetId,
         ]);
+
+        AnalyticsService::forgetCalendarCache();
+        SidebarComposer::forgetAllAdminCaches();
+
+        activity('announcements')
+            ->causedBy(Auth::user())
+            ->performedOn($announcement)
+            ->withProperties(['target_audience' => $audience, 'target_id' => $targetId])
+            ->log("Updated announcement '{$announcement->title}'");
 
         return redirect()->route('admin.announcements.index')->with('success', 'Announcement updated successfully.');
     }
 
     public function destroy(Announcement $announcement)
     {
+        $title = $announcement->title;
+        $id = $announcement->id;
         $announcement->delete();
+
+        AnalyticsService::forgetCalendarCache();
+        SidebarComposer::forgetAllAdminCaches();
+
+        activity('announcements')
+            ->causedBy(Auth::user())
+            ->withProperties(['announcement_id' => $id])
+            ->log("Deleted announcement '{$title}'");
+
         return redirect()->route('admin.announcements.index')->with('success', 'Announcement deleted successfully.');
     }
 }

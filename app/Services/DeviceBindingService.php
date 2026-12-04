@@ -317,11 +317,14 @@ class DeviceBindingService
         if ($binding) {
             $binding->delete();
             $user->unsetRelation('deviceBinding');
-            if (request()->hasSession()) {
-                request()->session()->forget('device_bound_session');
-                request()->session()->forget('bound_device_hash');
+            // Only clear the current HTTP session/cookie when the user is resetting their own device
+            if ((int) \Illuminate\Support\Facades\Auth::id() === (int) $user->id) {
+                if (request()->hasSession()) {
+                    request()->session()->forget('device_bound_session');
+                    request()->session()->forget('bound_device_hash');
+                }
+                Cookie::queue(Cookie::forget(self::COOKIE_NAME));
             }
-            Cookie::queue(Cookie::forget(self::COOKIE_NAME));
             Log::info('Device binding explicitly reset', [
                 'user_id' => $user->id,
                 'student_number' => $user->student_number ?? $user->email,

@@ -674,7 +674,7 @@
                         @endphp
                         <div style="display: flex; align-items: center; gap: 9px;">
                             <div style="width: 32px; height: 32px; border-radius: 50%; background: {{ $isAdmin ? 'rgba(212,175,55,0.18)' : 'rgba(122,26,26,0.3)' }}; border: 1px solid {{ $isAdmin ? '#D4AF37' : 'rgba(212,175,55,0.3)' }}; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; color: {{ $isAdmin ? '#D4AF37' : '#FCF8F2' }};">
-                                {{ strtoupper(substr($announcement->author->name ?? 'A', 0, 1)) }}
+                                {{ mb_strtoupper(mb_substr($announcement->author->name ?? 'A', 0, 1)) }}
                             </div>
                             <div>
                                 <div style="font-weight: 600; font-size: 0.88rem; color: #FCF8F2;">{{ $announcement->author->name ?? 'System Admin' }}</div>
@@ -722,10 +722,15 @@
                     </td>
                     <td style="text-align: right;">
                         <div style="display: inline-flex; gap: 8px;">
-                            <button type="button" 
-                                    class="ann-action-btn" 
+                            <button type="button"
+                                    class="ann-action-btn"
                                     title="Edit Announcement"
-                                    onclick="openEditModal({{ $announcement->id }}, '{{ addslashes($announcement->title) }}', '{{ strtolower($announcement->target_audience) }}', '{{ addslashes($announcement->content) }}')">
+                                    data-edit-announcement="1"
+                                    data-id="{{ $announcement->id }}"
+                                    data-title="{{ $announcement->title }}"
+                                    data-audience="{{ strtolower($announcement->target_audience ?? 'all') }}"
+                                    data-audience-label="{{ $announcement->target_audience }}"
+                                    data-content="{{ $announcement->content }}">
                                 <i class="bi bi-pencil-square"></i>
                             </button>
                             <form action="{{ route('admin.announcements.destroy', $announcement) }}" method="POST" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this announcement?');">
@@ -888,20 +893,44 @@
         modal.classList.remove('show');
     }
 
-    function openEditModal(id, title, audience, content) {
+    function openEditModal(id, title, audience, content, audienceLabel) {
         const form = document.getElementById('editAnnouncementForm');
-        form.action = "{{ url('admin/announcements') }}/" + id;
-        
-        document.getElementById('edit_title').value = title;
-        document.getElementById('edit_content').value = content;
-        
+        form.action = "{{ url('admin/announcements') }}/" + Number.parseInt(id, 10);
+
+        document.getElementById('edit_title').value = title || '';
+        document.getElementById('edit_content').value = content || '';
+
         const audienceSelect = document.getElementById('edit_target_role');
         if (audienceSelect) {
-            audienceSelect.value = audience || 'all';
+            const existingScoped = audienceSelect.querySelector('option[value="keep_scoped"]');
+            if (existingScoped) existingScoped.remove();
+
+            const standardValues = ['all', 'student', 'teacher', 'parent'];
+            if (audience && !standardValues.includes(audience)) {
+                const opt = document.createElement('option');
+                opt.value = 'keep_scoped';
+                opt.textContent = 'Keep Scoped (' + (audienceLabel || audience) + ')';
+                audienceSelect.insertBefore(opt, audienceSelect.firstChild);
+                audienceSelect.value = 'keep_scoped';
+            } else {
+                audienceSelect.value = audience || 'all';
+            }
         }
-        
+
         openModal('editAnnouncementModal');
     }
+
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('[data-edit-announcement]');
+        if (!btn) return;
+        openEditModal(
+            btn.getAttribute('data-id'),
+            btn.getAttribute('data-title'),
+            btn.getAttribute('data-audience'),
+            btn.getAttribute('data-content'),
+            btn.getAttribute('data-audience-label')
+        );
+    });
 
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {

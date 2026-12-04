@@ -142,8 +142,15 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
     $apkFilePath = public_path('downloads/SmartAttendance.apk');
     $apkMtime = (file_exists($apkGradlePath) ? filemtime($apkGradlePath) : 0) . ':' . (file_exists($apkFilePath) ? filemtime($apkFilePath) : 0);
     $cachedSwVersion = (string) Cache::get('pwa_sw_version', '');
-    $requestedVer = $request->query('v');
-    $requestedVer = is_string($requestedVer) && trim($requestedVer) !== '' ? trim($requestedVer) : null;
+    $rawRequestedVer = $request->query('v');
+    $requestedVer = null;
+    if (is_string($rawRequestedVer)) {
+        $candidateVer = ltrim(trim($rawRequestedVer), 'vV ');
+        $knownReleases = config('changelog.releases', []);
+        if (preg_match('/^\d+(?:\.\d+){0,3}$/', $candidateVer) && is_array($knownReleases) && array_key_exists($candidateVer, $knownReleases)) {
+            $requestedVer = $candidateVer;
+        }
+    }
     $cacheKey = 'pwa_version_response_' . hash('sha256', implode("\0", [
         (string) $swMtime,
         $versionFingerprint,
@@ -202,7 +209,7 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
         'Pragma'        => 'no-cache',
         'Expires'       => '0',
     ]);
-})->withoutMiddleware([
+})->middleware('throttle:60,1')->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
     \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
@@ -214,9 +221,13 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
 
 // Client Update Endpoint: installs the target/latest version
 Route::post('/pwa/update', function (\Illuminate\Http\Request $request, \App\Services\VersionService $versionService) {
+    $validated = $request->validate([
+        'version' => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
+    ]);
+
     $currentLatest = $versionService->getLatestVersion();
-    $targetVer = $request->input('version');
-    $clean = $targetVer ? ltrim(trim((string)$targetVer), 'vV ') : $currentLatest;
+    $targetVer = $validated['version'] ?? null;
+    $clean = $targetVer ? ltrim(trim((string) $targetVer), 'vV ') : $currentLatest;
 
     if (version_compare($clean, $currentLatest, '<') && !$versionService->isUpToDate()) {
         $clean = $currentLatest;
@@ -243,7 +254,7 @@ Route::post('/pwa/update', function (\Illuminate\Http\Request $request, \App\Ser
         'is_up_to_date'     => $versionService->isUpToDate(),
         'message'           => "Successfully updated to Version {$installed}."
     ], 200, ['Cache-Control' => 'no-cache, no-store, must-revalidate']);
-})->middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor', 'admin.super'])->name('pwa.update');
+})->middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor', 'admin.super', 'throttle:admin.sensitive'])->name('pwa.update');
 
 // Public Legal Policies (accessible to guests and authenticated users)
 Route::get('/privacy', [App\Http\Controllers\LegalController::class, 'privacy'])->name('privacy');
@@ -293,29 +304,32 @@ Route::middleware('auth')->group(function () {
     Route::get('/password/change', [App\Http\Controllers\HomeController::class, 'showPasswordChangeForm'])->name('password.change.form');
     Route::post('/password/change', [App\Http\Controllers\HomeController::class, 'submitPasswordChange'])->middleware('throttle:password.change')->name('password.change.submit');
 
-    // Change Password via OTP (all authenticated roles)
-    Route::post('/otp/send-change', [App\Http\Controllers\OtpController::class, 'sendChangeOtp'])->middleware('throttle:otp.send')->name('otp.change.send');
-    Route::post('/otp/change-password', [App\Http\Controllers\OtpController::class, 'changePassword'])->middleware('throttle:password.change')->name('otp.change');
+    // Sensitive shared routes require Admin IP whitelist & Admin 2FA when invoked by an admin session
+    Route::middleware(['admin.ip', 'admin.2fa'])->group(function () {
+        // Change Password via OTP (all authenticated roles)
+        Route::post('/otp/send-change', [App\Http\Controllers\OtpController::class, 'sendChangeOtp'])->middleware('throttle:otp.send')->name('otp.change.send');
+        Route::post('/otp/change-password', [App\Http\Controllers\OtpController::class, 'changePassword'])->middleware('throttle:password.change')->name('otp.change');
 
-    // Change Email via Email OTP (all authenticated roles)
-    Route::post('/otp/send-email-change', [App\Http\Controllers\OtpController::class, 'sendEmailChangeOtp'])->middleware('throttle:otp.send')->name('otp.email.send');
-    Route::post('/otp/change-email', [App\Http\Controllers\OtpController::class, 'changeEmail'])->middleware('throttle:otp.verify')->name('otp.email.change');
+        // Change Email via Email OTP (all authenticated roles)
+        Route::post('/otp/send-email-change', [App\Http\Controllers\OtpController::class, 'sendEmailChangeOtp'])->middleware('throttle:otp.send')->name('otp.email.send');
+        Route::post('/otp/change-email', [App\Http\Controllers\OtpController::class, 'changeEmail'])->middleware('throttle:otp.verify')->name('otp.email.change');
 
-    // Generate Recovery Codes
-    Route::post('/recovery/generate', [App\Http\Controllers\RecoveryCodeController::class, 'generate'])->middleware('throttle:10,1')->name('recovery.generate');
+        // Generate Recovery Codes
+        Route::post('/recovery/generate', [App\Http\Controllers\RecoveryCodeController::class, 'generate'])->middleware('throttle:10,1')->name('recovery.generate');
 
-    // Profile Image Management (all authenticated roles)
-    Route::post('/profile/face-enrollment', [App\Http\Controllers\ProfilePhotoController::class, 'enrollFace'])->middleware('throttle:profile-photo')->name('profile.face.enroll');
-    Route::post('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'update'])->middleware('throttle:profile-photo')->name('profile.image.update');
-    Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.delete');
-    Route::post('/profile/image/remove', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.remove');
+        // Profile Image Management (all authenticated roles)
+        Route::post('/profile/face-enrollment', [App\Http\Controllers\ProfilePhotoController::class, 'enrollFace'])->middleware('throttle:profile-photo')->name('profile.face.enroll');
+        Route::post('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'update'])->middleware('throttle:profile-photo')->name('profile.image.update');
+        Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.delete');
+        Route::post('/profile/image/remove', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.remove');
 
-    // Device Binding Management (Authenticated Users)
-    Route::get('/device/status', [App\Http\Controllers\DeviceBindingController::class, 'status'])->name('device.status');
-    Route::post('/device/bind', [App\Http\Controllers\DeviceBindingController::class, 'bind'])->middleware('throttle:device.manage')->name('device.bind');
-    Route::post('/device/unbind', [App\Http\Controllers\DeviceBindingController::class, 'unbind'])->middleware('throttle:device.manage')->name('device.unbind');
-    Route::post('/device/lock', [App\Http\Controllers\DeviceBindingController::class, 'lock'])->middleware('throttle:device.manage')->name('device.lock');
-    Route::post('/device/unlock', [App\Http\Controllers\DeviceBindingController::class, 'unlock'])->middleware('throttle:device.manage')->name('device.unlock');
+        // Device Binding Management (Authenticated Users)
+        Route::get('/device/status', [App\Http\Controllers\DeviceBindingController::class, 'status'])->name('device.status');
+        Route::post('/device/bind', [App\Http\Controllers\DeviceBindingController::class, 'bind'])->middleware('throttle:device.manage')->name('device.bind');
+        Route::post('/device/unbind', [App\Http\Controllers\DeviceBindingController::class, 'unbind'])->middleware('throttle:device.manage')->name('device.unbind');
+        Route::post('/device/lock', [App\Http\Controllers\DeviceBindingController::class, 'lock'])->middleware('throttle:device.manage')->name('device.lock');
+        Route::post('/device/unlock', [App\Http\Controllers\DeviceBindingController::class, 'unlock'])->middleware('throttle:device.manage')->name('device.unlock');
+    });
 });
 
 // Mobile App Routes (All authenticated users)
@@ -436,7 +450,7 @@ Route::middleware(['auth', 'student'])->group(function () {
 });
 
 // WebAuthn (Device Biometric / Passkey Management for all authenticated users)
-Route::middleware(['auth', 'throttle:webauthn.manage'])->group(function () {
+Route::middleware(['auth', 'admin.ip', 'admin.2fa', 'throttle:webauthn.manage'])->group(function () {
     Route::get('/webauthn/register-options', [App\Http\Controllers\WebAuthnController::class, 'registerOptions'])->block(10, 10)->name('webauthn.register.options');
     Route::post('/webauthn/register', [App\Http\Controllers\WebAuthnController::class, 'register'])->block(10, 10)->name('webauthn.register');
     Route::get('/webauthn/devices', [App\Http\Controllers\WebAuthnController::class, 'devices'])->name('webauthn.devices');
@@ -607,31 +621,31 @@ Route::middleware(['auth', 'parent'])->prefix('parent')->name('parent.')->group(
 // Admin Routes (Admins only)
 Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->prefix('admin')->name('admin.')->group(function () {
     // 2FA Routes
-    Route::get('/2fa', [App\Http\Controllers\AdminController::class, 'twoFactorForm'])->name('2fa.form')->withoutMiddleware('admin.2fa');
+    Route::get('/2fa', [App\Http\Controllers\AdminController::class, 'twoFactorForm'])->name('2fa.form')->withoutMiddleware('admin.2fa')->middleware('throttle:20,1');
     Route::post('/2fa', [App\Http\Controllers\AdminController::class, 'verifyTwoFactor'])->name('2fa.verify')->withoutMiddleware(['admin.2fa', 'admin.auditor'])->middleware('throttle:otp.verify');
     Route::post('/2fa/resend', [App\Http\Controllers\AdminController::class, 'resendTwoFactor'])->name('2fa.resend')->withoutMiddleware(['admin.2fa', 'admin.auditor'])->middleware('throttle:otp.send');
 
     // Reset Password
-    Route::post('/user/{user}/reset-password', [App\Http\Controllers\AdminController::class, 'resetPassword'])->name('user.reset_password');
+    Route::post('/user/{user}/reset-password', [App\Http\Controllers\AdminController::class, 'resetPassword'])->middleware('throttle:password.change')->name('user.reset_password');
     Route::get('/dashboard', [App\Http\Controllers\AdminController::class, 'index'])->name('dashboard');
-    Route::get('/dashboard/stats', [App\Http\Controllers\AdminController::class, 'dashboardStats'])->name('dashboard.stats');
+    Route::get('/dashboard/stats', [App\Http\Controllers\AdminController::class, 'dashboardStats'])->middleware('throttle:admin.search')->name('dashboard.stats');
     Route::get('/academic', [App\Http\Controllers\AdminController::class, 'academicOverview'])->name('academic.overview');
 
     // Early Warnings
     Route::get('/early-warnings', [App\Http\Controllers\AdminController::class, 'earlyWarnings'])->name('early-warnings');
-    Route::get('/early-warnings/export', [App\Http\Controllers\AdminController::class, 'exportEarlyWarnings'])->name('early-warnings.export');
+    Route::get('/early-warnings/export', [App\Http\Controllers\AdminController::class, 'exportEarlyWarnings'])->middleware('throttle:admin.export')->name('early-warnings.export');
 
     // Attendance Management
     Route::get('/attendance', [App\Http\Controllers\AdminController::class, 'attendanceLogs'])->name('attendance');
-    Route::post('/attendance/{attendance}/override', [App\Http\Controllers\AdminController::class, 'overrideAttendanceRecord'])->name('attendance.override');
-    Route::get('/attendance/export-pdf', [App\Http\Controllers\AdminController::class, 'exportAttendancePdf'])->name('attendance.pdf');
-    Route::get('/attendance/preview-pdf', [App\Http\Controllers\AdminController::class, 'previewAttendancePdf'])->name('attendance.preview');
-    Route::get('/attendance/export-csv', [App\Http\Controllers\AdminController::class, 'exportAttendanceCsv'])->name('attendance.export');
-    Route::get('/attendance/export-xlsx', [App\Http\Controllers\AdminController::class, 'exportAttendanceExcel'])->name('attendance.xlsx');
+    Route::post('/attendance/{attendance}/override', [App\Http\Controllers\AdminController::class, 'overrideAttendanceRecord'])->middleware('throttle:60,1')->name('attendance.override');
+    Route::get('/attendance/export-pdf', [App\Http\Controllers\AdminController::class, 'exportAttendancePdf'])->middleware('throttle:admin.export')->name('attendance.pdf');
+    Route::get('/attendance/preview-pdf', [App\Http\Controllers\AdminController::class, 'previewAttendancePdf'])->middleware('throttle:admin.export')->name('attendance.preview');
+    Route::get('/attendance/export-csv', [App\Http\Controllers\AdminController::class, 'exportAttendanceCsv'])->middleware('throttle:admin.export')->name('attendance.export');
+    Route::get('/attendance/export-xlsx', [App\Http\Controllers\AdminController::class, 'exportAttendanceExcel'])->middleware('throttle:admin.export')->name('attendance.xlsx');
     
     // QR Management
     Route::get('/qr', [App\Http\Controllers\Admin\QrManagementController::class, 'index'])->name('qr');
-    Route::post('/qr/bulk-print', [App\Http\Controllers\Admin\QrManagementController::class, 'bulkPrint'])->name('qr.bulk-print');
+    Route::post('/qr/bulk-print', [App\Http\Controllers\Admin\QrManagementController::class, 'bulkPrint'])->middleware('throttle:6,1')->name('qr.bulk-print');
 
     // Student management
     Route::get('/students', [App\Http\Controllers\AdminController::class, 'students'])->name('students');
@@ -639,16 +653,16 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::post('/student', [App\Http\Controllers\AdminController::class, 'storeStudent'])->name('student.store');
     Route::post('/student/otp/send', [App\Http\Controllers\OtpController::class, 'sendRegisterOtp'])->middleware('throttle:otp.send')->name('otp.register.send');
     Route::post('/student/otp/verify', [App\Http\Controllers\OtpController::class, 'verifyRegisterOtp'])->middleware('throttle:otp.verify')->name('otp.register.verify');
-    Route::get('/students/search', [App\Http\Controllers\AdminController::class, 'searchStudents'])->name('students.search');
-    Route::get('/students/preview-pdf', [App\Http\Controllers\AdminController::class, 'previewStudentsPdf'])->name('students.preview');
-    Route::get('/students/export-pdf', [App\Http\Controllers\AdminController::class, 'exportStudentsPdf'])->name('students.pdf');
-    Route::get('/students/export-csv', [App\Http\Controllers\AdminController::class, 'exportStudentsCsv'])->name('students.csv');
-    Route::post('/students/import-csv', [App\Http\Controllers\AdminController::class, 'importStudentsCsv'])->name('students.import');
+    Route::get('/students/search', [App\Http\Controllers\AdminController::class, 'searchStudents'])->middleware('throttle:admin.search')->name('students.search');
+    Route::get('/students/preview-pdf', [App\Http\Controllers\AdminController::class, 'previewStudentsPdf'])->middleware('throttle:admin.export')->name('students.preview');
+    Route::get('/students/export-pdf', [App\Http\Controllers\AdminController::class, 'exportStudentsPdf'])->middleware('throttle:admin.export')->name('students.pdf');
+    Route::get('/students/export-csv', [App\Http\Controllers\AdminController::class, 'exportStudentsCsv'])->middleware('throttle:admin.export')->name('students.csv');
+    Route::post('/students/import-csv', [App\Http\Controllers\AdminController::class, 'importStudentsCsv'])->middleware('throttle:admin.import')->name('students.import');
     Route::get('/students/template', [App\Http\Controllers\AdminController::class, 'downloadStudentTemplate'])->name('students.template');
     Route::get('/student/{student}', [App\Http\Controllers\AdminController::class, 'studentDetail'])->name('student');
-    Route::post('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'store'])->middleware('admin.super')->name('student.face-attendance-consent.store');
-    Route::delete('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'destroy'])->middleware('admin.super')->name('student.face-attendance-consent.destroy');
-    Route::post('/student/{student}/warn', [App\Http\Controllers\AdminController::class, 'sendWarning'])->name('student.warn');
+    Route::post('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'store'])->middleware(['admin.super', 'throttle:admin.sensitive'])->name('student.face-attendance-consent.store');
+    Route::delete('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'destroy'])->middleware(['admin.super', 'throttle:admin.sensitive'])->name('student.face-attendance-consent.destroy');
+    Route::post('/student/{student}/warn', [App\Http\Controllers\AdminController::class, 'sendWarning'])->middleware('throttle:30,1')->name('student.warn');
     Route::get('/student/{student}/edit', [App\Http\Controllers\AdminController::class, 'editStudent'])->name('student.edit');
     Route::put('/student/{student}', [App\Http\Controllers\AdminController::class, 'updateStudent'])->name('student.update');
     Route::delete('/student/{student}', [App\Http\Controllers\AdminController::class, 'destroyStudent'])->name('student.destroy');
@@ -665,7 +679,7 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::get('/subjects', [App\Http\Controllers\AdminController::class, 'subjects'])->name('subjects');
     Route::get('/subjects/create', [App\Http\Controllers\AdminController::class, 'createSubject'])->name('subjects.create');
     Route::post('/subjects', [App\Http\Controllers\AdminController::class, 'storeSubject'])->name('subjects.store');
-    Route::get('/subjects/export-pdf', [App\Http\Controllers\AdminController::class, 'exportSubjectsPdf'])->name('subjects.pdf');
+    Route::get('/subjects/export-pdf', [App\Http\Controllers\AdminController::class, 'exportSubjectsPdf'])->middleware('throttle:admin.export')->name('subjects.pdf');
     Route::prefix('/subjects/{subject}/student-assistants')->name('subjects.assistants.')
         ->middleware('can:administer,App\Models\ClassStudentAssistant')
         ->controller(App\Http\Controllers\Admin\StudentAssistantController::class)->group(function () {
@@ -690,7 +704,7 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::get('/calendar', [App\Http\Controllers\Admin\CalendarController::class, 'index'])->name('calendar');
     Route::get('/calendar/data', [App\Http\Controllers\Admin\CalendarController::class, 'data'])->name('calendar.data');
     Route::post('/calendar', [App\Http\Controllers\Admin\CalendarController::class, 'store'])->name('calendar.store');
-    Route::post('/calendar/sync-holidays', [App\Http\Controllers\Admin\CalendarController::class, 'syncHolidays'])->name('calendar.syncHolidays');
+    Route::post('/calendar/sync-holidays', [App\Http\Controllers\Admin\CalendarController::class, 'syncHolidays'])->middleware('throttle:5,1')->name('calendar.syncHolidays');
     Route::put('/calendar/{event}', [App\Http\Controllers\Admin\CalendarController::class, 'update'])->name('calendar.update');
     Route::delete('/calendar/{event}', [App\Http\Controllers\Admin\CalendarController::class, 'destroy'])->name('calendar.destroy');
 
@@ -702,35 +716,37 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::post('/notifications/{notification}/unarchive', [App\Http\Controllers\AdminController::class, 'unarchiveNotification'])->name('notifications.unarchive');
     Route::delete('/notifications/{notification}', [App\Http\Controllers\AdminController::class, 'deleteNotification'])->name('notifications.delete');
 
-    // GPS Configuration
-    Route::get('/gps', [App\Http\Controllers\GpsController::class, 'showConfig'])->name('gps');
-    Route::post('/gps', [App\Http\Controllers\GpsController::class, 'updateConfig'])->name('gps.update');
-    Route::post('/gps/quick', [App\Http\Controllers\GpsController::class, 'quickUpdate'])->name('gps.quick');
+    // GPS Configuration (Super Admin Only — modifies campus-wide geofence security settings)
+    Route::middleware('admin.super')->group(function () {
+        Route::get('/gps', [App\Http\Controllers\GpsController::class, 'showConfig'])->name('gps');
+        Route::post('/gps', [App\Http\Controllers\GpsController::class, 'updateConfig'])->middleware('throttle:admin.sensitive')->name('gps.update');
+        Route::post('/gps/quick', [App\Http\Controllers\GpsController::class, 'quickUpdate'])->middleware('throttle:admin.sensitive')->name('gps.quick');
+    });
 
     // Profile
     Route::get('/profile', [App\Http\Controllers\AdminController::class, 'profile'])->name('profile');
-    Route::post('/profile/image', [App\Http\Controllers\AdminController::class, 'updateImage'])->name('profile.image');
+    Route::post('/profile/image', [App\Http\Controllers\AdminController::class, 'updateImage'])->middleware('throttle:profile-photo')->name('profile.image');
     
     // Settings (Super Admin Only)
     Route::middleware('admin.super')->group(function () {
         Route::get('/settings', [App\Http\Controllers\AdminController::class, 'settings'])->name('settings');
-        Route::post('/settings/update', [App\Http\Controllers\AdminController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/settings/update', [App\Http\Controllers\AdminController::class, 'updateSettings'])->middleware('throttle:admin.sensitive')->name('settings.update');
     });
     
-    Route::post('/password', [App\Http\Controllers\AdminController::class, 'updatePassword'])->name('password.update');
+    Route::post('/password', [App\Http\Controllers\AdminController::class, 'updatePassword'])->middleware('throttle:password.change')->name('password.update');
 
     // Activity Log (Blocked for data_entry; allowed for super_admin and auditor)
     Route::middleware('admin.audit')->group(function () {
         Route::get('/activity-log', [App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('activity.log');
-        Route::get('/activity-log/export', [App\Http\Controllers\Admin\ActivityLogController::class, 'export'])->name('activity.log.export');
+        Route::get('/activity-log/export', [App\Http\Controllers\Admin\ActivityLogController::class, 'export'])->middleware('throttle:admin.export')->name('activity.log.export');
     });
 
     // Teacher Management
     Route::get('/teachers', [App\Http\Controllers\AdminController::class, 'teachers'])->name('teachers');
-    Route::get('/teachers/search', [App\Http\Controllers\AdminController::class, 'searchTeachers'])->name('teachers.search');
-    Route::get('/teachers/export-pdf', [App\Http\Controllers\AdminController::class, 'exportTeachersPdf'])->name('teachers.pdf');
-    Route::get('/teachers/export-csv', [App\Http\Controllers\AdminController::class, 'exportTeachersCsv'])->name('teachers.csv');
-    Route::post('/teachers/import-csv', [App\Http\Controllers\AdminController::class, 'importTeachersCsv'])->name('teachers.import');
+    Route::get('/teachers/search', [App\Http\Controllers\AdminController::class, 'searchTeachers'])->middleware('throttle:admin.search')->name('teachers.search');
+    Route::get('/teachers/export-pdf', [App\Http\Controllers\AdminController::class, 'exportTeachersPdf'])->middleware('throttle:admin.export')->name('teachers.pdf');
+    Route::get('/teachers/export-csv', [App\Http\Controllers\AdminController::class, 'exportTeachersCsv'])->middleware('throttle:admin.export')->name('teachers.csv');
+    Route::post('/teachers/import-csv', [App\Http\Controllers\AdminController::class, 'importTeachersCsv'])->middleware('throttle:admin.import')->name('teachers.import');
     Route::get('/teachers/template', [App\Http\Controllers\AdminController::class, 'downloadTeacherTemplate'])->name('teachers.template');
     Route::get('/teacher/create', [App\Http\Controllers\AdminController::class, 'createTeacher'])->name('teacher.create');
     Route::post('/teacher', [App\Http\Controllers\AdminController::class, 'storeTeacher'])->name('teacher.store');
@@ -763,18 +779,18 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::delete('/parents/{parent}/unlink-student/{student}', [App\Http\Controllers\Admin\ParentManagementController::class, 'unlinkStudent'])->name('parents.unlink_student');
 
     // Bulk Excuse Approval
-    Route::post('/excuses/bulk-approve', [App\Http\Controllers\AdminController::class, 'bulkApproveExcuses'])->name('excuses.bulk.approve');
-    Route::post('/excuses/bulk-reject', [App\Http\Controllers\AdminController::class, 'bulkRejectExcuses'])->name('excuses.bulk.reject');
+    Route::post('/excuses/bulk-approve', [App\Http\Controllers\AdminController::class, 'bulkApproveExcuses'])->middleware('throttle:30,1')->name('excuses.bulk.approve');
+    Route::post('/excuses/bulk-reject', [App\Http\Controllers\AdminController::class, 'bulkRejectExcuses'])->middleware('throttle:30,1')->name('excuses.bulk.reject');
     Route::get('/excuses', [App\Http\Controllers\AdminController::class, 'excuses'])->name('excuses');
-    Route::post('/excuse/{excuseSubmission}/approve', [App\Http\Controllers\AdminController::class, 'approveExcuse'])->name('excuse.approve');
-    Route::post('/excuse/{excuseSubmission}/reject', [App\Http\Controllers\AdminController::class, 'rejectExcuse'])->name('excuse.reject');
+    Route::post('/excuse/{excuseSubmission}/approve', [App\Http\Controllers\AdminController::class, 'approveExcuse'])->middleware('throttle:60,1')->name('excuse.approve');
+    Route::post('/excuse/{excuseSubmission}/reject', [App\Http\Controllers\AdminController::class, 'rejectExcuse'])->middleware('throttle:60,1')->name('excuse.reject');
 
     // Attendance Corrections
     Route::get('/corrections', [App\Http\Controllers\AdminController::class, 'corrections'])->name('corrections');
-    Route::post('/corrections/{correction}/approve', [App\Http\Controllers\AdminController::class, 'approveCorrection'])->name('corrections.approve');
-    Route::post('/corrections/{correction}/reject', [App\Http\Controllers\AdminController::class, 'rejectCorrection'])->name('corrections.reject');
-    Route::post('/corrections/bulk-approve', [App\Http\Controllers\AdminController::class, 'bulkApproveCorrections'])->name('corrections.bulk.approve');
-    Route::post('/corrections/bulk-reject', [App\Http\Controllers\AdminController::class, 'bulkRejectCorrections'])->name('corrections.bulk.reject');
+    Route::post('/corrections/{correction}/approve', [App\Http\Controllers\AdminController::class, 'approveCorrection'])->middleware('throttle:60,1')->name('corrections.approve');
+    Route::post('/corrections/{correction}/reject', [App\Http\Controllers\AdminController::class, 'rejectCorrection'])->middleware('throttle:60,1')->name('corrections.reject');
+    Route::post('/corrections/bulk-approve', [App\Http\Controllers\AdminController::class, 'bulkApproveCorrections'])->middleware('throttle:30,1')->name('corrections.bulk.approve');
+    Route::post('/corrections/bulk-reject', [App\Http\Controllers\AdminController::class, 'bulkRejectCorrections'])->middleware('throttle:30,1')->name('corrections.bulk.reject');
 
     
     // New Academic Modules (SaaS Design Expansion)
@@ -792,42 +808,43 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::middleware('admin.super')->group(function () {
         Route::get('/system-health', [App\Http\Controllers\Admin\SystemHealthController::class, 'index'])->name('system-health.index');
         Route::get('/backups', [App\Http\Controllers\Admin\BackupController::class, 'index'])->name('backups.index');
-        Route::post('/backups/create', [App\Http\Controllers\Admin\BackupController::class, 'create'])->name('backups.create');
-        Route::post('/backups/{backup}/restore', [App\Http\Controllers\Admin\BackupController::class, 'restore'])->name('backups.restore');
-        Route::post('/backups/upload-restore', [App\Http\Controllers\Admin\BackupController::class, 'uploadRestore'])->name('backups.upload-restore');
-        Route::get('/backups/{backup}/download', [App\Http\Controllers\Admin\BackupController::class, 'download'])->name('backups.download');
-        Route::delete('/backups/{backup}', [App\Http\Controllers\Admin\BackupController::class, 'destroy'])->name('backups.destroy');
+        Route::post('/backups/create', [App\Http\Controllers\Admin\BackupController::class, 'create'])->middleware('throttle:admin.sensitive')->name('backups.create');
+        Route::post('/backups/{backup}/restore', [App\Http\Controllers\Admin\BackupController::class, 'restore'])->middleware('throttle:admin.sensitive')->name('backups.restore');
+        Route::post('/backups/upload-restore', [App\Http\Controllers\Admin\BackupController::class, 'uploadRestore'])->middleware('throttle:admin.sensitive')->name('backups.upload-restore');
+        Route::get('/backups/{backup}/download', [App\Http\Controllers\Admin\BackupController::class, 'download'])->middleware('throttle:admin.export')->name('backups.download');
+        Route::delete('/backups/{backup}', [App\Http\Controllers\Admin\BackupController::class, 'destroy'])->middleware('throttle:admin.sensitive')->name('backups.destroy');
         
         // 1-Click System Update & Maintenance
         Route::get('/system-update', [App\Http\Controllers\Admin\SystemUpdateController::class, 'index'])->name('system-update.index');
-        Route::post('/system-update/run', [App\Http\Controllers\Admin\SystemUpdateController::class, 'runFullUpdate'])->name('system-update.run');
-        Route::post('/system-update/migrate', [App\Http\Controllers\Admin\SystemUpdateController::class, 'runMigrations'])->name('system-update.migrate');
-        Route::post('/system-update/migrate-status', [App\Http\Controllers\Admin\SystemUpdateController::class, 'checkMigrations'])->name('system-update.migrate-status');
-        Route::post('/system-update/cache-clear', [App\Http\Controllers\Admin\SystemUpdateController::class, 'clearCaches'])->name('system-update.cache-clear');
-        Route::post('/system-update/pwa-bump', [App\Http\Controllers\Admin\SystemUpdateController::class, 'bumpPwaVersion'])->name('system-update.pwa-bump');
-        Route::post('/system-update/app-bump', [App\Http\Controllers\Admin\SystemUpdateController::class, 'bumpAppVersion'])->name('system-update.app-bump');
-        Route::post('/system-update/maintenance-toggle', [App\Http\Controllers\Admin\SystemUpdateController::class, 'toggleMaintenance'])->name('system-update.maintenance-toggle');
-        Route::post('/system-update/health-check', [App\Http\Controllers\Admin\SystemUpdateController::class, 'runHealthCheck'])->name('system-update.health-check');
-        Route::post('/system-update/test-email', [App\Http\Controllers\Admin\SystemUpdateController::class, 'sendTestEmail'])->name('system-update.test-email');
+        Route::post('/system-update/run', [App\Http\Controllers\Admin\SystemUpdateController::class, 'runFullUpdate'])->middleware('throttle:admin.sensitive')->name('system-update.run');
+        Route::post('/system-update/migrate', [App\Http\Controllers\Admin\SystemUpdateController::class, 'runMigrations'])->middleware('throttle:admin.sensitive')->name('system-update.migrate');
+        Route::post('/system-update/migrate-status', [App\Http\Controllers\Admin\SystemUpdateController::class, 'checkMigrations'])->middleware('throttle:admin.sensitive')->name('system-update.migrate-status');
+        Route::post('/system-update/cache-clear', [App\Http\Controllers\Admin\SystemUpdateController::class, 'clearCaches'])->middleware('throttle:admin.sensitive')->name('system-update.cache-clear');
+        Route::post('/system-update/pwa-bump', [App\Http\Controllers\Admin\SystemUpdateController::class, 'bumpPwaVersion'])->middleware('throttle:admin.sensitive')->name('system-update.pwa-bump');
+        Route::post('/system-update/app-bump', [App\Http\Controllers\Admin\SystemUpdateController::class, 'bumpAppVersion'])->middleware('throttle:admin.sensitive')->name('system-update.app-bump');
+        Route::post('/system-update/maintenance-toggle', [App\Http\Controllers\Admin\SystemUpdateController::class, 'toggleMaintenance'])->middleware('throttle:admin.sensitive')->name('system-update.maintenance-toggle');
+        Route::post('/system-update/health-check', [App\Http\Controllers\Admin\SystemUpdateController::class, 'runHealthCheck'])->middleware('throttle:admin.sensitive')->name('system-update.health-check');
+        Route::post('/system-update/test-email', [App\Http\Controllers\Admin\SystemUpdateController::class, 'sendTestEmail'])->middleware('throttle:5,1')->name('system-update.test-email');
 
-        Route::resource('roles', App\Http\Controllers\Admin\RoleController::class)->only(['index', 'update']);
+        Route::get('/roles', [App\Http\Controllers\Admin\RoleController::class, 'index'])->name('roles.index');
+        Route::match(['put', 'patch'], '/roles/{role}', [App\Http\Controllers\Admin\RoleController::class, 'update'])->middleware('throttle:admin.sensitive')->name('roles.update');
     });
     
     // Omni-Search
-    Route::get('/search', [App\Http\Controllers\Admin\SearchController::class, 'index'])->name('search');
+    Route::get('/search', [App\Http\Controllers\Admin\SearchController::class, 'index'])->middleware('throttle:admin.search')->name('search');
 
     // Reports & Analytics
     Route::get('/reports', [App\Http\Controllers\AdminController::class, 'reports'])->name('reports');
-    Route::get('/reports/pdf', [App\Http\Controllers\AdminController::class, 'exportReportsPdf'])->name('reports.pdf');
-    Route::get('/reports/csv', [App\Http\Controllers\AdminController::class, 'exportReportsCsv'])->name('reports.csv');
-    Route::get('/reports/xlsx', [App\Http\Controllers\AdminController::class, 'exportReportsExcel'])->name('reports.xlsx');
+    Route::get('/reports/pdf', [App\Http\Controllers\AdminController::class, 'exportReportsPdf'])->middleware('throttle:admin.export')->name('reports.pdf');
+    Route::get('/reports/csv', [App\Http\Controllers\AdminController::class, 'exportReportsCsv'])->middleware('throttle:admin.export')->name('reports.csv');
+    Route::get('/reports/xlsx', [App\Http\Controllers\AdminController::class, 'exportReportsExcel'])->middleware('throttle:admin.export')->name('reports.xlsx');
 
     // Policy & Legal Management — public legal content may contain HTML, so
     // only super administrators may publish or reset it.
     Route::middleware('admin.super')->group(function () {
         Route::get('/policies', [App\Http\Controllers\Admin\PolicyController::class, 'edit'])->name('policies.edit');
-        Route::post('/policies', [App\Http\Controllers\Admin\PolicyController::class, 'update'])->name('policies.update');
-        Route::post('/policies/reset', [App\Http\Controllers\Admin\PolicyController::class, 'reset'])->name('policies.reset');
+        Route::post('/policies', [App\Http\Controllers\Admin\PolicyController::class, 'update'])->middleware('throttle:admin.sensitive')->name('policies.update');
+        Route::post('/policies/reset', [App\Http\Controllers\Admin\PolicyController::class, 'reset'])->middleware('throttle:admin.sensitive')->name('policies.reset');
     });
 
 });

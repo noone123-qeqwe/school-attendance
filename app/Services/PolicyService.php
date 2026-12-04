@@ -26,8 +26,8 @@ class PolicyService
         return [
             'title'          => 'Smart Classroom Attendance System — Privacy Notice',
             'version'        => $version,
-            'effective_date' => Carbon::parse($effectiveDate)->format('F j, Y'),
-            'updated_at'     => Carbon::parse($updatedAt)->format('F j, Y'),
+            'effective_date' => $this->formatDateSafely($effectiveDate, self::DEFAULT_PRIVACY_EFFECTIVE_DATE),
+            'updated_at'     => $this->formatDateSafely($updatedAt, self::DEFAULT_PRIVACY_EFFECTIVE_DATE),
             'raw_effective'  => $effectiveDate,
             'raw_updated'    => $updatedAt,
             'content'        => $customContent ?: $this->getDefaultPrivacyContent(),
@@ -48,8 +48,8 @@ class PolicyService
         return [
             'title'          => 'Smart Classroom Attendance System — Terms & Conditions',
             'version'        => $version,
-            'effective_date' => Carbon::parse($effectiveDate)->format('F j, Y'),
-            'updated_at'     => Carbon::parse($updatedAt)->format('F j, Y'),
+            'effective_date' => $this->formatDateSafely($effectiveDate, self::DEFAULT_TERMS_EFFECTIVE_DATE),
+            'updated_at'     => $this->formatDateSafely($updatedAt, self::DEFAULT_TERMS_EFFECTIVE_DATE),
             'raw_effective'  => $effectiveDate,
             'raw_updated'    => $updatedAt,
             'content'        => $customContent ?: $this->getDefaultTermsContent(),
@@ -57,15 +57,30 @@ class PolicyService
         ];
     }
 
+    private function formatDateSafely(mixed $value, string $fallback): string
+    {
+        try {
+            if (is_string($value) && trim($value) !== '') {
+                return Carbon::parse($value)->format('F j, Y');
+            }
+        } catch (\Throwable) {
+        }
+
+        return Carbon::parse($fallback)->format('F j, Y');
+    }
+
     /**
      * Update Privacy Policy in settings
      */
     public function updatePrivacyPolicy(string $content, string $version, string $effectiveDate): void
     {
-        Setting::updateOrCreate(['key' => 'privacy_policy_content'], ['value' => $this->sanitizePolicyHtml($content)]);
-        Setting::updateOrCreate(['key' => 'privacy_policy_version'], ['value' => $version]);
-        Setting::updateOrCreate(['key' => 'privacy_policy_effective_date'], ['value' => $effectiveDate]);
-        Setting::updateOrCreate(['key' => 'privacy_policy_updated_at'], ['value' => Carbon::now()->toDateString()]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($content, $version, $effectiveDate): void {
+            Setting::updateOrCreate(['key' => 'privacy_policy_content'], ['value' => $this->sanitizePolicyHtml($content)]);
+            Setting::updateOrCreate(['key' => 'privacy_policy_version'], ['value' => $version]);
+            Setting::updateOrCreate(['key' => 'privacy_policy_effective_date'], ['value' => $effectiveDate]);
+            Setting::updateOrCreate(['key' => 'privacy_policy_updated_at'], ['value' => Carbon::now('Asia/Manila')->toDateString()]);
+        });
+        Setting::flushCache();
     }
 
     /**
@@ -73,10 +88,13 @@ class PolicyService
      */
     public function updateTermsAndConditions(string $content, string $version, string $effectiveDate): void
     {
-        Setting::updateOrCreate(['key' => 'terms_content'], ['value' => $this->sanitizePolicyHtml($content)]);
-        Setting::updateOrCreate(['key' => 'terms_version'], ['value' => $version]);
-        Setting::updateOrCreate(['key' => 'terms_effective_date'], ['value' => $effectiveDate]);
-        Setting::updateOrCreate(['key' => 'terms_updated_at'], ['value' => Carbon::now()->toDateString()]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($content, $version, $effectiveDate): void {
+            Setting::updateOrCreate(['key' => 'terms_content'], ['value' => $this->sanitizePolicyHtml($content)]);
+            Setting::updateOrCreate(['key' => 'terms_version'], ['value' => $version]);
+            Setting::updateOrCreate(['key' => 'terms_effective_date'], ['value' => $effectiveDate]);
+            Setting::updateOrCreate(['key' => 'terms_updated_at'], ['value' => Carbon::now('Asia/Manila')->toDateString()]);
+        });
+        Setting::flushCache();
     }
 
     /**
@@ -138,18 +156,33 @@ class PolicyService
             return '';
         }
 
-        $sanitizeNode = function (\DOMNode $node) use (&$sanitizeNode, $allowedTags): void {
+        $dropSubtreeTags = [
+            'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math',
+            'noscript', 'template', 'textarea', 'title', 'xmp', 'form',
+            'input', 'button', 'select', 'link', 'meta', 'base', 'applet',
+            'frame', 'frameset',
+        ];
+
+        $sanitizeNode = function (\DOMNode $node) use (&$sanitizeNode, $allowedTags, $dropSubtreeTags): void {
             foreach (iterator_to_array($node->childNodes) as $child) {
+                if ($child instanceof \DOMComment || $child instanceof \DOMProcessingInstruction) {
+                    $child->parentNode?->removeChild($child);
+                    continue;
+                }
+
                 if (!$child instanceof \DOMElement) {
                     continue;
                 }
 
                 $tag = strtolower($child->tagName);
                 if (!in_array($tag, $allowedTags, true)) {
-                    if (in_array($tag, ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math'], true)) {
+                    if (in_array($tag, $dropSubtreeTags, true)) {
                         $child->parentNode?->removeChild($child);
                         continue;
                     }
+
+                    // Sanitize descendants BEFORE unwrapping so promoted children cannot bypass sanitization.
+                    $sanitizeNode($child);
 
                     $parent = $child->parentNode;
                     if ($parent) {
@@ -165,10 +198,12 @@ class PolicyService
                     $name = strtolower($attribute->name);
                     $value = trim($attribute->value);
                     $allowed = in_array($name, ['class', 'id'], true)
-                        && preg_match('/^[a-z0-9 _-]+$/i', $value);
+                        && preg_match('/^[a-z0-9 _-]+$/i', $value) === 1;
 
                     if ($tag === 'a' && $name === 'href') {
-                        $allowed = preg_match('/^(?:https?:\/\/|mailto:|\/|#)/i', $value) === 1;
+                        // Reject control characters and protocol-relative URLs (//evil.example)
+                        $allowed = !preg_match('/[\x00-\x1F\x7F]/', $value)
+                            && preg_match('/^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i', $value) === 1;
                     } elseif ($tag === 'a' && $name === 'target') {
                         $allowed = in_array($value, ['_blank', '_self'], true);
                     } elseif ($tag === 'a' && $name === 'rel') {

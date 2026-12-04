@@ -95,8 +95,8 @@ class FeatureFlagService
             throw new \InvalidArgumentException('Unknown feature flag.');
         }
 
-        if (!$actor || !$actor->isAdmin()) {
-            throw new AuthorizationException('Only administrators can change feature flags.');
+        if (!$actor || !$actor->isSuperAdmin()) {
+            throw new AuthorizationException('Only super administrators can change feature flags.');
         }
 
         $value = $enabled ? '1' : '0';

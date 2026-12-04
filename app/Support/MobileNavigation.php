@@ -62,13 +62,18 @@ final class MobileNavigation
             ];
         }
 
+        if (!$user->isAdmin()) {
+            return [];
+        }
+
+        $canMutate = $user->canMutateAsAdmin();
         $adminTabs = [
             self::tab('admin.dashboard', 'School Operations', 'admin.dashboard', 'grid', ['admin.dashboard'], 'Home'),
             self::tab('admin.academic.overview', 'Academic Management', 'admin.academic.overview', 'mortarboard', array_merge(...array_map(
                 fn (array $tab) => array_merge(...array_column($tab['items'], 3)),
                 AdminNavigation::academicTabs()
             )), 'Academic'),
-            self::tab('admin.announcements.index', 'Announcements', 'admin.announcements.index', 'megaphone', ['admin.announcements*'], 'Announce', [], true),
+            self::tab('admin.announcements.index', 'Announcements', 'admin.announcements.index', 'megaphone', ['admin.announcements*'], 'Announce', [], $canMutate),
             self::tab('admin.calendar', 'School Calendar', 'admin.calendar', 'calendar-event', ['admin.calendar*'], 'Calendar'),
         ];
 

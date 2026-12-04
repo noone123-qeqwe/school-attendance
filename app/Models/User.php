@@ -33,7 +33,7 @@ class User extends Authenticatable
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['name', 'email', 'role', 'course', 'year_level'])
+            ->logOnly(['name', 'email', 'role', 'admin_sub_role', 'is_active', 'course', 'year_level'])
             ->logOnlyDirty();
     }
 
@@ -699,6 +699,27 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return $this->role === 'admin' && $this->admin_sub_role === 'super_admin';
+    }
+
+    /**
+     * Check whether this administrator sub-role is authorized to mutate state.
+     * Uses an explicit allowlist so null or unknown sub-roles fail closed.
+     */
+    public function canMutateAsAdmin(): bool
+    {
+        return $this->isActive()
+            && $this->isAdmin()
+            && in_array($this->admin_sub_role, ['super_admin', 'data_entry'], true);
+    }
+
+    /**
+     * Check whether this administrator sub-role may access system audit logs.
+     */
+    public function canViewAdminAuditLogs(): bool
+    {
+        return $this->isActive()
+            && $this->isAdmin()
+            && in_array($this->admin_sub_role, ['super_admin', 'auditor'], true);
     }
 
     /**

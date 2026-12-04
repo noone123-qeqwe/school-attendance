@@ -26,15 +26,32 @@ class HomeController extends Controller
 
     public function submitPasswordChange(Request $request)
     {
-        $request->validate([
-            'password' => ['required', strong_password_rule(), 'confirmed'],
-        ]);
-
         $user = Auth::user();
+
+        if (!$user->must_change_password) {
+            if ($user->isAdmin() && !\App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $user)) {
+                if ($request->expectsJson() || $request->ajax()) {
+                    return response()->json(['success' => false, 'message' => 'Admin verification is required.'], 403);
+                }
+                return redirect()->route('admin.2fa.form')->with('error', 'Admin verification is required.');
+            }
+            $request->validate([
+                'current_password' => ['required', 'current_password'],
+                'password' => ['required', strong_password_rule(), 'confirmed'],
+            ]);
+        } else {
+            $request->validate([
+                'password' => ['required', strong_password_rule(), 'confirmed'],
+            ]);
+        }
+
         $user->password = Hash::make($request->password);
         $user->must_change_password = false;
         $user->save();
         $user->tokens()->delete();
+        if ($user->isAdmin()) {
+            \App\Http\Middleware\AdminTwoFactor::clear($request);
+        }
         $request->session()->regenerate();
 
         // Redirect to the appropriate dashboard based on role

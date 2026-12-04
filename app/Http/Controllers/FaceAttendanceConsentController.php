@@ -12,6 +12,13 @@ class FaceAttendanceConsentController extends Controller
 {
     public function store(Request $request, User $student, FaceAttendanceConsent $consent): RedirectResponse
     {
+        abort_unless($student->isStudent(), 404);
+        abort_unless($request->user()?->isSuperAdmin(), 403);
+
+        if (!$student->isActive() || $student->student_registration_pending) {
+            return back()->with('error', 'Camera attendance consent can only be recorded for active, approved students.');
+        }
+
         $input = $request->validate([
             'source' => ['required', Rule::in(FaceAttendanceConsent::SOURCES)],
             'documented' => ['required', 'accepted'],
@@ -23,6 +30,9 @@ class FaceAttendanceConsentController extends Controller
 
     public function destroy(Request $request, User $student, FaceAttendanceConsent $consent): RedirectResponse
     {
+        abort_unless($student->isStudent(), 404);
+        abort_unless($request->user()?->isSuperAdmin(), 403);
+
         $consent->update($student, $request->user(), null);
 
         return back()->with('success', 'Camera attendance consent withdrawn.');

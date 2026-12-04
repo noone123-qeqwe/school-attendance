@@ -361,13 +361,63 @@ function switchPolicyTab(tab) {
     }
 }
 
+function sanitizePolicyPreviewHtml(rawHtml) {
+    const allowedTags = new Set(['DIV','SECTION','P','H2','H3','H4','H5','UL','OL','LI','STRONG','EM','B','I','U','CODE','BLOCKQUOTE','SPAN','A','BR','HR']);
+    const dropTags = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','NOSCRIPT','TEMPLATE','TEXTAREA','TITLE','XMP','FORM','INPUT','BUTTON','SELECT','LINK','META','BASE','APPLET','FRAME','FRAMESET']);
+    const doc = new DOMParser().parseFromString('<div>' + (rawHtml || '') + '</div>', 'text/html');
+    const root = doc.body.firstElementChild;
+    if (!root) return '';
+
+    const clean = (node) => {
+        Array.from(node.childNodes).forEach((child) => {
+            if (child.nodeType === Node.COMMENT_NODE) {
+                child.remove();
+                return;
+            }
+            if (child.nodeType !== Node.ELEMENT_NODE) return;
+            const tag = child.tagName.toUpperCase();
+            if (!allowedTags.has(tag)) {
+                if (dropTags.has(tag)) {
+                    child.remove();
+                    return;
+                }
+                clean(child);
+                while (child.firstChild) {
+                    node.insertBefore(child.firstChild, child);
+                }
+                child.remove();
+                return;
+            }
+            Array.from(child.attributes).forEach((attr) => {
+                const name = attr.name.toLowerCase();
+                const val = attr.value.trim();
+                let ok = (name === 'class' || name === 'id') && /^[a-z0-9 _-]+$/i.test(val);
+                if (tag === 'A' && name === 'href') {
+                    ok = !/[\x00-\x1F\x7F]/.test(val) && /^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i.test(val);
+                } else if (tag === 'A' && name === 'target') {
+                    ok = val === '_blank' || val === '_self';
+                } else if (tag === 'A' && name === 'rel') {
+                    ok = /^[a-z ]+$/i.test(val);
+                }
+                if (!ok) child.removeAttribute(attr.name);
+            });
+            if (tag === 'A' && child.getAttribute('target') === '_blank') {
+                child.setAttribute('rel', 'noopener noreferrer');
+            }
+            clean(child);
+        });
+    };
+    clean(root);
+    return root.innerHTML;
+}
+
 function previewPolicy(type) {
     const title = type === 'privacy' ? 'Privacy Notice Preview' : 'Terms & Conditions Preview';
     const textareaId = type === 'privacy' ? 'privacy_content' : 'terms_content';
     const content = document.getElementById(textareaId).value;
 
     document.getElementById('previewModalLabel').textContent = title;
-    document.getElementById('previewModalBody').innerHTML = content;
+    document.getElementById('previewModalBody').innerHTML = sanitizePolicyPreviewHtml(content);
 
     const modal = new bootstrap.Modal(document.getElementById('previewModal'));
     modal.show();

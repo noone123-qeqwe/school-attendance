@@ -9,9 +9,7 @@ class ClassStudentAssistantPolicy
 {
     public function administer(User $user): bool
     {
-        return $user->isActive()
-            && $user->isAdmin()
-            && in_array($user->admin_sub_role, [null, 'admin', 'super_admin'], true);
+        return $user->isActive() && $user->isSuperAdmin();
     }
 
     public function manageAssignments(User $user, Subject $subject): bool

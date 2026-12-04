@@ -195,18 +195,32 @@ class AuthController extends Controller
                     return response()->json(['message' => 'Too many failed verification attempts. Please request a new code.'], 422);
                 }
 
-                $otp = Otp::where('user_id', $user->id)
-                    ->where('purpose', $purpose)->where('code', $otpInput)
-                    ->where('used', false)->where('expires_at', '>', now())
-                    ->latest()->first();
-                if (!$otp) {
+                $otpConsumed = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $purpose, $otpInput): bool {
+                    $candidates = Otp::where('user_id', $user->id)
+                        ->where('purpose', $purpose)
+                        ->where('used', false)
+                        ->where('expires_at', '>', now())
+                        ->orderByDesc('id')
+                        ->lockForUpdate()
+                        ->get();
+
+                    foreach ($candidates as $candidate) {
+                        if (hash_equals((string) $candidate->code, $otpInput)) {
+                            $candidate->update(['used' => true]);
+                            return true;
+                        }
+                    }
+
+                    return false;
+                });
+
+                if (!$otpConsumed) {
                     if (Otp::recordFailedVerify($user->id, $purpose) >= Otp::MAX_VERIFY_ATTEMPTS) {
                         Otp::invalidatePrevious($user->id, $purpose);
                         return response()->json(['message' => 'Too many failed verification attempts. Please request a new code.'], 422);
                     }
                     return response()->json(['message' => 'Invalid or expired verification code.'], 422);
                 }
-                $otp->update(['used' => true]);
                 Otp::clearFailedVerify($user->id, $purpose);
             }
 
@@ -217,10 +231,14 @@ class AuthController extends Controller
                 $deviceBound = $bindingService->isCurrentDevice($user, $request);
             }
 
+            $tokenExpiry = $user->isAdmin()
+                ? now()->addHours(max(1, (int) config('security.admin_api_token_lifetime_hours', 24)))
+                : now()->addDays(max(1, (int) config('security.api_token_lifetime_days', 30)));
+
             $token = $user->createToken(
                 'mobile-app',
                 $user->isAdmin() ? ['admin-2fa-verified'] : ['*'],
-                now()->addDays(max(1, (int) config('security.api_token_lifetime_days', 30)))
+                $tokenExpiry
             )->plainTextToken;
 
             // Determine dashboard URL

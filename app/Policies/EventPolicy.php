@@ -12,7 +12,7 @@ class EventPolicy
      */
     public function create(User $user, string $type = 'meeting'): bool
     {
-        if ($user->isAdmin()) {
+        if ($user->canMutateAsAdmin()) {
             return true;
         }
 
@@ -37,7 +37,7 @@ class EventPolicy
      */
     public function update(User $user, Event $event): bool
     {
-        if ($user->isAdmin()) {
+        if ($user->canMutateAsAdmin()) {
             return true;
         }
 

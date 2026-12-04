@@ -32,7 +32,7 @@ class AdminNavigation
             ]],
         ];
 
-        if ($user->admin_sub_role !== 'data_entry') {
+        if ($user->canViewAdminAuditLogs()) {
             $groups[2]['items'][] = ['Audit logs', 'admin.activity.log', 'bi-list-check', ['admin.activity.log*']];
         }
         if ($user->isSuperAdmin()) {

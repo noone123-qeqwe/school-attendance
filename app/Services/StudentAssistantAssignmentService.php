@@ -9,7 +9,9 @@ use App\Models\ClassStudentAssistant;
 use App\Models\Notification;
 use App\Models\Subject;
 use App\Models\User;
+use App\View\Composers\SidebarComposer;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -28,8 +30,11 @@ class StudentAssistantAssignmentService
                 throw ValidationException::withMessages(['student_id' => 'Assign an active teacher to this class first.']);
             }
 
-            $student = User::whereKey($data['student_id'])->where('role', 'student')
-                ->where('is_active', true)->first();
+            $student = User::whereKey($data['student_id'])
+                ->where('role', 'student')
+                ->where('is_active', true)
+                ->where('student_registration_pending', false)
+                ->first();
             if (!$student || !$subject->hasStudent($student)) {
                 throw ValidationException::withMessages(['student_id' => 'Select an active student enrolled in this class.']);
             }
@@ -95,6 +100,18 @@ class StudentAssistantAssignmentService
                 ])->log($oldAssignment ? 'student_assistant_changed' : 'student_assistant_assigned');
             $this->notifyInstructorOfAdminChange($subject, $actor, $oldAssignment ? 'replaced' : 'assigned');
 
+            $affectedStudentIds = array_values(array_filter([(int) $student->id, $oldAssignment ? (int) $oldAssignment->student_id : null]));
+            $teacherId = $subject->instructor_id ? (int) $subject->instructor_id : null;
+            DB::afterCommit(function () use ($affectedStudentIds, $teacherId) {
+                foreach ($affectedStudentIds as $sid) {
+                    Cache::forget("student:assistant_codes:{$sid}");
+                    SidebarComposer::forgetStudentCache($sid);
+                }
+                if ($teacherId !== null) {
+                    SidebarComposer::forgetTeacherCache($teacherId);
+                }
+            });
+
             return $assignment;
         });
     }
@@ -125,6 +142,16 @@ class StudentAssistantAssignmentService
                     'can_submit_attendance' => $canSubmitAttendance,
                 ])->log('student_assistant_permissions_changed');
             $this->notifyInstructorOfAdminChange($subject, $actor, 'updated the permissions of');
+
+            $studentId = (int) $assignment->student_id;
+            $teacherId = $subject->instructor_id ? (int) $subject->instructor_id : null;
+            DB::afterCommit(function () use ($studentId, $teacherId) {
+                Cache::forget("student:assistant_codes:{$studentId}");
+                SidebarComposer::forgetStudentCache($studentId);
+                if ($teacherId !== null) {
+                    SidebarComposer::forgetTeacherCache($teacherId);
+                }
+            });
         });
     }
 
@@ -146,12 +173,22 @@ class StudentAssistantAssignmentService
                 ->withProperties(['subject_id' => $subject->id, 'student_id' => $assignment->student_id])
                 ->log('student_assistant_revoked');
             $this->notifyInstructorOfAdminChange($subject, $actor, 'removed');
+
+            $studentId = (int) $assignment->student_id;
+            $teacherId = $subject->instructor_id ? (int) $subject->instructor_id : null;
+            DB::afterCommit(function () use ($studentId, $teacherId) {
+                Cache::forget("student:assistant_codes:{$studentId}");
+                SidebarComposer::forgetStudentCache($studentId);
+                if ($teacherId !== null) {
+                    SidebarComposer::forgetTeacherCache($teacherId);
+                }
+            });
         });
     }
 
     private function notifyInstructorOfAdminChange(Subject $subject, User $actor, string $action): void
     {
-        if (!$actor->isAdmin() || !$subject->instructorUser?->isTeacher()) {
+        if (!$actor->isAdmin() || !$subject->instructorUser?->isTeacher() || !$subject->instructorUser->isActive()) {
             return;
         }
 

@@ -3,27 +3,98 @@
 namespace App\Exports;
 
 use App\Traits\SanitizesExport;
-use Maatwebsite\Excel\Concerns\FromCollection;
+use Illuminate\Database\Eloquent\Builder;
+use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ActivityLogExport implements FromCollection, WithHeadings, WithMapping, WithStyles, ShouldAutoSize
+class ActivityLogExport implements FromQuery, WithChunkReading, WithHeadings, WithMapping, WithStyles, ShouldAutoSize
 {
     use SanitizesExport;
 
-    protected $logs;
+    /**
+     * Keys containing credentials, tokens, biometric/device secrets, or student PII coordinates.
+     *
+     * @var array<int, string>
+     */
+    public const SENSITIVE_KEYS = [
+        'password',
+        'remember_token',
+        'kiosk_pin',
+        'rfid_tag',
+        'session_code',
+        'attachments',
+        'latitude',
+        'longitude',
+        'last_latitude',
+        'last_longitude',
+        'device_id',
+        'token',
+        'secret',
+        'otp',
+        'recovery_codes',
+        'public_key',
+    ];
 
-    public function __construct($logs)
+    protected Builder $query;
+
+    public function __construct(Builder $query)
     {
-        $this->logs = $logs;
+        $this->query = $query;
     }
 
-    public function collection()
+    public function query(): Builder
     {
-        return $this->logs;
+        return $this->query;
+    }
+
+    public function chunkSize(): int
+    {
+        return 500;
+    }
+
+    public static function isSensitiveKey(string $key): bool
+    {
+        $lowerKey = strtolower($key);
+        if (in_array($lowerKey, self::SENSITIVE_KEYS, true)) {
+            return true;
+        }
+
+        foreach (['password', 'secret', 'token', 'credential', 'private_key', 'recovery_code'] as $needle) {
+            if (str_contains($lowerKey, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Recursively redact sensitive keys from activity log property payloads.
+     *
+     * @param  array<string|int, mixed>  $properties
+     * @return array<string|int, mixed>
+     */
+    public static function redactProperties(array $properties): array
+    {
+        $cleaned = [];
+        foreach ($properties as $key => $value) {
+            if (self::isSensitiveKey((string) $key)) {
+                $cleaned[$key] = '[REDACTED]';
+                continue;
+            }
+            if (is_array($value)) {
+                $cleaned[$key] = self::redactProperties($value);
+                continue;
+            }
+            $cleaned[$key] = $value;
+        }
+
+        return $cleaned;
     }
 
     public function headings(): array
@@ -35,36 +106,50 @@ class ActivityLogExport implements FromCollection, WithHeadings, WithMapping, Wi
             'Action',
             'Resource',
             'IP Address',
-            'Changes'
+            'Changes',
         ];
     }
 
     public function map($row): array
     {
+        $props = self::redactProperties($row->properties?->toArray() ?? []);
         $changes = '';
-        if (isset($row->properties['attributes'])) {
-            $attr = $row->properties['attributes'];
-            $old = $row->properties['old'] ?? [];
+
+        if (isset($props['attributes']) && is_array($props['attributes'])) {
+            $attr = $props['attributes'];
+            $old = is_array($props['old'] ?? null) ? $props['old'] : [];
             $changeList = [];
             foreach ($attr as $key => $val) {
-                if (in_array($key, ['password', 'remember_token'])) {
-                    continue; // Skip sensitive fields
+                if (self::isSensitiveKey((string) $key)) {
+                    continue;
                 }
-                $oldVal = is_array($old) && isset($old[$key]) ? (is_array($old[$key]) ? json_encode($old[$key]) : $old[$key]) : 'N/A';
-                $newVal = is_array($val) ? json_encode($val) : $val;
-                $changeList[] = "$key: $oldVal -> $newVal";
+                $oldVal = array_key_exists($key, $old)
+                    ? (is_array($old[$key]) ? json_encode($old[$key]) : (string) $old[$key])
+                    : 'N/A';
+                $newVal = is_array($val) ? json_encode($val) : (string) $val;
+                $changeList[] = "{$key}: {$oldVal} -> {$newVal}";
             }
             $changes = implode(', ', $changeList);
+        } else {
+            $extra = array_diff_key($props, array_flip(['attributes', 'old', 'ip']));
+            if ($extra !== []) {
+                $parts = [];
+                foreach ($extra as $key => $val) {
+                    $formatted = is_array($val) ? json_encode($val) : (string) $val;
+                    $parts[] = "{$key}: {$formatted}";
+                }
+                $changes = implode(', ', $parts);
+            }
         }
 
         return [
-            $row->created_at->format('Y-m-d H:i:s'),
+            $row->created_at ? $row->created_at->format('Y-m-d H:i:s') : 'N/A',
             $this->sanitizeField($row->causer->name ?? 'System'),
             $this->sanitizeField($row->causer->email ?? 'System Process'),
-            $this->sanitizeField(ucfirst($row->description)),
+            $this->sanitizeField(ucfirst((string) $row->description)),
             $this->sanitizeField($row->subject_type ? (class_basename($row->subject_type) . ($row->subject_id ? " #{$row->subject_id}" : '')) : 'N/A'),
-            $this->sanitizeField($row->properties['ip'] ?? '127.0.0.1'),
-            $this->sanitizeField($changes)
+            $this->sanitizeField(is_string($props['ip'] ?? null) && $props['ip'] !== '' ? $props['ip'] : 'N/A'),
+            $this->sanitizeField($changes),
         ];
     }
 

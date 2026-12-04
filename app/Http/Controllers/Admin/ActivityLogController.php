@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Auth;
 use Spatie\Activitylog\Models\Activity;
 use Illuminate\Http\Request;
 use App\Exports\ActivityLogExport;
@@ -14,14 +14,20 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
-        abort_if(auth()->user()->admin_sub_role === 'data_entry', 403, 'Unauthorized. Data entry administrators cannot view activity logs.');
+        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only super administrators and auditors can view activity logs.');
 
         $query = $this->buildQuery($request);
         $logs = $query->paginate(20)->withQueryString();
 
+        // Redact sensitive fields server-side before passing properties to Blade / diff inspector
+        $logs->getCollection()->each(function (Activity $log): void {
+            $log->setAttribute('properties', collect(ActivityLogExport::redactProperties($log->properties?->toArray() ?? [])));
+        });
+
         // Collapse all 5 KPI telemetry counts into 1 conditional aggregate query
-        $todayStart = today()->startOfDay()->toDateTimeString();
-        $tomorrowStart = today()->addDay()->startOfDay()->toDateTimeString();
+        $todayManila = now('Asia/Manila');
+        $todayStart = $todayManila->copy()->startOfDay()->toDateTimeString();
+        $tomorrowStart = $todayManila->copy()->addDay()->startOfDay()->toDateTimeString();
 
         $kpi = Activity::query()
             ->toBase()
@@ -41,89 +47,83 @@ class ActivityLogController extends Controller
         $mutationLogsCount = (int) ($kpi->mutation_logs ?? 0);
         $uniqueCausersCount = (int) ($kpi->unique_causers ?? 0);
 
-        // Distinct causers and actions for dynamic filter dropdowns (cached 60s outside unit tests)
-        $causersResolver = static fn () => \App\Models\User::whereIn(
-            'id',
-            Activity::whereNotNull('causer_id')->select('causer_id')->distinct()
-        )
-            ->select('id', 'name', 'email', 'role')
-            ->orderBy('name')
-            ->get();
-
-        $actionsResolver = static fn () => Activity::select('description')
-            ->whereNotNull('description')
-            ->distinct()
-            ->orderBy('description')
-            ->pluck('description')
-            ->values();
-
-        $causersList = app()->runningUnitTests()
-            ? $causersResolver()
-            : Cache::remember('admin:activity_logs:causers', 60, $causersResolver);
-
-        $actionsList = app()->runningUnitTests()
-            ? $actionsResolver()
-            : Cache::remember('admin:activity_logs:actions', 60, $actionsResolver);
-
-        return view('admin.activity_logs', compact(
-            'logs',
-            'totalLogsCount',
-            'todayLogsCount',
-            'authLogsCount',
-            'mutationLogsCount',
-            'uniqueCausersCount',
-            'causersList',
-            'actionsList'
-        ));
+        return response()
+            ->view('admin.activity_logs', compact(
+                'logs',
+                'totalLogsCount',
+                'todayLogsCount',
+                'authLogsCount',
+                'mutationLogsCount',
+                'uniqueCausersCount'
+            ))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function export(Request $request)
     {
-        abort_if(auth()->user()->admin_sub_role === 'data_entry', 403, 'Unauthorized. Data entry administrators cannot export activity logs.');
+        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only super administrators and auditors can export activity logs.');
 
-        $logs = $this->buildQuery($request)->get();
-        $filename = 'activity-logs-' . now()->format('Y-m-d-H-i-s') . '.csv';
+        $query = $this->buildQuery($request)->limit(10000);
+        $filename = 'activity-logs-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.csv';
 
-        return Excel::download(new ActivityLogExport($logs), $filename);
+        activity('security')
+            ->causedBy(Auth::user())
+            ->withProperties(['ip' => $request->ip(), 'filename' => $filename])
+            ->log('Exported activity logs CSV');
+
+        $response = Excel::download(new ActivityLogExport($query), $filename);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 
     private function buildQuery(Request $request)
     {
         $query = Activity::with('causer')->latest();
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('description', 'like', "%{$search}%")
-                  ->orWhere('subject_type', 'like', "%{$search}%")
-                  ->orWhere('properties', 'like', "%{$search}%")
-                  ->orWhereHas('causer', function($userQuery) use ($search) {
-                      $userQuery->where('name', 'like', "%{$search}%")
-                               ->orWhere('email', 'like', "%{$search}%");
+        $rawSearch = $request->input('search');
+        if (is_string($rawSearch) && trim($rawSearch) !== '') {
+            $escaped = addcslashes(mb_substr(trim($rawSearch), 0, 100), '%_\\');
+            $like = "%{$escaped}%";
+            $query->where(function ($q) use ($like) {
+                $q->where('description', 'like', $like)
+                  ->orWhere('subject_type', 'like', $like)
+                  ->orWhere('log_name', 'like', $like)
+                  ->orWhereHas('causer', function ($userQuery) use ($like) {
+                      $userQuery->where('name', 'like', $like)
+                               ->orWhere('email', 'like', $like);
                   });
             });
         }
 
-        if ($request->filled('date')) {
-            $targetDay = Carbon::parse($request->date);
-            $query->whereBetween('created_at', [$targetDay->copy()->startOfDay(), $targetDay->copy()->endOfDay()]);
-        } elseif ($request->filled('date_preset')) {
-            if ($request->date_preset === 'today') {
-                $query->whereBetween('created_at', [today()->startOfDay(), today()->endOfDay()]);
-            } elseif ($request->date_preset === 'yesterday') {
-                $yesterday = today()->subDay();
+        $rawDate = $request->input('date');
+        if (is_string($rawDate) && trim($rawDate) !== '') {
+            try {
+                $targetDay = Carbon::parse($rawDate, 'Asia/Manila');
+                $query->whereBetween('created_at', [$targetDay->copy()->startOfDay(), $targetDay->copy()->endOfDay()]);
+            } catch (\Throwable) {
+                // Ignore malformed date filter cleanly instead of crashing with HTTP 500
+            }
+        } elseif (is_string($request->input('date_preset')) && $request->input('date_preset') !== '') {
+            $preset = $request->input('date_preset');
+            $today = now('Asia/Manila');
+            if ($preset === 'today') {
+                $query->whereBetween('created_at', [$today->copy()->startOfDay(), $today->copy()->endOfDay()]);
+            } elseif ($preset === 'yesterday') {
+                $yesterday = $today->copy()->subDay();
                 $query->whereBetween('created_at', [$yesterday->copy()->startOfDay(), $yesterday->copy()->endOfDay()]);
-            } elseif ($request->date_preset === '7days') {
-                $query->where('created_at', '>=', now()->subDays(7));
-            } elseif ($request->date_preset === '30days') {
-                $query->where('created_at', '>=', now()->subDays(30));
+            } elseif ($preset === '7days') {
+                $query->where('created_at', '>=', $today->copy()->subDays(7));
+            } elseif ($preset === '30days') {
+                $query->where('created_at', '>=', $today->copy()->subDays(30));
             }
         }
 
-        if ($request->filled('action')) {
-            $action = $request->action;
+        $rawAction = $request->input('action');
+        if (is_string($rawAction) && trim($rawAction) !== '') {
+            $action = mb_substr(trim($rawAction), 0, 100);
             if ($action === 'login' || $action === 'auth') {
-                $query->where(function($q) {
+                $query->where(function ($q) {
                     $q->where('description', 'like', '%login%')
                       ->orWhere('description', 'like', '%auth%')
                       ->orWhere('log_name', 'auth');
@@ -133,33 +133,29 @@ class ActivityLogController extends Controller
             }
         }
 
-        if ($request->filled('log_name')) {
-            $query->where('log_name', $request->log_name);
+        $rawLogName = $request->input('log_name');
+        if (is_string($rawLogName) && trim($rawLogName) !== '') {
+            $query->where('log_name', mb_substr(trim($rawLogName), 0, 50));
         }
 
-        if ($request->filled('role')) {
-            $role = strtolower(trim($request->role));
-            if ($role === 'students' || $role === 'student') {
-                $query->whereHas('causer', function($q) {
-                    $q->where('role', 'student');
-                });
-            } elseif ($role === 'teachers' || $role === 'teacher') {
-                $query->whereHas('causer', function($q) {
-                    $q->where('role', 'teacher');
-                });
-            } elseif ($role === 'admins' || $role === 'admin') {
-                $query->whereHas('causer', function($q) {
-                    $q->where('role', 'admin');
-                });
-            } elseif ($role === 'parents' || $role === 'parent') {
-                $query->whereHas('causer', function($q) {
-                    $q->where('role', 'parent');
-                });
+        $rawRole = $request->input('role');
+        if (is_string($rawRole) && trim($rawRole) !== '') {
+            $role = strtolower(trim($rawRole));
+            $mappedRole = match ($role) {
+                'students', 'student' => 'student',
+                'teachers', 'teacher' => 'teacher',
+                'admins', 'admin' => 'admin',
+                'parents', 'parent' => 'parent',
+                default => null,
+            };
+            if ($mappedRole !== null) {
+                $query->whereHas('causer', static fn ($q) => $q->where('role', $mappedRole));
             }
         }
 
-        if ($request->filled('causer_id')) {
-            $query->where('causer_id', $request->causer_id);
+        $rawCauserId = $request->input('causer_id');
+        if (is_scalar($rawCauserId) && ctype_digit((string) $rawCauserId)) {
+            $query->where('causer_id', (int) $rawCauserId);
         }
 
         return $query;

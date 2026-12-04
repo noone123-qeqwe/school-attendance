@@ -61,10 +61,18 @@ class Otp extends Model
     public static function recordFailedVerify(int|string $userOrEmail, string $purpose): int
     {
         $key = 'otp_verify_fails:' . sha1(strtolower(trim((string) $userOrEmail)) . ':' . $purpose);
-        $attempts = (int) Cache::get($key, 0) + 1;
-        Cache::put($key, $attempts, 600); // 10 mins
+        if (Cache::add($key, 1, 600)) {
+            return 1;
+        }
 
-        return $attempts;
+        $incremented = Cache::increment($key);
+        if ($incremented === false) {
+            $attempts = (int) Cache::get($key, 0) + 1;
+            Cache::put($key, $attempts, 600);
+            return $attempts;
+        }
+
+        return (int) $incremented;
     }
 
     /**

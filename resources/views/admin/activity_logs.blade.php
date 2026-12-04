@@ -870,6 +870,13 @@ function openAuditModal(data) {
     currentRawProperties = data.properties || {};
     if (rawBox) rawBox.textContent = JSON.stringify(currentRawProperties, null, 2);
 
+    const escapeAuditHtml = (str) => String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
     const attributes = currentRawProperties.attributes || {};
     const old = currentRawProperties.old || {};
     const keys = Array.from(new Set([...Object.keys(attributes), ...Object.keys(old)]));
@@ -884,11 +891,11 @@ function openAuditModal(data) {
             if (key === 'password' || key === 'remember_token') return;
             hasChanges = true;
 
-            const oldVal = old[key] !== undefined ? (typeof old[key] === 'object' ? JSON.stringify(old[key]) : String(old[key])) : '<span style="opacity:0.35;">—</span>';
-            const newVal = attributes[key] !== undefined ? (typeof attributes[key] === 'object' ? JSON.stringify(attributes[key]) : String(attributes[key])) : '<span style="opacity:0.35;">—</span>';
+            const oldVal = old[key] !== undefined ? escapeAuditHtml(typeof old[key] === 'object' ? JSON.stringify(old[key]) : String(old[key])) : '<span style="opacity:0.35;">—</span>';
+            const newVal = attributes[key] !== undefined ? escapeAuditHtml(typeof attributes[key] === 'object' ? JSON.stringify(attributes[key]) : String(attributes[key])) : '<span style="opacity:0.35;">—</span>';
 
             diffHtml += `<tr>
-                <td style="color:#60A5FA; font-weight:700;">${key}</td>
+                <td style="color:#60A5FA; font-weight:700;">${escapeAuditHtml(key)}</td>
                 <td class="diff-old">${oldVal}</td>
                 <td class="diff-new">${newVal}</td>
             </tr>`;
@@ -903,9 +910,9 @@ function openAuditModal(data) {
         if (extraKeys.length > 0) {
             diffHtml += '<table class="diff-table"><thead><tr><th>Property Key</th><th>Recorded Value</th></tr></thead><tbody>';
             extraKeys.forEach(k => {
-                const val = typeof currentRawProperties[k] === 'object' ? JSON.stringify(currentRawProperties[k]) : String(currentRawProperties[k]);
+                const val = escapeAuditHtml(typeof currentRawProperties[k] === 'object' ? JSON.stringify(currentRawProperties[k]) : String(currentRawProperties[k]));
                 diffHtml += `<tr>
-                    <td style="color:#CFA46F; font-weight:700;">${k}</td>
+                    <td style="color:#CFA46F; font-weight:700;">${escapeAuditHtml(k)}</td>
                     <td style="color:#F3E7CD;">${val}</td>
                 </tr>`;
             });

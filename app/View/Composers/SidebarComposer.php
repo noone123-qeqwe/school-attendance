@@ -37,7 +37,15 @@ class SidebarComposer
 
     public static function forgetAdminCache(int $adminId): void
     {
+        $ver = (int) Cache::get('sidebar:admin_shell:ver', 1);
+        Cache::forget("sidebar:admin_shell:v{$ver}:{$adminId}");
         Cache::forget("sidebar:admin_shell:{$adminId}");
+    }
+
+    public static function forgetAllAdminCaches(): void
+    {
+        $next = ((int) Cache::get('sidebar:admin_shell:ver', 1)) + 1;
+        Cache::forever('sidebar:admin_shell:ver', $next);
     }
 
     public function compose(View $view): void
@@ -578,15 +586,15 @@ class SidebarComposer
             return $request->attributes->get($attrKey);
         }
 
-        $parts = preg_split('/\s+/', trim((string) $admin->name)) ?: [];
+        $parts = preg_split('/\s+/u', trim((string) $admin->name)) ?: [];
         $initials = count($parts) >= 2
-            ? strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1))
-            : strtoupper(substr((string) $admin->name, 0, 2));
+            ? mb_strtoupper(mb_substr($parts[0], 0, 1) . mb_substr(end($parts), 0, 1))
+            : mb_strtoupper(mb_substr((string) $admin->name, 0, 2));
         $shortName = count($parts) >= 2
             ? $parts[0] . ' ' . end($parts)
             : (string) $admin->name;
 
-        $subRoleLabel = match ((string) ($admin->admin_sub_role ?? 'super_admin')) {
+        $subRoleLabel = match ((string) ($admin->admin_sub_role ?? '')) {
             'super_admin' => 'Super Admin',
             'auditor' => 'Auditor',
             'data_entry' => 'Data Entry',
@@ -629,9 +637,10 @@ class SidebarComposer
             ];
         };
 
+        $ver = (int) Cache::get('sidebar:admin_shell:ver', 1);
         $data = app()->runningUnitTests()
             ? $resolver()
-            : Cache::remember("sidebar:admin_shell:{$admin->id}", now()->addSeconds(180), $resolver);
+            : Cache::remember("sidebar:admin_shell:v{$ver}:{$admin->id}", now()->addSeconds(180), $resolver);
 
         $request->attributes->set($attrKey, $data);
 

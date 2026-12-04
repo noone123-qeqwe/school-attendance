@@ -533,7 +533,7 @@ function openHcalDateDetails(dateKey, formattedDate) {
         `;
     } else {
         let html = '<div style="display: flex; flex-direction: column; gap: 10px;">';
-        events.forEach(evt => {
+        events.forEach((evt, idx) => {
             const isHoliday = evt.source === 'holiday';
             const typeColorMap = {
                 national: '#F43F5E',
@@ -546,6 +546,7 @@ function openHcalDateDetails(dateKey, formattedDate) {
             };
             const borderColor = typeColorMap[evt.type] || '#E598A8';
             const csrfToken = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '';
+            const safeId = Number.parseInt(evt.id, 10);
 
             html += `
                 <div class="hcal-details-item" data-type="${escapeHtml(evt.type)}" style="border-left: 3px solid ${borderColor};">
@@ -554,14 +555,15 @@ function openHcalDateDetails(dateKey, formattedDate) {
                             <i class="bi ${isHoliday ? 'bi-calendar-heart' : 'bi-megaphone'}"></i>
                             ${escapeHtml(evt.type_label || evt.type)}
                         </span>
-                        ${(isHoliday && !hcalIsAuditor) ? `
+                        ${(isHoliday && !hcalIsAuditor && Number.isFinite(safeId)) ? `
                             <div style="display: flex; gap: 6px;">
-                                <button type="button" class="hcal-event-action-btn" title="Edit Holiday" onclick="editFromDetails(${evt.id}, '${escapeJs(evt.name)}', '${escapeJs(evt.description || '')}', '${escapeJs(evt.type)}', '${escapeJs(evt.date)}')">
+                                <button type="button" class="hcal-event-action-btn" title="Edit Holiday" data-hcal-edit="1" data-date-key="${escapeHtml(dateKey)}" data-evt-idx="${idx}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <form action="/admin/calendar/${evt.id}" method="POST" style="display:inline;" onsubmit="return confirm('Delete this holiday?');">
-                                    <input type="hidden" name="_token" value="${csrfToken}">
+                                <form action="/admin/calendar/${safeId}" method="POST" style="display:inline;" onsubmit="return confirm('Delete this holiday?');">
+                                    <input type="hidden" name="_token" value="${escapeHtml(csrfToken)}">
                                     <input type="hidden" name="_method" value="DELETE">
+                                    <input type="hidden" name="entity_type" value="holiday">
                                     <button type="submit" class="hcal-event-action-btn danger" title="Delete Holiday"><i class="bi bi-trash3"></i></button>
                                 </form>
                             </div>
@@ -625,15 +627,27 @@ function openHcalModal(prefillDate = null) {
 
 function openHcalEditModal(id, name, desc, type, date) {
     document.getElementById('hcalModalTitle').textContent = 'Edit Holiday';
-    document.getElementById('hcalForm').action = '/admin/calendar/' + id;
-    document.getElementById('hcalMethodField').innerHTML = '<input type="hidden" name="_method" value="PUT">';
-    document.getElementById('hcalName').value = name;
-    document.getElementById('hcalDate').value = date;
-    document.getElementById('hcalType').value = type;
-    document.getElementById('hcalDesc').value = desc;
+    document.getElementById('hcalForm').action = '/admin/calendar/' + Number.parseInt(id, 10);
+    document.getElementById('hcalMethodField').innerHTML = '<input type="hidden" name="_method" value="PUT"><input type="hidden" name="entity_type" value="holiday">';
+    document.getElementById('hcalName').value = name || '';
+    document.getElementById('hcalDate').value = date || '';
+    document.getElementById('hcalType').value = type || 'national';
+    document.getElementById('hcalDesc').value = desc || '';
     document.getElementById('hcalSubmitBtn').innerHTML = '<i class="bi bi-check-lg"></i> Update Event';
     document.getElementById('hcalModalOverlay').classList.add('active');
 }
+
+document.getElementById('hcalDetailsBody').addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-hcal-edit]');
+    if (!btn) return;
+    const dateKey = btn.getAttribute('data-date-key');
+    const idx = Number.parseInt(btn.getAttribute('data-evt-idx'), 10);
+    const list = (window.hcalEventsMap && window.hcalEventsMap[dateKey]) || [];
+    const evt = list[idx];
+    if (evt) {
+        editFromDetails(evt.id, evt.name || '', evt.description || '', evt.type || 'national', evt.date || dateKey);
+    }
+});
 
 function closeHcalModal() {
     const overlay = document.getElementById('hcalModalOverlay');

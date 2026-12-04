@@ -13,7 +13,10 @@ class SubjectPolicy
      */
     public function before(User $user, string $ability): bool|null
     {
-        if ($user->isAdmin()) {
+        if ($ability === 'view' && $user->isAdmin() && $user->isActive()) {
+            return true;
+        }
+        if ($user->canMutateAsAdmin()) {
             return true;
         }
         return null;

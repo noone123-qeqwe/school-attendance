@@ -102,9 +102,10 @@ class AttendanceReportService
         }
         $search = $filters['search'] ?? $filters['student_name'] ?? null;
         if (filled($search)) {
-            $query->whereHas('user', function (Builder $student) use ($search) {
-                $student->where('name', 'like', "%{$search}%")
-                    ->orWhere('student_number', 'like', "%{$search}%");
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim((string) $search));
+            $query->whereHas('user', function (Builder $student) use ($escaped) {
+                $student->where('name', 'like', "%{$escaped}%")
+                    ->orWhere('student_number', 'like', "%{$escaped}%");
             });
         }
 
@@ -126,10 +127,10 @@ class AttendanceReportService
 
         $summary = $baseQuery->selectRaw("
             COUNT(*) as total,
-            SUM(CASE WHEN COALESCE(excused, 0) = 1 OR LOWER(COALESCE(status, '')) = 'excused' THEN 1 ELSE 0 END) as excused_count,
-            SUM(CASE WHEN COALESCE(excused, 0) = 0 AND LOWER(COALESCE(status, '')) = 'present' THEN 1 ELSE 0 END) as present_count,
-            SUM(CASE WHEN COALESCE(excused, 0) = 0 AND LOWER(COALESCE(status, '')) = 'late' THEN 1 ELSE 0 END) as late_count,
-            SUM(CASE WHEN COALESCE(excused, 0) = 0 AND LOWER(COALESCE(status, '')) NOT IN ('present', 'late', 'excused') THEN 1 ELSE 0 END) as absent_count
+            SUM(CASE WHEN excused = TRUE OR LOWER(COALESCE(status, '')) = 'excused' THEN 1 ELSE 0 END) as excused_count,
+            SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND LOWER(COALESCE(status, '')) = 'present' THEN 1 ELSE 0 END) as present_count,
+            SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND LOWER(COALESCE(status, '')) = 'late' THEN 1 ELSE 0 END) as late_count,
+            SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND LOWER(COALESCE(status, '')) NOT IN ('present', 'late', 'excused') THEN 1 ELSE 0 END) as absent_count
         ")->first();
 
         $total = (int) ($summary->total ?? 0);
@@ -273,13 +274,13 @@ class AttendanceReportService
                     ->join('users', 'attendances.user_id', '=', 'users.id')
                     ->selectRaw("
                         COALESCE(users.course, 'Unassigned') as course,
-                        COALESCE(users.year_level, 0) as year_level,
+                        COALESCE(users.year_level, '0') as year_level,
                         COALESCE(users.section, 'General') as section,
                         COUNT(attendances.id) as total_records,
-                        SUM(CASE WHEN attendances.status = 'Present' THEN 1 ELSE 0 END) as present_count,
-                        SUM(CASE WHEN attendances.status = 'Late' THEN 1 ELSE 0 END) as late_count,
-                        SUM(CASE WHEN attendances.status = 'Absent' AND (attendances.excused IS FALSE OR attendances.excused IS NULL) THEN 1 ELSE 0 END) as absent_count,
-                        SUM(CASE WHEN attendances.excused IS TRUE THEN 1 ELSE 0 END) as excused_count
+                        SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status = 'Present' THEN 1 ELSE 0 END) as present_count,
+                        SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status = 'Late' THEN 1 ELSE 0 END) as late_count,
+                        SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status = 'Absent' THEN 1 ELSE 0 END) as absent_count,
+                        SUM(CASE WHEN attendances.excused = TRUE OR attendances.status = 'Excused' THEN 1 ELSE 0 END) as excused_count
                     ")
                     ->groupBy('course', 'year_level', 'section')
                     ->orderBy('course')
@@ -302,10 +303,10 @@ class AttendanceReportService
                     ->selectRaw("
                         subject_code,
                         COUNT(id) as total_records,
-                        SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END) as present_count,
-                        SUM(CASE WHEN status = 'Late' THEN 1 ELSE 0 END) as late_count,
-                        SUM(CASE WHEN status = 'Absent' AND (excused IS FALSE OR excused IS NULL) THEN 1 ELSE 0 END) as absent_count,
-                        SUM(CASE WHEN excused IS TRUE THEN 1 ELSE 0 END) as excused_count
+                        SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Present' THEN 1 ELSE 0 END) as present_count,
+                        SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Late' THEN 1 ELSE 0 END) as late_count,
+                        SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Absent' THEN 1 ELSE 0 END) as absent_count,
+                        SUM(CASE WHEN excused = TRUE OR status = 'Excused' THEN 1 ELSE 0 END) as excused_count
                     ")
                     ->groupBy('subject_code')
                     ->orderBy('subject_code')
@@ -372,10 +373,10 @@ class AttendanceReportService
                         ->selectRaw("
                             user_id,
                             COUNT(*) as total_cnt,
-                            SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END) as present_cnt,
-                            SUM(CASE WHEN status = 'Late' THEN 1 ELSE 0 END) as late_cnt,
-                            SUM(CASE WHEN status = 'Absent' AND COALESCE(excused, 0) = 0 THEN 1 ELSE 0 END) as absent_cnt,
-                            SUM(CASE WHEN COALESCE(excused, 0) = 1 THEN 1 ELSE 0 END) as excused_cnt
+                            SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Present' THEN 1 ELSE 0 END) as present_cnt,
+                            SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Late' THEN 1 ELSE 0 END) as late_cnt,
+                            SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Absent' THEN 1 ELSE 0 END) as absent_cnt,
+                            SUM(CASE WHEN excused = TRUE OR status = 'Excused' THEN 1 ELSE 0 END) as excused_cnt
                         ")
                         ->groupBy('user_id')
                         ->toBase()
@@ -406,12 +407,26 @@ class AttendanceReportService
                 break;
         }
 
-        // Aggregate statistics for overview cards
-        $totalRecords = $records->count();
-        $presentCount = $records->where('status', 'Present')->count();
-        $lateCount = $records->where('status', 'Late')->count();
-        $absentCount = $records->where('status', 'Absent')->where('excused', false)->count();
-        $excusedCount = $records->where('excused', true)->count();
+        // Aggregate statistics for overview cards across every report type
+        if ($type === 'percentage') {
+            $totalRecords = (int) $percentageData->sum('total');
+            $presentCount = (int) $percentageData->sum('present');
+            $lateCount = (int) $percentageData->sum('late');
+            $absentCount = (int) $percentageData->sum('absent');
+            $excusedCount = (int) $percentageData->sum('excused');
+        } elseif (in_array($type, ['class_summary', 'subject_summary'], true)) {
+            $totalRecords = (int) $summaryData->sum('total_records');
+            $presentCount = (int) $summaryData->sum('present_count');
+            $lateCount = (int) $summaryData->sum('late_count');
+            $absentCount = (int) $summaryData->sum('absent_count');
+            $excusedCount = (int) $summaryData->sum('excused_count');
+        } else {
+            $totalRecords = $records->count();
+            $excusedCount = $records->filter(fn ($r) => (bool) $r->excused || $r->status === 'Excused')->count();
+            $presentCount = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Present')->count();
+            $lateCount = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count();
+            $absentCount = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Absent')->count();
+        }
         $overallRate = $totalRecords > 0 ? round((($presentCount + $lateCount) / $totalRecords) * 100, 1) : 0;
 
         $data = match ($type) {

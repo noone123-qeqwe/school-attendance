@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Setting;
 use App\Rules\ValidAcademicYear;
+use App\Services\AnalyticsService;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AcademicYearController extends Controller
 {
@@ -24,7 +26,9 @@ class AcademicYearController extends Controller
             ->orderBy('start_date', 'desc')
             ->paginate(15);
 
-        $currentAcademicYear = AcademicYear::where('is_current', true)->first();
+        $currentAcademicYear = AcademicYear::withCount('attendances')
+            ->where('is_current', true)
+            ->first();
 
         return view('admin.academic_years.index', compact('academicYears', 'currentAcademicYear'));
     }
@@ -34,38 +38,54 @@ class AcademicYearController extends Controller
      */
     public function store(Request $request)
     {
-        $yearName = ['required', 'string', 'max:50', new ValidAcademicYear($request->input('start_date'), $request->input('end_date'))];
-        $semester = $request->input('semester');
-        $request->validate([
-            'name' => [...$yearName, Rule::unique('academic_years', 'name')->where(fn ($query) => $query->where('semester', $semester))],
-            'semester' => 'required|integer|in:1,2,3',
+        $request->merge([
+            'name' => is_string($request->input('name')) ? trim($request->input('name')) : $request->input('name'),
+        ]);
+
+        $semesterInput = $request->input('semester');
+        $hasValidSemester = is_scalar($semesterInput) && in_array((string) $semesterInput, ['1', '2', '3'], true);
+
+        $nameRules = ['required', 'string', 'max:50', new ValidAcademicYear($request->input('start_date'), $request->input('end_date'))];
+        if ($hasValidSemester) {
+            $nameRules[] = Rule::unique('academic_years', 'name')
+                ->where(fn ($query) => $query->where('semester', (int) $semesterInput));
+        }
+
+        $validated = $request->validate([
+            'semester' => 'bail|required|integer|in:1,2,3',
+            'name' => $nameRules,
             'start_date' => 'required|date_format:Y-m-d',
             'end_date' => 'required|date_format:Y-m-d|after:start_date',
             'is_current' => 'nullable|boolean',
         ]);
 
-        DB::transaction(function () use ($request) {
-            $isCurrent = $request->boolean('is_current');
+        DB::transaction(function () use ($request, $validated) {
+            AcademicYear::query()->lockForUpdate()->get(['id']);
 
+            $isCurrent = $request->boolean('is_current');
             if ($isCurrent) {
                 AcademicYear::query()->update(['is_current' => false]);
             }
 
             $academicYear = AcademicYear::create([
-                'name' => trim($request->name),
-                'semester' => (int) $request->semester,
-                'start_date' => $request->start_date,
-                'end_date' => $request->end_date,
+                'name' => $validated['name'],
+                'semester' => (int) $validated['semester'],
+                'start_date' => $validated['start_date'],
+                'end_date' => $validated['end_date'],
                 'is_current' => $isCurrent,
             ]);
 
             if ($isCurrent) {
                 Setting::updateOrCreate(['key' => 'academic_year'], ['value' => $academicYear->name]);
                 Setting::updateOrCreate(['key' => 'current_semester'], ['value' => $academicYear->semester_label]);
-                Cache::forget('current_academic_year_start');
+                DB::afterCommit(static function () {
+                    Setting::flushCache();
+                    Cache::forget('current_academic_year_start');
+                    AnalyticsService::forgetAdminDashboardCache();
+                });
             }
 
-            activity()
+            activity('academic')
                 ->performedOn($academicYear)
                 ->causedBy(Auth::user())
                 ->log("Created academic year: {$academicYear->name} - {$academicYear->semester_label}");
@@ -79,41 +99,70 @@ class AcademicYearController extends Controller
      */
     public function update(Request $request, AcademicYear $academicYear)
     {
-        $yearName = ['required', 'string', 'max:50', new ValidAcademicYear($request->input('start_date'), $request->input('end_date'))];
-        $semester = $request->input('semester');
-        $request->validate([
-            'name' => [...$yearName, Rule::unique('academic_years', 'name')->where(fn ($query) => $query->where('semester', $semester))->ignore($academicYear->id)],
-            'semester' => 'required|integer|in:1,2,3',
+        $request->merge([
+            'name' => is_string($request->input('name')) ? trim($request->input('name')) : $request->input('name'),
+        ]);
+
+        $semesterInput = $request->input('semester');
+        $hasValidSemester = is_scalar($semesterInput) && in_array((string) $semesterInput, ['1', '2', '3'], true);
+
+        $nameRules = ['required', 'string', 'max:50', new ValidAcademicYear($request->input('start_date'), $request->input('end_date'))];
+        if ($hasValidSemester) {
+            $nameRules[] = Rule::unique('academic_years', 'name')
+                ->where(fn ($query) => $query->where('semester', (int) $semesterInput))
+                ->ignore($academicYear->id);
+        }
+
+        $validated = $request->validate([
+            'semester' => 'bail|required|integer|in:1,2,3',
+            'name' => $nameRules,
             'start_date' => 'required|date_format:Y-m-d',
             'end_date' => 'required|date_format:Y-m-d|after:start_date',
             'is_current' => 'nullable|boolean',
         ]);
 
-        DB::transaction(function () use ($request, $academicYear) {
-            $isCurrent = $request->boolean('is_current');
+        DB::transaction(function () use ($request, $academicYear, $validated) {
+            AcademicYear::query()->lockForUpdate()->get(['id']);
+            $locked = AcademicYear::whereKey($academicYear->id)->lockForUpdate()->firstOrFail();
 
-            if ($isCurrent) {
-                AcademicYear::where('id', '!=', $academicYear->id)->update(['is_current' => false]);
+            $isCurrent = $request->boolean('is_current');
+            if ($locked->is_current && !$isCurrent) {
+                $hasAnotherActive = AcademicYear::where('id', '!=', $locked->id)
+                    ->where('is_current', true)
+                    ->exists();
+                if (!$hasAnotherActive) {
+                    throw ValidationException::withMessages([
+                        'is_current' => 'At least one academic term must remain active. Activate another term first.',
+                    ]);
+                }
             }
 
-            $academicYear->update([
-                'name' => trim($request->name),
-                'semester' => (int) $request->semester,
-                'start_date' => $request->start_date,
-                'end_date' => $request->end_date,
+            if ($isCurrent) {
+                AcademicYear::where('id', '!=', $locked->id)->update(['is_current' => false]);
+            }
+
+            $locked->update([
+                'name' => $validated['name'],
+                'semester' => (int) $validated['semester'],
+                'start_date' => $validated['start_date'],
+                'end_date' => $validated['end_date'],
                 'is_current' => $isCurrent,
             ]);
 
             if ($isCurrent) {
-                Setting::updateOrCreate(['key' => 'academic_year'], ['value' => $academicYear->name]);
-                Setting::updateOrCreate(['key' => 'current_semester'], ['value' => $academicYear->semester_label]);
-                Cache::forget('current_academic_year_start');
+                Setting::updateOrCreate(['key' => 'academic_year'], ['value' => $locked->name]);
+                Setting::updateOrCreate(['key' => 'current_semester'], ['value' => $locked->semester_label]);
+                DB::afterCommit(static function () {
+                    Setting::flushCache();
+                    Cache::forget('current_academic_year_start');
+                    AnalyticsService::forgetAdminDashboardCache();
+                });
             }
 
-            activity()
-                ->performedOn($academicYear)
+            activity('academic')
+                ->performedOn($locked)
                 ->causedBy(Auth::user())
-                ->log("Updated academic year: {$academicYear->name} - {$academicYear->semester_label}");
+                ->log("Updated academic year: {$locked->name} - {$locked->semester_label}");
         });
 
         return redirect()->route('admin.academic-years.index')->with('success', 'Academic year term updated successfully.');
@@ -124,21 +173,31 @@ class AcademicYearController extends Controller
      */
     public function setCurrent(AcademicYear $academicYear)
     {
-        DB::transaction(function () use ($academicYear) {
+        $activated = DB::transaction(function () use ($academicYear) {
+            AcademicYear::query()->lockForUpdate()->get(['id']);
+            $locked = AcademicYear::whereKey($academicYear->id)->lockForUpdate()->firstOrFail();
+
             AcademicYear::query()->update(['is_current' => false]);
-            $academicYear->update(['is_current' => true]);
+            $locked->update(['is_current' => true]);
 
-            Setting::updateOrCreate(['key' => 'academic_year'], ['value' => $academicYear->name]);
-            Setting::updateOrCreate(['key' => 'current_semester'], ['value' => $academicYear->semester_label]);
-            Cache::forget('current_academic_year_start');
+            Setting::updateOrCreate(['key' => 'academic_year'], ['value' => $locked->name]);
+            Setting::updateOrCreate(['key' => 'current_semester'], ['value' => $locked->semester_label]);
 
-            activity()
-                ->performedOn($academicYear)
+            DB::afterCommit(static function () {
+                Setting::flushCache();
+                Cache::forget('current_academic_year_start');
+                AnalyticsService::forgetAdminDashboardCache();
+            });
+
+            activity('academic')
+                ->performedOn($locked)
                 ->causedBy(Auth::user())
-                ->log("Activated academic year: {$academicYear->name} - {$academicYear->semester_label}");
+                ->log("Activated academic year: {$locked->name} - {$locked->semester_label}");
+
+            return $locked;
         });
 
-        return back()->with('success', "Active term switched to {$academicYear->name} ({$academicYear->semester_label}).");
+        return back()->with('success', "Active term switched to {$activated->name} ({$activated->semester_label}).");
     }
 
     /**
@@ -146,20 +205,31 @@ class AcademicYearController extends Controller
      */
     public function destroy(AcademicYear $academicYear)
     {
-        if ($academicYear->is_current) {
-            return back()->with('error', 'Cannot delete the currently active academic year. Switch active terms first.');
+        $blocked = DB::transaction(function () use ($academicYear) {
+            $locked = AcademicYear::whereKey($academicYear->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->is_current) {
+                return 'Cannot delete the currently active academic year. Switch active terms first.';
+            }
+
+            if ($locked->attendances()->withTrashed()->exists()) {
+                return 'Cannot delete this academic year because attendance records are associated with it.';
+            }
+
+            $name = "{$locked->name} ({$locked->semester_label})";
+            $locked->delete();
+
+            activity('academic')
+                ->causedBy(Auth::user())
+                ->withProperties(['academic_year_id' => $academicYear->id])
+                ->log("Deleted academic year term: {$name}");
+
+            return null;
+        });
+
+        if ($blocked !== null) {
+            return back()->with('error', $blocked);
         }
-
-        if ($academicYear->attendances()->exists()) {
-            return back()->with('error', 'Cannot delete this academic year because attendance records are associated with it.');
-        }
-
-        $name = "{$academicYear->name} ({$academicYear->semester_label})";
-        $academicYear->delete();
-
-        activity()
-            ->causedBy(Auth::user())
-            ->log("Deleted academic year term: {$name}");
 
         return redirect()->route('admin.academic-years.index')->with('success', 'Academic year term deleted successfully.');
     }

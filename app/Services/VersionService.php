@@ -168,7 +168,21 @@ class VersionService
             }
         } catch (\Throwable $e) {}
 
-        return $this->latestVersionCache = (string) config('version.version', '1.0.0');
+        $fallback = ltrim(trim((string) config('version.version', '1.0.0')), 'vV ');
+        return $this->latestVersionCache = preg_match('/^\d+(?:\.\d+){0,3}$/', $fallback) ? $fallback : '1.0.0';
+    }
+
+    /**
+     * Validate and normalize a numeric semantic version string (e.g. '9.1.174').
+     */
+    public function assertValidVersion(string $version): string
+    {
+        $clean = ltrim(trim($version), 'vV ');
+        if (!preg_match('/^\d+(?:\.\d+){0,3}$/', $clean) || strlen($clean) > 32) {
+            throw new \InvalidArgumentException('Version must be a valid numeric semantic version (e.g. 9.1.174).');
+        }
+
+        return $clean;
     }
 
     /**
@@ -409,7 +423,7 @@ class VersionService
      */
     public function setInstalledVersion(string $version): string
     {
-        $clean = ltrim(trim($version), 'vV ');
+        $clean = $this->assertValidVersion($version);
         try {
             Setting::set('installed_version', $clean);
         } catch (\Throwable $e) {
@@ -450,7 +464,7 @@ class VersionService
      */
     public function setLatestVersion(string $version): string
     {
-        $clean = ltrim(trim($version), 'vV ');
+        $clean = $this->assertValidVersion($version);
         try {
             Setting::set('latest_version', $clean);
             Setting::set('system_version', $clean);
@@ -474,7 +488,9 @@ class VersionService
      */
     public function installUpdate(?string $targetVersion = null): string
     {
-        $target = $targetVersion ? ltrim(trim($targetVersion), 'vV ') : $this->getLatestVersion();
+        $target = ($targetVersion !== null && trim($targetVersion) !== '')
+            ? $this->assertValidVersion($targetVersion)
+            : $this->getLatestVersion();
         return $this->setInstalledVersion($target);
     }
 
@@ -610,18 +626,22 @@ class VersionService
         if (!in_array($updateMode, ['silent', 'announcement', 'critical'], true)) {
             throw new \InvalidArgumentException('Invalid update notification mode.');
         }
+        if (!in_array($type, ['patch', 'minor', 'major', 'custom'], true)) {
+            throw new \InvalidArgumentException('Invalid version bump type.');
+        }
         $this->refresh();
         $currentLatest = $this->getLatestVersion();
         $previousPolicy = $this->getUpdatePolicy();
 
-        if (!empty($explicitVersion)) {
-            $targetVer = ltrim(trim($explicitVersion), 'vV ');
+        if ($explicitVersion !== null && trim($explicitVersion) !== '') {
+            $targetVer = $this->assertValidVersion($explicitVersion);
         } else {
             $targetVer = $this->incrementVersion($currentLatest, $type);
             // Guarantee that targetVer strictly advances past currentLatest if they are equal or less
             if (version_compare($targetVer, $currentLatest, '<=')) {
                 $targetVer = $this->incrementVersion($currentLatest, 'patch');
             }
+            $targetVer = $this->assertValidVersion($targetVer);
         }
 
         // Generate next build number (e.g. 20260916.002)
@@ -760,6 +780,8 @@ class VersionService
      */
     protected function syncVersionToDiskFiles(string $version, ?array $payload = null): void
     {
+        $version = $this->assertValidVersion($version);
+
         // 1. version.json
         try {
             $versionFile = base_path('version.json');
@@ -774,8 +796,10 @@ class VersionService
             $packagePath = base_path('package.json');
             if (File::exists($packagePath)) {
                 $pkg = File::get($packagePath);
-                $pkg = preg_replace('/"version"\s*:\s*"[^"]+"/', "\"version\": \"{$version}\"", $pkg);
-                File::put($packagePath, $pkg);
+                $pkg = preg_replace_callback('/"version"\s*:\s*"[^"]+"/', static fn () => '"version": "' . $version . '"', $pkg);
+                if (is_string($pkg)) {
+                    File::put($packagePath, $pkg);
+                }
             }
         } catch (\Throwable $e) {
             Log::warning('VersionService: package.json write notice: ' . $e->getMessage());
@@ -786,29 +810,31 @@ class VersionService
             $manifestPath = public_path('manifest.json');
             if (File::exists($manifestPath)) {
                 $mf = File::get($manifestPath);
-                $mf = preg_replace('/"version"\s*:\s*"[^"]+"/', "\"version\": \"{$version}\"", $mf);
-                File::put($manifestPath, $mf);
+                $mf = preg_replace_callback('/"version"\s*:\s*"[^"]+"/', static fn () => '"version": "' . $version . '"', $mf);
+                if (is_string($mf)) {
+                    File::put($manifestPath, $mf);
+                }
             }
         } catch (\Throwable $e) {
             Log::warning('VersionService: manifest.json write notice: ' . $e->getMessage());
         }
 
-        // 4. Android build.gradle (keep in sync with build metadata)
-        $cleanDigits = (int)preg_replace('/[^\d]/', '', $version);
+        // 4. Android build.gradle strictly inside workspace base_path()
+        $cleanDigits = (int) preg_replace('/[^\d]/', '', $version);
         $vCode = $cleanDigits ? (20000 + $cleanDigits) : 20502;
-        $androidGradlePaths = [
-            base_path('apps/android_app/app/build.gradle'),
-            base_path('../android_app/app/build.gradle'),
-        ];
-        foreach ($androidGradlePaths as $agPath) {
-            try {
-                if (File::exists($agPath)) {
-                    $content = File::get($agPath);
-                    $content = preg_replace('/versionName\s+"[^"]+"/', "versionName \"{$version}\"", $content);
-                    $content = preg_replace('/versionCode\s+\d+/', "versionCode {$vCode}", $content);
+        $agPath = base_path('apps/android_app/app/build.gradle');
+        try {
+            if (File::exists($agPath)) {
+                $content = File::get($agPath);
+                $content = preg_replace_callback('/versionName\s+"[^"]+"/', static fn () => 'versionName "' . $version . '"', $content);
+                if (is_string($content)) {
+                    $content = preg_replace_callback('/versionCode\s+\d+/', static fn () => 'versionCode ' . $vCode, $content);
+                }
+                if (is_string($content)) {
                     File::put($agPath, $content);
                 }
-            } catch (\Throwable $e) {}
+            }
+        } catch (\Throwable $e) {
         }
     }
 
@@ -823,13 +849,25 @@ class VersionService
             if (File::exists(public_path('sw.js'))) {
                 $swPath = public_path('sw.js');
                 $swContent = File::get($swPath);
-                $appVersion = $this->getVersion();
-                $swContent = preg_replace('/const\s+APP_VERSION\s*=\s*[\'"][^\'"]+[\'"];/',
-                    "const APP_VERSION = '{$appVersion}';", $swContent);
-                $swContent = preg_replace('/const\s+CACHE_VERSION\s*=\s*[\'"][^\'"]+[\'"];/',
-                    "const CACHE_VERSION = '{$newSwVersion}';", $swContent);
-                $swContent = preg_replace('/\/\*\s*BUMP_TIMESTAMP:.*?\*\/\s*/s', '', $swContent);
-                File::put($swPath, $swContent);
+                $appVersion = $this->assertValidVersion($this->getVersion());
+                $swContent = preg_replace_callback(
+                    '/const\s+APP_VERSION\s*=\s*[\'"][^\'"]+[\'"];/',
+                    static fn () => "const APP_VERSION = '{$appVersion}';",
+                    $swContent
+                );
+                if (is_string($swContent)) {
+                    $swContent = preg_replace_callback(
+                        '/const\s+CACHE_VERSION\s*=\s*[\'"][^\'"]+[\'"];/',
+                        static fn () => "const CACHE_VERSION = '{$newSwVersion}';",
+                        $swContent
+                    );
+                }
+                if (is_string($swContent)) {
+                    $swContent = preg_replace('/\/\*\s*BUMP_TIMESTAMP:.*?\*\/\s*/s', '', $swContent);
+                }
+                if (is_string($swContent)) {
+                    File::put($swPath, $swContent);
+                }
             }
         } catch (\Throwable $e) {
             Log::warning('VersionService: sw.js bump notice: ' . $e->getMessage());

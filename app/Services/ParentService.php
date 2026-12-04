@@ -284,65 +284,73 @@ class ParentService
      */
     public function unlink(User $actor, User $parent, User $student): void
     {
-        // Authorization check: Actor must be the parent or an admin (students cannot revoke guardian links)
-        if ((int) $actor->id === (int) $student->id && !$actor->isAdmin()) {
+        // Authorization check: Actor must be the parent or a mutating admin (students cannot revoke guardian links)
+        if ((int) $actor->id === (int) $student->id && !$actor->canMutateAsAdmin()) {
             throw new DomainException("Students are not authorized to revoke guardian connections.");
         }
 
-        if ((int) $actor->id !== (int) $parent->id && !$actor->isAdmin()) {
+        $isParentSelf = (int) $actor->id === (int) $parent->id && $parent->isParent();
+        if (!$isParentSelf && !$actor->canMutateAsAdmin()) {
             throw new DomainException("You are not authorized to unlink this connection.");
         }
 
-        $deleted = DB::table('parent_student')
-            ->where('parent_id', $parent->id)
-            ->where('student_id', $student->id)
-            ->delete();
+        DB::transaction(function () use ($actor, $parent, $student, $isParentSelf) {
+            $lockedStudent = User::whereKey($student->id)->lockForUpdate()->firstOrFail();
 
-        if (!$deleted) {
-            throw new DomainException("No active connection found between this parent and student.");
-        }
+            $deleted = DB::table('parent_student')
+                ->where('parent_id', $parent->id)
+                ->where('student_id', $lockedStudent->id)
+                ->delete();
 
-        // Manage guardian_email fallback
-        if ($student->guardian_email === $parent->email) {
-            $remainingParent = $student->parents()->first();
-            $student->update([
-                'guardian_email' => $remainingParent ? $remainingParent->email : null,
-            ]);
-        }
+            if (!$deleted) {
+                throw new DomainException("No active connection found between this parent and student.");
+            }
 
-        // Notify both parties about the unlink event
-        if ((int) $actor->id === (int) $parent->id) {
-            Notification::create([
-                'user_id' => $student->id,
-                'sent_by' => $parent->id,
-                'type'    => 'parent_unlinked',
-                'message' => "Your parent/guardian {$parent->name} has disconnected from your profile.",
-                'is_read' => false,
-            ]);
-            Notification::create([
-                'user_id' => $parent->id,
-                'sent_by' => null,
-                'type'    => 'student_unlinked',
-                'message' => "You have unlinked student {$student->name} from your account.",
-                'is_read' => false,
-            ]);
-        } else {
-            // Admin action
-            Notification::create([
-                'user_id' => $student->id,
-                'sent_by' => $actor->id,
-                'type'    => 'parent_unlinked',
-                'message' => "An administrator has removed {$parent->name} from your linked guardians.",
-                'is_read' => false,
-            ]);
-            Notification::create([
-                'user_id' => $parent->id,
-                'sent_by' => $actor->id,
-                'type'    => 'student_unlinked',
-                'message' => "An administrator has unlinked student {$student->name} from your account.",
-                'is_read' => false,
-            ]);
-        }
+            // Manage guardian_email fallback
+            if ($lockedStudent->guardian_email === $parent->email) {
+                $remainingParent = $lockedStudent->parents()
+                    ->where('users.is_active', true)
+                    ->first();
+                $lockedStudent->update([
+                    'guardian_email' => $remainingParent ? $remainingParent->email : null,
+                ]);
+            }
+
+            // Notify active, opted-in parties about the unlink event
+            if ($isParentSelf) {
+                $this->notifyIfEligible($lockedStudent, [
+                    'related_user_id' => $lockedStudent->id,
+                    'sent_by' => $parent->id,
+                    'type' => 'parent_unlinked',
+                    'message' => "Your parent/guardian {$parent->name} has disconnected from your profile.",
+                ]);
+                $this->notifyIfEligible($parent, [
+                    'related_user_id' => $lockedStudent->id,
+                    'sent_by' => null,
+                    'type' => 'student_unlinked',
+                    'message' => "You have unlinked student {$lockedStudent->name} from your account.",
+                ]);
+            } else {
+                $this->notifyIfEligible($lockedStudent, [
+                    'related_user_id' => $lockedStudent->id,
+                    'sent_by' => $actor->id,
+                    'type' => 'parent_unlinked',
+                    'message' => "An administrator has removed {$parent->name} from your linked guardians.",
+                ]);
+                $this->notifyIfEligible($parent, [
+                    'related_user_id' => $lockedStudent->id,
+                    'sent_by' => $actor->id,
+                    'type' => 'student_unlinked',
+                    'message' => "An administrator has unlinked student {$lockedStudent->name} from your account.",
+                ]);
+
+                activity('parents')
+                    ->causedBy($actor)
+                    ->performedOn($parent)
+                    ->withProperties(['student_id' => $lockedStudent->id])
+                    ->log("Unlinked student '{$lockedStudent->name}' from parent '{$parent->name}'");
+            }
+        });
 
         SidebarComposer::forgetParentCache((int) $parent->id);
         SidebarComposer::forgetStudentCache((int) $student->id);
@@ -353,36 +361,50 @@ class ParentService
      */
     public function linkDirectlyByAdmin(User $admin, User $parent, User $student): void
     {
-        if (!$admin->isAdmin()) {
-            throw new DomainException("Only administrators can perform administrative parent linking.");
+        if (!$admin->canMutateAsAdmin()) {
+            throw new DomainException("Only authorized administrators can perform administrative parent linking.");
         }
-        if (!$parent->isParent()) {
-            throw new DomainException("The selected account is not registered as a parent.");
+        if (!$parent->isParent() || !$parent->isActive()) {
+            throw new DomainException("The selected parent account must be an active parent account.");
         }
-        if (!$student->isStudent()) {
-            throw new DomainException("The selected account is not a student.");
-        }
-
-        if ($parent->children()->where('student_id', $student->id)->exists()) {
-            throw new DomainException("Parent {$parent->name} is already linked to {$student->name}.");
+        if (!$student->isStudent() || !$student->isActive() || $student->student_registration_pending) {
+            throw new DomainException("The selected student account must be active and approved.");
         }
 
-        DB::table('parent_student')->insertOrIgnore([
-            'parent_id'  => $parent->id,
-            'student_id' => $student->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        DB::transaction(function () use ($admin, $parent, $student) {
+            $lockedStudent = User::whereKey($student->id)->lockForUpdate()->firstOrFail();
 
-        if (empty($student->guardian_email) && !empty($parent->email)) {
-            $student->update(['guardian_email' => $parent->email]);
-        }
+            if (DB::table('parent_student')
+                ->where('parent_id', $parent->id)
+                ->where('student_id', $lockedStudent->id)
+                ->exists()) {
+                throw new DomainException("Parent {$parent->name} is already linked to {$lockedStudent->name}.");
+            }
+
+            DB::table('parent_student')->insertOrIgnore([
+                'parent_id' => $parent->id,
+                'student_id' => $lockedStudent->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if (empty($lockedStudent->guardian_email) && !empty($parent->email)) {
+                $lockedStudent->update(['guardian_email' => $parent->email]);
+            }
+
+            activity('parents')
+                ->causedBy($admin)
+                ->performedOn($parent)
+                ->withProperties(['student_id' => $lockedStudent->id])
+                ->log("Linked student '{$lockedStudent->name}' to parent '{$parent->name}'");
+        });
 
         $this->notifyPair(
             $parent,
             $student,
             "An administrator linked your account to student {$student->name} ({$student->student_number}).",
-            "An administrator linked parent/guardian {$parent->name} ({$parent->email}) to your profile."
+            "An administrator linked parent/guardian {$parent->name} ({$parent->email}) to your profile.",
+            (int) $admin->id
         );
         SidebarComposer::forgetParentCache((int) $parent->id);
         SidebarComposer::forgetStudentCache((int) $student->id);
@@ -418,27 +440,44 @@ class ParentService
     /**
      * Helper to send notifications to both parent and student.
      */
-    protected function notifyPair(User $parent, User $student, string $parentMsg, string $studentMsg): void
+    protected function notifyPair(User $parent, User $student, string $parentMsg, string $studentMsg, ?int $actorId = null): void
     {
         try {
-            Notification::create([
-                'user_id' => $parent->id,
-                'sent_by' => $student->id,
-                'type'    => 'student_linked',
+            $this->notifyIfEligible($parent, [
+                'related_user_id' => $student->id,
+                'sent_by' => $actorId ?? $student->id,
+                'type' => 'student_linked',
                 'message' => $parentMsg,
-                'is_read' => false,
             ]);
 
-            Notification::create([
-                'user_id' => $student->id,
-                'sent_by' => $parent->id,
-                'type'    => 'parent_linked',
+            $this->notifyIfEligible($student, [
+                'related_user_id' => $student->id,
+                'sent_by' => $actorId ?? $parent->id,
+                'type' => 'parent_linked',
                 'message' => $studentMsg,
-                'is_read' => false,
             ]);
         } catch (\Throwable $e) {
             Log::warning("Failed to dispatch link notification: " . $e->getMessage());
         }
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    private function notifyIfEligible(User $recipient, array $attributes): void
+    {
+        if (!$recipient->isActive()) {
+            return;
+        }
+        $prefs = is_array($recipient->notification_preferences) ? $recipient->notification_preferences : [];
+        if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+            return;
+        }
+
+        Notification::create(array_merge([
+            'user_id' => $recipient->id,
+            'is_read' => false,
+        ], $attributes));
     }
 }
 

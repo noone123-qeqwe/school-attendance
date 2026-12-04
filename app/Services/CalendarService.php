@@ -99,9 +99,10 @@ class CalendarService
             }
             return $holidayQuery->get();
         };
+        $calVer = (int) Cache::get('cache_ver:calendar', 1);
         $fetchedHolidays = app()->runningUnitTests()
             ? $holidayResolver()
-            : Cache::remember("calendar:holidays:{$startKey}:{$endKey}", now()->addSeconds(60), $holidayResolver);
+            : Cache::remember("calendar:holidays:v{$calVer}:{$startKey}:{$endKey}", now()->addSeconds(60), $holidayResolver);
 
         $holidayEvents = $fetchedHolidays->map(function ($holiday) {
             return $this->formatHoliday($holiday);
@@ -234,7 +235,7 @@ class CalendarService
         };
 
         $editable = false;
-        if ($user->isAdmin()) {
+        if ($user->canMutateAsAdmin()) {
             $editable = true;
         } elseif ($user->isTeacher()) {
             $editable = ($event->type === 'meeting' && (int) $event->organizer_id === (int) $user->id)

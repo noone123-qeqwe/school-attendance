@@ -145,8 +145,9 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        if (isset($_SERVER['HTTP_HOST']) && str_contains($_SERVER['HTTP_HOST'], 'ngrok')) {
-            $scheme = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? $_SERVER['HTTP_X_FORWARDED_PROTO'] : 'https';
+        if ($this->app->environment('local') && isset($_SERVER['HTTP_HOST']) && preg_match('/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ngrok(?:-free)?\.(?:app|io|dev)(?::\d{1,5})?$/i', (string) $_SERVER['HTTP_HOST'])) {
+            $proto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? 'https'));
+            $scheme = in_array($proto, ['http', 'https'], true) ? $proto : 'https';
             URL::forceRootUrl($scheme . '://' . $_SERVER['HTTP_HOST']);
         }
 
@@ -240,10 +241,12 @@ class AppServiceProvider extends ServiceProvider
         });
         // 2. OTP send: Enforce a 30s per-account pace, with a 10/min ceiling for shared IPs.
         RateLimiter::for('otp.send', function (Request $request) {
-            $email = $this->requestIdentifier($request, ['email', 'identifier', 'username', 'phone', 'phone_number', 'mobile', 'account_id', 'gmail', 'student_id', 'student_number', 'employee_id']);
-            $email = $email ?: strtolower(trim((string) ($request->user()->email ?? '')));
+            $authUserId = $request->user()?->getAuthIdentifier();
+            $identity = $authUserId !== null
+                ? 'uid:' . $authUserId
+                : $this->requestIdentifier($request, ['email', 'identifier', 'username', 'phone', 'phone_number', 'mobile', 'account_id', 'gmail', 'student_id', 'student_number', 'employee_id']);
             $ip = $request->ip() ?: 'unknown';
-            $accountKey = $this->rateLimitKey('otp_send_id', $email ?: 'missing|' . $ip);
+            $accountKey = $this->rateLimitKey('otp_send_id', $identity ?: 'missing|' . $ip);
             $ipKey = $this->rateLimitKey('otp_send_ip', $ip);
             $hourlyIpKey = $this->rateLimitKey('otp_send_ip_hr', $ip);
 
@@ -267,10 +270,12 @@ class AppServiceProvider extends ServiceProvider
 
         // 3. OTP verify: Max 5 attempts/min to prevent code brute-forcing
         RateLimiter::for('otp.verify', function (Request $request) {
-            $email = $this->requestIdentifier($request, ['email', 'identifier', 'username', 'phone', 'phone_number', 'mobile', 'account_id', 'gmail', 'student_id', 'student_number', 'employee_id']);
-            $email = $email ?: strtolower(trim((string) ($request->user()->email ?? '')));
+            $authUserId = $request->user()?->getAuthIdentifier();
+            $identity = $authUserId !== null
+                ? 'uid:' . $authUserId
+                : $this->requestIdentifier($request, ['email', 'identifier', 'username', 'phone', 'phone_number', 'mobile', 'account_id', 'gmail', 'student_id', 'student_number', 'employee_id']);
             $ip = $request->ip() ?: 'unknown';
-            $accountKey = $this->rateLimitKey('otp_verify_id', $email ?: 'missing|' . $ip);
+            $accountKey = $this->rateLimitKey('otp_verify_id', $identity ?: 'missing|' . $ip);
             $ipKey = $this->rateLimitKey('otp_verify_ip', $ip);
 
             return [
@@ -330,8 +335,37 @@ class AppServiceProvider extends ServiceProvider
             $key = $request->user()?->id
                 ? $this->rateLimitKey('pw_change_user', (string) $request->user()->id)
                 : $this->rateLimitKey('pw_change_ip', $request->ip() ?: 'unknown');
-            return Limit::perMinute(3)->by('pw_change:' . $key)->response(function (Request $request, array $headers) {
-                return $this->format429Response($request, 'Too many password change attempts. Please wait ' . ($headers['Retry-After'] ?? 60) . ' seconds.', $headers);
+            return Limit::perMinute(3)->by($key)->response(function (Request $request, array $headers) {
+                return $this->format429Response($request, 'Too many password change attempts. Please wait ' . ($headers['Retry-After'] ?? 60) . ' seconds.', $headers, 'RATE_LIMITED');
+            });
+        });
+
+        // 4b. Admin operational rate limiters
+        RateLimiter::for('admin.sensitive', function (Request $request) {
+            $identity = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip() ?? 'unknown');
+            return Limit::perMinute(10)->by($this->rateLimitKey('admin_sensitive', $identity))->response(function (Request $request, array $headers) {
+                return $this->format429Response($request, 'Too many administrative system requests. Please wait a moment and try again.', $headers, 'RATE_LIMITED');
+            });
+        });
+
+        RateLimiter::for('admin.export', function (Request $request) {
+            $identity = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip() ?? 'unknown');
+            return Limit::perMinute(15)->by($this->rateLimitKey('admin_export', $identity))->response(function (Request $request, array $headers) {
+                return $this->format429Response($request, 'Too many export requests. Please wait a moment before exporting again.', $headers, 'RATE_LIMITED');
+            });
+        });
+
+        RateLimiter::for('admin.import', function (Request $request) {
+            $identity = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip() ?? 'unknown');
+            return Limit::perMinute(5)->by($this->rateLimitKey('admin_import', $identity))->response(function (Request $request, array $headers) {
+                return $this->format429Response($request, 'Too many CSV import requests. Please wait before uploading again.', $headers, 'RATE_LIMITED');
+            });
+        });
+
+        RateLimiter::for('admin.search', function (Request $request) {
+            $identity = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip() ?? 'unknown');
+            return Limit::perMinute(60)->by($this->rateLimitKey('admin_search', $identity))->response(function (Request $request, array $headers) {
+                return $this->format429Response($request, 'Too many search requests. Please slow down briefly.', $headers, 'RATE_LIMITED');
             });
         });
 
@@ -437,7 +471,7 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Helper to return a structured JSON 429 response or redirect with error for Web requests.
      */
-    private function format429Response(Request $request, string $message, array $headers)
+    private function format429Response(Request $request, string $message, array $headers, string $errorCode = 'OTP_RATE_LIMITED')
     {
         $retryAfter = (int) ($headers['Retry-After'] ?? 60);
 
@@ -445,7 +479,7 @@ class AppServiceProvider extends ServiceProvider
             return response()->json([
                 'status' => 'error',
                 'success' => false,
-                'error' => 'OTP_RATE_LIMITED',
+                'error' => $errorCode,
                 'message' => $message,
                 'retryAfter' => $retryAfter,
                 'retry_after' => $retryAfter,

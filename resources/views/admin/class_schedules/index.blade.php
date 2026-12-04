@@ -754,10 +754,18 @@
                     <td style="text-align: right;">
                         @unless($isReadOnlyAuditor)
                         <div style="display: inline-flex; gap: 6px;">
-                            <button type="button" 
-                                    class="sch-action-btn" 
+                            <button type="button"
+                                    class="sch-action-btn"
                                     title="Edit Schedule"
-                                    onclick="openEditScheduleModal({{ $schedule->id }}, {{ $schedule->subject_id }}, {{ $schedule->section_id }}, {{ $schedule->teacher_id ?? 'null' }}, '{{ $schedule->day_of_week }}', '{{ \Carbon\Carbon::parse($schedule->start_time)->format('H:i') }}', '{{ \Carbon\Carbon::parse($schedule->end_time)->format('H:i') }}', '{{ addslashes($schedule->room) }}')">
+                                    data-edit-schedule="1"
+                                    data-id="{{ $schedule->id }}"
+                                    data-subject-id="{{ $schedule->subject_id }}"
+                                    data-section-id="{{ $schedule->section_id }}"
+                                    data-teacher-id="{{ $schedule->teacher_id ?? '' }}"
+                                    data-day="{{ $schedule->day_of_week }}"
+                                    data-start="{{ \Carbon\Carbon::parse($schedule->start_time)->format('H:i') }}"
+                                    data-end="{{ \Carbon\Carbon::parse($schedule->end_time)->format('H:i') }}"
+                                    data-room="{{ $schedule->room }}">
                                 <i class="bi bi-pencil-square"></i>
                             </button>
                             <form action="{{ route('admin.class-schedules.destroy', $schedule) }}" method="POST" style="display: inline;" onsubmit="return confirm('Are you sure you want to remove this schedule slot?');">
@@ -1013,18 +1021,33 @@
 
     function openEditScheduleModal(id, subjectId, sectionId, teacherId, day, startTime, endTime, room) {
         const form = document.getElementById('editScheduleForm');
-        form.action = "{{ url('admin/class-schedules') }}/" + id;
+        form.action = "{{ url('admin/class-schedules') }}/" + Number.parseInt(id, 10);
 
         document.getElementById('edit_subject_id').value = subjectId;
         document.getElementById('edit_section_id').value = sectionId;
-        document.getElementById('edit_teacher_id').value = teacherId !== null ? teacherId : '';
+        document.getElementById('edit_teacher_id').value = teacherId !== null && teacherId !== '' ? teacherId : '';
         document.getElementById('edit_day_of_week').value = day;
         document.getElementById('edit_start_time').value = startTime;
         document.getElementById('edit_end_time').value = endTime;
-        document.getElementById('edit_room').value = room;
+        document.getElementById('edit_room').value = room || '';
 
         openModal('editScheduleModal');
     }
+
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('[data-edit-schedule]');
+        if (!btn) return;
+        openEditScheduleModal(
+            btn.getAttribute('data-id'),
+            btn.getAttribute('data-subject-id'),
+            btn.getAttribute('data-section-id'),
+            btn.getAttribute('data-teacher-id'),
+            btn.getAttribute('data-day'),
+            btn.getAttribute('data-start'),
+            btn.getAttribute('data-end'),
+            btn.getAttribute('data-room')
+        );
+    });
 
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
