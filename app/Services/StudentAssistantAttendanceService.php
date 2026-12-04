@@ -126,6 +126,10 @@ class StudentAssistantAttendanceService
             'time_in' => $report->created_at->copy()->timezone('Asia/Manila')->format('H:i:s'),
             'method' => 'manual',
             'verification_channel' => 'assistant_review',
+            'monitoring_status' => 'manual_verified',
+            'escaped_at' => null,
+            'outside_since' => null,
+            'consecutive_outside_count' => 0,
         ];
         if ($attendance) {
             $attendance->update($data);

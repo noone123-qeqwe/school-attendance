@@ -472,10 +472,18 @@ class TeacherController extends Controller
             'excuse_note' => 'nullable|string|max:500',
         ]);
 
-        $attendance->update([
+        $updateData = [
             'excused' => true,
             'excuse_note' => $validated['excuse_note'] ?? $attendance->excuse_note,
-        ]);
+            'monitoring_status' => 'inactive',
+            'escaped_at' => null,
+            'outside_since' => null,
+            'consecutive_outside_count' => 0,
+        ];
+        if ($attendance->status === 'Escaped') {
+            $updateData['status'] = 'Excused';
+        }
+        $attendance->update($updateData);
 
         SidebarComposer::forgetStudentCache((int) $attendance->user_id);
         SidebarComposer::forgetTeacherCache((int) $teacher->id);
@@ -554,7 +562,8 @@ class TeacherController extends Controller
             $attendance->excuse_note = null;
             if (in_array($newStatus, ['Present', 'Late'], true)) {
                 $attendance->time_in = $attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
-                $attendance->monitoring_status = 'active';
+                $attendance->method = $attendance->method ?: 'manual';
+                $attendance->monitoring_status = 'manual_verified';
                 $attendance->escaped_at = null;
                 $attendance->outside_since = null;
                 $attendance->consecutive_outside_count = 0;
@@ -1531,7 +1540,8 @@ class TeacherController extends Controller
                     }
                     if ($overrideToPresentOrLate) {
                         $attendance->time_in = $attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
-                        $attendance->monitoring_status = 'active';
+                        $attendance->method = $attendance->method ?: 'manual';
+                        $attendance->monitoring_status = 'manual_verified';
                     } else {
                         $attendance->monitoring_status = 'inactive';
                     }
@@ -1803,7 +1813,8 @@ class TeacherController extends Controller
                         }
                         if ($overrideToPresentOrLate) {
                             $submission->attendance->time_in = $submission->attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
-                            $submission->attendance->monitoring_status = 'active';
+                            $submission->attendance->method = $submission->attendance->method ?: 'manual';
+                            $submission->attendance->monitoring_status = 'manual_verified';
                         } else {
                             $submission->attendance->monitoring_status = 'inactive';
                         }
@@ -2170,7 +2181,7 @@ class TeacherController extends Controller
             : 'in:no_class';
 
         $request->validate([
-            'date' => 'required|date|after_or_equal:today',
+            'date' => 'required|date|after_or_equal:' . now('Asia/Manila')->toDateString(),
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:500',
             'type' => 'required|' . $allowedTypes,
@@ -2584,7 +2595,7 @@ class TeacherController extends Controller
                     $updateData['excused'] = false;
                     $updateData['excuse_note'] = null;
                     $updateData['time_in'] = $nowTime;
-                    $updateData['monitoring_status'] = 'active';
+                    $updateData['monitoring_status'] = 'manual_verified';
                 } else {
                     $updateData['excused'] = false;
                     $updateData['excuse_note'] = null;
@@ -2627,14 +2638,32 @@ class TeacherController extends Controller
             'date' => 'required|date',
         ]);
 
-        $students = $subject->getAllStudents();
+        $students = $subject->getAllStudents()->where('role', 'student')->values();
         $date = Carbon::parse($request->date)->toDateString();
         $academicYearId = AcademicYear::currentId();
         $nowTime = now('Asia/Manila')->format('H:i:s');
 
         $count = 0;
         DB::transaction(function () use ($students, $subject, $date, $academicYearId, $nowTime, &$count) {
+            $existingByUser = Attendance::whereIn('user_id', $students->pluck('id'))
+                ->where('date', $date)
+                ->where(function ($q) use ($subject) {
+                    $q->where('subject_id', $subject->id)
+                        ->orWhere('subject_code', $subject->code);
+                })
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('user_id');
+
             foreach ($students as $student) {
+                $existing = $existingByUser->get($student->id);
+                // Preserve already-verified Present records (QR/code/peer) without clobbering time_in or method
+                if ($existing && $existing->status === 'Present' && !empty($existing->time_in)
+                    && in_array((string) $existing->method, ['qr', 'code', 'peer_biometric', 'manual_gps'], true)) {
+                    $count++;
+                    continue;
+                }
+
                 $classLabel = trim(($student->course ?? '') . ' ' . ($student->year_level ?? ''));
                 Attendance::updateOrCreateRecord(
                     [
@@ -2650,11 +2679,11 @@ class TeacherController extends Controller
                         'class' => $classLabel ?: null,
                         'academic_year_id' => $academicYearId,
                         'status' => 'Present',
-                        'time_in' => $nowTime,
+                        'time_in' => $existing?->time_in ?: $nowTime,
                         'method' => 'manual',
                         'excused' => false,
                         'excuse_note' => null,
-                        'monitoring_status' => 'active',
+                        'monitoring_status' => 'manual_verified',
                         'escaped_at' => null,
                         'outside_since' => null,
                         'consecutive_outside_count' => 0,

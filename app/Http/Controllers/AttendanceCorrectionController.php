@@ -122,6 +122,7 @@ class AttendanceCorrectionController extends Controller
                     'status' => $actualStatus,
                     'excused' => $isExcused,
                     'excuse_note' => $isExcused ? $lockedCorrection->reason : null,
+                    'monitoring_status' => $isExcused ? 'inactive' : 'manual_verified',
                     'escaped_at' => null,
                     'outside_since' => null,
                     'consecutive_outside_count' => 0,

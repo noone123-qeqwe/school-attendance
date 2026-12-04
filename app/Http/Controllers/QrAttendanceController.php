@@ -910,9 +910,8 @@ class QrAttendanceController extends Controller
         // Only run when GPS geofence monitoring is actually enabled for this session.
         if ($gpsMonitoringActive && $session->active && $now->lte($session->session_ends_at)) {
             foreach ($todayRecords as $record) {
-                // The peer subject has no phone to send continuous location heartbeats.
-                if (($record->verification_channel ?? '') === 'peer_biometric'
-                    || ($record->method ?? '') === 'peer_biometric') {
+                // Skip peer-vouched and teacher/manual-verified rows (no personal phone heartbeat expected).
+                if ($this->isPresenceMonitoringExempt($record)) {
                     continue;
                 }
                 if (!in_array($record->status, ['Present', 'Late'])) {
@@ -1127,7 +1126,7 @@ class QrAttendanceController extends Controller
                     'outside_since'             => $isEscaped ? ($existing->outside_since ?? $nowApp) : null,
                     'consecutive_outside_count' => $isEscaped ? 3 : 0,
                     'escaped_at'                => $isEscaped ? $nowApp : null,
-                    'monitoring_status'         => $isEscaped ? 'escaped' : ($isAbsent ? 'inactive' : 'active'),
+                    'monitoring_status'         => $isEscaped ? 'escaped' : ($isAbsent ? 'inactive' : 'manual_verified'),
                     'last_location_check_at'    => $nowApp,
                 ]
             );
@@ -1240,7 +1239,7 @@ class QrAttendanceController extends Controller
             ], 404);
         }
 
-        // Peer-verified students do not have a phone running GPS presence checks; retain peer status.
+        // Peer-verified or teacher-verified records do not require continuous GPS phone heartbeats.
         if (($attendance->verification_channel ?? '') === 'peer_biometric'
             || ($attendance->method ?? '') === 'peer_biometric') {
             return response()->json([
@@ -1248,6 +1247,15 @@ class QrAttendanceController extends Controller
                 'status'            => $attendance->status,
                 'monitoring_status' => 'peer_verified',
                 'message'           => 'Attendance was verified via Peer Snap.',
+            ]);
+        }
+
+        if ($this->isPresenceMonitoringExempt($attendance)) {
+            return response()->json([
+                'success'           => true,
+                'status'            => $attendance->status,
+                'monitoring_status' => 'manual_verified',
+                'message'           => 'Attendance was verified by your instructor.',
             ]);
         }
 
@@ -1610,6 +1618,9 @@ class QrAttendanceController extends Controller
         $graceMinutes = $session->getGracePeriodMinutes();
         $isPeerBiometric = ($attendance->verification_channel ?? '') === 'peer_biometric'
             || ($attendance->method ?? '') === 'peer_biometric';
+        if (!$isPeerBiometric && $this->isPresenceMonitoringExempt($attendance)) {
+            return response()->json(['has_active_session' => false]);
+        }
         $gpsVerificationEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
         if (!$gpsVerificationEnabled) {
             if (!$isPeerBiometric && !in_array($attendance->status, ['Escaped']) && $attendance->monitoring_status !== 'completed') {
@@ -1685,6 +1696,22 @@ class QrAttendanceController extends Controller
             'remaining_grace_seconds' => $remainingSeconds,
             'escaped_at'              => $attendance->escaped_at ? $attendance->escaped_at->format('h:i A') : null,
         ]);
+    }
+
+    /**
+     * Determine whether an attendance row is exempt from automated GPS heartbeat
+     * escape detection (peer biometric vouches, teacher overrides/manual roll calls,
+     * approved student-assistant reports, and offline sync rows).
+     */
+    private function isPresenceMonitoringExempt(Attendance $attendance): bool
+    {
+        $channel = (string) ($attendance->verification_channel ?? '');
+        $method = (string) ($attendance->method ?? '');
+        $monitoring = (string) ($attendance->monitoring_status ?? '');
+
+        return in_array($channel, ['peer_biometric', 'assistant_review'], true)
+            || in_array($method, ['peer_biometric', 'manual', 'offline_sync'], true)
+            || $monitoring === 'manual_verified';
     }
 
     // ─────────────────────────────────────────

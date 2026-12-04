@@ -27,8 +27,10 @@
     <div class="sf-mobile-only" style="margin-bottom:14px;">
         <div class="sf-filter-pills" role="tablist" aria-label="Select weekday" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;">
             @foreach($validDays as $day)
-                @php($count = $weeklySchedule[$day]->count())
-                @php($isSelected = $day === $defaultDay)
+                @php
+                    $count = $weeklySchedule[$day]->count();
+                    $isSelected = $day === $defaultDay;
+                @endphp
                 <button type="button"
                         role="tab"
                         class="sf-filter-pill schedule-day-pill {{ $isSelected ? 'active' : '' }}"
@@ -48,7 +50,9 @@
 
     <div class="sf-weekly-grid has-sat" id="studentWeeklyGrid">
         @foreach($validDays as $day)
-            @php($dayItems = $weeklySchedule[$day])
+            @php
+                $dayItems = $weeklySchedule[$day];
+            @endphp
             <section class="sf-week-col schedule-day-col {{ $day === $currentDay ? 'is-today' : '' }}"
                      data-mobile-hidden="{{ $day === $defaultDay ? '0' : '1' }}"
                      id="sched-day-card-{{ $day }}"
