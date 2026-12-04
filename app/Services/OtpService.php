@@ -299,7 +299,7 @@ class OtpService
 
         // Look for matching active OTP record (matched by clean identifier, registered email, or user ID)
         $otpRecord = Otp::where('purpose', $purpose)
-            ->where('code', $cleanCode)
+            ->whereCode($cleanCode)
             ->where('used', false)
             ->where(function ($query) use ($cleanIdentifier, $userId, $registeredEmail) {
                 $query->where('email', $cleanIdentifier);
@@ -317,7 +317,7 @@ class OtpService
         if (!$otpRecord) {
             // Check if there was an expired code with this value
             $expired = Otp::where('purpose', $purpose)
-                ->where('code', $cleanCode)
+                ->whereCode($cleanCode)
                 ->where('expires_at', '<=', now())
                 ->where(function ($query) use ($cleanIdentifier, $userId, $registeredEmail) {
                     $query->where('email', $cleanIdentifier);

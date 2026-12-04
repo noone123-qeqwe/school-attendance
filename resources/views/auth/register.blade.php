@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Create Account — {{ config('app.name') }}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
     @include('partials.pwa-tags')
     <style>
         :root {
@@ -738,6 +738,8 @@
                         <p class="text-center mb-3" style="font-size:0.8rem; color:var(--text-muted); line-height:1.4;">
                             By completing registration, you acknowledge that you have read and understood the <a href="{{ route('privacy') }}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">Privacy Notice</a> and agree to the <a href="{{ route('terms') }}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">Terms & Conditions</a>.
                         </p>
+
+                        @include('partials.bot-protection', ['honeypotId' => 'register_website_hp', 'withTurnstile' => true])
 
                         <div class="btn-group-row">
                             <button type="button" class="btn-premium btn-secondary" id="btn-back-step3" aria-label="Back to Step 2">

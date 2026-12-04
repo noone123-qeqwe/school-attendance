@@ -205,7 +205,7 @@ class AuthController extends Controller
                         ->get();
 
                     foreach ($candidates as $candidate) {
-                        if (hash_equals((string) $candidate->code, $otpInput)) {
+                        if ($candidate->matchesCode($otpInput)) {
                             $candidate->update(['used' => true]);
                             return true;
                         }

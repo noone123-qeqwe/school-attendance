@@ -157,6 +157,26 @@ class AccountLockoutService
                 'acc_attempts' => $accAttempts,
                 'ip_attempts' => $ipAttempts,
             ]);
+
+            try {
+                app(SecurityAlertService::class)->alert(
+                    event: $ipLocked ? 'ip_brute_force_lockout' : 'account_lockout_triggered',
+                    title: $ipLocked ? 'IP Brute-Force Lockout Triggered' : 'Account Lockout Triggered',
+                    message: $ipLocked
+                        ? "An IP reached {$ipAttempts} failed login attempts and was temporarily locked out for " . self::LOCKOUT_SECONDS . 's.'
+                        : "An account reached {$accAttempts} failed login attempts and was temporarily locked out for " . self::LOCKOUT_SECONDS . 's.',
+                    context: [
+                        'acc_attempts' => $accAttempts,
+                        'ip_attempts' => $ipAttempts,
+                        'ip_locked' => $ipLocked,
+                        'lockout_seconds' => self::LOCKOUT_SECONDS,
+                    ],
+                    notifyAdmins: true,
+                    dedupScope: $accKey ?? $ipKey ?? 'lockout'
+                );
+            } catch (\Throwable) {
+                // Alert dispatch must never disrupt authentication throttling.
+            }
         } else {
             // Progressive delay on repeated failures (after 2 failed attempts)
             $effectiveAttempts = max($accAttempts, $ipAttempts);

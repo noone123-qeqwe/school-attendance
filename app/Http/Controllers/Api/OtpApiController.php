@@ -221,7 +221,7 @@ class OtpApiController extends Controller
         $otpRecord = null;
         if ($user) {
             $otpRecord = Otp::where('purpose', $purpose)
-                ->where('code', $code)
+                ->whereCode($code)
                 ->where('used', false)
                 ->where(function ($query) use ($user, $identifier) {
                     $query->where('user_id', $user->id)
@@ -461,7 +461,7 @@ class OtpApiController extends Controller
         }
 
         $otpRecord = Otp::where('purpose', 'forgot_password')
-            ->where('code', $request->otp)
+            ->whereCode((string) $request->otp)
             ->where('used', false)
             ->where(function ($query) use ($user, $cleanEmail, $rawIdentifier) {
                 $query->where('user_id', $user->id)

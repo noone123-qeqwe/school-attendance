@@ -171,6 +171,7 @@
         <form method="POST" action="{{ route('otp.forgot.send') }}" class="mt-4">
             @csrf
             <input type="hidden" name="identifier" value="{{ $accountIdentifierValue }}">
+            @include('partials.bot-protection', ['honeypotId' => 'forgot_confirm_website_hp', 'withTurnstile' => true])
 
             <button type="submit" class="submit-btn" id="send-otp-btn">
                 <i class="bi bi-send-fill me-2"></i>Send OTP
@@ -229,6 +230,8 @@
                 <p style="color:#f8c6c6;font-size:.82rem;margin-top:6px;">{{ $errors->first('identifier') }}</p>
                 @endif
             </div>
+
+            @include('partials.bot-protection', ['honeypotId' => 'forgot_lookup_website_hp', 'withTurnstile' => true])
 
             <button type="submit" class="submit-btn" id="continue-btn">
                 <i class="bi bi-arrow-right-circle-fill me-2"></i>Continue

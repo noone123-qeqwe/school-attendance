@@ -3,4 +3,15 @@
 return [
     // Mobile bearer tokens should require re-authentication periodically.
     'api_token_lifetime_days' => (int) env('API_TOKEN_LIFETIME_DAYS', 30),
+
+    // Admin web 2FA verification lifetime (seconds, default 8 hours).
+    'admin_2fa_ttl_seconds' => (int) env('ADMIN_2FA_TTL_SECONDS', 28800),
+
+    // Public auth form bot protection (honeypot always active unless disabled; Turnstile active when keys are configured).
+    'honeypot_enabled' => filter_var(env('BOT_HONEYPOT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    'turnstile_site_key' => trim((string) env('TURNSTILE_SITE_KEY', '')),
+    'turnstile_secret_key' => trim((string) env('TURNSTILE_SECRET_KEY', '')),
+
+    // Optional external webhook / Slack channel for critical security & backup alerts.
+    'alert_slack_webhook' => trim((string) env('LOG_SLACK_WEBHOOK_URL', '')),
 ];

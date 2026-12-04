@@ -269,26 +269,26 @@ Route::middleware('guest')->group(function () {
             ->header('Pragma', 'no-cache')
             ->header('Expires', '0');
     })->name('login');
-    Route::post('/login', [PTController::class, 'login'])->middleware('throttle:login')->name('login.submit');
+    Route::post('/login', [PTController::class, 'login'])->middleware(['throttle:login', 'bot.protect'])->name('login.submit');
     Route::get('/csrf-token', function () { return response()->json(['token' => csrf_token()]); })->name('csrf.token');
 
     Route::get('/register', fn () => view('auth.register'))->name('register');
-    Route::post('/register', [PTController::class, 'register'])->middleware('throttle:login')->name('register.submit');
+    Route::post('/register', [PTController::class, 'register'])->middleware(['throttle:login', 'bot.protect'])->name('register.submit');
 
     // Forgot Password (OTP flow)
     Route::get('/forgot-password', [App\Http\Controllers\OtpController::class, 'forgotForm'])->name('otp.forgot.form');
-    Route::post('/forgot-password', [App\Http\Controllers\OtpController::class, 'sendForgotOtp'])->middleware('throttle:password.reset')->name('otp.forgot.send');
+    Route::post('/forgot-password', [App\Http\Controllers\OtpController::class, 'sendForgotOtp'])->middleware(['throttle:password.reset', 'bot.protect'])->name('otp.forgot.send');
     Route::get('/verify-otp', [App\Http\Controllers\OtpController::class, 'verifyForm'])->name('otp.verify.form');
     Route::post('/verify-otp', [App\Http\Controllers\OtpController::class, 'verifyOtp'])->middleware('throttle:otp.verify')->name('otp.verify');
     Route::get('/reset-password', [App\Http\Controllers\OtpController::class, 'resetForm'])->name('otp.reset.form');
     Route::post('/reset-password', [App\Http\Controllers\OtpController::class, 'resetPassword'])->middleware('throttle:password.change')->name('otp.reset');
 
     // Registration email OTP
-    Route::post('/otp/send-register', [App\Http\Controllers\OtpController::class, 'sendRegisterOtp'])->middleware('throttle:otp.send')->name('otp.register.send');
+    Route::post('/otp/send-register', [App\Http\Controllers\OtpController::class, 'sendRegisterOtp'])->middleware(['throttle:otp.send', 'bot.protect:honeypot'])->name('otp.register.send');
     Route::post('/otp/verify-register', [App\Http\Controllers\OtpController::class, 'verifyRegisterOtp'])->middleware('throttle:otp.verify')->name('otp.register.verify');
 
     // Recovery code login
-    Route::post('/recovery/login', [App\Http\Controllers\RecoveryCodeController::class, 'login'])->middleware('throttle:login')->name('recovery.login');
+    Route::post('/recovery/login', [App\Http\Controllers\RecoveryCodeController::class, 'login'])->middleware(['throttle:login', 'bot.protect'])->name('recovery.login');
 });
 
 // Authenticated Routes (Protected) - Shared

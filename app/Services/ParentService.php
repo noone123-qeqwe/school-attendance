@@ -81,7 +81,7 @@ class ParentService
 
         $outcome = DB::transaction(function () use ($parent, $student, $cleanOtp) {
             $otpRecord = Otp::where('user_id', $student->id)
-                ->where('code', $cleanOtp)
+                ->whereCode($cleanOtp)
                 ->where('purpose', 'parent_link')
                 ->where('used', false)
                 ->where('expires_at', '>', now())
@@ -216,7 +216,7 @@ class ParentService
             // codes are no longer resolved globally, so equal numeric codes
             // for different students cannot link the wrong child.
             $otpRecord = Otp::where('user_id', $student->id)
-                ->where('code', $cleanCode)
+                ->whereCode($cleanCode)
                 ->where('purpose', 'student_parent_invite')
                 ->where('used', false)
                 ->where('expires_at', '>', now())

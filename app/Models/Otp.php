@@ -10,10 +10,81 @@ class Otp extends Model
 {
     public const COOLDOWN_SECONDS = 30;
     public const MAX_VERIFY_ATTEMPTS = 5;
+    public const HASH_PREFIX = 'h:';
 
     protected $fillable = ['user_id', 'email', 'code', 'purpose', 'used', 'expires_at'];
 
     protected $casts = ['expires_at' => 'datetime', 'used' => 'boolean'];
+
+    /**
+     * In-memory plaintext code populated ONLY on the newly created model instance
+     * so delivery services can send it once without ever persisting plaintext in DB.
+     */
+    protected ?string $plainCode = null;
+
+    protected static function booted(): void
+    {
+        static::saving(function (Otp $otp): void {
+            $raw = $otp->attributes['code'] ?? null;
+            if (is_string($raw) && $raw !== '' && !self::isHashed($raw)) {
+                $trimmed = trim($raw);
+                $otp->plainCode = $trimmed;
+                $otp->attributes['code'] = self::hashCode($trimmed);
+            }
+        });
+    }
+
+    public static function isHashed(?string $value): bool
+    {
+        return is_string($value) && str_starts_with($value, self::HASH_PREFIX) && strlen($value) === 66;
+    }
+
+    public static function hashCode(string $plainCode): string
+    {
+        $key = (string) config('app.key', '');
+        if ($key === '') {
+            $key = 'attendance-otp-fallback-key';
+        }
+
+        return self::HASH_PREFIX . hash_hmac('sha256', trim($plainCode), $key);
+    }
+
+    public function plainCode(): ?string
+    {
+        return $this->plainCode;
+    }
+
+    /**
+     * On the freshly generated in-memory instance, reading $otp->code yields the
+     * transient plaintext code so mailers/callers work seamlessly. Any instance loaded
+     * from the database returns only the stored HMAC digest.
+     */
+    public function getCodeAttribute(?string $value): ?string
+    {
+        return $this->plainCode ?? $value;
+    }
+
+    public function matchesCode(string $candidate): bool
+    {
+        $clean = trim($candidate);
+        $stored = (string) ($this->attributes['code'] ?? '');
+        if ($clean === '' || $stored === '') {
+            return false;
+        }
+
+        if (self::isHashed($stored)) {
+            return hash_equals($stored, self::hashCode($clean));
+        }
+
+        // Backward-compatible constant-time fallback for any pre-migration row
+        return hash_equals($stored, $clean);
+    }
+
+    public function scopeWhereCode($query, string $plainCode)
+    {
+        $clean = trim($plainCode);
+        return $query->whereIn('code', [self::hashCode($clean), $clean]);
+    }
 
     public function user()
     {

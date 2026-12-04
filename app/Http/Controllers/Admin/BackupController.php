@@ -722,7 +722,14 @@ class BackupController extends Controller
         }
 
         try {
-            Storage::disk($disk)->put($relativePath, $stream);
+            $options = $disk === 's3'
+                ? ['visibility' => 'private', 'ServerSideEncryption' => 'AES256']
+                : ['visibility' => 'private'];
+            $stored = Storage::disk($disk)->put($relativePath, $stream, $options);
+            if (!$stored && $disk === 's3') {
+                rewind($stream);
+                Storage::disk($disk)->put($relativePath, $stream, ['visibility' => 'private']);
+            }
         } catch (\Throwable $e) {
             Log::warning('Failed to persist database backup to remote storage disk.', [
                 'disk' => $disk,

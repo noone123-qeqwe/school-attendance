@@ -1857,7 +1857,7 @@ class AdminController extends Controller
                 ->get();
 
             foreach ($candidates as $candidate) {
-                if (hash_equals((string) $candidate->code, $otpClean)) {
+                if ($candidate->matchesCode($otpClean)) {
                     $candidate->update(['used' => true]);
                     return true;
                 }
@@ -1870,16 +1870,6 @@ class AdminController extends Controller
             if (\App\Models\Otp::recordFailedVerify($user->id, 'admin_login') >= \App\Models\Otp::MAX_VERIFY_ATTEMPTS) {
                 \App\Models\Otp::invalidatePrevious($user->id, 'admin_login');
                 return back()->withErrors(['otp' => 'Too many attempts. Try again later or request a new code.']);
-            }
-            if (app()->environment('local', 'testing')) {
-                $latest = \App\Models\Otp::where('user_id', $user->id)
-                    ->where('purpose', 'admin_login')
-                    ->where('used', false)
-                    ->where('expires_at', '>', now())
-                    ->latest()->first();
-                if ($latest) {
-                    session()->flash('dev_otp', $latest->code);
-                }
             }
             return back()->withErrors(['otp' => 'Invalid or expired OTP. Please try again.']);
         }

@@ -69,11 +69,16 @@ class SecurityHeaders
         $assetSource = $assetOrigin !== '' ? ' ' . $assetOrigin : '';
 
         $faceGuidanceWasm = $request->routeIs('login', 'qr.scan', 'settings.biometrics.face') ? " 'wasm-unsafe-eval'" : '';
-        $csp = implode(' ', [
+        $turnstileEnabled = trim((string) config('security.turnstile_site_key', '')) !== ''
+            && trim((string) config('security.turnstile_secret_key', '')) !== '';
+        $turnstileScriptSource = $turnstileEnabled ? ' https://challenges.cloudflare.com' : '';
+        $turnstileFrameDirective = $turnstileEnabled ? "frame-src 'self' https://challenges.cloudflare.com;" : '';
+
+        $csp = implode(' ', array_filter([
             "default-src 'self';",
 
             // Script blocks require this request's nonce. Legacy inline event attributes remain enabled separately below.
-            "script-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net{$assetSource}{$faceGuidanceWasm};",
+            "script-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net{$assetSource}{$faceGuidanceWasm}{$turnstileScriptSource};",
             "script-src-attr 'unsafe-inline';",
 
             // Styles: nonce for inline styles; CDN origins for Bootstrap / Fonts.
@@ -95,6 +100,7 @@ class SecurityHeaders
 
             // Workers / frames / base / objects
             "worker-src 'self' blob:;",
+            $turnstileFrameDirective,
             "frame-ancestors 'self';",
             "base-uri 'self';",
             "object-src 'none';",
@@ -104,7 +110,7 @@ class SecurityHeaders
 
             // Upgrade insecure requests in production to avoid mixed-content.
             app()->isProduction() ? "upgrade-insecure-requests;" : '',
-        ]);
+        ]));
 
         $response->headers->set('Content-Security-Policy', trim($csp));
 

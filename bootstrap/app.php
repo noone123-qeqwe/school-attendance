@@ -48,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.audit'   => \App\Http\Middleware\ExcludeDataEntryAdmin::class,
             'password.rotate.api' => \App\Http\Middleware\RequirePasswordRotation::class,
             'feature' => \App\Http\Middleware\EnsureFeatureEnabled::class,
+            'bot.protect' => \App\Http\Middleware\VerifyBotProtection::class,
         ]);
 
         $middleware->append([
@@ -70,7 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['live_frame', 'live_frames', 'face_challenge', 'face_descriptor', 'credential']);
+        $exceptions->dontFlash(['live_frame', 'live_frames', 'face_challenge', 'face_descriptor', 'credential', 'website_hp', 'company_website', 'cf-turnstile-response']);
 
         $exceptions->render(function (\App\Exceptions\AppException $e, Request $request) {
             \Illuminate\Support\Facades\Log::error('Application domain exception.', [

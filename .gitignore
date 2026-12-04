@@ -25,6 +25,7 @@ render-env-variables.txt
 /storage/framework/sessions/*
 /storage/framework/views/*
 /storage/framework/cache/*
+/storage/framework/testing/
 !/storage/framework/sessions/.gitignore
 !/storage/framework/views/.gitignore
 !/storage/framework/cache/.gitignore

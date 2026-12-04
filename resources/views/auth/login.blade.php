@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ filemtime(public_path('css/premium.css')) }}">
     <link rel="preload" as="image" href="/images/815973132_28114561508245819_4078090034639789685_n.jpg">
     @include('partials.pwa-tags')
@@ -364,6 +364,7 @@ if (document.readyState === 'loading') {
                 <input type="checkbox" name="remember" id="rememberMe" value="1" checked class="glass-remember-check">
                 <span>Keep me signed in on this device</span>
             </label>
+            @include('partials.bot-protection', ['honeypotId' => 'login_website_hp', 'withTurnstile' => true])
             <button type="submit" class="glass-btn glass-btn-primary btn-shine" id="loginSubmitBtn">
                 <span>Sign in</span>
                 <i class="bi bi-arrow-right login-submit-arrow" aria-hidden="true"></i>
@@ -398,6 +399,7 @@ if (document.readyState === 'loading') {
                 <i class="bi bi-key-fill g-icon"></i>
                 <input type="text" name="recovery_code" class="glass-input" placeholder="Recovery Code (e.g. A1B2-C3D4)" required>
             </div>
+            @include('partials.bot-protection', ['honeypotId' => 'recovery_website_hp', 'withTurnstile' => true])
             <button type="button" class="glass-btn glass-btn-secondary anim-fade-up anim-d6 mb-2" id="backToLoginBtn">
                 <i class="bi bi-arrow-left me-2"></i>BACK TO LOGIN
             </button>

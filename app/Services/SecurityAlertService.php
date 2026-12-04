@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Services;
+
+use App\Exports\ActivityLogExport;
+use App\Models\Notification;
+use App\Models\User;
+use App\View\Composers\SidebarComposer;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+
+class SecurityAlertService
+{
+    private const DEDUP_TTL_SECONDS = 900; // 15 minutes per unique event+scope
+
+    /**
+     * Record a high-priority security or operational anomaly alert, forward to
+     * an optional Slack/webhook endpoint, and notify active Super Admins in-app.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function alert(
+        string $event,
+        string $title,
+        string $message,
+        array $context = [],
+        bool $notifyAdmins = true,
+        ?string $dedupScope = null
+    ): void {
+        $safeContext = ActivityLogExport::redactProperties($context);
+        $safeContext['security_event'] = $event;
+
+        Log::critical("SECURITY_ALERT [{$event}] {$title}: {$message}", $safeContext);
+
+        $scope = $dedupScope ?? ($event . ':' . ($safeContext['ip'] ?? $safeContext['connection'] ?? 'global'));
+        $dedupKey = 'sec_alert_dedup:' . sha1($event . '|' . $scope);
+        $isFresh = Cache::add($dedupKey, true, self::DEDUP_TTL_SECONDS);
+
+        if (!$isFresh) {
+            return;
+        }
+
+        $this->dispatchWebhook($event, $title, $message, $safeContext);
+
+        if ($notifyAdmins) {
+            $this->notifySuperAdmins($title, $message);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function dispatchWebhook(string $event, string $title, string $message, array $context): void
+    {
+        $webhookUrl = (string) config('security.alert_slack_webhook', '');
+        if ($webhookUrl === '' || !filter_var($webhookUrl, FILTER_VALIDATE_URL)) {
+            return;
+        }
+
+        $scheme = strtolower((string) parse_url($webhookUrl, PHP_URL_SCHEME));
+        if ($scheme !== 'https') {
+            return;
+        }
+
+        try {
+            $env = (string) config('app.env', 'production');
+            $appName = (string) config('app.name', 'Attendance System');
+            $summary = "[{$appName} | {$env}] *{$title}* (`{$event}`)\n{$message}";
+
+            Http::withoutRedirecting()
+                ->connectTimeout(2)
+                ->timeout(4)
+                ->post($webhookUrl, [
+                    'text' => $summary,
+                ]);
+        } catch (\Throwable $e) {
+            Log::warning('Security alert webhook delivery failed', [
+                'event' => $event,
+                'exception' => get_class($e),
+            ]);
+        }
+    }
+
+    private function notifySuperAdmins(string $title, string $message): void
+    {
+        try {
+            if (!Schema::hasTable('users') || !Schema::hasTable('notifications')) {
+                return;
+            }
+
+            $superAdmins = User::where('role', 'admin')
+                ->where('admin_sub_role', 'super_admin')
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+                ->get(['id']);
+
+            if ($superAdmins->isEmpty()) {
+                return;
+            }
+
+            $now = now();
+            $rows = [];
+            foreach ($superAdmins as $admin) {
+                $rows[] = [
+                    'user_id' => $admin->id,
+                    'sent_by' => null,
+                    'type' => 'security_alert',
+                    'message' => mb_substr("{$title}: {$message}", 0, 500),
+                    'is_read' => false,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            Notification::query()->insert($rows);
+            SidebarComposer::forgetAllAdminCaches();
+        } catch (\Throwable $e) {
+            Log::warning('Failed to persist in-app security alert notification', [
+                'exception' => get_class($e),
+            ]);
+        }
+    }
+}

@@ -41,6 +41,8 @@ services:
         value: error
       - key: SESSION_DRIVER
         value: database
+      - key: SESSION_ENCRYPT
+        value: "true"
       - key: SESSION_SECURE_COOKIE
         value: "true"
       - key: CACHE_STORE
@@ -65,6 +67,8 @@ services:
         value: "true"
       - key: DB_CONNECTION
         value: pgsql
+      - key: DB_SSLMODE
+        value: require
       # External face verification stays disabled until privacy and provider review is complete.
       - key: PEER_SNAP_ENABLED
         value: "false"
@@ -95,4 +99,10 @@ services:
       - key: SEMAPHORE_API_KEY
         sync: false
       - key: SEMAPHORE_SENDER_NAME
+        sync: false
+      - key: TURNSTILE_SITE_KEY
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: LOG_SLACK_WEBHOOK_URL
         sync: false

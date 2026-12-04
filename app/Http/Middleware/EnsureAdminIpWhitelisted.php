@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Response;
 use App\Models\Setting;
+use App\Services\SecurityAlertService;
 use Illuminate\Support\Facades\Auth;
 
 class EnsureAdminIpWhitelisted
@@ -121,6 +122,19 @@ class EnsureAdminIpWhitelisted
                 // single valid address. Fail closed rather than treating the
                 // shared proxy address as an administrator's client address.
                 if ($clientIp === null) {
+                    app(SecurityAlertService::class)->alert(
+                        event: 'admin_ip_unverified',
+                        title: 'Admin Request With Unverifiable Client IP Blocked',
+                        message: "Admin account #{$user->id} was denied access to {$request->path()} because the configured client IP header did not contain a valid address.",
+                        context: [
+                            'admin_id' => $user->id,
+                            'path' => $request->path(),
+                            'route' => $request->route()?->getName(),
+                        ],
+                        notifyAdmins: true,
+                        dedupScope: 'admin_ip_null:' . $user->id
+                    );
+
                     if ($wantsJson) {
                         return response()->json(['success' => false, 'message' => 'Unable to verify client IP address.'], 403);
                     }
@@ -132,6 +146,20 @@ class EnsureAdminIpWhitelisted
                     && trim((string) config('app.client_ip_header')) === '';
 
                 if (!self::isIpAllowed($clientIp, $entries) && !$isLoopbackInTesting) {
+                    app(SecurityAlertService::class)->alert(
+                        event: 'admin_ip_blocked',
+                        title: 'Non-Whitelisted Admin IP Blocked',
+                        message: "Admin account #{$user->id} attempted to access {$request->path()} from non-whitelisted IP {$clientIp}.",
+                        context: [
+                            'admin_id' => $user->id,
+                            'ip' => $clientIp,
+                            'path' => $request->path(),
+                            'route' => $request->route()?->getName(),
+                        ],
+                        notifyAdmins: true,
+                        dedupScope: 'admin_ip:' . $user->id . ':' . $clientIp
+                    );
+
                     if ($wantsJson) {
                         return response()->json(['success' => false, 'message' => 'Unauthorized IP address.'], 403);
                     }
