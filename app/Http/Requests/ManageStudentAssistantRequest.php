@@ -26,13 +26,13 @@ class ManageStudentAssistantRequest extends FormRequest
                 'student_id' => [
                     'required',
                     'integer',
-                    Rule::exists('users', 'id')
+                    Rule::exists('users', 'id')->where(fn ($query) => $query
                         ->where('role', 'student')
                         ->where('is_active', true)
                         ->where('student_registration_pending', false)
-                        ->whereNull('deleted_at'),
+                        ->whereNull('deleted_at')),
                 ],
-                'starts_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+                'starts_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:' . now()->toDateString()],
                 'expires_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_at', 'before_or_equal:' . now()->addYear()->toDateString()],
                 'can_submit_attendance' => ['sometimes', 'boolean'],
             ],

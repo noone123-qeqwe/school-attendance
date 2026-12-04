@@ -217,10 +217,10 @@ class ClassScheduleController extends Controller
             'teacher_id' => [
                 'required',
                 'integer',
-                Rule::exists('users', 'id')
+                Rule::exists('users', 'id')->where(fn ($query) => $query
                     ->where('role', 'teacher')
                     ->where('is_active', true)
-                    ->whereNull('deleted_at'),
+                    ->whereNull('deleted_at')),
             ],
             'section_id' => ['required', 'integer', Rule::exists('sections', 'id')->whereNull('deleted_at')],
             'day_of_week' => 'required|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday',

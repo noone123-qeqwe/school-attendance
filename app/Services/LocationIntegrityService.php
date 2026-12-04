@@ -40,7 +40,7 @@ class LocationIntegrityService
             return true;
         }
 
-        $ageMs = (int) round(microtime(true) * 1000) - $timestampMs;
+        $ageMs = (int) now()->getTimestampMs() - $timestampMs;
 
         return $ageMs < -5000 || $ageMs > 15000;
     }

@@ -86,11 +86,11 @@ class ParentManagementController extends Controller
             'email' => is_string($request->input('email')) ? strtolower(trim($request->input('email'))) : $request->input('email'),
         ]);
 
-        $activeStudentRule = Rule::exists('users', 'id')
+        $activeStudentRule = Rule::exists('users', 'id')->where(fn ($query) => $query
             ->where('role', 'student')
             ->where('is_active', true)
             ->where('student_registration_pending', false)
-            ->whereNull('deleted_at');
+            ->whereNull('deleted_at'));
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -245,11 +245,11 @@ class ParentManagementController extends Controller
             'student_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('users', 'id')
+                Rule::exists('users', 'id')->where(fn ($query) => $query
                     ->where('role', 'student')
                     ->where('is_active', true)
                     ->where('student_registration_pending', false)
-                    ->whereNull('deleted_at'),
+                    ->whereNull('deleted_at')),
             ],
             'student_number' => 'nullable|string|max:255',
         ]);
@@ -485,11 +485,11 @@ class ParentManagementController extends Controller
             'student_id' => [
                 'required',
                 'integer',
-                Rule::exists('users', 'id')
+                Rule::exists('users', 'id')->where(fn ($query) => $query
                     ->where('role', 'student')
                     ->where('is_active', true)
                     ->where('student_registration_pending', false)
-                    ->whereNull('deleted_at'),
+                    ->whereNull('deleted_at')),
             ],
         ]);
 

@@ -74,11 +74,11 @@ class QrManagementController extends Controller
                 'required',
                 'integer',
                 'distinct',
-                Rule::exists('users', 'id')
+                Rule::exists('users', 'id')->where(fn ($query) => $query
                     ->where('role', 'student')
                     ->where('is_active', true)
                     ->where('student_registration_pending', false)
-                    ->whereNull('deleted_at'),
+                    ->whereNull('deleted_at')),
             ],
         ]);
 
