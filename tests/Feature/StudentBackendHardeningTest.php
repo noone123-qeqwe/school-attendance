@@ -32,7 +32,7 @@ class StudentBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Student Hardening {$n}",
             'student_number' => "2026-HARD-{$n}",
             'course' => 'BSCS',
@@ -52,7 +52,7 @@ class StudentBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Prof Hardening {$n}",
             'student_number' => "TCH-HARD-{$n}",
             'course' => 'FACULTY',
@@ -68,7 +68,7 @@ class StudentBackendHardeningTest extends TestCase
     {
         $service = app(DeviceBindingService::class);
 
-        return DeviceBinding::create([
+        return DeviceBinding::forceCreate([
             'user_id' => $student->id,
             'device_hash' => $service->hashDeviceKey($rawKey),
             'device_name' => 'Test Device',
@@ -415,7 +415,7 @@ class StudentBackendHardeningTest extends TestCase
         $classmate = $this->createStudent(['name' => 'Target Classmate']);
         $pendingStudent = $this->createStudent(['name' => 'Target Pending', 'student_registration_pending' => true]);
         $inactiveStudent = $this->createStudent(['name' => 'Target Inactive', 'is_active' => false]);
-        $admin = User::create([
+        $admin = User::forceCreate([
             'name' => 'Target Admin',
             'email' => 'target.admin@gmail.com',
             'password' => Hash::make('StrongPass#12345'),
@@ -951,7 +951,7 @@ class StudentBackendHardeningTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors('start');
 
-        $parent = User::create([
+        $parent = User::forceCreate([
             'name' => 'Parent Hardening',
             'email' => 'parent.hardening@gmail.com',
             'password' => Hash::make('StrongPass#12345'),

@@ -170,11 +170,11 @@ class AuthController extends Controller
                             $delivery = app(EmailDeliveryService::class)
                                 ->sendOtp($user->email, $otp->code, $purpose, $user->name);
                             if (!$delivery->success) {
-                                $otp->update(['used' => true]);
+                                $otp->forceFill(['used' => true])->save();
                                 return response()->json(['message' => 'Unable to deliver the admin verification code.'], 503);
                             }
                         } catch (\Throwable $e) {
-                            $otp->update(['used' => true]);
+                            $otp->forceFill(['used' => true])->save();
                             return response()->json(['message' => 'Unable to deliver the admin verification code.'], 503);
                         }
                     }
@@ -206,7 +206,7 @@ class AuthController extends Controller
 
                     foreach ($candidates as $candidate) {
                         if ($candidate->matchesCode($otpInput)) {
-                            $candidate->update(['used' => true]);
+                            $candidate->forceFill(['used' => true])->save();
                             return true;
                         }
                     }

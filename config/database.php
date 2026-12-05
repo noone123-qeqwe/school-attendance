@@ -3,6 +3,20 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+$mysqlSslCaAttr = PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA;
+$mysqlSslVerifyAttr = PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_VERIFY_SERVER_CERT : PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT;
+$defaultMysqlSslCa = env('MYSQL_ATTR_SSL_CA',
+    is_file('/etc/ssl/certs/ca-certificates.crt') ? '/etc/ssl/certs/ca-certificates.crt' : (
+        is_file('C:\xampp\apache\bin\curl-ca-bundle.crt') ? 'C:\xampp\apache\bin\curl-ca-bundle.crt' : (
+            (ini_get('openssl.cafile') && is_file((string) ini_get('openssl.cafile'))) ? ini_get('openssl.cafile') : (
+                (ini_get('curl.cainfo') && is_file((string) ini_get('curl.cainfo'))) ? ini_get('curl.cainfo') : null
+            )
+        )
+    )
+);
+$mysqlVerifyServerCert = filter_var(env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT', true), FILTER_VALIDATE_BOOLEAN);
+$mysqlEmulatePrepares = filter_var(env('DB_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN);
+
 return [
 
     /*
@@ -61,18 +75,11 @@ return [
             'engine' => null,
             'timezone' => env('DB_TIMEZONE', '+08:00'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA', 
-                    is_file('/etc/ssl/certs/ca-certificates.crt') ? '/etc/ssl/certs/ca-certificates.crt' : (
-                        is_file('C:\xampp\apache\bin\curl-ca-bundle.crt') ? 'C:\xampp\apache\bin\curl-ca-bundle.crt' : (
-                            (ini_get('openssl.cafile') && is_file((string) ini_get('openssl.cafile'))) ? ini_get('openssl.cafile') : (
-                                (ini_get('curl.cainfo') && is_file((string) ini_get('curl.cainfo'))) ? ini_get('curl.cainfo') : null
-                            )
-                        )
-                    )
-                ),
-                PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT', true) === false ? false : null,
+                $mysqlSslCaAttr => $defaultMysqlSslCa,
+                $mysqlSslVerifyAttr => $mysqlVerifyServerCert,
+                PDO::ATTR_EMULATE_PREPARES => $mysqlEmulatePrepares,
                 PDO::ATTR_PERSISTENT => filter_var(env('DB_PERSISTENT', false), FILTER_VALIDATE_BOOLEAN),
-            ], fn($value) => $value !== null) : [],
+            ], static fn ($value) => $value !== null) : [],
         ],
 
         'mariadb' => [
@@ -91,10 +98,11 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA', is_file('/etc/ssl/certs/ca-certificates.crt') ? '/etc/ssl/certs/ca-certificates.crt' : null),
-                PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT', true) === false ? false : null,
+                $mysqlSslCaAttr => $defaultMysqlSslCa,
+                $mysqlSslVerifyAttr => $mysqlVerifyServerCert,
+                PDO::ATTR_EMULATE_PREPARES => $mysqlEmulatePrepares,
                 PDO::ATTR_PERSISTENT => filter_var(env('DB_PERSISTENT', false), FILTER_VALIDATE_BOOLEAN),
-            ], fn($value) => $value !== null) : [],
+            ], static fn ($value) => $value !== null) : [],
         ],
 
         'pgsql' => [
@@ -109,7 +117,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            'sslmode' => env('DB_SSLMODE', env('APP_ENV') === 'production' ? 'require' : 'prefer'),
+            'sslmode' => env('DB_SSLMODE', env('APP_ENV') === 'production' ? 'verify-full' : 'prefer'),
             'options' => extension_loaded('pdo') ? [
                 PDO::ATTR_PERSISTENT => filter_var(env('DB_PERSISTENT', false), FILTER_VALIDATE_BOOLEAN),
             ] : [],

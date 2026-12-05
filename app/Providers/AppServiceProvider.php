@@ -164,6 +164,24 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
+        // ── Write-Time Activity Log Secret & PII Redaction ───────────────────
+        \Spatie\Activitylog\Models\Activity::saving(static function (\Spatie\Activitylog\Models\Activity $activity): void {
+            if ($activity->properties !== null && $activity->properties->isNotEmpty()) {
+                $activity->properties = collect(
+                    \App\Exports\ActivityLogExport::redactProperties($activity->properties->toArray())
+                );
+            }
+        });
+
+        // ── Production Database TLS Configuration Guard ──────────────────────
+        if ($this->app->isProduction() && in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
+            $dbOptions = (array) config('database.connections.' . config('database.default') . '.options', []);
+            $sslCaKey = PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA;
+            if (empty($dbOptions[$sslCaKey])) {
+                \Illuminate\Support\Facades\Log::error('Database TLS CA bundle is not configured for production MySQL/MariaDB connection.');
+            }
+        }
+
         // ── Anti-Spam & Security Rate Limiters ──────────────────────────────────
 
         // Face-photo enrollment invokes the OpenCV models; limit expensive per-user uploads.

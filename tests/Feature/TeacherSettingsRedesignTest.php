@@ -17,7 +17,7 @@ class TeacherSettingsRedesignTest extends TestCase
         static $seq = 0;
         $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' Settings Synthetic ' . $seq,
             'student_number' => $role === 'student' ? '2026-TS-' . $seq : null,
             'employee_id' => $role === 'teacher' ? 'FAC-TS-' . $seq : null,

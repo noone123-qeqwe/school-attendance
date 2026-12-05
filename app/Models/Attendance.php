@@ -172,8 +172,9 @@ class Attendance extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logAll()
-            ->logOnlyDirty();
+            ->logOnly(['user_id', 'subject_id', 'subject_code', 'date', 'time_in', 'status', 'excused', 'session_id'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
     }
 
     /** @return BelongsTo<Subject, $this> */

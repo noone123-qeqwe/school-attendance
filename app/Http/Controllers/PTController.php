@@ -86,7 +86,7 @@ class PTController extends Controller
 
         /** @var \App\Models\User $user */
         $user = DB::transaction(function () use ($userData) {
-            return User::create($userData);
+            return User::forceCreate($userData);
         });
 
         // 4. Log them in and redirect based on role

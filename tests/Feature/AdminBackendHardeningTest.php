@@ -48,7 +48,7 @@ class AdminBackendHardeningTest extends TestCase
     {
         $suffix = uniqid();
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' User ' . $suffix,
             'student_number' => $role === 'student' ? '2026-' . random_int(10000, 99999) : null,
             'employee_id' => in_array($role, ['teacher', 'admin'], true) ? strtoupper($role[0]) . '-' . random_int(1000, 9999) : null,
@@ -262,7 +262,7 @@ class AdminBackendHardeningTest extends TestCase
         $super = $this->createUser('admin', ['admin_sub_role' => 'super_admin']);
         $student = $this->createUser('student');
 
-        $binding = DeviceBinding::create([
+        $binding = DeviceBinding::forceCreate([
             'user_id' => $student->id,
             'device_hash' => hash('sha256', 'student-device-token'),
             'device_name' => 'Student Pixel',

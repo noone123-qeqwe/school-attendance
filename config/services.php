@@ -5,6 +5,9 @@ return [
     'backup' => [
         'process_timeout' => env('BACKUP_PROCESS_TIMEOUT', 300),
         'max_restore_size_mb' => env('BACKUP_MAX_RESTORE_SIZE_MB', 512),
+        'encryption_key' => env('BACKUP_ENCRYPTION_KEY'),
+        'encrypt' => filter_var(env('BACKUP_ENCRYPT', true), FILTER_VALIDATE_BOOLEAN),
+        'require_remote_sse' => filter_var(env('BACKUP_REQUIRE_REMOTE_SSE', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
     /*

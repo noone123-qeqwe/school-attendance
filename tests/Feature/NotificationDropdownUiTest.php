@@ -13,7 +13,7 @@ class NotificationDropdownUiTest extends TestCase
 
     public function test_notifications_dropdown_renders_clean_classes_and_base_styles(): void
     {
-        $student = User::create([
+        $student = User::forceCreate([
             'name' => 'Notif Audit Student',
             'student_number' => '2026-NOTIF-1',
             'course' => 'BSCS',
@@ -42,7 +42,7 @@ class NotificationDropdownUiTest extends TestCase
 
         // Teacher portal uses dedicated Oxblood/Porcelain notification dropdown matching Student parity.
         $this->flushSession();
-        $teacher = User::create([
+        $teacher = User::forceCreate([
             'name' => 'Notif Audit Teacher',
             'employee_id' => 'TCH-NOTIF-1',
             'course' => 'FACULTY',
@@ -68,7 +68,7 @@ class NotificationDropdownUiTest extends TestCase
 
         // Parent portal uses dedicated Oxblood/Porcelain notification dropdown matching Student & Teacher parity.
         $this->flushSession();
-        $parent = User::create([
+        $parent = User::forceCreate([
             'name' => 'Notif Audit Parent',
             'employee_id' => 'PRN-NOTIF-1',
             'course' => 'PARENT',
@@ -94,7 +94,7 @@ class NotificationDropdownUiTest extends TestCase
 
         // Admin portal uses dedicated Oxblood/Porcelain notification dropdown matching Student, Teacher & Parent parity.
         $this->flushSession();
-        $admin = User::create([
+        $admin = User::forceCreate([
             'name' => 'Notif Audit Admin',
             'employee_id' => 'ADM-NOTIF-1',
             'course' => 'ADMIN',

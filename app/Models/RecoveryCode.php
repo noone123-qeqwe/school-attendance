@@ -9,12 +9,15 @@ class RecoveryCode extends Model
     protected $fillable = [
         'user_id',
         'code',
-        'used',
-        'used_at',
+    ];
+
+    protected $hidden = [
+        'code',
     ];
 
     protected $casts = [
-        'used' => 'boolean',
+        'code'    => 'hashed',
+        'used'    => 'boolean',
         'used_at' => 'datetime',
     ];
 

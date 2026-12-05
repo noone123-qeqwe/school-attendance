@@ -7,6 +7,7 @@ use App\Models\RecoveryCode;
 use App\Services\AccountLockoutService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class RecoveryCodeController extends Controller
@@ -42,25 +43,7 @@ class RecoveryCodeController extends Controller
             return back()->withErrors(['identifier' => 'Your account has been deactivated. Please contact the school administrator.'])->withInput($request->only('identifier'));
         }
 
-        // Fetch unused recovery codes for this user
-        $recoveryCodes = RecoveryCode::where('user_id', $user->id)
-                                    ->where('used', false)
-                                    ->get();
-
-        $validCode = null;
-        foreach ($recoveryCodes as $rc) {
-            if (Hash::check($request->recovery_code, $rc->code)) {
-                $validCode = $rc;
-                break;
-            }
-        }
-
-        if (!$validCode) {
-            $lockoutService->recordFailedAttempt($identifier, $ip);
-            return back()->withErrors(['identifier' => 'Invalid credentials or recovery code.'])->withInput($request->only('identifier'));
-        }
-
-        // Block shared starter-password accounts from bypassing credential rotation via recovery code
+        // Block shared starter-password accounts before consuming a one-time recovery code
         if ($user->usesSharedStarterPassword()) {
             $user->forceFill(['must_change_password' => true])->saveQuietly();
             return back()->withErrors([
@@ -68,13 +51,32 @@ class RecoveryCodeController extends Controller
             ])->withInput($request->only('identifier'));
         }
 
-        $lockoutService->clear($identifier, $ip);
+        // Atomically verify and consume one-time recovery code under row lock
+        $validCode = DB::transaction(function () use ($user, $request): ?RecoveryCode {
+            $recoveryCodes = RecoveryCode::where('user_id', $user->id)
+                ->where('used', false)
+                ->lockForUpdate()
+                ->get();
 
-        // Mark code as used
-        $validCode->update([
-            'used' => true,
-            'used_at' => now(),
-        ]);
+            foreach ($recoveryCodes as $rc) {
+                if (Hash::check($request->recovery_code, $rc->code)) {
+                    $rc->forceFill([
+                        'used' => true,
+                        'used_at' => now(),
+                    ])->save();
+                    return $rc;
+                }
+            }
+
+            return null;
+        });
+
+        if (!$validCode) {
+            $lockoutService->recordFailedAttempt($identifier, $ip);
+            return back()->withErrors(['identifier' => 'Invalid credentials or recovery code.'])->withInput($request->only('identifier'));
+        }
+
+        $lockoutService->clear($identifier, $ip);
 
         // Log the user in
         Auth::login($user, true);

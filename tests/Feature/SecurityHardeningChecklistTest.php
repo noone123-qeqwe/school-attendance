@@ -25,7 +25,7 @@ class SecurityHardeningChecklistTest extends TestCase
 
     private function createUser(array $overrides = []): User
     {
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => 'Security Test User',
             'student_number' => 'SEC-' . uniqid(),
             'course' => 'BSIT',
@@ -64,8 +64,8 @@ class SecurityHardeningChecklistTest extends TestCase
         $wrongCode = $plainCode === '000000' ? '999999' : '000000';
         $this->assertFalse($reloaded->matchesCode($wrongCode));
 
-        $this->assertTrue(Otp::whereCode($plainCode)->where('id', $otp->id)->exists());
-        $this->assertFalse(Otp::whereCode($wrongCode)->where('id', $otp->id)->exists());
+        $this->assertTrue(Otp::whereCode($plainCode, 'forgot_password', $user->id)->where('id', $otp->id)->exists());
+        $this->assertFalse(Otp::whereCode($wrongCode, 'forgot_password', $user->id)->where('id', $otp->id)->exists());
 
         $otpService = app(OtpService::class);
         $this->assertFalse($otpService->verifyOtp($user->email, $wrongCode, 'forgot_password', $user->id)['success']);

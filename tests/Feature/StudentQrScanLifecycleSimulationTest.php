@@ -133,7 +133,7 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             'year_level' => 3,
         ]);
 
-        $teacher = User::create([
+        $teacher = User::forceCreate([
             'name' => 'Prof. Elena Cruz',
             'email' => 'qr.teacher@gmail.com',
             'employee_id' => 'TCH-QR-01',
@@ -175,15 +175,13 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
 
         $students = [];
         for ($i = 1; $i <= $studentCount; $i++) {
-            $student = User::create([
+            $student = User::forceCreate([
                 'name' => "Student {$i} Mendoza",
                 'email' => "qr.student{$i}@gmail.com",
                 'student_number' => sprintf('2026-QR%02d', $i),
                 'course' => 'BSIT',
-                'course_id' => $course->id,
                 'year_level' => '3',
                 'section' => $section->name,
-                'section_id' => $section->id,
                 'password' => Hash::make('StudentPass#2026'),
                 'role' => 'student',
                 'is_active' => true,

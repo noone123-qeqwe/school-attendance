@@ -17,7 +17,7 @@ class UnifiedCalendarUiTest extends TestCase
 
     private function createUser(string $role, array $overrides = []): User
     {
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' Calendar User',
             'student_number' => $role === 'student' ? '2026-CAL-' . random_int(100, 999) : null,
             'employee_id' => $role === 'teacher' ? 'FAC-CAL-' . random_int(100, 999) : null,

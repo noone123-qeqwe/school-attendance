@@ -20,7 +20,7 @@ class TeacherRequestsHubTest extends TestCase
         static $seq = 0;
         $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' Requests ' . $seq,
             'student_number' => $role === 'student' ? '2026-REQ-' . $seq : null,
             'employee_id' => $role === 'teacher' ? 'FAC-REQ-' . $seq : null,

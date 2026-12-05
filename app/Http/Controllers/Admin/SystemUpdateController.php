@@ -205,112 +205,22 @@ class SystemUpdateController extends Controller
         $results = [];
         $overallSuccess = true;
 
-        // 1. Auto Backup Database Snapshot
-        $filepath = null;
-        $handle = null;
+        // 1. Auto Backup Database Snapshot (unified encrypted 0600 snapshot)
         try {
-            $filename = 'backup_pre_update_' . date('Y_m_d_His') . '_' . bin2hex(random_bytes(8)) . '.sql';
-            $path = storage_path('app/backups');
-            if (!file_exists($path)) {
-                mkdir($path, 0755, true);
-            }
-            $filepath = $path . '/' . $filename;
-            
-            $handle = fopen($filepath, 'w');
-            if ($handle) {
-                $driver = DB::connection()->getDriverName();
-                $pdo = DB::connection()->getPdo();
-
-                if ($driver === 'sqlite') {
-                    fwrite($handle, "PRAGMA foreign_keys = OFF;\nBEGIN TRANSACTION;\n\n");
-                    $tables = DB::select("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
-                    foreach ($tables as $table) {
-                        $tableName = $table->name;
-                        $createSql = $table->sql;
-                        fwrite($handle, "-- Table structure for `{$tableName}`\n\nDROP TABLE IF EXISTS `{$tableName}`;\n{$createSql};\n\n");
-                        
-                        $cursor = DB::table($tableName)->cursor();
-                        $hasRows = false;
-                        foreach ($cursor as $row) {
-                            if (!$hasRows) {
-                                fwrite($handle, "-- Dumping data for table `{$tableName}`\n\n");
-                                $hasRows = true;
-                            }
-                            $rowArr = (array)$row;
-                            $keys = array_map(fn($k) => "`{$k}`", array_keys($rowArr));
-                            $values = array_map(function($v) use ($pdo) {
-                                return is_null($v) ? "NULL" : $pdo->quote($v);
-                            }, array_values($rowArr));
-                            fwrite($handle, "INSERT INTO `{$tableName}` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $values) . ");\n");
-                        }
-                        if ($hasRows) fwrite($handle, "\n");
-                    }
-                    fwrite($handle, "COMMIT;\nPRAGMA foreign_keys = ON;\n");
-                } elseif ($driver === 'pgsql') {
-                    fclose($handle);
-                    $handle = null;
-                    app(PostgresBackupService::class)->dumpTo($filepath);
-                } elseif ($driver === 'mysql') {
-                    $tables = DB::select('SHOW TABLES');
-                    foreach ($tables as $table) {
-                        $tableName = array_values((array)$table)[0];
-                        $createTable = DB::select("SHOW CREATE TABLE `{$tableName}`")[0];
-                        $createTableArr = array_values((array)$createTable);
-                        $createSql = $createTableArr[1] ?? '';
-                        fwrite($handle, "-- Table structure for `{$tableName}`\n\nDROP TABLE IF EXISTS `{$tableName}`;\n" . $createSql . ";\n\n");
-                        
-                        $cursor = DB::table($tableName)->cursor();
-                        $hasRows = false;
-                        foreach ($cursor as $row) {
-                            if (!$hasRows) {
-                                fwrite($handle, "-- Dumping data for table `{$tableName}`\n\n");
-                                $hasRows = true;
-                            }
-                            $rowArr = (array)$row;
-                            $keys = array_map(fn($k) => "`{$k}`", array_keys($rowArr));
-                            $values = array_map(function($v) use ($pdo) {
-                                return is_null($v) ? "NULL" : $pdo->quote($v);
-                            }, array_values($rowArr));
-                            fwrite($handle, "INSERT INTO `{$tableName}` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $values) . ");\n");
-                        }
-                        if ($hasRows) fwrite($handle, "\n");
-                    }
-                }
-                if (is_resource($handle)) {
-                    fclose($handle);
-                    $handle = null;
-                }
-
-                if (!is_file($filepath) || filesize($filepath) === 0) {
-                    throw new \RuntimeException('Database backup did not produce a usable file.');
-                }
-
-                $backupLog = BackupLog::create([
-                    'filename' => $filename,
-                    'path' => 'backups/' . $filename,
-                    'size' => filesize($filepath)
-                ]);
-                $results[] = [
-                    'step' => 'Database Safety Snapshot',
-                    'status' => 'success',
-                    'message' => "Safety backup snapshot created: {$filename} (" . round(filesize($filepath) / 1024 / 1024, 2) . " MB)",
-                    'backup_id' => $backupLog->id,
-                    'filename' => $filename
-                ];
-            } else {
-                $results[] = [
-                    'step' => 'Database Safety Snapshot',
-                    'status' => 'warning',
-                    'message' => 'Unable to write backup file to storage/app/backups. Skipping safety snapshot.'
-                ];
-            }
-        } catch (\Exception $e) {
-            if (is_resource($handle)) {
-                fclose($handle);
-            }
-            if ($filepath && file_exists($filepath)) {
-                @unlink($filepath);
-            }
+            $snapshot = app(\App\Services\DatabaseBackupService::class)->createBackup('backup_pre_update', true, true);
+            $backupLog = BackupLog::create([
+                'filename' => $snapshot['filename'],
+                'path' => $snapshot['path'],
+                'size' => $snapshot['size'],
+            ]);
+            $results[] = [
+                'step' => 'Database Safety Snapshot',
+                'status' => 'success',
+                'message' => "Safety backup snapshot created: {$snapshot['filename']} (" . round($snapshot['size'] / 1024 / 1024, 2) . ' MB)',
+                'backup_id' => $backupLog->id,
+                'filename' => $snapshot['filename'],
+            ];
+        } catch (\Throwable $e) {
             Log::warning('System update safety snapshot failed.', [
                 'admin_id' => Auth::id(),
                 'exception' => get_class($e),
@@ -318,7 +228,7 @@ class SystemUpdateController extends Controller
             $results[] = [
                 'step' => 'Database Safety Snapshot',
                 'status' => 'warning',
-                'message' => 'The safety snapshot could not be created; the update will continue without it.'
+                'message' => 'The safety snapshot could not be created; the update will continue without it.',
             ];
         }
 

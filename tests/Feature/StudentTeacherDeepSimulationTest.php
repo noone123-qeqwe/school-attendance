@@ -76,7 +76,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
             'year_level' => 4,
         ]);
 
-        $teacherA = User::create([
+        $teacherA = User::forceCreate([
             'name' => 'Prof. Clara Diaz',
             'email' => 'clara.diaz@gmail.com',
             'employee_id' => 'TCH-4001',
@@ -86,7 +86,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
             'must_change_password' => false,
         ]);
 
-        $teacherB = User::create([
+        $teacherB = User::forceCreate([
             'name' => 'Prof. Marco Tan',
             'email' => 'marco.tan@gmail.com',
             'employee_id' => 'TCH-4002',
@@ -127,15 +127,13 @@ class StudentTeacherDeepSimulationTest extends TestCase
         ]);
 
         $makeStudent = function (string $name, string $email, string $no) use ($course, $section, $subjectA): User {
-            $student = User::create([
+            $student = User::forceCreate([
                 'name' => $name,
                 'email' => $email,
                 'student_number' => $no,
                 'course' => $course->code,
-                'course_id' => $course->id,
                 'year_level' => '4',
                 'section' => $section->name,
-                'section_id' => $section->id,
                 'password' => Hash::make('StudentPass#2026'),
                 'role' => 'student',
                 'is_active' => true,
@@ -954,11 +952,11 @@ class StudentTeacherDeepSimulationTest extends TestCase
             ])->assertStatus(422)->assertJsonPath('success', false);
 
             // 2. Deactivated & pending-approval students are blocked by middleware
-            $s3->update(['is_active' => false]);
+            $s3->forceFill(['is_active' => false])->save();
             $this->asActor($s3)->getJson(route('home'))->assertStatus(403);
-            $s3->update(['is_active' => true, 'student_registration_pending' => true]);
+            $s3->forceFill(['is_active' => true, 'student_registration_pending' => true])->save();
             $this->asActor($s3)->get(route('home'))->assertRedirect(route('student.pending-approval'));
-            $s3->update(['student_registration_pending' => false]);
+            $s3->forceFill(['student_registration_pending' => false])->save();
 
             // 3. Declared school holiday blocks /attendance/store when auto_holiday = 1
             Setting::set('auto_holiday', '1');

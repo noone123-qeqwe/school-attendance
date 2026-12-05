@@ -38,7 +38,7 @@ class AdminSeeder extends Seeder
             'is_active'         => true,
         ];
 
-        User::create($attributes);
+        User::forceCreate($attributes);
         $this->command?->info('Initial administrator created: admin@school.edu.ph');
         if (!$configuredPassword) {
             $this->command?->warn('One-time local administrator password: '.$password);

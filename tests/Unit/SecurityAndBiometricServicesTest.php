@@ -20,7 +20,7 @@ class SecurityAndBiometricServicesTest extends TestCase
 
     public function test_otp_failed_verify_lock_threshold_and_reset_on_generate(): void
     {
-        $user = User::create([
+        $user = User::forceCreate([
             'name' => 'Admin OTP Test',
             'student_number' => 'ADM-001',
             'course' => 'ADMIN',
@@ -52,7 +52,7 @@ class SecurityAndBiometricServicesTest extends TestCase
 
     public function test_announcement_visibility_scope_matches_all_student_parent_teacher_and_subject(): void
     {
-        $admin = User::create([
+        $admin = User::forceCreate([
             'name' => 'Ann Author',
             'student_number' => 'ADM-ANN',
             'course' => 'ADMIN',
@@ -64,7 +64,7 @@ class SecurityAndBiometricServicesTest extends TestCase
             'is_active' => true,
         ]);
 
-        $teacher = User::create([
+        $teacher = User::forceCreate([
             'name' => 'Prof Santos',
             'student_number' => 'TCH-01',
             'course' => 'FACULTY',
@@ -75,7 +75,7 @@ class SecurityAndBiometricServicesTest extends TestCase
             'is_active' => true,
         ]);
 
-        $student = User::create([
+        $student = User::forceCreate([
             'name' => 'Juan Student',
             'student_number' => '2026-001',
             'course' => 'BSIT',
@@ -88,7 +88,7 @@ class SecurityAndBiometricServicesTest extends TestCase
             'is_active' => true,
         ]);
 
-        $parent = User::create([
+        $parent = User::forceCreate([
             'name' => 'Maria Parent',
             'student_number' => 'PAR-01',
             'course' => 'PARENT',
@@ -171,7 +171,7 @@ class SecurityAndBiometricServicesTest extends TestCase
 
     public function test_absence_alert_uses_recipient_appropriate_wording_for_student_vs_parent(): void
     {
-        $student = User::create([
+        $student = User::forceCreate([
             'name' => 'Pedro Cruz',
             'student_number' => '2026-002',
             'course' => 'BSCS',
@@ -182,7 +182,7 @@ class SecurityAndBiometricServicesTest extends TestCase
             'is_active' => true,
         ]);
 
-        $parent = User::create([
+        $parent = User::forceCreate([
             'name' => 'Elena Cruz',
             'student_number' => 'PAR-02',
             'course' => 'PARENT',

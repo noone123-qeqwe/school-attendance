@@ -293,7 +293,7 @@ class AdminController extends Controller
                          ? trim($request->student_number)
                          : User::generateStudentNumber();
 
-                     return User::create([
+                     return User::forceCreate([
                          'name'                 => trim($request->name),
                          'student_number'       => $studentNumber,
                          'email'                => strtolower(trim($request->email)),
@@ -654,7 +654,7 @@ class AdminController extends Controller
                         if ($existing->trashed()) {
                             $existing->restore();
                         }
-                        $existing->update([
+                        $existing->forceFill([
                             'name'              => $name,
                             'email'             => $email,
                             'student_number'    => $studentNumber ?: $existing->student_number,
@@ -664,7 +664,7 @@ class AdminController extends Controller
                             'section'           => $sectionInput !== '' ? $sectionInput : $existing->section,
                             'is_active'         => true,
                             'email_verified_at' => $existing->email_verified_at ?? now(),
-                        ]);
+                        ])->save();
                         $updated++;
                         if (blank($existing->section)) {
                             $unassignedSections++;
@@ -688,7 +688,7 @@ class AdminController extends Controller
                         }
                         $usedPasswordFingerprints[$passwordFingerprint] = true;
 
-                        $createdStudent = User::create([
+                        $createdStudent = User::forceCreate([
                             'name'                 => $name,
                             'email'                => $email,
                             'student_number'       => $studentNumber,
@@ -1712,7 +1712,7 @@ class AdminController extends Controller
             return back()->withErrors(['current_password' => 'Current password is incorrect']);
         }
 
-        $user->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
+        $user->forceFill(['password' => Hash::make($request->password), 'must_change_password' => false])->save();
         $user->tokens()->delete();
         AdminTwoFactor::clear($request);
         $request->session()->regenerate();
@@ -1736,11 +1736,11 @@ class AdminController extends Controller
             'password' => ['required', strong_password_rule(), 'confirmed'],
         ]);
 
-        $user->update([
+        $user->forceFill([
             'password' => Hash::make($request->password),
             'must_change_password' => true,
             'remember_token' => \Illuminate\Support\Str::random(60),
-        ]);
+        ])->save();
         $user->tokens()->delete();
         try {
             if (config('session.driver') === 'database') {
@@ -1796,13 +1796,13 @@ class AdminController extends Controller
                 try {
                     $deliveryResult = app(\App\Services\Email\EmailDeliveryService::class)->sendOtp($user->email, $validOtp->code, 'admin_login', $user->name);
                     if (!$deliveryResult->success) {
-                        $validOtp->update(['used' => true]);
+                        $validOtp->forceFill(['used' => true])->save();
                         $validOtp = null;
                         $emailError = 'Unable to send the verification code to your email. Please use the Resend Code button below.';
                         \Illuminate\Support\Facades\Log::error('Failed to deliver 2FA OTP: ' . $deliveryResult->error);
                     }
                 } catch (\Throwable $e) {
-                    $validOtp->update(['used' => true]);
+                    $validOtp->forceFill(['used' => true])->save();
                     $validOtp = null;
                     \Illuminate\Support\Facades\Log::error('Failed to send 2FA OTP: ' . $e->getMessage());
                     $emailError = 'Unable to send the verification code to your email. Please use the Resend Code button below.';
@@ -1858,7 +1858,7 @@ class AdminController extends Controller
 
             foreach ($candidates as $candidate) {
                 if ($candidate->matchesCode($otpClean)) {
-                    $candidate->update(['used' => true]);
+                    $candidate->forceFill(['used' => true])->save();
                     return true;
                 }
             }
@@ -1908,7 +1908,7 @@ class AdminController extends Controller
         try {
             $delivery = app(\App\Services\Email\EmailDeliveryService::class)->sendOtp($user->email, $otp->code, 'admin_login', $user->name);
             if (!$delivery->success) {
-                $otp->update(['used' => true]);
+                $otp->forceFill(['used' => true])->save();
                 return response()->json(['success' => false, 'message' => 'Failed to send OTP.'], 503);
             }
             $resp = ['success' => true, 'message' => 'OTP has been resent to your email.'];
@@ -1917,7 +1917,7 @@ class AdminController extends Controller
             }
             return response()->json($resp);
         } catch (\Throwable $e) {
-            $otp->update(['used' => true]);
+            $otp->forceFill(['used' => true])->save();
             \Illuminate\Support\Facades\Log::error('Failed resending Admin 2FA OTP', ['user_id' => $user->id, 'exception' => get_class($e)]);
             return response()->json(['success' => false, 'message' => 'Failed to send OTP.'], 500);
         }
@@ -1982,7 +1982,7 @@ class AdminController extends Controller
             'department'  => 'nullable|string|max:255',
         ]);
 
-        $admin = User::create([
+        $admin = User::forceCreate([
             'name'                 => trim((string) $request->name),
             'email'                => strtolower(trim((string) $request->email)),
             'password'             => Hash::make($request->password),
@@ -2342,7 +2342,7 @@ class AdminController extends Controller
                         if ($existing->trashed()) {
                             $existing->restore();
                         }
-                        $existing->update([
+                        $existing->forceFill([
                             'name'              => $name,
                             'email'             => $email,
                             'employee_id'       => $employeeId ?: $existing->employee_id,
@@ -2351,7 +2351,7 @@ class AdminController extends Controller
                             'specialization'    => $specialization ?? $existing->specialization,
                             'is_active'         => true,
                             'email_verified_at' => $existing->email_verified_at ?? now(),
-                        ]);
+                        ])->save();
                         $updated++;
                     } else {
                         $passValidator = \Illuminate\Support\Facades\Validator::make(
@@ -2372,7 +2372,7 @@ class AdminController extends Controller
                         }
                         $usedPasswordFingerprints[$passwordFingerprint] = true;
 
-                        User::create([
+                        User::forceCreate([
                             'name'                 => $name,
                             'email'                => $email,
                             'employee_id'          => $employeeId,
@@ -2492,7 +2492,7 @@ class AdminController extends Controller
             ? trim((string) $request->custom_department)
             : ($request->filled('department') ? trim((string) $request->department) : null);
 
-        $teacher = User::create([
+        $teacher = User::forceCreate([
             'name'                 => trim((string) $request->name),
             'employee_id'          => $request->filled('employee_id') ? trim((string) $request->employee_id) : null,
             'email'                => strtolower(trim((string) $request->email)),

@@ -75,12 +75,12 @@ class TeacherSeeder extends Seeder
                 if ($existing->trashed()) {
                     $existing->restore();
                 }
-                $existing->update($attributes);
+                $existing->forceFill($attributes)->save();
                 $updatedCount++;
             } else {
                 $attributes['password'] = Hash::make(!empty($data['password']) ? $data['password'] : \Illuminate\Support\Str::random(48));
                 $attributes['must_change_password'] = true;
-                User::create($attributes);
+                User::forceCreate($attributes);
                 $createdCount++;
             }
         }

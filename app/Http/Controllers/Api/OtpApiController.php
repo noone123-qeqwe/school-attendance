@@ -111,7 +111,7 @@ class OtpApiController extends Controller
             try {
                 $delivery = app(EmailDeliveryService::class)->sendOtp($user->email, $otp->code, $purpose, $user->name);
                 if (!$delivery->success) {
-                    $otp->update(['used' => true]);
+                    $otp->forceFill(['used' => true])->save();
                     Log::error("API OTP Mail rejected for [{$user->email}]: " . $delivery->error);
                     if (!in_array($purpose, ['forgot_password', 'reset'], true)) {
                         return response()->json([
@@ -221,7 +221,7 @@ class OtpApiController extends Controller
         $otpRecord = null;
         if ($user) {
             $otpRecord = Otp::where('purpose', $purpose)
-                ->whereCode($code)
+                ->whereCode($code, $purpose, $user->id, $identifier, $user->email)
                 ->where('used', false)
                 ->where(function ($query) use ($user, $identifier) {
                     $query->where('user_id', $user->id)
@@ -269,7 +269,7 @@ class OtpApiController extends Controller
         if (isset($otpRecord->is_guest)) {
             Cache::forget($otpRecord->cacheKey);
         } elseif ($purpose !== 'forgot_password') {
-            $otpRecord->update(['used' => true]);
+            $otpRecord->forceFill(['used' => true])->save();
         }
 
         return response()->json([
@@ -390,7 +390,7 @@ class OtpApiController extends Controller
             try {
                 $delivery = app(EmailDeliveryService::class)->sendOtp($registeredEmail, $otp->code, 'forgot_password', $user->name);
                 if (!$delivery->success) {
-                    $otp->update(['used' => true]);
+                    $otp->forceFill(['used' => true])->save();
                     Log::error("API Password Reset Mail rejected by provider for [{$registeredEmail}]: " . $delivery->error);
                 }
             } catch (\Exception $e) {
@@ -461,7 +461,7 @@ class OtpApiController extends Controller
         }
 
         $otpRecord = Otp::where('purpose', 'forgot_password')
-            ->whereCode((string) $request->otp)
+            ->whereCode((string) $request->otp, 'forgot_password', $user->id, $cleanEmail ?: $rawIdentifier, $user->email)
             ->where('used', false)
             ->where(function ($query) use ($user, $cleanEmail, $rawIdentifier) {
                 $query->where('user_id', $user->id)
@@ -496,12 +496,12 @@ class OtpApiController extends Controller
         }
 
         Otp::clearFailedVerify($user->id, 'forgot_password');
-        $otpRecord->update(['used' => true]);
-        $user->update([
+        $otpRecord->forceFill(['used' => true])->save();
+        $user->forceFill([
             'password' => Hash::make($request->password),
             'email_verified_at' => $user->email_verified_at ?? now(),
             'must_change_password' => false,
-        ]);
+        ])->save();
         $user->tokens()->delete();
 
         // Invalidate any remaining forgot_password OTPs for this user

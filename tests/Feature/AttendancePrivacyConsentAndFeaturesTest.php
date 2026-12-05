@@ -29,7 +29,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
 
     public function test_anti_proxy_device_check_setting_controls_cross_student_device_blocking(): void
     {
-        $teacher = User::create([
+        $teacher = User::forceCreate([
             'name' => 'Prof Lopez',
             'student_number' => 'TCH-99',
             'course' => 'FACULTY',
@@ -48,7 +48,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
             'instructor_id' => $teacher->id,
         ]);
 
-        $studentA = User::create([
+        $studentA = User::forceCreate([
             'name' => 'Student Alpha',
             'student_number' => '2026-A',
             'course' => 'BSCS',
@@ -59,7 +59,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
             'is_active' => true,
         ]);
 
-        $studentB = User::create([
+        $studentB = User::forceCreate([
             'name' => 'Student Beta',
             'student_number' => '2026-B',
             'course' => 'BSCS',
@@ -85,13 +85,13 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
         ]);
 
         $sharedHash = hash('sha256', 'shared-physical-device');
-        DeviceBinding::create([
+        DeviceBinding::forceCreate([
             'user_id' => $studentA->id,
             'device_hash' => $sharedHash,
             'device_name' => 'Shared Phone',
             'trust_score' => 90,
         ]);
-        DeviceBinding::create([
+        DeviceBinding::forceCreate([
             'user_id' => $studentB->id,
             'device_hash' => $sharedHash,
             'device_name' => 'Shared Phone',
@@ -141,7 +141,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
 
     public function test_face_registration_allows_webassembly_for_local_capture_guidance(): void
     {
-        $student = User::create([
+        $student = User::forceCreate([
             'name' => 'Face Registration Student',
             'student_number' => '2026-FACE',
             'course' => 'BSIT',
@@ -168,7 +168,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
 
     public function test_withdrawing_consent_and_deleting_profile_photo_purge_camera_only_biometrics(): void
     {
-        $student = User::create([
+        $student = User::forceCreate([
             'name' => 'Biometric Student',
             'student_number' => '2026-BIO',
             'course' => 'BSIT',
@@ -222,7 +222,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
 
     public function test_student_and_parent_dashboards_render_announcements(): void
     {
-        $admin = User::create([
+        $admin = User::forceCreate([
             'name' => 'Campus Admin',
             'student_number' => 'ADM-09',
             'course' => 'ADMIN',
@@ -234,7 +234,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
             'is_active' => true,
         ]);
 
-        $student = User::create([
+        $student = User::forceCreate([
             'name' => 'Student Viewer',
             'student_number' => '2026-VIEW',
             'course' => 'BSIT',
@@ -245,7 +245,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
             'is_active' => true,
         ]);
 
-        $parent = User::create([
+        $parent = User::forceCreate([
             'name' => 'Parent Viewer',
             'student_number' => 'PAR-VIEW',
             'course' => 'PARENT',
@@ -297,7 +297,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
             'used' => false,
             'expires_at' => now()->addMinutes(5),
         ]);
-        $usedOtp = Otp::create([
+        $usedOtp = Otp::forceCreate([
             'email' => 'used@gmail.com',
             'code' => '222222',
             'purpose' => 'register',
@@ -321,7 +321,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
         // Peer-snap confirm rejects cleanly with 403/503 when feature flag is off
         Setting::set('feature.peer_biometric', 0);
         config(['peer_snap.enabled' => false]);
-        $student = User::create([
+        $student = User::forceCreate([
             'name' => 'Peer Host',
             'student_number' => '2026-HOST',
             'course' => 'BSIT',
@@ -331,7 +331,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
             'role' => 'student',
             'is_active' => true,
         ]);
-        DeviceBinding::create([
+        DeviceBinding::forceCreate([
             'user_id' => $student->id,
             'device_hash' => hash('sha256', 'host-device'),
             'device_name' => 'Host Phone',
@@ -375,7 +375,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
             ]);
             Setting::set('feature.peer_biometric', 1);
 
-            $teacher = User::create([
+            $teacher = User::forceCreate([
                 'name' => 'Peer Prof',
                 'student_number' => 'TCH-PEER',
                 'course' => 'FACULTY',
@@ -394,7 +394,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
                 'instructor_id' => $teacher->id,
             ]);
 
-            $host = User::create([
+            $host = User::forceCreate([
                 'name' => 'Host Student',
                 'student_number' => '2026-HOST2',
                 'course' => 'BSIT',
@@ -405,7 +405,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
                 'is_active' => true,
             ]);
 
-            $peer = User::create([
+            $peer = User::forceCreate([
                 'name' => 'Consented Peer',
                 'student_number' => '2026-PEER2',
                 'course' => 'BSIT',

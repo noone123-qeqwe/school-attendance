@@ -128,32 +128,24 @@ class User extends Authenticatable
      * The attributes that are mass assignable.
      * Including the fields required for the Smart Classroom Attendance System.
      */
- protected $fillable = [
-    'name',
-    'student_number',
-    'employee_id',
-    'course',
-    'department',
-    'position',
-    'specialization',
-    'year_level',
-    'semester',
-    'section',
-    'guardian_email',
-    'email',
-    'email_verified_at',
-    'password',
-    'must_change_password',
-    'role',
-    'admin_sub_role',
-    'profile_image',
-    'phone',
-    'notification_preferences',
-    'rfid_tag',
-    'kiosk_pin',
-    'is_active',
-    'student_registration_pending',
-];
+    protected $fillable = [
+        'name',
+        'student_number',
+        'employee_id',
+        'course',
+        'department',
+        'position',
+        'specialization',
+        'year_level',
+        'semester',
+        'section',
+        'guardian_email',
+        'email',
+        'password',
+        'profile_image',
+        'phone',
+        'notification_preferences',
+    ];
 
     /**
      * Force accounts that still use known shared starter passwords to reset them.
@@ -818,6 +810,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'password' => 'hashed',
             'notification_preferences' => 'array',
             'is_active' => 'boolean',
             'student_registration_pending' => 'boolean',

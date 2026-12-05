@@ -102,27 +102,25 @@ class DeviceBindingService
         $trustScore = $this->calculateTrustScore($request, $metadata);
 
         // Update only the recognized device or an explicitly authorized rebind.
-        $newBinding = DeviceBinding::updateOrCreate(
-            ['user_id' => $user->id],
-            [
-                'device_hash'           => $deviceHash,
-                'hardware_fingerprint'  => $hwFpHash,
-                // The raw key is a bearer secret. Only its HMAC belongs in the DB.
-                'device_uuid'           => null,
-                'device_name'           => $friendlyDeviceName,
-                'session_id'            => $sessionId,
-                'user_agent'            => substr((string) $request->userAgent(), 0, 500),
-                'client_metadata'       => !empty($metadata) ? $metadata : ($oldBinding->client_metadata ?? null),
-                'ip_address'            => $request->ip(),
-                'change_count'          => $changeCount,
-                'trust_score'           => $trustScore,
-                'is_locked'             => false,
-                'locked_reason'         => null,
-                'locked_by_role'        => null,
-                'last_seen_at'          => now(),
-                'last_verified_at'      => now(),
-            ]
-        );
+        $newBinding = DeviceBinding::firstOrNew(['user_id' => $user->id]);
+        $newBinding->forceFill([
+            'device_hash'           => $deviceHash,
+            'hardware_fingerprint'  => $hwFpHash,
+            // The raw key is a bearer secret. Only its HMAC belongs in the DB.
+            'device_uuid'           => null,
+            'device_name'           => $friendlyDeviceName,
+            'session_id'            => $sessionId,
+            'user_agent'            => substr((string) $request->userAgent(), 0, 500),
+            'client_metadata'       => !empty($metadata) ? $metadata : ($oldBinding->client_metadata ?? null),
+            'ip_address'            => $request->ip(),
+            'change_count'          => $changeCount,
+            'trust_score'           => $trustScore,
+            'is_locked'             => false,
+            'locked_reason'         => null,
+            'locked_by_role'        => null,
+            'last_seen_at'          => now(),
+            'last_verified_at'      => now(),
+        ])->save();
         $user->setRelation('deviceBinding', $newBinding);
 
         // Store session verification flags so middleware & requests can verify it

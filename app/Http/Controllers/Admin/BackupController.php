@@ -6,16 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\BackupLog;
 use App\Models\Setting;
 use App\Services\AnalyticsService;
-use App\Services\ExcuseAttachmentStorage;
+use App\Services\DatabaseBackupService;
 use App\Services\PostgresBackupService;
 use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class BackupController extends Controller
 {
@@ -25,7 +23,7 @@ class BackupController extends Controller
         return redirect()->route('admin.system-update.index', ['tab' => 'backups']);
     }
 
-    public function create()
+    public function create(DatabaseBackupService $backupService)
     {
         abort_if(!Auth::user()?->isSuperAdmin(), 403);
 
@@ -38,183 +36,23 @@ class BackupController extends Controller
         }
 
         try {
-            if (DB::connection()->getDriverName() === 'pgsql') {
-                return $this->createPostgresBackup();
-            }
-
-            $handle = null;
-            $inTransaction = false;
-            $filepath = null;
-
-            try {
-                $filename = 'backup_' . date('Y_m_d_His') . '_' . bin2hex(random_bytes(8)) . '.sql';
-                $path = storage_path('app/backups');
-                if (!file_exists($path)) {
-                    mkdir($path, 0700, true);
-                }
-                $filepath = $path . '/' . $filename;
-
-                $handle = fopen($filepath, 'wb');
-                if (!$handle) {
-                    throw new \RuntimeException('Cannot open file for writing.');
-                }
-                @chmod($filepath, 0600);
-
-                $driver = DB::connection()->getDriverName();
-                if ($driver === 'mysql') {
-                    DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-                }
-                DB::beginTransaction();
-                $inTransaction = true;
-
-                $pdo = DB::connection()->getPdo();
-
-                if ($driver === 'sqlite') {
-                    fwrite($handle, "PRAGMA foreign_keys = OFF;\nBEGIN TRANSACTION;\n\n");
-                    $tables = DB::select("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
-                    foreach ($tables as $table) {
-                        $tableName = (string) $table->name;
-                        $escapedTable = str_replace('`', '``', $tableName);
-                        $createSql = (string) $table->sql;
-                        fwrite($handle, "-- Table structure for `{$escapedTable}`\n\nDROP TABLE IF EXISTS `{$escapedTable}`;\n{$createSql};\n\n");
-
-                        $cursor = DB::table($tableName)->cursor();
-                        $hasRows = false;
-                        foreach ($cursor as $row) {
-                            if (!$hasRows) {
-                                fwrite($handle, "-- Dumping data for table `{$escapedTable}`\n\n");
-                                $hasRows = true;
-                            }
-                            $rowArr = (array) $row;
-                            $keys = array_map(static fn ($k) => '`' . str_replace('`', '``', (string) $k) . '`', array_keys($rowArr));
-                            $values = array_map(static function ($v) use ($pdo) {
-                                return is_null($v) ? 'NULL' : $pdo->quote((string) $v);
-                            }, array_values($rowArr));
-                            fwrite($handle, "INSERT INTO `{$escapedTable}` (" . implode(', ', $keys) . ') VALUES (' . implode(', ', $values) . ");\n");
-                        }
-                        if ($hasRows) {
-                            fwrite($handle, "\n");
-                        }
-                    }
-                    fwrite($handle, "COMMIT;\nPRAGMA foreign_keys = ON;\n");
-                } else {
-                    fwrite($handle, "/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
-                    $tables = DB::select('SHOW TABLES');
-                    foreach ($tables as $table) {
-                        $tableName = (string) array_values((array) $table)[0];
-                        $escapedTable = str_replace('`', '``', $tableName);
-                        $createTable = DB::select("SHOW CREATE TABLE `{$escapedTable}`")[0];
-                        fwrite($handle, "-- Table structure for `{$escapedTable}`\n\nDROP TABLE IF EXISTS `{$escapedTable}`;\n" . array_values((array) $createTable)[1] . ";\n\n");
-
-                        $cursor = DB::table($tableName)->cursor();
-                        $hasRows = false;
-                        foreach ($cursor as $row) {
-                            if (!$hasRows) {
-                                fwrite($handle, "-- Dumping data for table `{$escapedTable}`\n\n");
-                                $hasRows = true;
-                            }
-                            $rowArr = (array) $row;
-                            $keys = array_map(static fn ($k) => '`' . str_replace('`', '``', (string) $k) . '`', array_keys($rowArr));
-                            $values = array_map(static function ($v) use ($pdo) {
-                                return is_null($v) ? 'NULL' : $pdo->quote((string) $v);
-                            }, array_values($rowArr));
-                            fwrite($handle, "INSERT INTO `{$escapedTable}` (" . implode(', ', $keys) . ') VALUES (' . implode(', ', $values) . ");\n");
-                        }
-                        if ($hasRows) {
-                            fwrite($handle, "\n");
-                        }
-                    }
-                    fwrite($handle, "SET FOREIGN_KEY_CHECKS=1;\n/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;\n");
-                }
-
-                DB::commit();
-                $inTransaction = false;
-                fclose($handle);
-                $handle = null;
-
-                $backup = BackupLog::create([
-                    'filename' => $filename,
-                    'path' => 'backups/' . $filename,
-                    'size' => filesize($filepath),
-                ]);
-                $this->persistBackupToRemoteDisk($filepath, 'backups/' . $filename);
-
-                activity('system')
-                    ->performedOn($backup)
-                    ->causedBy(Auth::user())
-                    ->withProperties(['filename' => $filename, 'size' => $backup->size, 'ip' => request()->ip()])
-                    ->log('Created database backup');
-
-                if (request()->wantsJson()) {
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'Backup created successfully!',
-                        'backup' => $backup,
-                    ], 200, ['Cache-Control' => 'private, no-store']);
-                }
-
-                return back()->with('success', 'Backup created successfully!');
-            } catch (\Throwable $e) {
-                if ($inTransaction && DB::transactionLevel() > 0) {
-                    DB::rollBack();
-                }
-                if ($handle && is_resource($handle)) {
-                    fclose($handle);
-                    $handle = null;
-                }
-                if ($filepath && file_exists($filepath)) {
-                    @unlink($filepath);
-                }
-
-                Log::warning('Database backup failed.', [
-                    'admin_id' => Auth::id(),
-                    'exception' => get_class($e),
-                ]);
-
-                if (request()->wantsJson()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Backup creation failed.',
-                    ], 500);
-                }
-                return back()->with('error', 'Backup creation failed.');
-            } finally {
-                if ($handle && is_resource($handle)) {
-                    fclose($handle);
-                }
-            }
-        } finally {
-            $lock->release();
-        }
-    }
-
-    private function createPostgresBackup()
-    {
-        $filepath = null;
-
-        try {
-            $filename = 'backup_' . date('Y_m_d_His') . '_' . bin2hex(random_bytes(8)) . '.sql';
-            $path = storage_path('app/backups');
-            File::ensureDirectoryExists($path, 0700, true);
-            $filepath = $path . '/' . $filename;
-
-            app(PostgresBackupService::class)->dumpTo($filepath);
-            if (!is_file($filepath) || filesize($filepath) === 0) {
-                throw new \RuntimeException('PostgreSQL backup did not produce a usable file.');
-            }
-            @chmod($filepath, 0600);
+            $result = $backupService->createBackup('backup', true, true);
 
             $backup = BackupLog::create([
-                'filename' => $filename,
-                'path' => 'backups/' . $filename,
-                'size' => filesize($filepath),
+                'filename' => $result['filename'],
+                'path' => $result['path'],
+                'size' => $result['size'],
             ]);
-            $this->persistBackupToRemoteDisk($filepath, 'backups/' . $filename);
 
             activity('system')
                 ->performedOn($backup)
                 ->causedBy(Auth::user())
-                ->withProperties(['filename' => $filename, 'size' => $backup->size, 'ip' => request()->ip()])
+                ->withProperties([
+                    'filename' => $result['filename'],
+                    'size' => $backup->size,
+                    'encrypted' => $result['encrypted'],
+                    'ip' => request()->ip(),
+                ])
                 ->log('Created database backup');
 
             if (request()->wantsJson()) {
@@ -226,29 +64,29 @@ class BackupController extends Controller
             }
 
             return back()->with('success', 'Backup created successfully!');
-        } catch (\Throwable $exception) {
-            if ($filepath && file_exists($filepath)) {
-                @unlink($filepath);
-            }
-
-            Log::warning('PostgreSQL backup failed.', [
+        } catch (\Throwable $e) {
+            Log::warning('Database backup failed.', [
                 'admin_id' => Auth::id(),
-                'exception' => get_class($exception),
+                'exception' => get_class($e),
             ]);
 
             if (request()->wantsJson()) {
-                return response()->json(['success' => false, 'message' => 'Backup creation failed.'], 500);
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Backup creation failed.',
+                ], 500);
             }
-
             return back()->with('error', 'Backup creation failed.');
+        } finally {
+            $lock->release();
         }
     }
 
-    public function restore(BackupLog $backup)
+    public function restore(BackupLog $backup, DatabaseBackupService $backupService)
     {
         abort_if(!Auth::user()?->isSuperAdmin(), 403);
 
-        $safeFilename = $this->safeBackupFilename($backup->filename);
+        $safeFilename = $backupService->safeBackupFilename($backup->filename);
         if ($safeFilename === null) {
             return back()->with('error', 'Invalid backup filename.');
         }
@@ -259,7 +97,7 @@ class BackupController extends Controller
         }
 
         try {
-            $filepath = $this->resolveLocalBackupPath($safeFilename, 'backups/' . $safeFilename);
+            $filepath = $backupService->resolveLocalBackupPath($safeFilename, 'backups/' . $safeFilename);
             if (!$filepath || !file_exists($filepath)) {
                 return back()->with('error', 'Backup file not found on disk.');
             }
@@ -285,7 +123,7 @@ class BackupController extends Controller
         }
     }
 
-    public function uploadRestore(Request $request)
+    public function uploadRestore(Request $request, DatabaseBackupService $backupService)
     {
         abort_if(!Auth::user()?->isSuperAdmin(), 403);
 
@@ -294,9 +132,11 @@ class BackupController extends Controller
         ]);
 
         $file = $request->file('backup_file');
+        $originalName = strtolower((string) $file->getClientOriginalName());
         $ext = strtolower($file->getClientOriginalExtension());
-        if (!in_array($ext, ['sql', 'txt'], true)) {
-            return back()->with('error', 'Please upload a valid .sql backup file.');
+        $isAllowedExt = in_array($ext, ['sql', 'txt', 'enc'], true) || str_ends_with($originalName, '.sql.enc');
+        if (!$isAllowedExt) {
+            return back()->with('error', 'Please upload a valid .sql or .sql.enc backup file.');
         }
 
         $lock = Cache::lock('admin:db-backup-restore', 120);
@@ -304,28 +144,44 @@ class BackupController extends Controller
             return back()->with('error', 'Another backup or restore operation is already in progress.');
         }
 
+        $backupDir = $backupService->ensureBackupDirectory();
         // Never use a client supplied filename as part of a filesystem path.
-        $filename = 'uploaded_restore_' . date('Y_m_d_His') . '_' . bin2hex(random_bytes(16)) . '.sql';
-        $path = storage_path('app/backups');
-        $targetPath = $path . '/' . $filename;
+        $stagingName = '.upload_' . date('Y_m_d_His') . '_' . bin2hex(random_bytes(16)) . '.tmp';
+        $stagingPath = $backupDir . DIRECTORY_SEPARATOR . $stagingName;
+        $storedPath = null;
         $restored = false;
 
         try {
-            File::ensureDirectoryExists($path, 0700, true);
-            $file->move($path, $filename);
-            @chmod($targetPath, 0600);
+            $file->move($backupDir, $stagingName);
+            @chmod($stagingPath, 0600);
 
-            $this->executeSqlFile($targetPath);
+            $this->executeSqlFile($stagingPath);
             $restored = true;
             $this->flushPostRestoreCaches();
+
+            $encrypt = (bool) config('services.backup.encrypt', true);
+            $isAlreadyEncrypted = $backupService->isEncryptedFile($stagingPath);
+            $finalExt = ($encrypt || $isAlreadyEncrypted) ? '.sql.enc' : '.sql';
+            $filename = 'uploaded_restore_' . date('Y_m_d_His') . '_' . bin2hex(random_bytes(16)) . $finalExt;
+            $storedPath = $backupDir . DIRECTORY_SEPARATOR . $filename;
+
+            if ($encrypt && !$isAlreadyEncrypted) {
+                $backupService->encryptFile($stagingPath, $storedPath);
+                @unlink($stagingPath);
+            } else {
+                if (!@rename($stagingPath, $storedPath)) {
+                    throw new \RuntimeException('Failed to archive uploaded backup file.');
+                }
+                @chmod($storedPath, 0600);
+            }
 
             try {
                 $backupLog = BackupLog::create([
                     'filename' => $filename,
                     'path' => 'backups/' . $filename,
-                    'size' => filesize($targetPath),
+                    'size' => filesize($storedPath),
                 ]);
-                $this->persistBackupToRemoteDisk($targetPath, 'backups/' . $filename);
+                $backupService->persistToRemoteDisk($storedPath, 'backups/' . $filename);
 
                 activity('system')
                     ->performedOn($backupLog)
@@ -338,8 +194,11 @@ class BackupController extends Controller
 
             return back()->with('success', 'Database successfully restored from uploaded file!');
         } catch (\Throwable $e) {
-            if (!$restored && file_exists($targetPath)) {
-                @unlink($targetPath);
+            if (file_exists($stagingPath)) {
+                @unlink($stagingPath);
+            }
+            if (!$restored && $storedPath && file_exists($storedPath)) {
+                @unlink($storedPath);
             }
             Log::warning('Uploaded database restore failed.', [
                 'admin_id' => Auth::id(),
@@ -356,46 +215,7 @@ class BackupController extends Controller
      */
     private function assertSafeSqlFile(string $filepath): void
     {
-        $handle = @fopen($filepath, 'rb');
-        if ($handle === false) {
-            throw new \RuntimeException('Backup file could not be opened for validation.');
-        }
-
-        $inCopyStdin = false;
-        try {
-            while (($line = fgets($handle)) !== false) {
-                $trimmed = ltrim($line);
-
-                if ($inCopyStdin) {
-                    if (rtrim($line, "\r\n") === '\.') {
-                        $inCopyStdin = false;
-                    }
-                    continue;
-                }
-
-                // Reject psql meta-commands (\!, \i, \o, \g, \copy, etc.)
-                if (str_starts_with($trimmed, '\\')) {
-                    throw new \RuntimeException('Backup file contains disallowed shell/meta commands.');
-                }
-
-                if (preg_match('/^\s*COPY\b.*\bFROM\s+stdin\s*;/i', $line)) {
-                    $inCopyStdin = true;
-                    continue;
-                }
-
-                if (preg_match('/\bINTO\s+(?:OUTFILE|DUMPFILE)\b/i', $line)
-                    || preg_match('/\bLOAD_FILE\s*\(/i', $line)
-                    || preg_match('/\bLOAD\s+DATA\b/i', $line)
-                    || preg_match('/\bATTACH\s+DATABASE\b/i', $line)
-                    || preg_match('/\bLOAD_EXTENSION\s*\(/i', $line)
-                    || preg_match('/\bCOPY\b.*\b(?:FROM|TO)\s+PROGRAM\b/i', $line)
-                    || preg_match('/\bLANGUAGE\s+(?:c|internal|plpython\w*|plperl\w*|plsh)\b/i', $line)) {
-                    throw new \RuntimeException('Backup file contains disallowed SQL directives.');
-                }
-            }
-        } finally {
-            fclose($handle);
-        }
+        app(DatabaseBackupService::class)->assertSafeSqlFile($filepath, DB::connection()->getDriverName());
     }
 
     private function executeSqlFile(string $filepath): void
@@ -409,207 +229,224 @@ class BackupController extends Controller
             throw new \RuntimeException('Backup file exceeds the configured restore size limit.');
         }
 
-        $this->assertSafeSqlFile($filepath);
-
+        $backupService = app(DatabaseBackupService::class);
         $driver = DB::connection()->getDriverName();
-
-        if ($driver === 'pgsql') {
-            app(PostgresBackupService::class)->restoreFrom($filepath);
-            return;
-        }
-
-        $pdo = DB::connection()->getPdo();
-
-        if ($driver === 'mysql') {
-            DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        } elseif ($driver === 'sqlite') {
-            DB::statement('PRAGMA foreign_keys = OFF;');
-        }
-
-        $handle = fopen($filepath, 'rb');
-        if (!$handle) {
-            throw new \RuntimeException("Cannot open backup file for reading.");
-        }
-
-        $inTransaction = false;
+        $decryptedTemp = null;
+        $sqlPath = $filepath;
 
         try {
-            if ($driver === 'sqlite' && !$pdo->inTransaction()) {
-                $pdo->beginTransaction();
-                $inTransaction = true;
+            if ($backupService->isEncryptedFile($filepath)) {
+                $decryptedTemp = $backupService->decryptToTempFile($filepath);
+                $sqlPath = $decryptedTemp;
+                if (filesize($sqlPath) > $maxRestoreSizeMb * 1024 * 1024) {
+                    throw new \RuntimeException('Decrypted backup exceeds the configured restore size limit.');
+                }
             }
 
-            // Quote- and comment-aware state-machine SQL statement splitter
-            $buffer = '';
-            $inSingleQuote = false;
-            $inDoubleQuote = false;
-            $inBacktick = false;
-            $inBlockComment = false;
-            $inLineComment = false;
-            $escapeNext = false;
+            $backupService->assertSafeSqlFile($sqlPath, $driver);
 
-            $executeStatement = static function (string $statement) use ($pdo, $driver): void {
-                $stmt = trim($statement);
-                if ($stmt === '') {
-                    return;
+            if ($driver === 'pgsql') {
+                app(PostgresBackupService::class)->restoreFrom($sqlPath);
+                return;
+            }
+
+            $pdo = DB::connection()->getPdo();
+
+            if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+            } elseif ($driver === 'sqlite') {
+                DB::statement('PRAGMA foreign_keys = OFF;');
+            }
+
+            $handle = fopen($sqlPath, 'rb');
+            if (!$handle) {
+                throw new \RuntimeException('Cannot open backup file for reading.');
+            }
+
+            $inTransaction = false;
+
+            try {
+                if ($driver === 'sqlite' && !$pdo->inTransaction()) {
+                    $pdo->beginTransaction();
+                    $inTransaction = true;
                 }
 
-                // Skip standalone SQLite-incompatible directives / duplicate transaction statements ONLY at statement level
-                if ($driver === 'sqlite') {
-                    if (preg_match('/^(?:BEGIN(?:\s+TRANSACTION)?|COMMIT|ROLLBACK|SET\s+FOREIGN_KEY_CHECKS\b.*|SET\s+@OLD_\w+\b.*|\/\*!\d+.*\*\/)\s*;?$/is', $stmt)) {
+                // Quote- and comment-aware state-machine SQL statement splitter
+                $buffer = '';
+                $inSingleQuote = false;
+                $inDoubleQuote = false;
+                $inBacktick = false;
+                $inBlockComment = false;
+                $inLineComment = false;
+                $escapeNext = false;
+
+                $executeStatement = static function (string $statement) use ($pdo, $driver): void {
+                    $stmt = trim($statement);
+                    if ($stmt === '') {
                         return;
                     }
-                }
 
-                $pdo->exec($stmt);
-            };
-
-            while (($chunk = fread($handle, 65536)) !== false && $chunk !== '') {
-                $len = strlen($chunk);
-                for ($i = 0; $i < $len; $i++) {
-                    $ch = $chunk[$i];
-                    $next = ($i + 1 < $len) ? $chunk[$i + 1] : '';
-
-                    if ($inLineComment) {
-                        if ($ch === "\n") {
-                            $inLineComment = false;
+                    // Skip standalone SQLite-incompatible directives / duplicate transaction statements ONLY at statement level
+                    if ($driver === 'sqlite') {
+                        if (preg_match('/^(?:BEGIN(?:\s+TRANSACTION)?|COMMIT|ROLLBACK|SET\s+FOREIGN_KEY_CHECKS\b.*|SET\s+@OLD_\w+\b.*|\/\*!\d+.*\*\/)\s*;?$/is', $stmt)) {
+                            return;
                         }
-                        continue;
                     }
 
-                    if ($inBlockComment) {
-                        if ($ch === '*' && $next === '/') {
-                            $inBlockComment = false;
-                            $i++;
-                        }
-                        continue;
-                    }
+                    $pdo->exec($stmt);
+                };
 
-                    if ($inSingleQuote) {
-                        $buffer .= $ch;
-                        if ($escapeNext) {
-                            $escapeNext = false;
-                        } elseif ($ch === '\\' && $driver === 'mysql') {
-                            $escapeNext = true;
-                        } elseif ($ch === "'") {
-                            if ($next === "'") {
-                                $buffer .= $next;
-                                $i++;
-                            } else {
-                                $inSingleQuote = false;
+                while (($chunk = fread($handle, 65536)) !== false && $chunk !== '') {
+                    $len = strlen($chunk);
+                    for ($i = 0; $i < $len; $i++) {
+                        $ch = $chunk[$i];
+                        $next = ($i + 1 < $len) ? $chunk[$i + 1] : '';
+
+                        if ($inLineComment) {
+                            if ($ch === "\n") {
+                                $inLineComment = false;
                             }
+                            continue;
                         }
-                        continue;
-                    }
 
-                    if ($inDoubleQuote) {
-                        $buffer .= $ch;
-                        if ($ch === '"') {
-                            if ($next === '"') {
-                                $buffer .= $next;
+                        if ($inBlockComment) {
+                            if ($ch === '*' && $next === '/') {
+                                $inBlockComment = false;
                                 $i++;
-                            } else {
-                                $inDoubleQuote = false;
                             }
+                            continue;
                         }
-                        continue;
-                    }
 
-                    if ($inBacktick) {
-                        $buffer .= $ch;
-                        if ($ch === '`') {
-                            if ($next === '`') {
-                                $buffer .= $next;
-                                $i++;
-                            } else {
-                                $inBacktick = false;
+                        if ($inSingleQuote) {
+                            $buffer .= $ch;
+                            if ($escapeNext) {
+                                $escapeNext = false;
+                            } elseif ($ch === '\\' && in_array($driver, ['mysql', 'mariadb'], true)) {
+                                $escapeNext = true;
+                            } elseif ($ch === "'") {
+                                if ($next === "'") {
+                                    $buffer .= $next;
+                                    $i++;
+                                } else {
+                                    $inSingleQuote = false;
+                                }
                             }
+                            continue;
                         }
-                        continue;
-                    }
 
-                    // Outside quotes and comments
-                    if ($ch === '-' && $next === '-') {
-                        $inLineComment = true;
-                        $i++;
-                        continue;
-                    }
-                    if ($ch === '/' && $next === '*') {
-                        $next2 = ($i + 2 < $len) ? $chunk[$i + 2] : '';
-                        if ($next2 !== '!') {
-                            $inBlockComment = true;
+                        if ($inDoubleQuote) {
+                            $buffer .= $ch;
+                            if ($ch === '"') {
+                                if ($next === '"') {
+                                    $buffer .= $next;
+                                    $i++;
+                                } else {
+                                    $inDoubleQuote = false;
+                                }
+                            }
+                            continue;
+                        }
+
+                        if ($inBacktick) {
+                            $buffer .= $ch;
+                            if ($ch === '`') {
+                                if ($next === '`') {
+                                    $buffer .= $next;
+                                    $i++;
+                                } else {
+                                    $inBacktick = false;
+                                }
+                            }
+                            continue;
+                        }
+
+                        // Outside quotes and comments
+                        if ($ch === '-' && $next === '-') {
+                            $inLineComment = true;
                             $i++;
                             continue;
                         }
-                    }
+                        if ($ch === '/' && $next === '*') {
+                            $next2 = ($i + 2 < $len) ? $chunk[$i + 2] : '';
+                            if ($next2 !== '!') {
+                                $inBlockComment = true;
+                                $i++;
+                                continue;
+                            }
+                        }
 
-                    if ($ch === "'") {
-                        $inSingleQuote = true;
-                        $buffer .= $ch;
-                        continue;
-                    }
-                    if ($ch === '"') {
-                        $inDoubleQuote = true;
-                        $buffer .= $ch;
-                        continue;
-                    }
-                    if ($ch === '`') {
-                        $inBacktick = true;
-                        $buffer .= $ch;
-                        continue;
-                    }
+                        if ($ch === "'") {
+                            $inSingleQuote = true;
+                            $buffer .= $ch;
+                            continue;
+                        }
+                        if ($ch === '"') {
+                            $inDoubleQuote = true;
+                            $buffer .= $ch;
+                            continue;
+                        }
+                        if ($ch === '`') {
+                            $inBacktick = true;
+                            $buffer .= $ch;
+                            continue;
+                        }
 
-                    if ($ch === ';') {
-                        $buffer .= ';';
-                        $executeStatement($buffer);
-                        $buffer = '';
-                        continue;
-                    }
+                        if ($ch === ';') {
+                            $buffer .= ';';
+                            $executeStatement($buffer);
+                            $buffer = '';
+                            continue;
+                        }
 
-                    $buffer .= $ch;
+                        $buffer .= $ch;
+                    }
+                }
+
+                if ($inSingleQuote || $inDoubleQuote || $inBacktick) {
+                    throw new \RuntimeException('Backup SQL contains an unterminated quoted literal.');
+                }
+
+                $executeStatement($buffer);
+
+                if ($inTransaction && DB::connection()->getPdo()->inTransaction()) {
+                    $pdo->commit();
+                    $inTransaction = false;
+                }
+            } catch (\Throwable $e) {
+                if ($inTransaction && DB::connection()->getPdo()->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            } finally {
+                if (is_resource($handle)) {
+                    fclose($handle);
+                }
+                try {
+                    if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+                    } elseif ($driver === 'sqlite') {
+                        DB::statement('PRAGMA foreign_keys = ON;');
+                    }
+                } catch (\Throwable $ignored) {
                 }
             }
-
-            if ($inSingleQuote || $inDoubleQuote || $inBacktick) {
-                throw new \RuntimeException('Backup SQL contains an unterminated quoted literal.');
-            }
-
-            $executeStatement($buffer);
-
-            if ($inTransaction && DB::connection()->getPdo()->inTransaction()) {
-                $pdo->commit();
-                $inTransaction = false;
-            }
-        } catch (\Throwable $e) {
-            if ($inTransaction && DB::connection()->getPdo()->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
         } finally {
-            if (is_resource($handle)) {
-                fclose($handle);
-            }
-            try {
-                if ($driver === 'mysql') {
-                    DB::statement('SET FOREIGN_KEY_CHECKS=1;');
-                } elseif ($driver === 'sqlite') {
-                    DB::statement('PRAGMA foreign_keys = ON;');
-                }
-            } catch (\Throwable $ignored) {
+            if ($decryptedTemp && file_exists($decryptedTemp)) {
+                @unlink($decryptedTemp);
             }
         }
     }
 
-    public function download(BackupLog $backup)
+    public function download(BackupLog $backup, DatabaseBackupService $backupService)
     {
         abort_if(!Auth::user()?->isSuperAdmin(), 403);
 
-        $safeFilename = $this->safeBackupFilename($backup->filename);
+        $safeFilename = $backupService->safeBackupFilename($backup->filename);
         if ($safeFilename === null) {
             return back()->with('error', 'Invalid backup filename.');
         }
 
-        $filepath = $this->resolveLocalBackupPath($safeFilename, 'backups/' . $safeFilename);
+        $filepath = $backupService->resolveLocalBackupPath($safeFilename, 'backups/' . $safeFilename);
 
         if ($filepath && file_exists($filepath)) {
             activity('system')
@@ -628,18 +465,18 @@ class BackupController extends Controller
         return back()->with('error', 'Backup file not found.');
     }
 
-    public function destroy(BackupLog $backup)
+    public function destroy(BackupLog $backup, DatabaseBackupService $backupService)
     {
         abort_if(!Auth::user()?->isSuperAdmin(), 403);
 
-        $safeFilename = $this->safeBackupFilename($backup->filename);
+        $safeFilename = $backupService->safeBackupFilename($backup->filename);
         if ($safeFilename !== null) {
             $relativePath = 'backups/' . $safeFilename;
-            $filepath = $this->containedLocalBackupPath($safeFilename);
+            $filepath = $backupService->containedLocalBackupPath($safeFilename);
             if ($filepath !== null && is_file($filepath)) {
                 @unlink($filepath);
             }
-            $this->deleteBackupFromRemoteDisk($relativePath);
+            $backupService->deleteFromRemoteDisk($relativePath);
         }
 
         $deletedName = $backup->filename;
@@ -653,41 +490,6 @@ class BackupController extends Controller
         return back()->with('success', 'Backup deleted successfully!');
     }
 
-    private function safeBackupFilename(?string $filename): ?string
-    {
-        if (!is_string($filename) || trim($filename) === '') {
-            return null;
-        }
-
-        $base = basename(str_replace('\\', '/', trim($filename)));
-        if (!preg_match('/^[A-Za-z0-9._-]+\.sql$/', $base) || str_contains($base, '..')) {
-            return null;
-        }
-
-        return $base;
-    }
-
-    private function containedLocalBackupPath(string $safeFilename): ?string
-    {
-        $baseDir = realpath(storage_path('app/backups'));
-        if ($baseDir === false) {
-            return null;
-        }
-
-        $candidate = storage_path('app/backups/' . $safeFilename);
-        $real = realpath($candidate);
-        if ($real === false) {
-            return null;
-        }
-
-        $prefix = rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
-        if (!str_starts_with($real, $prefix)) {
-            return null;
-        }
-
-        return $real;
-    }
-
     private function flushPostRestoreCaches(): void
     {
         try {
@@ -696,125 +498,6 @@ class BackupController extends Controller
             AnalyticsService::forgetCalendarCache();
             SidebarComposer::forgetAllAdminCaches();
         } catch (\Throwable) {
-        }
-    }
-
-    private function remoteBackupDisk(): ?string
-    {
-        try {
-            $disk = app(ExcuseAttachmentStorage::class)->diskName();
-            return $disk !== 'local' ? $disk : null;
-        } catch (\Throwable) {
-            return null;
-        }
-    }
-
-    private function persistBackupToRemoteDisk(string $localPath, string $relativePath): void
-    {
-        $disk = $this->remoteBackupDisk();
-        if (!$disk || !is_file($localPath)) {
-            return;
-        }
-
-        $stream = fopen($localPath, 'rb');
-        if ($stream === false) {
-            return;
-        }
-
-        try {
-            $options = $disk === 's3'
-                ? ['visibility' => 'private', 'ServerSideEncryption' => 'AES256']
-                : ['visibility' => 'private'];
-            $stored = Storage::disk($disk)->put($relativePath, $stream, $options);
-            if (!$stored && $disk === 's3') {
-                rewind($stream);
-                Storage::disk($disk)->put($relativePath, $stream, ['visibility' => 'private']);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Failed to persist database backup to remote storage disk.', [
-                'disk' => $disk,
-                'exception' => get_class($e),
-            ]);
-        } finally {
-            if (is_resource($stream)) {
-                fclose($stream);
-            }
-        }
-    }
-
-    private function resolveLocalBackupPath(string $safeFilename, string $relativePath): ?string
-    {
-        $contained = $this->containedLocalBackupPath($safeFilename);
-        if ($contained !== null && is_file($contained)) {
-            return $contained;
-        }
-
-        $disk = $this->remoteBackupDisk();
-        if (!$disk) {
-            return null;
-        }
-
-        $localPath = storage_path('app/backups/' . $safeFilename);
-        $tmpPath = $localPath . '.tmp.' . bin2hex(random_bytes(6));
-
-        try {
-            $storage = Storage::disk($disk);
-            if (!$storage->exists($relativePath)) {
-                return null;
-            }
-
-            $stream = $storage->readStream($relativePath);
-            if (!is_resource($stream)) {
-                return null;
-            }
-
-            File::ensureDirectoryExists(dirname($localPath), 0700, true);
-            $target = fopen($tmpPath, 'wb');
-            if ($target === false) {
-                fclose($stream);
-                return null;
-            }
-
-            stream_copy_to_stream($stream, $target);
-            fclose($target);
-            fclose($stream);
-            @chmod($tmpPath, 0600);
-
-            if (!@rename($tmpPath, $localPath)) {
-                @unlink($tmpPath);
-                return null;
-            }
-
-            return $this->containedLocalBackupPath($safeFilename);
-        } catch (\Throwable $e) {
-            if (file_exists($tmpPath)) {
-                @unlink($tmpPath);
-            }
-            Log::warning('Failed to hydrate backup from remote storage disk.', [
-                'disk' => $disk,
-                'exception' => get_class($e),
-            ]);
-            return null;
-        }
-    }
-
-    private function deleteBackupFromRemoteDisk(string $relativePath): void
-    {
-        $disk = $this->remoteBackupDisk();
-        if (!$disk) {
-            return;
-        }
-
-        try {
-            $storage = Storage::disk($disk);
-            if ($storage->exists($relativePath)) {
-                $storage->delete($relativePath);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Failed to remove backup from remote storage disk.', [
-                'disk' => $disk,
-                'exception' => get_class($e),
-            ]);
         }
     }
 }

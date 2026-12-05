@@ -17,7 +17,7 @@ class StudentHomeActionsTest extends TestCase
 
     private function student(string $number): User
     {
-        return User::create([
+        return User::forceCreate([
             'name' => 'Student '.$number, 'student_number' => $number,
             'email' => $number.'@example.test', 'password' => 'password',
             'role' => 'student', 'is_active' => true,

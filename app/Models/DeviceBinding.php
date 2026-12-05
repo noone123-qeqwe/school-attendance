@@ -17,10 +17,6 @@ class DeviceBinding extends Model
         'client_metadata',
         'ip_address',
         'change_count',
-        'trust_score',
-        'is_locked',
-        'locked_reason',
-        'locked_by_role',
         'last_seen_at',
         'last_verified_at',
     ];
@@ -75,17 +71,17 @@ class DeviceBinding extends Model
         if ($lockedByRole !== null) {
             $payload['locked_by_role'] = $lockedByRole;
         }
-        $this->update($payload);
+        $this->forceFill($payload)->save();
         return $this;
     }
 
     public function unlock(): self
     {
-        $this->update([
+        $this->forceFill([
             'is_locked'      => false,
             'locked_reason'  => null,
             'locked_by_role' => null,
-        ]);
+        ])->save();
         return $this;
     }
 

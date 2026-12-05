@@ -12,7 +12,9 @@ class Otp extends Model
     public const MAX_VERIFY_ATTEMPTS = 5;
     public const HASH_PREFIX = 'h:';
 
-    protected $fillable = ['user_id', 'email', 'code', 'purpose', 'used', 'expires_at'];
+    protected $fillable = ['user_id', 'email', 'code', 'purpose', 'expires_at'];
+
+    protected $hidden = ['code'];
 
     protected $casts = ['expires_at' => 'datetime', 'used' => 'boolean'];
 
@@ -29,7 +31,11 @@ class Otp extends Model
             if (is_string($raw) && $raw !== '' && !self::isHashed($raw)) {
                 $trimmed = trim($raw);
                 $otp->plainCode = $trimmed;
-                $otp->attributes['code'] = self::hashCode($trimmed);
+                $otp->attributes['code'] = self::hashCode(
+                    $trimmed,
+                    $otp->attributes['purpose'] ?? null,
+                    $otp->canonicalSubjectKey()
+                );
             }
         });
     }
@@ -39,14 +45,56 @@ class Otp extends Model
         return is_string($value) && str_starts_with($value, self::HASH_PREFIX) && strlen($value) === 66;
     }
 
-    public static function hashCode(string $plainCode): string
+    public static function normalizeSubjectKey(?int $userId = null, ?string $email = null): ?string
     {
-        $key = (string) config('app.key', '');
-        if ($key === '') {
-            $key = 'attendance-otp-fallback-key';
+        if ($userId !== null && $userId > 0) {
+            return 'u:' . $userId;
+        }
+        $cleanEmail = strtolower(trim((string) $email));
+        if ($cleanEmail !== '') {
+            return 'e:' . $cleanEmail;
         }
 
-        return self::HASH_PREFIX . hash_hmac('sha256', trim($plainCode), $key);
+        return null;
+    }
+
+    public function canonicalSubjectKey(): ?string
+    {
+        $rawUserId = $this->attributes['user_id'] ?? null;
+        $userId = is_numeric($rawUserId) && (int) $rawUserId > 0 ? (int) $rawUserId : null;
+        $email = isset($this->attributes['email']) ? (string) $this->attributes['email'] : null;
+
+        return self::normalizeSubjectKey($userId, $email);
+    }
+
+    private static function deriveHmacKey(): string
+    {
+        $configured = trim((string) config('app.key', ''));
+        if ($configured === '') {
+            throw new \RuntimeException('Application key (APP_KEY) is required to hash OTP codes.');
+        }
+
+        $rawKey = str_starts_with($configured, 'base64:')
+            ? base64_decode(substr($configured, 7), true)
+            : $configured;
+
+        if (!is_string($rawKey) || strlen($rawKey) < 16) {
+            throw new \RuntimeException('Application key (APP_KEY) is invalid or too short for OTP hashing.');
+        }
+
+        return hash_hkdf('sha256', $rawKey, 32, 'osmena-otp-hmac-v2');
+    }
+
+    public static function hashCode(string $plainCode, ?string $purpose = null, ?string $subjectKey = null): string
+    {
+        $key = self::deriveHmacKey();
+        $cleanPurpose = strtolower(trim((string) $purpose));
+        $cleanSubject = strtolower(trim((string) $subjectKey));
+        $payload = ($cleanPurpose !== '' || $cleanSubject !== '')
+            ? "v2|{$cleanPurpose}|{$cleanSubject}|" . trim($plainCode)
+            : trim($plainCode);
+
+        return self::HASH_PREFIX . hash_hmac('sha256', $payload, $key);
     }
 
     public function plainCode(): ?string
@@ -68,22 +116,44 @@ class Otp extends Model
     {
         $clean = trim($candidate);
         $stored = (string) ($this->attributes['code'] ?? '');
-        if ($clean === '' || $stored === '') {
+        if ($clean === '' || !self::isHashed($stored)) {
             return false;
         }
 
-        if (self::isHashed($stored)) {
-            return hash_equals($stored, self::hashCode($clean));
-        }
+        $expected = self::hashCode(
+            $clean,
+            $this->attributes['purpose'] ?? null,
+            $this->canonicalSubjectKey()
+        );
 
-        // Backward-compatible constant-time fallback for any pre-migration row
-        return hash_equals($stored, $clean);
+        return hash_equals($stored, $expected);
     }
 
-    public function scopeWhereCode($query, string $plainCode)
+    public function scopeWhereCode($query, string $plainCode, ?string $purpose = null, ?int $userId = null, ?string $email = null, ?string $secondaryEmail = null)
     {
         $clean = trim($plainCode);
-        return $query->whereIn('code', [self::hashCode($clean), $clean]);
+        $candidates = [];
+
+        if ($purpose !== null && trim($purpose) !== '') {
+            if ($userId !== null && $userId > 0) {
+                $candidates[] = self::hashCode($clean, $purpose, 'u:' . $userId);
+            }
+            $cleanEmail = strtolower(trim((string) $email));
+            if ($cleanEmail !== '') {
+                $candidates[] = self::hashCode($clean, $purpose, 'e:' . $cleanEmail);
+            }
+            $cleanSecondary = strtolower(trim((string) $secondaryEmail));
+            if ($cleanSecondary !== '' && $cleanSecondary !== $cleanEmail) {
+                $candidates[] = self::hashCode($clean, $purpose, 'e:' . $cleanSecondary);
+            }
+            if ($candidates === []) {
+                $candidates[] = self::hashCode($clean, $purpose, null);
+            }
+        } else {
+            $candidates[] = self::hashCode($clean);
+        }
+
+        return $query->whereIn('code', array_values(array_unique($candidates)));
     }
 
     public function user()

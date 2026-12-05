@@ -32,7 +32,7 @@ class ParentBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Guardian Audit {$n}",
             'student_number' => "PAR-HARD-{$n}",
             'course' => 'PARENT',
@@ -50,7 +50,7 @@ class ParentBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Child Audit {$n}",
             'student_number' => "2026-CHLD-{$n}",
             'course' => 'BSCS',
@@ -71,7 +71,7 @@ class ParentBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Prof Guardian {$n}",
             'student_number' => "TCH-PAR-{$n}",
             'course' => 'FACULTY',

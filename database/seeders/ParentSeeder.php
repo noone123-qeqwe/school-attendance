@@ -71,11 +71,11 @@ class ParentSeeder extends Seeder
                 if ($parent->trashed()) {
                     $parent->restore();
                 }
-                $parent->update($attributes);
+                $parent->forceFill($attributes)->save();
             } else {
                 $attributes['password'] = Hash::make(\Illuminate\Support\Str::random(48));
                 $attributes['must_change_password'] = true;
-                $parent = User::create($attributes);
+                $parent = User::forceCreate($attributes);
                 $createdCount++;
             }
 

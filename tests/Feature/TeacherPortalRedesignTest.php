@@ -16,7 +16,7 @@ class TeacherPortalRedesignTest extends TestCase
 
     private function createSyntheticUser(string $role, array $overrides = []): User
     {
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' Redesign User',
             'student_number' => $role === 'student' ? '2026-REDESIGN-01' : null,
             'employee_id' => $role === 'teacher' ? 'FAC-REDESIGN-01' : null,

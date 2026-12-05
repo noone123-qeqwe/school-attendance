@@ -17,7 +17,7 @@ class AuthOtpAndRbacHardeningTest extends TestCase
 
     private function createUser(array $overrides = []): User
     {
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => 'Test User',
             'student_number' => 'ID-' . uniqid(),
             'course' => 'BSIT',

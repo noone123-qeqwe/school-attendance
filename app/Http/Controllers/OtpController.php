@@ -763,11 +763,11 @@ class OtpController extends Controller
 
         $user = User::find($userId);
         if ($user) {
-            $user->update([
+            $user->forceFill([
                 'password' => Hash::make($request->password),
                 'email_verified_at' => $user->email_verified_at ?? now(),
                 'must_change_password' => false,
-            ]);
+            ])->save();
             $user->tokens()->delete();
 
             // Invalidate any remaining unused forgot_password OTPs for this user
@@ -907,10 +907,10 @@ class OtpController extends Controller
 
         $oldEmail = strtolower(trim((string) $user->email));
         $oldMasked = OtpService::maskEmail($oldEmail);
-        $user->update([
+        $user->forceFill([
             'email' => $newEmail,
             'email_verified_at' => $pendingTarget === 'current' ? null : now(),
-        ]);
+        ])->save();
 
         if ($user->isParent() && $oldEmail !== '') {
             $childIds = $user->children()->pluck('users.id');
@@ -990,7 +990,7 @@ class OtpController extends Controller
             return back()->withErrors(['otp' => $result['message']])->withInput();
         }
 
-        $user->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
+        $user->forceFill(['password' => Hash::make($request->password), 'must_change_password' => false])->save();
         $user->tokens()->delete();
         if ($user->isAdmin()) {
             \App\Http\Middleware\AdminTwoFactor::clear($request);
@@ -1038,7 +1038,7 @@ class OtpController extends Controller
             return back()->withErrors(['otp' => $result['message']])->withInput();
         }
 
-        $user->update(['password' => Hash::make($request->password), 'must_change_password' => false]);
+        $user->forceFill(['password' => Hash::make($request->password), 'must_change_password' => false])->save();
         $user->tokens()->delete();
         if ($user->isAdmin()) {
             \App\Http\Middleware\AdminTwoFactor::clear($request);

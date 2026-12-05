@@ -77,7 +77,7 @@ class WebAuthnBiometricFlowTest extends TestCase
 
     private function createStudent(string $studentNumber = '2026-8801', string $email = 'bio-student@example.test'): User
     {
-        return User::create([
+        return User::forceCreate([
             'name' => 'Biometric Test Student',
             'student_number' => $studentNumber,
             'course' => 'BSIT',

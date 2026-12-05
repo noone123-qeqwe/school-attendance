@@ -35,14 +35,33 @@ Schedule::command('app:backup-database --prune --days=14 --verify')->dailyAt('02
 // Hourly SQLite WAL Checkpoint & Query Plan Optimization
 Schedule::command('app:wal-checkpoint')->hourly()->onOneServer()->withoutOverlapping();
 
-// Automated Pruning of Failed Queue Jobs, Expired Password Tokens & Used/Expired OTPs
+// Automated Pruning of Failed Queue Jobs, Expired Password Tokens, Sanctum Tokens, OTPs & High-Growth Security Tables
 Schedule::command('queue:prune-failed --hours=48')->daily()->onOneServer()->withoutOverlapping();
+Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('02:30')->onOneServer()->withoutOverlapping();
 Schedule::command('auth:clear-resets')->everyFifteenMinutes()->onOneServer()->withoutOverlapping();
 Schedule::call(function () {
     \App\Models\Otp::where('used', true)
         ->orWhere('expires_at', '<=', now())
         ->delete();
 })->everyFifteenMinutes()->name('otp-purge-expired')->onOneServer()->withoutOverlapping();
+
+Schedule::call(function () {
+    \App\Models\AttendanceQrToken::whereNull('active_session_id')
+        ->where('expires_at', '<=', now()->subDays(30))
+        ->delete();
+})->dailyAt('03:00')->name('qr-tokens-prune-expired')->onOneServer()->withoutOverlapping();
+
+Schedule::call(function () {
+    \App\Models\PeerVouchRequest::where('created_at', '<=', now()->subDays(30))
+        ->whereIn('status', ['expired', 'approved', 'rejected', 'failed', 'completed'])
+        ->delete();
+})->dailyAt('03:15')->name('peer-vouch-prune-aged')->onOneServer()->withoutOverlapping();
+
+Schedule::call(function () {
+    $retentionDays = max(30, (int) config('activitylog.delete_records_older_than_days', 365));
+    \Spatie\Activitylog\Models\Activity::where('created_at', '<=', now()->subDays($retentionDays))
+        ->delete();
+})->dailyAt('03:30')->name('activity-log-prune-aged')->onOneServer()->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

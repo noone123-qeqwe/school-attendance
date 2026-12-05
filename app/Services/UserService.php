@@ -17,7 +17,7 @@ class UserService
             ? trim($data['student_number'])
             : User::generateStudentNumber();
 
-        return User::create([
+        return User::forceCreate([
             'name' => trim($data['name']),
             'student_number' => $studentNumber,
             'course' => !empty($data['course']) ? $data['course'] : 'BSCS',

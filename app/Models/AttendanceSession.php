@@ -56,7 +56,7 @@ class AttendanceSession extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['subject_code', 'active', 'session_code', 'session_ends_at'])
+            ->logOnly(['subject_code', 'active', 'session_ends_at'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }

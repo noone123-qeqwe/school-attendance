@@ -14,8 +14,9 @@ class Warning extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logAll()
-            ->logOnlyDirty();
+            ->logOnly(['user_id', 'subject_code', 'type', 'sent_by'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
     }
 
     protected $fillable = [

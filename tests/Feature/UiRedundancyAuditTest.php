@@ -13,7 +13,7 @@ class UiRedundancyAuditTest extends TestCase
 
     private function createUser(string $role, array $overrides = []): User
     {
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' Audit User',
             'student_number' => $role === 'student' ? '2026-AUDIT-1' : null,
             'employee_id' => $role !== 'student' ? strtoupper($role) . '-AUDIT-1' : null,

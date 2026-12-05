@@ -20,8 +20,9 @@ class ExcuseSubmission extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logAll()
-            ->logOnlyDirty();
+            ->logOnly(['user_id', 'attendance_id', 'status', 'reviewed_by', 'reviewed_at'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
     }
 
     protected $fillable = [

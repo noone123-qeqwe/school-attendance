@@ -95,7 +95,7 @@ class StudentTeacherFullSimulationTest extends TestCase
             'year_level' => 3,
         ]);
 
-        $teacher = User::create([
+        $teacher = User::forceCreate([
             'name' => 'Prof. Elena Cruz',
             'email' => 'elena.cruz@gmail.com',
             'employee_id' => 'TCH-3001',
@@ -138,15 +138,13 @@ class StudentTeacherFullSimulationTest extends TestCase
         ]);
 
         $makeStudent = function (string $name, string $email, string $studentNo, bool $enroll) use ($course, $section, $subject): User {
-            $student = User::create([
+            $student = User::forceCreate([
                 'name' => $name,
                 'email' => $email,
                 'student_number' => $studentNo,
                 'course' => $course->code,
-                'course_id' => $course->id,
                 'year_level' => '3',
                 'section' => $enroll ? $section->name : 'BSIT-3B',
-                'section_id' => $enroll ? $section->id : null,
                 'password' => Hash::make('StudentPass#2026'),
                 'role' => 'student',
                 'is_active' => true,
@@ -984,7 +982,7 @@ class StudentTeacherFullSimulationTest extends TestCase
         /** @var User $dave */
         $dave = $env['dave']; // active, student_registration_pending = false
 
-        $admin = User::create([
+        $admin = User::forceCreate([
             'name' => 'Sim Super Admin',
             'email' => 'sim.admin@gmail.com',
             'password' => Hash::make('AdminPass#2026'),
@@ -994,7 +992,7 @@ class StudentTeacherFullSimulationTest extends TestCase
             'must_change_password' => false,
         ]);
 
-        $parent = User::create([
+        $parent = User::forceCreate([
             'name' => 'Sim Guardian',
             'email' => 'sim.guardian@gmail.com',
             'password' => Hash::make('ParentPass#2026'),

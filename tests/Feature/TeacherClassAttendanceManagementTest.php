@@ -19,7 +19,7 @@ class TeacherClassAttendanceManagementTest extends TestCase
         static $seq = 0;
         $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' Class Mgmt ' . $seq,
             'student_number' => $role === 'student' ? '2026-CLS-' . $seq : null,
             'employee_id' => $role === 'teacher' ? 'FAC-CLS-' . $seq : null,

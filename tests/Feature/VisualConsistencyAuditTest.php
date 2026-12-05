@@ -13,7 +13,7 @@ class VisualConsistencyAuditTest extends TestCase
 
     private function createUser(string $role, array $overrides = []): User
     {
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' Visual Audit User',
             'student_number' => $role === 'student' ? '2026-VIS-1' : null,
             'employee_id' => $role !== 'student' ? strtoupper($role) . '-VIS-1' : null,

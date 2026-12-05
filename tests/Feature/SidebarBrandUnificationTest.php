@@ -16,7 +16,7 @@ class SidebarBrandUnificationTest extends TestCase
         static $sequence = 0;
         $sequence++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => ucfirst($role) . ' Sidebar Unification User ' . $sequence,
             'student_number' => $role === 'student' ? '2026-SB-' . $sequence : null,
             'employee_id' => in_array($role, ['admin', 'teacher'], true) ? strtoupper($role) . '-SB-' . $sequence : null,

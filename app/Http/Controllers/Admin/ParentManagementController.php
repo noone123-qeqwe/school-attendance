@@ -116,7 +116,7 @@ class ParentManagementController extends Controller
             // Only the email owner can set the initial password through OTP recovery.
             $password = Str::random(48);
 
-            $parent = User::create([
+            $parent = User::forceCreate([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'phone' => isset($validated['phone']) && trim($validated['phone']) !== '' ? trim($validated['phone']) : null,
@@ -361,10 +361,10 @@ class ParentManagementController extends Controller
 
         DB::transaction(function () use ($parent) {
             $locked = User::whereKey($parent->id)->where('role', 'parent')->lockForUpdate()->firstOrFail();
-            $locked->update([
+            $locked->forceFill([
                 'is_active' => false,
                 'remember_token' => Str::random(60),
-            ]);
+            ])->save();
             $this->revokeUserSessionsAndTokens($locked);
 
             activity('parents')
@@ -398,7 +398,7 @@ class ParentManagementController extends Controller
             if ($locked->trashed()) {
                 $locked->restore();
             }
-            $locked->update(['is_active' => true]);
+            $locked->forceFill(['is_active' => true])->save();
 
             activity('parents')
                 ->causedBy(Auth::user())
@@ -450,10 +450,10 @@ class ParentManagementController extends Controller
                 }
             }
 
-            $locked->update([
+            $locked->forceFill([
                 'is_active' => false,
                 'remember_token' => Str::random(60),
-            ]);
+            ])->save();
             $this->revokeUserSessionsAndTokens($locked);
             $locked->delete();
 

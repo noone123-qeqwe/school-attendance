@@ -30,7 +30,7 @@ class TeacherBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Prof Teacher {$n}",
             'student_number' => "TCH-AUDIT-{$n}",
             'course' => 'FACULTY',
@@ -48,7 +48,7 @@ class TeacherBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Student Audit {$n}",
             'student_number' => "2026-TAUD-{$n}",
             'course' => 'BSCS',
@@ -69,7 +69,7 @@ class TeacherBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Parent Audit {$n}",
             'student_number' => "PAR-AUDIT-{$n}",
             'course' => 'PARENT',
@@ -87,7 +87,7 @@ class TeacherBackendHardeningTest extends TestCase
         static $seq = 1;
         $n = $seq++;
 
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => "Admin Audit {$n}",
             'student_number' => "ADM-AUDIT-{$n}",
             'course' => 'ADMIN',

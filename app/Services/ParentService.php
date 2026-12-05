@@ -81,7 +81,7 @@ class ParentService
 
         $outcome = DB::transaction(function () use ($parent, $student, $cleanOtp) {
             $otpRecord = Otp::where('user_id', $student->id)
-                ->whereCode($cleanOtp)
+                ->whereCode($cleanOtp, 'parent_link', $student->id, $student->email)
                 ->where('purpose', 'parent_link')
                 ->where('used', false)
                 ->where('expires_at', '>', now())
@@ -99,7 +99,7 @@ class ParentService
                 return ['status' => 'already_linked'];
             }
 
-            $otpRecord->update(['used' => true]);
+            $otpRecord->forceFill(['used' => true])->save();
             Otp::clearFailedVerify($student->id, 'parent_link');
 
             DB::table('parent_student')->insertOrIgnore([
@@ -216,7 +216,7 @@ class ParentService
             // codes are no longer resolved globally, so equal numeric codes
             // for different students cannot link the wrong child.
             $otpRecord = Otp::where('user_id', $student->id)
-                ->whereCode($cleanCode)
+                ->whereCode($cleanCode, 'student_parent_invite', $student->id, $student->email)
                 ->where('purpose', 'student_parent_invite')
                 ->where('used', false)
                 ->where('expires_at', '>', now())
@@ -234,7 +234,7 @@ class ParentService
                 return ['status' => 'already_linked'];
             }
 
-            $otpRecord->update(['used' => true]);
+            $otpRecord->forceFill(['used' => true])->save();
             Otp::clearFailedVerify($student->id, 'student_parent_invite');
             DB::table('parent_student')->insertOrIgnore([
                 'parent_id'  => $parent->id,

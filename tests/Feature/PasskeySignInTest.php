@@ -36,7 +36,7 @@ class PasskeySignInTest extends TestCase
             );
         }
 
-        $owner = User::create([
+        $owner = User::forceCreate([
             'name' => 'Passkey Student',
             'student_number' => 'AUDIT-100',
             'course' => 'BSIT',

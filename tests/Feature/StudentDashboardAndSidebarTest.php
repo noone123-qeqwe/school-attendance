@@ -19,7 +19,7 @@ class StudentDashboardAndSidebarTest extends TestCase
 
     private function createStudent(array $overrides = []): User
     {
-        return User::create(array_merge([
+        return User::forceCreate(array_merge([
             'name' => 'Mark Santos',
             'student_number' => '2310843',
             'course' => 'BSCS',
@@ -157,7 +157,7 @@ class StudentDashboardAndSidebarTest extends TestCase
 
     public function test_student_dashboard_shows_current_and_upcoming_classes_with_actionable_attendance(): void
     {
-        $admin = User::create([
+        $admin = User::forceCreate([
             'name' => 'Admin User',
             'student_number' => 'ADM-01',
             'course' => 'ADMIN',
@@ -169,7 +169,7 @@ class StudentDashboardAndSidebarTest extends TestCase
             'is_active' => true,
         ]);
 
-        $teacher = User::create([
+        $teacher = User::forceCreate([
             'name' => 'Prof. Reyes',
             'student_number' => 'TCH-01',
             'course' => 'FACULTY',
@@ -742,7 +742,7 @@ class StudentDashboardAndSidebarTest extends TestCase
 
         // Verify non-student portals (Teacher) do NOT load the student frontend stylesheet
         $this->flushSession();
-        $teacher = User::create([
+        $teacher = User::forceCreate([
             'name' => 'Portal Scope Teacher',
             'employee_id' => 'TCH-SCOPE-01',
             'email' => 'teacher.scope@gmail.com',

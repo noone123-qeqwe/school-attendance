@@ -988,8 +988,8 @@
 
             <div class="upload-dropzone-box" onclick="document.getElementById('backupFileInput').click()">
                 <i class="bi bi-file-earmark-arrow-up text-gold dropzone-icon"></i>
-                <label for="backupFileInput" class="upload-file-label">Choose .SQL file</label>
-                <input type="file" name="backup_file" id="backupFileInput" accept=".sql,.txt" required class="upload-file-input" onchange="updateSelectedFilename(this)">
+                <label for="backupFileInput" class="upload-file-label">Choose .SQL or .SQL.ENC file</label>
+                <input type="file" name="backup_file" id="backupFileInput" accept=".sql,.sql.enc,.enc,.txt" required class="upload-file-input" onchange="updateSelectedFilename(this)">
                 <div id="selectedFilenameDisplay" class="selected-file-text">No file selected (Max: 100MB)</div>
             </div>
 

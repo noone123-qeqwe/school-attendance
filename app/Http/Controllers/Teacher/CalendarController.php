@@ -67,6 +67,7 @@ class CalendarController extends Controller
         ]);
 
         $q = trim($validated['q']);
+        $escaped = addcslashes($q, '%_\\');
         $role = $validated['role'] ?? null;
 
         $query = User::query()
@@ -74,7 +75,7 @@ class CalendarController extends Controller
             ->where('student_registration_pending', false)
             ->where('id', '!=', Auth::id())
             ->whereIn('role', ['student', 'parent', 'teacher'])
-            ->where('name', 'like', "%{$q}%");
+            ->where('name', 'like', "%{$escaped}%");
 
         if ($role === 'Student') {
             $query->where('role', 'student');

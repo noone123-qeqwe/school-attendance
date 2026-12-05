@@ -237,7 +237,7 @@ class OtpService
             }
 
             // Delivery failed: Invalidate the unreceived OTP so it cannot be guessed
-            $otp->update(['used' => true]);
+            $otp->forceFill(['used' => true])->save();
 
             // Set brief 5s buffer on provider crash so user isn't stuck with 30s lock
             Otp::setCooldown($cleanEmail, $purpose, 5);
@@ -299,7 +299,7 @@ class OtpService
 
         // Look for matching active OTP record (matched by clean identifier, registered email, or user ID)
         $otpRecord = Otp::where('purpose', $purpose)
-            ->whereCode($cleanCode)
+            ->whereCode($cleanCode, $purpose, $userId, $cleanIdentifier, $registeredEmail)
             ->where('used', false)
             ->where(function ($query) use ($cleanIdentifier, $userId, $registeredEmail) {
                 $query->where('email', $cleanIdentifier);
@@ -317,7 +317,7 @@ class OtpService
         if (!$otpRecord) {
             // Check if there was an expired code with this value
             $expired = Otp::where('purpose', $purpose)
-                ->whereCode($cleanCode)
+                ->whereCode($cleanCode, $purpose, $userId, $cleanIdentifier, $registeredEmail)
                 ->where('expires_at', '<=', now())
                 ->where(function ($query) use ($cleanIdentifier, $userId, $registeredEmail) {
                     $query->where('email', $cleanIdentifier);
@@ -374,7 +374,7 @@ class OtpService
 
         // Successfully verified
         Otp::clearFailedVerify($userId ?: $cleanIdentifier, $purpose);
-        $otpRecord->update(['used' => true]);
+        $otpRecord->forceFill(['used' => true])->save();
 
         // Resolve authoritative user ID from all available sources
         $authoritativeUserId = $userId ?: ($otpRecord->user_id ?? $user?->id);

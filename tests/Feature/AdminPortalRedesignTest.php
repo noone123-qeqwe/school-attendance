@@ -13,7 +13,7 @@ class AdminPortalRedesignTest extends TestCase
 
     private function createAdmin(string $subRole = 'super_admin'): User
     {
-        return User::create([
+        return User::forceCreate([
             'name' => 'Admin Redesign ' . ucfirst($subRole),
             'employee_id' => 'ADM-RD-' . uniqid(),
             'course' => 'ADMIN',

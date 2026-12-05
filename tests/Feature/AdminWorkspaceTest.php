@@ -155,7 +155,7 @@ class AdminWorkspaceTest extends TestCase
 
     private function user(string $role, ?string $adminRole = null): User
     {
-        return User::create([
+        return User::forceCreate([
             'name' => ucfirst($adminRole ?? $role).' Workspace Tester',
             'email' => ($adminRole ?? $role).'.workspace@example.test',
             'student_number' => $role === 'student' ? '2766119' : null,

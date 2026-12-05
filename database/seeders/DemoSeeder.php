@@ -35,53 +35,47 @@ class DemoSeeder extends Seeder
         \App\Models\Setting::firstOrCreate(['key' => 'current_semester'], ['value' => '1']);
 
         // Create Admin User
-        $admin = User::firstOrCreate(
-            ['email' => 'admin@gmail.com'],
-            [
-                'name' => 'System Administrator',
-                'password' => Hash::make('password'),
-                'role' => 'admin',
-                'is_active' => true,
-            ]
-        );
+        $admin = User::where('email', 'admin@gmail.com')->first() ?? User::forceCreate([
+            'email' => 'admin@gmail.com',
+            'name' => 'System Administrator',
+            'password' => Hash::make('password'),
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
 
         // Create Teacher User
-        $teacher = User::firstOrCreate(
-            ['email' => 'jovelyn.patalinghug@teacher.com'],
-            [
-                'name' => 'Jovelyn Patalinghug',
-                'password' => Hash::make('password'),
-                'role' => 'teacher',
-                'employee_id' => 'T-2024-001',
-                'department' => 'Computer Science',
-                'position' => 'Instructor',
-                'specialization' => 'Software Development'
-            ]
-        );
+        $teacher = User::where('email', 'jovelyn.patalinghug@teacher.com')->first() ?? User::forceCreate([
+            'email' => 'jovelyn.patalinghug@teacher.com',
+            'name' => 'Jovelyn Patalinghug',
+            'password' => Hash::make('password'),
+            'role' => 'teacher',
+            'employee_id' => 'T-2024-001',
+            'department' => 'Computer Science',
+            'position' => 'Instructor',
+            'specialization' => 'Software Development',
+        ]);
 
         // Create Parent User
-        $parent = User::firstOrCreate(
-            ['email' => 'parent@example.com'],
-            [
-                'name' => 'Demo Parent',
-                'password' => Hash::make('password'),
-                'role' => 'parent',
-                'phone' => '09123456789'
-            ]
-        );
+        $parent = User::where('email', 'parent@example.com')->first() ?? User::forceCreate([
+            'email' => 'parent@example.com',
+            'name' => 'Demo Parent',
+            'password' => Hash::make('password'),
+            'role' => 'parent',
+            'phone' => '09123456789',
+        ]);
 
-        User::firstOrCreate(
-            ['email' => 'joel.salidaga@school.edu'],
-            [
+        if (!User::where('email', 'joel.salidaga@school.edu')->exists()) {
+            User::forceCreate([
+                'email' => 'joel.salidaga@school.edu',
                 'name' => 'Joel Salidaga',
                 'password' => Hash::make('teacher123'),
                 'role' => 'teacher',
                 'employee_id' => 'T-2024-004',
                 'department' => 'Information System',
                 'position' => 'Teacher',
-                'specialization' => 'Attendance Management'
-            ]
-        );
+                'specialization' => 'Attendance Management',
+            ]);
+        }
 
         // Create Demo Students
         $students = [
@@ -139,7 +133,7 @@ class DemoSeeder extends Seeder
                 ]);
             } else {
                 // If student doesn't exist, create them
-                User::create([
+                User::forceCreate([
                     'name' => $studentData['name'],
                     'email' => $studentData['email'],
                     'student_number' => $studentData['student_number'],
