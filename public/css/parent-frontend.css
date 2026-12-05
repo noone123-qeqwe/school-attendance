@@ -1,6 +1,6 @@
 /* ==========================================================================
    Smart Classroom Attendance — Parent & Guardian Portal Frontend
-   Linear-Inspired Dark Oxblood Design System
+   Osmeña Colleges 1948 — Nocturne Medallion (Option A) Design System
    Desktop Guardian Workspace + Native Mobile App Shell
    Equalized Sidebar Geometry (248px / 64px / 56px) across Student, Teacher & Parent
    ========================================================================== */
@@ -8,66 +8,66 @@
 :root,
 html[data-parent-theme="dark"] {
     color-scheme: dark;
-    --pf-bg: #0B0708;
-    --pf-sidebar: #11090C;
-    --pf-topbar: rgba(11, 7, 8, 0.90);
-    --pf-bottomnav: rgba(17, 9, 12, 0.95);
-    --pf-surface: #160D10;
-    --pf-surface-2: #1F1317;
-    --pf-surface-3: #2A191F;
-    --pf-hover: rgba(244, 232, 235, 0.055);
-    --pf-input-bg: #120A0D;
-    --pf-border: rgba(244, 224, 229, 0.09);
-    --pf-border-strong: rgba(244, 224, 229, 0.18);
-    --pf-border-accent: rgba(229, 152, 168, 0.28);
+    --pf-bg: var(--oc-bg, #0E0709);
+    --pf-sidebar: var(--oc-sidebar, #13090C);
+    --pf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.92));
+    --pf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.96));
+    --pf-surface: var(--oc-surface, #180C10);
+    --pf-surface-2: var(--oc-surface-2, #211116);
+    --pf-surface-3: var(--oc-surface-3, #2A161D);
+    --pf-hover: var(--oc-hover, rgba(243, 240, 236, 0.06));
+    --pf-input-bg: var(--oc-input-bg, #13090C);
+    --pf-border: var(--oc-border, rgba(219, 207, 207, 0.11));
+    --pf-border-strong: var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+    --pf-border-accent: var(--oc-border-accent, rgba(216, 190, 196, 0.30));
 
-    --pf-text: #F6F2F3;
-    --pf-text-soft: #DCD0D3;
-    --pf-text-secondary: #B9A7AC;
-    --pf-text-muted: #A69399;
+    --pf-text: var(--oc-text, #F3F0EC);
+    --pf-text-soft: var(--oc-text-soft, #DBD5D3);
+    --pf-text-secondary: var(--oc-text-secondary, #B8AEAE);
+    --pf-text-muted: var(--oc-text-muted, #A39698);
 
-    --pf-brand: #6E1D2F;
-    --pf-brand-hover: #822338;
-    --pf-brand-badge: #881D34;
-    --pf-brand-pill-bg: rgba(110, 29, 47, 0.34);
-    --pf-brand-pill-border: rgba(229, 152, 168, 0.28);
-    --pf-rose: #E598A8;
-    --pf-rose-bright: #FDA4AF;
+    --pf-brand: var(--oc-brand, #4E1C28);
+    --pf-brand-hover: var(--oc-brand-hover, #5F2231);
+    --pf-brand-badge: var(--oc-brand-badge, #5F2231);
+    --pf-brand-pill-bg: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
+    --pf-brand-pill-border: var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    --pf-rose: var(--oc-accent, #D8BEC4);
+    --pf-rose-bright: var(--oc-accent-bright, #F3F0EC);
 
-    --pf-cta-bg: #F6F2F3;
-    --pf-cta-hover: #FFFFFF;
-    --pf-cta-text: #0B0708;
+    --pf-cta-bg: var(--oc-cta-bg, #F3F0EC);
+    --pf-cta-hover: var(--oc-cta-hover, #FFFFFF);
+    --pf-cta-text: var(--oc-cta-text, #180C10);
 
-    --pf-hero-glow: radial-gradient(520px circle at 8% 0%, rgba(126, 30, 52, 0.34), transparent 62%), var(--pf-surface);
+    --pf-hero-glow: var(--oc-hero-glow, radial-gradient(520px circle at 8% 0%, rgba(119, 72, 82, 0.28), transparent 62%), var(--pf-surface));
 
-    --pf-emerald: #34D399;
-    --pf-emerald-bg: rgba(16, 185, 129, 0.14);
-    --pf-emerald-border: rgba(52, 211, 153, 0.30);
+    --pf-emerald: var(--oc-emerald, #45C997);
+    --pf-emerald-bg: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    --pf-emerald-border: var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
 
-    --pf-sky: #38BDF8;
-    --pf-sky-bg: rgba(56, 189, 248, 0.13);
-    --pf-sky-border: rgba(56, 189, 248, 0.30);
+    --pf-sky: var(--oc-sky, #6CB6E8);
+    --pf-sky-bg: var(--oc-sky-bg, rgba(108, 182, 232, 0.14));
+    --pf-sky-border: var(--oc-sky-border, rgba(108, 182, 232, 0.30));
 
-    --pf-amber: #F59E0B;
-    --pf-amber-text: #FBBF24;
-    --pf-amber-bg: rgba(245, 158, 11, 0.14);
-    --pf-amber-border: rgba(245, 158, 11, 0.30);
+    --pf-amber: var(--oc-amber, #D99B2B);
+    --pf-amber-text: var(--oc-amber-text, #EAB354);
+    --pf-amber-bg: var(--oc-amber-bg, rgba(234, 179, 84, 0.14));
+    --pf-amber-border: var(--oc-amber-border, rgba(234, 179, 84, 0.30));
 
-    --pf-teal: #2DD4BF;
-    --pf-teal-bg: rgba(45, 212, 191, 0.13);
-    --pf-teal-border: rgba(45, 212, 191, 0.30);
-    --pf-pink: #EC4899;
+    --pf-teal: var(--oc-teal, #45C2B8);
+    --pf-teal-bg: var(--oc-teal-bg, rgba(69, 194, 184, 0.14));
+    --pf-teal-border: var(--oc-teal-border, rgba(69, 194, 184, 0.30));
+    --pf-pink: var(--oc-accent, #D8BEC4);
 
-    --pf-danger: #FB7185;
-    --pf-danger-bg: rgba(244, 63, 94, 0.14);
-    --pf-danger-border: rgba(244, 63, 94, 0.30);
+    --pf-danger: var(--oc-danger, #F07184);
+    --pf-danger-bg: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    --pf-danger-border: var(--oc-danger-border, rgba(240, 113, 132, 0.30));
 
-    --pf-avatar-bg: linear-gradient(135deg, #6E1D2F, #420F1A);
-    --pf-avatar-text: #F6F2F3;
-    --pf-overlay: rgba(5, 2, 4, 0.76);
+    --pf-avatar-bg: var(--oc-avatar-bg, linear-gradient(135deg, #5F2231, #340F17));
+    --pf-avatar-text: var(--oc-avatar-text, #F3F0EC);
+    --pf-overlay: var(--oc-overlay, rgba(6, 2, 4, 0.78));
 
-    --pf-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 28px rgba(0, 0, 0, 0.22);
-    --pf-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.76);
+    --pf-shadow-card: var(--oc-shadow-card, inset 0 1px 0 rgba(243, 240, 236, 0.075), 0 10px 26px rgba(6, 1, 3, 0.36));
+    --pf-shadow-modal: var(--oc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.78));
 
     /* Explicit z-index stacking scale */
     --pf-z-sidebar: 40;
@@ -136,7 +136,7 @@ body.pf-body :is(a, button, input, select, textarea, summary, [tabindex]):focus-
 }
 
 body.pf-body ::selection {
-    background: rgba(110, 29, 47, 0.35);
+    background: rgba(78, 28, 40, 0.35);
     color: var(--pf-text);
 }
 
@@ -173,8 +173,8 @@ body.pf-body ::selection {
     opacity: 0;
     z-index: 3500;
     pointer-events: none;
-    background: linear-gradient(90deg, #6E1D2F, #E598A8, #F6F2F3);
-    box-shadow: 0 0 12px rgba(229, 152, 168, 0.8);
+    background: linear-gradient(90deg, #4E1C28, #D8BEC4, #F3F0EC);
+    box-shadow: 0 0 12px rgba(216, 190, 196, 0.8);
     transition: width 360ms var(--pf-ease), opacity 220ms ease;
 }
 .pf-nav-progress.loading {
@@ -196,9 +196,9 @@ body.pf-body ::selection {
     font-weight: 600;
     line-height: 1;
     background: var(--pf-brand-badge);
-    border: 1px solid rgba(229, 152, 168, 0.35);
-    color: #F6F2F3;
-    box-shadow: 0 0 10px rgba(136, 29, 52, 0.45);
+    border: 1px solid rgba(216, 190, 196, 0.35);
+    color: #F3F0EC;
+    box-shadow: 0 0 10px rgba(95, 34, 49, 0.45);
     flex-shrink: 0;
 }
 
@@ -823,7 +823,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
     padding: 0 13px;
     border-radius: 9px;
     background: var(--pf-brand);
-    border: 1px solid rgba(229, 152, 168, 0.35);
+    border: 1px solid rgba(216, 190, 196, 0.35);
     color: #FFFFFF;
     font-size: 12px;
     font-weight: 600;
@@ -875,7 +875,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
     height: 7px;
     border-radius: 50%;
     background: var(--pf-rose-bright);
-    box-shadow: 0 0 8px rgba(253, 164, 175, 0.8);
+    box-shadow: 0 0 8px rgba(216, 190, 196, 0.8);
 }
 
 .pf-notif-badge-num {
@@ -955,7 +955,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
 }
 .pf-notif-dd-item:last-child { border-bottom: 0; }
 .pf-notif-dd-item.is-unread {
-    background: rgba(110, 29, 47, 0.14);
+    background: rgba(78, 28, 40, 0.14);
 }
 .pf-notif-dd-dot {
     width: 7px;
@@ -1100,7 +1100,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
 
 .pf-btn-primary {
     background: var(--pf-brand);
-    border-color: rgba(229, 152, 168, 0.35);
+    border-color: rgba(216, 190, 196, 0.35);
     color: #FFFFFF;
 }
 .pf-btn-primary:hover {
@@ -1125,7 +1125,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
     color: var(--pf-danger);
 }
 .pf-btn-danger:hover {
-    background: rgba(244, 63, 94, 0.22);
+    background: rgba(240, 113, 132, 0.22);
 }
 
 /* Inputs & Labels */
@@ -1244,7 +1244,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
 }
 .pf-filter-pill.active {
     background: var(--pf-brand);
-    border-color: rgba(229, 152, 168, 0.35);
+    border-color: rgba(216, 190, 196, 0.35);
     color: #FFFFFF;
     font-weight: 600;
 }
@@ -1309,7 +1309,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
     height: 42px;
     border-radius: 12px;
     background: var(--pf-brand);
-    border: 1px solid rgba(229, 152, 168, 0.40);
+    border: 1px solid rgba(216, 190, 196, 0.40);
     color: #FFFFFF;
     font-size: 13px;
     font-weight: 700;
@@ -2050,9 +2050,9 @@ a.pf-kpi-card:hover {
 .pf-cal-tile.is-selected,
 .pf-cal-card .scal-tile.is-selected {
     background: var(--pf-brand) !important;
-    border-color: rgba(253, 164, 175, 0.58) !important;
+    border-color: rgba(216, 190, 196, 0.58) !important;
     color: #FFFFFF !important;
-    box-shadow: 0 6px 16px rgba(110, 29, 47, 0.36);
+    box-shadow: 0 6px 16px rgba(78, 28, 40, 0.36);
     transform: translateY(-1px);
 }
 
@@ -2385,7 +2385,7 @@ a.pf-kpi-card:hover {
     padding: 14px;
 }
 .pf-day-card.is-today {
-    border-color: rgba(229, 152, 168, 0.38);
+    border-color: rgba(216, 190, 196, 0.38);
 }
 .pf-day-card-head {
     display: flex;
@@ -2538,8 +2538,8 @@ a.pf-kpi-card:hover {
     transition: border-color 150ms ease, background-color 150ms ease;
 }
 .pf-alert-card[data-parent-alert-unread="true"] {
-    border-color: rgba(229, 152, 168, 0.38);
-    background: linear-gradient(90deg, rgba(110, 29, 47, 0.14), var(--pf-surface) 55%);
+    border-color: rgba(216, 190, 196, 0.38);
+    background: linear-gradient(90deg, rgba(78, 28, 40, 0.14), var(--pf-surface) 55%);
 }
 .pf-alert-icon {
     width: 36px;
@@ -2648,7 +2648,7 @@ a.pf-kpi-card:hover {
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #F6F2F3;
+    background: #F3F0EC;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
     transform: translateX(2px);
     transition: transform 180ms var(--pf-ease);
@@ -2657,7 +2657,7 @@ a.pf-kpi-card:hover {
 .pf-switch:has(input:checked),
 .pf-switch[aria-checked="true"] {
     background: var(--pf-brand);
-    border-color: rgba(229, 152, 168, 0.45);
+    border-color: rgba(216, 190, 196, 0.45);
 }
 .pf-switch:has(input:checked) .pf-switch-thumb,
 .pf-switch[aria-checked="true"] .pf-switch-thumb {
@@ -3228,9 +3228,9 @@ a.pf-kpi-card:hover {
     height: 54px;
     border-radius: 16px;
     background: var(--pf-brand);
-    border: 1px solid rgba(229, 152, 168, 0.45);
+    border: 1px solid rgba(216, 190, 196, 0.45);
     color: #FFFFFF;
-    box-shadow: 0 8px 24px rgba(110, 29, 47, 0.65);
+    box-shadow: 0 8px 24px rgba(78, 28, 40, 0.65);
     display: flex;
     align-items: center;
     justify-content: center;

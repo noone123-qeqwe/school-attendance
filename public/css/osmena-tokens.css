@@ -1,0 +1,97 @@
+/* ==========================================================================
+   Osmeña Colleges 1948 — Shared Master Color Tokens (Option A: Nocturne Medallion)
+   Single source of truth for Student, Teacher, Parent, Admin & Auth Portals.
+   Sampled directly from the Osmeña Colleges 1948 Medallion Seal:
+     Shadow Rim #340F17 · Seal Claret #4E1C28 · Lit Claret #774852
+     Plaster Tint #D8BEC4 · Carved Alabaster #F3F0EC
+   ========================================================================== */
+
+:root {
+    color-scheme: dark;
+
+    /* Core Surfaces — Wine-Obsidian Canvas & Matte Claret Layers */
+    --oc-bg: #0E0709;
+    --oc-sidebar: #13090C;
+    --oc-topbar: rgba(14, 7, 9, 0.92);
+    --oc-bottomnav: rgba(19, 9, 12, 0.96);
+    --oc-surface: #180C10;
+    --oc-surface-2: #211116;
+    --oc-surface-3: #2A161D;
+    --oc-surface-hover: #241319;
+    --oc-surface-card: linear-gradient(180deg, rgba(28, 14, 19, 0.96) 0%, rgba(21, 10, 14, 0.98) 100%);
+    --oc-hover: rgba(243, 240, 236, 0.06);
+    --oc-input-bg: #13090C;
+
+    /* Limestone Hairline Borders */
+    --oc-border: rgba(219, 207, 207, 0.11);
+    --oc-border-strong: rgba(219, 207, 207, 0.22);
+    --oc-border-accent: rgba(216, 190, 196, 0.30);
+
+    /* Carved Alabaster & Warm Limestone Typography (WCAG AA/AAA verified) */
+    --oc-text: #F3F0EC;
+    --oc-text-soft: #DBD5D3;
+    --oc-text-secondary: #B8AEAE;
+    --oc-text-muted: #A39698;
+
+    /* Official 1948 Seal Claret Brand Ramp */
+    --oc-brand: #4E1C28;
+    --oc-brand-hover: #5F2231;
+    --oc-brand-strong: #642535;
+    --oc-brand-deep: #340F17;
+    --oc-brand-lit: #774852;
+    --oc-brand-grad: linear-gradient(180deg, #5F2231 0%, #441621 100%);
+    --oc-brand-fab-grad: linear-gradient(180deg, #642535 0%, #451622 100%);
+    --oc-brand-badge: #5F2231;
+    --oc-brand-soft: rgba(78, 28, 40, 0.28);
+    --oc-brand-pill-bg: rgba(78, 28, 40, 0.42);
+    --oc-brand-pill-border: rgba(216, 190, 196, 0.28);
+
+    /* Muted Plaster-Claret & Carved Alabaster Accents (Replaces Pink Drift) */
+    --oc-accent: #D8BEC4;
+    --oc-accent-bright: #F3F0EC;
+
+    /* High-Contrast Carved Alabaster Primary CTA */
+    --oc-cta-bg: #F3F0EC;
+    --oc-cta-hover: #FFFFFF;
+    --oc-cta-text: #180C10;
+
+    /* Active Navigation & Hero Medallion Glow */
+    --oc-nav-active-bg: linear-gradient(90deg, rgba(78, 28, 40, 0.48) 0%, rgba(33, 17, 22, 0.85) 100%);
+    --oc-nav-active-border: rgba(216, 190, 196, 0.26);
+    --oc-nav-active-text: #F3F0EC;
+    --oc-hero-glow: radial-gradient(520px circle at 8% 0%, rgba(119, 72, 82, 0.28), transparent 62%), var(--oc-surface);
+
+    /* Mineral Semantic Status Tokens */
+    --oc-emerald: #45C997;
+    --oc-emerald-bg: rgba(69, 201, 151, 0.14);
+    --oc-emerald-border: rgba(69, 201, 151, 0.30);
+
+    --oc-sky: #6CB6E8;
+    --oc-sky-bg: rgba(108, 182, 232, 0.14);
+    --oc-sky-border: rgba(108, 182, 232, 0.30);
+
+    --oc-amber: #D99B2B;
+    --oc-amber-text: #EAB354;
+    --oc-amber-bg: rgba(234, 179, 84, 0.14);
+    --oc-amber-border: rgba(234, 179, 84, 0.30);
+
+    --oc-teal: #45C2B8;
+    --oc-teal-bg: rgba(69, 194, 184, 0.14);
+    --oc-teal-border: rgba(69, 194, 184, 0.30);
+
+    --oc-violet: #B794E6;
+    --oc-violet-bg: rgba(183, 148, 230, 0.14);
+    --oc-violet-border: rgba(183, 148, 230, 0.30);
+
+    --oc-danger: #F07184;
+    --oc-danger-bg: rgba(240, 113, 132, 0.14);
+    --oc-danger-border: rgba(240, 113, 132, 0.30);
+
+    /* Medallion Avatars, Overlays & Bas-Relief Elevation */
+    --oc-avatar-bg: linear-gradient(135deg, #5F2231, #340F17);
+    --oc-avatar-text: #F3F0EC;
+    --oc-overlay: rgba(6, 2, 4, 0.78);
+    --oc-shadow-sm: 0 1px 2px rgba(6, 1, 3, 0.40);
+    --oc-shadow-card: inset 0 1px 0 rgba(243, 240, 236, 0.075), 0 10px 26px rgba(6, 1, 3, 0.36);
+    --oc-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.78);
+}

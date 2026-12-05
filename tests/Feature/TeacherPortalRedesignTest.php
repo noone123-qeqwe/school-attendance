@@ -316,7 +316,7 @@ class TeacherPortalRedesignTest extends TestCase
         $teacherCss = file_get_contents(public_path('css/teacher-frontend.css'));
         $this->assertIsString($teacherCss);
         $this->assertStringNotContainsString('[data-teacher-theme="light"]', $teacherCss);
-        $this->assertStringContainsString('--tf-text-muted: #A79299;', $teacherCss);
+        $this->assertStringContainsString('--tf-text-muted: var(--oc-text-muted, #A39698);', $teacherCss);
         $this->assertStringContainsString('safe-area-inset-top', $teacherCss);
         $this->assertStringContainsString('safe-area-inset-bottom', $teacherCss);
         $this->assertStringContainsString('pointer: coarse', $teacherCss);

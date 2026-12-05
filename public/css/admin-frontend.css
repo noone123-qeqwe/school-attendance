@@ -1,6 +1,6 @@
 /* ==========================================================================
    Smart Classroom Attendance — Admin Portal Frontend
-   Linear-Inspired Dark Oxblood Design System
+   Osmeña Colleges 1948 — Nocturne Medallion (Option A) Design System
    Desktop Operations Workspace + Native Mobile Admin App Shell
    Equalized Sidebar Geometry (248px / 64px / 56px) across all 4 Portals
    ========================================================================== */
@@ -8,71 +8,71 @@
 :root,
 html[data-admin-theme="dark"] {
     color-scheme: dark;
-    --af-bg: #0B0708;
-    --af-sidebar: #11090C;
-    --af-topbar: rgba(11, 7, 8, 0.90);
-    --af-bottomnav: rgba(17, 9, 12, 0.96);
-    --af-surface: #160D10;
-    --af-surface-2: #1F1317;
-    --af-surface-3: #2A191F;
-    --af-surface-card: linear-gradient(180deg, rgba(26, 15, 19, 0.96) 0%, rgba(20, 12, 15, 0.98) 100%);
-    --af-hover: rgba(244, 232, 235, 0.06);
-    --af-input-bg: #120A0D;
-    --af-border: rgba(244, 224, 229, 0.09);
-    --af-border-strong: rgba(244, 224, 229, 0.18);
-    --af-border-accent: rgba(229, 152, 168, 0.28);
+    --af-bg: var(--oc-bg, #0E0709);
+    --af-sidebar: var(--oc-sidebar, #13090C);
+    --af-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.92));
+    --af-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.96));
+    --af-surface: var(--oc-surface, #180C10);
+    --af-surface-2: var(--oc-surface-2, #211116);
+    --af-surface-3: var(--oc-surface-3, #2A161D);
+    --af-surface-card: var(--oc-surface-card, linear-gradient(180deg, rgba(28, 14, 19, 0.96) 0%, rgba(21, 10, 14, 0.98) 100%));
+    --af-hover: var(--oc-hover, rgba(243, 240, 236, 0.06));
+    --af-input-bg: var(--oc-input-bg, #13090C);
+    --af-border: var(--oc-border, rgba(219, 207, 207, 0.11));
+    --af-border-strong: var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+    --af-border-accent: var(--oc-border-accent, rgba(216, 190, 196, 0.30));
 
-    --af-text: #F6F2F3;
-    --af-text-soft: #DCD0D3;
-    --af-text-secondary: #B8A7AC;
-    --af-text-muted: #9E8B91;
+    --af-text: var(--oc-text, #F3F0EC);
+    --af-text-soft: var(--oc-text-soft, #DBD5D3);
+    --af-text-secondary: var(--oc-text-secondary, #B8AEAE);
+    --af-text-muted: var(--oc-text-muted, #A39698);
 
-    --af-brand: #6E1D2F;
-    --af-brand-hover: #822338;
-    --af-brand-grad: linear-gradient(180deg, #7D2236 0%, #631828 100%);
-    --af-brand-badge: #881D34;
-    --af-brand-pill-bg: rgba(110, 29, 47, 0.34);
-    --af-brand-pill-border: rgba(229, 152, 168, 0.28);
-    --af-rose: #E598A8;
-    --af-rose-bright: #FDA4AF;
+    --af-brand: var(--oc-brand, #4E1C28);
+    --af-brand-hover: var(--oc-brand-hover, #5F2231);
+    --af-brand-grad: var(--oc-brand-grad, linear-gradient(180deg, #5F2231 0%, #441621 100%));
+    --af-brand-badge: var(--oc-brand-badge, #5F2231);
+    --af-brand-pill-bg: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
+    --af-brand-pill-border: var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    --af-rose: var(--oc-accent, #D8BEC4);
+    --af-rose-bright: var(--oc-accent-bright, #F3F0EC);
 
-    --af-cta-bg: #F6F2F3;
-    --af-cta-hover: #FFFFFF;
-    --af-cta-text: #0B0708;
+    --af-cta-bg: var(--oc-cta-bg, #F3F0EC);
+    --af-cta-hover: var(--oc-cta-hover, #FFFFFF);
+    --af-cta-text: var(--oc-cta-text, #180C10);
 
-    --af-hero-glow: radial-gradient(520px circle at 8% 0%, rgba(126, 30, 52, 0.34), transparent 62%), var(--af-surface);
+    --af-hero-glow: var(--oc-hero-glow, radial-gradient(520px circle at 8% 0%, rgba(119, 72, 82, 0.28), transparent 62%), var(--af-surface));
 
-    --af-emerald: #34D399;
-    --af-emerald-bg: rgba(16, 185, 129, 0.14);
-    --af-emerald-border: rgba(52, 211, 153, 0.30);
+    --af-emerald: var(--oc-emerald, #45C997);
+    --af-emerald-bg: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    --af-emerald-border: var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
 
-    --af-sky: #38BDF8;
-    --af-sky-bg: rgba(56, 189, 248, 0.13);
-    --af-sky-border: rgba(56, 189, 248, 0.30);
+    --af-sky: var(--oc-sky, #6CB6E8);
+    --af-sky-bg: var(--oc-sky-bg, rgba(108, 182, 232, 0.14));
+    --af-sky-border: var(--oc-sky-border, rgba(108, 182, 232, 0.30));
 
-    --af-amber: #F59E0B;
-    --af-amber-text: #FBBF24;
-    --af-amber-bg: rgba(245, 158, 11, 0.14);
-    --af-amber-border: rgba(245, 158, 11, 0.30);
+    --af-amber: var(--oc-amber, #D99B2B);
+    --af-amber-text: var(--oc-amber-text, #EAB354);
+    --af-amber-bg: var(--oc-amber-bg, rgba(234, 179, 84, 0.14));
+    --af-amber-border: var(--oc-amber-border, rgba(234, 179, 84, 0.30));
 
-    --af-teal: #2DD4BF;
-    --af-teal-bg: rgba(45, 212, 191, 0.13);
-    --af-teal-border: rgba(45, 212, 191, 0.30);
+    --af-teal: var(--oc-teal, #45C2B8);
+    --af-teal-bg: var(--oc-teal-bg, rgba(69, 194, 184, 0.14));
+    --af-teal-border: var(--oc-teal-border, rgba(69, 194, 184, 0.30));
 
-    --af-violet: #C084FC;
-    --af-violet-bg: rgba(168, 85, 247, 0.14);
-    --af-violet-border: rgba(192, 132, 252, 0.30);
+    --af-violet: var(--oc-violet, #B794E6);
+    --af-violet-bg: var(--oc-violet-bg, rgba(183, 148, 230, 0.14));
+    --af-violet-border: var(--oc-violet-border, rgba(183, 148, 230, 0.30));
 
-    --af-danger: #FB7185;
-    --af-danger-bg: rgba(244, 63, 94, 0.14);
-    --af-danger-border: rgba(244, 63, 94, 0.30);
+    --af-danger: var(--oc-danger, #F07184);
+    --af-danger-bg: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    --af-danger-border: var(--oc-danger-border, rgba(240, 113, 132, 0.30));
 
-    --af-avatar-bg: linear-gradient(135deg, #6E1D2F, #420F1A);
-    --af-avatar-text: #F6F2F3;
-    --af-overlay: rgba(5, 2, 4, 0.76);
+    --af-avatar-bg: var(--oc-avatar-bg, linear-gradient(135deg, #5F2231, #340F17));
+    --af-avatar-text: var(--oc-avatar-text, #F3F0EC);
+    --af-overlay: var(--oc-overlay, rgba(6, 2, 4, 0.78));
 
-    --af-shadow-card: inset 0 1px 0 rgba(255, 240, 244, 0.045), 0 8px 22px rgba(0, 0, 0, 0.22);
-    --af-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.76);
+    --af-shadow-card: var(--oc-shadow-card, inset 0 1px 0 rgba(243, 240, 236, 0.075), 0 10px 26px rgba(6, 1, 3, 0.36));
+    --af-shadow-modal: var(--oc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.78));
 
     /* Legacy portal variable bridge for embedded admin Blade views & partials */
     --bg-canvas: var(--af-bg);
@@ -197,7 +197,7 @@ body.af-gate-mode {
     align-items: center;
     justify-content: center;
     min-height: 100dvh;
-    background: radial-gradient(640px circle at 15% 10%, rgba(110, 29, 47, 0.24), transparent 58%), var(--af-bg);
+    background: radial-gradient(640px circle at 15% 10%, rgba(78, 28, 40, 0.24), transparent 58%), var(--af-bg);
 }
 .af-gate-main {
     width: 100%;
@@ -296,7 +296,7 @@ body.af-gate-mode {
 }
 .af-otp-digit:focus {
     border-color: var(--af-rose);
-    box-shadow: 0 0 0 2px rgba(229, 152, 168, 0.22);
+    box-shadow: 0 0 0 2px rgba(216, 190, 196, 0.22);
     outline: none;
 }
 .af-gate-submit {
@@ -388,8 +388,8 @@ body.af-body a {
 /* Custom Oxblood scrollbar */
 body.af-body ::-webkit-scrollbar { width: 6px; height: 6px; }
 body.af-body ::-webkit-scrollbar-track { background: transparent; }
-body.af-body ::-webkit-scrollbar-thumb { background: rgba(229, 152, 168, 0.20); border-radius: 999px; }
-body.af-body ::-webkit-scrollbar-thumb:hover { background: rgba(229, 152, 168, 0.36); }
+body.af-body ::-webkit-scrollbar-thumb { background: rgba(216, 190, 196, 0.20); border-radius: 999px; }
+body.af-body ::-webkit-scrollbar-thumb:hover { background: rgba(216, 190, 196, 0.36); }
 
 /* ── Instant Navigation Progress Bar ─────────────────────────────────────── */
 .af-nav-progress {
@@ -551,8 +551,8 @@ body.af-sidebar-collapsed .af-sidebar {
 }
 .af-nav-link.active,
 .af-nav-link[aria-current="page"] {
-    background: linear-gradient(90deg, rgba(110, 29, 47, 0.30) 0%, rgba(31, 19, 23, 0.85) 100%);
-    border-color: rgba(229, 152, 168, 0.22);
+    background: linear-gradient(90deg, rgba(78, 28, 40, 0.48) 0%, rgba(33, 17, 22, 0.85) 100%);
+    border-color: rgba(216, 190, 196, 0.22);
     box-shadow: inset 2px 0 0 var(--af-rose);
     color: var(--af-text);
     font-weight: 600;
@@ -594,8 +594,8 @@ body.af-sidebar-collapsed .af-sidebar {
     padding: 0 6px;
     border-radius: 999px;
     background: var(--af-brand-badge);
-    border: 1px solid rgba(229, 152, 168, 0.35);
-    color: #F6F2F3;
+    border: 1px solid rgba(216, 190, 196, 0.35);
+    color: #F3F0EC;
     font-family: var(--af-font-mono);
     font-size: 10px;
     font-weight: 700;
@@ -603,7 +603,7 @@ body.af-sidebar-collapsed .af-sidebar {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    box-shadow: 0 0 10px rgba(136, 29, 52, 0.40);
+    box-shadow: 0 0 10px rgba(95, 34, 49, 0.40);
 }
 
 /* Sidebar Footer */
@@ -642,7 +642,7 @@ body.af-sidebar-collapsed .af-sidebar {
     height: 32px;
     border-radius: 50%;
     background: var(--af-avatar-bg);
-    border: 1px solid rgba(229, 152, 168, 0.40);
+    border: 1px solid rgba(216, 190, 196, 0.40);
     color: var(--af-avatar-text);
     font-size: 11px;
     font-weight: 700;
@@ -755,7 +755,7 @@ body.af-sidebar-collapsed .af-nav-link[data-has-badge="1"]::after {
     height: 7px;
     border-radius: 50%;
     background: var(--af-rose-bright);
-    box-shadow: 0 0 8px rgba(253, 164, 175, 0.75);
+    box-shadow: 0 0 8px rgba(216, 190, 196, 0.75);
 }
 body.af-sidebar-collapsed .af-account-trigger {
     justify-content: center;
@@ -917,7 +917,7 @@ body.af-sidebar-collapsed .af-main-wrap {
     height: 7px;
     border-radius: 50%;
     background: var(--af-rose-bright);
-    box-shadow: 0 0 8px rgba(253, 164, 175, 0.8);
+    box-shadow: 0 0 8px rgba(216, 190, 196, 0.8);
 }
 
 .af-notif-badge-num {
@@ -997,7 +997,7 @@ body.af-sidebar-collapsed .af-main-wrap {
 }
 .af-notif-dd-item:last-child { border-bottom: 0; }
 .af-notif-dd-item.is-unread {
-    background: rgba(110, 29, 47, 0.14);
+    background: rgba(78, 28, 40, 0.14);
 }
 .af-notif-dd-dot {
     width: 7px;
@@ -1127,8 +1127,8 @@ body.af-sidebar-collapsed .af-main-wrap {
 a.af-btn-primary,
 a.af-topbar-announce-btn {
     background: var(--af-brand-grad);
-    border-color: rgba(229, 152, 168, 0.38);
-    box-shadow: inset 0 1px 0 rgba(255, 224, 232, 0.22), 0 2px 10px rgba(110, 29, 47, 0.35);
+    border-color: rgba(216, 190, 196, 0.38);
+    box-shadow: inset 0 1px 0 rgba(243, 240, 236, 0.22), 0 2px 10px rgba(78, 28, 40, 0.35);
     color: #FFFFFF !important;
 }
 .af-btn-primary:hover,
@@ -1164,7 +1164,7 @@ a.af-topbar-announce-btn:hover {
     color: var(--af-danger);
 }
 .af-btn-danger:hover {
-    background: rgba(244, 63, 94, 0.22);
+    background: rgba(240, 113, 132, 0.22);
 }
 
 /* Status Pills */
@@ -1213,7 +1213,7 @@ a.af-topbar-announce-btn:hover {
 }
 .af-filter-pill.active {
     background: var(--af-brand);
-    border-color: rgba(229, 152, 168, 0.38);
+    border-color: rgba(216, 190, 196, 0.38);
     color: #FFFFFF;
 }
 
@@ -1280,7 +1280,7 @@ a.af-topbar-announce-btn:hover {
 .academic-tabs a[aria-current] {
     background: var(--af-brand);
     color: #FFFFFF;
-    box-shadow: 0 2px 8px rgba(110, 29, 47, 0.32);
+    box-shadow: 0 2px 8px rgba(78, 28, 40, 0.32);
 }
 
 .academic-tools {
@@ -1705,8 +1705,8 @@ a.af-kpi-card:hover {
     height: 50px;
     border-radius: 16px;
     background: var(--af-brand-grad);
-    border: 1px solid rgba(229, 152, 168, 0.40);
-    box-shadow: 0 8px 22px rgba(110, 29, 47, 0.50), inset 0 1px 0 rgba(255, 224, 232, 0.25);
+    border: 1px solid rgba(216, 190, 196, 0.40);
+    box-shadow: 0 8px 22px rgba(78, 28, 40, 0.50), inset 0 1px 0 rgba(243, 240, 236, 0.25);
     color: #FFFFFF;
     display: flex;
     align-items: center;
@@ -1729,7 +1729,7 @@ a.af-kpi-card:hover {
     padding: 0 4px;
     border-radius: 999px;
     background: var(--af-brand-badge);
-    border: 1px solid rgba(229, 152, 168, 0.35);
+    border: 1px solid rgba(216, 190, 196, 0.35);
     color: #FFFFFF;
     font-size: 9px;
     font-weight: 700;
@@ -2042,7 +2042,7 @@ body.af-body .saas-btn-primary,
 body.af-body .ent-btn-primary,
 body.af-body .btn-primary {
     background: var(--af-brand-grad) !important;
-    border-color: rgba(229, 152, 168, 0.38) !important;
+    border-color: rgba(216, 190, 196, 0.38) !important;
     color: #FFFFFF !important;
 }
 body.af-body .saas-btn-primary:hover,
@@ -2096,7 +2096,7 @@ body.af-body textarea:focus {
     background-color: var(--af-input-bg);
     color: var(--af-text);
     border-color: var(--af-rose) !important;
-    box-shadow: 0 0 0 2px rgba(229, 152, 168, 0.16) !important;
+    box-shadow: 0 0 0 2px rgba(216, 190, 196, 0.16) !important;
     outline: none;
 }
 body.af-body .form-control::placeholder,
@@ -2512,7 +2512,7 @@ body.af-body .admin-view-tabs a:hover {
 }
 body.af-body .admin-view-tabs a[aria-current="page"] {
     background: var(--af-brand);
-    border-color: rgba(229, 152, 168, 0.38);
+    border-color: rgba(216, 190, 196, 0.38);
     color: #FFFFFF;
 }
 
@@ -2840,7 +2840,7 @@ body.af-body .par-btn-primary,
 body.af-body .sch-btn-primary,
 body.af-body .sch-tab-active {
     background: var(--af-brand-grad) !important;
-    border-color: rgba(229, 152, 168, 0.38) !important;
+    border-color: rgba(216, 190, 196, 0.38) !important;
     color: #FFFFFF !important;
 }
 body.af-body .ann-btn-filter,
@@ -2854,7 +2854,7 @@ body.af-body .audit-pill-btn {
 }
 body.af-body .audit-pill-btn.active {
     background: var(--af-brand) !important;
-    border-color: rgba(229, 152, 168, 0.38) !important;
+    border-color: rgba(216, 190, 196, 0.38) !important;
     color: #FFFFFF !important;
 }
 body.af-body .ann-action-btn,

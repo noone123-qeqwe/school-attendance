@@ -173,6 +173,7 @@
     @if(request()->routeIs('settings', 'profile'))
         <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
     @endif
+    <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/student-frontend.css') }}?v={{ filemtime(public_path('css/student-frontend.css')) }}">
 
     <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>

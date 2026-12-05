@@ -65,8 +65,8 @@
             margin: 0;
             padding: 0;
             touch-action: pan-y;
-            background-color: #110A0A;
-            color: #F3E7CD;
+            background-color: #0E0709;
+            color: #F3F0EC;
             font-family: 'Inter', sans-serif;
             -webkit-overflow-scrolling: touch;
         }
@@ -74,7 +74,7 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            background-color: #0b0708;
+            background-color: #0E0709;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
@@ -87,7 +87,7 @@
         .bg-scene {
             position: fixed;
             inset: 0;
-            background-color: #0b0708;
+            background-color: #0E0709;
             z-index: 0;
             overflow: hidden;
             pointer-events: none;
@@ -234,7 +234,7 @@
             content: '';
             position: absolute;
             inset: 0;
-            background: radial-gradient(380px circle at var(--mx, -200px) var(--my, -200px), rgba(229, 152, 168, 0.12), transparent 60%);
+            background: radial-gradient(380px circle at var(--mx, -200px) var(--my, -200px), rgba(216, 190, 196, 0.12), transparent 60%);
             opacity: 0;
             transition: opacity 0.25s ease;
             pointer-events: none;
@@ -276,7 +276,7 @@
             position: absolute;
             inset: 0;
             border-radius: 9999px;
-            background: rgba(110, 29, 47, 0.60);
+            background: rgba(78, 28, 40, 0.65);
             filter: blur(20px);
             transform: scale(1.25);
             pointer-events: none;
@@ -330,7 +330,7 @@
             margin: 0;
         }
         .glass-forgot-link, .glass-link-row a {
-            color: #ffd1dc;
+            color: #D8BEC4;
             text-decoration: none;
             font-weight: 600;
             font-size: 13px;
@@ -361,7 +361,7 @@
             z-index: 2;
         }
         .login-field-group:focus-within .g-icon {
-            color: #ffd1dc;
+            color: #D8BEC4;
         }
         .glass-input {
             display: block;
@@ -387,13 +387,13 @@
         .glass-input:focus {
             outline: none;
             background: rgba(11, 6, 8, 0.58);
-            border-color: rgba(229, 152, 168, 0.80);
-            box-shadow: 0 0 0 3px rgba(229, 152, 168, 0.18);
+            border-color: rgba(216, 190, 196, 0.80);
+            box-shadow: 0 0 0 3px rgba(216, 190, 196, 0.18);
         }
         .glass-card :is(button, a, input[type="checkbox"]):focus-visible,
         .login-topbar :focus-visible,
         .login-footer :focus-visible {
-            outline: 2px solid #ffd1dc;
+            outline: 2px solid #D8BEC4;
             outline-offset: 2px;
         }
         .eye-toggle, .field-clear {
@@ -439,7 +439,7 @@
             width: 16px;
             height: 16px;
             border-radius: 4px;
-            accent-color: #6e1d2f;
+            accent-color: #4E1C28;
             cursor: pointer;
         }
         .glass-btn, .fp-row {
@@ -609,7 +609,7 @@
         }
         .login-footer-version {
             font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-            color: #e598a8;
+            color: #D8BEC4;
             white-space: nowrap;
         }
         @media (max-width: 600px) {

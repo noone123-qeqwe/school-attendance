@@ -198,6 +198,7 @@
     @if(request()->routeIs('teacher.profile*'))
         <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
     @endif
+    <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/teacher-frontend.css') }}?v={{ filemtime(public_path('css/teacher-frontend.css')) }}">
 
     @if(request()->routeIs('teacher.qr*'))

@@ -13,22 +13,22 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
     <style>
         :root {
-            --primary-accent: #6E1D2F;
-            --primary-accent-hover: #822338;
-            --rose-accent: #E598A8;
-            --bg-canvas: #0B0708;
-            --card-bg: #160D10;
-            --card-surface: #1F1317;
-            --card-border: rgba(244, 224, 229, 0.12);
-            --text-main: #F6F2F3;
-            --text-muted: #B9A7AC;
+            --primary-accent: #4E1C28;
+            --primary-accent-hover: #5F2231;
+            --rose-accent: #D8BEC4;
+            --bg-canvas: #0E0709;
+            --card-bg: #180C10;
+            --card-surface: #211116;
+            --card-border: rgba(219, 207, 207, 0.12);
+            --text-main: #F3F0EC;
+            --text-muted: #B8AEAE;
             --border-radius-lg: 18px;
             --border-radius-md: 12px;
         }
 
         body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background: radial-gradient(640px circle at 15% 0%, rgba(110, 29, 47, 0.28), transparent 60%), #0B0708;
+            background: radial-gradient(640px circle at 15% 0%, rgba(119, 72, 82, 0.28), transparent 60%), #0E0709;
             color: var(--text-main);
             min-height: 100dvh;
             display: flex;
@@ -54,7 +54,7 @@
 
         .portal-header {
             padding: 28px 28px 22px;
-            background: linear-gradient(180deg, rgba(110, 29, 47, 0.26) 0%, transparent 100%);
+            background: linear-gradient(180deg, rgba(78, 28, 40, 0.28) 0%, transparent 100%);
             border-bottom: 1px solid var(--card-border);
             text-align: center;
             position: relative;
@@ -65,8 +65,8 @@
             height: 58px;
             margin: 0 auto 14px;
             border-radius: 16px;
-            background: rgba(110, 29, 47, 0.35);
-            border: 1px solid rgba(229, 152, 168, 0.35);
+            background: rgba(78, 28, 40, 0.42);
+            border: 1px solid rgba(216, 190, 196, 0.30);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -108,9 +108,9 @@
             width: 46px;
             height: 46px;
             border-radius: 12px;
-            background: linear-gradient(135deg, #6E1D2F, #420F1A);
-            border: 1px solid rgba(229, 152, 168, 0.32);
-            color: #F6F2F3;
+            background: linear-gradient(135deg, #5F2231, #340F17);
+            border: 1px solid rgba(216, 190, 196, 0.30);
+            color: #F3F0EC;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -206,33 +206,33 @@
 
         .form-control, .form-select {
             background: var(--card-surface);
-            border: 1px solid rgba(244, 224, 229, 0.16);
+            border: 1px solid rgba(219, 207, 207, 0.16);
             border-radius: var(--border-radius-md);
-            color: #F6F2F3;
+            color: #F3F0EC;
             padding: 11px 14px;
             font-size: 16px;
             transition: border-color 0.2s ease, background-color 0.2s ease;
         }
 
         .form-control:focus, .form-select:focus {
-            background: #2A191F;
+            background: #2A161D;
             border-color: var(--rose-accent);
-            box-shadow: 0 0 0 3px rgba(229, 152, 168, 0.22);
-            color: #F6F2F3;
+            box-shadow: 0 0 0 3px rgba(216, 190, 196, 0.22);
+            color: #F3F0EC;
         }
 
         .form-control::placeholder {
-            color: #A69399;
+            color: #A39698;
         }
 
         .form-select option {
-            background: #160D10;
-            color: #F6F2F3;
+            background: #180C10;
+            color: #F3F0EC;
         }
 
         /* Drag & Drop Upload Zone */
         .dropzone {
-            border: 1.5px dashed rgba(244, 224, 229, 0.22);
+            border: 1.5px dashed rgba(219, 207, 207, 0.22);
             border-radius: var(--border-radius-md);
             background: var(--card-surface);
             padding: 22px 18px;
@@ -244,7 +244,7 @@
 
         .dropzone:hover, .dropzone.dragover {
             border-color: var(--rose-accent);
-            background: rgba(110, 29, 47, 0.24);
+            background: rgba(78, 28, 40, 0.28);
         }
 
         .dropzone-icon {
@@ -336,8 +336,8 @@
         /* Submit Button */
         .btn-submit {
             background: var(--primary-accent);
-            color: #ffffff;
-            border: 1px solid rgba(229, 152, 168, 0.38);
+            color: #F3F0EC;
+            border: 1px solid rgba(216, 190, 196, 0.34);
             border-radius: var(--border-radius-md);
             padding: 13px 22px;
             min-height: 46px;
@@ -459,13 +459,13 @@
                 </div>
 
                 @if(session('error'))
-                    <div class="alert alert-danger" role="alert" style="background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.34); color: #FDA4AF; border-radius: var(--border-radius-md);">
+                    <div class="alert alert-danger" role="alert" style="background: rgba(240, 113, 132, 0.14); border-color: rgba(240, 113, 132, 0.32); color: #F5B4BE; border-radius: var(--border-radius-md);">
                         <i class="bi bi-exclamation-circle me-2"></i> {{ session('error') }}
                     </div>
                 @endif
 
                 @if($errors->any())
-                    <div class="alert alert-danger" role="alert" style="background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.34); color: #FDA4AF; border-radius: var(--border-radius-md);">
+                    <div class="alert alert-danger" role="alert" style="background: rgba(240, 113, 132, 0.14); border-color: rgba(240, 113, 132, 0.32); color: #F5B4BE; border-radius: var(--border-radius-md);">
                         <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle me-2"></i>Please review the form:</div>
                         <ul class="mb-0 ps-3 small">
                             @foreach($errors->all() as $error)
@@ -475,7 +475,7 @@
                     </div>
                 @endif
 
-                <div id="clientErrorAlert" class="alert alert-danger d-none" role="alert" style="background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.34); color: #FDA4AF; border-radius: var(--border-radius-md);">
+                <div id="clientErrorAlert" class="alert alert-danger d-none" role="alert" style="background: rgba(240, 113, 132, 0.14); border-color: rgba(240, 113, 132, 0.32); color: #F5B4BE; border-radius: var(--border-radius-md);">
                     <i class="bi bi-exclamation-circle me-2"></i> <span id="clientErrorMsg"></span>
                 </div>
 
@@ -514,7 +514,7 @@
                                 <span>Parent / Guardian Name</span>
                             </label>
                             <div class="input-group">
-                                <span class="input-group-text" style="background: #2A191F; border-color: rgba(244,224,229,0.16); color: var(--text-muted);">
+                                <span class="input-group-text" style="background: #2A161D; border-color: rgba(219, 207, 207, 0.16); color: var(--text-muted);">
                                     <i class="bi bi-person"></i>
                                 </span>
                                 <input type="text" name="parent_name" id="parentName" class="form-control" value="{{ old('parent_name') }}" autocomplete="name" placeholder="e.g. Maria Santos">
@@ -525,7 +525,7 @@
                                 <span>Contact Phone Number</span>
                             </label>
                             <div class="input-group">
-                                <span class="input-group-text" style="background: #2A191F; border-color: rgba(244,224,229,0.16); color: var(--text-muted);">
+                                <span class="input-group-text" style="background: #2A161D; border-color: rgba(219, 207, 207, 0.16); color: var(--text-muted);">
                                     <i class="bi bi-telephone"></i>
                                 </span>
                                 <input type="tel" name="parent_phone" id="parentPhone" class="form-control" value="{{ old('parent_phone') }}" autocomplete="tel" inputmode="tel" placeholder="e.g. 0917-123-4567">

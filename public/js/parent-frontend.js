@@ -29,7 +29,7 @@
 
         const metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) {
-            metaTheme.setAttribute('content', '#0B0708');
+            metaTheme.setAttribute('content', '#0E0709');
         }
     }
 

@@ -2,7 +2,7 @@
 @auth
 @if(auth()->user()->isStudent() || auth()->user()->hasRole('student'))
 <div id="studentPresenceGuardian" class="presence-guardian-float" style="display: none;">
-    <div id="presenceCard" style="background: var(--sf-surface, #160D10); border: 1px solid var(--sf-border-accent, rgba(190, 60, 90, 0.36)); border-radius: 14px; padding: 12px 14px; box-shadow: var(--sf-shadow-modal, 0 16px 36px rgba(0, 0, 0, 0.55)); color: var(--sf-text, #F8F4F5);">
+    <div id="presenceCard" style="background: var(--sf-surface, #180C10); border: 1px solid var(--sf-border-accent, rgba(216, 190, 196, 0.30)); border-radius: 14px; padding: 12px 14px; box-shadow: var(--sf-shadow-modal, 0 16px 36px rgba(0, 0, 0, 0.55)); color: var(--sf-text, #F3F0EC);">
         <div class="d-flex align-items-center justify-content-between gap-2">
             <div class="d-flex align-items-center gap-2" style="min-width: 0;">
                 <span id="presencePulseDot" style="width: 10px; height: 10px; border-radius: 50%; background: #4ade80; display: inline-block; box-shadow: 0 0 10px #4ade80; flex-shrink: 0; animation: presencePulse 2s infinite;"></span>

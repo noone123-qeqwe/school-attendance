@@ -12,8 +12,8 @@
     <style>
         body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background: radial-gradient(640px circle at 15% 0%, rgba(110, 29, 47, 0.28), transparent 60%), #0B0708;
-            color: #F6F2F3;
+            background: radial-gradient(640px circle at 15% 0%, rgba(119, 72, 82, 0.28), transparent 60%), #0E0709;
+            color: #F3F0EC;
             min-height: 100dvh;
             display: flex;
             align-items: center;
@@ -29,8 +29,8 @@
         }
 
         .result-card {
-            background: #160D10;
-            border: 1px solid rgba(244, 224, 229, 0.12);
+            background: #180C10;
+            border: 1px solid rgba(219, 207, 207, 0.12);
             border-radius: 18px;
             box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
             padding: 36px 30px 30px;
@@ -46,7 +46,7 @@
             left: 0;
             right: 0;
             height: 4px;
-            background: {{ isset($status) && $status === 'success' ? 'linear-gradient(90deg, #34D399, #6E1D2F)' : 'linear-gradient(90deg, #6E1D2F, #E598A8)' }};
+            background: {{ isset($status) && $status === 'success' ? 'linear-gradient(90deg, #45C997, #4E1C28)' : 'linear-gradient(90deg, #4E1C28, #D8BEC4)' }};
         }
 
         .icon-circle {
@@ -92,8 +92,8 @@
 
         /* Summary Info Box */
         .summary-box {
-            background: #1F1317;
-            border: 1px solid rgba(244, 224, 229, 0.1);
+            background: #211116;
+            border: 1px solid rgba(219, 207, 207, 0.11);
             border-radius: 12px;
             padding: 16px 20px;
             margin-bottom: 20px;
@@ -159,8 +159,8 @@
 
         /* Timeline Box */
         .timeline-box {
-            background: rgba(110, 29, 47, 0.22);
-            border: 1px solid rgba(229, 152, 168, 0.28);
+            background: rgba(78, 28, 40, 0.28);
+            border: 1px solid rgba(216, 190, 196, 0.28);
             border-radius: 12px;
             padding: 14px 16px;
             margin-bottom: 20px;
@@ -172,14 +172,14 @@
 
         .timeline-icon {
             font-size: 1.25rem;
-            color: #E598A8;
+            color: #D8BEC4;
             flex-shrink: 0;
             margin-top: 2px;
         }
 
         .timeline-text {
             font-size: 0.82rem;
-            color: #DCD0D3;
+            color: #DBD5D3;
             line-height: 1.45;
         }
 
@@ -193,22 +193,22 @@
             padding: 11px 18px;
             margin-bottom: 18px;
             border-radius: 12px;
-            background: #6E1D2F;
-            border: 1px solid rgba(229, 152, 168, 0.35);
-            color: #FFFFFF;
+            background: #4E1C28;
+            border: 1px solid rgba(216, 190, 196, 0.34);
+            color: #F3F0EC;
             font-size: 0.9rem;
             font-weight: 600;
             text-decoration: none;
             transition: background-color 150ms ease;
         }
         .portal-cta-btn:hover {
-            background: #822338;
+            background: #5F2231;
             color: #FFFFFF;
         }
 
         .result-footer {
             font-size: 0.75rem;
-            color: #A69399;
+            color: #A39698;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -331,7 +331,7 @@
             </a>
 
             <div class="result-footer">
-                <i class="bi bi-shield-check" style="color:#E598A8;"></i>
+                <i class="bi bi-shield-check" style="color:#D8BEC4;"></i>
                 <span>Osmeña Colleges Mobo &bull; Smart Classroom Attendance</span>
             </div>
         </div>

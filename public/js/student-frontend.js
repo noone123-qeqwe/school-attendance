@@ -23,7 +23,7 @@
 
         const metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) {
-            metaTheme.setAttribute('content', '#0C0709');
+            metaTheme.setAttribute('content', '#0E0709');
         }
     }
 
@@ -87,7 +87,7 @@
         const ctx = canvas.getContext('2d');
         if (!ctx) { canvas.remove(); return; }
 
-        const colors = ['#9F1239', '#34D399', '#FDA4AF', '#FFFFFF', '#F59E0B'];
+        const colors = ['#4E1C28', '#45C997', '#D8BEC4', '#F3F0EC', '#EAB354'];
         const particles = Array.from({ length: 64 }, () => ({
             x: canvas.width * 0.5,
             y: canvas.height * 0.42,

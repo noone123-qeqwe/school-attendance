@@ -159,6 +159,7 @@
     @if(request()->routeIs('parent.profile*'))
         <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
     @endif
+    <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/parent-frontend.css') }}?v={{ filemtime(public_path('css/parent-frontend.css')) }}">
 
     @if($reverbEnabled)

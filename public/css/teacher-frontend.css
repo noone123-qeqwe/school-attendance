@@ -1,77 +1,75 @@
 /* ==========================================================================
    Smart Classroom Attendance — Teacher Portal Frontend
-   Linear-Inspired Dark Oxblood Design System
+   Osmeña Colleges 1948 — Nocturne Medallion (Option A) Design System
    Desktop Faculty Workspace + Native Mobile App Shell
    ========================================================================== */
 
 :root,
 html[data-teacher-theme="dark"] {
     color-scheme: dark;
-    --tf-bg: #0B0708;
-    --tf-sidebar: #11090C;
-    --tf-topbar: rgba(11, 7, 8, 0.88);
-    --tf-bottomnav: rgba(17, 9, 12, 0.95);
-    --tf-surface: #160D10;
-    --tf-surface-2: #1F1317;
-    --tf-surface-3: #2A191F;
-    --tf-hover: rgba(244, 232, 235, 0.055);
-    --tf-input-bg: #120A0D;
-    --tf-border: rgba(244, 224, 229, 0.09);
-    --tf-border-strong: rgba(244, 224, 229, 0.18);
-    --tf-border-accent: rgba(229, 152, 168, 0.28);
+    --tf-bg: var(--oc-bg, #0E0709);
+    --tf-sidebar: var(--oc-sidebar, #13090C);
+    --tf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.92));
+    --tf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.96));
+    --tf-surface: var(--oc-surface, #180C10);
+    --tf-surface-2: var(--oc-surface-2, #211116);
+    --tf-surface-3: var(--oc-surface-3, #2A161D);
+    --tf-hover: var(--oc-hover, rgba(243, 240, 236, 0.06));
+    --tf-input-bg: var(--oc-input-bg, #13090C);
+    --tf-border: var(--oc-border, rgba(219, 207, 207, 0.11));
+    --tf-border-strong: var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+    --tf-border-accent: var(--oc-border-accent, rgba(216, 190, 196, 0.30));
 
-    --tf-text: #F6F2F3;
-    --tf-text-soft: #DCD0D3;
-    --tf-text-secondary: #B8A5AB;
-    --tf-text-muted: #A79299;
+    --tf-text: var(--oc-text, #F3F0EC);
+    --tf-text-soft: var(--oc-text-soft, #DBD5D3);
+    --tf-text-secondary: var(--oc-text-secondary, #B8AEAE);
+    --tf-text-muted: var(--oc-text-muted, #A39698);
 
-    --tf-brand: #6E1D2F;
-    --tf-brand-hover: #822338;
-    --tf-brand-badge: #881D34;
-    --tf-brand-pill-bg: rgba(110, 29, 47, 0.34);
-    --tf-brand-pill-border: rgba(229, 152, 168, 0.28);
-    --tf-rose: #E598A8;
-    --tf-rose-bright: #FDA4AF;
+    --tf-brand: var(--oc-brand, #4E1C28);
+    --tf-brand-hover: var(--oc-brand-hover, #5F2231);
+    --tf-brand-badge: var(--oc-brand-badge, #5F2231);
+    --tf-brand-pill-bg: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
+    --tf-brand-pill-border: var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    --tf-rose: var(--oc-accent, #D8BEC4);
+    --tf-rose-bright: var(--oc-accent-bright, #F3F0EC);
 
-    --tf-cta-bg: #F6F2F3;
-    --tf-cta-hover: #FFFFFF;
-    --tf-cta-text: #0B0708;
+    --tf-cta-bg: var(--oc-cta-bg, #F3F0EC);
+    --tf-cta-hover: var(--oc-cta-hover, #FFFFFF);
+    --tf-cta-text: var(--oc-cta-text, #180C10);
 
-    --tf-hero-glow: radial-gradient(640px circle at 12% 0%, rgba(126, 30, 52, 0.32), transparent 58%),
-                    radial-gradient(500px circle at 92% 100%, rgba(244, 236, 238, 0.05), transparent 55%),
-                    var(--tf-surface);
+    --tf-hero-glow: var(--oc-hero-glow, radial-gradient(520px circle at 8% 0%, rgba(119, 72, 82, 0.28), transparent 62%), var(--tf-surface));
 
-    --tf-emerald: #34D399;
-    --tf-emerald-bg: rgba(16, 185, 129, 0.14);
-    --tf-emerald-border: rgba(52, 211, 153, 0.30);
+    --tf-emerald: var(--oc-emerald, #45C997);
+    --tf-emerald-bg: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    --tf-emerald-border: var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
 
-    --tf-sky: #38BDF8;
-    --tf-sky-bg: rgba(56, 189, 248, 0.13);
-    --tf-sky-border: rgba(56, 189, 248, 0.30);
+    --tf-sky: var(--oc-sky, #6CB6E8);
+    --tf-sky-bg: var(--oc-sky-bg, rgba(108, 182, 232, 0.14));
+    --tf-sky-border: var(--oc-sky-border, rgba(108, 182, 232, 0.30));
 
-    --tf-amber: #F59E0B;
-    --tf-amber-text: #FBBF24;
-    --tf-amber-bg: rgba(245, 158, 11, 0.14);
-    --tf-amber-border: rgba(245, 158, 11, 0.30);
+    --tf-amber: var(--oc-amber, #D99B2B);
+    --tf-amber-text: var(--oc-amber-text, #EAB354);
+    --tf-amber-bg: var(--oc-amber-bg, rgba(234, 179, 84, 0.14));
+    --tf-amber-border: var(--oc-amber-border, rgba(234, 179, 84, 0.30));
 
-    --tf-teal: #2DD4BF;
-    --tf-teal-bg: rgba(45, 212, 191, 0.13);
-    --tf-teal-border: rgba(45, 212, 191, 0.30);
-    --tf-violet: #C084FC;
-    --tf-violet-bg: rgba(168, 85, 247, 0.14);
-    --tf-violet-border: rgba(192, 132, 252, 0.30);
-    --tf-pink: #EC4899;
+    --tf-teal: var(--oc-teal, #45C2B8);
+    --tf-teal-bg: var(--oc-teal-bg, rgba(69, 194, 184, 0.14));
+    --tf-teal-border: var(--oc-teal-border, rgba(69, 194, 184, 0.30));
+    --tf-violet: var(--oc-violet, #B794E6);
+    --tf-violet-bg: var(--oc-violet-bg, rgba(183, 148, 230, 0.14));
+    --tf-violet-border: var(--oc-violet-border, rgba(183, 148, 230, 0.30));
+    --tf-pink: var(--oc-accent, #D8BEC4);
 
-    --tf-danger: #FB7185;
-    --tf-danger-bg: rgba(244, 63, 94, 0.14);
-    --tf-danger-border: rgba(244, 63, 94, 0.30);
+    --tf-danger: var(--oc-danger, #F07184);
+    --tf-danger-bg: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    --tf-danger-border: var(--oc-danger-border, rgba(240, 113, 132, 0.30));
 
-    --tf-avatar-bg: linear-gradient(135deg, #6E1D2F, #420F1A);
-    --tf-avatar-text: #F6F2F3;
-    --tf-overlay: rgba(5, 2, 4, 0.76);
+    --tf-avatar-bg: var(--oc-avatar-bg, linear-gradient(135deg, #5F2231, #340F17));
+    --tf-avatar-text: var(--oc-avatar-text, #F3F0EC);
+    --tf-overlay: var(--oc-overlay, rgba(6, 2, 4, 0.78));
 
-    --tf-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 28px rgba(0, 0, 0, 0.22);
-    --tf-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.76);
+    --tf-shadow-card: var(--oc-shadow-card, inset 0 1px 0 rgba(243, 240, 236, 0.075), 0 10px 26px rgba(6, 1, 3, 0.36));
+    --tf-shadow-modal: var(--oc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.78));
 
     /* Legacy portal variable bridge for embedded partials */
     --portal-canvas: var(--tf-bg);
@@ -145,7 +143,7 @@ body.tf-body :is(a, button, input, select, textarea, summary, [tabindex]):focus-
 }
 
 body.tf-body ::selection {
-    background: rgba(110, 29, 47, 0.35);
+    background: rgba(78, 28, 40, 0.35);
     color: var(--tf-text);
 }
 
@@ -184,8 +182,8 @@ body.tf-body ::selection {
     opacity: 0;
     z-index: 3500;
     pointer-events: none;
-    background: linear-gradient(90deg, #6E1D2F, #E598A8, #F6F2F3);
-    box-shadow: 0 0 12px rgba(229, 152, 168, 0.8);
+    background: linear-gradient(90deg, #4E1C28, #D8BEC4, #F3F0EC);
+    box-shadow: 0 0 12px rgba(216, 190, 196, 0.8);
     transition: width 360ms var(--tf-ease), opacity 220ms ease;
 }
 .tf-nav-progress.loading {
@@ -207,9 +205,9 @@ body.tf-body ::selection {
     font-weight: 700;
     line-height: 1;
     background: var(--tf-brand-badge);
-    border: 1px solid rgba(229, 152, 168, 0.36);
-    color: #F6F2F3;
-    box-shadow: 0 0 10px rgba(136, 29, 52, 0.45);
+    border: 1px solid rgba(216, 190, 196, 0.36);
+    color: #F3F0EC;
+    box-shadow: 0 0 10px rgba(95, 34, 49, 0.45);
     font-variant-numeric: tabular-nums;
 }
 
@@ -446,7 +444,7 @@ body.tf-body ::selection {
     height: 30px;
     border-radius: 50%;
     background: var(--tf-avatar-bg);
-    border: 1px solid rgba(229, 152, 168, 0.35);
+    border: 1px solid rgba(216, 190, 196, 0.35);
     color: var(--tf-avatar-text);
     font-size: 11px;
     font-weight: 700;
@@ -829,7 +827,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     padding: 11px 14px;
     border-bottom: 1px solid var(--tf-border);
 }
-.tf-notif-dd-item.is-unread { background: rgba(110, 29, 47, 0.09); }
+.tf-notif-dd-item.is-unread { background: rgba(78, 28, 40, 0.09); }
 .tf-notif-dd-dot {
     width: 7px;
     height: 7px;
@@ -1025,7 +1023,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 
 .tf-btn-maroon {
     background: var(--tf-brand);
-    border-color: rgba(229, 152, 168, 0.35);
+    border-color: rgba(216, 190, 196, 0.35);
     color: #FFFFFF;
 }
 .tf-btn-maroon:hover { background: var(--tf-brand-hover); color: #FFFFFF; }
@@ -1053,7 +1051,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     border-color: var(--tf-danger-border);
     color: var(--tf-danger);
 }
-.tf-btn-danger:hover { background: rgba(244, 63, 94, 0.24); color: var(--tf-danger); }
+.tf-btn-danger:hover { background: rgba(240, 113, 132, 0.24); color: var(--tf-danger); }
 
 .tf-btn-locked {
     background: var(--tf-surface-2);
@@ -1162,7 +1160,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     height: 48px;
     border-radius: 14px;
     background: var(--tf-avatar-bg);
-    border: 1px solid rgba(229, 152, 168, 0.35);
+    border: 1px solid rgba(216, 190, 196, 0.35);
     color: var(--tf-avatar-text);
     font-size: 15px;
     font-weight: 700;
@@ -1831,9 +1829,9 @@ body.tf-body .adm-table tbody td {
     height: 54px;
     border-radius: 16px;
     background: var(--tf-brand);
-    border: 1px solid rgba(229, 152, 168, 0.45);
+    border: 1px solid rgba(216, 190, 196, 0.45);
     color: #FFFFFF;
-    box-shadow: 0 8px 24px rgba(110, 29, 47, 0.65);
+    box-shadow: 0 8px 24px rgba(78, 28, 40, 0.65);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2203,7 +2201,7 @@ body.tf-body .form-select:focus {
     background: var(--tf-input-bg);
     border-color: var(--tf-rose);
     color: var(--tf-text);
-    box-shadow: 0 0 0 3px rgba(110, 29, 47, 0.22);
+    box-shadow: 0 0 0 3px rgba(78, 28, 40, 0.22);
 }
 body.tf-body select option { background: var(--tf-surface); color: var(--tf-text); }
 body.tf-body .ds-label,
@@ -2694,7 +2692,7 @@ body.tf-body .qr-container {
 body.tf-body .qr-container.active {
     background: var(--tf-surface-2) !important;
     border-color: var(--tf-rose) !important;
-    box-shadow: 0 0 36px rgba(110, 29, 47, 0.25) !important;
+    box-shadow: 0 0 36px rgba(78, 28, 40, 0.25) !important;
 }
 body.tf-body .modern-btn {
     background: var(--tf-cta-bg) !important;
@@ -2709,7 +2707,7 @@ body.tf-body .modern-btn.secondary {
 }
 body.tf-body .modern-btn.danger {
     background: var(--tf-brand) !important;
-    border: 1px solid rgba(229, 152, 168, 0.35) !important;
+    border: 1px solid rgba(216, 190, 196, 0.35) !important;
     color: #FFFFFF !important;
 }
 body.tf-body .stat-item {
@@ -2741,7 +2739,7 @@ body.tf-body .fc .fc-daygrid-day-frame {
     border-color: var(--tf-border) !important;
 }
 body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
-    background: rgba(110, 29, 47, 0.36) !important;
+    background: rgba(78, 28, 40, 0.36) !important;
     border: 1.5px solid var(--tf-rose) !important;
     box-shadow: none !important;
 }
@@ -3089,7 +3087,7 @@ body.tf-body.keyboard-open .tf-content {
 
 .tf-cal-filter-pill.active {
     background: var(--tf-brand);
-    border-color: rgba(229, 152, 168, 0.42);
+    border-color: rgba(216, 190, 196, 0.42);
     color: #FFFFFF;
 }
 
@@ -3293,7 +3291,7 @@ body.tf-body.keyboard-open .tf-content {
 
 .tf-cal-cell.is-selected {
     border-color: var(--tf-rose-bright) !important;
-    box-shadow: 0 0 0 2px var(--tf-brand-pill-bg), 0 6px 16px rgba(110, 29, 47, 0.28);
+    box-shadow: 0 0 0 2px var(--tf-brand-pill-bg), 0 6px 16px rgba(78, 28, 40, 0.28);
     background: var(--tf-surface-3);
 }
 
@@ -3764,7 +3762,7 @@ body.tf-body.keyboard-open .tf-content {
     }
     .tf-cal-cell.is-selected {
         background: var(--tf-brand) !important;
-        border-color: rgba(253, 164, 175, 0.58) !important;
+        border-color: rgba(216, 190, 196, 0.58) !important;
         color: #FFFFFF !important;
     }
     .tf-cal-cell.is-selected .tf-cal-num {

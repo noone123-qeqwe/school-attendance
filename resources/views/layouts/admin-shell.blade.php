@@ -94,7 +94,7 @@
                 document.documentElement.setAttribute('data-admin-theme', 'dark');
                 document.documentElement.classList.add('dark');
                 var meta = document.querySelector('meta[name="theme-color"]');
-                if (meta) meta.setAttribute('content', '#0B0708');
+                if (meta) meta.setAttribute('content', '#0E0709');
             } catch (e) {}
         })();
     </script>
@@ -108,6 +108,7 @@
     @if(request()->routeIs('admin.profile*'))
         <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
     @endif
+    <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/command-palette.css') }}?v={{ filemtime(public_path('css/command-palette.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin-frontend.css') }}?v={{ filemtime(public_path('css/admin-frontend.css')) }}">
     <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>

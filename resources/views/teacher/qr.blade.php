@@ -50,7 +50,7 @@
 .qr-container.active {
     background: var(--tf-surface-2);
     border: 2px solid var(--tf-rose);
-    box-shadow: 0 0 32px rgba(110, 29, 47, 0.24);
+    box-shadow: 0 0 32px rgba(78, 28, 40, 0.28);
 }
 
 .qr-container img {
@@ -87,8 +87,8 @@
 
 .modern-btn.danger {
     background: var(--tf-brand) !important;
-    color: #ffffff !important;
-    border: 1px solid rgba(229, 152, 168, 0.35) !important;
+    color: #F3F0EC !important;
+    border: 1px solid rgba(216, 190, 196, 0.35) !important;
     box-shadow: none !important;
 }
 
@@ -303,8 +303,8 @@
 .qr-alert-info { background: var(--tf-sky-bg); border: 1px solid var(--tf-sky-border); color: var(--tf-sky); }
 
 .projector-ticker-container {
-    background: rgba(22, 13, 16, 0.85);
-    border: 1px solid rgba(229, 152, 168, 0.25);
+    background: rgba(24, 12, 16, 0.88);
+    border: 1px solid rgba(216, 190, 196, 0.25);
     border-radius: 18px;
     padding: 12px 18px;
     backdrop-filter: blur(16px);
@@ -330,14 +330,14 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: rgba(11, 7, 8, 0.72);
-    border: 1px solid rgba(229, 152, 168, 0.28);
+    background: rgba(14, 7, 9, 0.78);
+    border: 1px solid rgba(216, 190, 196, 0.28);
     border-radius: 999px;
     padding: 5px 12px;
     white-space: nowrap;
 }
-.projector-chip .chip-name { font-weight: 700; color: #f6f2f3; font-size: 0.86rem; }
-.projector-chip .chip-time { font-size: 0.72rem; color: #e598a8; font-family: var(--tf-font-mono); }
+.projector-chip .chip-name { font-weight: 700; color: #F3F0EC; font-size: 0.86rem; }
+.projector-chip .chip-time { font-size: 0.72rem; color: #D8BEC4; font-family: var(--tf-font-mono); }
 
 @media (max-width: 768px) {
     #mainSection,

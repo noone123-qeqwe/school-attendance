@@ -9,8 +9,8 @@
         align-items: center;
         min-height: 100dvh;
         padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-        background: var(--sf-bg, #0C0709);
-        color: var(--sf-text, #F8F4F5);
+        background: var(--sf-bg, #0E0709);
+        color: var(--sf-text, #F3F0EC);
         font-family: var(--sf-font-sans, 'Inter', system-ui, sans-serif);
     }
 

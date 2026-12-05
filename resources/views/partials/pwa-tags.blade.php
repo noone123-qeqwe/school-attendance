@@ -19,13 +19,13 @@
     }
 @endphp
 <!-- PWA Head Meta Tags -->
-<meta name="theme-color" content="#0C0709">
+<meta name="theme-color" content="#0E0709">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Smart Attendance">
 <meta name="application-name" content="Smart Attendance">
-<meta name="msapplication-TileColor" content="#141010">
+<meta name="msapplication-TileColor" content="#0E0709">
 <meta name="msapplication-TileImage" content="/images/icons/icon-144x144.png">
 <meta name="app-installed-version" content="{{ $installedVersion }}">
 <meta name="app-installed-version-tag" content="v{{ ltrim($installedVersion, 'vV ') }}">

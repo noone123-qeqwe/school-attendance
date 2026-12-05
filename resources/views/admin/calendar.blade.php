@@ -141,7 +141,7 @@
     .af-cal-tile.today {
         background: var(--af-brand-pill-bg);
         border: 1.5px solid var(--af-rose);
-        box-shadow: 0 0 0 2px rgba(229, 152, 168, 0.14);
+        box-shadow: 0 0 0 2px rgba(216, 190, 196, 0.14);
     }
     .af-cal-tile.today .af-cal-day-num {
         color: var(--af-rose-bright);
@@ -536,15 +536,15 @@ function openHcalDateDetails(dateKey, formattedDate) {
         events.forEach((evt, idx) => {
             const isHoliday = evt.source === 'holiday';
             const typeColorMap = {
-                national: '#F43F5E',
-                local: '#F59E0B',
-                school: '#E598A8',
-                no_class: '#818CF8',
-                announcement: '#38BDF8',
-                event: '#34D399',
-                school_event: '#34D399'
+                national: '#F07184',
+                local: '#EAB354',
+                school: '#D8BEC4',
+                no_class: '#B794E6',
+                announcement: '#6CB6E8',
+                event: '#45C997',
+                school_event: '#45C997'
             };
-            const borderColor = typeColorMap[evt.type] || '#E598A8';
+            const borderColor = typeColorMap[evt.type] || '#D8BEC4';
             const csrfToken = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '';
             const safeId = Number.parseInt(evt.id, 10);
 

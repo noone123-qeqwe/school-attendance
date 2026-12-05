@@ -788,10 +788,10 @@ class StudentDashboardAndSidebarTest extends TestCase
             ->assertSee('id="startBioBtn"', false)
             ->assertSee('id="deviceList"', false);
 
-        // Biometric studio CSS + Oxblood/Porcelain harmonization
+        // Biometric studio CSS + Option A Nocturne Medallion harmonization
         $bioCss = file_get_contents(public_path('css/biometric-flow.css'));
         $this->assertNotFalse($bioCss);
-        $this->assertStringContainsString('--bio-canvas: var(--sf-bg, #0C0709);', $bioCss);
+        $this->assertStringContainsString('--bio-canvas: var(--sf-bg, #0E0709);', $bioCss);
         $this->assertStringContainsString('.bio-sensor-pad', $bioCss);
         $this->assertStringContainsString('#biometricModal .bio-modal-card', $bioCss);
         $this->assertStringNotContainsString('#0f0407', $bioCss);
@@ -867,32 +867,52 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->flushSession();
         $this->get('/offline')->assertNotFound();
 
-        // Verify Dark Oxblood-only tokens in student-frontend.css (Light Porcelain removed)
+        // Verify Option A Nocturne Medallion master tokens and unified role stylesheets (zero pink drift)
+        $osmenaTokensCss = file_get_contents(public_path('css/osmena-tokens.css'));
+        $this->assertNotFalse($osmenaTokensCss);
+        $this->assertStringContainsString('--oc-bg: #0E0709;', $osmenaTokensCss);
+        $this->assertStringContainsString('--oc-surface: #180C10;', $osmenaTokensCss);
+        $this->assertStringContainsString('--oc-brand: #4E1C28;', $osmenaTokensCss);
+        $this->assertStringContainsString('--oc-accent: #D8BEC4;', $osmenaTokensCss);
+        $this->assertStringContainsString('--oc-text: #F3F0EC;', $osmenaTokensCss);
+
         $frontendCss = file_get_contents(public_path('css/student-frontend.css'));
         $this->assertNotFalse($frontendCss);
-        $this->assertStringContainsString('--sf-bg: #0C0709;', $frontendCss);
-        $this->assertStringContainsString('--sf-surface: #160D10;', $frontendCss);
+        $this->assertStringContainsString('--sf-bg: var(--oc-bg, #0E0709);', $frontendCss);
+        $this->assertStringContainsString('--sf-surface: var(--oc-surface, #180C10);', $frontendCss);
         $this->assertStringNotContainsString('[data-student-theme="light"]', $frontendCss);
         $this->assertStringNotContainsString('--sf-bg: #F7F3F4;', $frontendCss);
         $this->assertStringContainsString('.sf-cmd-card', $frontendCss);
         $this->assertStringContainsString('.sf-drawer', $frontendCss);
         $this->assertStringNotContainsString('background-attachment: fixed', $frontendCss);
 
-        // Admin, Teacher & Shared design tokens stay intact
+        // All four role stylesheets stay unified on Option A with zero legacy berry/pink hexes
         $tokensCss = file_get_contents(public_path('css/design-tokens.css'));
         $premiumCss = file_get_contents(public_path('css/premium.css'));
         $adminCss = file_get_contents(public_path('css/admin-frontend.css'));
         $teacherCss = file_get_contents(public_path('css/teacher-frontend.css'));
+        $parentCss = file_get_contents(public_path('css/parent-frontend.css'));
         $this->assertNotFalse($tokensCss);
         $this->assertNotFalse($premiumCss);
         $this->assertNotFalse($adminCss);
         $this->assertNotFalse($teacherCss);
+        $this->assertNotFalse($parentCss);
         $this->assertMatchesRegularExpression('/--ds-bg:\s*#141010;/', $tokensCss);
         $this->assertStringContainsString('--ds-surface-glass: rgba(28, 18, 18, 0.88);', $tokensCss);
         $this->assertStringContainsString('rgba(24, 17, 17, 0.94)', $premiumCss);
         $this->assertStringNotContainsString('rgba(45, 10, 10, 0.98)', $premiumCss);
         $this->assertStringNotContainsString('[data-admin-theme="light"]', $adminCss);
         $this->assertStringNotContainsString('[data-teacher-theme="light"]', $teacherCss);
+        $this->assertStringNotContainsString('[data-parent-theme="light"]', $parentCss);
+        foreach ([$frontendCss, $teacherCss, $parentCss, $adminCss] as $roleCss) {
+            $this->assertStringContainsString('var(--oc-brand, #4E1C28)', $roleCss);
+            $this->assertStringContainsString('var(--oc-accent, #D8BEC4)', $roleCss);
+            $this->assertStringNotContainsString('#7F1D2E', $roleCss);
+            $this->assertStringNotContainsString('#6E1D2F', $roleCss);
+            $this->assertStringNotContainsString('#E598A8', $roleCss);
+            $this->assertStringNotContainsString('#E892A2', $roleCss);
+            $this->assertStringNotContainsString('#FDA4AF', $roleCss);
+        }
         $this->assertFileDoesNotExist(public_path('css/admin-theme.css'));
         $this->assertFileDoesNotExist(public_path('css/teacher-portal-redesign.css'));
     }

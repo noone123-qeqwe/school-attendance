@@ -1,75 +1,75 @@
 /* ==========================================================================
    Smart Classroom Attendance — Student Portal Frontend
-   Linear-Inspired Dark Oxblood Design System
+   Osmeña Colleges 1948 — Nocturne Medallion (Option A) Design System
    Desktop Workspace + Native Mobile App Shell
    ========================================================================== */
 
 :root,
 html[data-student-theme="dark"] {
     color-scheme: dark;
-    --sf-bg: #0C0709;
-    --sf-sidebar: #11090C;
-    --sf-topbar: rgba(11, 7, 9, 0.90);
-    --sf-bottomnav: rgba(17, 9, 12, 0.94);
-    --sf-surface: #160D10;
-    --sf-surface-2: #1F1317;
-    --sf-surface-3: #2A191F;
-    --sf-surface-hover: #211419;
-    --sf-input-bg: #120A0D;
-    --sf-border: rgba(255, 215, 224, 0.085);
-    --sf-border-strong: rgba(255, 215, 224, 0.15);
-    --sf-border-accent: rgba(190, 60, 90, 0.36);
+    --sf-bg: var(--oc-bg, #0E0709);
+    --sf-sidebar: var(--oc-sidebar, #13090C);
+    --sf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.92));
+    --sf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.96));
+    --sf-surface: var(--oc-surface, #180C10);
+    --sf-surface-2: var(--oc-surface-2, #211116);
+    --sf-surface-3: var(--oc-surface-3, #2A161D);
+    --sf-surface-hover: var(--oc-surface-hover, #241319);
+    --sf-input-bg: var(--oc-input-bg, #13090C);
+    --sf-border: var(--oc-border, rgba(219, 207, 207, 0.11));
+    --sf-border-strong: var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+    --sf-border-accent: var(--oc-border-accent, rgba(216, 190, 196, 0.30));
 
-    --sf-text: #F8F4F5;
-    --sf-text-soft: #DCD0D3;
-    --sf-text-secondary: #B8AAAE;
-    --sf-text-muted: #9B8D92;
+    --sf-text: var(--oc-text, #F3F0EC);
+    --sf-text-soft: var(--oc-text-soft, #DBD5D3);
+    --sf-text-secondary: var(--oc-text-secondary, #B8AEAE);
+    --sf-text-muted: var(--oc-text-muted, #A39698);
 
-    --sf-brand: #7F1D2E;
-    --sf-brand-hover: #B11B45;
-    --sf-brand-strong: #9F1239;
-    --sf-brand-soft: rgba(127, 29, 46, 0.24);
-    --sf-rose: #E892A2;
-    --sf-rose-bright: #FDA4AF;
+    --sf-brand: var(--oc-brand, #4E1C28);
+    --sf-brand-hover: var(--oc-brand-hover, #5F2231);
+    --sf-brand-strong: var(--oc-brand-strong, #642535);
+    --sf-brand-soft: var(--oc-brand-soft, rgba(78, 28, 40, 0.28));
+    --sf-rose: var(--oc-accent, #D8BEC4);
+    --sf-rose-bright: var(--oc-accent-bright, #F3F0EC);
 
-    --sf-cta-bg: #F8F5F6;
-    --sf-cta-hover: #FFFFFF;
-    --sf-cta-text: #140A0D;
+    --sf-cta-bg: var(--oc-cta-bg, #F3F0EC);
+    --sf-cta-hover: var(--oc-cta-hover, #FFFFFF);
+    --sf-cta-text: var(--oc-cta-text, #180C10);
 
-    --sf-nav-active-bg: rgba(110, 29, 47, 0.32);
-    --sf-nav-active-border: rgba(229, 152, 168, 0.28);
-    --sf-nav-active-text: #F6F2F3;
+    --sf-nav-active-bg: var(--oc-nav-active-bg, linear-gradient(90deg, rgba(78, 28, 40, 0.48) 0%, rgba(33, 17, 22, 0.85) 100%));
+    --sf-nav-active-border: var(--oc-nav-active-border, rgba(216, 190, 196, 0.26));
+    --sf-nav-active-text: var(--oc-nav-active-text, #F3F0EC);
 
-    --sf-hero-glow: radial-gradient(ellipse 68% 92% at 14% 0%, rgba(145, 24, 54, 0.28) 0%, rgba(65, 16, 29, 0.14) 44%, transparent 74%), var(--sf-surface);
+    --sf-hero-glow: var(--oc-hero-glow, radial-gradient(520px circle at 8% 0%, rgba(119, 72, 82, 0.28), transparent 62%), var(--sf-surface));
 
-    --sf-emerald: #34D399;
-    --sf-emerald-bg: rgba(16, 185, 129, 0.12);
-    --sf-emerald-border: rgba(52, 211, 153, 0.28);
+    --sf-emerald: var(--oc-emerald, #45C997);
+    --sf-emerald-bg: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    --sf-emerald-border: var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
 
-    --sf-sky: #38BDF8;
-    --sf-sky-bg: rgba(56, 189, 248, 0.12);
-    --sf-sky-border: rgba(56, 189, 248, 0.28);
+    --sf-sky: var(--oc-sky, #6CB6E8);
+    --sf-sky-bg: var(--oc-sky-bg, rgba(108, 182, 232, 0.14));
+    --sf-sky-border: var(--oc-sky-border, rgba(108, 182, 232, 0.30));
 
-    --sf-amber: #F59E0B;
-    --sf-amber-text: #FCD34D;
-    --sf-amber-bg: rgba(245, 158, 11, 0.13);
-    --sf-amber-border: rgba(245, 158, 11, 0.28);
+    --sf-amber: var(--oc-amber, #D99B2B);
+    --sf-amber-text: var(--oc-amber-text, #EAB354);
+    --sf-amber-bg: var(--oc-amber-bg, rgba(234, 179, 84, 0.14));
+    --sf-amber-border: var(--oc-amber-border, rgba(234, 179, 84, 0.30));
 
-    --sf-teal: #2DD4BF;
-    --sf-teal-bg: rgba(45, 212, 191, 0.12);
-    --sf-teal-border: rgba(45, 212, 191, 0.34);
+    --sf-teal: var(--oc-teal, #45C2B8);
+    --sf-teal-bg: var(--oc-teal-bg, rgba(69, 194, 184, 0.14));
+    --sf-teal-border: var(--oc-teal-border, rgba(69, 194, 184, 0.30));
 
-    --sf-danger: #FB7185;
-    --sf-danger-bg: rgba(244, 63, 94, 0.12);
-    --sf-danger-border: rgba(244, 63, 94, 0.30);
+    --sf-danger: var(--oc-danger, #F07184);
+    --sf-danger-bg: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    --sf-danger-border: var(--oc-danger-border, rgba(240, 113, 132, 0.30));
 
-    --sf-avatar-bg: linear-gradient(135deg, #6E1D2F, #420F1A);
-    --sf-avatar-text: #FAF5F6;
-    --sf-overlay: rgba(7, 3, 5, 0.72);
+    --sf-avatar-bg: var(--oc-avatar-bg, linear-gradient(135deg, #5F2231, #340F17));
+    --sf-avatar-text: var(--oc-avatar-text, #F3F0EC);
+    --sf-overlay: var(--oc-overlay, rgba(6, 2, 4, 0.78));
 
-    --sf-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --sf-shadow-md: 0 12px 30px rgba(0, 0, 0, 0.48);
-    --sf-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.74);
+    --sf-shadow-sm: var(--oc-shadow-sm, 0 1px 2px rgba(6, 1, 3, 0.40));
+    --sf-shadow-md: var(--oc-shadow-card, inset 0 1px 0 rgba(243, 240, 236, 0.075), 0 10px 26px rgba(6, 1, 3, 0.36));
+    --sf-shadow-modal: var(--oc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.78));
 
     --sf-sidebar-w: 248px;
     --sf-sidebar-mini-w: 64px;
@@ -138,7 +138,7 @@ body.sf-body :is(a, button, input, select, textarea, summary, [tabindex]):focus-
 }
 
 body.sf-body ::selection {
-    background: rgba(159, 18, 57, 0.32);
+    background: rgba(78, 28, 40, 0.32);
     color: var(--sf-text);
 }
 
@@ -430,15 +430,15 @@ body.sf-body ::selection {
     font-size: 10.5px;
     font-weight: 700;
     line-height: 1;
-    background: #881D34;
-    border: 1px solid rgba(229, 152, 168, 0.36);
-    color: #F6F2F3;
-    box-shadow: 0 0 10px rgba(136, 29, 52, 0.45);
+    background: #5F2231;
+    border: 1px solid rgba(216, 190, 196, 0.36);
+    color: #F3F0EC;
+    box-shadow: 0 0 10px rgba(95, 34, 49, 0.45);
     font-variant-numeric: tabular-nums;
 }
 
 .sf-nav-item.active .sf-nav-badge {
-    color: #F6F2F3;
+    color: #F3F0EC;
 }
 
 .sf-sidebar.collapsed .sf-nav-item {
@@ -496,7 +496,7 @@ body.sf-body ::selection {
     justify-content: center;
     flex-shrink: 0;
     overflow: hidden;
-    border: 1px solid rgba(229, 152, 168, 0.35);
+    border: 1px solid rgba(216, 190, 196, 0.35);
 }
 
 .sf-avatar img {
@@ -1096,7 +1096,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-btn-danger:hover:not(:disabled) {
-    background: rgba(244, 63, 94, 0.20);
+    background: rgba(240, 113, 132, 0.20);
 }
 
 .sf-btn-sm {
@@ -2852,9 +2852,9 @@ a.sf-minical-day:hover {
 
 .scal-tile.is-selected-day {
     background: var(--sf-brand) !important;
-    border-color: rgba(253, 164, 175, 0.58) !important;
+    border-color: rgba(216, 190, 196, 0.58) !important;
     color: #FFFFFF !important;
-    box-shadow: 0 6px 16px rgba(110, 29, 47, 0.38);
+    box-shadow: 0 6px 16px rgba(78, 28, 40, 0.38);
     transform: translateY(-1px);
 }
 
@@ -3879,7 +3879,7 @@ a.sf-minical-day:hover {
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 48px rgba(159, 18, 57, 0.16);
+    box-shadow: 0 0 48px rgba(78, 28, 40, 0.16);
 }
 
 .sf-viewfinder #reader {
@@ -3917,7 +3917,7 @@ a.sf-minical-day:hover {
     right: 16px;
     height: 2px;
     background: linear-gradient(90deg, transparent, var(--sf-rose-bright), transparent);
-    box-shadow: 0 0 14px rgba(253, 164, 175, 0.85);
+    box-shadow: 0 0 14px rgba(216, 190, 196, 0.85);
     z-index: 5;
     pointer-events: none;
     will-change: transform, opacity;
@@ -4029,13 +4029,13 @@ a.sf-minical-day:hover {
     height: 52px;
     border-radius: 15px;
     background: linear-gradient(145deg, #8F1D36 0%, #6B1326 100%);
-    border: 1px solid rgba(253, 164, 175, 0.34);
+    border: 1px solid rgba(216, 190, 196, 0.34);
     color: #FFFFFF;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     transform: translateY(-12px);
-    box-shadow: 0 8px 24px rgba(159, 18, 57, 0.52), 0 0 0 4px var(--sf-bg);
+    box-shadow: 0 8px 24px rgba(78, 28, 40, 0.52), 0 0 0 4px var(--sf-bg);
     transition: transform 140ms var(--sf-ease), box-shadow 140ms ease;
 }
 
@@ -4477,8 +4477,8 @@ body.sf-scanner-mode .presence-guardian-float {
     opacity: 0;
     transform: scaleX(0);
     transform-origin: left center;
-    background: linear-gradient(90deg, var(--sf-brand, #9F1239) 0%, var(--sf-rose, #FDA4AF) 60%, var(--sf-brand, #9F1239) 100%);
-    box-shadow: 0 0 10px rgba(253, 164, 175, 0.45);
+    background: linear-gradient(90deg, var(--sf-brand, #4E1C28) 0%, var(--sf-rose, #D8BEC4) 60%, var(--sf-brand, #4E1C28) 100%);
+    box-shadow: 0 0 10px rgba(216, 190, 196, 0.45);
     transition: opacity 150ms ease;
 }
 

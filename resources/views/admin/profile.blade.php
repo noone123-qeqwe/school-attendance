@@ -120,7 +120,7 @@
     .adm-form-input:focus,
     .adm-input:focus {
         border-color: var(--af-rose);
-        box-shadow: 0 0 0 2px rgba(229, 152, 168, 0.18);
+        box-shadow: 0 0 0 2px rgba(216, 190, 196, 0.18);
     }
     .pw-wrap { position: relative; }
     .pw-wrap .adm-form-input { padding-right: 44px; }
@@ -137,8 +137,8 @@
         padding: 10px 22px;
         background: var(--af-brand-grad);
         color: #ffffff; font-weight: 600; font-size: 0.84rem;
-        border: 1px solid rgba(229, 152, 168, 0.38); border-radius: 10px; cursor: pointer;
-        box-shadow: 0 3px 12px rgba(110, 29, 47, 0.32);
+        border: 1px solid rgba(216, 190, 196, 0.38); border-radius: 10px; cursor: pointer;
+        box-shadow: 0 3px 12px rgba(78, 28, 40, 0.32);
         transition: filter 0.16s ease, transform 0.12s ease;
     }
     .adm-save-btn:hover { filter: brightness(1.08); }

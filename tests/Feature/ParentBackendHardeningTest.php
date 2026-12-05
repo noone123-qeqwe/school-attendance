@@ -941,7 +941,7 @@ class ParentBackendHardeningTest extends TestCase
         $guestFormUrl = URL::temporarySignedRoute('guest.excuse', now()->addHour(), ['attendance' => $guestAtt->id]);
         $guestFormHtml = $this->get($guestFormUrl)->assertOk()->getContent();
         $this->assertStringContainsString('new DataTransfer()', $guestFormHtml);
-        $this->assertStringContainsString('#6E1D2F', $guestFormHtml);
+        $this->assertStringContainsString('#4E1C28', $guestFormHtml);
 
         $guestResultHtml = view('parent.guest-excuse-result', [
             'status' => 'success',

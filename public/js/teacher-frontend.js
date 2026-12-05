@@ -19,7 +19,7 @@
             localStorage.removeItem(THEME_KEY);
         } catch (e) {}
         const metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) metaTheme.setAttribute('content', '#0B0708');
+        if (metaTheme) metaTheme.setAttribute('content', '#0E0709');
     }
 
     /* ── 2. Unified Toast Engine ──────────────────────────────────────────── */

@@ -17,7 +17,7 @@
         document.documentElement.setAttribute('data-admin-theme', 'dark');
         document.documentElement.classList.add('dark');
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', '#0B0708');
+        if (meta) meta.setAttribute('content', '#0E0709');
         try {
             localStorage.removeItem(THEME_KEY);
         } catch (e) {}

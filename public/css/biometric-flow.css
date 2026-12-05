@@ -9,37 +9,37 @@
    ========================================================================== */
 
 .biometric-flow-page {
-    --bio-canvas: var(--sf-bg, #0C0709);
-    --bio-surface: var(--sf-surface, #160D10);
-    --bio-surface-2: var(--sf-surface-2, #1F1317);
-    --bio-surface-3: var(--sf-surface-3, #2A191F);
-    --bio-seal-mid: var(--sf-brand, #7F1D2E);
-    --bio-seal-bright: var(--sf-brand-strong, #9F1239);
-    --bio-rose: var(--sf-rose, #E892A2);
-    --bio-silver: var(--sf-text, #F8F4F5);
-    --bio-silver-bright: var(--sf-text, #F8F4F5);
-    --bio-cta-grad: var(--sf-cta-bg, #F8F5F6);
-    --bio-cta-ink: var(--sf-cta-text, #140A0D);
-    --bio-border: var(--sf-border, rgba(255, 215, 224, 0.085));
-    --bio-border-strong: var(--sf-border-strong, rgba(255, 215, 224, 0.15));
-    --bio-emerald: var(--sf-emerald, #34D399);
-    --bio-amber: var(--sf-amber, #F59E0B);
-    --bio-danger: var(--sf-danger, #FB7185);
-    --bio-sky: var(--sf-sky, #38BDF8);
+    --bio-canvas: var(--sf-bg, #0E0709);
+    --bio-surface: var(--sf-surface, #180C10);
+    --bio-surface-2: var(--sf-surface-2, #211116);
+    --bio-surface-3: var(--sf-surface-3, #2A161D);
+    --bio-seal-mid: var(--sf-brand, #4E1C28);
+    --bio-seal-bright: var(--sf-brand-strong, #642535);
+    --bio-rose: var(--sf-rose, #D8BEC4);
+    --bio-silver: var(--sf-text, #F3F0EC);
+    --bio-silver-bright: var(--sf-text, #F3F0EC);
+    --bio-cta-grad: var(--sf-cta-bg, #F3F0EC);
+    --bio-cta-ink: var(--sf-cta-text, #180C10);
+    --bio-border: var(--sf-border, rgba(219, 207, 207, 0.11));
+    --bio-border-strong: var(--sf-border-strong, rgba(219, 207, 207, 0.22));
+    --bio-emerald: var(--sf-emerald, #45C997);
+    --bio-amber: var(--sf-amber, #D99B2B);
+    --bio-danger: var(--sf-danger, #F07184);
+    --bio-sky: var(--sf-sky, #6CB6E8);
 
     /* Legacy token aliases mapped cleanly */
-    --gold-primary: var(--sf-rose, #E892A2);
-    --gold-border: var(--sf-border, rgba(255, 215, 224, 0.085));
-    --gold-subtle: var(--sf-brand-soft, rgba(127, 29, 46, 0.24));
-    --surface-card: var(--sf-surface, #160D10);
-    --text-primary: var(--sf-text, #F8F4F5);
-    --text-secondary: var(--sf-text-secondary, #A6979B);
-    --text-muted: var(--sf-text-muted, #75676B);
+    --gold-primary: var(--sf-rose, #D8BEC4);
+    --gold-border: var(--sf-border, rgba(219, 207, 207, 0.11));
+    --gold-subtle: var(--sf-brand-soft, rgba(78, 28, 40, 0.28));
+    --surface-card: var(--sf-surface, #180C10);
+    --text-primary: var(--sf-text, #F3F0EC);
+    --text-secondary: var(--sf-text-secondary, #B8AEAE);
+    --text-muted: var(--sf-text-muted, #A39698);
 
     margin: 0;
     min-height: 100dvh;
-    background: var(--sf-bg, #0C0709);
-    color: var(--sf-text, #F8F4F5);
+    background: var(--sf-bg, #0E0709);
+    color: var(--sf-text, #F3F0EC);
     font: 1rem/1.55 var(--sf-font-sans, 'Inter', system-ui, sans-serif);
     -webkit-font-smoothing: antialiased;
 }

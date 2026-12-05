@@ -437,7 +437,7 @@
 
         /* Tap highlighting */
         .fc .fc-daygrid-day {
-            -webkit-tap-highlight-color: rgba(229, 152, 168, 0.14);
+            -webkit-tap-highlight-color: rgba(216, 190, 196, 0.14);
             cursor: pointer;
         }
 
@@ -669,10 +669,10 @@
             
             <div style="padding: 0 20px;">
                 <div class="legend-container">
-                    <div class="legend-item"><div class="legend-dot" style="background: #60a5fa;"></div> Class</div>
-                    <div class="legend-item"><div class="legend-dot" style="background: #ec4899;"></div> Exam</div>
-                    <div class="legend-item"><div class="legend-dot" style="background: #a78bfa;"></div> School Event</div>
-                    <div class="legend-item"><div class="legend-dot" style="background: #4ade80;"></div> Holiday</div>
+                    <div class="legend-item"><div class="legend-dot" style="background: #6CB6E8;"></div> Class</div>
+                    <div class="legend-item"><div class="legend-dot" style="background: #D8BEC4;"></div> Exam</div>
+                    <div class="legend-item"><div class="legend-dot" style="background: #B794E6;"></div> School Event</div>
+                    <div class="legend-item"><div class="legend-dot" style="background: #45C997;"></div> Holiday</div>
                 </div>
             </div>
             
