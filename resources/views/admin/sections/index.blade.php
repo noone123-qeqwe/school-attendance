@@ -56,7 +56,7 @@
                         <span class="saas-text-muted">{{ $section->schedules_count }} classes</span>
                     </td>
                     <td style="text-align:right;">
-                        @unless($isReadOnlyAuditor)<form action="{{ route('admin.sections.destroy', $section) }}" method="POST" onsubmit="return confirm('Delete section {{ addslashes($section->name) }}?')" style="margin:0; display:inline-block;">
+                        @unless($isReadOnlyAuditor)<form action="{{ route('admin.sections.destroy', $section) }}" method="POST" data-af-confirm="Delete section {{ $section->name }}?" data-af-confirm-title="Delete section" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0; display:inline-block;">
                             @csrf @method('DELETE')
                             <button type="submit" class="saas-btn saas-btn-secondary" style="padding:4px 8px; color:var(--saas-danger);" title="Delete">
                                 <i class="bi bi-trash"></i>

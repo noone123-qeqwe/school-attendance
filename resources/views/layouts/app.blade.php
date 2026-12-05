@@ -4,7 +4,7 @@
 @include('layouts.teacher-shell')
 @elseif(Auth::check() && Auth::user()->isParent())
 @include('layouts.parent-shell')
-@elseif(Auth::check() && Auth::user()->isAdmin() && !request()->routeIs('admin.2fa.*'))
+@elseif(Auth::check() && Auth::user()->isAdmin())
 @include('layouts.admin-shell')
 @else
 <!doctype html>
@@ -61,10 +61,6 @@
         @if(request()->routeIs('settings', 'profile', 'teacher.profile', 'parent.profile'))
             <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
         @endif
-        @if(Auth::user()->isAdmin())
-            <link rel="stylesheet" href="{{ asset('css/admin-saas.css') }}?v={{ filemtime(public_path('css/admin-saas.css')) }}">
-            <link rel="stylesheet" href="{{ asset('css/admin-theme.css') }}?v={{ filemtime(public_path('css/admin-theme.css')) }}">
-        @endif
     @endauth
     @include('partials.pwa-tags')
     <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
@@ -90,10 +86,6 @@
             <link rel="stylesheet" href="{{ asset('css/portal-unified-foundation.css') }}?v={{ filemtime(public_path('css/portal-unified-foundation.css')) }}">
         @endif
     @endunless
-    @if(Auth::user()?->isAdmin() && !request()->routeIs('admin.*.pdf'))
-        <link rel="stylesheet" href="{{ asset('css/admin-portal-redesign.css') }}?v={{ filemtime(public_path('css/admin-portal-redesign.css')) }}">
-        <link rel="stylesheet" href="{{ asset('css/admin-simple.css') }}?v={{ filemtime(public_path('css/admin-simple.css')) }}">
-    @endif
 </head>
 
 <body @class(['student-portal' => $isStudentUser, 'student-has-page-title' => $studentHasInlinePageHeading, 'teacher-portal' => Auth::user()?->isTeacher(), 'admin-portal' => Auth::user()?->isAdmin(), 'attendance-verification-page' => View::hasSection('focused-attendance-verification'), 'scanner-page-layout' => $isStandaloneScannerRoute]) @if($isStudentUser && !request()->routeIs('settings')) data-student-layout="simple" @endif>
@@ -112,9 +104,7 @@
 
 
         @auth
-            @if(Auth::user()->isAdmin())
-                @include('layouts.sidebars.admin')
-            @elseif(Auth::user()->isTeacher())
+            @if(Auth::user()->isTeacher())
                 @include('layouts.sidebars.teacher')
             @else
                 @include('layouts.sidebars.student')

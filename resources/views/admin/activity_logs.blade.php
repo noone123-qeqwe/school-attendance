@@ -491,7 +491,7 @@
         <span class="audit-ip-chip" style="color: #4ADE80; border-color: rgba(74,222,128,0.3); background: rgba(74,222,128,0.08);">
             <i class="bi bi-circle-fill" style="font-size: 0.5rem;"></i> Audit Stream Active
         </span>
-        <a href="{{ route('admin.activity.log.export', request()->all()) }}" class="saas-btn saas-btn-secondary" style="text-decoration: none; padding: 8px 16px; font-size: 0.85rem;">
+        <a href="{{ route('admin.activity.log.export', request()->all()) }}" download class="saas-btn saas-btn-secondary" style="text-decoration: none; padding: 8px 16px; font-size: 0.85rem;">
             <i class="bi bi-file-earmark-arrow-down-fill me-1"></i> Export CSV
         </a>
     </div>
@@ -765,7 +765,7 @@
             Showing <strong style="color: #F3E7CD;">{{ $logs->firstItem() ?? 0 }}</strong> to <strong style="color: #F3E7CD;">{{ $logs->lastItem() ?? 0 }}</strong> of <strong style="color: #F3E7CD;">{{ $logs->total() }}</strong> events
         </div>
         <div>
-            {{ $logs->links('pagination::bootstrap-4') }}
+            {{ $logs->links('pagination::bootstrap-5') }}
         </div>
     </div>
 @endif

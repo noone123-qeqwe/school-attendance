@@ -16,11 +16,8 @@
     <x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="saas" />
 </div>
 
-@if(session('success'))
-    <div class="ent-alert success mb-3" role="status">{{ session('success') }}</div>
-@endif
 @if($errors->any())
-    <div class="ent-alert danger mb-3" role="alert">{{ $errors->first() }}</div>
+    <div class="af-flash-banner is-error mb-3" role="alert">{{ $errors->first() }}</div>
 @endif
 
 <x-card type="section" title="Current assignments" class="ent-mb-lg">

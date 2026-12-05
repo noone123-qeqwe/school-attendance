@@ -114,7 +114,7 @@
                             </button>
 
                             @if(!$year->is_current && $year->attendances_count === 0)
-                            <form action="{{ route('admin.academic-years.destroy', $year->id) }}" method="POST" style="margin:0;" onsubmit="return confirm('Are you sure you want to delete this academic year term?');">
+                            <form action="{{ route('admin.academic-years.destroy', $year->id) }}" method="POST" style="margin:0;" data-af-confirm="Delete this academic year term?" data-af-confirm-title="Delete academic year" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="saas-btn saas-btn-secondary" style="padding:4px 10px; font-size:0.75rem; color:#f87171; border-color:rgba(239,68,68,0.3);" title="Delete Term">

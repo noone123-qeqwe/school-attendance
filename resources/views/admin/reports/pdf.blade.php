@@ -28,7 +28,7 @@
         <!-- Summary Stats for Percentage Report -->
         @php
             $totalStudents = count($data);
-            $goodAttendance = collect($data)->where('rate', '>=', 75)->count();
+            $goodAttendance = collect($data)->where('rate', '>=', 80)->count();
             $poorAttendance = $totalStudents - $goodAttendance;
             $avgRate = $totalStudents > 0 ? round(collect($data)->avg('rate')) : 0;
         @endphp
@@ -40,11 +40,11 @@
             </div>
             <div class="stat-card">
                 <div class="stat-number">{{ $goodAttendance }}</div>
-                <div class="stat-label">Good Attendance (≥75%)</div>
+                <div class="stat-label">Good Standing (≥80%)</div>
             </div>
             <div class="stat-card">
                 <div class="stat-number">{{ $poorAttendance }}</div>
-                <div class="stat-label">Poor Attendance (<75%)</div>
+                <div class="stat-label">Needs Attention (&lt;80%)</div>
             </div>
             <div class="stat-card">
                 <div class="stat-number">{{ $avgRate }}%</div>
@@ -56,15 +56,17 @@
         <table class="pdf-table">
             <thead>
                 <tr>
-                    <th style="width: 5%;">#</th>
-                    <th style="width: 25%;">Student Information</th>
-                    <th style="width: 12%;">Student ID</th>
-                    <th style="width: 10%;">Course</th>
-                    <th style="width: 8%;">Year</th>
-                    <th style="width: 8%;">Total</th>
+                    <th style="width: 4%;">#</th>
+                    <th style="width: 22%;">Student Information</th>
+                    <th style="width: 11%;">Student ID</th>
+                    <th style="width: 9%;">Course</th>
+                    <th style="width: 6%;">Year</th>
+                    <th style="width: 7%;">Total</th>
                     <th style="width: 8%;">Present</th>
+                    <th style="width: 7%;">Late</th>
+                    <th style="width: 8%;">Excused</th>
                     <th style="width: 8%;">Absent</th>
-                    <th style="width: 16%;">Rate</th>
+                    <th style="width: 10%;">Rate</th>
                 </tr>
             </thead>
             <tbody>
@@ -85,20 +87,26 @@
                     </td>
                     <td class="text-center font-semibold">{{ $row['total'] }}</td>
                     <td class="text-center">
-                        <span class="badge badge-present">{{ $row['present'] }}</span>
+                        <span class="badge badge-present">{{ $row['present'] ?? 0 }}</span>
                     </td>
                     <td class="text-center">
-                        <span class="badge badge-absent">{{ $row['absent'] }}</span>
+                        <span class="badge badge-late">{{ $row['late'] ?? 0 }}</span>
                     </td>
                     <td class="text-center">
-                        <span style="font-weight: bold; color: {{ $row['rate'] >= 75 ? '#16a34a' : '#dc2626' }}; font-size: 12px;">
+                        <span class="badge badge-excused">{{ $row['excused'] ?? 0 }}</span>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge badge-absent">{{ $row['absent'] ?? 0 }}</span>
+                    </td>
+                    <td class="text-center">
+                        <span style="font-weight: bold; color: {{ $row['rate'] >= 80 ? '#16a34a' : ($row['rate'] >= 70 ? '#d97706' : '#dc2626') }}; font-size: 12px;">
                             {{ $row['rate'] }}%
                         </span>
                     </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="9" class="text-center text-muted" style="padding: 40px;">
+                    <td colspan="11" class="text-center text-muted" style="padding: 40px;">
                         No report data found.
                     </td>
                 </tr>
@@ -219,7 +227,7 @@
                     <td>{{ \Carbon\Carbon::parse($log->date)->format('M d, Y') }}</td>
                     <td class="text-center">
                         @if(!empty($log->excused) || $log->status === 'Excused')
-                            <span class="badge badge-present">Excused</span>
+                            <span class="badge badge-excused">Excused</span>
                         @elseif($log->status === 'Present')
                             <span class="badge badge-present">Present</span>
                         @elseif($log->status === 'Late')

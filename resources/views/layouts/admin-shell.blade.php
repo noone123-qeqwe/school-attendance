@@ -49,14 +49,32 @@
         && filled(config('broadcasting.connections.reverb.options.host'))
         && strtolower((string) config('broadcasting.connections.reverb.options.scheme', 'https')) === 'https';
 
-    $isGateRoute = request()->routeIs('password.change.form') || (bool) ($adminUser?->must_change_password);
+    $isGateRoute = request()->routeIs('admin.2fa.*', 'password.change.form') || (bool) ($adminUser?->must_change_password);
+    $schoolDisplayName = (string) config('app.name', 'Smart Attendance');
+    try {
+        $configuredSchool = trim((string) \App\Models\Setting::get('school_name', ''));
+        if ($configuredSchool !== '') {
+            $schoolDisplayName = $configuredSchool;
+        }
+    } catch (\Throwable) {
+        // Ignore if settings table is not migrated yet.
+    }
+    $showMobileBack = !request()->routeIs('admin.dashboard');
+    $mobileBackHref = match (true) {
+        request()->routeIs('admin.student.*', 'admin.students.preview', 'admin.student') => route('admin.students'),
+        request()->routeIs('admin.teacher.*') => route('admin.teachers'),
+        request()->routeIs('admin.admin.*') => route('admin.admins'),
+        request()->routeIs('admin.subjects.*', 'admin.enrollments.*') => route('admin.subjects'),
+        request()->routeIs('admin.attendance.preview') => route('admin.attendance'),
+        $isAcademicRoute && !request()->routeIs('admin.academic.overview') => route('admin.academic.overview'),
+        default => route('admin.dashboard'),
+    };
 @endphp
 <!doctype html>
-<html lang="en" data-admin-theme="dark">
+<html lang="en" data-admin-theme="dark" class="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
     @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
@@ -72,33 +90,38 @@
     <script @cspNonce>
         (function () {
             try {
-                var saved = localStorage.getItem('admin_portal_theme');
-                var theme = saved === 'light' ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-admin-theme', theme);
-                document.documentElement.classList.toggle('dark', theme === 'dark');
+                localStorage.removeItem('admin_portal_theme');
+                document.documentElement.setAttribute('data-admin-theme', 'dark');
+                document.documentElement.classList.add('dark');
                 var meta = document.querySelector('meta[name="theme-color"]');
-                if (meta) meta.setAttribute('content', theme === 'light' ? '#F8F5F6' : '#0B0708');
+                if (meta) meta.setAttribute('content', '#0B0708');
             } catch (e) {}
         })();
     </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
+    @if(request()->routeIs('admin.profile*'))
+        <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
+    @endif
     <link rel="stylesheet" href="{{ asset('css/command-palette.css') }}?v={{ filemtime(public_path('css/command-palette.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin-frontend.css') }}?v={{ filemtime(public_path('css/admin-frontend.css')) }}">
-    @if($reverbEnabled)
+    <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
+    @if($reverbEnabled && !$isGateRoute)
         @vite(['resources/js/app.js'])
     @endif
     @stack('styles')
 </head>
 <body class="af-body admin-portal {{ $isGateRoute ? 'af-gate-mode' : '' }}">
+    <a href="#mainContent" class="af-skip-link">Skip to main content</a>
     <div class="af-nav-progress" id="afNavProgress" aria-hidden="true"></div>
 
     @if($isGateRoute)
-        <main class="af-content" id="mainContent" style="max-width:780px;padding-top:32px;">
+        <main class="af-content af-gate-main" id="mainContent">
             @yield('content')
         </main>
     @else
@@ -110,7 +133,7 @@
                         <img src="{{ asset('images/logo.png') }}" alt="{{ config('app.name') }}" class="af-brand-logo">
                         <span class="af-brand-title">{{ config('app.name') }}</span>
                     </a>
-                    <button type="button" class="af-sidebar-collapse-btn" id="afSidebarToggleBtn" title="Toggle sidebar" aria-label="Toggle sidebar">
+                    <button type="button" class="af-sidebar-collapse-btn" id="afSidebarToggleBtn" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
                     </button>
                 </div>
@@ -250,6 +273,7 @@
 
                         <a href="{{ route('admin.announcements.index') }}"
                            data-title="Announcements"
+                           @if($announcementsCount > 0) data-has-badge="1" @endif
                            class="af-nav-link {{ request()->routeIs('admin.announcements*') ? 'active' : '' }}"
                            @if(request()->routeIs('admin.announcements*')) aria-current="page" @endif>
                             <span class="af-nav-left">
@@ -265,6 +289,7 @@
 
                         <a href="{{ route('admin.parents.index') }}"
                            data-title="Parents & guardians"
+                           @if($unlinkedParentsCount > 0) data-has-badge="1" @endif
                            class="af-nav-link {{ request()->routeIs('admin.parents*') ? 'active' : '' }}"
                            @if(request()->routeIs('admin.parents*')) aria-current="page" @endif>
                             <span class="af-nav-left">
@@ -317,7 +342,7 @@
                         </button>
                     </div>
 
-                    <button type="button" class="af-account-trigger" id="afAccountTriggerBtn" aria-expanded="false" aria-haspopup="menu">
+                    <button type="button" class="af-account-trigger" id="afAccountTriggerBtn" aria-expanded="false" aria-haspopup="menu" aria-controls="afAccountPopover">
                         <span class="af-avatar">
                             @if($avatarUrl)
                                 <img src="{{ $avatarUrl }}" alt="{{ $adminUser->name }}">
@@ -331,11 +356,6 @@
                         </span>
                         <svg class="af-account-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--af-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
                     </button>
-
-                    <button type="button" class="af-theme-btn" data-theme-toggle-btn title="Switch theme" aria-label="Switch theme">
-                        <svg data-theme-icon-sun width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                        <svg data-theme-icon-moon width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                    </button>
                 </div>
             </aside>
 
@@ -343,34 +363,28 @@
             <div class="af-main-wrap">
                 <header class="af-topbar" id="topHeader">
                     <div class="af-topbar-left">
-                        @if(request()->routeIs('admin.student.*', 'admin.students.preview', 'admin.teacher.*', 'admin.admin.*', 'admin.subjects.create', 'admin.attendance.preview'))
-                            @php
-                                $mobileBackHref = match (true) {
-                                    request()->routeIs('admin.student.*', 'admin.students.preview') => route('admin.students'),
-                                    request()->routeIs('admin.teacher.*') => route('admin.teachers'),
-                                    request()->routeIs('admin.admin.*') => route('admin.admins'),
-                                    request()->routeIs('admin.subjects.create') => route('admin.subjects'),
-                                    request()->routeIs('admin.attendance.preview') => route('admin.attendance'),
-                                    default => route('admin.dashboard'),
-                                };
-                            @endphp
-                            <a href="{{ $mobileBackHref }}" class="mobile-back-btn d-md-none" aria-label="Go back" style="margin-bottom:0;width:32px;height:32px;padding:0;justify-content:center;">
+                        @if($showMobileBack)
+                            <a href="{{ $mobileBackHref }}" class="mobile-back-btn d-md-none" aria-label="Go back">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
                             </a>
+                        @else
+                            <img src="{{ asset('images/logo.png') }}" alt="{{ config('app.name') }}" class="af-mobile-crest">
                         @endif
-                        <img src="{{ asset('images/logo.png') }}" alt="{{ config('app.name') }}" class="af-mobile-crest">
                         <div class="af-topbar-title-wrap">
-                            <h1 class="af-topbar-title">{{ $resolvedPageTitle }}</h1>
-                            <div class="af-topbar-mobile-sub">Osmeña Colleges Mobo</div>
+                            <span class="af-topbar-title">{{ $resolvedPageTitle }}</span>
+                            <div class="af-topbar-mobile-sub">{{ $schoolDisplayName }}</div>
                         </div>
                     </div>
 
                     <div class="af-topbar-right">
-                        {{-- Command Palette Trigger --}}
-                        <button type="button" class="af-cmd-trigger" onclick="window.openCommandPalette?.()" aria-label="Search admin pages">
+                        {{-- Command Palette Trigger (Desktop Pill + Mobile Icon) --}}
+                        <button type="button" class="af-cmd-trigger" data-open-cmd-palette aria-label="Search admin pages">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                             <span>Search admin...</span>
                             <kbd class="af-cmd-kbd">Ctrl K</kbd>
+                        </button>
+                        <button type="button" class="af-icon-btn af-mobile-search-btn" data-open-cmd-palette aria-label="Search admin pages">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                         </button>
 
                         @unless($isAuditor)
@@ -380,7 +394,7 @@
                             </a>
                         @endunless
 
-                        {{-- Notification Bell Dropdown --}}
+                        {{-- Notification Bell Button (Dropdown detached outside .af-topbar to prevent backdrop-filter trapping) --}}
                         <div class="af-notif-wrap">
                             <button type="button"
                                     class="af-icon-btn"
@@ -394,27 +408,11 @@
                                 <span class="af-notif-dot" id="topNavNotifDot" @if($unreadNotifs === 0) hidden @endif></span>
                                 <span class="af-badge af-notif-badge-num" id="topNavNotifBadge" @if($unreadNotifs === 0) hidden @endif>{{ $unreadNotifs > 99 ? '99+' : $unreadNotifs }}</span>
                             </button>
-
-                            <div class="af-notif-dropdown" id="afNotifDropdown" role="region" aria-label="Recent notifications">
-                                <div class="af-notif-dd-head">
-                                    <span class="af-notif-dd-title">Notifications</span>
-                                    @unless($isAuditor)
-                                        <button type="button" class="af-notif-dd-mark" id="afNotifMarkAllBtn" @if($unreadNotifs === 0) hidden @endif>Mark all read</button>
-                                    @endunless
-                                </div>
-                                <div class="af-notif-dd-list" id="topNavNotifList">
-                                    <div class="af-notif-dd-empty">Click to load recent notifications…</div>
-                                </div>
-                                <a href="{{ route('admin.notifications') }}" class="af-notif-dd-foot">
-                                    <span>View all notifications</span>
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                                </a>
-                            </div>
                         </div>
 
                         {{-- Mobile Avatar Button --}}
                         <button type="button" class="af-mobile-avatar-btn" id="afMobileAccountBtn" data-open-af-modal="afMobileAccountModal" aria-label="Admin settings and account">
-                            <span class="af-avatar" style="width:32px;height:32px;">
+                            <span class="af-avatar">
                                 @if($avatarUrl)
                                     <img src="{{ $avatarUrl }}" alt="{{ $adminUser->name }}">
                                 @else
@@ -429,18 +427,21 @@
                     @include('partials.admin-page-context')
 
                     @if(session('success'))
-                        <div class="alert alert-success border-0 mb-3" role="status" style="background:var(--af-emerald-bg);color:var(--af-emerald);border:1px solid var(--af-emerald-border) !important;border-radius:11px;font-size:12.5px;">
-                            <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>{{ session('success') }}
+                        <div class="af-flash-banner is-success" role="status">
+                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                            <span>{{ session('success') }}</span>
                         </div>
                     @endif
                     @if(session('error'))
-                        <div class="alert alert-danger border-0 mb-3" role="alert" style="background:var(--af-danger-bg);color:var(--af-danger);border:1px solid var(--af-danger-border) !important;border-radius:11px;font-size:12.5px;">
-                            <i class="bi bi-exclamation-octagon-fill me-2" aria-hidden="true"></i>{{ session('error') }}
+                        <div class="af-flash-banner is-error" role="alert">
+                            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                            <span>{{ session('error') }}</span>
                         </div>
                     @endif
                     @if(session('info'))
-                        <div class="alert alert-info border-0 mb-3" role="status" style="background:var(--af-sky-bg);color:var(--af-sky);border:1px solid var(--af-sky-border) !important;border-radius:11px;font-size:12.5px;">
-                            <i class="bi bi-info-circle-fill me-2" aria-hidden="true"></i>{{ session('info') }}
+                        <div class="af-flash-banner is-info" role="status">
+                            <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                            <span>{{ session('info') }}</span>
                         </div>
                     @endif
 
@@ -449,8 +450,25 @@
             </div>
         </div>
 
+        {{-- Detached Notification Dropdown (outside .af-topbar so backdrop-filter never traps fixed positioning or z-index) --}}
+        <div class="af-notif-dropdown" id="afNotifDropdown" role="region" aria-label="Recent notifications">
+            <div class="af-notif-dd-head">
+                <span class="af-notif-dd-title">Notifications</span>
+                @unless($isAuditor)
+                    <button type="button" class="af-notif-dd-mark" id="afNotifMarkAllBtn" @if($unreadNotifs === 0) hidden @endif>Mark all read</button>
+                @endunless
+            </div>
+            <div class="af-notif-dd-list" id="topNavNotifList">
+                <div class="af-notif-dd-empty">Loading notifications…</div>
+            </div>
+            <a href="{{ route('admin.notifications') }}" class="af-notif-dd-foot">
+                <span>View all notifications</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+        </div>
+
         {{-- ── Mobile 5-Slot Bottom Navigation with Elevated Center Announce FAB ── --}}
-        <nav class="af-bottom-nav" id="mobileBottomNav" aria-label="Mobile admin navigation">
+        <nav class="mobile-bottom-nav af-bottom-nav" id="mobileBottomNav" aria-label="Mobile admin navigation">
             @foreach($mobileTabs as $tab)
                 @php
                     $isActive = \App\Support\AdminNavigation::matches($tab['active'], $routeName);
@@ -514,9 +532,19 @@
                             <div class="af-more-group-title">{{ $group['label'] }}</div>
                             <div class="af-more-list">
                                 @foreach($secondaryItems as $item)
+                                    @php
+                                        $moreBadge = match ($item[1]) {
+                                            'admin.parents.index' => $unlinkedParentsCount,
+                                            'admin.announcements.index' => $announcementsCount,
+                                            default => 0,
+                                        };
+                                    @endphp
                                     <a href="{{ route($item[1]) }}" class="af-more-link">
                                         <i class="bi {{ $item[2] }}" aria-hidden="true"></i>
-                                        <span>{{ $item[0] }}</span>
+                                        <span class="af-more-link-label">{{ $item[0] }}</span>
+                                        @if($moreBadge > 0)
+                                            <span class="af-badge af-more-link-badge">{{ $moreBadge }}</span>
+                                        @endif
                                     </a>
                                 @endforeach
                             </div>
@@ -550,17 +578,13 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                     </button>
                 </div>
-                <div class="af-modal-body" style="display:flex;flex-direction:column;gap:8px;">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px;">
-                        <button type="button" class="af-btn af-btn-ghost" data-theme-choice="dark">Dark Oxblood</button>
-                        <button type="button" class="af-btn af-btn-ghost" data-theme-choice="light">Light Porcelain</button>
-                    </div>
+                <div class="af-modal-body af-modal-stack">
                     <a href="{{ route('admin.profile') }}" class="af-more-link"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Account &amp; 2FA</span></a>
                     @if($isSuperAdmin)
                         <a href="{{ route('admin.settings') }}" class="af-more-link"><i class="bi bi-sliders" aria-hidden="true"></i><span>System Settings</span></a>
                         <a href="{{ route('admin.system-update.index') }}" class="af-more-link"><i class="bi bi-tools" aria-hidden="true"></i><span>Health &amp; Backups</span></a>
                     @endif
-                    <button type="button" class="af-btn af-btn-danger" style="width:100%;margin-top:4px;" onclick="window.closeAfModal('afMobileAccountModal');window.openAfModal('logoutConfirmModal');">
+                    <button type="button" class="af-btn af-btn-danger af-btn-full" data-switch-af-modal="afMobileAccountModal:logoutConfirmModal">
                         Sign out
                     </button>
                 </div>
@@ -592,13 +616,32 @@
             </div>
         </div>
 
+        {{-- ── Reusable Non-Blocking Action Confirmation Modal ── --}}
+        <div class="af-modal-backdrop" id="afConfirmModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="afConfirmTitle">
+            <div class="af-modal-card is-sm">
+                <div class="af-modal-head">
+                    <div>
+                        <h3 id="afConfirmTitle">Confirm action</h3>
+                        <p id="afConfirmMessage">Are you sure you want to continue?</p>
+                    </div>
+                    <button type="button" class="af-modal-close" id="afConfirmCloseBtn" data-close-modal="afConfirmModal" aria-label="Close">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
+                <div class="af-modal-foot">
+                    <button type="button" class="af-btn af-btn-ghost" id="afConfirmCancelBtn" data-close-modal="afConfirmModal">Cancel</button>
+                    <button type="button" class="af-btn af-btn-danger" id="afConfirmAcceptBtn">Confirm</button>
+                </div>
+            </div>
+        </div>
+
         {{-- Global Command Palette (Ctrl+K) --}}
         <x-command-palette />
     @endif
 
     <div class="af-toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
-    <script @cspNonce src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+    <script @cspNonce src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
     <script @cspNonce src="{{ asset('js/admin-frontend.js') }}?v={{ filemtime(public_path('js/admin-frontend.js')) }}"></script>
     <script @cspNonce src="{{ asset('js/admin-workspace.js') }}?v={{ filemtime(public_path('js/admin-workspace.js')) }}"></script>
     @include('partials.pwa-body')

@@ -299,6 +299,104 @@
     });
 })();
 </script>
+@elseif(Auth::user()?->isAdmin())
+<div class="af-gate-card-wrap">
+    <section class="af-card af-gate-card" aria-labelledby="adminForcePwTitle">
+        <div class="af-gate-head">
+            <div class="af-gate-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h1 id="adminForcePwTitle" class="af-gate-title">Update Your Password</h1>
+            <p class="af-gate-sub">
+                Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.
+            </p>
+        </div>
+
+        @if($errors->any())
+            <div class="af-flash-banner is-error" role="alert" data-alert-required style="flex-direction:column;align-items:flex-start;gap:4px;">
+                @foreach($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('password.change.submit') }}" class="af-stack">
+            @csrf
+
+            <div>
+                <label for="password" class="saas-label">New Password</label>
+                <div class="af-pw-wrap">
+                    <input type="password"
+                           name="password"
+                           id="password"
+                           class="saas-input"
+                           style="padding-right:48px;min-height:44px;"
+                           placeholder="At least 12 characters"
+                           autocomplete="new-password"
+                           required
+                           minlength="12">
+                    <button type="button"
+                            class="af-eye-btn"
+                            data-af-toggle-pw="password"
+                            aria-controls="password"
+                            aria-label="Show password"
+                            title="Show password"
+                            aria-pressed="false">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <label for="password_confirmation" class="saas-label">Confirm New Password</label>
+                <div class="af-pw-wrap">
+                    <input type="password"
+                           name="password_confirmation"
+                           id="password_confirmation"
+                           class="saas-input"
+                           style="padding-right:48px;min-height:44px;"
+                           placeholder="Repeat new password"
+                           autocomplete="new-password"
+                           required
+                           minlength="12">
+                    <button type="button"
+                            class="af-eye-btn"
+                            data-af-toggle-pw="password_confirmation"
+                            aria-controls="password_confirmation"
+                            aria-label="Show password confirmation"
+                            title="Show password confirmation"
+                            aria-pressed="false">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="af-btn af-btn-primary af-btn-full af-gate-submit">
+                Update Password
+            </button>
+        </form>
+    </section>
+</div>
+
+<script @cspNonce>
+(function () {
+    document.querySelectorAll('[data-af-toggle-pw]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.getAttribute('data-af-toggle-pw'));
+            if (!input) return;
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            var icon = btn.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('bi-eye', show);
+                icon.classList.toggle('bi-eye-slash', !show);
+            }
+        });
+    });
+})();
+</script>
 @else
 <div class="row justify-content-center my-4 my-md-5">
     <div class="col-md-7 col-lg-5">

@@ -144,9 +144,15 @@
     .adm-save-btn:hover { filter: brightness(1.08); }
     .adm-save-btn:active { transform: scale(0.98); }
 
+    .adm-otp-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 14px;
+    }
     .adm-otp-digit,
     .adm-email-otp-digit {
-        width: 42px; height: 48px; border-radius: 9px;
+        width: 100%; height: 48px; border-radius: 9px;
         border: 1px solid var(--af-border-strong);
         font-size: 1.15rem; font-weight: 700; text-align: center;
         color: var(--af-text); background: var(--af-input-bg); outline: none;
@@ -194,11 +200,17 @@
     }
 </style>
 
-@if(session('success'))
-<div class="flash-ok"><i class="bi bi-check-circle-fill fs-5"></i><span>{{ session('success') }}</span></div>
-@endif
+@php
+    $adminRoleLabel = match ((string) ($user->admin_sub_role ?? '')) {
+        'super_admin' => 'Super Admin',
+        'auditor' => 'Auditor',
+        'data_entry' => 'Data Entry',
+        default => 'Administrator',
+    };
+@endphp
+
 @if($errors->any())
-<div class="flash-err"><i class="bi bi-exclamation-circle-fill fs-5"></i><span>{{ $errors->first() }}</span></div>
+<div class="flash-err" role="alert"><i class="bi bi-exclamation-circle-fill fs-5" aria-hidden="true"></i><span>{{ $errors->first() }}</span></div>
 @endif
 
 <header class="admin-section-masthead">
@@ -219,7 +231,7 @@
             <div class="adm-profile-email">{{ $user->email }}</div>
         </div>
         <div class="adm-role-badge">
-            <i class="bi bi-shield-fill"></i> Administrator
+            <i class="bi bi-shield-fill" aria-hidden="true"></i> {{ $adminRoleLabel }}
         </div>
     </div>
 </div>
@@ -231,7 +243,7 @@
     <div class="col-lg-7">
         <div class="adm-info-card">
             <div class="adm-info-card-head">
-                <div class="adm-info-card-icon"><i class="bi bi-person-fill"></i></div>
+                <div class="adm-info-card-icon"><i class="bi bi-person-fill" aria-hidden="true"></i></div>
                 <div>
                     <div class="adm-info-card-title">Account Information</div>
                     <div class="adm-info-card-sub">Your admin account details</div>
@@ -239,48 +251,20 @@
             </div>
             <div class="adm-info-card-body">
                 <div class="adm-info-row">
-                    <div class="adm-info-icon"><i class="bi bi-person-fill"></i></div>
+                    <div class="adm-info-icon"><i class="bi bi-person-fill" aria-hidden="true"></i></div>
                     <div><div class="adm-info-lbl">Full Name</div><div class="adm-info-val">{{ $user->name }}</div></div>
                 </div>
                 <div class="adm-info-row">
-                    <div class="adm-info-icon"><i class="bi bi-envelope-fill"></i></div>
+                    <div class="adm-info-icon"><i class="bi bi-envelope-fill" aria-hidden="true"></i></div>
                     <div><div class="adm-info-lbl">Email Address</div><div class="adm-info-val">{{ $user->email }}</div></div>
                 </div>
                 <div class="adm-info-row">
-                    <div class="adm-info-icon"><i class="bi bi-shield-fill"></i></div>
-                    <div><div class="adm-info-lbl">Role</div><div class="adm-info-val">Administrator</div></div>
+                    <div class="adm-info-icon"><i class="bi bi-shield-fill" aria-hidden="true"></i></div>
+                    <div><div class="adm-info-lbl">Role</div><div class="adm-info-val">{{ $adminRoleLabel }}</div></div>
                 </div>
                 <div class="adm-info-row">
-                    <div class="adm-info-icon"><i class="bi bi-calendar3"></i></div>
+                    <div class="adm-info-icon"><i class="bi bi-calendar3" aria-hidden="true"></i></div>
                     <div><div class="adm-info-lbl">Member Since</div><div class="adm-info-val">{{ $user->created_at->format('F j, Y') }}</div></div>
-                </div>
-            </div>
-        </div>
-
-        <div class="adm-info-card">
-            <div class="adm-info-card-head">
-                <div class="adm-info-card-icon"><i class="bi bi-palette-fill"></i></div>
-                <div>
-                    <div class="adm-info-card-title">Workspace Appearance</div>
-                    <div class="adm-info-card-sub">Switch between Dark Oxblood and Light Porcelain themes</div>
-                </div>
-            </div>
-            <div class="adm-info-card-body" style="padding-top: 14px;">
-                <div class="af-theme-grid">
-                    <button type="button" class="af-theme-option" data-theme-choice="dark" onclick="setAdminTheme('dark')">
-                        <span class="af-theme-swatch is-dark"></span>
-                        <span class="af-theme-meta">
-                            <strong>Dark Oxblood</strong>
-                            <small>Deep obsidian crimson studio</small>
-                        </span>
-                    </button>
-                    <button type="button" class="af-theme-option" data-theme-choice="light" onclick="setAdminTheme('light')">
-                        <span class="af-theme-swatch is-light"></span>
-                        <span class="af-theme-meta">
-                            <strong>Light Porcelain</strong>
-                            <small>Crisp ivory daylight surface</small>
-                        </span>
-                    </button>
                 </div>
             </div>
         </div>
@@ -323,9 +307,9 @@
                         <form action="{{ route('otp.email.change') }}" method="POST">
                             @csrf
                             <label class="adm-form-label">Enter OTP</label>
-                            <div style="display:flex;gap:8px;margin-bottom:14px;">
+                            <div class="adm-otp-grid">
                                 @for($j=1;$j<=6;$j++)
-                                <input type="text" class="adm-email-otp-digit" maxlength="1" inputmode="numeric" id="aed{{$j}}">
+                                <input type="text" class="adm-email-otp-digit" maxlength="1" inputmode="numeric" id="aed{{$j}}" aria-label="Email verification code digit {{$j}}">
                                 @endfor
                             </div>
                             <input type="hidden" name="otp" id="admEmailOtpHidden">
@@ -363,9 +347,9 @@
                         <form action="{{ route('otp.change') }}" method="POST">
                             @csrf
                             <label class="adm-form-label">Enter OTP</label>
-                            <div style="display:flex;gap:8px;margin-bottom:14px;">
+                            <div class="adm-otp-grid">
                                 @for($i=1;$i<=6;$i++)
-                                <input type="text" class="adm-otp-digit" maxlength="1" inputmode="numeric" id="ad{{$i}}">
+                                <input type="text" class="adm-otp-digit" maxlength="1" inputmode="numeric" id="ad{{$i}}" aria-label="Password verification code digit {{$i}}">
                                 @endfor
                             </div>
                             <input type="hidden" name="otp" id="admOtpHidden">
@@ -468,7 +452,7 @@ function togglePw(id, btn, e) {
     const ic = btn ? btn.querySelector('i') : null;
     if (ic) ic.className = isPw ? 'bi bi-eye' : 'bi bi-eye-slash';
     if (btn) {
-        btn.style.color = isPw ? '#5c001d' : '';
+        btn.style.color = isPw ? 'var(--af-rose)' : '';
         const isConf = i.name === 'password_confirmation' || i.id === 'apw2';
         const label = isPw 
             ? (isConf ? 'Hide password confirmation' : 'Hide password')
@@ -521,8 +505,12 @@ function admRequestOtp() {
         } else {
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
-            alert(data.message || 'Failed to send OTP.');
+            window.showAfToast?.(data.message || 'Failed to send OTP.', 'error');
         }
+    }).catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
+        window.showAfToast?.('Network error while sending OTP. Please try again.', 'error');
     });
 }
 
@@ -552,7 +540,7 @@ function admRequestEmailOtp() {
     const newEmailInput = document.getElementById('admInputNewEmail');
     const newEmail = newEmailInput ? newEmailInput.value.trim() : '';
     if (newEmailInput && !newEmail) {
-        alert('Please enter your new email address.');
+        window.showAfToast?.('Please enter your new email address.', 'warning');
         newEmailInput.focus();
         return;
     }
@@ -580,12 +568,12 @@ function admRequestEmailOtp() {
         } else {
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send Verification OTP';
-            alert(data.message || 'Failed to send OTP.');
+            window.showAfToast?.(data.message || 'Failed to send OTP.', 'error');
         }
     }).catch(() => {
         btn.disabled = false;
         btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send Verification OTP';
-        alert('Network error. Please try again.');
+        window.showAfToast?.('Network error. Please try again.', 'error');
     });
 }
 
@@ -595,14 +583,21 @@ function admCancelEmailOtp() {
     admEmailDigits.forEach(d => d.value = '');
 }
 
-function generateRecoveryCodes() {
-    if(!confirm("Are you sure? Generating new recovery codes will invalidate all your old codes.")) return;
-    
+async function generateRecoveryCodes() {
+    const confirmed = await (window.afConfirm
+        ? window.afConfirm('Generating new recovery codes will invalidate all your existing codes.', {
+            title: 'Generate recovery codes',
+            confirmLabel: 'Generate codes',
+            tone: 'primary',
+        })
+        : Promise.resolve(true));
+    if (!confirmed) return;
+
     const btn = document.getElementById('generateCodesBtn');
     const originalText = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating...';
-    
+
     fetch('{{ route("recovery.generate") }}', {
         method: 'POST',
         headers: {
@@ -615,25 +610,25 @@ function generateRecoveryCodes() {
     .then(data => {
         btn.disabled = false;
         btn.innerHTML = originalText;
-        if(data.success) {
+        if (data.success) {
             const container = document.getElementById('codesContainer');
             container.innerHTML = '';
             data.codes.forEach(code => {
                 const codeEl = document.createElement('div');
-                codeEl.style.cssText = 'background:rgba(0,0,0,0.2);padding:8px 12px;border-radius:6px;font-family:monospace;font-size:1.1rem;color:#f3e7cd;letter-spacing:1px;font-weight:700;';
+                codeEl.style.cssText = 'background:var(--af-surface);border:1px solid var(--af-border);padding:8px 12px;border-radius:6px;font-family:var(--af-font-mono);font-size:1rem;color:var(--af-text);letter-spacing:1px;font-weight:700;';
                 codeEl.textContent = code;
                 container.appendChild(codeEl);
             });
             document.getElementById('recoveryCodesList').style.display = 'block';
-            alert('New recovery codes generated successfully. Please save them now.');
+            window.showAfToast?.('New recovery codes generated. Save them in a safe place now.', 'success', 5500);
         } else {
-            alert(data.message || 'Failed to generate recovery codes.');
+            window.showAfToast?.(data.message || 'Failed to generate recovery codes.', 'error');
         }
     })
-    .catch(err => {
+    .catch(() => {
         btn.disabled = false;
         btn.innerHTML = originalText;
-        alert('Network error. Please try again.');
+        window.showAfToast?.('Network error. Please try again.', 'error');
     });
 }
 

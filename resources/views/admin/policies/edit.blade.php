@@ -152,14 +152,8 @@
 </style>
 
 <div class="container-fluid px-4 py-3">
-    @if(session('success'))
-        <x-alert-banner class="alert alert-success" style="background:rgba(34,197,94,0.18); border-color:rgba(34,197,94,0.4); color:#86efac; border-radius:14px;" role="status" data-alert-transient>
-            <i class="bi bi-check-circle-fill me-2"></i> {{ session('success') }}
-        </x-alert-banner>
-    @endif
-
     @if($errors->any())
-        <x-alert-banner class="alert alert-danger" style="background:rgba(239,68,68,0.18); border-color:rgba(239,68,68,0.4); color:#fca5a5; border-radius:14px;" role="alert" data-alert-transient>
+        <x-alert-banner class="alert alert-danger" style="background:var(--af-danger-bg); border-color:var(--af-danger-border); color:var(--af-danger); border-radius:14px;" role="alert" data-alert-transient>
             <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ $errors->first() }}
         </x-alert-banner>
     @endif
@@ -167,10 +161,10 @@
     <div class="policy-admin-card">
         <div class="policy-admin-header">
             <div>
-                <h3 class="mb-1" style="font-family:'Outfit'; font-weight:700; color:#fff; font-size:1.35rem;">
-                    <i class="bi bi-journal-text me-2" style="color:var(--admin-gold, #D4AF37);"></i>
+                <h1 class="mb-1" style="font-weight:700; color:var(--af-text); font-size:1.35rem;">
+                    <i class="bi bi-journal-text me-2" style="color:var(--af-rose);"></i>
                     Legal Policies & Notices
-                </h3>
+                </h1>
                 <p class="mb-0 text-muted" style="font-size:0.88rem;">
                     Control the published content, version numbers, and effective dates for your institutional Privacy Notice and Terms & Conditions.
                 </p>
@@ -423,9 +417,16 @@ function previewPolicy(type) {
     modal.show();
 }
 
-function confirmResetPolicy(type) {
+async function confirmResetPolicy(type) {
     const name = type === 'privacy' ? 'Privacy Notice' : 'Terms & Conditions';
-    if (confirm(`Are you sure you want to reset ${name} back to the system default content? Any custom modifications will be removed.`)) {
+    const ok = await (window.afConfirm
+        ? window.afConfirm(`Reset ${name} back to the system default content? Any custom modifications will be removed.`, {
+            title: 'Reset policy to default',
+            confirmLabel: 'Reset policy',
+            tone: 'danger',
+        })
+        : Promise.resolve(true));
+    if (ok) {
         document.getElementById('resetType').value = type;
         document.getElementById('resetPolicyForm').submit();
     }

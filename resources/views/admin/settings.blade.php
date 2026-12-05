@@ -17,9 +17,6 @@
     </div>
 </div>
 
-@if(session('success'))
-    <div class="alert alert-success" role="status">{{ session('success') }}</div>
-@endif
 @if($errors->any())
     <div class="alert alert-danger" role="alert" data-alert-required><p>Check these settings before saving:</p><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
@@ -38,17 +35,17 @@
             <div class="admin-settings-fields" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                 <div class="saas-form-group">
                     <label class="saas-label">School / Institution Name</label>
-                    <input type="text" name="school_name" class="saas-input" value="{{ env('APP_NAME', 'Smart Classroom System') }}">
+                    <input type="text" name="school_name" class="saas-input" value="{{ \App\Models\Setting::get('school_name', config('app.name', 'Smart Classroom System')) }}">
                 </div>
                 <div class="saas-form-group">
                     <label class="saas-label">Abbreviation / Short Name</label>
-                    <input type="text" name="school_short_name" class="saas-input" value="SCS">
+                    <input type="text" name="school_short_name" class="saas-input" value="{{ \App\Models\Setting::get('school_short_name', 'SCS') }}">
                 </div>
             </div>
 
             <div class="saas-form-group" style="margin-bottom:32px;">
                 <label class="saas-label">System Subtitle / Tagline</label>
-                <input type="text" name="school_subtitle" class="saas-input" value="{{ env('APP_SUBTITLE', 'QR, GPS & Biometric Attendance') }}">
+                <input type="text" name="school_subtitle" class="saas-input" value="{{ \App\Models\Setting::get('school_subtitle', config('app.subtitle', 'QR, GPS & Biometric Attendance')) }}">
             </div>
 
                 </div>
@@ -350,27 +347,6 @@
     <!-- Sidebar Settings/Info -->
     <div class="admin-settings-aside">
         <div class="saas-card" style="padding:18px; margin-bottom:16px;">
-            <h4 class="saas-heading saas-heading-sm" style="margin-bottom:10px;">Portal Appearance</h4>
-            <p class="saas-text-muted" style="font-size:0.8rem; margin:0 0 12px;">Choose your preferred admin workspace theme.</p>
-            <div class="af-theme-grid" style="grid-template-columns:1fr;">
-                <button type="button" class="af-theme-option" data-theme-choice="dark" onclick="setAdminTheme('dark')">
-                    <span class="af-theme-swatch is-dark"></span>
-                    <span class="af-theme-meta">
-                        <strong>Dark Oxblood</strong>
-                        <small>Obsidian crimson</small>
-                    </span>
-                </button>
-                <button type="button" class="af-theme-option" data-theme-choice="light" onclick="setAdminTheme('light')">
-                    <span class="af-theme-swatch is-light"></span>
-                    <span class="af-theme-meta">
-                        <strong>Light Porcelain</strong>
-                        <small>Crisp ivory daylight</small>
-                    </span>
-                </button>
-            </div>
-        </div>
-
-        <div class="saas-card" style="padding:18px; margin-bottom:16px;">
             <h4 class="saas-heading saas-heading-sm" style="margin-bottom:12px;">System Information</h4>
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
                 <span class="saas-text-muted" style="font-size:0.85rem;">Version</span>
@@ -415,15 +391,15 @@ async function checkAdminUpdates() {
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" style="width:12px;height:12px;"></span> Checking...';
     feedback.style.display = 'block';
-    feedback.style.background = 'rgba(59, 130, 246, 0.1)';
-    feedback.style.border = '1px solid rgba(59, 130, 246, 0.3)';
-    feedback.style.color = '#93c5fd';
+    feedback.style.background = 'var(--af-sky-bg)';
+    feedback.style.border = '1px solid var(--af-sky-border)';
+    feedback.style.color = 'var(--af-sky)';
     feedback.innerHTML = '<i class="bi bi-arrow-repeat spin me-1"></i> Checking service worker & server version...';
 
     if (!navigator.onLine) {
-        feedback.style.background = 'rgba(239, 68, 68, 0.1)';
-        feedback.style.border = '1px solid rgba(239, 68, 68, 0.3)';
-        feedback.style.color = '#fca5a5';
+        feedback.style.background = 'var(--af-danger-bg)';
+        feedback.style.border = '1px solid var(--af-danger-border)';
+        feedback.style.color = 'var(--af-danger)';
         feedback.innerHTML = '<i class="bi bi-wifi-off me-1"></i> Offline. Connect to the internet to check.';
         btn.disabled = false;
         btn.innerHTML = '<i class="bi bi-cloud-arrow-down me-1"></i> Check for Updates';
@@ -454,27 +430,27 @@ async function checkAdminUpdates() {
         const popupVisible = popup && window.getComputedStyle(popup).display !== 'none';
 
         if (result && result.checkFailed) {
-            feedback.style.background = 'rgba(239, 68, 68, 0.1)';
-            feedback.style.border = '1px solid rgba(239, 68, 68, 0.3)';
-            feedback.style.color = '#fca5a5';
+            feedback.style.background = 'var(--af-danger-bg)';
+            feedback.style.border = '1px solid var(--af-danger-border)';
+            feedback.style.color = 'var(--af-danger)';
             feedback.textContent = 'Unable to check for updates right now. Please try again when connected.';
         } else if (popupVisible || (result && result.updateAvailable)) {
-            feedback.style.background = 'rgba(207, 164, 111, 0.12)';
-            feedback.style.border = '1px solid rgba(207, 164, 111, 0.35)';
-            feedback.style.color = '#f3e7cd';
+            feedback.style.background = 'var(--af-brand-pill-bg)';
+            feedback.style.border = '1px solid var(--af-brand-pill-border)';
+            feedback.style.color = 'var(--af-rose)';
             feedback.innerHTML = '<i class="bi bi-stars me-2"></i>A new software update is ready! Tap "Update Now" on the notification to activate.';
             btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Update Ready';
         } else {
-            feedback.style.background = 'rgba(16, 185, 129, 0.1)';
-            feedback.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-            feedback.style.color = '#6ee7b7';
-            feedback.innerHTML = '<div style="display:flex; align-items:flex-start; gap:8px;"><i class="bi bi-check-circle-fill me-1" style="font-size:1.1rem; color:#22c55e;"></i><div><strong>You’re up to date ✓</strong><div style="font-size:0.85em; opacity:0.9; margin-top:2px;">Your system is running the deployed version (v{{ app(\App\Services\VersionService::class)->getInstalledVersion() }}).</div></div></div>';
+            feedback.style.background = 'var(--af-emerald-bg)';
+            feedback.style.border = '1px solid var(--af-emerald-border)';
+            feedback.style.color = 'var(--af-emerald)';
+            feedback.innerHTML = '<div style="display:flex; align-items:flex-start; gap:8px;"><i class="bi bi-check-circle-fill me-1" style="font-size:1.1rem; color:var(--af-emerald);"></i><div><strong>You’re up to date ✓</strong><div style="font-size:0.85em; opacity:0.9; margin-top:2px;">Your system is running the deployed version (v{{ app(\App\Services\VersionService::class)->getInstalledVersion() }}).</div></div></div>';
         }
     } catch (e) {
-        feedback.style.background = 'rgba(239, 68, 68, 0.1)';
-        feedback.style.border = '1px solid rgba(239, 68, 68, 0.3)';
-        feedback.style.color = '#fca5a5';
-        feedback.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i> Check failed: ' + (e.message || 'Error');
+        feedback.style.background = 'var(--af-danger-bg)';
+        feedback.style.border = '1px solid var(--af-danger-border)';
+        feedback.style.color = 'var(--af-danger)';
+        feedback.textContent = 'Check failed: ' + (e.message || 'Error');
     } finally {
         btn.disabled = false;
         btn.innerHTML = '<i class="bi bi-cloud-arrow-down me-1"></i> Check for Updates';

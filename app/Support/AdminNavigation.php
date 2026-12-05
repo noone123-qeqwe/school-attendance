@@ -159,7 +159,7 @@ class AdminNavigation
                     'id' => $route, 'label' => $item[0],
                     'hint' => $item[4] ?? $group['description'], 'icon' => $item[2],
                     'category' => $category, 'badge' => $group['label'],
-                    'color' => '#cfa46f', 'bg' => 'rgba(207,164,111,0.12)', 'url' => route($route),
+                    'color' => '#E598A8', 'bg' => 'rgba(110, 29, 47, 0.24)', 'url' => route($route),
                 ];
             }
         }

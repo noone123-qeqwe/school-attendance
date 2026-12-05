@@ -3,8 +3,13 @@
     <td style="width:40px;"><input type="checkbox" class="teacher-checkbox" name="selected_teachers[]" value="{{ $teacher->id }}" style="accent-color:var(--gold);"></td>
     <td data-label="Instructor">
         <div class="d-flex align-items-center gap-3">
-            <img src="{{ $teacher->profile_image ? (str_starts_with($teacher->profile_image, 'http') ? $teacher->profile_image : public_storage_url($teacher->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($teacher->name).'&background=900000&color=fff' }}"
-                 style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(207,164,111,0.5); box-shadow:0 2px 6px rgba(0,0,0,0.3);">
+            <span class="af-avatar" style="width:38px;height:38px;font-size:12px;">
+                @if($teacher->profile_image)
+                    <img src="{{ str_starts_with($teacher->profile_image, 'http') ? $teacher->profile_image : public_storage_url($teacher->profile_image) }}" alt="{{ $teacher->name }}">
+                @else
+                    {{ mb_strtoupper(mb_substr($teacher->name, 0, 2)) }}
+                @endif
+            </span>
             <div>
                 <div style="font-weight:600;font-size:0.875rem;color:#f3e7cd;letter-spacing:0.2px;display:flex;align-items:center;gap:6px;">
                     {{ $teacher->name }}
@@ -30,25 +35,25 @@
     </td>
     <td data-label="Actions">
         <div class="d-flex gap-1 align-items-center">
-            <a href="{{ route('admin.teacher.edit', $teacher) }}" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(207,164,111,0.25); background:rgba(207,164,111,0.06); color: var(--gold); border-radius:6px; transition:all 0.2s;" title="Edit Instructor">
+            <a href="{{ route('admin.teacher.edit', $teacher) }}" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid var(--af-border-accent); background:var(--af-brand-pill-bg); color: var(--af-rose); border-radius:6px; transition:all 0.2s;" title="Edit Instructor">
                 <i class="bi bi-pencil"></i>
             </a>
             @if($teacher->isActive())
-            <form action="{{ route('admin.teacher.deactivate', $teacher) }}" method="POST" onsubmit="return confirm('Deactivate instructor {{ addslashes($teacher->name) }}? They will not be able to log in or create attendance sessions.')" style="margin:0;">
+            <form action="{{ route('admin.teacher.deactivate', $teacher) }}" method="POST" data-af-confirm="Deactivate instructor {{ $teacher->name }}? They will not be able to log in or create attendance sessions." data-af-confirm-title="Deactivate instructor" data-af-confirm-label="Deactivate" data-af-confirm-tone="danger" style="margin:0;">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(245,158,11,0.25); background:rgba(245,158,11,0.06); color: #fbbf24; border-radius:6px; transition:all 0.2s;" title="Deactivate Account">
                     <i class="bi bi-person-x"></i>
                 </button>
             </form>
             @else
-            <form action="{{ route('admin.teacher.reactivate', $teacher) }}" method="POST" onsubmit="return confirm('Reactivate instructor account for {{ addslashes($teacher->name) }}?')" style="margin:0;">
+            <form action="{{ route('admin.teacher.reactivate', $teacher) }}" method="POST" data-af-confirm="Reactivate instructor account for {{ $teacher->name }}?" data-af-confirm-title="Reactivate instructor" data-af-confirm-label="Reactivate" data-af-confirm-tone="emerald" style="margin:0;">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(52,211,153,0.25); background:rgba(52,211,153,0.06); color: #34d399; border-radius:6px; transition:all 0.2s;" title="Reactivate Account">
                     <i class="bi bi-person-check"></i>
                 </button>
             </form>
             @endif
-            <form action="{{ route('admin.teacher.destroy', $teacher) }}" method="POST" onsubmit="return confirm('Delete instructor {{ addslashes($teacher->name) }}?')" style="margin:0;">
+            <form action="{{ route('admin.teacher.destroy', $teacher) }}" method="POST" data-af-confirm="Delete instructor {{ $teacher->name }}?" data-af-confirm-title="Delete instructor" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0;">
                 @csrf @method('DELETE')
                 <button type="submit" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(239,68,68,0.25); background:rgba(239,68,68,0.06); color: #f87171; border-radius:6px; transition:all 0.2s;" title="Delete Instructor">
                     <i class="bi bi-trash"></i>

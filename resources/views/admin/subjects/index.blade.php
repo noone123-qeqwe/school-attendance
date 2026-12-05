@@ -101,7 +101,7 @@
                         </a>
                         @unless($isReadOnlyAuditor)
                         <a href="{{ route('admin.subjects.edit', $subject) }}" class="ent-btn ent-btn-xs ent-btn-ghost"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-                        <form action="{{ route('admin.subjects.destroy', $subject->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Delete this subject?')">
+                        <form action="{{ route('admin.subjects.destroy', $subject->id) }}" method="POST" style="display:inline;" data-af-confirm="Delete this subject?" data-af-confirm-title="Delete subject" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
                             <button type="submit" class="ent-btn ent-btn-xs ent-btn-ghost" style="color:var(--ent-danger);" title="Delete">
                                 <i class="bi bi-trash"></i>

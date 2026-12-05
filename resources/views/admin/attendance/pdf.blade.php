@@ -105,8 +105,8 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
                     <div class="text-muted" style="font-size: 9px;">{{ \Carbon\Carbon::parse($log->date)->format('l') }}</div>
                 </td>
                 <td>
-                    @if($log->excused)
-                        <span class="badge badge-present" style="font-size: 8px;">Excused</span>
+                    @if($log->excused || $log->status === 'Excused')
+                        <span class="badge badge-excused" style="font-size: 8px;">Excused</span>
                     @elseif($log->status === 'Present')
                         <span class="badge badge-present">Present</span>
                     @elseif($log->status === 'Late')

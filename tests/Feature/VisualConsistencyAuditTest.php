@@ -58,7 +58,7 @@ class VisualConsistencyAuditTest extends TestCase
         $mobileCss = file_get_contents(public_path('css/mobile-enterprise.css'));
         $modernCss = file_get_contents(public_path('css/system-ui-modern.css'));
         $premiumCss = file_get_contents(public_path('css/premium.css'));
-        $adminThemeCss = file_get_contents(public_path('css/admin-theme.css'));
+        $adminFrontendCss = file_get_contents(public_path('css/admin-frontend.css'));
         $loginCss = file_get_contents(public_path('css/auth-login.css'));
         $settingsCss = file_get_contents(public_path('css/settings-page.css'));
 
@@ -66,7 +66,7 @@ class VisualConsistencyAuditTest extends TestCase
             $mobileCss,
             $modernCss,
             $premiumCss,
-            $adminThemeCss,
+            $adminFrontendCss,
             $loginCss,
             $settingsCss,
         ] as $css) {
@@ -85,7 +85,8 @@ class VisualConsistencyAuditTest extends TestCase
         // School crests stay borderless without artificial rings or tilted hover transforms.
         $this->assertMatchesRegularExpression('/\.sidebar-logo\s*\{[^}]*border:\s*none;/s', $premiumCss);
         $this->assertDoesNotMatchRegularExpression('/\.sidebar-logo:hover\s*\{[^}]*rotate/s', $premiumCss);
-        $this->assertMatchesRegularExpression('/\.sidebar-logo\s*\{[^}]*background:\s*transparent\s*!important;/s', $adminThemeCss);
+        $this->assertStringContainsString('.af-brand-logo', $adminFrontendCss);
+        $this->assertFileDoesNotExist(public_path('css/admin-theme.css'));
         $this->assertMatchesRegularExpression('/\.glass-logo\s*\{[^}]*border:\s*none;[^}]*box-shadow:\s*none;/s', $loginCss);
 
         // Student frontend stylesheet preserves borderless crest, circular avatars, and clean mobile trigger.

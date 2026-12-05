@@ -14,13 +14,6 @@
         </div>
     </div>
 
-    @if(session('success'))
-    <div class="alert alert-success d-flex align-items-center mb-4" style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.4); color:#4ade80; border-radius:12px; padding:12px 16px;">
-        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
-        <div>{{ session('success') }}</div>
-    </div>
-    @endif
-
     <x-card title="Correction Requests" icon="bi bi-pencil-square">
         <x-slot name="headerActions">
             <form method="GET" class="d-flex gap-2 align-items-center m-0">
@@ -144,7 +137,7 @@ function toggleAll(cb) {
 }
 function submitBulk(url) {
     const checked = document.querySelectorAll('.correction-cb:checked');
-    if (checked.length === 0) { alert('Select at least one pending correction.'); return; }
+    if (checked.length === 0) { window.showAfToast?.('Select at least one pending correction.', 'warning'); return; }
     const form = document.getElementById('bulkForm');
     form.action = url;
     form.submit();

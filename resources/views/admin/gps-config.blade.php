@@ -1,30 +1,28 @@
 @extends('layouts.app')
+@section('page-title', 'Classroom location')
+
+@push('styles')
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<style>
+    #map { height: 400px; width: 100%; border-radius: 10px; z-index: 1; }
+</style>
+@endpush
 
 @section('content')
-<!-- Include Leaflet CSS and JS -->
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-
-<style>
-    #map { height: 400px; width: 100%; border-radius: 8px; z-index: 1; }
-</style>
-
-<div class="container mt-4">
+<div class="container mt-3">
     <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <h4><i class="bi bi-geo-alt-fill"></i> GPS Configuration</h4>
+        <div class="col-md-9 col-lg-8">
+            <header class="admin-section-masthead">
+                <div>
+                    <h1><i class="bi bi-geo-alt-fill me-2" aria-hidden="true"></i>GPS Configuration</h1>
+                    <p>Configure the verified campus coordinates and allowed attendance geofence radius.</p>
                 </div>
+            </header>
+            <div class="card">
                 <div class="card-body">
-                    @if(session('success'))
-                        <div class="alert alert-success">
-                            {{ session('success') }}
-                        </div>
-                    @endif
-                    
-                    <div class="alert alert-info">
-                        <strong>Current School Location:</strong> <span id="display-lat">{{ $currentLat }}</span>°N, <span id="display-lng">{{ $currentLng }}</span>°E (<span id="display-radius">{{ $currentRadius }}</span>m radius)
+                    <div class="af-flash-banner is-info" role="status">
+                        <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+                        <span><strong>Current School Location:</strong> <span id="display-lat">{{ $currentLat }}</span>°N, <span id="display-lng">{{ $currentLng }}</span>°E (<span id="display-radius">{{ $currentRadius }}</span>m radius)</span>
                     </div>
                     
                     <div class="mb-4">
@@ -91,6 +89,8 @@
     </div>
 </div>
 
+@push('scripts')
+<script @cspNonce src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script @cspNonce>
 document.addEventListener('DOMContentLoaded', function() {
     let currentLat = parseFloat(document.getElementById('latitude').value);
@@ -163,7 +163,7 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Locking GPS...';
 
         if (!navigator.geolocation || !window.GpsSampler) {
-            alert('GPS not supported on this device');
+            window.showAfToast?.('GPS capture is not supported on this device or browser.', 'error');
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-crosshair"></i> Use My Current Location';
             return;
@@ -192,7 +192,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 : (Number.isFinite(result.bestRawAccuracy)
                     ? 'GPS accuracy is too low (±' + Math.round(result.bestRawAccuracy) + 'm). Move near a window or use a device with GPS.'
                     : 'GPS Error: Unable to obtain a reliable fix');
-            alert(msg);
+            window.showAfToast?.(msg, 'error', 5200);
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-crosshair"></i> Use My Current Location';
             return;
@@ -220,4 +220,5 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
+@endpush
 @endsection

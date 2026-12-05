@@ -12,18 +12,6 @@
         <x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="entity" />
     </div>
 
-    @if(session('success'))
-        <div class="ent-alert success" style="margin-bottom: 20px;">
-            <i class="bi bi-check-circle"></i> {{ session('success') }}
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="ent-alert danger" style="margin-bottom: 20px;">
-            <i class="bi bi-exclamation-triangle"></i> {{ session('error') }}
-        </div>
-    @endif
-
     <x-card type="section" title="Enroll a Student" class="ent-mb-lg">
         <form action="{{ route('admin.enrollments.store', $subject) }}" method="POST" style="display:flex;gap:15px;align-items:flex-end; flex-wrap:wrap;">
             @csrf
@@ -73,7 +61,7 @@
                         <td data-label="Student Number">{{ $student->student_number ?? '—' }}</td>
                         <td data-label="Course">{{ $student->course ?? '—' }}</td>
                         <td data-label="Actions" style="text-align:right;">
-                            <form action="{{ route('admin.enrollments.destroy', [$subject, $student]) }}" method="POST" onsubmit="return confirm('Remove this student from the roster?');">
+                            <form action="{{ route('admin.enrollments.destroy', [$subject, $student]) }}" method="POST" data-af-confirm="Remove this student from the roster?" data-af-confirm-title="Remove student" data-af-confirm-label="Remove" data-af-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="ent-btn ent-btn-xs ent-btn-ghost text-danger" title="Remove from Roster">

@@ -65,8 +65,13 @@
 
                     <td>
                         <div style="display:flex;align-items:center;gap:12px;">
-                            <img src="{{ $user->profile_image ? (str_starts_with($user->profile_image, 'http') ? $user->profile_image : public_storage_url($user->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($user->name).'&background=333&color=fff' }}"
-                                 style="width:36px;height:36px;border-radius:var(--saas-radius-sm);object-fit:cover;border:1px solid var(--saas-border);">
+                            <span class="af-avatar" style="width:36px;height:36px;font-size:11px;">
+                                @if($user->profile_image)
+                                    <img src="{{ str_starts_with($user->profile_image, 'http') ? $user->profile_image : public_storage_url($user->profile_image) }}" alt="{{ $user->name }}">
+                                @else
+                                    {{ mb_strtoupper(mb_substr($user->name, 0, 2)) }}
+                                @endif
+                            </span>
                             <div>
                                 <div style="font-weight:600;font-size:0.875rem;">{{ $user->name }}</div>
                                 <div class="saas-text-muted" style="font-size:0.75rem;">{{ $user->email }}</div>

@@ -13,9 +13,9 @@
     <details class="admin-action-menu">
         <summary><i class="bi bi-download" aria-hidden="true"></i> Export report <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
         <div class="admin-action-menu-items">
-            <a href="{{ route('admin.reports.xlsx', request()->query()) }}" class="btn"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>
-            <a href="{{ route('admin.reports.csv', request()->query()) }}" class="btn"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> CSV</a>
-            <a href="{{ route('admin.reports.pdf', request()->query()) }}" class="btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</a>
+            <a href="{{ route('admin.reports.xlsx', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>
+            <a href="{{ route('admin.reports.csv', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> CSV</a>
+            <a href="{{ route('admin.reports.pdf', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</a>
         </div>
     </details>
 </header>

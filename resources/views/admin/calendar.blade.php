@@ -354,7 +354,7 @@
 
         <div class="af-cal-actions">
             @unless($isAuditor)
-                <form action="{{ route('admin.calendar.syncHolidays') }}" method="POST" onsubmit="return confirm('Auto-populate official Philippine and school holidays into the calendar?');" style="margin: 0;">
+                <form action="{{ route('admin.calendar.syncHolidays') }}" method="POST" data-af-confirm="Auto-populate official Philippine and school holidays into the calendar?" data-af-confirm-title="Sync holidays" data-af-confirm-label="Sync holidays" data-af-confirm-tone="primary" style="margin: 0;">
                     @csrf
                     <button type="submit" class="af-btn af-btn-ghost" title="Auto-populate official national and school holidays">
                         <i class="bi bi-magic" aria-hidden="true"></i> Auto-Populate Holidays
@@ -560,7 +560,7 @@ function openHcalDateDetails(dateKey, formattedDate) {
                                 <button type="button" class="hcal-event-action-btn" title="Edit Holiday" data-hcal-edit="1" data-date-key="${escapeHtml(dateKey)}" data-evt-idx="${idx}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <form action="/admin/calendar/${safeId}" method="POST" style="display:inline;" onsubmit="return confirm('Delete this holiday?');">
+                                <form action="/admin/calendar/${safeId}" method="POST" style="display:inline;" data-af-confirm="Delete this holiday?" data-af-confirm-title="Delete holiday" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                     <input type="hidden" name="_token" value="${escapeHtml(csrfToken)}">
                                     <input type="hidden" name="_method" value="DELETE">
                                     <input type="hidden" name="entity_type" value="holiday">

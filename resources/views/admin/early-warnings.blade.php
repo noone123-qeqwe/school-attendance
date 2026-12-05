@@ -14,7 +14,7 @@
             </p>
         </div>
         <div>
-            <a href="{{ route('admin.early-warnings.export') }}" class="btn btn-outline hover-lift btn-press" style="border-color: rgba(207,164,111,0.3); color: var(--gold); border-radius: 12px; padding: 10px 20px; font-weight: 600;">
+            <a href="{{ route('admin.early-warnings.export') }}" download class="af-btn af-btn-ghost">
                 <i class="bi bi-file-earmark-excel me-2"></i> Export Excel
             </a>
         </div>

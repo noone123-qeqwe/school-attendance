@@ -15,7 +15,8 @@
         'teachersRejected' => 0,
         'campusRate' => null,
         'linkedParents' => 0,
-        'backupLabel' => 'Healthy',
+        'backupLabel' => 'No backups yet',
+        'backupTone' => 'amber',
     ];
     $yearLevels = $yearLevelAttendance ?? [];
     $teacherFeed = $teacherAbsenceFeed ?? collect();
@@ -26,6 +27,7 @@
 @endphp
 
 <div class="af-stack">
+    <h1 class="visually-hidden">School Operations</h1>
     @if($expiredSessions > 0)
         <div role="status">
             <x-alert-banner class="alert-card critical" :required="true">
@@ -152,7 +154,7 @@
                         <li @class(['is-today' => $loop->last])>
                             <span class="af-trend-val" @if($day['rate'] === null) aria-label="No records" @endif>{{ $day['rate'] === null ? '—' : $day['rate'] . '%' }}</span>
                             <span class="af-trend-track" aria-hidden="true">
-                                <span class="af-trend-fill" style="height:{{ $day['rate'] ?? 0 }}%"></span>
+                                <span class="af-trend-fill {{ ($day['rate'] ?? 0) <= 0 ? 'is-empty' : '' }}" style="height:{{ $day['rate'] ?? 0 }}%"></span>
                             </span>
                             <time class="af-trend-day" datetime="{{ $day['date']->toDateString() }}" aria-label="{{ $day['date']->format('l, F j') }}">{{ $day['date']->format('D') }}</time>
                         </li>
@@ -211,9 +213,12 @@
                     <span class="af-badge">{{ $kpi['teachersOut'] }}</span>
                 </h2>
                 <div class="af-filter-pills" role="tablist" aria-label="Filter faculty absences">
-                    <button type="button" class="af-filter-pill active" data-af-ta-filter="all">All ({{ $kpi['teachersOut'] }})</button>
-                    <button type="button" class="af-filter-pill" data-af-ta-filter="pending">Pending ({{ $kpi['teachersPending'] }})</button>
-                    <button type="button" class="af-filter-pill" data-af-ta-filter="approved">Excused ({{ $kpi['teachersApproved'] }})</button>
+                    <button type="button" role="tab" aria-selected="true" class="af-filter-pill active" data-af-ta-filter="all">All ({{ $kpi['teachersOut'] }})</button>
+                    <button type="button" role="tab" aria-selected="false" class="af-filter-pill" data-af-ta-filter="pending">Pending ({{ $kpi['teachersPending'] }})</button>
+                    <button type="button" role="tab" aria-selected="false" class="af-filter-pill" data-af-ta-filter="approved">Excused ({{ $kpi['teachersApproved'] }})</button>
+                    @if(($kpi['teachersRejected'] ?? 0) > 0)
+                        <button type="button" role="tab" aria-selected="false" class="af-filter-pill" data-af-ta-filter="rejected">Absent ({{ $kpi['teachersRejected'] }})</button>
+                    @endif
                 </div>
             </div>
 
@@ -245,7 +250,15 @@
                             </div>
                             <div class="af-feed-right">
                                 @if($st === 'pending' && !$isAuditor)
-                                    <form method="POST" action="{{ route('admin.excuse.approve', $item) }}" style="margin:0;">
+                                    <a href="{{ route('admin.excuses') }}" class="af-btn af-btn-ghost is-sm">Review</a>
+                                    <form method="POST"
+                                          action="{{ route('admin.excuse.approve', $item) }}"
+                                          style="margin:0;"
+                                          data-af-confirm="Approve this faculty excuse notice for {{ $item->user?->name ?? 'this faculty member' }}?"
+                                          data-af-confirm-title="Approve faculty excuse"
+                                          data-af-confirm-label="Approve"
+                                          data-af-confirm-tone="emerald"
+                                          data-af-single-submit>
                                         @csrf
                                         <button type="submit" class="af-btn af-btn-emerald is-sm">Approve</button>
                                     </form>
@@ -256,6 +269,7 @@
                         </div>
                     @endforeach
                 </div>
+                <div class="af-empty-box" id="afTeacherAbsenceFilterEmpty" hidden>No faculty absence notices match this filter.</div>
             @endif
         </section>
 
@@ -263,8 +277,9 @@
             <div class="af-card-head">
                 <h2 class="af-card-title">
                     <span>System Health &amp; Recent Audit</span>
-                    @if(auth()->user()?->isSuperAdmin())
-                        <span class="af-pill af-pill-emerald">{{ $kpi['backupLabel'] }}</span>
+                    @if(auth()->user()?->isSuperAdmin() && !empty($kpi['backupLabel']))
+                        @php($backupPillClass = ($kpi['backupTone'] ?? 'amber') === 'emerald' ? 'af-pill-emerald' : 'af-pill-amber')
+                        <span class="af-pill {{ $backupPillClass }}">{{ $kpi['backupLabel'] }}</span>
                     @endif
                 </h2>
                 @if($canViewAudit)
@@ -305,14 +320,33 @@
 document.addEventListener('DOMContentLoaded', function () {
     const pills = document.querySelectorAll('[data-af-ta-filter]');
     const rows = document.querySelectorAll('#afTeacherAbsenceList [data-af-ta-status]');
+    const emptyFilter = document.getElementById('afTeacherAbsenceFilterEmpty');
     pills.forEach((pill) => {
         pill.addEventListener('click', () => {
             const filter = pill.getAttribute('data-af-ta-filter') || 'all';
-            pills.forEach((p) => p.classList.toggle('active', p === pill));
+            pills.forEach((p) => {
+                const active = p === pill;
+                p.classList.toggle('active', active);
+                p.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            let visibleCount = 0;
             rows.forEach((row) => {
                 const st = row.getAttribute('data-af-ta-status') || '';
-                row.style.display = (filter === 'all' || st === filter) ? '' : 'none';
+                const show = filter === 'all' || st === filter;
+                row.style.display = show ? '' : 'none';
+                if (show) visibleCount++;
             });
+            if (emptyFilter) emptyFilter.hidden = visibleCount > 0;
+        });
+    });
+
+    document.querySelectorAll('form[data-af-single-submit]').forEach((form) => {
+        form.addEventListener('submit', () => {
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Approving…';
+            }
         });
     });
 });

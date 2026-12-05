@@ -23,8 +23,8 @@
         <details class="admin-action-menu">
             <summary><i class="bi bi-download" aria-hidden="true"></i> Export <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
             <div class="admin-action-menu-items">
-                <a href="{{ route('admin.attendance.export', $attendanceExportFilters) }}" class="btn"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> CSV</a>
-                <a href="{{ route('admin.attendance.xlsx', $attendanceExportFilters) }}" class="btn"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>
+                <a href="{{ route('admin.attendance.export', $attendanceExportFilters) }}" download class="btn"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> CSV</a>
+                <a href="{{ route('admin.attendance.xlsx', $attendanceExportFilters) }}" download class="btn"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>
                 <a href="{{ route('admin.attendance.preview', $attendanceExportFilters) }}" class="btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF preview</a>
             </div>
         </details>
@@ -163,7 +163,7 @@
             Showing {{ $records->firstItem() ?? 0 }} to {{ $records->lastItem() ?? 0 }} of {{ $records->total() }} records
         </div>
         <div>
-            {{ $records->links('pagination::bootstrap-4') }}
+            {{ $records->links('pagination::bootstrap-5') }}
         </div>
     </div>
     @endif
@@ -236,7 +236,7 @@
             Showing {{ $logs->firstItem() ?? 0 }} to {{ $logs->lastItem() ?? 0 }} of {{ $logs->total() }} results
         </div>
         <div>
-            {{ $logs->links('pagination::bootstrap-4') }}
+            {{ $logs->links('pagination::bootstrap-5') }}
         </div>
     </div>
     @endif

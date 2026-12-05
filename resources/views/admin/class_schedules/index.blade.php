@@ -518,36 +518,16 @@
     }
 </style>
 
-<!-- Alert Notifications -->
-@if(session('success'))
-<div style="background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #34D399;">
-    <i class="bi bi-check-circle-fill" style="font-size: 1.15rem;"></i>
-    <div style="font-size: 0.9rem; font-weight: 500;">{{ session('success') }}</div>
-</div>
-@endif
-
-@if(session('error'))
-<div style="background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #F87171;">
-    <i class="bi bi-exclamation-triangle-fill" style="font-size: 1.15rem;"></i>
-    <div style="font-size: 0.9rem; font-weight: 500;">{{ session('error') }}</div>
-</div>
-@endif
-
-@if(session('info'))
-<div style="background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.25); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #93C5FD;">
-    <i class="bi bi-info-circle-fill" style="font-size: 1.15rem;"></i>
-    <div style="font-size: 0.9rem; font-weight: 500;">{{ session('info') }}</div>
-</div>
-@endif
-
 @if($errors->any())
-<div style="background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; color: #F87171;">
-    <div style="font-weight: 600; margin-bottom: 6px;">Please check the following errors:</div>
-    <ul style="margin: 0; padding-left: 20px; font-size: 0.88rem;">
-        @foreach($errors->all() as $error)
-            <li>{{ $error }}</li>
-        @endforeach
-    </ul>
+<div class="af-flash-banner is-error mb-3" role="alert">
+    <div>
+        <div style="font-weight: 600; margin-bottom: 4px;">Please check the following errors:</div>
+        <ul style="margin: 0; padding-left: 20px; font-size: 0.85rem;">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
 </div>
 @endif
 
@@ -600,7 +580,7 @@
     @if($academicYear)
         @php($canPublishSchedule = !$isSchedulePublished && (($publicationStatus['schedule_count'] ?? 0) > 0 || $publication))
         @unless($isReadOnlyAuditor)
-        <form method="POST" action="{{ route('admin.class-schedules.publish') }}" onsubmit="return confirm('Publish the current schedule and notify students and teachers whose schedules changed?');">
+        <form method="POST" action="{{ route('admin.class-schedules.publish') }}" data-af-confirm="Publish the current schedule and notify students and teachers whose schedules changed?" data-af-confirm-title="Publish schedule" data-af-confirm-label="Publish" data-af-confirm-tone="primary">
             @csrf
             <button type="submit" class="sch-btn-primary" @disabled(!$canPublishSchedule) style="white-space:nowrap;{{ !$canPublishSchedule ? 'opacity:.55;cursor:not-allowed;' : '' }}">
                 <i class="bi bi-send-fill"></i>
@@ -768,7 +748,7 @@
                                     data-room="{{ $schedule->room }}">
                                 <i class="bi bi-pencil-square"></i>
                             </button>
-                            <form action="{{ route('admin.class-schedules.destroy', $schedule) }}" method="POST" style="display: inline;" onsubmit="return confirm('Are you sure you want to remove this schedule slot?');">
+                            <form action="{{ route('admin.class-schedules.destroy', $schedule) }}" method="POST" style="display: inline;" data-af-confirm="Remove this schedule slot?" data-af-confirm-title="Remove schedule slot" data-af-confirm-label="Remove" data-af-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="sch-action-btn sch-action-btn-danger" title="Delete Schedule">

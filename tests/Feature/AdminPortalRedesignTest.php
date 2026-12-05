@@ -27,7 +27,7 @@ class AdminPortalRedesignTest extends TestCase
         ]);
     }
 
-    public function test_admin_shell_renders_equalized_oxblood_porcelain_workspace_and_dashboard_sections(): void
+    public function test_admin_shell_renders_hardened_dark_oxblood_workspace_and_dashboard_sections(): void
     {
         $admin = $this->createAdmin('super_admin');
 
@@ -38,22 +38,50 @@ class AdminPortalRedesignTest extends TestCase
             ->getContent();
 
         $this->assertStringContainsString('data-admin-theme="dark"', $html);
+        $this->assertStringNotContainsString('Light Porcelain', $html);
+        $this->assertStringNotContainsString('data-theme-choice="light"', $html);
         $this->assertStringContainsString('css/admin-frontend.css', $html);
         $this->assertStringContainsString('js/admin-frontend.js', $html);
+        $this->assertStringContainsString('js/gps-sampler.js', $html);
+        $this->assertStringContainsString('class="af-skip-link"', $html);
+        $this->assertStringContainsString('bootstrap@5.3.0', $html);
+        $this->assertStringContainsString('bootstrap-icons@1.11.1', $html);
+        $this->assertSame(1, substr_count($html, 'name="csrf-token"'), 'CSRF meta tag must not be duplicated.');
         $this->assertStringContainsString('id="sidebar"', $html);
         $this->assertStringContainsString('id="adminSidebarLinks"', $html);
         $this->assertStringContainsString('id="mobileBottomNav"', $html);
         $this->assertStringContainsString('id="moreSheet"', $html);
         $this->assertStringContainsString('id="afMobileAccountModal"', $html);
+        $this->assertStringContainsString('id="afConfirmModal"', $html);
+        $this->assertStringContainsString('af-mobile-search-btn', $html);
         $this->assertStringContainsString('School Operations', $html);
         $this->assertStringContainsString('Attendance by Year Level', $html);
         $this->assertStringContainsString('Attendance trend', $html);
         $this->assertStringContainsString('Live QR sessions', $html);
         $this->assertStringContainsString('Absent &amp; Excused Teachers', $html);
         $this->assertStringContainsString('System Health &amp; Recent Audit', $html);
+
+        // Notification dropdown must be mounted outside .af-topbar to prevent backdrop-filter trapping on mobile.
+        $headerClosePos = strpos($html, '</header>');
+        $notifDropdownPos = strpos($html, 'id="afNotifDropdown"');
+        $this->assertNotFalse($headerClosePos);
+        $this->assertNotFalse($notifDropdownPos);
+        $this->assertGreaterThan($headerClosePos, $notifDropdownPos);
+
+        // Verify Dark Oxblood-only CSS tokens, mobile stacked tables, touch targets, keyboard & reduced-motion support.
+        $css = file_get_contents(public_path('css/admin-frontend.css'));
+        $this->assertIsString($css);
+        $this->assertStringNotContainsString('[data-admin-theme="light"]', $css);
+        $this->assertStringContainsString('table.admin-record-table', $css);
+        $this->assertStringContainsString('attr(data-label)', $css);
+        $this->assertStringContainsString('@media (pointer: coarse)', $css);
+        $this->assertStringContainsString('@media (prefers-reduced-motion: reduce)', $css);
+        $this->assertStringContainsString('env(safe-area-inset-top', $css);
+        $this->assertStringContainsString('body.af-keyboard-open .af-bottom-nav', $css);
+        $this->assertStringContainsString('#cmdPaletteOverlay .cmd-palette', $css);
     }
 
-    public function test_admin_profile_settings_and_calendar_support_theme_switching_and_modern_ui(): void
+    public function test_admin_profile_settings_calendar_and_maintenance_drop_light_theme_and_duplicates(): void
     {
         $admin = $this->createAdmin('super_admin');
 
@@ -62,18 +90,21 @@ class AdminPortalRedesignTest extends TestCase
             ->get(route('admin.profile'))
             ->assertOk()
             ->getContent();
-        $this->assertStringContainsString('data-theme-choice="dark"', $profileHtml);
-        $this->assertStringContainsString('data-theme-choice="light"', $profileHtml);
-        $this->assertStringContainsString('Dark Oxblood', $profileHtml);
-        $this->assertStringContainsString('Light Porcelain', $profileHtml);
+        $this->assertStringNotContainsString('Light Porcelain', $profileHtml);
+        $this->assertStringNotContainsString('data-theme-choice="light"', $profileHtml);
+        $this->assertStringContainsString('Super Admin', $profileHtml);
+        $this->assertStringContainsString('css/profile-photo-manager.css', $profileHtml);
+        $this->assertSame(1, preg_match_all('/<h1\b/', $profileHtml), 'Profile should have exactly one <h1>.');
 
         $settingsHtml = $this->actingAs($admin)
             ->withSession(['admin_2fa_verified' => true])
             ->get(route('admin.settings'))
             ->assertOk()
             ->getContent();
-        $this->assertStringContainsString('Portal Appearance', $settingsHtml);
-        $this->assertStringContainsString('data-theme-choice="light"', $settingsHtml);
+        $this->assertStringNotContainsString('Portal Appearance', $settingsHtml);
+        $this->assertStringNotContainsString('Light Porcelain', $settingsHtml);
+        $this->assertStringNotContainsString('data-theme-choice="light"', $settingsHtml);
+        $this->assertSame(1, preg_match_all('/<h1\b/', $settingsHtml), 'Settings should have exactly one <h1>.');
 
         $calendarHtml = $this->actingAs($admin)
             ->withSession(['admin_2fa_verified' => true])
@@ -83,18 +114,48 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('af-cal-board', $calendarHtml);
         $this->assertStringContainsString('id="hcalModalOverlay"', $calendarHtml);
         $this->assertStringContainsString('id="hcalDetailsModalOverlay"', $calendarHtml);
+        $this->assertSame(1, preg_match_all('/<h1\b/', $calendarHtml), 'Calendar should have exactly one <h1>.');
+
+        $maintenanceHtml = $this->actingAs($admin)
+            ->withSession(['admin_2fa_verified' => true])
+            ->get(route('admin.system-update.index'))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('css/admin-system-update.css', $maintenanceHtml);
+        $this->assertSame(1, preg_match_all('/<h1\b/', $maintenanceHtml), 'System maintenance should have exactly one <h1>.');
+
+        // Legacy dead CSS and orphan views are removed.
+        $this->assertFileDoesNotExist(public_path('css/admin-theme.css'));
+        $this->assertFileDoesNotExist(public_path('css/admin-simple.css'));
+        $this->assertFileDoesNotExist(public_path('css/admin-portal-redesign.css'));
+        $this->assertFileDoesNotExist(public_path('css/admin-saas.css'));
+        $this->assertFileDoesNotExist(resource_path('views/layouts/sidebars/admin.blade.php'));
     }
 
-    public function test_admin_2fa_gate_stays_isolated_outside_admin_workspace_shell(): void
+    public function test_admin_2fa_and_password_gates_render_in_isolated_dark_oxblood_gate_mode(): void
     {
         $admin = $this->createAdmin('super_admin');
 
-        $response = $this->actingAs($admin)
+        $html = $this->actingAs($admin)
             ->get(route('admin.2fa.form'))
-            ->assertOk();
+            ->assertOk()
+            ->getContent();
 
-        $html = $response->getContent();
-        $this->assertStringNotContainsString('data-admin-theme', $html);
-        $this->assertStringNotContainsString('css/admin-frontend.css', $html);
+        $this->assertStringContainsString('data-admin-theme="dark"', $html);
+        $this->assertStringContainsString('af-gate-mode', $html);
+        $this->assertStringContainsString('css/admin-frontend.css', $html);
+        $this->assertStringNotContainsString('id="sidebar"', $html);
+        $this->assertStringNotContainsString('id="adminSidebarLinks"', $html);
+        $this->assertStringNotContainsString('id="topHeader"', $html);
+        $this->assertStringNotContainsString('id="mobileBottomNav"', $html);
+
+        $admin->forceFill(['must_change_password' => true])->save();
+        $pwHtml = $this->actingAs($admin)
+            ->withSession(['admin_2fa_verified' => true])
+            ->get(route('password.change.form'))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('af-gate-card', $pwHtml);
+        $this->assertStringNotContainsString('id="sidebar"', $pwHtml);
     }
 }

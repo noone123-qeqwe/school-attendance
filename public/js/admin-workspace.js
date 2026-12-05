@@ -3,8 +3,8 @@
     'use strict';
     if (!document.body.classList.contains('admin-portal')) return;
 
-    document.getElementById('adminMobileLinks')?.addEventListener('click', event => {
-        if (event.target.closest('a[href]')) window.closeMoreSheet?.();
+    document.getElementById('moreSheetContent')?.addEventListener('click', event => {
+        if (event.target.closest('a[href]')) window.closeAfModal?.('moreSheet');
     });
 
     document.querySelectorAll('.academic-tools').forEach(nav => {
@@ -62,19 +62,23 @@
         const close = event.target.closest('[data-admin-close-dialog]');
         if (close) close.closest('.saas-modal-backdrop').style.display = 'none';
     });
-    const tableSelector = 'table.saas-table, table.adm-table, table.ent-table, table.sch-table, table.par-table, table.ann-table, table.audit-table';
+    const tableSelector = 'table.af-table, table.saas-table, table.adm-table, table.ent-table, table.sch-table, table.par-table, table.ann-table, table.audit-table';
     function enhanceTables() {
         main.querySelectorAll(tableSelector).forEach(table => {
             const headings = table.tHead?.rows;
             // Complex report matrices retain native horizontal scrolling and their header relationships.
             if (headings?.length !== 1 || [...headings[0].cells].some(cell => cell.colSpan > 1 || cell.rowSpan > 1)) return;
-            const labels = [...headings[0].cells].map(cell => cell.textContent.trim().replace(/\s+/g, ' '));
+            const labels = [...headings[0].cells].map(cell => {
+                const txt = cell.textContent.trim().replace(/\s+/g, ' ');
+                if (txt) return txt;
+                return cell.querySelector('input[type="checkbox"]') ? 'Select' : '';
+            });
             table.classList.add('admin-record-table');
             table.setAttribute('role', 'table');
             table.tHead.setAttribute('role', 'rowgroup');
             headings[0].setAttribute('role', 'row');
             [...headings[0].cells].forEach(cell => { cell.scope = 'col'; cell.setAttribute('role', 'columnheader'); });
-            table.closest('.table-responsive, .table-scroll, .ent-table-wrap, .ent-scroll-x, .saas-table-container')?.classList.add('admin-record-wrap');
+            table.closest('.table-responsive, .table-scroll, .ent-table-wrap, .ent-scroll-x, .saas-table-container, .af-table-wrap')?.classList.add('admin-record-wrap');
             [...table.tBodies].forEach(body => {
                 body.setAttribute('role', 'rowgroup');
                 [...body.rows].forEach(row => {

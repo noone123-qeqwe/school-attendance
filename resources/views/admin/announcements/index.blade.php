@@ -545,21 +545,6 @@
     }
 </style>
 
-<!-- Alert Notifications -->
-@if(session('success'))
-<div style="background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #34D399;">
-    <i class="bi bi-check-circle-fill" style="font-size: 1.15rem;"></i>
-    <div style="font-size: 0.9rem; font-weight: 500;">{{ session('success') }}</div>
-</div>
-@endif
-
-@if(session('error'))
-<div style="background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #F87171;">
-    <i class="bi bi-exclamation-triangle-fill" style="font-size: 1.15rem;"></i>
-    <div style="font-size: 0.9rem; font-weight: 500;">{{ session('error') }}</div>
-</div>
-@endif
-
 <!-- Header Section -->
 <div class="ann-header-bar">
     <div>
@@ -733,7 +718,7 @@
                                     data-content="{{ $announcement->content }}">
                                 <i class="bi bi-pencil-square"></i>
                             </button>
-                            <form action="{{ route('admin.announcements.destroy', $announcement) }}" method="POST" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this announcement?');">
+                            <form action="{{ route('admin.announcements.destroy', $announcement) }}" method="POST" style="display: inline;" data-af-confirm="Delete this announcement permanently?" data-af-confirm-title="Delete announcement" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="ann-action-btn ann-action-btn-danger" title="Delete Announcement">

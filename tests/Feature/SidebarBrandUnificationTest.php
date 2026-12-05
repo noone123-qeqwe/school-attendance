@@ -133,8 +133,7 @@ class SidebarBrandUnificationTest extends TestCase
     public function test_shared_stylesheet_applies_student_sidebar_header_geometry_and_collapsed_state(): void
     {
         $sharedCss = file_get_contents(public_path('css/portal-layout-refinements.css'));
-        $adminRedesignCss = file_get_contents(public_path('css/admin-portal-redesign.css'));
-        $adminSimpleCss = file_get_contents(public_path('css/admin-simple.css'));
+        $adminFrontendCss = file_get_contents(public_path('css/admin-frontend.css'));
         $parentFrontendCss = file_get_contents(public_path('css/parent-frontend.css'));
         $teacherFrontendCss = file_get_contents(public_path('css/teacher-frontend.css'));
 
@@ -146,9 +145,13 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('body:is(.admin-portal, .parent-portal, .teacher-portal) .sidebar.collapsed .sidebar-text', $sharedCss);
         $this->assertStringContainsString('display: none !important;', $sharedCss);
 
-        // Stale role-specific sidebar brand overrides are removed to keep Student parity clean.
-        $this->assertStringNotContainsString('.sidebar-head', $adminRedesignCss);
-        $this->assertStringNotContainsString('.sidebar-head', $adminSimpleCss);
+        // Stale role-specific legacy stylesheets are removed; unified Dark Oxblood shells own sidebar geometry.
+        $this->assertFileDoesNotExist(public_path('css/admin-portal-redesign.css'));
+        $this->assertFileDoesNotExist(public_path('css/admin-simple.css'));
+        $this->assertFileDoesNotExist(public_path('css/admin-saas.css'));
+        $this->assertFileDoesNotExist(public_path('css/admin-theme.css'));
+        $this->assertIsString($adminFrontendCss);
+        $this->assertStringContainsString('.af-sidebar-head', $adminFrontendCss);
         $this->assertIsString($parentFrontendCss);
         $this->assertStringContainsString('.pf-sidebar-head', $parentFrontendCss);
         $this->assertIsString($teacherFrontendCss);
@@ -160,7 +163,6 @@ class SidebarBrandUnificationTest extends TestCase
     {
         $tokensCss = file_get_contents(public_path('css/design-tokens.css'));
         $premiumCss = file_get_contents(public_path('css/premium.css'));
-        $adminSaasCss = file_get_contents(public_path('css/admin-saas.css'));
         $sharedCss = file_get_contents(public_path('css/portal-layout-refinements.css'));
 
         $this->assertIsString($tokensCss);
@@ -172,10 +174,6 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('--sidebar-mini: var(--ds-sidebar-mini, 72px);', $premiumCss);
         $this->assertStringNotContainsString('--sidebar-width: 280px;', $premiumCss);
         $this->assertStringNotContainsString('--sidebar-mini: 80px;', $premiumCss);
-
-        $this->assertIsString($adminSaasCss);
-        $this->assertStringContainsString('width: var(--sidebar-width, 248px);', $adminSaasCss);
-        $this->assertStringContainsString('margin-left: var(--sidebar-width, 248px);', $adminSaasCss);
 
         $this->assertIsString($sharedCss);
         $this->assertStringContainsString('@media screen and (min-width: 768.02px)', $sharedCss);

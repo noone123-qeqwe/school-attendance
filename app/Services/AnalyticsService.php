@@ -141,7 +141,8 @@ class AnalyticsService
                 ->limit(5)
                 ->get();
 
-            $backupLabel = 'Healthy';
+            $backupLabel = 'No backups yet';
+            $backupTone = 'amber';
             $backupDir = storage_path('app/backups');
             if (is_dir($backupDir)) {
                 $files = glob($backupDir . DIRECTORY_SEPARATOR . '*') ?: [];
@@ -152,7 +153,9 @@ class AnalyticsService
                     }
                 }
                 if ($latestMtime > 0) {
-                    $backupLabel = 'Backup: ' . Carbon::createFromTimestamp($latestMtime)->format('M j, g:i A');
+                    $latestBackupAt = Carbon::createFromTimestamp($latestMtime);
+                    $backupLabel = 'Backup: ' . $latestBackupAt->format('M j, g:i A');
+                    $backupTone = $latestBackupAt->greaterThanOrEqualTo(now()->subDays(7)) ? 'emerald' : 'amber';
                 }
             }
 
@@ -168,6 +171,7 @@ class AnalyticsService
                     'teachersRejected' => $teachersRejectedCount,
                     'linkedParents' => (int) ($countsRow->linked_parents_count ?? 0),
                     'backupLabel' => $backupLabel,
+                    'backupTone' => $backupTone,
                 ],
                 'yearLevelAttendance' => $yearLevelAttendance,
                 'teacherAbsenceFeed' => $teacherAbsenceFeed,

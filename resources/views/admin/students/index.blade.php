@@ -3,7 +3,16 @@
 @section('title', 'Students')
 
 @section('content')
-@php($isReadOnlyAuditor = Auth::user()?->admin_sub_role === 'auditor')
+@php
+    $isReadOnlyAuditor = Auth::user()?->admin_sub_role === 'auditor';
+    $courseOptions = collect();
+    try {
+        $courseOptions = \App\Models\Course::orderBy('code')->pluck('code')->filter()->unique()->values();
+    } catch (\Throwable) {}
+    if ($courseOptions->isEmpty()) {
+        $courseOptions = collect(['BSCS', 'BSIT', 'BSIS']);
+    }
+@endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
         <h1 class="saas-heading saas-heading-lg mb-1">Students</h1>
@@ -14,25 +23,25 @@
         <details class="admin-action-menu">
             <summary><i class="bi bi-arrow-down-up" aria-hidden="true"></i> Import &amp; export <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
             <div class="admin-action-menu-items">
-                <a href="{{ route('admin.students.template') }}" class="btn btn-outline" style="border-color: rgba(207,164,111,0.3); color: var(--gold);" title="Download CSV Template">
+                <a href="{{ route('admin.students.template') }}" download class="btn btn-outline" title="Download CSV Template">
                     <i class="bi bi-download"></i> Template
                 </a>
                 @unless($isReadOnlyAuditor)
-                    <button type="button" class="btn btn-outline" style="border-color: rgba(207,164,111,0.3); color: var(--gold);" onclick="openImportModal()">
+                    <button type="button" class="btn btn-outline" onclick="openImportModal()">
                         <i class="bi bi-file-earmark-arrow-up"></i> Import CSV
                     </button>
                 @endunless
-                <a href="{{ route('admin.students.csv', request()->query()) }}" class="btn btn-outline" style="border-color: rgba(207,164,111,0.3); color: var(--gold);">
+                <a href="{{ route('admin.students.csv', request()->query()) }}" download class="btn btn-outline">
                     <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
                 </a>
-                <a href="{{ route('admin.students.preview', request()->query()) }}" class="btn btn-outline" style="border-color: rgba(207,164,111,0.3); color: var(--gold);">
+                <a href="{{ route('admin.students.preview', request()->query()) }}" class="btn btn-outline">
                     <i class="bi bi-file-earmark-pdf"></i> Export PDF
                 </a>
 
             </div>
         </details>
         @unless($isReadOnlyAuditor)
-            <a href="{{ route('admin.student.create') }}" class="btn btn-primary" style="background: var(--gold); color: #1a0808; font-weight: 600; border: none;">
+            <a href="{{ route('admin.student.create') }}" class="btn btn-primary">
                 <i class="bi bi-plus-lg"></i> Add Student
             </a>
         @endunless
@@ -40,48 +49,36 @@
 </div>
 
 @if(session('created_student_id'))
-<div class="card mb-4" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.25) 100%); border: 1.5px solid rgba(52, 211, 153, 0.4); border-radius: 14px; padding: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+<div class="card mb-4" style="background: var(--af-emerald-bg); border: 1px solid var(--af-emerald-border); border-radius: 14px; padding: 18px 20px;">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center gap-3">
-            <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(52, 211, 153, 0.25); display: flex; align-items: center; justify-content: center; color: #34d399; font-size: 1.6rem;">
-                <i class="bi bi-check2-circle"></i>
+            <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--af-emerald-bg); border: 1px solid var(--af-emerald-border); display: flex; align-items: center; justify-content: center; color: var(--af-emerald); font-size: 1.4rem;">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
             </div>
             <div>
-                <div style="font-size: 1.15rem; font-weight: 700; color: #ffffff; letter-spacing: 0.3px;">
-                    ✅ Student Created Successfully
+                <div style="font-size: 1.05rem; font-weight: 700; color: var(--af-text);">
+                    Student Created Successfully
                 </div>
-                <div style="color: #d1fae5; font-size: 0.9rem; margin-top: 3px;">
+                <div style="color: var(--af-text-soft); font-size: 0.86rem; margin-top: 2px;">
                     Account successfully created for <strong>{{ session('created_student_name') }}</strong>
                 </div>
             </div>
         </div>
-        <div class="d-flex align-items-center gap-3 p-2 px-3" style="background: rgba(0, 0, 0, 0.45); border: 1px dashed rgba(52, 211, 153, 0.5); border-radius: 10px;">
+        <div class="d-flex align-items-center gap-3 p-2 px-3" style="background: var(--af-surface); border: 1px dashed var(--af-emerald-border); border-radius: 10px;">
             <div>
-                <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: #86efac; font-weight: 700;">Student ID:</div>
-                <div style="font-size: 1.4rem; font-family: 'Courier New', monospace; font-weight: 800; color: #ffffff; letter-spacing: 1.5px;" id="createdStudentIdVal">{{ session('created_student_id') }}</div>
+                <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--af-emerald); font-weight: 700;">Student ID:</div>
+                <div style="font-size: 1.3rem; font-family: var(--af-font-mono); font-weight: 800; color: var(--af-text); letter-spacing: 1px;" id="createdStudentIdVal">{{ session('created_student_id') }}</div>
             </div>
-            <button type="button" class="btn btn-sm" id="btnCopyCreatedId" onclick="copyCreatedId('{{ session('created_student_id') }}')" style="background: #22c55e; color: #052e16; font-weight: 700; border-radius: 8px; padding: 8px 16px; border: none; cursor: pointer; transition: all 0.2s;" title="Copy to clipboard">
-                <i class="bi bi-clipboard me-1" id="copyIdIcon"></i> <span id="copyIdText">Copy ID</span>
+            <button type="button" class="af-btn af-btn-emerald" id="btnCopyCreatedId" onclick="copyCreatedId('{{ session('created_student_id') }}')" title="Copy to clipboard">
+                <i class="bi bi-clipboard" id="copyIdIcon" aria-hidden="true"></i> <span id="copyIdText">Copy ID</span>
             </button>
         </div>
     </div>
 </div>
-@elseif(session('success'))
-<div class="alert alert-success d-flex align-items-center mb-4" style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.4); color:#4ade80; border-radius:10px; padding:12px 16px;">
-    <i class="bi bi-check-circle-fill me-2 fs-5"></i>
-    <div>{{ session('success') }}</div>
-</div>
-@endif
-
-@if(session('error'))
-<div class="alert alert-danger d-flex align-items-center mb-4" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#f87171; border-radius:10px; padding:12px 16px;">
-    <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-    <div>{{ session('error') }}</div>
-</div>
 @endif
 
 @if($errors->any())
-<div class="alert alert-danger mb-4" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#f87171; border-radius:10px; padding:12px 16px;">
+<div class="af-flash-banner is-error mb-4" role="alert">
     <ul class="mb-0 ps-3">
         @foreach($errors->all() as $error)
             <li>{{ $error }}</li>
@@ -91,27 +88,27 @@
 @endif
 
 <!-- Student Account Status Filter Tabs -->
-<div class="directory-status-tabs">
+<div class="admin-view-tabs directory-status-tabs">
     @unless($isReadOnlyAuditor)
     <a href="{{ route('admin.students', array_merge(request()->except(['page']), ['status' => 'pending'])) }}"
        class="directory-status-tab"
-       style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; text-decoration:none; {{ ($status ?? '') === 'pending' ? 'background:#cfa46f; color:#141010;' : 'background:rgba(255,255,255,0.05); color:#f3e7cd; border:1px solid rgba(255,255,255,0.1);' }}">
-        <i class="bi bi-shield-exclamation me-1"></i> Pending Approval <span class="ms-1">{{ $pendingCount ?? 0 }}</span>
+       @if(($status ?? '') === 'pending') aria-current="page" @endif>
+        <i class="bi bi-shield-exclamation" aria-hidden="true"></i> Pending Approval <span class="ms-1">{{ $pendingCount ?? 0 }}</span>
     </a>
     @endunless
     <a href="{{ route('admin.students', array_merge(request()->except(['page']), ['status' => 'active'])) }}"
        class="directory-status-tab"
-       style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; text-decoration:none; {{ ($status ?? 'active') === 'active' ? 'background:#cfa46f; color:#141010;' : 'background:rgba(255,255,255,0.05); color:#f3e7cd; border:1px solid rgba(255,255,255,0.1);' }}">
-        <i class="bi bi-check-circle-fill me-1"></i> Active Students
+       @if(($status ?? 'active') === 'active') aria-current="page" @endif>
+        <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Active Students
     </a>
     <a href="{{ route('admin.students', array_merge(request()->except(['page']), ['status' => 'deactivated'])) }}"
        class="directory-status-tab"
-       style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; text-decoration:none; {{ ($status ?? '') === 'deactivated' ? 'background:#cfa46f; color:#141010;' : 'background:rgba(255,255,255,0.05); color:#f3e7cd; border:1px solid rgba(255,255,255,0.1);' }}">
-        <i class="bi bi-person-x-fill me-1"></i> Deactivated Accounts
+       @if(($status ?? '') === 'deactivated') aria-current="page" @endif>
+        <i class="bi bi-person-x-fill" aria-hidden="true"></i> Deactivated Accounts
     </a>
     <a href="{{ route('admin.students', array_merge(request()->except(['page']), ['status' => 'all'])) }}"
        class="directory-status-tab"
-       style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; text-decoration:none; {{ ($status ?? '') === 'all' ? 'background:#cfa46f; color:#141010;' : 'background:rgba(255,255,255,0.05); color:#f3e7cd; border:1px solid rgba(255,255,255,0.1);' }}">
+       @if(($status ?? '') === 'all') aria-current="page" @endif>
         All Records
     </a>
 </div>
@@ -123,7 +120,7 @@
 
             {{-- Live search input with embedded icon --}}
             <div class="position-relative" style="min-width:220px; flex:1; max-width:300px;">
-                <i class="bi bi-search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--gold); font-size:0.85rem; pointer-events:none;"></i>
+                <i class="bi bi-search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--af-rose); font-size:0.85rem; pointer-events:none;"></i>
                 <input
                     type="text"
                     id="studentSearchInput"
@@ -131,40 +128,40 @@
                     value="{{ request('search') }}"
                     autocomplete="off"
                     class="form-control"
-                    style="height:38px; padding-left:36px; padding-right:32px; background:rgba(0,0,0,0.35); border:1px solid rgba(207,164,111,0.3); border-radius:8px; color:#f3e7cd; font-size:0.875rem;"
+                    style="height:38px; padding-left:36px; padding-right:32px; font-size:0.875rem;"
                 >
                 {{-- Spinner --}}
-                <span id="searchSpinner" style="display:none; position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--gold);">
+                <span id="searchSpinner" style="display:none; position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--af-rose);">
                     <i class="bi bi-arrow-repeat spin"></i>
                 </span>
             </div>
 
             {{-- Course Filter --}}
-            <select id="filterCourse" class="form-select" style="height:38px; min-width:130px; width:auto; background-color:#1e1414; border:1px solid rgba(207,164,111,0.3); color:#f3e7cd; border-radius:8px; font-size:0.875rem; cursor:pointer;">
-                <option value="" style="background:#1e1414; color:#f3e7cd;">All Courses</option>
-                @foreach(['BSCS','BSIT','BSIS'] as $c)
-                <option value="{{ $c }}" {{ request('course')==$c?'selected':'' }} style="background:#1e1414; color:#f3e7cd;">{{ $c }}</option>
+            <select id="filterCourse" class="form-select" style="height:38px; min-width:130px; width:auto; font-size:0.875rem; cursor:pointer;">
+                <option value="">All Courses</option>
+                @foreach($courseOptions as $c)
+                <option value="{{ $c }}" {{ request('course')==$c?'selected':'' }}>{{ $c }}</option>
                 @endforeach
             </select>
 
             {{-- Year Filter (Default: All Students) --}}
-            <select id="filterYear" class="form-select" style="height:38px; min-width:130px; width:auto; background-color:#1e1414; border:1px solid rgba(207,164,111,0.3); color:#f3e7cd; border-radius:8px; font-size:0.875rem; cursor:pointer;">
-                <option value="" style="background:#1e1414; color:#f3e7cd;">All Students</option>
-                <option value="1" {{ request('year_level')=='1'?'selected':'' }} style="background:#1e1414; color:#f3e7cd;">1st Year</option>
-                <option value="2" {{ request('year_level')=='2'?'selected':'' }} style="background:#1e1414; color:#f3e7cd;">2nd Year</option>
-                <option value="3" {{ request('year_level')=='3'?'selected':'' }} style="background:#1e1414; color:#f3e7cd;">3rd Year</option>
-                <option value="4" {{ request('year_level')=='4'?'selected':'' }} style="background:#1e1414; color:#f3e7cd;">4th Year</option>
+            <select id="filterYear" class="form-select" style="height:38px; min-width:130px; width:auto; font-size:0.875rem; cursor:pointer;">
+                <option value="">All Students</option>
+                <option value="1" {{ request('year_level')=='1'?'selected':'' }}>1st Year</option>
+                <option value="2" {{ request('year_level')=='2'?'selected':'' }}>2nd Year</option>
+                <option value="3" {{ request('year_level')=='3'?'selected':'' }}>3rd Year</option>
+                <option value="4" {{ request('year_level')=='4'?'selected':'' }}>4th Year</option>
             </select>
 
             @if(request()->hasAny(['search','course','year_level']))
-            <a href="{{ url('/admin/students') }}" id="clearFiltersBtn" class="btn btn-outline d-flex align-items-center justify-content-center" style="height:38px; color:#f87171; border-color:rgba(239,68,68,0.3); padding:0 12px; border-radius:8px;" title="Clear Filters">
-                <i class="bi bi-x-lg"></i>
+            <a href="{{ url('/admin/students') }}" id="clearFiltersBtn" class="af-btn af-btn-danger" title="Clear Filters" aria-label="Clear Filters">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </a>
             @endif
         </div>
 
         {{-- Result count badge --}}
-        <div id="searchResultCount" class="mt-2" style="font-size:0.8rem; color:#b39b82; display:none;">
+        <div id="searchResultCount" class="mt-2" style="font-size:0.8rem; color:var(--af-text-muted); display:none;">
             <span id="resultCountText"></span>
         </div>
     </x-slot>
@@ -174,7 +171,7 @@
             <thead>
                 <tr>
                     @unless($isReadOnlyAuditor)
-                        <th style="width:40px;"><input type="checkbox" id="selectAll" style="accent-color:var(--gold);" onclick="document.querySelectorAll('.student-checkbox').forEach(c => c.checked = this.checked)"></th>
+                        <th style="width:40px;"><input type="checkbox" id="selectAll" style="accent-color:var(--af-rose);" aria-label="Select all students" onclick="document.querySelectorAll('.student-checkbox').forEach(c => c.checked = this.checked)"></th>
                     @endunless
                     <th>Student</th>
                     <th>ID</th>
@@ -190,13 +187,13 @@
         </table>
     </div>
 
-    <div id="paginationContainer" class="mt-4 d-flex justify-content-between align-items-center directory-pagination">
+    <div id="paginationContainer" class="mt-4 d-flex justify-content-between align-items-center flex-wrap gap-2 directory-pagination">
         @if($students->hasPages())
-        <div style="color: #b39b82; font-size: 0.85rem;" id="pageInfo">
+        <div style="color: var(--af-text-muted); font-size: 0.85rem;" id="pageInfo">
             Showing {{ $students->firstItem() ?? 0 }} to {{ $students->lastItem() ?? 0 }} of {{ $students->total() }} results
         </div>
         <div id="paginationLinks">
-            {{ $students->links('pagination::bootstrap-4') }}
+            {{ $students->links('pagination::bootstrap-5') }}
         </div>
         @endif
     </div>
@@ -366,29 +363,29 @@ function copyCreatedId(id) {
 
 @unless($isReadOnlyAuditor)
 <!-- Import CSV Modal -->
-<div class="saas-modal-backdrop" id="importModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); z-index:9999; align-items:center; justify-content:center; padding:16px;">
-    <div style="background:#1e1414; border:1px solid rgba(207,164,111,0.35); border-radius:16px; width:100%; max-width:520px; padding:28px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.7); color:#f3e7cd; position:relative;">
+<div class="saas-modal-backdrop" id="importModal" style="display:none; position:fixed; inset:0; background:var(--af-overlay); backdrop-filter:blur(6px); z-index:2100; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:var(--af-surface); border:1px solid var(--af-border-strong); border-radius:16px; width:100%; max-width:520px; padding:24px; box-shadow:var(--af-shadow-modal); color:var(--af-text); position:relative;">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h4 style="margin:0; font-weight:700; color:var(--gold); display:flex; align-items:center; gap:10px; font-size:1.25rem;">
-                <i class="bi bi-file-earmark-arrow-up"></i> Bulk Import Students
+            <h4 style="margin:0; font-weight:700; color:var(--af-text); display:flex; align-items:center; gap:10px; font-size:1.15rem;">
+                <i class="bi bi-file-earmark-arrow-up" style="color:var(--af-rose);"></i> Bulk Import Students
             </h4>
-            <button type="button" onclick="closeImportModal()" style="background:none; border:none; color:#b39b82; font-size:1.3rem; cursor:pointer; line-height:1;">
-                <i class="bi bi-x-lg"></i>
+            <button type="button" onclick="closeImportModal()" class="af-modal-close" aria-label="Close">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
         </div>
 
-        <p style="font-size:0.875rem; color:#b39b82; margin-bottom:18px; line-height:1.5;">
+        <p style="font-size:0.85rem; color:var(--af-text-secondary); margin-bottom:16px; line-height:1.5;">
             Upload a CSV file containing your student records. Existing students (matched by Student Number or Email) will be updated, and new students will be created automatically.
         </p>
 
-        <div style="background:rgba(207,164,111,0.08); border:1px dashed rgba(207,164,111,0.35); border-radius:10px; padding:14px; margin-bottom:22px; font-size:0.825rem;">
+        <div style="background:var(--af-surface-2); border:1px dashed var(--af-border-strong); border-radius:10px; padding:14px; margin-bottom:20px; font-size:0.82rem;">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <span><strong>Required headers:</strong> <code>Name</code>, <code>Email</code></span>
-                <a href="{{ route('admin.students.template') }}" class="btn btn-sm btn-outline" style="border-color:rgba(207,164,111,0.4); color:var(--gold); font-size:0.75rem; padding:2px 8px;">
-                    <i class="bi bi-download me-1"></i> Get CSV Template
+                <a href="{{ route('admin.students.template') }}" download class="af-btn af-btn-ghost is-sm">
+                    <i class="bi bi-download" aria-hidden="true"></i> Get CSV Template
                 </a>
             </div>
-            <div style="color:#b39b82; margin-top:6px; font-size:0.775rem;">
+            <div style="color:var(--af-text-muted); margin-top:6px; font-size:0.775rem;">
                 <strong>Optional headers:</strong> <code>Student Number</code>, <code>Course</code>, <code>Year Level</code>, <code>Semester</code>, <code>Section</code>, <code>Password</code>
             </div>
         </div>
@@ -396,18 +393,17 @@ function copyCreatedId(id) {
         <form action="{{ route('admin.students.import') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <div class="mb-4">
-                <label for="csv_file" class="form-label" style="font-size:0.875rem; font-weight:600; color:#f3e7cd; margin-bottom:8px;">Select CSV File</label>
+                <label for="csv_file" class="form-label" style="font-size:0.85rem; font-weight:600; color:var(--af-text); margin-bottom:8px;">Select CSV File</label>
                 <input type="file" name="csv_file" id="csv_file" accept=".csv,text/csv,text/plain" required
-                       class="form-control"
-                       style="background:rgba(0,0,0,0.35); border:1px solid rgba(207,164,111,0.3); color:#f3e7cd; padding:10px 12px; border-radius:8px;">
+                       class="form-control">
             </div>
 
             <div class="d-flex justify-content-end gap-2">
-                <button type="button" class="btn btn-outline" style="border-color:rgba(255,255,255,0.2); color:#b39b82; padding:8px 16px;" onclick="closeImportModal()">
+                <button type="button" class="af-btn af-btn-ghost" onclick="closeImportModal()">
                     Cancel
                 </button>
-                <button type="submit" class="btn btn-primary" style="background:var(--gold); color:#1a0808; font-weight:700; border:none; padding:8px 20px;">
-                    <i class="bi bi-upload me-1"></i> Upload &amp; Import
+                <button type="submit" class="af-btn af-btn-primary">
+                    <i class="bi bi-upload" aria-hidden="true"></i> Upload &amp; Import
                 </button>
             </div>
         </form>

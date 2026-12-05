@@ -518,29 +518,16 @@
     }
 </style>
 
-<!-- Alert Notifications -->
-@if(session('success'))
-<div style="background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #34D399;">
-    <i class="bi bi-check-circle-fill" style="font-size: 1.15rem;"></i>
-    <div style="font-size: 0.9rem; font-weight: 500;">{{ session('success') }}</div>
-</div>
-@endif
-
-@if(session('error'))
-<div style="background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #F87171;">
-    <i class="bi bi-exclamation-triangle-fill" style="font-size: 1.15rem;"></i>
-    <div style="font-size: 0.9rem; font-weight: 500;">{{ session('error') }}</div>
-</div>
-@endif
-
 @if($errors->any())
-<div style="background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; color: #F87171;">
-    <div style="font-weight: 600; margin-bottom: 6px;">Please correct the following errors:</div>
-    <ul style="margin: 0; padding-left: 20px; font-size: 0.88rem;">
-        @foreach($errors->all() as $error)
-            <li>{{ $error }}</li>
-        @endforeach
-    </ul>
+<div class="af-flash-banner is-error mb-3" role="alert">
+    <div>
+        <div style="font-weight: 600; margin-bottom: 4px;">Please correct the following errors:</div>
+        <ul style="margin: 0; padding-left: 20px; font-size: 0.85rem;">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
 </div>
 @endif
 
@@ -673,7 +660,7 @@
                                     <span class="par-child-chip">
                                         <i class="bi bi-mortarboard-fill"></i>
                                         <span>{{ $child->name }}</span>
-                                        <form action="{{ route('admin.parents.unlink_student', ['parent' => $parent->id, 'student' => $child->id]) }}" method="POST" style="display: inline;" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Unlink ' . $child->name . ' from ' . $parent->name . '?') }});">
+                                        <form action="{{ route('admin.parents.unlink_student', ['parent' => $parent->id, 'student' => $child->id]) }}" method="POST" style="display: inline;" data-af-confirm="Unlink {{ $child->name }} from {{ $parent->name }}?" data-af-confirm-title="Unlink student" data-af-confirm-label="Unlink" data-af-confirm-tone="danger">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="par-child-unlink-btn" title="Unlink Student">
@@ -746,7 +733,7 @@
                             </button>
 
                             @if($parent->is_active ?? true)
-                                <form action="{{ route('admin.parents.deactivate', $parent) }}" method="POST" style="display: inline;" onsubmit="return confirm('Deactivate this parent account?');">
+                                <form action="{{ route('admin.parents.deactivate', $parent) }}" method="POST" style="display: inline;" data-af-confirm="Deactivate this parent account?" data-af-confirm-title="Deactivate account" data-af-confirm-label="Deactivate" data-af-confirm-tone="danger">
                                     @csrf
                                     @method('PATCH')
                                     <button type="submit" class="par-action-btn par-action-btn-danger" title="Deactivate Parent">
@@ -754,7 +741,7 @@
                                     </button>
                                 </form>
                             @else
-                                <form action="{{ route('admin.parents.reactivate', $parent->id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Reactivate this parent account?');">
+                                <form action="{{ route('admin.parents.reactivate', $parent->id) }}" method="POST" style="display: inline;" data-af-confirm="Reactivate this parent account?" data-af-confirm-title="Reactivate account" data-af-confirm-label="Reactivate" data-af-confirm-tone="emerald">
                                     @csrf
                                     @method('PATCH')
                                     <button type="submit" class="par-action-btn par-action-btn-success" title="Reactivate Parent">
@@ -763,7 +750,7 @@
                                 </form>
                             @endif
 
-                            <form action="{{ route('admin.parents.destroy', $parent) }}" method="POST" style="display: inline;" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Permanently delete ' . $parent->name . '? This action cannot be undone.') }});">
+                            <form action="{{ route('admin.parents.destroy', $parent) }}" method="POST" style="display: inline;" data-af-confirm="Permanently delete {{ $parent->name }}? This action cannot be undone." data-af-confirm-title="Delete parent account" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="par-action-btn par-action-btn-danger" title="Delete Account">

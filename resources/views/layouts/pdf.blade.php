@@ -206,6 +206,7 @@
         .badge-semester { background: #fff3e0; color: #f57c00; }
         .badge-present { background: #e8f5e8; color: #388e3c; }
         .badge-late { background: #fff3e0; color: #f57c00; }
+        .badge-excused { background: #e0f2fe; color: #0369a1; }
         .badge-absent { background: #ffebee; color: #d32f2f; }
         
         /* Simple Footer */

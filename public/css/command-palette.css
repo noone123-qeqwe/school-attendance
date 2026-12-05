@@ -582,7 +582,8 @@
     font-weight: 600;
 }
 
-body.cmd-palette-open .mobile-bottom-nav {
+body.cmd-palette-open .mobile-bottom-nav,
+body.cmd-palette-open .af-bottom-nav {
     opacity: 0 !important;
     pointer-events: none !important;
 }

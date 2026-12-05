@@ -53,10 +53,7 @@ class SidebarComposer
         $viewName = $view->name();
 
         if (
-            in_array($viewName, [
-                'layouts.admin-shell',
-                'layouts.sidebars.admin',
-            ], true)
+            $viewName === 'layouts.admin-shell'
             || (str_starts_with($viewName, 'admin.') && Auth::user()?->isAdmin())
             || ($viewName === 'layouts.sidebars.settings' && Auth::user()?->isAdmin())
         ) {
@@ -600,6 +597,21 @@ class SidebarComposer
             'data_entry' => 'Data Entry',
             default => 'Administrator',
         };
+
+        if ($request->routeIs('admin.2fa.*', 'password.change.form')) {
+            $minimal = [
+                'announcementsCount' => 0,
+                'unlinkedParentsCount' => 0,
+                'pendingExcusesCount' => 0,
+                'unreadNotificationsCount' => 0,
+                'initials' => $initials !== '' ? $initials : 'AD',
+                'shortName' => $shortName !== '' ? $shortName : 'Administrator',
+                'subRoleLabel' => $subRoleLabel,
+            ];
+            $request->attributes->set($attrKey, $minimal);
+
+            return $minimal;
+        }
 
         $resolver = static function () use ($admin, $initials, $shortName, $subRoleLabel): array {
             $announcementsCount = 0;

@@ -9,18 +9,23 @@
 <!-- Profile header -->
 <div class="adm-card" style="margin-bottom:20px;">
     <div style="padding:24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
-        <img src="{{ $student->profile_image ? (str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($student->name).'&background=800000&color=fff&size=200' }}"
-             style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid #fef3c7;box-shadow:0 4px 16px rgba(128,0,0,.12);">
-        <div style="flex:1;">
-            <div class="student-name">{{ $student->name }}</div>
-            <div class="student-email">{{ $student->email }}</div>
+        <span class="af-avatar" style="width:72px;height:72px;font-size:22px;border:2px solid var(--af-border-accent);">
+            @if($student->profile_image)
+                <img src="{{ str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image) }}" alt="{{ $student->name }}">
+            @else
+                {{ mb_strtoupper(mb_substr($student->name, 0, 2)) }}
+            @endif
+        </span>
+        <div style="flex:1;min-width:0;">
+            <h1 class="student-name" style="margin:0;font-size:1.35rem;font-weight:700;color:var(--af-text);">{{ $student->name }}</h1>
+            <div class="student-email" style="color:var(--af-text-secondary);font-size:0.86rem;">{{ $student->email }}</div>
             <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-                <span class="badge-course">{{ $student->course }}</span>
-                <span class="badge-year">Year {{ $student->year_level }}</span>
-                <span style="background:#f8fafc;color:#475569;padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700;border:1px solid #e2e8f0;">
+                <span class="af-pill af-pill-sky">{{ $student->course }}</span>
+                <span class="af-pill af-pill-brand">Year {{ $student->year_level }}</span>
+                <span class="af-pill af-pill-muted">
                     {{ $student->semester }}{{ (int)$student->semester===1?'st':'nd' }} Semester
                 </span>
-                <span style="background:#f8fafc;color:#475569;padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700;border:1px solid #e2e8f0;font-family:monospace;">
+                <span class="af-pill af-pill-muted" style="font-family:var(--af-font-mono);">
                     {{ $student->student_number }}
                 </span>
             </div>
@@ -124,7 +129,7 @@
                     </button>
                 </form>
                 @else
-                <form action="{{ route('admin.student.lock_device', $student->id) }}" method="POST" onsubmit="return confirm('Freeze attendance for {{ addslashes($student->name) }}?')" style="margin:0;">
+                <form action="{{ route('admin.student.lock_device', $student->id) }}" method="POST" data-af-confirm="Freeze attendance for {{ $student->name }}?" data-af-confirm-title="Lock device" data-af-confirm-label="Freeze attendance" data-af-confirm-tone="danger" style="margin:0;">
                     @csrf
                     <button type="submit" class="adm-btn" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:0.8rem;padding:7px 12px;">
                         <i class="bi bi-lock-fill me-1"></i>Lock Device
@@ -132,7 +137,7 @@
                 </form>
                 @endif
 
-                <form action="{{ route('admin.student.reset_device', $student->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to reset the device binding for {{ addslashes($student->name) }}? The student will be prompted to bind their current device upon next sign in.')" style="margin:0;">
+                <form action="{{ route('admin.student.reset_device', $student->id) }}" method="POST" data-af-confirm="Reset the device binding for {{ $student->name }}? The student will be prompted to bind their current device upon next sign in." data-af-confirm-title="Reset device binding" data-af-confirm-label="Reset binding" data-af-confirm-tone="primary" style="margin:0;">
                     @csrf
                     <button type="submit" class="adm-btn" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;font-size:0.8rem;padding:7px 12px;">
                         <i class="bi bi-phone-flip me-1"></i>Reset Binding
@@ -219,7 +224,7 @@
                         </div>
                     </div>
                 </div>
-                <form action="{{ route('admin.student.unlink_parent', [$student, $parent]) }}" method="POST" onsubmit="return confirm('Are you sure you want to unlink parent {{ addslashes($parent->name) }} from this student?')" style="margin:0;">
+                <form action="{{ route('admin.student.unlink_parent', [$student, $parent]) }}" method="POST" data-af-confirm="Unlink parent {{ $parent->name }} from this student?" data-af-confirm-title="Unlink parent" data-af-confirm-label="Unlink" data-af-confirm-tone="danger" style="margin:0;">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="adm-btn" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;font-size:0.8rem;padding:6px 12px;">

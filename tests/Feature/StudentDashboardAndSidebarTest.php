@@ -881,7 +881,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         // Admin, Teacher & Shared design tokens stay intact
         $tokensCss = file_get_contents(public_path('css/design-tokens.css'));
         $premiumCss = file_get_contents(public_path('css/premium.css'));
-        $adminCss = file_get_contents(public_path('css/admin-theme.css'));
+        $adminCss = file_get_contents(public_path('css/admin-frontend.css'));
         $teacherCss = file_get_contents(public_path('css/teacher-frontend.css'));
         $this->assertNotFalse($tokensCss);
         $this->assertNotFalse($premiumCss);
@@ -891,8 +891,9 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->assertStringContainsString('--ds-surface-glass: rgba(28, 18, 18, 0.88);', $tokensCss);
         $this->assertStringContainsString('rgba(24, 17, 17, 0.94)', $premiumCss);
         $this->assertStringNotContainsString('rgba(45, 10, 10, 0.98)', $premiumCss);
-        $this->assertStringNotContainsString('rgba(74, 12, 12, 0.95)', $adminCss);
+        $this->assertStringNotContainsString('[data-admin-theme="light"]', $adminCss);
         $this->assertStringNotContainsString('[data-teacher-theme="light"]', $teacherCss);
+        $this->assertFileDoesNotExist(public_path('css/admin-theme.css'));
         $this->assertFileDoesNotExist(public_path('css/teacher-portal-redesign.css'));
     }
 

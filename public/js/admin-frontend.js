@@ -1,347 +1,674 @@
-/**
- * Smart Classroom Attendance — Admin Portal Frontend Runtime
- * Handles Dark Oxblood / Light Porcelain theme, collapsible desktop sidebar,
- * account popover, notification dropdown (lazy-loaded on click + visible-tab poll),
- * mobile More sheet & centered modals, toast notifications, and nav progress bar.
- */
+/* ==========================================================================
+   Smart Classroom Attendance — Admin Portal Frontend Runtime
+   Dark Oxblood Studio: Accessible Modals, Non-Blocking Confirmations,
+   Sidebar Persistence, Notification Polling, Toasts, Keyboard & Nav Guard
+   ========================================================================== */
 (function () {
     'use strict';
 
     const THEME_KEY = 'admin_portal_theme';
     const SIDEBAR_KEY = 'sidebarMini';
+    const DESKTOP_MQ = '(min-width: 768px)';
+    const EXPORT_URL_RE = /\/(export|csv|xlsx|excel|pdf|download|template)(\b|\/|\?|$)/i;
+    const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-    /* ── 1. Theme System (Dark Oxblood / Light Porcelain) ─────────────────── */
-    function getTheme() {
+    /* ── Dark Oxblood Enforcement ────────────────────────────────────────── */
+    function enforceDarkTheme() {
+        document.documentElement.setAttribute('data-admin-theme', 'dark');
+        document.documentElement.classList.add('dark');
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', '#0B0708');
         try {
-            return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
-        } catch (e) {
-            return 'dark';
-        }
-    }
-
-    function applyTheme(theme, announce) {
-        const resolved = theme === 'light' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-admin-theme', resolved);
-        document.documentElement.classList.toggle('dark', resolved === 'dark');
-        try {
-            localStorage.setItem(THEME_KEY, resolved);
+            localStorage.removeItem(THEME_KEY);
         } catch (e) {}
-
-        const metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) {
-            metaTheme.setAttribute('content', resolved === 'light' ? '#F8F5F6' : '#0B0708');
-        }
-
-        document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-            const match = btn.getAttribute('data-theme-choice') === resolved;
-            btn.classList.toggle('active', match);
-            btn.classList.toggle('is-selected', match);
-            btn.setAttribute('aria-pressed', String(match));
-        });
-
-        document.querySelectorAll('[data-theme-icon-sun]').forEach((el) => {
-            el.style.display = resolved === 'dark' ? 'inline-block' : 'none';
-        });
-        document.querySelectorAll('[data-theme-icon-moon]').forEach((el) => {
-            el.style.display = resolved === 'light' ? 'inline-block' : 'none';
-        });
-
-        if (announce && typeof window.showToast === 'function') {
-            window.showToast(
-                resolved === 'light' ? 'Switched to Light Porcelain' : 'Switched to Dark Oxblood',
-                'info',
-                2400
-            );
-        }
     }
 
-    window.setAdminTheme = function (theme) {
-        applyTheme(theme, true);
-    };
-    window.toggleAdminTheme = function () {
-        applyTheme(getTheme() === 'dark' ? 'light' : 'dark', true);
+    window.setAdminTheme = function () {
+        enforceDarkTheme();
+        return 'dark';
     };
 
-    /* ── 2. Linear Toast Engine ───────────────────────────────────────────── */
-    window.showToast = function (message, type = 'success', duration = 4200) {
+    /* ── Toast Notifications (Normalized Tones, ARIA, Dismiss & Cap) ─────── */
+    function normalizeToastTone(rawTone) {
+        const t = String(rawTone || '').toLowerCase().trim();
+        if (t === 'success' || t === 'ok') return 'success';
+        if (t === 'error' || t === 'danger' || t === 'fail') return 'error';
+        if (t === 'warning' || t === 'warn' || t === 'warning_2' || t === 'warning_3' || t === 'warning_consecutive_3') return 'warning';
+        return 'info';
+    }
+
+    function showAfToast(message, tone, duration) {
         const container = document.getElementById('toastContainer');
         if (!container) return;
 
-        const tone = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'success';
-        const iconMap = {
-            success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--af-emerald)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
-            error: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--af-danger)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
-            warning: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--af-amber)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
-            info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--af-rose)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
-        };
+        const cleanTone = normalizeToastTone(tone);
+        const ms = Number.isFinite(duration) && duration > 0 ? duration : 4200;
+
+        // Cap stacked toasts at 4 to avoid burying the viewport.
+        while (container.children.length >= 4) {
+            container.firstElementChild?.remove();
+        }
 
         const toast = document.createElement('div');
-        toast.className = 'af-toast is-' + tone;
-        toast.style.setProperty('--af-toast-dur', duration + 'ms');
+        toast.className = 'af-toast is-' + cleanTone;
+        toast.setAttribute('role', cleanTone === 'error' || cleanTone === 'warning' ? 'alert' : 'status');
+        toast.style.setProperty('--af-toast-dur', ms + 'ms');
 
-        const iconSpan = document.createElement('span');
-        iconSpan.style.display = 'inline-flex';
-        iconSpan.innerHTML = iconMap[tone];
+        const iconMap = {
+            success: 'bi-check-circle-fill',
+            error: 'bi-exclamation-octagon-fill',
+            warning: 'bi-exclamation-triangle-fill',
+            info: 'bi-info-circle-fill',
+        };
+        const colorMap = {
+            success: 'var(--af-emerald)',
+            error: 'var(--af-danger)',
+            warning: 'var(--af-amber-text)',
+            info: 'var(--af-sky)',
+        };
 
-        const msgSpan = document.createElement('span');
-        msgSpan.style.flex = '1';
-        msgSpan.textContent = String(message ?? '');
+        const icon = document.createElement('i');
+        icon.className = 'bi ' + iconMap[cleanTone];
+        icon.style.color = colorMap[cleanTone];
+        icon.style.fontSize = '15px';
+        icon.setAttribute('aria-hidden', 'true');
 
-        toast.append(iconSpan, msgSpan);
-        container.appendChild(toast);
+        const text = document.createElement('span');
+        text.className = 'af-toast-msg';
+        text.textContent = String(message ?? '');
 
-        setTimeout(() => {
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'af-toast-close';
+        closeBtn.setAttribute('aria-label', 'Dismiss notification');
+        closeBtn.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+
+        const dismiss = () => {
+            if (!toast.isConnected) return;
             toast.style.opacity = '0';
-            setTimeout(() => toast.remove(), 220);
-        }, duration);
-    };
+            toast.style.transition = 'opacity 160ms ease';
+            window.setTimeout(() => toast.remove(), 170);
+        };
 
-    /* ── 3. Centered Modal Controller ─────────────────────────────────────── */
-    window.openAfModal = function (id) {
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dismiss();
+        });
+        toast.addEventListener('click', dismiss);
+
+        toast.append(icon, text, closeBtn);
+        container.appendChild(toast);
+        window.setTimeout(dismiss, ms);
+    }
+
+    window.showAfToast = showAfToast;
+    window.showToast = showAfToast;
+    window.showPremiumToast = showAfToast;
+
+    /* ── Accessible Modal Manager (Focus Trap + Focus Return) ────────────── */
+    const modalTriggers = new WeakMap();
+    const modalStack = [];
+
+    function getFocusable(container) {
+        return Array.from(container.querySelectorAll(FOCUSABLE_SEL)).filter((el) => {
+            if (el.disabled || el.hidden) return false;
+            const style = window.getComputedStyle(el);
+            return style.display !== 'none' && style.visibility !== 'hidden';
+        });
+    }
+
+    function openAfModal(id) {
         const el = document.getElementById(id);
         if (!el) return;
+        if (!el.classList.contains('open')) {
+            modalTriggers.set(el, document.activeElement);
+            modalStack.push(el);
+        }
         el.classList.add('open');
         el.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
-    };
 
-    window.closeAfModal = function (id) {
+        window.requestAnimationFrame(() => {
+            const focusables = getFocusable(el);
+            if (focusables.length > 0) {
+                focusables[0].focus({ preventScroll: true });
+            }
+        });
+    }
+
+    function closeAfModal(id) {
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.remove('open');
         el.setAttribute('aria-hidden', 'true');
+
+        const idx = modalStack.lastIndexOf(el);
+        if (idx !== -1) modalStack.splice(idx, 1);
+
         if (!document.querySelector('.af-modal-backdrop.open')) {
             document.body.style.overflow = '';
         }
+
+        const trigger = modalTriggers.get(el);
+        modalTriggers.delete(el);
+        if (trigger && trigger.isConnected && typeof trigger.focus === 'function') {
+            trigger.focus({ preventScroll: true });
+        }
+    }
+
+    window.openAfModal = openAfModal;
+    window.closeAfModal = closeAfModal;
+    window.closeMoreSheet = function () {
+        closeAfModal('moreSheet');
     };
 
-    window.openDsModal = window.openAfModal;
-    window.closeDsModal = window.closeAfModal;
+    /* ── Reusable Non-Blocking Async Confirmation Modal ──────────────────── */
+    let activeConfirmResolver = null;
 
-    /* ── 4. Collapsible Desktop Sidebar ───────────────────────────────────── */
-    function initSidebar() {
-        try {
-            if (localStorage.getItem(SIDEBAR_KEY) === '1') {
-                document.body.classList.add('af-sidebar-collapsed');
-            }
-        } catch (e) {}
+    function finishConfirm(result) {
+        const resolver = activeConfirmResolver;
+        activeConfirmResolver = null;
+        closeAfModal('afConfirmModal');
+        if (typeof resolver === 'function') resolver(Boolean(result));
+    }
 
-        const toggleBtn = document.getElementById('afSidebarToggleBtn');
-        toggleBtn?.addEventListener('click', () => {
-            const collapsed = document.body.classList.toggle('af-sidebar-collapsed');
-            try {
-                localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0');
-            } catch (e) {}
+    function afConfirm(message, options) {
+        const modal = document.getElementById('afConfirmModal');
+        const titleEl = document.getElementById('afConfirmTitle');
+        const msgEl = document.getElementById('afConfirmMessage');
+        const acceptBtn = document.getElementById('afConfirmAcceptBtn');
+        const cancelBtn = document.getElementById('afConfirmCancelBtn');
+
+        if (!modal || !acceptBtn) {
+            return Promise.resolve(false);
+        }
+
+        if (activeConfirmResolver) {
+            finishConfirm(false);
+        }
+
+        const opts = options || {};
+        if (titleEl) titleEl.textContent = opts.title || 'Confirm action';
+        if (msgEl) msgEl.textContent = String(message || 'Are you sure you want to continue?');
+        acceptBtn.textContent = opts.confirmLabel || 'Confirm';
+        if (cancelBtn) cancelBtn.textContent = opts.cancelLabel || 'Cancel';
+        acceptBtn.className = 'af-btn ' + (opts.tone === 'primary' ? 'af-btn-primary' : (opts.tone === 'emerald' ? 'af-btn-emerald' : 'af-btn-danger'));
+
+        openAfModal('afConfirmModal');
+        return new Promise((resolve) => {
+            activeConfirmResolver = resolve;
         });
+    }
 
-        window.adminSidebarToggle = function () {
-            toggleBtn?.click();
+    window.afConfirm = afConfirm;
+
+    /* ── Main Initialization ─────────────────────────────────────────────── */
+    document.addEventListener('DOMContentLoaded', function () {
+        enforceDarkTheme();
+
+        const isDesktop = () => window.matchMedia(DESKTOP_MQ).matches;
+
+        // Wire confirm modal buttons
+        document.getElementById('afConfirmAcceptBtn')?.addEventListener('click', () => finishConfirm(true));
+        document.getElementById('afConfirmCancelBtn')?.addEventListener('click', () => finishConfirm(false));
+        document.getElementById('afConfirmCloseBtn')?.addEventListener('click', () => finishConfirm(false));
+
+        // Declarative non-blocking confirmation for forms/links/buttons using data-af-confirm
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            const msg = form.getAttribute('data-af-confirm');
+            if (!msg || form.dataset.afConfirmed === '1') {
+                delete form.dataset.afConfirmed;
+                return;
+            }
+            e.preventDefault();
+            const title = form.getAttribute('data-af-confirm-title') || 'Confirm action';
+            const label = form.getAttribute('data-af-confirm-label') || 'Confirm';
+            const tone = form.getAttribute('data-af-confirm-tone') || 'danger';
+            afConfirm(msg, { title, confirmLabel: label, tone }).then((ok) => {
+                if (ok) {
+                    form.dataset.afConfirmed = '1';
+                    form.requestSubmit ? form.requestSubmit() : form.submit();
+                }
+            });
+        }, true);
+
+        document.addEventListener('click', function (e) {
+            // Command palette triggers (desktop pill + mobile search icon)
+            const cmdBtn = e.target.closest('[data-open-cmd-palette]');
+            if (cmdBtn) {
+                e.preventDefault();
+                window.openCommandPalette?.();
+                return;
+            }
+
+            // Switch from one modal directly to another (e.g. mobile account -> logout confirm)
+            const switchBtn = e.target.closest('[data-switch-af-modal]');
+            if (switchBtn) {
+                const pair = (switchBtn.getAttribute('data-switch-af-modal') || '').split(':');
+                if (pair.length === 2) {
+                    closeAfModal(pair[0]);
+                    openAfModal(pair[1]);
+                }
+                return;
+            }
+
+            // Declarative data-af-confirm on links or submit buttons
+            const confirmControl = e.target.closest('a[data-af-confirm], button[data-af-confirm]');
+            if (confirmControl && confirmControl.dataset.afConfirmed !== '1') {
+                const msg = confirmControl.getAttribute('data-af-confirm');
+                if (msg) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const title = confirmControl.getAttribute('data-af-confirm-title') || 'Confirm action';
+                    const label = confirmControl.getAttribute('data-af-confirm-label') || 'Confirm';
+                    const tone = confirmControl.getAttribute('data-af-confirm-tone') || 'danger';
+                    afConfirm(msg, { title, confirmLabel: label, tone }).then((ok) => {
+                        if (!ok) return;
+                        if (confirmControl.tagName === 'A' && confirmControl.href) {
+                            window.location.href = confirmControl.href;
+                        } else if (confirmControl.form) {
+                            confirmControl.form.dataset.afConfirmed = '1';
+                            confirmControl.form.requestSubmit ? confirmControl.form.requestSubmit(confirmControl) : confirmControl.form.submit();
+                        } else {
+                            confirmControl.dataset.afConfirmed = '1';
+                            confirmControl.click();
+                            delete confirmControl.dataset.afConfirmed;
+                        }
+                    });
+                    return;
+                }
+            }
+        }, true);
+
+        // 1. Desktop Mini Sidebar Collapse Persistence (unified 'true'/'false' + legacy '1' support)
+        const collapseBtn = document.getElementById('afSidebarToggleBtn');
+        const syncSidebarUi = (collapsed) => {
+            const applied = Boolean(collapsed) && isDesktop();
+            document.body.classList.toggle('af-sidebar-collapsed', applied);
+            if (collapseBtn) {
+                collapseBtn.setAttribute('aria-expanded', applied ? 'false' : 'true');
+                const label = applied ? 'Expand sidebar' : 'Collapse sidebar';
+                collapseBtn.setAttribute('aria-label', label);
+                collapseBtn.setAttribute('title', label);
+            }
+            document.querySelectorAll('#adminSidebarLinks .af-nav-link, #adminSidebarLinks .af-nav-back').forEach((link) => {
+                const title = link.getAttribute('data-title') || link.textContent.trim();
+                if (applied && title) {
+                    link.setAttribute('title', title);
+                } else {
+                    link.removeAttribute('title');
+                }
+            });
         };
-    }
 
-    /* ── 5. Account Popover ───────────────────────────────────────────────── */
-    function initAccountPopover() {
-        const trigger = document.getElementById('afAccountTriggerBtn');
-        const popover = document.getElementById('afAccountPopover');
-        if (!trigger || !popover) return;
+        try {
+            const rawSaved = localStorage.getItem(SIDEBAR_KEY);
+            syncSidebarUi(rawSaved === 'true' || rawSaved === '1');
+        } catch (e) {
+            syncSidebarUi(false);
+        }
 
-        trigger.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const opening = !popover.classList.contains('open');
-            popover.classList.toggle('open', opening);
-            trigger.setAttribute('aria-expanded', String(opening));
-        });
+        if (collapseBtn) {
+            collapseBtn.addEventListener('click', () => {
+                if (!isDesktop()) return;
+                const next = !document.body.classList.contains('af-sidebar-collapsed');
+                syncSidebarUi(next);
+                try {
+                    localStorage.setItem(SIDEBAR_KEY, next ? 'true' : 'false');
+                } catch (e) {}
+            });
+        }
 
-        document.addEventListener('click', (e) => {
-            if (!popover.contains(e.target) && !trigger.contains(e.target)) {
-                popover.classList.remove('open');
-                trigger.setAttribute('aria-expanded', 'false');
+        window.addEventListener('resize', () => {
+            try {
+                const rawSaved = localStorage.getItem(SIDEBAR_KEY);
+                syncSidebarUi(rawSaved === 'true' || rawSaved === '1');
+            } catch (e) {
+                syncSidebarUi(false);
             }
-        });
-    }
+        }, { passive: true });
 
-    /* ── 6. Notification Bell Dropdown (Lazy on Open + Gentle Visible Poll) ─ */
-    function initNotifications() {
-        const btn = document.getElementById('topNavNotifBtn');
-        const dropdown = document.getElementById('afNotifDropdown');
-        const listEl = document.getElementById('topNavNotifList');
-        const dotEl = document.getElementById('topNavNotifDot');
-        const badgeEl = document.getElementById('topNavNotifBadge');
+        // 2. Sidebar Account Popover (Desktop)
+        const accountBtn = document.getElementById('afAccountTriggerBtn');
+        const accountPopover = document.getElementById('afAccountPopover');
+        const closeAccountPopover = () => {
+            if (!accountPopover) return;
+            accountPopover.classList.remove('open');
+            accountBtn?.setAttribute('aria-expanded', 'false');
+        };
+        if (accountBtn && accountPopover) {
+            accountBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const open = accountPopover.classList.toggle('open');
+                accountBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            document.addEventListener('click', (e) => {
+                if (!accountPopover.contains(e.target) && !accountBtn.contains(e.target)) {
+                    closeAccountPopover();
+                }
+            });
+        }
+
+        // 3. Notification Bell Dropdown (Detached outside .af-topbar + Unconditional Polling + Error UI)
+        const notifBtn = document.getElementById('topNavNotifBtn');
+        const notifDropdown = document.getElementById('afNotifDropdown');
+        const notifList = document.getElementById('topNavNotifList');
+        const notifDot = document.getElementById('topNavNotifDot');
+        const notifBadge = document.getElementById('topNavNotifBadge');
         const markAllBtn = document.getElementById('afNotifMarkAllBtn');
+        let notifLoadedOnce = false;
+        let notifLoading = false;
 
-        if (!btn || !dropdown) return;
+        const closeNotifDropdown = () => {
+            if (!notifDropdown) return;
+            notifDropdown.classList.remove('open');
+            notifBtn?.setAttribute('aria-expanded', 'false');
+        };
 
-        let loadedOnce = false;
-        const pollUrl = btn.dataset.pollUrl || '/notifications/poll';
-        const markAllUrl = btn.dataset.markAllUrl || '/admin/notifications/mark-all-read';
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-
-        function updateUnreadBadges(count) {
+        function updateUnreadIndicators(count) {
             const n = Math.max(0, Number(count) || 0);
-            if (dotEl) dotEl.hidden = n === 0;
-            if (badgeEl) {
-                badgeEl.textContent = n > 99 ? '99+' : String(n);
-                badgeEl.hidden = n === 0;
+            if (notifDot) notifDot.hidden = n === 0;
+            if (notifBadge) {
+                notifBadge.hidden = n === 0;
+                notifBadge.textContent = n > 99 ? '99+' : String(n);
             }
             if (markAllBtn) markAllBtn.hidden = n === 0;
         }
 
-        function renderItems(items) {
-            if (!listEl) return;
-            listEl.replaceChildren();
+        function renderNotifItems(items) {
+            if (!notifList) return;
+            notifList.innerHTML = '';
             if (!Array.isArray(items) || items.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'af-notif-dd-empty';
-                empty.textContent = 'You are all caught up — no unread notifications.';
-                listEl.appendChild(empty);
+                empty.textContent = 'You are all caught up.';
+                notifList.appendChild(empty);
                 return;
             }
-
-            items.slice(0, 12).forEach((item) => {
+            items.forEach((item) => {
                 const row = document.createElement('div');
-                row.className = 'af-notif-dd-item' + (!item.is_read ? ' is-unread' : '');
+                row.className = 'af-notif-dd-item' + (item.is_read ? '' : ' is-unread');
 
-                const dot = document.createElement('span');
-                dot.className = 'af-notif-dd-dot';
-                if (item.is_read) dot.style.opacity = '0.25';
+                if (!item.is_read) {
+                    const dot = document.createElement('span');
+                    dot.className = 'af-notif-dd-dot';
+                    row.appendChild(dot);
+                }
 
                 const body = document.createElement('div');
                 body.className = 'af-notif-dd-body';
                 const msg = document.createElement('div');
                 msg.className = 'af-notif-dd-msg';
-                msg.textContent = item.message || item.title || 'Notification';
+                msg.textContent = item.message || 'System notification';
                 const time = document.createElement('div');
                 time.className = 'af-notif-dd-time';
-                time.textContent = item.time_ago || item.created_at_human || '';
+                time.textContent = item.created_at_human || '';
 
                 body.append(msg, time);
-                row.append(dot, body);
-                listEl.appendChild(row);
+                row.appendChild(body);
+                notifList.appendChild(row);
             });
         }
 
-        async function fetchNotifications() {
-            try {
-                const res = await fetch(pollUrl, {
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    cache: 'no-store',
-                });
-                if (!res.ok) return;
-                const data = await res.json();
-                loadedOnce = true;
-                updateUnreadBadges(data.unread_count ?? data.count ?? 0);
-                renderItems(data.notifications || data.items || []);
-            } catch (e) {}
+        function renderNotifError() {
+            if (!notifList) return;
+            notifList.innerHTML = '';
+            const wrap = document.createElement('div');
+            wrap.className = 'af-notif-dd-empty';
+            const text = document.createElement('div');
+            text.textContent = 'Could not load notifications right now.';
+            text.style.marginBottom = '8px';
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'af-btn af-btn-ghost is-sm';
+            retry.textContent = 'Retry';
+            retry.addEventListener('click', () => fetchNotifications({ renderList: true }));
+            wrap.append(text, retry);
+            notifList.appendChild(wrap);
         }
 
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const opening = !dropdown.classList.contains('open');
-            dropdown.classList.toggle('open', opening);
-            btn.setAttribute('aria-expanded', String(opening));
-            if (opening) {
-                fetchNotifications();
-            }
-        });
+        async function fetchNotifications(options) {
+            const opts = options || {};
+            if (!notifBtn || notifLoading) return;
+            const url = notifBtn.getAttribute('data-poll-url');
+            if (!url) return;
 
-        document.addEventListener('click', (e) => {
-            if (!dropdown.contains(e.target) && !btn.contains(e.target)) {
-                dropdown.classList.remove('open');
-                btn.setAttribute('aria-expanded', 'false');
-            }
-        });
-
-        markAllBtn?.addEventListener('click', async () => {
+            notifLoading = true;
             try {
-                const res = await fetch(markAllUrl, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': csrf,
-                        'X-Requested-With': 'XMLHttpRequest',
-                        Accept: 'application/json',
-                    },
+                const res = await fetch(url, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
                 });
-                if (res.ok) {
-                    updateUnreadBadges(0);
-                    renderItems([]);
-                    window.showToast?.('All notifications marked as read.', 'success');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                updateUnreadIndicators(data.unread_count ?? 0);
+                if (opts.renderList || notifDropdown?.classList.contains('open')) {
+                    const list = Array.isArray(data.notifications)
+                        ? data.notifications
+                        : (Array.isArray(data.items) ? data.items : []);
+                    renderNotifItems(list);
+                    notifLoadedOnce = true;
                 }
-            } catch (e) {}
+            } catch (e) {
+                if (opts.renderList && !notifLoadedOnce) {
+                    renderNotifError();
+                }
+            } finally {
+                notifLoading = false;
+            }
+        }
+
+        if (notifBtn && notifDropdown) {
+            notifBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const open = notifDropdown.classList.toggle('open');
+                notifBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (open) {
+                    if (!notifLoadedOnce && notifList) {
+                        notifList.innerHTML = '<div class="af-notif-dd-empty">Loading notifications…</div>';
+                    }
+                    fetchNotifications({ renderList: true });
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!notifDropdown.contains(e.target) && !notifBtn.contains(e.target)) {
+                    closeNotifDropdown();
+                }
+            });
+
+            if (markAllBtn) {
+                markAllBtn.addEventListener('click', async () => {
+                    const url = notifBtn.getAttribute('data-mark-all-url');
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                    if (!url) return;
+                    markAllBtn.disabled = true;
+                    try {
+                        const res = await fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': csrf,
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            credentials: 'same-origin',
+                        });
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        updateUnreadIndicators(0);
+                        // Keep items visible and mark them read in-place rather than wiping the list.
+                        notifList?.querySelectorAll('.af-notif-dd-item.is-unread').forEach((row) => {
+                            row.classList.remove('is-unread');
+                            row.querySelector('.af-notif-dd-dot')?.remove();
+                        });
+                        // Sync Admin Notifications page if currently open
+                        document.querySelectorAll('.admin-inbox li.is-unread').forEach((li) => {
+                            li.classList.remove('is-unread');
+                            li.querySelector('.admin-inbox-title small')?.remove();
+                        });
+                        showAfToast('All notifications marked as read.', 'success');
+                    } catch (e) {
+                        showAfToast('Unable to mark notifications as read. Please try again.', 'error');
+                    } finally {
+                        markAllBtn.disabled = false;
+                    }
+                });
+            }
+
+            // Unconditional background unread-count poll while tab is visible
+            window.setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    fetchNotifications({ renderList: notifDropdown.classList.contains('open') });
+                }
+            }, 60000);
+        }
+
+        // 4. Generic Modal Triggers, Backdrop Dismissal & Focus Trap
+        document.querySelectorAll('[data-open-af-modal]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const target = btn.getAttribute('data-open-af-modal');
+                if (target) openAfModal(target);
+            });
         });
 
-        // Gentle background poll only when tab is visible
-        setInterval(() => {
-            if (document.visibilityState === 'visible' && loadedOnce) {
-                fetchNotifications();
-            }
-        }, 120000);
-    }
+        document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const target = btn.getAttribute('data-close-modal');
+                if (target === 'afConfirmModal') {
+                    finishConfirm(false);
+                } else if (target) {
+                    closeAfModal(target);
+                }
+            });
+        });
 
-    /* ── 7. Modal Triggers, Escape Key, Nav Progress Bar ──────────────────── */
-    function initGlobalHandlers() {
-        document.addEventListener('click', (e) => {
-            const openTrigger = e.target.closest('[data-open-af-modal]');
-            if (openTrigger) {
-                e.preventDefault();
-                window.openAfModal(openTrigger.getAttribute('data-open-af-modal'));
-                return;
-            }
-
-            const closeTrigger = e.target.closest('[data-close-modal]');
-            if (closeTrigger) {
-                e.preventDefault();
-                window.closeAfModal(closeTrigger.getAttribute('data-close-modal'));
-                return;
-            }
-
-            if (e.target.classList?.contains('af-modal-backdrop')) {
-                window.closeAfModal(e.target.id);
-            }
+        document.querySelectorAll('.af-modal-backdrop').forEach((backdrop) => {
+            backdrop.addEventListener('click', (e) => {
+                if (e.target !== backdrop) return;
+                if (backdrop.id === 'afConfirmModal') {
+                    finishConfirm(false);
+                } else {
+                    closeAfModal(backdrop.id);
+                }
+            });
         });
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
-                document.querySelectorAll('.af-modal-backdrop.open').forEach((m) => {
-                    window.closeAfModal(m.id);
-                });
-                document.getElementById('afAccountPopover')?.classList.remove('open');
-                document.getElementById('afNotifDropdown')?.classList.remove('open');
+                if (activeConfirmResolver) {
+                    e.preventDefault();
+                    finishConfirm(false);
+                    return;
+                }
+                const topModal = modalStack[modalStack.length - 1];
+                if (topModal && topModal.classList.contains('open')) {
+                    e.preventDefault();
+                    closeAfModal(topModal.id);
+                    return;
+                }
+                closeAccountPopover();
+                closeNotifDropdown();
+                return;
+            }
+
+            if (e.key === 'Tab' && modalStack.length > 0) {
+                const activeModal = modalStack[modalStack.length - 1];
+                if (!activeModal || !activeModal.classList.contains('open')) return;
+                const focusables = getFocusable(activeModal);
+                if (focusables.length === 0) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
             }
         });
 
-        // Instant top navigation progress feedback
-        const bar = document.getElementById('afNavProgress');
-        if (bar) {
+        // 5. Navigation Progress Bar with Export Guard & Safety Timeout
+        const progress = document.getElementById('afNavProgress');
+        let progressTimer = null;
+
+        const clearNavProgress = () => {
+            if (progressTimer) {
+                window.clearTimeout(progressTimer);
+                progressTimer = null;
+            }
+            progress?.classList.remove('is-active');
+        };
+
+        if (progress) {
             document.addEventListener('click', (e) => {
                 const link = e.target.closest('a[href]');
-                if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                if (!link) return;
                 const href = link.getAttribute('href') || '';
-                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                if (
+                    !href ||
+                    href.startsWith('#') ||
+                    href.startsWith('javascript:') ||
+                    href.startsWith('mailto:') ||
+                    href.startsWith('tel:') ||
+                    link.target === '_blank' ||
+                    link.hasAttribute('download') ||
+                    link.hasAttribute('data-no-progress') ||
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    e.altKey ||
+                    e.defaultPrevented
+                ) {
+                    return;
+                }
                 try {
-                    const url = new URL(href, window.location.origin);
+                    const url = new URL(link.href, window.location.origin);
                     if (url.origin !== window.location.origin) return;
+                    if (EXPORT_URL_RE.test(url.pathname)) return;
                     if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-                    bar.classList.add('is-active');
-                } catch (err) {}
+                } catch (err) {
+                    return;
+                }
+                clearNavProgress();
+                progress.classList.add('is-active');
+                progressTimer = window.setTimeout(clearNavProgress, 8000);
             });
-            window.addEventListener('pageshow', () => bar.classList.remove('is-active'));
+            window.addEventListener('pageshow', clearNavProgress);
         }
-    }
 
-    /* ── Boot ─────────────────────────────────────────────────────────────── */
-    document.addEventListener('DOMContentLoaded', () => {
-        applyTheme(getTheme(), false);
-        initSidebar();
-        initAccountPopover();
-        initNotifications();
-        initGlobalHandlers();
+        // 6. Mobile Virtual Keyboard Detection (Hide Bottom Nav while Typing)
+        const syncKeyboardState = () => {
+            if (isDesktop()) {
+                document.body.classList.remove('af-keyboard-open');
+                return;
+            }
+            const active = document.activeElement;
+            const isEditable = active && (
+                active.tagName === 'TEXTAREA' ||
+                active.tagName === 'SELECT' ||
+                (active.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'hidden'].includes((active.type || '').toLowerCase())) ||
+                active.isContentEditable
+            );
+            const viewportShrunk = window.visualViewport
+                ? window.visualViewport.height < window.innerHeight * 0.78
+                : false;
+            document.body.classList.toggle('af-keyboard-open', Boolean(isEditable || viewportShrunk));
+        };
 
-        document.querySelectorAll('[data-theme-toggle-btn]').forEach((b) => {
-            b.addEventListener('click', () => window.toggleAdminTheme());
+        document.addEventListener('focusin', syncKeyboardState);
+        document.addEventListener('focusout', () => window.setTimeout(syncKeyboardState, 120));
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncKeyboardState);
+        }
+
+        // 7. Connectivity Toasts
+        window.addEventListener('offline', () => {
+            showAfToast('You are offline. Changes will pause until your connection returns.', 'warning', 5200);
         });
-        document.querySelectorAll('[data-theme-choice]').forEach((b) => {
-            b.addEventListener('click', () => window.setAdminTheme(b.getAttribute('data-theme-choice')));
+        window.addEventListener('online', () => {
+            showAfToast('Connection restored.', 'success', 3200);
         });
     });
 })();

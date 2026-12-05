@@ -57,7 +57,7 @@
                     <td style="text-align:right;">
                         @unless($isReadOnlyAuditor)
                         <button type="button" class="saas-btn saas-btn-secondary" title="Edit course" data-admin-edit-record="{{ json_encode($course->only(['code', 'name', 'description', 'department_id'])) }}" data-edit-target="courseEditor" data-edit-url="{{ route('admin.courses.update', $course) }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit course</span></button>
-                        <form action="{{ route('admin.courses.destroy', $course) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this course?')">
+                        <form action="{{ route('admin.courses.destroy', $course) }}" method="POST" class="d-inline" data-af-confirm="Delete this course?" data-af-confirm-title="Delete course" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
                             <button type="submit" class="saas-btn saas-btn-secondary" title="Delete course" style="color:var(--saas-danger);"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete course</span></button>
                         </form>

@@ -16,7 +16,7 @@
             @endif
         </div>
         <div style="display:flex;gap:8px;">
-            <a href="{{ route('admin.students.pdf', request()->query()) }}" class="adm-btn adm-btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+            <a href="{{ route('admin.students.pdf', request()->query()) }}" download class="af-btn af-btn-primary">
                 <i class="bi bi-download"></i> Download PDF
             </a>
         </div>

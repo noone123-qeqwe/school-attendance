@@ -62,8 +62,13 @@
                     <td><input type="checkbox" class="admin-checkbox" name="selected_admins[]" value="{{ $admin->id }}" style="accent-color:var(--saas-primary);"></td>
                     <td>
                         <div style="display:flex;align-items:center;gap:12px;">
-                            <img src="{{ $admin->profile_image ? (str_starts_with($admin->profile_image, 'http') ? $admin->profile_image : public_storage_url($admin->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($admin->name).'&background=900000&color=fff' }}"
-                                 style="width:36px;height:36px;border-radius:var(--saas-radius-sm);object-fit:cover;border:1px solid var(--saas-border);">
+                            <span class="af-avatar" style="width:36px;height:36px;font-size:11px;">
+                                @if($admin->profile_image)
+                                    <img src="{{ str_starts_with($admin->profile_image, 'http') ? $admin->profile_image : public_storage_url($admin->profile_image) }}" alt="{{ $admin->name }}">
+                                @else
+                                    {{ mb_strtoupper(mb_substr($admin->name, 0, 2)) }}
+                                @endif
+                            </span>
                             <div>
                                 <div style="font-weight:600;font-size:0.875rem;">{{ $admin->name }}</div>
                                 <div class="saas-text-muted" style="font-size:0.75rem;">{{ $admin->email }}</div>
@@ -83,7 +88,7 @@
                                 <i class="bi bi-pencil"></i>
                             </a>
                             @if(auth()->id() !== $admin->id)
-                            <form action="{{ route('admin.admin.destroy', $admin) }}" method="POST" onsubmit="return confirm('Delete {{ addslashes($admin->name) }}?')" style="margin:0;">
+                            <form action="{{ route('admin.admin.destroy', $admin) }}" method="POST" data-af-confirm="Delete administrator {{ $admin->name }}?" data-af-confirm-title="Delete administrator" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0;">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="saas-btn saas-btn-secondary" style="padding:4px 8px; color:var(--saas-danger);" title="Delete">
                                     <i class="bi bi-trash"></i>

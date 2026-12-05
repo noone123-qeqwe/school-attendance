@@ -11,8 +11,13 @@
     @endunless
     <td data-label="Student">
         <div class="d-flex align-items-center gap-3">
-            <img src="{{ $student->profile_image ? (str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($student->name).'&background=900000&color=fff' }}"
-                 style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(207,164,111,0.5); box-shadow:0 2px 6px rgba(0,0,0,0.3);">
+            <span class="af-avatar" style="width:38px;height:38px;font-size:12px;">
+                @if($student->profile_image)
+                    <img src="{{ str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image) }}" alt="{{ $student->name }}">
+                @else
+                    {{ mb_strtoupper(mb_substr($student->name, 0, 2)) }}
+                @endif
+            </span>
             <div>
                 <div style="font-weight:600;font-size:0.875rem;color:#f3e7cd;letter-spacing:0.2px;display:flex;align-items:center;gap:6px;">
                     {{ $student->name }}
@@ -57,42 +62,42 @@
     <td data-label="{{ $isReadOnlyAuditor ? 'Details' : 'Actions' }}">
         <div class="d-flex gap-1 align-items-center">
             @if($student->student_registration_pending && !$isReadOnlyAuditor)
-            <form action="{{ route('admin.student.approve-registration', $student->id) }}" method="POST" onsubmit="return confirm('Verify this student against the school roster and approve access?')" style="margin:0;">
+            <form action="{{ route('admin.student.approve-registration', $student->id) }}" method="POST" data-af-confirm="Verify this student against the school roster and approve access?" data-af-confirm-title="Approve student registration" data-af-confirm-label="Approve" data-af-confirm-tone="emerald" style="margin:0;">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-sm" style="height:32px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(52,211,153,0.35);background:rgba(52,211,153,0.08);color:#34d399;border-radius:6px;white-space:nowrap;" title="Approve after verifying the student's official ID and section">
                     <i class="bi bi-shield-check"></i><span>Approve</span>
                 </button>
             </form>
             @endif
-            <a href="{{ route('admin.student', $student->id) }}" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(207,164,111,0.25); background:rgba(207,164,111,0.06); color: var(--gold); border-radius:6px; transition:all 0.2s;" title="View Details">
+            <a href="{{ route('admin.student', $student->id) }}" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid var(--af-border-accent); background:var(--af-brand-pill-bg); color: var(--af-rose); border-radius:6px; transition:all 0.2s;" title="View Details">
                 <i class="bi bi-eye"></i>
             </a>
             @unless($isReadOnlyAuditor)
-            <a href="{{ route('admin.student.edit', $student->id) }}" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(207,164,111,0.25); background:rgba(207,164,111,0.06); color: var(--gold); border-radius:6px; transition:all 0.2s;" title="Edit Student">
+            <a href="{{ route('admin.student.edit', $student->id) }}" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid var(--af-border-accent); background:var(--af-brand-pill-bg); color: var(--af-rose); border-radius:6px; transition:all 0.2s;" title="Edit Student">
                 <i class="bi bi-pencil"></i>
             </a>
-            <form action="{{ route('admin.student.reset_device', $student->id) }}" method="POST" onsubmit="return confirm('Reset device binding for {{ addslashes($student->name) }}?')" style="margin:0;">
+            <form action="{{ route('admin.student.reset_device', $student->id) }}" method="POST" data-af-confirm="Reset device binding for {{ $student->name }}?" data-af-confirm-title="Reset device binding" data-af-confirm-label="Reset device" data-af-confirm-tone="primary" style="margin:0;">
                 @csrf
                 <button type="submit" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(74,222,128,0.25); background:rgba(74,222,128,0.06); color: #4ade80; border-radius:6px; transition:all 0.2s;" title="Reset Device Binding">
                     <i class="bi bi-phone"></i>
                 </button>
             </form>
             @if($student->isActive())
-            <form action="{{ route('admin.student.deactivate', $student->id) }}" method="POST" onsubmit="return confirm('Deactivate account for {{ addslashes($student->name) }}? They will not be able to log in.')" style="margin:0;">
+            <form action="{{ route('admin.student.deactivate', $student->id) }}" method="POST" data-af-confirm="Deactivate account for {{ $student->name }}? They will not be able to log in." data-af-confirm-title="Deactivate student" data-af-confirm-label="Deactivate" data-af-confirm-tone="danger" style="margin:0;">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(245,158,11,0.25); background:rgba(245,158,11,0.06); color: #fbbf24; border-radius:6px; transition:all 0.2s;" title="Deactivate Account">
                     <i class="bi bi-person-x"></i>
                 </button>
             </form>
             @else
-            <form action="{{ route('admin.student.reactivate', $student->id) }}" method="POST" onsubmit="return confirm('Reactivate account for {{ addslashes($student->name) }}?')" style="margin:0;">
+            <form action="{{ route('admin.student.reactivate', $student->id) }}" method="POST" data-af-confirm="Reactivate account for {{ $student->name }}?" data-af-confirm-title="Reactivate student" data-af-confirm-label="Reactivate" data-af-confirm-tone="emerald" style="margin:0;">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(52,211,153,0.25); background:rgba(52,211,153,0.06); color: #34d399; border-radius:6px; transition:all 0.2s;" title="Reactivate Account">
                     <i class="bi bi-person-check"></i>
                 </button>
             </form>
             @endif
-            <form action="{{ route('admin.student.destroy', $student->id) }}" method="POST" onsubmit="return confirm('Delete student {{ addslashes($student->name) }}?')" style="margin:0;">
+            <form action="{{ route('admin.student.destroy', $student->id) }}" method="POST" data-af-confirm="Delete student {{ $student->name }}?" data-af-confirm-title="Delete student" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0;">
                 @csrf @method('DELETE')
                 <button type="submit" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid rgba(239,68,68,0.25); background:rgba(239,68,68,0.06); color: #f87171; border-radius:6px; transition:all 0.2s;" title="Delete Student">
                     <i class="bi bi-trash"></i>

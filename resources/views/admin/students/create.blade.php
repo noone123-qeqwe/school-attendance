@@ -44,12 +44,6 @@
         </div>
         @endif
 
-        @if(session('success') && !session('created_student_id'))
-        <div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#16a34a;border-radius:10px;padding:10px 14px;font-size:.85rem;margin-bottom:16px;">
-            {{ session('success') }}
-        </div>
-        @endif
-
         <form action="{{ route('admin.student.store') }}" method="POST" id="addStudentForm">
             @csrf
             <div class="row g-3">

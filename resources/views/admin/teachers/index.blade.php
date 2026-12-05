@@ -13,43 +13,29 @@
         <details class="admin-action-menu">
             <summary><i class="bi bi-arrow-down-up" aria-hidden="true"></i> Import &amp; export <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
             <div class="admin-action-menu-items">
-                <a href="{{ route('admin.teachers.template') }}" class="btn btn-outline" style="border-color: rgba(207,164,111,0.3); color: var(--gold);" title="Download CSV Template">
+                <a href="{{ route('admin.teachers.template') }}" download class="btn btn-outline" title="Download CSV Template">
                     <i class="bi bi-download"></i> Template
                 </a>
-                <button type="button" class="btn btn-outline" style="border-color: rgba(207,164,111,0.3); color: var(--gold);" onclick="openTeacherImportModal()">
+                <button type="button" class="btn btn-outline" onclick="openTeacherImportModal()">
                     <i class="bi bi-file-earmark-arrow-up"></i> Import CSV
                 </button>
-                <a href="{{ route('admin.teachers.csv', request()->query()) }}" class="btn btn-outline" style="border-color: rgba(207,164,111,0.3); color: var(--gold);">
+                <a href="{{ route('admin.teachers.csv', request()->query()) }}" download class="btn btn-outline">
                     <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
                 </a>
-                <a href="{{ route('admin.teachers.pdf', request()->query()) }}" class="btn btn-outline" style="border-color: rgba(207,164,111,0.3); color: var(--gold);">
+                <a href="{{ route('admin.teachers.pdf', request()->query()) }}" download class="btn btn-outline">
                     <i class="bi bi-file-earmark-pdf"></i> Export PDF
                 </a>
 
             </div>
         </details>
-        <a href="{{ route('admin.teacher.create') }}" class="btn btn-primary" style="background: var(--gold); color: #1a0808; font-weight: 600; border: none;">
+        <a href="{{ route('admin.teacher.create') }}" class="btn btn-primary">
             <i class="bi bi-plus-lg"></i> Add Instructor
         </a>
     </div>
 </div>
 
-@if(session('success'))
-<div class="alert alert-success d-flex align-items-center mb-4" style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.4); color:#4ade80; border-radius:10px; padding:12px 16px;">
-    <i class="bi bi-check-circle-fill me-2 fs-5"></i>
-    <div>{{ session('success') }}</div>
-</div>
-@endif
-
-@if(session('error'))
-<div class="alert alert-danger d-flex align-items-center mb-4" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#f87171; border-radius:10px; padding:12px 16px;">
-    <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-    <div>{{ session('error') }}</div>
-</div>
-@endif
-
 @if($errors->any())
-<div class="alert alert-danger mb-4" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); color:#f87171; border-radius:10px; padding:12px 16px;">
+<div class="af-flash-banner is-error mb-4" role="alert">
     <ul class="mb-0 ps-3">
         @foreach($errors->all() as $error)
             <li>{{ $error }}</li>
@@ -59,17 +45,17 @@
 @endif
 
 <!-- Teacher Account Status Filter Tabs -->
-<div style="display:flex; gap:10px; margin-bottom:16px;">
+<div class="admin-view-tabs directory-status-tabs">
     <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'active'])) }}"
-       style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; text-decoration:none; {{ ($status ?? 'active') === 'active' ? 'background:#cfa46f; color:#141010;' : 'background:rgba(255,255,255,0.05); color:#f3e7cd; border:1px solid rgba(255,255,255,0.1);' }}">
-        <i class="bi bi-check-circle-fill me-1"></i> Active Instructors
+       @if(($status ?? 'active') === 'active') aria-current="page" @endif>
+        <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Active Instructors
     </a>
     <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'deactivated'])) }}"
-       style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; text-decoration:none; {{ ($status ?? '') === 'deactivated' ? 'background:#cfa46f; color:#141010;' : 'background:rgba(255,255,255,0.05); color:#f3e7cd; border:1px solid rgba(255,255,255,0.1);' }}">
-        <i class="bi bi-person-x-fill me-1"></i> Deactivated Accounts
+       @if(($status ?? '') === 'deactivated') aria-current="page" @endif>
+        <i class="bi bi-person-x-fill" aria-hidden="true"></i> Deactivated Accounts
     </a>
     <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'all'])) }}"
-       style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; text-decoration:none; {{ ($status ?? '') === 'all' ? 'background:#cfa46f; color:#141010;' : 'background:rgba(255,255,255,0.05); color:#f3e7cd; border:1px solid rgba(255,255,255,0.1);' }}">
+       @if(($status ?? '') === 'all') aria-current="page" @endif>
         All Records
     </a>
 </div>
