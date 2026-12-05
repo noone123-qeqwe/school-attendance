@@ -1,11 +1,11 @@
 {
-    "version": "9.1.182",
-    "build": "20261205.002",
-    "commit": "8bed3ff",
+    "version": "9.1.183",
+    "build": "20261205.003",
+    "commit": "a2c35a9",
     "release_date": "2026-12-05",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
-    "installed_version": "9.1.182",
+    "installed_version": "9.1.183",
     "update": {
         "version": "9.1.6",
         "mode": "silent"
