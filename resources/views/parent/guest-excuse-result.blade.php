@@ -12,9 +12,9 @@
     <style>
         body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background: linear-gradient(145deg, #0b0f19 0%, #0f172a 50%, #1e1e38 100%);
-            color: #f8fafc;
-            min-height: 100vh;
+            background: radial-gradient(640px circle at 15% 0%, rgba(110, 29, 47, 0.28), transparent 60%), #0B0708;
+            color: #F6F2F3;
+            min-height: 100dvh;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -29,13 +29,11 @@
         }
 
         .result-card {
-            background: rgba(30, 41, 59, 0.85);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 20px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
-            padding: 36px 32px 32px;
+            background: #160D10;
+            border: 1px solid rgba(244, 224, 229, 0.12);
+            border-radius: 18px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+            padding: 36px 30px 30px;
             text-align: center;
             position: relative;
             overflow: hidden;
@@ -48,7 +46,7 @@
             left: 0;
             right: 0;
             height: 4px;
-            background: {{ isset($status) && $status === 'success' ? 'linear-gradient(90deg, #10b981, #3b82f6)' : 'linear-gradient(90deg, #3b82f6, #6366f1)' }};
+            background: {{ isset($status) && $status === 'success' ? 'linear-gradient(90deg, #34D399, #6E1D2F)' : 'linear-gradient(90deg, #6E1D2F, #E598A8)' }};
         }
 
         .icon-circle {
@@ -94,11 +92,11 @@
 
         /* Summary Info Box */
         .summary-box {
-            background: rgba(15, 23, 42, 0.6);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #1F1317;
+            border: 1px solid rgba(244, 224, 229, 0.1);
             border-radius: 12px;
             padding: 16px 20px;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
             text-align: left;
         }
 
@@ -161,11 +159,11 @@
 
         /* Timeline Box */
         .timeline-box {
-            background: rgba(59, 130, 246, 0.06);
-            border: 1px solid rgba(59, 130, 246, 0.2);
+            background: rgba(110, 29, 47, 0.22);
+            border: 1px solid rgba(229, 152, 168, 0.28);
             border-radius: 12px;
             padding: 14px 16px;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
             display: flex;
             align-items: flex-start;
             gap: 12px;
@@ -174,20 +172,43 @@
 
         .timeline-icon {
             font-size: 1.25rem;
-            color: #60a5fa;
+            color: #E598A8;
             flex-shrink: 0;
             margin-top: 2px;
         }
 
         .timeline-text {
             font-size: 0.82rem;
-            color: #cbd5e1;
+            color: #DCD0D3;
             line-height: 1.45;
+        }
+
+        .portal-cta-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            min-height: 44px;
+            padding: 11px 18px;
+            margin-bottom: 18px;
+            border-radius: 12px;
+            background: #6E1D2F;
+            border: 1px solid rgba(229, 152, 168, 0.35);
+            color: #FFFFFF;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color 150ms ease;
+        }
+        .portal-cta-btn:hover {
+            background: #822338;
+            color: #FFFFFF;
         }
 
         .result-footer {
             font-size: 0.75rem;
-            color: #64748b;
+            color: #A69399;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -304,9 +325,14 @@
                 </div>
             @endif
 
+            <a href="{{ route('login') }}" class="portal-cta-btn">
+                <i class="bi bi-box-arrow-in-right"></i>
+                <span>Sign In to Parent Portal</span>
+            </a>
+
             <div class="result-footer">
-                <i class="bi bi-shield-check text-primary"></i>
-                <span>Smart Classroom Attendance System &bull; DepEd Compliant</span>
+                <i class="bi bi-shield-check" style="color:#E598A8;"></i>
+                <span>Osmeña Colleges Mobo &bull; Smart Classroom Attendance</span>
             </div>
         </div>
     </div>

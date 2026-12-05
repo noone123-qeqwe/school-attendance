@@ -135,7 +135,7 @@ class SidebarBrandUnificationTest extends TestCase
         $sharedCss = file_get_contents(public_path('css/portal-layout-refinements.css'));
         $adminRedesignCss = file_get_contents(public_path('css/admin-portal-redesign.css'));
         $adminSimpleCss = file_get_contents(public_path('css/admin-simple.css'));
-        $parentRedesignCss = file_get_contents(public_path('css/parent-portal-redesign.css'));
+        $parentFrontendCss = file_get_contents(public_path('css/parent-frontend.css'));
         $teacherMasterCss = file_get_contents(public_path('css/teacher-portal-master.css'));
 
         $this->assertIsString($sharedCss);
@@ -149,7 +149,8 @@ class SidebarBrandUnificationTest extends TestCase
         // Stale role-specific sidebar brand overrides are removed to keep Student parity clean.
         $this->assertStringNotContainsString('.sidebar-head', $adminRedesignCss);
         $this->assertStringNotContainsString('.sidebar-head', $adminSimpleCss);
-        $this->assertStringNotContainsString('.sidebar-head', $parentRedesignCss);
+        $this->assertIsString($parentFrontendCss);
+        $this->assertStringContainsString('.pf-sidebar-head', $parentFrontendCss);
         $this->assertStringNotContainsString('.sidebar-head', $teacherMasterCss);
         $this->assertStringNotContainsString('.teacher-sidebar-brand', $teacherMasterCss);
     }

@@ -13,22 +13,24 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
     <style>
         :root {
-            --primary-accent: #3b82f6;
-            --primary-accent-hover: #2563eb;
-            --bg-canvas: #0f172a;
-            --card-bg: #1e293b;
-            --card-border: rgba(255, 255, 255, 0.08);
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --border-radius-lg: 20px;
+            --primary-accent: #6E1D2F;
+            --primary-accent-hover: #822338;
+            --rose-accent: #E598A8;
+            --bg-canvas: #0B0708;
+            --card-bg: #160D10;
+            --card-surface: #1F1317;
+            --card-border: rgba(244, 224, 229, 0.12);
+            --text-main: #F6F2F3;
+            --text-muted: #B9A7AC;
+            --border-radius-lg: 18px;
             --border-radius-md: 12px;
         }
 
         body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background: linear-gradient(145deg, #0b0f19 0%, #0f172a 50%, #1e1e38 100%);
+            background: radial-gradient(640px circle at 15% 0%, rgba(110, 29, 47, 0.28), transparent 60%), #0B0708;
             color: var(--text-main);
-            min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -43,36 +45,33 @@
         }
 
         .portal-card {
-            background: rgba(30, 41, 59, 0.85);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            background: var(--card-bg);
             border: 1px solid var(--card-border);
             border-radius: var(--border-radius-lg);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
             overflow: hidden;
         }
 
         .portal-header {
-            padding: 32px 32px 24px;
-            background: linear-gradient(180deg, rgba(59, 130, 246, 0.08) 0%, transparent 100%);
+            padding: 28px 28px 22px;
+            background: linear-gradient(180deg, rgba(110, 29, 47, 0.26) 0%, transparent 100%);
             border-bottom: 1px solid var(--card-border);
             text-align: center;
             position: relative;
         }
 
         .portal-badge-icon {
-            width: 64px;
-            height: 64px;
-            margin: 0 auto 16px;
-            border-radius: 18px;
-            background: linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(99, 102, 241, 0.2) 100%);
-            border: 1px solid rgba(96, 165, 250, 0.3);
+            width: 58px;
+            height: 58px;
+            margin: 0 auto 14px;
+            border-radius: 16px;
+            background: rgba(110, 29, 47, 0.35);
+            border: 1px solid rgba(229, 152, 168, 0.35);
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #60a5fa;
-            font-size: 2rem;
-            box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.3);
+            color: var(--rose-accent);
+            font-size: 1.75rem;
         }
 
         .portal-title {
@@ -95,29 +94,29 @@
 
         /* Student Record Banner */
         .student-banner {
-            background: rgba(15, 23, 42, 0.7);
-            border: 1px solid rgba(255, 255, 255, 0.06);
+            background: var(--card-surface);
+            border: 1px solid var(--card-border);
             border-radius: var(--border-radius-md);
-            padding: 18px 20px;
-            margin-bottom: 24px;
+            padding: 16px 18px;
+            margin-bottom: 20px;
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 14px;
         }
 
         .student-avatar {
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-            color: white;
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #6E1D2F, #420F1A);
+            border: 1px solid rgba(229, 152, 168, 0.32);
+            color: #F6F2F3;
             display: flex;
             align-items: center;
             justify-content: center;
             font-weight: 700;
-            font-size: 1.2rem;
+            font-size: 1.15rem;
             flex-shrink: 0;
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
         }
 
         .student-meta {
@@ -171,8 +170,8 @@
         }
 
         .info-chip {
-            background: rgba(15, 23, 42, 0.45);
-            border: 1px solid rgba(255, 255, 255, 0.05);
+            background: var(--card-surface);
+            border: 1px solid var(--card-border);
             border-radius: 10px;
             padding: 10px 14px;
         }
@@ -206,37 +205,37 @@
         }
 
         .form-control, .form-select {
-            background: rgba(15, 23, 42, 0.6);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: var(--card-surface);
+            border: 1px solid rgba(244, 224, 229, 0.16);
             border-radius: var(--border-radius-md);
-            color: #ffffff;
-            padding: 12px 16px;
-            font-size: 0.92rem;
-            transition: all 0.2s ease;
+            color: #F6F2F3;
+            padding: 11px 14px;
+            font-size: 16px;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
         }
 
         .form-control:focus, .form-select:focus {
-            background: rgba(15, 23, 42, 0.9);
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
-            color: #ffffff;
+            background: #2A191F;
+            border-color: var(--rose-accent);
+            box-shadow: 0 0 0 3px rgba(229, 152, 168, 0.22);
+            color: #F6F2F3;
         }
 
         .form-control::placeholder {
-            color: #64748b;
+            color: #A69399;
         }
 
         .form-select option {
-            background: #1e293b;
-            color: #ffffff;
+            background: #160D10;
+            color: #F6F2F3;
         }
 
         /* Drag & Drop Upload Zone */
         .dropzone {
-            border: 2px dashed rgba(255, 255, 255, 0.15);
+            border: 1.5px dashed rgba(244, 224, 229, 0.22);
             border-radius: var(--border-radius-md);
-            background: rgba(15, 23, 42, 0.35);
-            padding: 24px 20px;
+            background: var(--card-surface);
+            padding: 22px 18px;
             text-align: center;
             cursor: pointer;
             transition: all 0.2s ease;
@@ -244,13 +243,13 @@
         }
 
         .dropzone:hover, .dropzone.dragover {
-            border-color: #3b82f6;
-            background: rgba(59, 130, 246, 0.06);
+            border-color: var(--rose-accent);
+            background: rgba(110, 29, 47, 0.24);
         }
 
         .dropzone-icon {
-            font-size: 2.2rem;
-            color: #60a5fa;
+            font-size: 2rem;
+            color: var(--rose-accent);
             margin-bottom: 8px;
         }
 
@@ -336,27 +335,26 @@
 
         /* Submit Button */
         .btn-submit {
-            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-            color: white;
-            border: none;
+            background: var(--primary-accent);
+            color: #ffffff;
+            border: 1px solid rgba(229, 152, 168, 0.38);
             border-radius: var(--border-radius-md);
-            padding: 14px 24px;
-            font-size: 1rem;
+            padding: 13px 22px;
+            min-height: 46px;
+            font-size: 0.96rem;
             font-weight: 600;
             width: 100%;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 10px;
-            transition: all 0.25s ease;
-            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+            transition: background-color 0.2s ease, transform 0.15s ease;
             cursor: pointer;
         }
 
         .btn-submit:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.5);
-            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            transform: translateY(-1px);
+            background: var(--primary-accent-hover);
         }
 
         .btn-submit:disabled {
@@ -449,20 +447,35 @@
                         </div>
                     </div>
                     <div class="info-chip">
-                        <div class="info-chip-label"><i class="bi bi-clock-history me-1"></i> Submission Deadline</div>
-                        <div class="info-chip-val text-info">
-                            {{ now('Asia/Manila')->addDays(3)->format('M d, Y') }} (Standard)
+                        <div class="info-chip-label"><i class="bi bi-clock-history me-1"></i> Review Window</div>
+                        <div class="info-chip-val" style="color: var(--rose-accent);">
+                            @if($attendance->date)
+                                Recommended by {{ $attendance->date->copy()->addDays(3)->format('M d, Y') }}
+                            @else
+                                Submit promptly for review
+                            @endif
                         </div>
                     </div>
                 </div>
 
                 @if(session('error'))
-                    <div class="alert alert-danger" style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); color: #fca5a5; border-radius: var(--border-radius-md);">
+                    <div class="alert alert-danger" role="alert" style="background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.34); color: #FDA4AF; border-radius: var(--border-radius-md);">
                         <i class="bi bi-exclamation-circle me-2"></i> {{ session('error') }}
                     </div>
                 @endif
 
-                <div id="clientErrorAlert" class="alert alert-danger d-none" style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); color: #fca5a5; border-radius: var(--border-radius-md);">
+                @if($errors->any())
+                    <div class="alert alert-danger" role="alert" style="background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.34); color: #FDA4AF; border-radius: var(--border-radius-md);">
+                        <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle me-2"></i>Please review the form:</div>
+                        <ul class="mb-0 ps-3 small">
+                            @foreach($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <div id="clientErrorAlert" class="alert alert-danger d-none" role="alert" style="background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.34); color: #FDA4AF; border-radius: var(--border-radius-md);">
                     <i class="bi bi-exclamation-circle me-2"></i> <span id="clientErrorMsg"></span>
                 </div>
 
@@ -476,22 +489,22 @@
                             <span class="text-danger small">*</span>
                         </label>
                         <select name="reason_category" id="reasonCategory" class="form-select" required>
-                            <option value="" disabled selected>Select the primary reason...</option>
-                            <option value="Medical Illness">🩺 Illness / Medical Health Issue</option>
-                            <option value="Family Emergency">👨‍👩‍👧 Urgent Family Emergency</option>
-                            <option value="Official School Activity">🏛️ Official School / Extracurricular Activity</option>
-                            <option value="Severe Weather">🌧️ Severe Weather / Transport Interruption</option>
-                            <option value="Personal / Other">📝 Other Urgent Personal Matter</option>
+                            <option value="" disabled @selected(!old('reason_category'))>Select the primary reason...</option>
+                            <option value="Medical Illness" @selected(old('reason_category') === 'Medical Illness')>Illness / Medical Health Issue</option>
+                            <option value="Family Emergency" @selected(old('reason_category') === 'Family Emergency')>Urgent Family Emergency</option>
+                            <option value="Official School Activity" @selected(old('reason_category') === 'Official School Activity')>Official School / Extracurricular Activity</option>
+                            <option value="Severe Weather" @selected(old('reason_category') === 'Severe Weather')>Severe Weather / Transport Interruption</option>
+                            <option value="Personal / Other" @selected(old('reason_category') === 'Personal / Other')>Other Urgent Personal Matter</option>
                         </select>
                     </div>
 
                     <!-- Reason Description -->
                     <div class="mb-3">
                         <label class="form-label" for="reasonText">
-                            <span>Explanation & Details</span>
-                            <span class="small text-muted" id="charCount">0 / 1000</span>
+                            <span>Explanation &amp; Details</span>
+                            <span class="small" style="color:var(--text-muted);" id="charCount">0 / 1000</span>
                         </label>
-                        <textarea name="reason" id="reasonText" class="form-control" rows="4" maxlength="1000" required placeholder="Please provide specific details explaining why the student was absent or late, including symptoms, recovery dates, or emergency circumstances..."></textarea>
+                        <textarea name="reason" id="reasonText" class="form-control" rows="4" maxlength="1000" required placeholder="Please provide specific details explaining why the student was absent or late, including symptoms, recovery dates, or emergency circumstances...">{{ old('reason') }}</textarea>
                     </div>
 
                     <!-- Parent / Guardian Contact Details -->
@@ -501,10 +514,10 @@
                                 <span>Parent / Guardian Name</span>
                             </label>
                             <div class="input-group">
-                                <span class="input-group-text" style="background: rgba(15, 23, 42, 0.8); border-color: rgba(255,255,255,0.12); color: var(--text-muted);">
+                                <span class="input-group-text" style="background: #2A191F; border-color: rgba(244,224,229,0.16); color: var(--text-muted);">
                                     <i class="bi bi-person"></i>
                                 </span>
-                                <input type="text" name="parent_name" id="parentName" class="form-control" placeholder="e.g. Maria Santos">
+                                <input type="text" name="parent_name" id="parentName" class="form-control" value="{{ old('parent_name') }}" autocomplete="name" placeholder="e.g. Maria Santos">
                             </div>
                         </div>
                         <div class="col-sm-6">
@@ -512,10 +525,10 @@
                                 <span>Contact Phone Number</span>
                             </label>
                             <div class="input-group">
-                                <span class="input-group-text" style="background: rgba(15, 23, 42, 0.8); border-color: rgba(255,255,255,0.12); color: var(--text-muted);">
+                                <span class="input-group-text" style="background: #2A191F; border-color: rgba(244,224,229,0.16); color: var(--text-muted);">
                                     <i class="bi bi-telephone"></i>
                                 </span>
-                                <input type="tel" name="parent_phone" id="parentPhone" class="form-control" placeholder="e.g. 0917-123-4567">
+                                <input type="tel" name="parent_phone" id="parentPhone" class="form-control" value="{{ old('parent_phone') }}" autocomplete="tel" inputmode="tel" placeholder="e.g. 0917-123-4567">
                             </div>
                         </div>
                     </div>
@@ -632,9 +645,17 @@
             });
 
             dropzone.addEventListener('drop', function(e) {
-                const files = e.dataTransfer.files;
+                const files = e.dataTransfer?.files;
                 if (files && files.length > 0) {
-                    handleSelectedFile(files[0]);
+                    const dropped = files[0];
+                    if (typeof DataTransfer !== 'undefined') {
+                        const dt = new DataTransfer();
+                        dt.items.add(dropped);
+                        fileInput.files = dt.files;
+                    } else {
+                        try { fileInput.files = files; } catch (_) {}
+                    }
+                    handleSelectedFile(dropped);
                 }
             });
 
@@ -700,6 +721,9 @@
                 previewImg.src = '';
                 clearError();
             });
+
+            // Initialize counter for preserved old() value
+            reasonText.dispatchEvent(new Event('input'));
 
             // Prevent double submission
             form.addEventListener('submit', function(e) {

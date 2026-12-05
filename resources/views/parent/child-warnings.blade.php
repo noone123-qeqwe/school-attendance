@@ -26,7 +26,12 @@
                 <div class="pf-child-hero-meta" style="margin-top:2px;">Official attendance warnings &amp; notices ({{ $warnings->count() }} total)</div>
             </div>
         </div>
-        <a href="{{ route('parent.excuses.create_general', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-primary is-sm">Submit Excuse</a>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            @if(isset($children) && $children->count() > 1)
+                <button type="button" class="pf-btn pf-btn-ghost is-sm d-md-none" data-open-child-picker>Switch Child</button>
+            @endif
+            <a href="{{ route('parent.excuses.create_general', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-primary is-sm">Submit Excuse</a>
+        </div>
     </section>
 
     <section class="pf-card">

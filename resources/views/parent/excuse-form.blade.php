@@ -7,15 +7,8 @@
         <x-back-link :href="route('parent.calendar', ['child_id' => $child->id]) . '#attendance-records'" :label="'Back to ' . $child->name . '\'s Records'" variant="plain" class="d-none d-md-inline-flex" />
     </div>
 
-    @if(session('error'))
-        <div class="pf-warning-box is-severe">
-            <span class="pf-warning-sev">Error</span>
-            <p class="pf-warning-msg" style="color:var(--pf-text);">{{ session('error') }}</p>
-        </div>
-    @endif
-
     @if($errors->any())
-        <div class="pf-warning-box is-severe">
+        <div class="pf-warning-box is-severe" role="alert">
             <span class="pf-warning-sev">Please fix the following</span>
             <ul style="margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--pf-text);">
                 @foreach($errors->all() as $error)
@@ -63,17 +56,17 @@
 
                 <div>
                     <label class="pf-label" for="reasonType">Reason Category <span style="color:var(--pf-danger);">*</span></label>
-                    <select id="reasonType" name="reason_type" class="pf-select" onchange="toggleCustomReason(this)">
+                    <select id="reasonType" name="reason_type" class="pf-select">
                         <option value="">Select a reason...</option>
-                        <option value="illness">Illness / Medical Condition</option>
-                        <option value="medical_appointment">Medical / Dental Appointment</option>
-                        <option value="family_emergency">Family Emergency</option>
-                        <option value="bereavement">Bereavement / Death in Family</option>
-                        <option value="religious">Religious Observance</option>
-                        <option value="official_event">Official School Event / Activity</option>
-                        <option value="transportation">Transportation Issues</option>
-                        <option value="natural_disaster">Natural Disaster / Calamity</option>
-                        <option value="other">Other (please specify)</option>
+                        <option value="illness" @selected(old('reason_type') === 'illness')>Illness / Medical Condition</option>
+                        <option value="medical_appointment" @selected(old('reason_type') === 'medical_appointment')>Medical / Dental Appointment</option>
+                        <option value="family_emergency" @selected(old('reason_type') === 'family_emergency')>Family Emergency</option>
+                        <option value="bereavement" @selected(old('reason_type') === 'bereavement')>Bereavement / Death in Family</option>
+                        <option value="religious" @selected(old('reason_type') === 'religious')>Religious Observance</option>
+                        <option value="official_event" @selected(old('reason_type') === 'official_event')>Official School Event / Activity</option>
+                        <option value="transportation" @selected(old('reason_type') === 'transportation')>Transportation Issues</option>
+                        <option value="natural_disaster" @selected(old('reason_type') === 'natural_disaster')>Natural Disaster / Calamity</option>
+                        <option value="other" @selected(old('reason_type') === 'other')>Other (please specify)</option>
                     </select>
                 </div>
 
@@ -90,7 +83,7 @@
                     <label for="fileInput" id="dropZone" class="pf-dropzone">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--pf-rose)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
                         <span id="uploadText" style="font-size:12.5px;color:var(--pf-text-secondary);">Click or drag to upload — PDF, JPG, or PNG (max 5MB)</span>
-                        <input type="file" name="document" id="fileInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png" onchange="updateFileName(this)">
+                        <input type="file" name="document" id="fileInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png">
                     </label>
                 </div>
 
@@ -155,6 +148,12 @@ function updateFileName(input) {
         text.style.color = 'var(--pf-text-secondary)';
     }
 }
+
+const reasonTypeSel = document.getElementById('reasonType');
+reasonTypeSel?.addEventListener('change', () => toggleCustomReason(reasonTypeSel));
+
+const fileInputEl = document.getElementById('fileInput');
+fileInputEl?.addEventListener('change', () => updateFileName(fileInputEl));
 
 const form = document.getElementById('excuseForm');
 if (form) {

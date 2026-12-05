@@ -814,4 +814,180 @@ class ParentBackendHardeningTest extends TestCase
             Notification::where('user_id', $parentInactive->id)->where('type', 'excuse_submitted')->exists()
         );
     }
+
+    public function test_parent_frontend_p0_p1_p2_and_dark_oxblood_only_hardening(): void
+    {
+        $parent = $this->createParent();
+        $teacher = $this->createTeacher();
+        $subject = $this->createSubject($teacher);
+        $childA = $this->createStudent(['name' => 'Alpha Student']);
+        $childB = $this->createStudent(['name' => 'Beta Student']);
+        $parent->children()->attach([$childA->id, $childB->id]);
+
+        // Seed >20 attendance rows & alerts so pagination actually renders
+        for ($i = 0; $i < 22; $i++) {
+            Attendance::create([
+                'user_id' => $childA->id,
+                'subject_id' => $subject->id,
+                'subject_code' => $subject->code,
+                'subject_name' => $subject->name,
+                'date' => now('Asia/Manila')->subDays($i)->toDateString(),
+                'status' => $i === 0 ? 'Absent' : 'Present',
+                'excused' => $i === 0,
+            ]);
+            Notification::create([
+                'user_id' => $parent->id,
+                'related_user_id' => $childA->id,
+                'type' => 'absence_alert',
+                'message' => "Alert row #{$i}",
+                'is_read' => false,
+            ]);
+        }
+
+        // 1. Dashboard: Dark Oxblood only, single h1, no bootstrap bundle, no Student install prompt,
+        //    single CSRF meta, deferred JS, Excuse FAB synced, PDF download attr, dropdown outside topbar
+        $dashHtml = $this->actingAs($parent)->get(route('parent.dashboard'))->assertOk()->getContent();
+        $this->assertSame(1, preg_match_all('/<h1\b/i', $dashHtml), 'Parent dashboard must render exactly one h1.');
+        $this->assertSame(1, substr_count($dashHtml, 'name="csrf-token"'), 'Must not emit duplicate CSRF meta tags.');
+        $this->assertStringNotContainsString('bootstrap.bundle.min.js', $dashHtml);
+        $this->assertStringNotContainsString('id="installPrompt"', $dashHtml);
+        $this->assertStringNotContainsString('Light Porcelain', $dashHtml);
+        $this->assertStringNotContainsString('data-action="toggle-theme"', $dashHtml);
+        $this->assertStringNotContainsString('toggleTheme', $dashHtml);
+        $this->assertStringContainsString('id="pfConfirmModal"', $dashHtml);
+        $this->assertStringContainsString('defer src=', $dashHtml);
+        $this->assertStringContainsString('class="pf-bn-fab-slot mbn-item-featured', $dashHtml);
+        $this->assertMatchesRegularExpression('/class="pf-bn-fab-slot[^"]*"\s+data-parent-child-context/', $dashHtml);
+        $this->assertStringContainsString('download>PDF Report</a>', $dashHtml);
+        $headerEndPos = strpos($dashHtml, '</header>');
+        $notifDdPos = strpos($dashHtml, 'id="pfNotifDropdown"');
+        $this->assertNotFalse($headerEndPos);
+        $this->assertNotFalse($notifDdPos);
+        $this->assertGreaterThan($headerEndPos, $notifDdPos, 'Notification dropdown must live outside .pf-topbar backdrop-filter context.');
+
+        // 2. Calendar: Excused stats & legend, mobile Switch Child button, download attr, Bootstrap 5 pagination (no Tailwind SVG bloat)
+        $calHtml = $this->actingAs($parent)->get(route('parent.calendar', ['child_id' => $childA->id]))->assertOk()->getContent();
+        $this->assertStringContainsString('id="pfStatExcused"', $calHtml);
+        $this->assertStringContainsString('status-excused', $calHtml);
+        $this->assertStringContainsString('data-open-child-picker', $calHtml);
+        $this->assertStringContainsString('download>', $calHtml);
+        $this->assertStringContainsString('class="pagination"', $calHtml);
+        $this->assertStringNotContainsString('class="w-5 h-5"', $calHtml);
+
+        // 3. Notifications & Excuses: no duplicate topbar child switcher, Bootstrap 5 pagination
+        $notifHtml = $this->actingAs($parent)->get(route('parent.notifications'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="globalChildSelect"', $notifHtml);
+        $this->assertStringContainsString('class="pagination"', $notifHtml);
+        $this->assertStringNotContainsString('class="w-5 h-5"', $notifHtml);
+
+        $excusesHtml = $this->actingAs($parent)->get(route('parent.excuses'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="globalChildSelect"', $excusesHtml);
+
+        // 4. Child warnings: mobile Switch Child button present
+        $warningsHtml = $this->actingAs($parent)->get(route('parent.child.warnings', $childA))->assertOk()->getContent();
+        $this->assertStringContainsString('data-open-child-picker', $warningsHtml);
+
+        // 5. Profile: no Light Porcelain theme picker, no duplicate flash banner, type="tel", proper submit buttons, no confirm()
+        $profileHtml = $this->actingAs($parent)->get(route('parent.profile'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Light Porcelain', $profileHtml);
+        $this->assertStringNotContainsString('pf-theme-picker', $profileHtml);
+        $this->assertStringContainsString('type="tel"', $profileHtml);
+        $this->assertStringContainsString('id="emailChangeForm"', $profileHtml);
+        $this->assertStringContainsString('id="passwordChangeForm"', $profileHtml);
+        $this->assertStringContainsString('pfConfirmAction', $profileHtml);
+
+        // 6. Link Child: alphanumeric inputmode="text" & non-blocking pfConfirmAction
+        $linkHtml = $this->actingAs($parent)->get(route('parent.link.form'))->assertOk()->getContent();
+        $this->assertStringContainsString('inputmode="text"', $linkHtml);
+        $this->assertStringContainsString('data-unlink-child-id=', $linkHtml);
+        $this->assertStringNotContainsString('addslashes', $linkHtml);
+
+        // 7. Excuse Show: renders full description, admin_notes, reviewer, all attachments
+        $attForExcuse = Attendance::create([
+            'user_id' => $childA->id,
+            'subject_id' => $subject->id,
+            'subject_code' => $subject->code,
+            'subject_name' => $subject->name,
+            'date' => now('Asia/Manila')->subDays(30)->toDateString(),
+            'status' => 'Absent',
+            'excused' => false,
+        ]);
+        $excuse = ExcuseSubmission::create([
+            'user_id' => $childA->id,
+            'attendance_id' => $attForExcuse->id,
+            'reason' => 'Short summary',
+            'description' => 'Detailed full medical narrative from guardian.',
+            'admin_notes' => 'Verified medical certificate.',
+            'reviewed_by' => $teacher->id,
+            'reviewed_at' => now(),
+            'attachments' => ['a.pdf', 'b.jpg'],
+            'status' => 'approved',
+        ]);
+        $showHtml = $this->actingAs($parent)->get(route('parent.excuse.show', $excuse))->assertOk()->getContent();
+        $this->assertStringContainsString('Detailed full medical narrative from guardian.', $showHtml);
+        $this->assertStringContainsString('Verified medical certificate.', $showHtml);
+        $this->assertStringContainsString('View Document #2', $showHtml);
+
+        // 8. Guest Excuse & Result: Dark Oxblood styling, DataTransfer drop fix, login CTA, no DepEd Compliant
+        $guestAtt = Attendance::create([
+            'user_id' => $childB->id,
+            'subject_id' => $subject->id,
+            'subject_code' => $subject->code,
+            'subject_name' => $subject->name,
+            'date' => now('Asia/Manila')->subDays(2)->toDateString(),
+            'status' => 'Absent',
+            'excused' => false,
+        ]);
+        $guestFormUrl = URL::temporarySignedRoute('guest.excuse', now()->addHour(), ['attendance' => $guestAtt->id]);
+        $guestFormHtml = $this->get($guestFormUrl)->assertOk()->getContent();
+        $this->assertStringContainsString('new DataTransfer()', $guestFormHtml);
+        $this->assertStringContainsString('#6E1D2F', $guestFormHtml);
+
+        $guestResultHtml = view('parent.guest-excuse-result', [
+            'status' => 'success',
+            'attendance' => $guestAtt,
+            'excuse' => $excuse,
+        ])->render();
+        $this->assertStringNotContainsString('DepEd Compliant', $guestResultHtml);
+        $this->assertStringContainsString('Sign In to Parent Portal', $guestResultHtml);
+
+        // 9. Force password change gate: isolated pf-gate-route with Dark Oxblood pf-card and no sidebar/bottom nav
+        $gateParent = $this->createParent();
+        $gateParent->forceFill(['must_change_password' => true])->save();
+        $this->flushSession();
+        $gateHtml = $this->actingAs($gateParent)->get(route('password.change.form'))->assertOk()->getContent();
+        $this->assertStringContainsString('pf-gate-route', $gateHtml);
+        $this->assertStringContainsString('class="pf-card', $gateHtml);
+        $this->assertStringNotContainsString('id="sidebar"', $gateHtml);
+        $this->assertStringNotContainsString('id="mobileBottomNav"', $gateHtml);
+
+        // 10. Poll notifications aligns child is_read state with ParentController::notifications()
+        $this->flushSession();
+        $childReadNotif = Notification::create([
+            'user_id' => $childA->id,
+            'type' => 'absence_alert',
+            'message' => 'Student already read this',
+            'is_read' => true,
+        ]);
+        $pollData = $this->actingAs($parent)->getJson(route('notifications.poll'))->assertOk()->json('notifications');
+        $matched = collect($pollData)->firstWhere('id', $childReadNotif->id);
+        $this->assertNotNull($matched);
+        $this->assertTrue((bool) $matched['is_read']);
+
+        // 11. CSS & dead files verification
+        $css = file_get_contents(public_path('css/parent-frontend.css')) ?: '';
+        $this->assertStringNotContainsString('data-parent-theme="light"', $css);
+        $this->assertStringNotContainsString('.pf-theme-picker', $css);
+        $this->assertStringContainsString('--pf-z-modal:', $css);
+        $this->assertStringContainsString('safe-area-inset-top', $css);
+        $this->assertStringContainsString('keyboard-open', $css);
+        $this->assertStringContainsString('@media (pointer: coarse)', $css);
+        $this->assertStringContainsString('@media (prefers-reduced-motion: reduce)', $css);
+
+        $this->assertFileDoesNotExist(resource_path('views/parent/attendance-calendar.blade.php'));
+        $this->assertFileDoesNotExist(public_path('css/parent-simple.css'));
+        $this->assertFileDoesNotExist(public_path('css/parent-portal-redesign.css'));
+        $this->assertFileDoesNotExist(resource_path('views/partials/parent-navigation.blade.php'));
+        $this->assertFileDoesNotExist(resource_path('views/partials/parent-child-context.blade.php'));
+    }
 }

@@ -13,24 +13,24 @@
         .info-table td { padding: 4px 0; }
         .info-table strong { color: #800000; }
         .stats-grid { width: 100%; border-collapse: collapse; margin-bottom: 30px; text-align: center; }
-        .stats-grid td { border: 1px solid #ddd; padding: 15px; width: 25%; }
-        .stats-val { font-size: 24px; font-weight: bold; color: #800000; }
-        .stats-lbl { font-size: 11px; text-transform: uppercase; color: #666; margin-top: 5px; }
+        .stats-grid td { border: 1px solid #ddd; padding: 14px 8px; width: 20%; }
+        .stats-val { font-size: 22px; font-weight: bold; color: #800000; }
+        .stats-lbl { font-size: 10px; text-transform: uppercase; color: #555; margin-top: 4px; }
         h2 { font-size: 16px; color: #800000; border-bottom: 1px solid #ddd; padding-bottom: 5px; margin-top: 30px; margin-bottom: 15px; }
         .data-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
         .data-table th, .data-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
         .data-table th { background-color: #f9f9f9; color: #800000; font-weight: bold; }
-        .badge { padding: 3px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; color: #fff; }
-        .badge-present { background-color: #4ade80; }
-        .badge-late { background-color: #fbbf24; }
-        .badge-absent { background-color: #ef4444; }
-        .badge-excused { background-color: #3b82f6; }
+        .badge { padding: 3px 7px; border-radius: 3px; font-size: 10px; font-weight: bold; color: #ffffff; }
+        .badge-present { background-color: #15803d; }
+        .badge-late { background-color: #b45309; }
+        .badge-absent { background-color: #b91c1c; }
+        .badge-excused { background-color: #1d4ed8; }
     </style>
 </head>
 <body>
 
     <div class="header">
-        <h1>School Attendance System</h1>
+        <h1>Osmeña Colleges Mobo</h1>
         <p>Official Student Attendance Report</p>
     </div>
 
@@ -56,11 +56,15 @@
                 <div class="stats-lbl">Present</div>
             </td>
             <td>
-                <div class="stats-val" style="color: #d97706;">{{ $late }}</div>
+                <div class="stats-val" style="color: #b45309;">{{ $late }}</div>
                 <div class="stats-lbl">Late</div>
             </td>
             <td>
-                <div class="stats-val" style="color: #dc2626;">{{ $absent }}</div>
+                <div class="stats-val" style="color: #1d4ed8;">{{ $excused ?? 0 }}</div>
+                <div class="stats-lbl">Excused</div>
+            </td>
+            <td>
+                <div class="stats-val" style="color: #b91c1c;">{{ $absent }}</div>
                 <div class="stats-lbl">Absent</div>
             </td>
         </tr>
@@ -105,7 +109,7 @@
                 <td>{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</td>
                 <td>{{ $record->subject->name ?? $record->subject_code }}</td>
                 <td>
-                    @if($record->excused)
+                    @if($record->excused || $record->status === 'Excused')
                         <span class="badge badge-excused">Excused</span>
                     @elseif($record->status === 'Present')
                         <span class="badge badge-present">Present</span>

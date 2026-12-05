@@ -91,7 +91,7 @@
                             </div>
                         </div>
                         <div class="pf-list-row-actions">
-                            @if($record->status === 'Absent' && !$record->excused)
+                            @if(in_array($record->status, ['Absent', 'Late'], true) && !$record->excused && !$record->excuseSubmission)
                                 <a href="{{ route('parent.child.excuse', [$child, $record]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
                             @endif
                             <span class="pf-pill {{ $pillCls }}">{{ $statusText }}</span>

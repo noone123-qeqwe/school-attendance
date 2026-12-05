@@ -124,8 +124,17 @@
             const data = await response.json();
             if (!response.ok || !data.success) throw new Error('Unable to mark alerts as read. Please try again.');
             document.querySelectorAll('[data-parent-unread-count], [data-parent-alert-new]').forEach(node => { node.hidden = true; });
+            const topDot = document.getElementById('topNavNotifDot');
+            if (topDot) topDot.hidden = true;
+            const markBtn = document.getElementById('pfNotifMarkAllBtn');
+            if (markBtn) markBtn.hidden = true;
+            document.querySelectorAll('.pf-notif-dd-item.is-unread').forEach(el => {
+                el.classList.remove('is-unread');
+                const d = el.querySelector('.pf-notif-dd-dot');
+                if (d) d.style.opacity = '0.25';
+            });
             document.querySelectorAll('[data-parent-alert-unread]').forEach(node => {
-                node.dataset.parentAlertUnread = 'false'; node.style.background = 'transparent';
+                node.dataset.parentAlertUnread = 'false';
             });
             if (feedback) feedback.textContent = 'All alerts are marked as read.';
             window.refreshNotificationBell?.();

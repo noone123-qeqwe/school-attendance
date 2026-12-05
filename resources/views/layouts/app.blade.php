@@ -101,17 +101,9 @@
         <link rel="stylesheet" href="{{ asset('css/admin-portal-redesign.css') }}?v={{ filemtime(public_path('css/admin-portal-redesign.css')) }}">
         <link rel="stylesheet" href="{{ asset('css/admin-simple.css') }}?v={{ filemtime(public_path('css/admin-simple.css')) }}">
     @endif
-    @if(Auth::user()?->isParent() && !request()->routeIs('parent.*.report'))
-        <link rel="stylesheet" href="{{ asset('css/parent-portal-redesign.css') }}?v={{ filemtime(public_path('css/parent-portal-redesign.css')) }}">
-        <link rel="stylesheet" href="{{ asset('css/parent-simple.css') }}?v={{ filemtime(public_path('css/parent-simple.css')) }}">
-    @endif
 </head>
 
-<body @class(['student-portal' => $isStudentUser, 'student-has-page-title' => $studentHasInlinePageHeading, 'teacher-portal' => Auth::user()?->isTeacher(), 'admin-portal' => Auth::user()?->isAdmin(), 'parent-portal' => Auth::user()?->isParent(), 'attendance-verification-page' => View::hasSection('focused-attendance-verification'), 'scanner-page-layout' => $isStandaloneScannerRoute]) @if($isStudentUser && !request()->routeIs('settings')) data-student-layout="simple" @endif>
-
-    @php
-        $parentUnreadCount = Auth::user()?->isParent() ? \App\Support\ParentNavigation::unreadCount(Auth::user()) : 0;
-    @endphp
+<body @class(['student-portal' => $isStudentUser, 'student-has-page-title' => $studentHasInlinePageHeading, 'teacher-portal' => Auth::user()?->isTeacher(), 'admin-portal' => Auth::user()?->isAdmin(), 'attendance-verification-page' => View::hasSection('focused-attendance-verification'), 'scanner-page-layout' => $isStandaloneScannerRoute]) @if($isStudentUser && !request()->routeIs('settings')) data-student-layout="simple" @endif>
 
     <!-- Skip to main content link for keyboard/screen readers -->
     <a href="#mainContent" class="visually-hidden-focusable skip-to-main-link" style="position: absolute; top: 8px; left: 8px; background: #D4AF37; color: #141010; padding: 8px 16px; border-radius: 8px; font-weight: 700; z-index: 10000; text-decoration: none;">
@@ -131,8 +123,6 @@
                 @include('layouts.sidebars.admin')
             @elseif(Auth::user()->isTeacher())
                 @include('layouts.sidebars.teacher')
-            @elseif(Auth::user()->isParent())
-                @include('layouts.sidebars.parent')
             @else
                 @include('layouts.sidebars.student')
             @endif
@@ -179,11 +169,6 @@
                                 request()->routeIs('teacher.excuses.*') => route('teacher.excuses'),
                                 default => route('teacher.dashboard'),
                             };
-                        } elseif (Auth::user()->isParent()) {
-                            $fallbackBackUrl = match (true) {
-                                request()->routeIs('parent.excuse*') => route('parent.excuses'),
-                                default => route('parent.dashboard'),
-                            };
                         } else {
                             $fallbackBackUrl = match (true) {
                                 request()->routeIs('excuses.*') => route('excuses'),
@@ -207,8 +192,6 @@
                                 {{ \App\Support\AdminNavigation::context(Auth::user(), request()->route()?->getName())['title'] }}
                             @elseif(Auth::user()?->isTeacher())
                                 {{ \App\Support\TeacherNavigation::context(request()->route()?->getName())['title'] }}
-                            @elseif(Auth::user()?->isParent())
-                                {{ \App\Support\ParentNavigation::context(request()->route()?->getName())['title'] }}
                             @else
                                 @if(request()->routeIs('home') || request()->routeIs('teacher.dashboard') || request()->routeIs('parent.dashboard'))
                                     Dashboard
@@ -227,7 +210,7 @@
                             @endif
                         </div>
                         @if(View::hasSection('page-sub') || !Auth::user()?->isStudent())
-                        <div class="header-page-sub">@if(View::hasSection('page-sub'))@yield('page-sub')@elseif(Auth::user()?->isAdmin()){{ \App\Support\AdminNavigation::context(Auth::user(), request()->route()?->getName())['group'] }}@elseif(Auth::user()?->isTeacher()){{ \App\Support\TeacherNavigation::context(request()->route()?->getName())['group'] }}@elseif(Auth::user()?->isParent()){{ \App\Support\ParentNavigation::context(request()->route()?->getName())['group'] }}@else{{ now()->format('l, F j, Y') }}@endif</div>
+                        <div class="header-page-sub">@if(View::hasSection('page-sub'))@yield('page-sub')@elseif(Auth::user()?->isAdmin()){{ \App\Support\AdminNavigation::context(Auth::user(), request()->route()?->getName())['group'] }}@elseif(Auth::user()?->isTeacher()){{ \App\Support\TeacherNavigation::context(request()->route()?->getName())['group'] }}@else{{ now()->format('l, F j, Y') }}@endif</div>
                         @endif
                     </div>
                     @endunless
@@ -379,10 +362,6 @@
                             </a>
                             @elseif(Auth::user()->isAdmin())
                             <a href="{{ route('admin.notifications') }}" class="notif-view-all">
-                                View all notifications <i class="bi bi-arrow-right ms-1"></i>
-                            </a>
-                            @elseif(Auth::user()->isParent())
-                            <a href="{{ route('parent.notifications') }}" class="notif-view-all">
                                 View all notifications <i class="bi bi-arrow-right ms-1"></i>
                             </a>
                             @else
@@ -1169,7 +1148,7 @@
         @endif
     @endauth
     @auth
-        <x-command-palette :parent-unread-count="$parentUnreadCount" />
+        <x-command-palette :parent-unread-count="0" />
     @endauth
 
     @yield('scripts')
@@ -1388,9 +1367,6 @@
     @endif
 
     @stack('scripts')
-    @if(Auth::user()?->isParent() && !request()->routeIs('parent.*.report'))
-        <script src="{{ asset('js/parent-workspace.js') }}?v={{ filemtime(public_path('js/parent-workspace.js')) }}" defer></script>
-    @endif
     @if(Auth::user()?->isAdmin() && !request()->routeIs('admin.*.pdf'))
         <script src="{{ asset('js/admin-workspace.js') }}?v={{ filemtime(public_path('js/admin-workspace.js')) }}" defer></script>
     @endif

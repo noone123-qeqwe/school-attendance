@@ -48,7 +48,10 @@
                     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                         <a href="{{ route('parent.dashboard', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-ghost is-sm" style="color:var(--pf-rose);">View</a>
                         <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-ghost is-sm">Attendance</a>
-                        <button type="button" class="pf-btn pf-btn-danger is-sm" onclick="confirmUnlinkChild({{ $child->id }}, '{{ addslashes($child->name) }}')">Unlink</button>
+                        <button type="button"
+                                class="pf-btn pf-btn-danger is-sm"
+                                data-unlink-child-id="{{ $child->id }}"
+                                data-unlink-child-name="{{ $child->name }}">Unlink</button>
                     </div>
                 </div>
             @empty
@@ -69,10 +72,10 @@
             </div>
 
             <div class="pf-seg-tabs" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:14px;">
-                <button type="button" class="pf-seg-tab active" id="tabBtnCode" aria-controls="methodCodeSection" aria-pressed="true" onclick="switchMethodTab('code')">
+                <button type="button" class="pf-seg-tab active" id="tabBtnCode" data-link-method="code" aria-controls="methodCodeSection" aria-pressed="true">
                     <span>Link Code</span>
                 </button>
-                <button type="button" class="pf-seg-tab" id="tabBtnOtp" aria-controls="methodOtpSection" aria-pressed="false" onclick="switchMethodTab('otp')">
+                <button type="button" class="pf-seg-tab" id="tabBtnOtp" data-link-method="otp" aria-controls="methodOtpSection" aria-pressed="false">
                     <span>Student ID + Email</span>
                 </button>
             </div>
@@ -88,7 +91,7 @@
 
                 <div>
                     <label class="pf-label" for="instant_student_number">Child's Student ID</label>
-                    <input type="text" id="instant_student_number" class="pf-input" placeholder="e.g. 20260001" maxlength="50" autocomplete="off" inputmode="numeric">
+                    <input type="text" id="instant_student_number" class="pf-input" placeholder="e.g. 2026-0001" maxlength="50" autocomplete="off" inputmode="text">
                 </div>
 
                 <div>
@@ -195,7 +198,15 @@ function showStatus(message, isError) {
 }
 
 async function confirmUnlinkChild(studentId, studentName) {
-    if (!confirm('Are you sure you want to disconnect ' + studentName + ' from your account? You will no longer receive attendance alerts or access their records.')) {
+    const confirmed = typeof window.pfConfirmAction === 'function'
+        ? await window.pfConfirmAction({
+            title: 'Disconnect Student',
+            message: 'Are you sure you want to disconnect ' + studentName + ' from your account? You will no longer receive attendance alerts or access their records.',
+            confirmLabel: 'Disconnect',
+            danger: true,
+        })
+        : window.confirm('Are you sure you want to disconnect ' + studentName + ' from your account? You will no longer receive attendance alerts or access their records.');
+    if (!confirmed) {
         return;
     }
 
@@ -224,6 +235,16 @@ async function confirmUnlinkChild(studentId, studentName) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-link-method]').forEach((btn) => {
+        btn.addEventListener('click', () => switchMethodTab(btn.dataset.linkMethod));
+    });
+
+    document.querySelectorAll('[data-unlink-child-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            confirmUnlinkChild(Number(btn.dataset.unlinkChildId), btn.dataset.unlinkChildName || 'this student');
+        });
+    });
+
     const btnVerifyCode = document.getElementById('btn-verify-code');
     const instantCodeInput = document.getElementById('instant_code');
     const instantStudentNumberInput = document.getElementById('instant_student_number');

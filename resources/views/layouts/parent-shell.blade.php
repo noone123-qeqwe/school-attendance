@@ -46,7 +46,7 @@
         default => 'Osmeña Colleges Mobo',
     };
 
-    $showGlobalChildSwitcher = !empty($childrenList) && !request()->routeIs('parent.profile*', 'parent.link*', 'parent.excuses.create_general', 'parent.child.excuse', 'parent.excuse.show');
+    $showGlobalChildSwitcher = !empty($childrenList) && !request()->routeIs('parent.profile*', 'parent.link*', 'parent.excuses*', 'parent.child.excuse', 'parent.excuse.show', 'parent.notifications*');
     $isMobileSubPage = request()->routeIs('parent.notifications*', 'parent.link*', 'parent.profile*', 'parent.excuses.create_general', 'parent.child.excuse', 'parent.excuse.show', 'parent.child.warnings');
     $mobileBackFallback = match (true) {
         request()->routeIs('parent.excuse.show', 'parent.excuses.create_general', 'parent.child.excuse') => route('parent.excuses'),
@@ -106,17 +106,10 @@
         ],
         [
             'label' => 'Account Settings',
-            'hint' => 'Profile photo, email, password, passkeys, recovery codes, theme',
+            'hint' => 'Profile photo, email, password, passkeys, recovery codes, alert preferences',
             'keywords' => 'settings profile security password email passkey recovery preferences',
             'url' => route('parent.profile'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
-        ],
-        [
-            'label' => 'Toggle Light / Dark Theme',
-            'hint' => 'Switch between Dark Oxblood and Light Porcelain',
-            'keywords' => 'theme dark light oxblood porcelain appearance mode',
-            'action' => 'toggleTheme',
-            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
         ],
     ];
 
@@ -143,20 +136,9 @@
 <!doctype html>
 <html lang="en" data-parent-theme="dark" class="dark">
 <head>
-    <script @cspNonce>
-        (function () {
-            try {
-                var saved = localStorage.getItem('parent_portal_theme');
-                var theme = saved === 'light' ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-parent-theme', theme);
-                document.documentElement.classList.toggle('dark', theme === 'dark');
-            } catch (e) {}
-        })();
-    </script>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
     @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
@@ -187,6 +169,7 @@
 <body @class([
     'pf-body',
     'parent-portal',
+    'pf-gate-route' => $isGateRoute,
 ])
     data-notif-poll-url="{{ $isGateRoute ? '' : route('notifications.poll') }}"
     data-notif-read-url="{{ $isGateRoute ? '' : route('parent.notifications.read') }}">
@@ -195,6 +178,7 @@
     <div class="pf-nav-progress" id="pfNavProgress" aria-hidden="true"></div>
 
     <div class="pf-shell">
+        @unless($isGateRoute)
         <aside class="pf-sidebar" id="sidebar" aria-label="Sidebar">
             @hasSection('role-sidebar')
                 @yield('role-sidebar')
@@ -226,7 +210,7 @@
                     </button>
                 </div>
 
-                <button type="button" class="pf-account-trigger" id="pfSidebarAccountBtn" aria-haspopup="menu" aria-label="Open guardian account menu">
+                <button type="button" class="pf-account-trigger" id="pfSidebarAccountBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="pfAccountPopover" aria-label="Open guardian account menu">
                     <span class="pf-avatar">
                         @if($hasCustomAvatar)
                             <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $parentUser->name }}">
@@ -240,18 +224,14 @@
                     </span>
                     <svg class="pf-account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
                 </button>
-
-                <button type="button" class="pf-theme-icon-btn" data-action="toggle-theme" title="Switch Light / Dark Theme" aria-label="Switch Light or Dark Theme">
-                    <svg data-theme-icon-sun viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                    <svg data-theme-icon-moon style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                </button>
             </div>
         </aside>
+        @endunless
 
         <div class="pf-main-wrap">
             <header class="pf-topbar" id="topHeader">
                 <div class="pf-topbar-left">
-                    @if($isMobileSubPage)
+                    @if($isMobileSubPage && !$isGateRoute)
                         <a href="{{ $mobileBackFallback }}"
                            class="mobile-back-btn d-md-none"
                            id="pfMobileBackBtn"
@@ -262,16 +242,17 @@
                         <img src="{{ asset('images/logo.png') }}" class="pf-mobile-crest" alt="Osmeña Colleges">
                     @endif
                     <div class="pf-topbar-brand-copy">
-                        <div class="pf-topbar-title" id="pfTopbarTitle">{{ $resolvedPageTitle }}</div>
+                        <h1 class="pf-topbar-title" id="pfTopbarTitle">{{ $resolvedPageTitle }}</h1>
                         <div class="pf-topbar-mobile-sub" id="pfTopbarMobileSub">{{ $mobileSubTitle }}</div>
                     </div>
                 </div>
 
+                @unless($isGateRoute)
                 <div class="pf-topbar-right">
                     <button type="button"
                             id="headerSearchBar"
                             class="pf-cmd-trigger"
-                            onclick="window.openCommandPalette?.()"
+                            data-action="open-command-palette"
                             aria-label="Search child pages or actions (Ctrl + K)"
                             title="Quick jump (Ctrl + K)">
                         <span class="pf-cmd-trigger-left">
@@ -299,32 +280,20 @@
 
                     <a href="{{ route('parent.excuses.create_general', $selectedChildId ? ['child_id' => $selectedChildId] : []) }}"
                        class="pf-topbar-cta"
-                       id="headerSubmitExcuseBtn">
+                       id="headerSubmitExcuseBtn"
+                       data-parent-child-context
+                       aria-label="Submit Excuse"
+                       title="Submit Excuse">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M3 15h6"/><path d="M6 12v6"/></svg>
                         <span>Submit Excuse</span>
                     </a>
 
                     <div class="pf-notif-wrap">
-                        <button type="button" class="pf-icon-btn" id="topNavNotifBtn" aria-label="Alerts" aria-expanded="false">
+                        <button type="button" class="pf-icon-btn" id="topNavNotifBtn" aria-label="Alerts" aria-expanded="false" aria-controls="pfNotifDropdown">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                             <span class="pf-notif-dot" id="topNavNotifDot" @if($unreadAlerts <= 0) hidden @endif></span>
                             <span class="pf-notif-badge-num pf-oc-badge" id="topNavNotifCount" data-parent-unread-count @if($unreadAlerts <= 0) hidden @endif>{{ $unreadAlerts > 99 ? '99+' : $unreadAlerts }}</span>
                         </button>
-                        <div class="pf-notif-dropdown" id="pfNotifDropdown" role="region" aria-label="Recent alerts">
-                            <div class="pf-notif-dd-head">
-                                <span class="pf-notif-dd-title">Attendance Alerts</span>
-                                <button type="button" class="pf-notif-dd-mark" id="pfNotifMarkAllBtn" onclick="window.markAllRead?.()" @if($unreadAlerts <= 0) hidden @endif>
-                                    Mark all read
-                                </button>
-                            </div>
-                            <div class="pf-notif-dd-list" id="topNavNotifList">
-                                <div class="pf-notif-dd-empty">Loading alerts...</div>
-                            </div>
-                            <a href="{{ route('parent.notifications') }}" class="pf-notif-dd-foot">
-                                View all alerts
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                            </a>
-                        </div>
                     </div>
 
                     <button type="button" class="pf-mobile-avatar-btn" id="pfMobileAvatarBtn" aria-label="Open guardian menu for {{ $parentUser->name }}">
@@ -337,12 +306,31 @@
                         </span>
                     </button>
                 </div>
+                @endunless
             </header>
 
             <main class="pf-content{{ request()->routeIs('parent.profile*') ? ' is-narrow' : '' }}" id="mainContent">
                 @yield('content')
             </main>
         </div>
+    </div>
+
+    @unless($isGateRoute)
+    {{-- Body-level Notification Dropdown (escapes topbar backdrop-filter stacking context) --}}
+    <div class="pf-notif-dropdown" id="pfNotifDropdown" role="region" aria-label="Recent alerts">
+        <div class="pf-notif-dd-head">
+            <span class="pf-notif-dd-title">Attendance Alerts</span>
+            <button type="button" class="pf-notif-dd-mark" id="pfNotifMarkAllBtn" data-action="mark-all-read" @if($unreadAlerts <= 0) hidden @endif>
+                Mark all read
+            </button>
+        </div>
+        <div class="pf-notif-dd-list" id="topNavNotifList">
+            <div class="pf-notif-dd-empty">Loading alerts...</div>
+        </div>
+        <a href="{{ route('parent.notifications') }}" class="pf-notif-dd-foot">
+            View all alerts
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </a>
     </div>
 
     {{-- Mobile 5-Slot Bottom Navigation with Elevated Maroon Excuse FAB --}}
@@ -369,6 +357,7 @@
 
         <a href="{{ route('parent.excuses.create_general', $selectedChildId ? ['child_id' => $selectedChildId] : []) }}"
            class="pf-bn-fab-slot mbn-item-featured {{ $bnExcuseFabActive ? 'active' : '' }}"
+           data-parent-child-context
            aria-label="Submit Excuse"
            @if($bnExcuseFabActive) aria-current="page" @endif>
             <span class="pf-bn-fab">
@@ -399,6 +388,7 @@
             <span>Requests</span>
         </a>
     </nav>
+    @endunless
 
     {{-- Mobile Centered Floating Guardian Menu Modal --}}
     <div class="pf-modal-backdrop" id="pfMobileAccountModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Guardian account menu">
@@ -429,10 +419,6 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                     <span>Attendance Alerts</span>
                 </a>
-                <button type="button" class="pf-popover-item is-lg" data-action="toggle-theme">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                    <span>Switch Light / Dark Theme</span>
-                </button>
                 <div class="pf-popover-divider"></div>
                 <button type="button" class="pf-popover-item is-lg is-danger" data-trigger-logout>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
@@ -527,50 +513,37 @@
         </div>
     </div>
 
+    {{-- Reusable In-App Confirmation Modal (replaces blocking window.confirm) --}}
+    <div class="pf-modal-backdrop" id="pfConfirmModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="pfConfirmModalTitle">
+        <div class="pf-modal-card is-sm">
+            <div class="pf-modal-head">
+                <div>
+                    <h3 id="pfConfirmModalTitle">Confirm Action</h3>
+                </div>
+                <button type="button" class="pf-modal-close" id="pfConfirmModalCloseBtn" aria-label="Close">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="pf-modal-body">
+                <p id="pfConfirmModalMessage" style="margin:0;color:var(--pf-text-secondary);font-size:13px;line-height:1.55;"></p>
+            </div>
+            <div class="pf-modal-foot">
+                <button type="button" class="pf-btn pf-btn-ghost" id="pfConfirmModalCancelBtn">Cancel</button>
+                <button type="button" class="pf-btn pf-btn-primary" id="pfConfirmModalConfirmBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+
     {{-- Toast Container --}}
     <div class="pf-toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>
 
-    @unless($isGateRoute)
-        @include('components.mobile.install-prompt')
-    @endunless
-
-    <script @cspNonce src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
     <script @cspNonce>
         window.__PF_COMMANDS__ = @json($pfCommands);
     </script>
-    <script @cspNonce src="{{ asset('js/parent-frontend.js') }}?v={{ filemtime(public_path('js/parent-frontend.js')) }}"></script>
-    <script @cspNonce src="{{ asset('js/parent-workspace.js') }}?v={{ filemtime(public_path('js/parent-workspace.js')) }}"></script>
+    <script @cspNonce defer src="{{ asset('js/parent-frontend.js') }}?v={{ filemtime(public_path('js/parent-frontend.js')) }}"></script>
+    <script @cspNonce defer src="{{ asset('js/parent-workspace.js') }}?v={{ filemtime(public_path('js/parent-workspace.js')) }}"></script>
     <script @cspNonce>
-        window.openDsModal = window.openPfModal;
-        window.closeDsModal = window.closePfModal;
-
         document.addEventListener('DOMContentLoaded', function () {
-            var isApple = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform || navigator.userAgent);
-            var modKey = document.getElementById('headerSearchModKey');
-            if (modKey && isApple) modKey.textContent = '⌘';
-
-            var mobileAvatarBtn = document.getElementById('pfMobileAvatarBtn');
-            if (mobileAvatarBtn) {
-                mobileAvatarBtn.addEventListener('click', function () {
-                    window.openPfModal?.('pfMobileAccountModal');
-                });
-            }
-
-            document.querySelectorAll('[data-trigger-logout]').forEach(function (btn) {
-                btn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    window.closePfModal?.('pfMobileAccountModal');
-                    window.openPfModal?.('logoutConfirmModal');
-                });
-            });
-
-            var confirmLogoutBtn = document.getElementById('confirmLogoutModalBtn');
-            if (confirmLogoutBtn) {
-                confirmLogoutBtn.addEventListener('click', function () {
-                    document.getElementById('globalLogoutForm')?.submit();
-                });
-            }
-
             @if(session('success')) window.showToast?.(@json(session('success')), 'success'); @endif
             @if(session('error')) window.showToast?.(@json(session('error')), 'error'); @endif
             @if(session('warning')) window.showToast?.(@json(session('warning')), 'warning'); @endif

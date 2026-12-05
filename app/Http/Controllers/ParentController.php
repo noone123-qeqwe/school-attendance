@@ -79,6 +79,7 @@ class ParentController extends Controller
                 $q->orderBy('date', 'desc')->take(10);
             },
             'attendances.subject',
+            'attendances.excuseSubmission',
         ])->get();
 
         // Reuse loaded children on $user so Announcement::visibleTo and SidebarComposer skip re-querying parent_student
@@ -199,8 +200,10 @@ class ParentController extends Controller
                 }
             }
 
-            // Active warnings
-            $warnings = collect($allWarnings->get($child->id, []))->take(5);
+            // Active warnings (preserve full count alongside top-5 dashboard preview)
+            $allChildWarnings = collect($allWarnings->get($child->id, []));
+            $warningsTotal = $allChildWarnings->count();
+            $warnings = $allChildWarnings->take(5);
 
             // Pending & approved excuses from combined query
             $childExcuseCounts = collect($excuseCountsByChild->get($child->id, []))->pluck('count', 'status');
@@ -304,6 +307,7 @@ class ParentController extends Controller
                 'rate'             => $rate,
                 'streak'           => $streakCount,
                 'warnings'         => $warnings,
+                'warningsTotal'    => $warningsTotal,
                 'pendingExcuses'   => $pendingExcuses,
                 'subjectStats'     => $subjectStats,
                 'upcomingSchedule' => $upcomingSchedule,
@@ -522,7 +526,8 @@ class ParentController extends Controller
         $enrolledSubjects = $enrolledSubjects ?? app(\App\Services\StudentScheduleService::class)->subjectsFor($child);
         $subjectsByCode = $enrolledSubjects->keyBy('code');
 
-        $query = Attendance::where('user_id', $child->id)
+        $query = Attendance::with('excuseSubmission')
+            ->where('user_id', $child->id)
             ->orderByDesc('date')->orderByDesc('time_in')->orderByDesc('id');
 
         if (isset($filters['subject'])) {
@@ -1108,6 +1113,13 @@ class ParentController extends Controller
                 'attendances as excused_count' => fn ($q) => $q->where(fn ($s) => $s->where('excused', true)->orWhere('status', 'Excused')),
             ])
             ->get();
+        if ($linkedChildren->isNotEmpty()) {
+            $missedByChildId = app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)
+                ->executeBatchForStudents($linkedChildren);
+            foreach ($linkedChildren as $lc) {
+                $lc->absent_count = (int) ($lc->absent_count ?? 0) + (int) ($missedByChildId[(int) $lc->id] ?? 0);
+            }
+        }
         $user->setRelation('children', $linkedChildren);
 
         return view('parent.profile', compact('user', 'linkedChildren'));

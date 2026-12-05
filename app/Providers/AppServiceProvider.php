@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Paginator::useBootstrapFive();
         Gate::policy(AttendanceSession::class, AttendanceSessionPolicy::class);
         Event::listen(AttendanceQrChanged::class, QueueTeacherQrNotification::class);
         Event::listen(AttendanceSessionChanged::class, AuditAttendanceSessionChange::class);
@@ -107,7 +109,6 @@ class AppServiceProvider extends ServiceProvider
             'admin.*',
             'layouts.parent-shell',
             'layouts.sidebars.parent',
-            'partials.parent-navigation',
             'parent.*',
             'layouts.teacher-shell',
             'layouts.sidebars.teacher',

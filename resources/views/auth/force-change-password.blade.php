@@ -102,6 +102,105 @@
     });
 })();
 </script>
+@elseif(Auth::user()?->isParent())
+<div style="max-width:460px;margin:28px auto;">
+    <section class="pf-card pf-stack" style="padding:26px 24px;">
+        <div style="text-align:center;">
+            <div class="pf-empty-icon" style="margin:0 auto 12px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h2 style="margin:0 0 6px;font-size:18px;font-weight:700;color:var(--pf-text);letter-spacing:-0.02em;">Update Your Password</h2>
+            <p class="pf-card-sub" style="margin:0;line-height:1.5;">
+                Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.
+            </p>
+        </div>
+
+        @if($errors->any())
+            <div class="pf-warning-box is-severe" role="alert" data-alert-required>
+                <span class="pf-warning-sev">Please fix the following</span>
+                <ul style="margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--pf-text);">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('password.change.submit') }}" class="pf-stack" style="gap:14px;">
+            @csrf
+
+            <div>
+                <label for="password" class="pf-label">New Password</label>
+                <div class="pf-pw-wrap">
+                    <input type="password"
+                           name="password"
+                           id="password"
+                           class="pf-input"
+                           placeholder="At least 12 characters"
+                           autocomplete="new-password"
+                           required
+                           minlength="12">
+                    <button type="button"
+                            class="pf-eye-btn"
+                            data-pf-toggle-pw="password"
+                            aria-controls="password"
+                            aria-label="Show password"
+                            title="Show password"
+                            aria-pressed="false">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <label for="password_confirmation" class="pf-label">Confirm New Password</label>
+                <div class="pf-pw-wrap">
+                    <input type="password"
+                           name="password_confirmation"
+                           id="password_confirmation"
+                           class="pf-input"
+                           placeholder="Repeat new password"
+                           autocomplete="new-password"
+                           required
+                           minlength="12">
+                    <button type="button"
+                            class="pf-eye-btn"
+                            data-pf-toggle-pw="password_confirmation"
+                            aria-controls="password_confirmation"
+                            aria-label="Show password confirmation"
+                            title="Show password confirmation"
+                            aria-pressed="false">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="pf-btn pf-btn-primary pf-btn-full is-lg" style="margin-top:4px;">
+                Update Password
+            </button>
+        </form>
+    </section>
+</div>
+
+<script @cspNonce>
+(function () {
+    document.querySelectorAll('[data-pf-toggle-pw]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.getAttribute('data-pf-toggle-pw'));
+            if (!input) return;
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            var icon = btn.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('bi-eye', show);
+                icon.classList.toggle('bi-eye-slash', !show);
+            }
+        });
+    });
+})();
+</script>
 @else
 <div class="row justify-content-center my-4 my-md-5">
     <div class="col-md-7 col-lg-5">

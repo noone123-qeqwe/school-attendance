@@ -593,7 +593,7 @@ class HomeController extends Controller
                 'type' => $notif->type,
                 'message' => $notif->message,
                 'is_read' => $user->isParent() && (int) $notif->user_id !== (int) $user->id
-                    ? $notif->parentReads->isNotEmpty()
+                    ? ((bool) $notif->is_read || $notif->parentReads->isNotEmpty())
                     : (bool) $notif->is_read,
                 'created_at_human' => $notif->created_at->diffForHumans(),
                 'is_today' => $notif->created_at->isToday(),

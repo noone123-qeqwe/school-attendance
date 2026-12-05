@@ -117,7 +117,7 @@
                     <span class="pf-kpi-label">Attendance Rate</span>
                     <div class="pf-kpi-val-row">
                         <span class="pf-kpi-val {{ $rateTone }}">{{ $data->total === 0 ? '—' : $rateVal . '%' }}</span>
-                        <span class="pf-kpi-sub pf-tabular">{{ $data->present }}P · {{ $data->late }}L</span>
+                        <span class="pf-kpi-sub pf-tabular">{{ $data->present }}P · {{ $data->late }}L@if(($data->excused ?? 0) > 0) · {{ $data->excused }}E@endif</span>
                     </div>
                 </div>
 
@@ -204,7 +204,7 @@
                                 <h3 class="pf-card-title">Recent Check-ins</h3>
                             </div>
                             <div style="display:flex;align-items:center;gap:12px;">
-                                <a href="{{ route('parent.child.report', $child) }}" class="pf-link" style="color:var(--pf-text-secondary);">PDF Report</a>
+                                <a href="{{ route('parent.child.report', $child) }}" class="pf-link" style="color:var(--pf-text-secondary);" download>PDF Report</a>
                                 <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-link">View full log</a>
                             </div>
                         </div>
@@ -231,7 +231,7 @@
                                             </div>
                                         </div>
                                         <div class="pf-list-row-actions">
-                                            @if($st === 'absent' && !$att->excused)
+                                            @if(in_array($st, ['absent', 'late'], true) && !$att->excused && !$att->excuseSubmission)
                                                 <a href="{{ route('parent.child.excuse', [$child, $att]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
                                             @endif
                                             <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
@@ -253,7 +253,7 @@
                     <section class="pf-card is-tight">
                         <div class="pf-card-head">
                             <h3 class="pf-card-title">Warnings &amp; Notices</h3>
-                            <span class="pf-card-sub">{{ $data->warnings->count() }} active</span>
+                            <span class="pf-card-sub">{{ $data->warningsTotal ?? $data->warnings->count() }} active</span>
                         </div>
 
                         @if($data->warnings->isEmpty())

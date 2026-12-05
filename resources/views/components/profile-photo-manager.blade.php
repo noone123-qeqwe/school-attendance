@@ -19,8 +19,7 @@
     <!-- Avatar Display Area -->
     <div class="ppm-avatar-dropzone position-relative"
          id="ppmDropzone"
-         style="width: {{ $size }}px; height: {{ $size }}px;"
-         @if($showOverlayTrigger) onclick="ppmDropzoneClick(event)" @endif>
+         style="width: {{ $size }}px; height: {{ $size }}px;">
         
         <div class="ppm-avatar-ring">
             <img id="{{ $avatarId }}"
@@ -30,11 +29,11 @@
                  onerror="this.src='https://ui-avatars.com/api/?name={{ urlencode($user->name ?? 'User') }}&background=800000&color=fff&size=256'">
             
             @if($showOverlayTrigger)
-            <!-- Desktop Hover Overlay (Native label trigger for file input) -->
-            <label for="ppmFileInput" class="ppm-avatar-hover-overlay" id="ppmHoverOverlay" title="Change photo" aria-label="Change photo">
+            <!-- Desktop Hover Overlay (visual cue; click delegates via dropzone) -->
+            <div class="ppm-avatar-hover-overlay" id="ppmHoverOverlay" aria-hidden="true">
                 <i class="bi bi-camera-fill fs-3" style="pointer-events: none;"></i>
                 <span class="ppm-hover-text" style="pointer-events: none;">Change</span>
-            </label>
+            </div>
             @endif
 
             <!-- Live Upload / Status Overlay -->
@@ -65,8 +64,7 @@
            id="ppmFileInput" 
            name="profile_image"
            style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; opacity: 0;" 
-           accept="image/jpeg,image/png,image/jpg,image/webp,image/gif"
-           onchange="ppmHandleFileSelect(this)">
+           accept="image/jpeg,image/png,image/jpg,image/webp,image/gif">
 
     <!-- Optional Remove Action (Strictly displayed when a custom photo exists, no empty gap when absent) -->
     <div class="ppm-action-buttons {{ $align === 'center' ? 'text-center' : '' }}" 
@@ -75,7 +73,6 @@
         <button type="button" 
                 class="btn ppm-btn-remove" 
                 id="ppmRemoveBtn" 
-                onclick="ppmPromptRemove()" 
                 title="Remove photo and restore default initials avatar">
             <i class="bi bi-trash3 me-1"></i> Remove Photo
         </button>
@@ -99,7 +96,7 @@
                 <h5 class="fs-6 fw-bold text-light mb-0 d-flex align-items-center gap-2" id="ppmPreviewModalTitle">
                     <i class="bi bi-person-bounding-box text-warning"></i> Preview Profile Picture
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="ppmCancelPreview()" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-3 text-center">
                 <p class="small text-muted mb-2">Adjust and position your profile picture before saving.</p>
@@ -155,10 +152,10 @@
                 <div class="alert alert-danger d-none mt-3 py-2 small" id="ppmPreviewError" role="alert"></div>
             </div>
             <div class="modal-footer border-0 pt-0 d-flex gap-2 justify-content-center">
-                <button type="button" class="btn ppm-btn-secondary px-3 flex-grow-1" data-bs-dismiss="modal" id="ppmCancelPreviewBtn" onclick="ppmCancelPreview()">
+                <button type="button" class="btn ppm-btn-secondary px-3 flex-grow-1" data-bs-dismiss="modal" id="ppmCancelPreviewBtn">
                     Cancel
                 </button>
-                <button type="button" class="btn ppm-btn-confirm-save px-3 flex-grow-1" id="ppmConfirmSaveBtn" onclick="ppmExecuteSave()">
+                <button type="button" class="btn ppm-btn-confirm-save px-3 flex-grow-1" id="ppmConfirmSaveBtn">
                     <span class="ppm-save-btn-content d-inline-flex align-items-center justify-content-center gap-1">
                         <i class="bi bi-check2-circle"></i> Confirm &amp; Save
                     </span>
@@ -182,10 +179,10 @@
                 <h5 class="fs-6 fw-bold text-light mb-1" id="ppmRemoveModalTitle">Remove Profile Picture?</h5>
                 <p class="small text-muted mb-4">Your picture will be removed and restored to your default initials avatar.</p>
                 <div class="d-flex gap-2 justify-content-center">
-                    <button type="button" class="btn ppm-btn-secondary px-3 w-50" data-bs-dismiss="modal" id="ppmCancelRemoveBtn" onclick="ppmCloseRemoveModal()">
+                    <button type="button" class="btn ppm-btn-secondary px-3 w-50" data-bs-dismiss="modal" id="ppmCancelRemoveBtn">
                         Cancel
                     </button>
-                    <button type="button" class="btn btn-danger px-3 w-50" onclick="ppmExecuteRemove()" id="ppmConfirmRemoveBtn">
+                    <button type="button" class="btn btn-danger px-3 w-50" id="ppmConfirmRemoveBtn">
                         <span class="ppm-remove-btn-text">Remove</span>
                         <span class="ppm-remove-spinner spinner-border spinner-border-sm d-none" role="status"></span>
                     </button>
@@ -596,6 +593,9 @@
         state.pendingFile = null;
         state.pendingDataUrl = null;
 
+        const fi = document.getElementById('ppmFileInput');
+        if (fi) fi.value = '';
+
         showSuccessState(data.message || 'Profile picture updated successfully!');
 
         const freshUrl = data.versioned_url || data.image_url;
@@ -813,8 +813,12 @@
         }, 3500);
     };
 
-    // Bind explicit event listeners to bypass any CSP inline handler restrictions
+    // Bind explicit event listeners once (avoids double-firing with inline handlers)
     function bindEventListeners() {
+        const container = document.querySelector('.ppm-container');
+        if (container?.dataset.ppmBound === 'true') return;
+        if (container) container.dataset.ppmBound = 'true';
+
         const fileInput = document.getElementById('ppmFileInput');
         if (fileInput) {
             fileInput.addEventListener('change', function() {
@@ -824,7 +828,7 @@
 
         const cameraBadge = document.getElementById('ppmCameraBadge');
         if (cameraBadge) {
-            cameraBadge.addEventListener('click', function(e) {
+            cameraBadge.addEventListener('click', function() {
                 if (fileInput) fileInput.value = '';
             });
             cameraBadge.addEventListener('keydown', function(e) {
@@ -838,26 +842,10 @@
             });
         }
 
-        const hoverOverlay = document.getElementById('ppmHoverOverlay');
-        if (hoverOverlay) {
-            hoverOverlay.addEventListener('click', function(e) {
-                if (fileInput) fileInput.value = '';
-            });
-            hoverOverlay.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    if (fileInput) {
-                        fileInput.value = '';
-                        fileInput.click();
-                    }
-                }
-            });
-        }
-
         const dropzone = document.getElementById('ppmDropzone');
         if (dropzone) {
             dropzone.addEventListener('click', function(e) {
-                if (e.target.closest('#ppmCameraBadge') || e.target.closest('#ppmHoverOverlay')) {
+                if (e.target.closest('#ppmCameraBadge')) {
                     return;
                 }
                 if (fileInput) {

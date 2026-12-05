@@ -28,7 +28,7 @@
                     @if($activeType)
                         <input type="hidden" name="type" value="{{ $activeType }}">
                     @endif
-                    <select name="child_id" class="pf-select" style="height:34px;min-height:34px;padding:0 10px;font-size:12px;width:auto;" onchange="this.form.submit()" aria-label="Filter alerts by child">
+                    <select name="child_id" class="pf-select pf-filter-select" data-auto-submit aria-label="Filter alerts by child">
                         <option value="">All Children</option>
                         @foreach($children as $childOpt)
                             <option value="{{ $childOpt->id }}" @selected((string) $childOpt->id === $activeChild)>{{ $childOpt->name }}</option>

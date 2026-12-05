@@ -13,7 +13,10 @@
     $uInitials = mb_strtoupper(mb_substr($uParts[0] ?? 'G', 0, 1))
         . (count($uParts) > 1 ? mb_strtoupper(mb_substr($uParts[count($uParts) - 1], 0, 1)) : mb_strtoupper(mb_substr($uParts[0] ?? 'D', 1, 1)));
     $uInitials = trim($uInitials) ?: 'GD';
-    $initialTab = $errors->any() ? 'security' : 'profile';
+    $hasSecurityErrors = $errors->hasAny(['otp', 'new_email', 'current_password', 'password', 'password_confirmation']);
+    $hasEmailErrors = $errors->hasAny(['new_email', 'current_password']) || ($errors->has('otp') && old('new_email'));
+    $hasPasswordErrors = $errors->hasAny(['password', 'password_confirmation']) || ($errors->has('otp') && !old('new_email'));
+    $initialTab = $hasSecurityErrors ? 'security' : 'profile';
 
     $pfSettingsItems = [
         [
@@ -37,7 +40,7 @@
         [
             'id' => 'preferences',
             'label' => 'Alert Preferences',
-            'sub' => 'Email, in-app alerts & theme',
+            'sub' => 'Email and in-app alert channels',
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
         ],
         [
@@ -58,7 +61,7 @@
             <span class="pf-brand-sub">Settings</span>
         </span>
     </a>
-    <button type="button" class="pf-sidebar-toggle" id="burgerBtn" onclick="window.toggleSidebar?.()" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Toggle sidebar">
+    <button type="button" class="pf-sidebar-toggle" id="burgerBtn" data-action="toggle-sidebar" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
     </button>
 </div>
@@ -84,8 +87,7 @@
                 data-parent-profile-tab="{{ $item['id'] }}"
                 aria-controls="tab-{{ $item['id'] }}"
                 aria-selected="{{ $isActive ? 'true' : 'false' }}"
-                tabindex="{{ $isActive ? '0' : '-1' }}"
-                onclick="switchTab('{{ $item['id'] }}', this)">
+                tabindex="{{ $isActive ? '0' : '-1' }}">
             {!! $item['icon'] !!}
             <span class="pf-nav-label">{{ $item['label'] }}</span>
         </button>
@@ -95,14 +97,8 @@
 
 @section('content')
 <div class="pf-settings-shell pf-stack" id="pfSettingsShell" data-mobile-view="{{ $errors->any() ? 'detail' : 'hub' }}">
-    @if(session('success'))
-        <div class="pf-standing-good">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-            <div class="pf-standing-good-title">{{ session('success') }}</div>
-        </div>
-    @endif
     @if($errors->any())
-        <div class="pf-warning-box is-severe">
+        <div class="pf-warning-box is-severe" role="alert">
             <span class="pf-warning-sev">Action Needed</span>
             <p class="pf-warning-msg" style="color:var(--pf-text);">{{ $errors->first() }}</p>
         </div>
@@ -127,7 +123,7 @@
 
         <div class="pf-hub-list">
             @foreach($pfSettingsItems as $item)
-                <button type="button" class="pf-hub-row" onclick="openMobileSettingsSection('{{ $item['id'] }}')">
+                <button type="button" class="pf-hub-row" data-open-settings-section="{{ $item['id'] }}">
                     <div class="pf-hub-row-left">
                         <span class="pf-hub-icon">{!! $item['icon'] !!}</span>
                         <div class="pf-hub-copy">
@@ -159,9 +155,9 @@
         </button>
     </div>
 
-    {{-- MOBILE DETAIL BACK BAR --}}
+    {{-- MOBILE DETAIL BACK BAR (fallback if topbar back button is hidden) --}}
     <div class="pf-mobile-settings-back-bar">
-        <button type="button" class="pf-btn pf-btn-ghost is-sm" id="pfMobileSettingsBackBtn" onclick="closeMobileSettingsSection()">
+        <button type="button" class="pf-btn pf-btn-ghost is-sm" id="pfMobileSettingsBackBtn">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
             <span>Back to Settings</span>
         </button>
@@ -178,30 +174,33 @@
             </div>
 
             <div class="pf-settings-grid">
-                <form action="{{ route('parent.profile.update') }}" method="POST" enctype="multipart/form-data" class="pf-card pf-stack">
-                    @csrf
+                <div class="pf-card pf-stack">
                     <div style="padding-bottom:14px;border-bottom:1px solid var(--pf-border);">
                         <x-profile-photo-manager :user="$user" :size="72" avatar-id="profilePreview" />
                     </div>
 
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px;">
-                        <div>
-                            <label class="pf-label" for="pfGuardName">Full Name</label>
-                            <input type="text" id="pfGuardName" name="name" class="pf-input" value="{{ old('name', $user->name) }}" required>
-                        </div>
-                        <div>
-                            <label class="pf-label" for="pfGuardPhone">Phone Number</label>
-                            <input type="text" id="pfGuardPhone" name="phone" class="pf-input pf-mono" value="{{ old('phone', $user->phone) }}" placeholder="+63 900 000 0000">
-                        </div>
-                    </div>
+                    <form action="{{ route('parent.profile.update') }}" method="POST" class="pf-stack">
+                        @csrf
 
-                    @if($emailNotifs)<input type="hidden" name="email_notifications" value="1">@endif
-                    @if($pushNotifs)<input type="hidden" name="push_notifications" value="1">@endif
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px;">
+                            <div>
+                                <label class="pf-label" for="pfGuardName">Full Name</label>
+                                <input type="text" id="pfGuardName" name="name" class="pf-input" value="{{ old('name', $user->name) }}" autocomplete="name" required>
+                            </div>
+                            <div>
+                                <label class="pf-label" for="pfGuardPhone">Phone Number</label>
+                                <input type="tel" id="pfGuardPhone" name="phone" class="pf-input pf-mono" value="{{ old('phone', $user->phone) }}" placeholder="+63 900 000 0000" autocomplete="tel" inputmode="tel">
+                            </div>
+                        </div>
 
-                    <div style="display:flex;justify-content:flex-end;padding-top:4px;">
-                        <button type="submit" class="pf-btn pf-btn-primary">Save Changes</button>
-                    </div>
-                </form>
+                        @if($emailNotifs)<input type="hidden" name="email_notifications" value="1">@endif
+                        @if($pushNotifs)<input type="hidden" name="push_notifications" value="1">@endif
+
+                        <div style="display:flex;justify-content:flex-end;padding-top:4px;">
+                            <button type="submit" class="pf-btn pf-btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                </div>
 
                 <div class="pf-stack" style="gap:12px;">
                     <div class="pf-card is-tight">
@@ -274,40 +273,43 @@
                             <span class="pf-pill pf-pill-emerald">Verified</span>
                         </div>
 
-                        <div id="emailStep1">
+                        <div id="emailStep1" style="{{ $hasEmailErrors ? 'display:none;' : '' }}">
                             <div style="padding:10px 12px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);font-size:13px;font-weight:500;margin-bottom:10px;">
                                 {{ $user->email }}
                             </div>
                             <p class="pf-card-sub" style="margin:0 0 12px;">An OTP will be sent to your current email to verify it's you before changing.</p>
-                            <button type="button" onclick="requestEmailOtp()" id="sendEmailOtpBtn" class="pf-btn pf-btn-primary is-sm">Send OTP to Current Email</button>
+                            <button type="button" id="sendEmailOtpBtn" class="pf-btn pf-btn-primary is-sm">Send OTP to Current Email</button>
                         </div>
 
-                        <div id="emailStep2" style="display:none;">
+                        <div id="emailStep2" style="{{ $hasEmailErrors ? 'display:block;' : 'display:none;' }}">
                             <div class="pf-standing-good" style="margin-bottom:12px;">
                                 <div class="pf-standing-good-title">OTP sent to {{ $user->email }}. Check your inbox.</div>
                             </div>
-                            <form action="{{ route('otp.email.change') }}" method="POST" class="pf-stack" style="gap:10px;">
+                            <form id="emailChangeForm" action="{{ route('otp.email.change') }}" method="POST" class="pf-stack" style="gap:10px;">
                                 @csrf
                                 <div>
-                                    <label class="pf-label">Enter 6-Digit OTP</label>
+                                    <label class="pf-label" for="ed1">Enter 6-Digit OTP</label>
                                     <div class="pf-otp-row">
                                         @for($j = 1; $j <= 6; $j++)
-                                            <input type="text" class="pf-otp-box email-otp-digit" maxlength="1" inputmode="numeric" id="ed{{ $j }}" aria-label="Email OTP digit {{ $j }}">
+                                            <input type="text" class="pf-otp-box email-otp-digit" maxlength="1" inputmode="numeric" autocomplete="{{ $j === 1 ? 'one-time-code' : 'off' }}" id="ed{{ $j }}" aria-label="Email OTP digit {{ $j }}">
                                         @endfor
                                     </div>
                                     <input type="hidden" name="otp" id="emailOtpHidden">
                                 </div>
                                 <div>
                                     <label class="pf-label" for="pfNewEmailInput">New Email Address</label>
-                                    <input type="email" id="pfNewEmailInput" name="new_email" class="pf-input" placeholder="newemail@gmail.com" required>
+                                    <input type="email" id="pfNewEmailInput" name="new_email" class="pf-input" value="{{ old('new_email') }}" placeholder="newemail@gmail.com" autocomplete="email" required>
                                 </div>
                                 <div>
                                     <label class="pf-label" for="pfEmailCurrentPassword">Current Password</label>
-                                    <input type="password" id="pfEmailCurrentPassword" name="current_password" class="pf-input" placeholder="Enter your current password to confirm" autocomplete="current-password" required>
+                                    <div class="pf-pw-wrap">
+                                        <input type="password" id="pfEmailCurrentPassword" name="current_password" class="pf-input" placeholder="Enter your current password to confirm" autocomplete="current-password" required>
+                                        <button type="button" class="pf-eye-btn" data-pf-toggle-pw="pfEmailCurrentPassword" aria-controls="pfEmailCurrentPassword" aria-label="Show current password" aria-pressed="false"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>
+                                    </div>
                                 </div>
                                 <div style="display:flex;gap:8px;">
-                                    <button type="button" onclick="cancelEmailOtp()" class="pf-btn pf-btn-ghost">Cancel</button>
-                                    <button type="button" class="pf-btn pf-btn-primary" onclick="collectEmailOtp(this)">Change Email</button>
+                                    <button type="button" id="cancelEmailOtpBtn" class="pf-btn pf-btn-ghost">Cancel</button>
+                                    <button type="submit" id="submitEmailOtpBtn" class="pf-btn pf-btn-primary">Change Email</button>
                                 </div>
                             </form>
                         </div>
@@ -317,22 +319,22 @@
                     <div>
                         <div class="pf-card-title" style="margin-bottom:8px;">Account Password</div>
 
-                        <div id="otpStep1">
+                        <div id="otpStep1" style="{{ $hasPasswordErrors ? 'display:none;' : '' }}">
                             <p class="pf-card-sub" style="margin:0 0 12px;">An OTP will be sent to <strong style="color:var(--pf-text);">{{ $user->email }}</strong> before you can update your password.</p>
-                            <button type="button" onclick="requestOtp()" id="sendOtpBtn" class="pf-btn pf-btn-ghost is-sm" style="color:var(--pf-rose);">Send OTP to Change Password</button>
+                            <button type="button" id="sendOtpBtn" class="pf-btn pf-btn-ghost is-sm" style="color:var(--pf-rose);">Send OTP to Change Password</button>
                         </div>
 
-                        <div id="otpStep2" style="display:none;">
+                        <div id="otpStep2" style="{{ $hasPasswordErrors ? 'display:block;' : 'display:none;' }}">
                             <div class="pf-standing-good" style="margin-bottom:12px;">
                                 <div class="pf-standing-good-title">OTP sent to {{ $user->email }}. Check your inbox.</div>
                             </div>
-                            <form action="{{ route('otp.change') }}" method="POST" class="pf-stack" style="gap:10px;">
+                            <form id="passwordChangeForm" action="{{ route('otp.change') }}" method="POST" class="pf-stack" style="gap:10px;">
                                 @csrf
                                 <div>
-                                    <label class="pf-label">Enter 6-Digit OTP</label>
+                                    <label class="pf-label" for="sd1">Enter 6-Digit OTP</label>
                                     <div class="pf-otp-row">
                                         @for($i = 1; $i <= 6; $i++)
-                                            <input type="text" class="pf-otp-box otp-digit-s" maxlength="1" inputmode="numeric" id="sd{{ $i }}" aria-label="Password OTP digit {{ $i }}">
+                                            <input type="text" class="pf-otp-box otp-digit-s" maxlength="1" inputmode="numeric" autocomplete="{{ $i === 1 ? 'one-time-code' : 'off' }}" id="sd{{ $i }}" aria-label="Password OTP digit {{ $i }}">
                                         @endfor
                                     </div>
                                     <input type="hidden" name="otp" id="settingsOtpHidden">
@@ -340,20 +342,20 @@
                                 <div>
                                     <label class="pf-label" for="spw1">New Password</label>
                                     <div class="pf-pw-wrap">
-                                        <input type="password" name="password" id="spw1" class="pf-input" placeholder="12+ chars, mixed case, number, symbol" minlength="12" required>
-                                        <button type="button" class="pf-eye-btn" onclick="togglePw('spw1',this,event)" data-toggle-password="spw1" aria-controls="spw1" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
+                                        <input type="password" name="password" id="spw1" class="pf-input" placeholder="12+ chars, mixed case, number, symbol" autocomplete="new-password" minlength="12" required>
+                                        <button type="button" class="pf-eye-btn" data-pf-toggle-pw="spw1" aria-controls="spw1" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>
                                     </div>
                                 </div>
                                 <div>
                                     <label class="pf-label" for="spw2">Confirm Password</label>
                                     <div class="pf-pw-wrap">
-                                        <input type="password" name="password_confirmation" id="spw2" class="pf-input" placeholder="Repeat new password" minlength="12" required>
-                                        <button type="button" class="pf-eye-btn" onclick="togglePw('spw2',this,event)" data-toggle-password="spw2" aria-controls="spw2" aria-label="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
+                                        <input type="password" name="password_confirmation" id="spw2" class="pf-input" placeholder="Repeat new password" autocomplete="new-password" minlength="12" required>
+                                        <button type="button" class="pf-eye-btn" data-pf-toggle-pw="spw2" aria-controls="spw2" aria-label="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>
                                     </div>
                                 </div>
                                 <div style="display:flex;gap:8px;">
-                                    <button type="button" onclick="cancelOtp()" class="pf-btn pf-btn-ghost">Cancel</button>
-                                    <button type="button" class="pf-btn pf-btn-primary" onclick="collectOtp(this)">Update Password</button>
+                                    <button type="button" id="cancelOtpBtn" class="pf-btn pf-btn-ghost">Cancel</button>
+                                    <button type="submit" id="submitOtpBtn" class="pf-btn pf-btn-primary">Update Password</button>
                                 </div>
                             </form>
                         </div>
@@ -394,7 +396,7 @@
                 </div>
 
                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                    <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="pf-btn pf-btn-primary">
+                    <button type="button" id="registerFpBtn" disabled class="pf-btn pf-btn-primary">
                         Set up a passkey
                     </button>
                     <span class="pf-card-sub">FIDO2 / WebAuthn standard security</span>
@@ -403,11 +405,11 @@
             </section>
         </section>
 
-        {{-- ── TAB 4: ALERT PREFERENCES & APPEARANCE ── --}}
+        {{-- ── TAB 4: ALERT PREFERENCES ── --}}
         <section id="tab-preferences" role="tabpanel" aria-labelledby="parentAccountTab-preferences" aria-hidden="{{ $initialTab === 'preferences' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'preferences' ? 'active' : '' }}">
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:16px;">Alert Preferences &amp; Appearance</h2>
-                <p class="pf-card-sub" style="margin:3px 0 0;">Choose how Osmeña Colleges notifies you and customize your portal theme.</p>
+                <h2 class="pf-card-title" style="font-size:16px;">Alert Preferences</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Choose how Osmeña Colleges notifies you about attendance, absences, and school notices.</p>
             </div>
 
             <div class="pf-settings-grid">
@@ -446,26 +448,11 @@
                     </div>
                 </form>
 
-                <div class="pf-card pf-stack">
-                    <div>
-                        <h3 class="pf-card-title" style="margin-bottom:4px;">Portal Theme</h3>
-                        <p class="pf-card-sub" style="margin:0 0 12px;">Switch between Dark Oxblood and Light Porcelain anytime.</p>
-                        <div class="pf-theme-picker">
-                            <button type="button" class="pf-theme-option" data-theme-choice="dark" aria-pressed="true">
-                                <span class="pf-theme-swatch" style="background:linear-gradient(135deg,#0B0708 55%,#6E1D2F 55%);"></span>
-                                <span>
-                                    <strong style="display:block;font-size:12.5px;">Dark Oxblood</strong>
-                                    <span class="pf-card-sub">Default</span>
-                                </span>
-                            </button>
-                            <button type="button" class="pf-theme-option" data-theme-choice="light" aria-pressed="false">
-                                <span class="pf-theme-swatch" style="background:linear-gradient(135deg,#F8F5F6 55%,#6E1D2F 55%);"></span>
-                                <span>
-                                    <strong style="display:block;font-size:12.5px;">Light Porcelain</strong>
-                                    <span class="pf-card-sub">High-key</span>
-                                </span>
-                            </button>
-                        </div>
+                <div class="pf-card is-tight">
+                    <h3 class="pf-card-title" style="margin-bottom:8px;">How Guardian Alerts Work</h3>
+                    <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
+                        <p style="margin:0;">Absence notifications and consecutive-absence warnings are delivered automatically when instructors finalize attendance.</p>
+                        <p style="margin:0;">Keep email notifications enabled to receive daily digests and instant excuse submission links.</p>
                     </div>
                 </div>
             </div>
@@ -482,7 +469,7 @@
                 <div class="pf-card pf-stack">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                         <span class="pf-card-sub">Generate fresh codes to invalidate any previous batch.</span>
-                        <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="pf-btn pf-btn-primary is-sm">
+                        <button type="button" id="generateCodesBtn" class="pf-btn pf-btn-primary is-sm">
                             Generate Recovery Codes
                         </button>
                     </div>
@@ -516,235 +503,354 @@
 @include('partials.profile-device-passkey-capability', ['reloadAfterRegistration' => true])
 
 <script @cspNonce>
-function switchTab(id, btn) {
-    document.querySelectorAll('.pf-settings-panel').forEach(p => {
-        const match = p.id === 'tab-' + id;
-        p.classList.toggle('active', match);
-        p.setAttribute('aria-hidden', String(!match));
-    });
-    document.querySelectorAll('[data-parent-profile-tab]').forEach(tab => {
-        const selected = tab.dataset.parentProfileTab === id;
-        tab.classList.toggle('active', selected);
-        tab.setAttribute('aria-selected', String(selected));
-        tab.tabIndex = selected ? 0 : -1;
-    });
-    if (id === 'fingerprint' && typeof loadDevices === 'function') {
-        loadDevices();
+(function () {
+    'use strict';
+
+    const SECTION_TITLES = {
+        profile: 'Profile & Guardian',
+        security: 'Password & Email',
+        fingerprint: 'Device Sign-in',
+        preferences: 'Alert Preferences',
+        recovery: 'Recovery Codes',
+    };
+
+    function syncMobileHeader(view, tabId) {
+        const backBtn = document.getElementById('pfMobileBackBtn');
+        const titleEl = document.getElementById('pfTopbarTitle');
+        if (backBtn) {
+            backBtn.setAttribute('aria-label', view === 'detail' ? 'Back to Settings' : 'Go back');
+        }
+        if (titleEl && window.matchMedia('(max-width: 767.98px)').matches) {
+            titleEl.textContent = view === 'detail' ? (SECTION_TITLES[tabId] || 'Account Settings') : 'Account Settings';
+        }
     }
-}
 
-function openMobileSettingsSection(id) {
-    switchTab(id);
-    const shell = document.getElementById('pfSettingsShell');
-    if (shell) shell.dataset.mobileView = 'detail';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function closeMobileSettingsSection() {
-    const shell = document.getElementById('pfSettingsShell');
-    if (shell) shell.dataset.mobileView = 'hub';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function togglePw(id, btn, e) {
-    if (e) {
-        if (e._pwToggled) return;
-        e._pwToggled = true;
-        e.preventDefault?.();
-        e.stopPropagation?.();
-    }
-    const i = typeof id === 'string' ? document.getElementById(id) : id;
-    if (!i) return;
-    const isPw = i.type === 'password';
-    i.type = isPw ? 'text' : 'password';
-    const ic = btn ? btn.querySelector('i') : null;
-    if (ic) ic.className = isPw ? 'bi bi-eye' : 'bi bi-eye-slash';
-    if (btn) btn.setAttribute('aria-pressed', isPw ? 'true' : 'false');
-}
-
-function wireOtpInputs(selector) {
-    const digits = document.querySelectorAll(selector);
-    digits.forEach((input, idx) => {
-        input.addEventListener('input', (e) => {
-            e.target.value = e.target.value.replace(/\D/g, '');
-            if (e.target.value && idx < digits.length - 1) digits[idx + 1].focus();
+    function switchTab(id) {
+        document.querySelectorAll('.pf-settings-panel').forEach(p => {
+            const match = p.id === 'tab-' + id;
+            p.classList.toggle('active', match);
+            p.setAttribute('aria-hidden', String(!match));
         });
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Backspace' && !e.target.value && idx > 0) digits[idx - 1].focus();
+        document.querySelectorAll('[data-parent-profile-tab]').forEach(tab => {
+            const selected = tab.dataset.parentProfileTab === id;
+            tab.classList.toggle('active', selected);
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
         });
-        input.addEventListener('paste', (e) => {
-            const paste = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
-            paste.split('').forEach((ch, i) => { if (digits[i]) digits[i].value = ch; });
-            e.preventDefault();
-        });
-    });
-    return digits;
-}
-
-const sDigits = wireOtpInputs('.otp-digit-s');
-const eDigits = wireOtpInputs('.email-otp-digit');
-
-function collectOtp(btn) {
-    document.getElementById('settingsOtpHidden').value = Array.from(sDigits).map(d => d.value).join('');
-    if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Processing...';
-        btn.closest('form').submit();
+        if (id === 'fingerprint' && typeof loadDevices === 'function') {
+            loadDevices();
+        }
     }
-}
 
-function requestOtp() {
-    const btn = document.getElementById('sendOtpBtn');
-    btn.disabled = true;
-    btn.textContent = 'Sending...';
-    fetch('{{ route("otp.change.send") }}', {
-        method: 'POST',
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' }
-    }).then(r => r.json()).then(data => {
-        if (data.success) {
-            document.getElementById('otpStep1').style.display = 'none';
-            document.getElementById('otpStep2').style.display = 'block';
-            if (data.dev_otp && sDigits.length) {
-                const str = String(data.dev_otp).trim();
-                sDigits.forEach((d, i) => { if (str[i]) d.value = str[i]; });
-                document.getElementById('settingsOtpHidden').value = str;
-            }
-            sDigits[0]?.focus();
-        } else {
-            btn.disabled = false;
-            btn.textContent = 'Send OTP to Change Password';
-            window.showToast?.(data.message || 'Failed to send OTP.', 'error');
-        }
-    }).catch(() => {
-        btn.disabled = false;
-        btn.textContent = 'Send OTP to Change Password';
-        window.showToast?.('Network error. Please try again.', 'error');
-    });
-}
-
-function cancelOtp() {
-    document.getElementById('otpStep1').style.display = 'block';
-    document.getElementById('otpStep2').style.display = 'none';
-    sDigits.forEach(d => { d.value = ''; });
-}
-
-function collectEmailOtp(btn) {
-    document.getElementById('emailOtpHidden').value = Array.from(eDigits).map(d => d.value).join('');
-    if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Processing...';
-        btn.closest('form').submit();
-    }
-}
-
-function requestEmailOtp() {
-    const btn = document.getElementById('sendEmailOtpBtn');
-    btn.disabled = true;
-    btn.textContent = 'Sending...';
-    fetch('{{ route("otp.email.send") }}', {
-        method: 'POST',
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' }
-    }).then(r => r.json()).then(data => {
-        if (data.success) {
-            document.getElementById('emailStep1').style.display = 'none';
-            document.getElementById('emailStep2').style.display = 'block';
-            if (data.dev_otp && eDigits.length) {
-                const str = String(data.dev_otp).trim();
-                eDigits.forEach((d, i) => { if (str[i]) d.value = str[i]; });
-                document.getElementById('emailOtpHidden').value = str;
-            }
-            eDigits[0]?.focus();
-        } else {
-            btn.disabled = false;
-            btn.textContent = 'Send OTP to Current Email';
-            window.showToast?.(data.message || 'Failed to send OTP.', 'error');
-        }
-    }).catch(() => {
-        btn.disabled = false;
-        btn.textContent = 'Send OTP to Current Email';
-        window.showToast?.('Network error. Please try again.', 'error');
-    });
-}
-
-function cancelEmailOtp() {
-    document.getElementById('emailStep1').style.display = 'block';
-    document.getElementById('emailStep2').style.display = 'none';
-    eDigits.forEach(d => { d.value = ''; });
-}
-
-let generatedRecoveryCodes = [];
-
-function generateRecoveryCodes() {
-    if (!confirm('Are you sure? Generating new recovery codes will invalidate all old codes.')) return;
-    const btn = document.getElementById('generateCodesBtn');
-    const orig = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'Generating...';
-
-    fetch('{{ route("recovery.generate") }}', {
-        method: 'POST',
-        headers: {
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-        }
-    }).then(r => r.json()).then(data => {
-        btn.disabled = false;
-        btn.textContent = orig;
-        if (data.success && Array.isArray(data.codes)) {
-            generatedRecoveryCodes = data.codes;
-            const container = document.getElementById('codesContainer');
-            container.replaceChildren();
-            data.codes.forEach(code => {
-                const el = document.createElement('div');
-                el.className = 'pf-recovery-code';
-                el.textContent = code;
-                container.appendChild(el);
-            });
-            document.getElementById('recoveryCodesList').style.display = 'flex';
-            window.showToast?.('Fresh recovery codes generated. Save them now.', 'success');
-        } else {
-            window.showToast?.(data.message || 'Failed to generate recovery codes.', 'error');
-        }
-    }).catch(() => {
-        btn.disabled = false;
-        btn.textContent = orig;
-        window.showToast?.('Network error. Please try again.', 'error');
-    });
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-    if (typeof loadDevices === 'function') loadDevices();
-
-    document.getElementById('copyRecoveryCodesBtn')?.addEventListener('click', () => {
-        if (!generatedRecoveryCodes.length) return;
-        navigator.clipboard?.writeText(generatedRecoveryCodes.join('\n'))
-            .then(() => window.showToast?.('Recovery codes copied', 'success'))
-            .catch(() => window.showToast?.('Copy failed', 'error'));
-    });
-
-    document.getElementById('downloadRecoveryCodesBtn')?.addEventListener('click', () => {
-        if (!generatedRecoveryCodes.length) return;
-        const blob = new Blob([
-            'Osmeña Colleges Mobo — Guardian Recovery Codes\nAccount: {{ $user->email }}\n\n' + generatedRecoveryCodes.join('\n')
-        ], { type: 'text/plain;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'osmena_guardian_recovery_codes.txt';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        window.showToast?.('Downloaded recovery codes', 'success');
-    });
-
-    const rawHash = window.location.hash.replace('#tab-', '').replace('#', '');
-    if (rawHash && document.getElementById('tab-' + rawHash)) {
-        switchTab(rawHash);
+    function openMobileSettingsSection(id) {
+        switchTab(id);
         const shell = document.getElementById('pfSettingsShell');
         if (shell) shell.dataset.mobileView = 'detail';
+        syncMobileHeader('detail', id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-});
+
+    function closeMobileSettingsSection() {
+        const shell = document.getElementById('pfSettingsShell');
+        if (shell) shell.dataset.mobileView = 'hub';
+        syncMobileHeader('hub', '');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    window.switchTab = switchTab;
+    window.openMobileSettingsSection = openMobileSettingsSection;
+    window.closeMobileSettingsSection = closeMobileSettingsSection;
+
+    function wireOtpInputs(selector) {
+        const digits = document.querySelectorAll(selector);
+        digits.forEach((input, idx) => {
+            input.addEventListener('input', (e) => {
+                e.target.value = e.target.value.replace(/\D/g, '').slice(0, 1);
+                if (e.target.value && idx < digits.length - 1) digits[idx + 1].focus();
+            });
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && !e.target.value && idx > 0) digits[idx - 1].focus();
+            });
+            input.addEventListener('paste', (e) => {
+                const paste = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+                paste.split('').forEach((ch, i) => { if (digits[i]) digits[i].value = ch; });
+                e.preventDefault();
+            });
+        });
+        return digits;
+    }
+
+    const sDigits = wireOtpInputs('.otp-digit-s');
+    const eDigits = wireOtpInputs('.email-otp-digit');
+
+    const SEND_PW_LABEL = 'Send OTP to Change Password';
+    const SEND_EMAIL_LABEL = 'Send OTP to Current Email';
+
+    function resetSendOtpBtn() {
+        const btn = document.getElementById('sendOtpBtn');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = SEND_PW_LABEL;
+        }
+    }
+
+    function resetSendEmailOtpBtn() {
+        const btn = document.getElementById('sendEmailOtpBtn');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = SEND_EMAIL_LABEL;
+        }
+    }
+
+    function requestOtp() {
+        const btn = document.getElementById('sendOtpBtn');
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+        fetch('{{ route("otp.change.send") }}', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json', 'Accept': 'application/json' }
+        }).then(r => r.json()).then(data => {
+            resetSendOtpBtn();
+            if (data.success) {
+                document.getElementById('otpStep1').style.display = 'none';
+                document.getElementById('otpStep2').style.display = 'block';
+                if (data.dev_otp && sDigits.length) {
+                    const str = String(data.dev_otp).trim();
+                    sDigits.forEach((d, i) => { if (str[i]) d.value = str[i]; });
+                    document.getElementById('settingsOtpHidden').value = str;
+                }
+                sDigits[0]?.focus();
+            } else {
+                window.showToast?.(data.message || 'Failed to send OTP.', 'error');
+            }
+        }).catch(() => {
+            resetSendOtpBtn();
+            window.showToast?.('Network error. Please try again.', 'error');
+        });
+    }
+
+    function cancelOtp() {
+        resetSendOtpBtn();
+        document.getElementById('otpStep1').style.display = 'block';
+        document.getElementById('otpStep2').style.display = 'none';
+        sDigits.forEach(d => { d.value = ''; });
+    }
+
+    function requestEmailOtp() {
+        const btn = document.getElementById('sendEmailOtpBtn');
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+        fetch('{{ route("otp.email.send") }}', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json', 'Accept': 'application/json' }
+        }).then(r => r.json()).then(data => {
+            resetSendEmailOtpBtn();
+            if (data.success) {
+                document.getElementById('emailStep1').style.display = 'none';
+                document.getElementById('emailStep2').style.display = 'block';
+                if (data.dev_otp && eDigits.length) {
+                    const str = String(data.dev_otp).trim();
+                    eDigits.forEach((d, i) => { if (str[i]) d.value = str[i]; });
+                    document.getElementById('emailOtpHidden').value = str;
+                }
+                eDigits[0]?.focus();
+            } else {
+                window.showToast?.(data.message || 'Failed to send OTP.', 'error');
+            }
+        }).catch(() => {
+            resetSendEmailOtpBtn();
+            window.showToast?.('Network error. Please try again.', 'error');
+        });
+    }
+
+    function cancelEmailOtp() {
+        resetSendEmailOtpBtn();
+        document.getElementById('emailStep1').style.display = 'block';
+        document.getElementById('emailStep2').style.display = 'none';
+        eDigits.forEach(d => { d.value = ''; });
+    }
+
+    let generatedRecoveryCodes = [];
+
+    async function generateRecoveryCodes() {
+        const confirmed = typeof window.pfConfirmAction === 'function'
+            ? await window.pfConfirmAction({
+                title: 'Generate New Recovery Codes',
+                message: 'Generating fresh recovery codes will immediately invalidate all previously generated codes. Continue?',
+                confirmLabel: 'Generate Codes',
+                danger: true,
+            })
+            : window.confirm('Are you sure? Generating new recovery codes will invalidate all old codes.');
+        if (!confirmed) return;
+
+        const btn = document.getElementById('generateCodesBtn');
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Generating...';
+
+        fetch('{{ route("recovery.generate") }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            }
+        }).then(r => r.json()).then(data => {
+            btn.disabled = false;
+            btn.textContent = orig;
+            if (data.success && Array.isArray(data.codes)) {
+                generatedRecoveryCodes = data.codes;
+                const container = document.getElementById('codesContainer');
+                container.replaceChildren();
+                data.codes.forEach(code => {
+                    const el = document.createElement('div');
+                    el.className = 'pf-recovery-code';
+                    el.textContent = code;
+                    container.appendChild(el);
+                });
+                document.getElementById('recoveryCodesList').style.display = 'flex';
+                window.showToast?.('Fresh recovery codes generated. Save them now.', 'success');
+            } else {
+                window.showToast?.(data.message || 'Failed to generate recovery codes.', 'error');
+            }
+        }).catch(() => {
+            btn.disabled = false;
+            btn.textContent = orig;
+            window.showToast?.('Network error. Please try again.', 'error');
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Sidebar tab switching
+        document.querySelectorAll('[data-parent-profile-tab]').forEach(tab => {
+            tab.addEventListener('click', () => switchTab(tab.dataset.parentProfileTab));
+        });
+
+        // Mobile hub drill-down
+        document.querySelectorAll('[data-open-settings-section]').forEach(btn => {
+            btn.addEventListener('click', () => openMobileSettingsSection(btn.dataset.openSettingsSection));
+        });
+        document.getElementById('pfMobileSettingsBackBtn')?.addEventListener('click', closeMobileSettingsSection);
+
+        // Unified mobile topbar back button: returns from detail panel to Settings Hub first
+        const topBackBtn = document.getElementById('pfMobileBackBtn');
+        if (topBackBtn) {
+            topBackBtn.addEventListener('click', (e) => {
+                const shell = document.getElementById('pfSettingsShell');
+                if (shell && shell.dataset.mobileView === 'detail' && window.matchMedia('(max-width: 767.98px)').matches) {
+                    e.preventDefault();
+                    closeMobileSettingsSection();
+                }
+            });
+        }
+
+        // Password visibility toggles (isolated from external password-toggle.js)
+        document.querySelectorAll('[data-pf-toggle-pw]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById(btn.getAttribute('data-pf-toggle-pw'));
+                if (!input) return;
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                const ic = btn.querySelector('i');
+                if (ic) {
+                    ic.classList.toggle('bi-eye', show);
+                    ic.classList.toggle('bi-eye-slash', !show);
+                }
+            });
+        });
+
+        // Email & Password OTP controls
+        document.getElementById('sendEmailOtpBtn')?.addEventListener('click', requestEmailOtp);
+        document.getElementById('cancelEmailOtpBtn')?.addEventListener('click', cancelEmailOtp);
+        document.getElementById('sendOtpBtn')?.addEventListener('click', requestOtp);
+        document.getElementById('cancelOtpBtn')?.addEventListener('click', cancelOtp);
+        document.getElementById('registerFpBtn')?.addEventListener('click', () => {
+            if (typeof registerDevicePasskey === 'function') registerDevicePasskey();
+        });
+        document.getElementById('generateCodesBtn')?.addEventListener('click', generateRecoveryCodes);
+
+        // Validate OTP + native constraints on submit (supports Enter key properly)
+        const emailForm = document.getElementById('emailChangeForm');
+        emailForm?.addEventListener('submit', (e) => {
+            const otp = Array.from(eDigits).map(d => d.value.trim()).join('');
+            document.getElementById('emailOtpHidden').value = otp;
+            if (otp.length !== 6) {
+                e.preventDefault();
+                window.showToast?.('Please enter the complete 6-digit OTP code.', 'warning');
+                const firstEmpty = Array.from(eDigits).find(d => !d.value.trim()) || eDigits[0];
+                firstEmpty?.focus();
+                return;
+            }
+            const btn = document.getElementById('submitEmailOtpBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Processing...';
+            }
+        });
+
+        const pwForm = document.getElementById('passwordChangeForm');
+        pwForm?.addEventListener('submit', (e) => {
+            const otp = Array.from(sDigits).map(d => d.value.trim()).join('');
+            document.getElementById('settingsOtpHidden').value = otp;
+            if (otp.length !== 6) {
+                e.preventDefault();
+                window.showToast?.('Please enter the complete 6-digit OTP code.', 'warning');
+                const firstEmpty = Array.from(sDigits).find(d => !d.value.trim()) || sDigits[0];
+                firstEmpty?.focus();
+                return;
+            }
+            const p1 = document.getElementById('spw1');
+            const p2 = document.getElementById('spw2');
+            if (p1 && p2 && p1.value !== p2.value) {
+                e.preventDefault();
+                window.showToast?.('Password confirmation does not match.', 'error');
+                p2.focus();
+                return;
+            }
+            const btn = document.getElementById('submitOtpBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Processing...';
+            }
+        });
+
+        document.getElementById('copyRecoveryCodesBtn')?.addEventListener('click', () => {
+            if (!generatedRecoveryCodes.length) return;
+            navigator.clipboard?.writeText(generatedRecoveryCodes.join('\n'))
+                .then(() => window.showToast?.('Recovery codes copied', 'success'))
+                .catch(() => window.showToast?.('Copy failed', 'error'));
+        });
+
+        document.getElementById('downloadRecoveryCodesBtn')?.addEventListener('click', () => {
+            if (!generatedRecoveryCodes.length) return;
+            const blob = new Blob([
+                'Osmeña Colleges Mobo — Guardian Recovery Codes\nAccount: {{ $user->email }}\n\n' + generatedRecoveryCodes.join('\n')
+            ], { type: 'text/plain;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'osmena_guardian_recovery_codes.txt';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            window.showToast?.('Downloaded recovery codes', 'success');
+        });
+
+        const rawHash = window.location.hash.replace('#tab-', '').replace('#', '');
+        if (rawHash && document.getElementById('tab-' + rawHash)) {
+            switchTab(rawHash);
+            const shell = document.getElementById('pfSettingsShell');
+            if (shell) shell.dataset.mobileView = 'detail';
+            syncMobileHeader('detail', rawHash);
+        } else if (document.getElementById('pfSettingsShell')?.dataset.mobileView === 'detail') {
+            syncMobileHeader('detail', '{{ $initialTab }}');
+        }
+    });
+})();
 </script>
 @endsection
