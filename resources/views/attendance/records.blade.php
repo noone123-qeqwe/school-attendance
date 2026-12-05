@@ -62,16 +62,18 @@
             @endif
             <div>
                 <label class="sf-label" for="attendanceRecordsSearch">Search course or instructor</label>
-                <input type="search" class="sf-input" style="min-height:34px;font-size:12.5px;" id="attendanceRecordsSearch" name="q" maxlength="120" placeholder="Code, subject, or teacher..." value="{{ $filters['q'] ?? '' }}">
+                <input type="search" class="sf-input" id="attendanceRecordsSearch" name="q" maxlength="120" placeholder="Code, subject, or teacher..." value="{{ $filters['q'] ?? '' }}">
             </div>
             <div>
                 <label class="sf-label" for="studentRecordDate">Date</label>
-                <input type="date" class="sf-input" style="min-height:34px;font-size:12.5px;" id="studentRecordDate" name="record_date" value="{{ $filters['record_date'] ?? '' }}">
+                <input type="date" class="sf-input" id="studentRecordDate" name="record_date" value="{{ $filters['record_date'] ?? '' }}">
             </div>
-            <button type="submit" class="sf-btn sf-btn-primary sf-btn-sm" style="height:34px;">Apply</button>
-            @if($activeFilterCount > 0)
-                <a class="sf-btn sf-btn-ghost sf-btn-sm" style="height:34px;" href="{{ route('student.calendar', compact('year', 'month')) }}#attendance-records" data-calendar-month-link>Clear</a>
-            @endif
+            <div class="sf-records-filter-actions" style="display:flex;gap:8px;align-items:center;">
+                <button type="submit" class="sf-btn sf-btn-primary sf-btn-sm">Apply</button>
+                @if($activeFilterCount > 0)
+                    <a class="sf-btn sf-btn-ghost sf-btn-sm" href="{{ route('student.calendar', compact('year', 'month')) }}#attendance-records" data-calendar-month-link>Clear</a>
+                @endif
+            </div>
         </form>
     </div>
 
@@ -212,11 +214,12 @@
                 <div>
                     <label class="sf-label" for="attachments">Supporting Document (Optional)</label>
                     <input type="file" name="attachments[]" id="attachments" class="sf-input" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
+                    <div id="recordsAttachmentStatus" style="font-size:11.5px;color:var(--sf-text-muted);margin-top:4px;">Max 5 files · 5MB each (JPG, PNG, PDF, DOC)</div>
                 </div>
             </div>
             <div class="sf-modal-foot">
                 <button type="button" class="sf-btn sf-btn-ghost" onclick="closeExcuseModal()">Cancel</button>
-                <button type="submit" class="sf-btn sf-btn-primary">Submit Request</button>
+                <button type="submit" id="recordsExcuseSubmitBtn" class="sf-btn sf-btn-primary">Submit Request</button>
             </div>
         </form>
     </div>
@@ -246,7 +249,7 @@
             </div>
             <div class="sf-modal-foot">
                 <button type="button" class="sf-btn sf-btn-ghost" onclick="closeCorrectionModal()">Cancel</button>
-                <button type="submit" class="sf-btn sf-btn-primary">Submit Appeal</button>
+                <button type="submit" id="recordsCorrectionSubmitBtn" class="sf-btn sf-btn-primary">Submit Appeal</button>
             </div>
         </form>
     </div>
@@ -274,4 +277,28 @@ function closeCorrectionModal() {
     window.closeSfModal?.('correctionModal');
     document.getElementById('correctionForm')?.reset();
 }
+document.getElementById('attachments')?.addEventListener('change', function () {
+    const statusEl = document.getElementById('recordsAttachmentStatus');
+    const files = Array.from(this.files || []);
+    const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
+    if (files.length > 5 || oversized) {
+        this.value = '';
+        const msg = files.length > 5 ? 'Please attach at most 5 files.' : (oversized.name + ' exceeds the 5MB limit.');
+        if (statusEl) { statusEl.style.color = 'var(--sf-danger)'; statusEl.textContent = msg; }
+        window.showToast?.(msg, 'error');
+        return;
+    }
+    if (statusEl) {
+        statusEl.style.color = 'var(--sf-text-muted)';
+        statusEl.textContent = files.length ? (files.length + ' file(s) selected: ' + files.map((f) => f.name).join(', ')) : 'Max 5 files · 5MB each (JPG, PNG, PDF, DOC)';
+    }
+});
+document.getElementById('excuseForm')?.addEventListener('submit', function () {
+    const btn = document.getElementById('recordsExcuseSubmitBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
+});
+document.getElementById('correctionForm')?.addEventListener('submit', function () {
+    const btn = document.getElementById('recordsCorrectionSubmitBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
+});
 </script>

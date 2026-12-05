@@ -379,13 +379,44 @@
                 finished = true;
                 if (timeoutTimer !== null) clearTimeout(timeoutTimer);
                 if (settleTimer !== null) clearTimeout(settleTimer);
+                if (options.signal && onAbort) {
+                    try { options.signal.removeEventListener('abort', onAbort); } catch (_) {}
+                }
                 if (watchId !== null && typeof geo.clearWatch === 'function') {
+                    const idToClear = watchId;
+                    watchId = null;
                     try {
-                        geo.clearWatch(watchId);
+                        geo.clearWatch(idToClear);
                     } catch (_) {}
                 }
                 resolve(outcome);
             };
+
+            let onAbort = null;
+            if (options.signal) {
+                if (options.signal.aborted) {
+                    finish({
+                        ok: false,
+                        fix: null,
+                        bestRawAccuracy: null,
+                        sampleCount: 0,
+                        reason: 'aborted',
+                        error: null,
+                    });
+                    return;
+                }
+                onAbort = () => {
+                    finish({
+                        ok: false,
+                        fix: null,
+                        bestRawAccuracy: Number.isFinite(bestRawAccuracy) ? bestRawAccuracy : null,
+                        sampleCount: acceptableReadings.length,
+                        reason: 'aborted',
+                        error: null,
+                    });
+                };
+                options.signal.addEventListener('abort', onAbort, { once: true });
+            }
 
             const handlePosition = (pos) => {
                 const nowMs = Date.now();
@@ -483,6 +514,11 @@
             try {
                 if (typeof geo.watchPosition === 'function') {
                     watchId = geo.watchPosition(handlePosition, handleError, geoOptions);
+                    if (finished && watchId !== null && typeof geo.clearWatch === 'function') {
+                        const idToClear = watchId;
+                        watchId = null;
+                        try { geo.clearWatch(idToClear); } catch (_) {}
+                    }
                 } else {
                     geo.getCurrentPosition(
                         pos => {

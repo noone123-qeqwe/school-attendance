@@ -204,6 +204,10 @@
                     @endforelse
                 </div>
             @endforeach
+            <div class="sf-card sf-empty-state" id="sfWeeklyFilterEmpty" style="grid-column:1/-1;" hidden>
+                <h3>No matching classes in weekly grid</h3>
+                <p>Try clearing your day filter or searching for another code, room, or instructor.</p>
+            </div>
         </section>
     </div>
 
@@ -215,13 +219,16 @@
                     data-course-code="{{ $course['code'] }}"
                     data-days="{{ implode(',', $course['raw_days']) }}"
                     data-search="{{ strtolower($course['code'] . ' ' . $course['name'] . ' ' . $course['instructor'] . ' ' . $course['room']) }}">
-                <div class="sf-mobile-course-card-top">
-                    <span class="sf-code-chip is-rose">{{ $course['code'] }}</span>
-                    <span class="sf-mono" style="font-size:11.5px;color:var(--sf-text-muted);">{{ $course['days_label'] }}</span>
-                </div>
-                <h2>{{ $course['name'] }}</h2>
-                <p>{{ $course['room'] }} · {{ $course['instructor'] }}</p>
-                <div class="sf-mono" style="font-size:11.5px;color:var(--sf-text-muted);">{{ $course['time_range'] }}</div>
+                <span class="sf-mobile-course-card-top">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                        <span class="sf-code-chip is-rose">{{ $course['code'] }}</span>
+                        <span class="sf-pill sf-mono">{{ $course['units'] }}u</span>
+                    </span>
+                    <span class="sf-pill sf-mono {{ $course['logged_count'] > 0 ? 'is-emerald' : '' }}">{{ $course['logged_count'] }} logged</span>
+                </span>
+                <span class="sf-mobile-course-title">{{ $course['name'] }}</span>
+                <span class="sf-mobile-course-meta">{{ $course['room'] }} · {{ $course['instructor'] }}</span>
+                <span class="sf-mono" style="display:block;font-size:11.5px;color:var(--sf-text-muted);">{{ $course['days_label'] }} · {{ $course['time_range'] }}</span>
             </button>
         @empty
             <div class="sf-card sf-empty-state">
@@ -318,6 +325,10 @@
                 <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary">Scan QR</a>
                 <a href="{{ route('mobile.scan', ['open_code' => 1]) }}" class="sf-btn sf-btn-secondary">Enter PIN</a>
             </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:11.5px;font-weight:600;color:var(--sf-text-secondary);">Recent Check-ins</span>
+                <a href="{{ route('student.calendar') }}" id="sfMobCourseAllLogsLink" class="sf-link">View in calendar →</a>
+            </div>
             <div id="sfMobCourseLogs" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
     </div>
@@ -398,17 +409,26 @@
             if (ok) mobileVisible++;
         });
 
+        let weekVisible = 0;
         weekCards.forEach((card) => {
             const days = (card.dataset.days || '').split(',');
             const matchDay = activeDay === 'all' || days.includes(activeDay);
             const matchQ = !q || (card.dataset.search || '').includes(q);
-            card.hidden = !(matchDay && matchQ);
+            const ok = matchDay && matchQ;
+            card.hidden = !ok;
+            if (ok) weekVisible++;
         });
 
         const listEmpty = document.getElementById('sfListFilterEmpty');
         if (listEmpty) listEmpty.hidden = listRows.length === 0 || listVisible > 0;
         const mobEmpty = document.getElementById('sfMobileFilterEmpty');
         if (mobEmpty) mobEmpty.hidden = mobileCards.length === 0 || mobileVisible > 0;
+        const weeklyEmpty = document.getElementById('sfWeeklyFilterEmpty');
+        if (weeklyEmpty) {
+            const showWeeklyEmpty = weekCards.length > 0 && weekVisible === 0;
+            weeklyEmpty.hidden = !showWeeklyEmpty;
+            document.querySelectorAll('[data-week-col]').forEach((col) => { col.hidden = showWeeklyEmpty; });
+        }
     }
 
     dayBtns.forEach((btn) => {
@@ -423,6 +443,7 @@
     // Course Detail Drawer / Mobile Modal
     const drawer = document.getElementById('sfCourseDrawer');
     const drawerBackdrop = document.getElementById('sfCourseDrawerBackdrop');
+    let drawerPrevFocus = null;
 
     function renderLogNodes(container, records) {
         container.replaceChildren();
@@ -463,11 +484,14 @@
             document.getElementById('sfMobCourseTime').textContent = course.time_range;
             document.getElementById('sfMobCourseRoom').textContent = course.room;
             document.getElementById('sfMobCourseLogged').textContent = course.logged_count + ' logged';
+            const mobLogsLink = document.getElementById('sfMobCourseAllLogsLink');
+            if (mobLogsLink) mobLogsLink.href = calendarBaseUrl + '?q=' + encodeURIComponent(course.code) + '#attendance-records';
             renderLogNodes(document.getElementById('sfMobCourseLogs'), course.recent_records);
             window.openSfModal?.('sfMobileCourseModal');
             return;
         }
 
+        drawerPrevFocus = document.activeElement;
         document.getElementById('sfDrawerCode').textContent = course.code;
         document.getElementById('sfDrawerUnits').textContent = course.units + ' units';
         document.getElementById('sfDrawerTitle').textContent = course.name;
@@ -485,15 +509,25 @@
         drawer?.setAttribute('aria-hidden', 'false');
         drawerBackdrop?.classList.add('open');
         document.body.style.overflow = 'hidden';
+        document.body.classList.add('sf-modal-open');
+        window.sfTrapFocus?.(drawer);
+        setTimeout(() => document.getElementById('sfDrawerCloseBtn')?.focus({ preventScroll: true }), 40);
     }
 
     window.closeCourseDrawer = function () {
+        const wasOpen = drawer?.classList.contains('open');
         drawer?.classList.remove('open');
         drawer?.setAttribute('aria-hidden', 'true');
         drawerBackdrop?.classList.remove('open');
+        window.sfReleaseFocusTrap?.(drawer);
         if (!document.querySelector('.sf-modal-backdrop.open')) {
             document.body.style.overflow = '';
+            document.body.classList.remove('sf-modal-open');
         }
+        if (wasOpen && drawerPrevFocus && typeof drawerPrevFocus.focus === 'function' && document.contains(drawerPrevFocus)) {
+            setTimeout(() => drawerPrevFocus.focus({ preventScroll: true }), 20);
+        }
+        drawerPrevFocus = null;
     };
 
     document.getElementById('sfDrawerCloseBtn')?.addEventListener('click', window.closeCourseDrawer);

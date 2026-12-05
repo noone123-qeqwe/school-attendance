@@ -25,7 +25,12 @@ function ensureProfileConsentControl() {
 
     wrapper.appendChild(checkbox);
     wrapper.appendChild(text);
-    btn.parentNode.insertBefore(wrapper, btn);
+    const buttonRow = btn.parentNode;
+    if (buttonRow && buttonRow.parentNode && getComputedStyle(buttonRow).display === 'flex') {
+        buttonRow.parentNode.insertBefore(wrapper, buttonRow);
+    } else {
+        btn.parentNode.insertBefore(wrapper, btn);
+    }
 
     checkbox.addEventListener('change', syncProfileRegisterButton);
     return checkbox;
@@ -246,7 +251,15 @@ async function loadDevices() {
 }
 
 async function removeDevice(credentialId, btn) {
-    if (!confirm('Revoke this device credential? It will immediately stop working until re-registered.')) return;
+    const confirmed = typeof window.sfConfirmAction === 'function'
+        ? await window.sfConfirmAction({
+            title: 'Revoke Device Passkey',
+            message: 'This passkey will immediately stop working until re-registered.',
+            confirmLabel: 'Revoke Passkey',
+            danger: true
+        })
+        : window.confirm('Revoke this device credential? It will immediately stop working until re-registered.');
+    if (!confirmed) return;
     const msgEl = document.getElementById('fpMessage');
     try {
         if (btn) {

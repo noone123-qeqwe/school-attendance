@@ -12,7 +12,7 @@
         <button type="button" @class(['scal-tile', 'sunday' => $date->isSunday(), 'today' => $isToday])
                 data-date="{{ $date->toDateString() }}" aria-label="{{ $date->format('F j, Y') }}"
                 @if($isToday) aria-current="date" @endif
-                aria-haspopup="dialog" aria-controls="daySummaryModal">
+                aria-controls="sdDesktopDayInspector">
             <span class="scal-num">{{ $day }}</span>
             <span class="scal-dots-row" aria-hidden="true"></span>
         </button>
@@ -20,7 +20,7 @@
 </div>
 <div class="scal-load-feedback">
     <p id="scalLoadStatus" role="status"></p>
-    <button type="button" class="ent-btn ent-btn-ghost" id="scalRetryButton" hidden>Retry loading details</button>
+    <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm ent-btn ent-btn-ghost" id="scalRetryButton" hidden>Retry loading details</button>
 </div>
 
 <style>
@@ -89,8 +89,7 @@ function renderCalendarDates(year, month, monthName) {
         button.dataset.date = date;
         button.setAttribute('aria-label', monthName + ' ' + day + ', ' + year);
         if (isToday) button.setAttribute('aria-current', 'date');
-        button.setAttribute('aria-haspopup', 'dialog');
-        button.setAttribute('aria-controls', 'daySummaryModal');
+        button.setAttribute('aria-controls', 'sdDesktopDayInspector');
 
         const number = document.createElement('span');
         number.className = 'scal-num';

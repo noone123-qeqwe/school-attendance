@@ -21,7 +21,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                 <span>Submit an excuse</span>
             </button>
-            <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-ghost sf-desktop-only" title="Open full multi-subject excuse form">
+            <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-ghost" title="Open full multi-subject excuse form">
                 Full form
             </a>
         </div>
@@ -176,10 +176,10 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
         </div>
-        <form action="{{ route('excuses.store_general') }}" method="POST" enctype="multipart/form-data">
+        <form action="{{ route('excuses.store_general') }}" method="POST" enctype="multipart/form-data" id="sfModalExcuseForm">
             @csrf
             <div class="sf-modal-body" style="display:flex;flex-direction:column;gap:12px;">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="sf-form-grid-2">
                     <div>
                         <label class="sf-label" for="sfModalCourse">Course *</label>
                         <select name="subject_code" id="sfModalCourse" class="sf-select" required>
@@ -213,7 +213,7 @@
                 <div>
                     <label class="sf-label" for="sfModalAttachment">Supporting Document (Optional)</label>
                     <input type="file" name="attachments[]" id="sfModalAttachment" class="sf-input" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
-                    <div style="font-size:11px;color:var(--sf-text-muted);margin-top:4px;">Medical certificate, letter, or proof (JPG, PNG, PDF, DOC · Max 5MB)</div>
+                    <div id="sfModalAttachmentInfo" style="font-size:11.5px;color:var(--sf-text-muted);margin-top:4px;">Medical certificate, letter, or proof (JPG, PNG, PDF, DOC · Max 5MB)</div>
                 </div>
 
                 <div>
@@ -223,7 +223,7 @@
             </div>
             <div class="sf-modal-foot">
                 <button type="button" class="sf-btn sf-btn-ghost" data-close-modal="sfSubmitExcuseModal">Cancel</button>
-                <button type="submit" class="sf-btn sf-btn-primary">Submit Request</button>
+                <button type="submit" id="sfModalExcuseSubmitBtn" class="sf-btn sf-btn-primary">Submit Request</button>
             </div>
         </form>
     </div>
@@ -256,6 +256,28 @@
             });
             if (emptyEl) emptyEl.hidden = rows.length === 0 || shown > 0;
         });
+    });
+
+    document.getElementById('sfModalAttachment')?.addEventListener('change', function () {
+        const info = document.getElementById('sfModalAttachmentInfo');
+        const files = Array.from(this.files || []);
+        const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
+        if (files.length > 5 || oversized) {
+            this.value = '';
+            const msg = files.length > 5 ? 'Please attach at most 5 files.' : (oversized.name + ' exceeds the 5MB limit.');
+            if (info) { info.style.color = 'var(--sf-danger)'; info.textContent = msg; }
+            window.showToast?.(msg, 'error');
+            return;
+        }
+        if (info) {
+            info.style.color = 'var(--sf-text-muted)';
+            info.textContent = files.length ? (files.length + ' file(s): ' + files.map((f) => f.name).join(', ')) : 'Medical certificate, letter, or proof (JPG, PNG, PDF, DOC · Max 5MB)';
+        }
+    });
+
+    document.getElementById('sfModalExcuseForm')?.addEventListener('submit', function () {
+        const btn = document.getElementById('sfModalExcuseSubmitBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
     });
 })();
 </script>

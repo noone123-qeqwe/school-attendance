@@ -29,7 +29,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
                 <span>Check in</span>
             </a>
-            <a href="{{ route('student.calendar.export-csv', $exportParams) }}" class="sf-btn sf-btn-secondary">
+            <a href="{{ route('student.calendar.export-csv', $exportParams) }}" class="sf-btn sf-btn-secondary" download>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                 <span>Export CSV</span>
             </a>
@@ -125,8 +125,8 @@
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-emerald);"></span> Present</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-amber);"></span> Late</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-danger);"></span> Absent</span>
+                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-sky);"></span> Excused</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-teal);"></span> Holiday</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-sky);"></span> Event</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-rose);"></span> Exam</span>
                 </div>
 
@@ -191,11 +191,12 @@ let scalDataState = 'loading';
 const MONTH_NAMES = ['January','February','March','April','May','June',
                      'July','August','September','October','November','December'];
 const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const STATUS_PRIORITY = ['absent','late','present','exam','holiday','event'];
+const STATUS_PRIORITY = ['absent','late','excused','present','exam','holiday','event'];
 const STATUS_CLASS = {
     present : 'status-present',
     late    : 'status-late',
     absent  : 'status-absent',
+    excused : 'status-excused',
     event   : 'status-event',
     holiday : 'status-holiday',
     exam    : 'status-exam',
@@ -209,7 +210,8 @@ function scalDayStatuses(dateStr) {
         const t = (ev.type || '').toLowerCase();
         const s = (ev.status || '').toLowerCase();
         if (t === 'attendance') {
-            if (s === 'absent')  statuses.add('absent');
+            if (ev.excused || s === 'excused') statuses.add('excused');
+            else if (s === 'absent' || s === 'escaped') statuses.add('absent');
             else if (s === 'late') statuses.add('late');
             else if (s === 'present') statuses.add('present');
         } else if (t === 'exam')    statuses.add('exam');
@@ -224,7 +226,7 @@ function scalDominantStatus(dateStr) {
 }
 
 function scalUpdatePulse() {
-    let present = 0, late = 0, absent = 0, campusEvents = 0;
+    let present = 0, late = 0, absent = 0, excused = 0, campusEvents = 0;
     const highlights = [];
 
     Object.entries(scalEventMap).forEach(([dateStr, evts]) => {
@@ -232,9 +234,10 @@ function scalUpdatePulse() {
             const t = (ev.type || '').toLowerCase();
             if (t === 'attendance') {
                 const s = (ev.status || '').toLowerCase();
-                if (s === 'present') present++;
+                if (ev.excused || s === 'excused') excused++;
+                else if (s === 'present') present++;
                 else if (s === 'late') late++;
-                else if (s === 'absent') absent++;
+                else if (s === 'absent' || s === 'escaped') absent++;
             } else {
                 campusEvents++;
                 highlights.push({ dateStr, ev });
@@ -254,7 +257,7 @@ function scalUpdatePulse() {
     if (aEl) aEl.textContent = String(absent);
     if (eEl) eEl.textContent = String(campusEvents);
 
-    const totalAtt = present + late + absent;
+    const totalAtt = present + late + absent + excused;
     const rateEl = document.getElementById('scalPulseRate');
     const fillEl = document.getElementById('scalPulseBarFill');
     if (rateEl && fillEl) {
@@ -265,7 +268,7 @@ function scalUpdatePulse() {
             rateEl.textContent = 'No logs';
             fillEl.style.width = '0%';
         } else {
-            const rate = Math.round(((present + late) / totalAtt) * 100);
+            const rate = Math.round(((present + late + excused) / totalAtt) * 100);
             rateEl.textContent = rate + '%';
             fillEl.style.width = rate + '%';
             fillEl.style.backgroundColor = rate >= 85 ? 'var(--sf-emerald)' : (rate >= 70 ? 'var(--sf-amber)' : 'var(--sf-danger)');
@@ -549,14 +552,14 @@ document.addEventListener('DOMContentLoaded', function () {
     let mobileTab = (window.location.hash === '#attendance-records' || @json($hasRecordFilters)) ? 'records' : 'calendar';
 
     function syncWorkspaceTabs() {
-        const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
+        const isStacked = window.matchMedia('(max-width: 1120px)').matches;
         tabBtns.forEach((b) => {
             const active = b.dataset.calWorkspaceTab === mobileTab;
             b.classList.toggle('active', active);
             b.setAttribute('aria-selected', active ? 'true' : 'false');
         });
-        if (calPanel) calPanel.hidden = isMobile && mobileTab !== 'calendar';
-        if (recPanel) recPanel.hidden = isMobile && mobileTab !== 'records';
+        if (calPanel) calPanel.hidden = isStacked && mobileTab !== 'calendar';
+        if (recPanel) recPanel.hidden = isStacked && mobileTab !== 'records';
     }
 
     tabBtns.forEach((btn) => {

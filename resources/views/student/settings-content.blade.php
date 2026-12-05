@@ -119,7 +119,7 @@
     <section class="sf-settings-panel spanel active" id="tab-profile" data-panel-key="profile">
         <div class="sf-settings-head">
             <div>
-                <h2 id="studentSettingsPageTitle">Profile</h2>
+                <h1 id="studentSettingsPageTitle">Profile</h1>
                 <p>Manage your photo, contact number, and review your student information</p>
             </div>
         </div>
@@ -129,7 +129,7 @@
             <div class="sf-profile-hero-left">
                 <div class="sf-avatar-upload-wrap">
                     <x-profile-photo-manager :user="$user" :size="68" avatar-id="settingsAvatarDisplay" :show-overlay-trigger="false" />
-                    <label for="ppmFileInput" class="sf-avatar-cam-btn" title="Change photo" aria-label="Change photo">
+                    <label for="ppmFileInput" class="sf-avatar-cam-btn" tabindex="0" role="button" title="Change photo" aria-label="Change photo">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                     </label>
                 </div>
@@ -382,7 +382,7 @@
                         </div>
                         <input type="hidden" name="otp" id="settingsOtpHidden">
 
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+                        <div class="sf-form-grid-2" style="margin-bottom:10px;">
                             <div>
                                 <label class="sf-label" for="spw1">New password</label>
                                 <input type="password" name="password" id="spw1" class="sf-input" minlength="12" placeholder="Min 12 characters" autocomplete="new-password" required>
@@ -551,8 +551,8 @@
                 <p>One-time offline emergency keys to restore access if you lose your device</p>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" onclick="downloadRecoveryCodes()" class="sf-btn sf-btn-ghost sf-btn-sm">Download</button>
-                <button type="button" onclick="copyAllRecoveryCodes(this)" class="sf-btn sf-btn-secondary sf-btn-sm">Copy all</button>
+                <button type="button" id="downloadRecoveryCodesBtn" onclick="downloadRecoveryCodes()" class="sf-btn sf-btn-ghost sf-btn-sm" disabled>Download</button>
+                <button type="button" id="copyRecoveryCodesBtn" onclick="copyAllRecoveryCodes(this)" class="sf-btn sf-btn-secondary sf-btn-sm" disabled>Copy all</button>
                 <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="sf-btn sf-btn-primary sf-btn-sm">Regenerate</button>
             </div>
         </div>
@@ -578,46 +578,7 @@
         <div class="sf-settings-head">
             <div>
                 <h2>Notifications &amp; app</h2>
-                <p>Customize portal appearance, alert channels, and software updates</p>
-            </div>
-        </div>
-
-        {{-- Appearance Theme Picker --}}
-        <div class="sf-card">
-            <div class="sf-card-head">
-                <h3 class="sf-card-title">Appearance</h3>
-                <span style="font-size:11.5px;color:var(--sf-text-muted);">Saved per browser</span>
-            </div>
-            <div class="sf-card-body">
-                <div class="sf-theme-picker" role="group" aria-label="Portal theme">
-                    <button type="button" class="sf-theme-option active" data-theme-choice="dark" aria-pressed="true">
-                        <div class="sf-theme-preview is-dark" aria-hidden="true">
-                            <div class="sf-theme-preview-row">
-                                <span class="sf-theme-preview-dot"></span>
-                                <span class="sf-theme-preview-bar"></span>
-                            </div>
-                            <span class="sf-theme-preview-accent"></span>
-                        </div>
-                        <div class="sf-theme-option-foot">
-                            <span>Dark Oxblood</span>
-                            <span class="sf-theme-active-tag">Active</span>
-                        </div>
-                    </button>
-
-                    <button type="button" class="sf-theme-option" data-theme-choice="light" aria-pressed="false">
-                        <div class="sf-theme-preview is-light" aria-hidden="true">
-                            <div class="sf-theme-preview-row">
-                                <span class="sf-theme-preview-dot"></span>
-                                <span class="sf-theme-preview-bar"></span>
-                            </div>
-                            <span class="sf-theme-preview-accent"></span>
-                        </div>
-                        <div class="sf-theme-option-foot">
-                            <span>Light Porcelain</span>
-                            <span class="sf-theme-active-tag">Active</span>
-                        </div>
-                    </button>
-                </div>
+                <p>Manage alert channels, workspace layout, and software updates</p>
             </div>
         </div>
 
@@ -626,55 +587,55 @@
             <div class="sf-card-head">
                 <h3 class="sf-card-title">Alert preferences</h3>
             </div>
-            <form action="{{ route('settings.preferences.update') }}" method="POST">
+            <form action="{{ route('settings.preferences.update') }}" method="POST" id="studentPrefsForm">
                 @csrf
                 <div>
-                    <div class="sf-setting-row">
-                        <label for="preferenceInApp" style="cursor:pointer;flex:1;">
+                    <label class="sf-setting-row" for="preferenceInApp">
+                        <span style="flex:1;">
                             <strong>In-App Notifications</strong>
                             <span>Show badges and activity alerts inside the student portal</span>
-                        </label>
-                        <label class="sf-switch">
+                        </span>
+                        <span class="sf-switch">
                             <input type="checkbox" id="preferenceInApp" name="prefs[in_app]" value="1" {{ !empty($prefs['in_app']) ? 'checked' : '' }}>
                             <span class="sf-switch-track"></span>
-                        </label>
-                    </div>
+                        </span>
+                    </label>
 
-                    <div class="sf-setting-row">
-                        <label for="preferenceEmail" style="cursor:pointer;flex:1;">
+                    <label class="sf-setting-row" for="preferenceEmail">
+                        <span style="flex:1;">
                             <strong>Email Notifications</strong>
                             <span>Receive attendance summaries, excuse decisions, and security codes via email</span>
-                        </label>
-                        <label class="sf-switch">
+                        </span>
+                        <span class="sf-switch">
                             <input type="checkbox" id="preferenceEmail" name="prefs[email]" value="1" {{ !empty($prefs['email']) ? 'checked' : '' }}>
                             <span class="sf-switch-track"></span>
-                        </label>
-                    </div>
+                        </span>
+                    </label>
 
-                    <div class="sf-setting-row">
-                        <label for="preferenceSms" style="cursor:pointer;flex:1;">
+                    <label class="sf-setting-row" for="preferenceSms">
+                        <span style="flex:1;">
                             <strong>SMS urgent alerts</strong>
                             <span>Emergency campus notices and attendance threshold warnings</span>
-                        </label>
-                        <label class="sf-switch">
+                        </span>
+                        <span class="sf-switch">
                             <input type="checkbox" id="preferenceSms" name="prefs[sms]" value="1" {{ !empty($prefs['sms']) ? 'checked' : '' }}>
                             <span class="sf-switch-track"></span>
-                        </label>
-                    </div>
+                        </span>
+                    </label>
 
-                    <div class="sf-setting-row sf-desktop-only">
-                        <label for="compactToggle" style="cursor:pointer;flex:1;">
+                    <label class="sf-setting-row sf-desktop-only" for="compactToggle">
+                        <span style="flex:1;">
                             <strong>Compact sidebar</strong>
                             <span>Keep the desktop workspace sidebar collapsed for more screen width</span>
-                        </label>
-                        <label class="sf-switch">
+                        </span>
+                        <span class="sf-switch">
                             <input type="checkbox" id="compactToggle">
                             <span class="sf-switch-track"></span>
-                        </label>
-                    </div>
+                        </span>
+                    </label>
                 </div>
                 <div style="padding:12px 16px;border-top:1px solid var(--sf-border);display:flex;justify-content:flex-end;">
-                    <button type="submit" class="sf-btn sf-btn-primary">Save preferences</button>
+                    <button type="submit" id="savePrefsBtn" class="sf-btn sf-btn-primary">Save preferences</button>
                 </div>
             </form>
         </div>

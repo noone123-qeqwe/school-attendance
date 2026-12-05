@@ -98,10 +98,15 @@
         });
     }
 
-    // Remember active section across form POST redirects
+    // Remember active section & guard against double-submits across form POST redirects
     root.addEventListener('submit', (event) => {
         if (event.target instanceof HTMLFormElement && event.target.checkValidity()) {
             window.studentSettingsRememberReturn();
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            if (submitBtn && !submitBtn.disabled) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Saving…';
+            }
         }
     });
 

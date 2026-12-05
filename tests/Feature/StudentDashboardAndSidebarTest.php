@@ -341,7 +341,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->assertStringNotContainsString('Classes & Schedule', $sidebarText);
         $this->assertStringNotContainsString('Excuse Submissions', $sidebarText);
         $this->assertStringContainsString('data-settings-page="profile"', $sidebarHtml);
-        $this->assertSame('Profile', trim($xpath->evaluate('string(//h2[@id="studentSettingsPageTitle"])')));
+        $this->assertSame('Profile', trim($xpath->evaluate('string(//h1[@id="studentSettingsPageTitle"])')));
         $this->assertStringContainsString('data-settings-page="recovery"', $sidebarHtml);
 
         // The settings identify fingerprint passkey and facial verification options.
@@ -821,18 +821,16 @@ class StudentDashboardAndSidebarTest extends TestCase
             ->assertDontSee('id="mobileBottomNav"', false)
             ->assertDontSee('class="sd-scan-desktop-bar', false);
 
-        // Schedule route renders unified Classes & Schedule view cleanly
+        // Schedule route renders unified Classes & Schedule view cleanly with ARIA pressed states
         $this->actingAs($student)
             ->get(route('student.schedule'))
             ->assertOk()
             ->assertSee('sfClassesWeeklyPanel', false)
-            ->assertSee('sf-segmented', false);
+            ->assertSee('sf-segmented', false)
+            ->assertSee('aria-pressed=', false);
 
-        // Standalone schedule view exposes ARIA tablist and pressed states
-        $scheduleView = file_get_contents(resource_path('views/student/schedule.blade.php'));
-        $this->assertNotFalse($scheduleView);
-        $this->assertStringContainsString('role="tablist"', $scheduleView);
-        $this->assertStringContainsString('aria-pressed=', $scheduleView);
+        // Orphan student/schedule.blade.php is removed in favor of unified student/classes.blade.php
+        $this->assertFileDoesNotExist(resource_path('views/student/schedule.blade.php'));
 
         // Notifications search input has explicit accessible label
         $this->actingAs($student)
@@ -869,13 +867,13 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->flushSession();
         $this->get('/offline')->assertNotFound();
 
-        // Verify Dark Oxblood + Light Porcelain dual-theme tokens in student-frontend.css
+        // Verify Dark Oxblood-only tokens in student-frontend.css (Light Porcelain removed)
         $frontendCss = file_get_contents(public_path('css/student-frontend.css'));
         $this->assertNotFalse($frontendCss);
         $this->assertStringContainsString('--sf-bg: #0C0709;', $frontendCss);
         $this->assertStringContainsString('--sf-surface: #160D10;', $frontendCss);
-        $this->assertStringContainsString('[data-student-theme="light"]', $frontendCss);
-        $this->assertStringContainsString('--sf-bg: #F7F3F4;', $frontendCss);
+        $this->assertStringNotContainsString('[data-student-theme="light"]', $frontendCss);
+        $this->assertStringNotContainsString('--sf-bg: #F7F3F4;', $frontendCss);
         $this->assertStringContainsString('.sf-cmd-card', $frontendCss);
         $this->assertStringContainsString('.sf-drawer', $frontendCss);
         $this->assertStringNotContainsString('background-attachment: fixed', $frontendCss);
@@ -1038,7 +1036,7 @@ class StudentDashboardAndSidebarTest extends TestCase
             ->assertSee('aria-label="Copy Student ID"', false)
             ->assertSee('sf-academic-grid', false)
             ->assertSee('sf-setting-row', false)
-            ->assertSee('sf-theme-picker', false);
+            ->assertDontSee('sf-theme-picker', false);
 
         $frontendCss = file_get_contents(public_path('css/student-frontend.css'));
         $this->assertNotFalse($frontendCss);

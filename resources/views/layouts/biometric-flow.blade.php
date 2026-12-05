@@ -3,12 +3,9 @@
 <head>
     <script @cspNonce>
         (function () {
-            try {
-                var saved = localStorage.getItem('student_portal_theme');
-                var theme = saved === 'light' ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-student-theme', theme);
-                document.documentElement.classList.toggle('dark', theme === 'dark');
-            } catch (e) {}
+            try { localStorage.removeItem('student_portal_theme'); } catch (e) {}
+            document.documentElement.setAttribute('data-student-theme', 'dark');
+            document.documentElement.classList.add('dark');
         })();
     </script>
     @include('partials.alert-banner-assets')
@@ -42,6 +39,17 @@
             <p>@yield('description')</p>
             @yield('aside_notes')
         </header>
+        @if(session('success'))
+            <div class="sf-flash is-success" role="status">{{ session('success') }}</div>
+        @endif
+        @if(session('status'))
+            <div class="sf-flash is-success" role="status">{{ session('status') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="sf-flash is-error" role="alert">{{ session('error') }}</div>
+        @elseif($errors->any())
+            <div class="sf-flash is-error" role="alert">{{ $errors->first() }}</div>
+        @endif
         @yield('content')
     </main>
     @stack('scripts')

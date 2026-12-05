@@ -84,10 +84,10 @@
                 </div>
 
                 @if(!empty($hasCameraFaceEnrollment) || !empty($hasFaceConsent))
-                    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" class="bio-withdraw-form">
+                    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" class="bio-withdraw-form" id="bioWithdrawConsentForm">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="flow-button flow-danger">
+                        <button type="submit" class="flow-button flow-danger" id="bioWithdrawConsentBtn">
                             <i class="bi bi-trash3" aria-hidden="true"></i> Withdraw consent &amp; delete face profile
                         </button>
                     </form>
@@ -104,4 +104,17 @@
 @if($faceEnrollmentAvailable)
 <script src="{{ asset('js/camera-face-enrollment.js') }}?v={{ filemtime(public_path('js/camera-face-enrollment.js')) }}" @cspNonce defer></script>
 @endif
+<script @cspNonce>
+document.getElementById('bioWithdrawConsentForm')?.addEventListener('submit', function (e) {
+    if (!window.confirm('Withdraw face attendance consent and permanently delete your enrolled face profile?')) {
+        e.preventDefault();
+        return;
+    }
+    const btn = document.getElementById('bioWithdrawConsentBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Deleting face profile…';
+    }
+});
+</script>
 @endpush

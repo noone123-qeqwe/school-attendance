@@ -39,12 +39,6 @@
 
 <div class="sp">
 
-    @if($user->isStudent())
-    <header class="student-settings-heading">
-        <h1>Your settings</h1>
-        <p>Manage your account and attendance access.</p>
-    </header>
-    @else
     <!-- Mobile Search Backdrop Overlay -->
     <div id="settingsSearchBackdrop" class="settings-search-backdrop" style="display:none;"></div>
 
@@ -121,8 +115,6 @@
             </div>
         </div>
     </div>
-
-    @endif
 
     @if(session('success'))
     <div class="flash-ok"><i class="bi bi-check-circle-fill fs-5"></i><span>{{ session('success') }}</span></div>
@@ -1219,18 +1211,6 @@
         </div>
     </div>
 
-    @if($user->isStudent())
-    <div id="tab-account-email" class="spanel student-account-edit-panel" aria-label="Change email address">
-        <div id="accountEmailFormSlot"></div>
-    </div>
-    <div id="tab-account-password" class="spanel student-account-edit-panel" aria-label="Change password">
-        <div id="accountPasswordFormSlot"></div>
-    </div>
-    <div id="tab-account-phone" class="spanel student-account-edit-panel" aria-label="Change phone number">
-        @include('partials.settings-phone-card')
-    </div>
-    @endif
-
         </section> <!-- /settings-main-content -->
     </div> <!-- /settings-layout-grid -->
 </div>
@@ -1269,7 +1249,7 @@ window.__SETTINGS_CONFIG__ = @json($settingsJsConfig);
 @endunless
 <script @cspNonce src="{{ asset('js/settings-page.js') }}?v={{ filemtime(public_path('js/settings-page.js')) }}"></script>
 @if(Auth::user()->isStudent())
-<script @cspNonce src="{{ asset('js/qrcode.min.js') }}"></script>
+<script @cspNonce src="{{ asset('js/qrcode.min.js') }}?v={{ filemtime(public_path('js/qrcode.min.js')) }}" defer></script>
 <script @cspNonce src="{{ asset('js/student-settings.js') }}?v={{ filemtime(public_path('js/student-settings.js')) }}"></script>
 @endif
 @endsection

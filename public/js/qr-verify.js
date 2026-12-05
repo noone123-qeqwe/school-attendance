@@ -1,0 +1,1114 @@
+const __QR_CFG__ = window.__QR_VERIFY_CONFIG__ || {};
+var STUDENT_NUMBER = String(__QR_CFG__.studentNumber || '');
+var QR_TOKEN = String(__QR_CFG__.qrToken || '');
+var CSRF = document.querySelector('meta[name="csrf-token"]')?.content || String(__QR_CFG__.csrfToken || '');
+var CLASSROOM_LAT = __QR_CFG__.classroomLat ?? null;
+var CLASSROOM_LNG = __QR_CFG__.classroomLng ?? null;
+var RADIUS_METERS = Number(__QR_CFG__.radiusMeters ?? 50);
+var GPS_VERIFICATION_ENABLED = Boolean(__QR_CFG__.gpsVerificationEnabled);
+var FACE_ADDITIONAL_FACTOR = __QR_CFG__.faceAdditionalFactor || 'none';
+
+var fingerprintController = null;
+window.addEventListener('pagehide', () => fingerprintController?.abort());
+var fingerprintInProgress = false; // Add guard against multiple simultaneous calls
+var HAS_FACE_METHOD = Boolean(__QR_CFG__.hasFaceMethod);
+var HAS_FINGERPRINT = Boolean(__QR_CFG__.hasFingerprint);
+var ACTIVE_METHOD = String(__QR_CFG__.activeMethod || (HAS_FACE_METHOD ? 'face' : 'fingerprint'));
+var FACE_GUIDANCE_URL = __QR_CFG__.faceGuidanceUrl || null;
+var activeStream = null;
+var faceLighting = window.CameraLighting?.mount(document.getElementById('faceMatchLight'));
+var faceAttempt = null;
+var faceSubmitting = false;
+
+function normalizeCoordinates(lat, lng) {
+    if (window.GpsSampler) return window.GpsSampler.normalizeCoordinates(lat, lng);
+    let latitude = Number(lat);
+    let longitude = Number(lng);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+
+    if (Math.abs(latitude) > 90 && Math.abs(latitude) <= 180 && Math.abs(longitude) <= 90) {
+        const t = latitude;
+        latitude = longitude;
+        longitude = t;
+    }
+    return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? [latitude, longitude] : null;
+}
+
+function calculateDistance(lat1, lon1, lat2, lon2) {
+    if (window.GpsSampler) return window.GpsSampler.distanceMeters(lat1, lon1, lat2, lon2);
+    var c1 = normalizeCoordinates(lat1, lon1);
+    var c2 = normalizeCoordinates(lat2, lon2);
+    if (!c1 || !c2) return Infinity;
+    lat1 = c1[0]; lon1 = c1[1];
+    lat2 = c2[0]; lon2 = c2[1];
+
+    var R = 6371000; // meters
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    a = Math.min(1.0, Math.max(0.0, a));
+    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+}
+
+function setIcon(bg, iconClass, iconColor) {
+    var darkSurfaceMap = {
+        '#ecfdf5': { bg: 'rgba(34, 197, 94, 0.16)', color: '#4ade80' },
+        '#f0fdf4': { bg: 'rgba(34, 197, 94, 0.16)', color: '#4ade80' },
+        '#fef2f2': { bg: 'rgba(239, 68, 68, 0.16)', color: '#f87171' },
+        '#fff5f5': { bg: 'rgba(239, 68, 68, 0.16)', color: '#f87171' },
+        '#fef3c7': { bg: 'rgba(245, 158, 11, 0.16)', color: '#fbbf24' },
+        '#eff6ff': { bg: 'rgba(59, 130, 246, 0.16)', color: '#60a5fa' }
+    };
+    var mapped = darkSurfaceMap[(bg || '').toLowerCase()];
+    var el = document.getElementById('vIcon');
+    el.style.background = mapped ? mapped.bg : bg;
+    el.replaceChildren();
+    var iconEl = document.createElement('i');
+    iconEl.className = iconClass;
+    iconEl.style.color = mapped ? mapped.color : iconColor;
+    iconEl.style.fontSize = '2rem';
+    el.appendChild(iconEl);
+}
+function setSpinner() {
+    var el = document.getElementById('vIcon');
+    el.style.background = 'rgba(122, 26, 26, 0.24)';
+    el.replaceChildren();
+    var spin = document.createElement('div');
+    spin.style.cssText = 'width:36px;height:36px;border:3.5px solid rgba(255, 255, 255,0.22);border-top-color:#ffffff;border-radius:50%;animation:spin .7s linear infinite;';
+    el.appendChild(spin);
+}
+function revealStatusHeader() {
+    var faceArea = document.getElementById('faceScanArea');
+    if (faceArea) faceArea.style.display = 'none';
+    ['vIcon', 'vTitle', 'vSub'].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node) node.style.display = '';
+    });
+}
+function showMsg(type, text, iconClass, actionLink) {
+    var el = document.getElementById('vMsg');
+    el.className = 'v-msg ' + (type === 'ok' ? 'v-ok' : type === 'err' ? 'v-err' : 'v-info');
+    el.replaceChildren();
+    if (iconClass) {
+        var ic = document.createElement('i');
+        ic.className = iconClass + ' me-1';
+        ic.setAttribute('aria-hidden', 'true');
+        el.appendChild(ic);
+    }
+    el.appendChild(document.createTextNode(String(text || '')));
+    if (actionLink && actionLink.href && actionLink.label) {
+        el.appendChild(document.createTextNode(' '));
+        var link = document.createElement('a');
+        link.href = actionLink.href;
+        link.textContent = actionLink.label;
+        el.appendChild(link);
+    }
+    el.style.display = 'block';
+}
+document.getElementById('qrWithdrawConsentForm')?.addEventListener('submit', async function (e) {
+    var form = this;
+    if (form.dataset.confirmed === '1') return;
+    e.preventDefault();
+    var ok = typeof window.sfConfirmAction === 'function'
+        ? await window.sfConfirmAction({
+            title: 'Withdraw Face Attendance Consent',
+            message: 'This will delete your enrolled face profile for classroom attendance. You can re-enroll anytime in Settings.',
+            confirmLabel: 'Withdraw & Delete',
+            danger: true
+        })
+        : window.confirm('Withdraw camera attendance consent and delete your enrolled face profile?');
+    if (!ok) return;
+    form.dataset.confirmed = '1';
+    var btn = document.getElementById('qrWithdrawConsentBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Withdrawing…'; }
+    form.submit();
+});
+function hideMsg() { document.getElementById('vMsg').style.display = 'none'; }
+function setStep(step) {
+    if (step >= 3) {
+        document.getElementById('dot2').className = 'sdot done';
+        document.getElementById('dot2').innerHTML = '<i class="bi bi-check2"></i>';
+        document.getElementById('line2').className = 'sline done';
+        document.getElementById('dot3').className = step >= 4 ? 'sdot done' : 'sdot active';
+        if (step >= 4) document.getElementById('dot3').innerHTML = '<i class="bi bi-check2"></i>';
+        else document.getElementById('dot3').textContent = '3';
+    }
+}
+
+let geoRetryDowngraded = false;
+let locationWatcher = null;
+let locationTimeoutId = null;
+let fastFallbackTimer = null;
+let bestLocation = null;
+let bestAccuracy = Infinity;
+let firstLocationReceived = false;
+
+const GPS_TIMEOUT_MS = 15000;            // Time to obtain a fresh, reliable device fix
+const GPS_FAST_FALLBACK_MS = 3000;       // Wait briefly for a confirming multi-fix lock
+const GPS_QUICK_ACCEPT = 12;
+const GPS_MAX_FAST_ACCEPT = 50;
+const GPS_MAX_ACCEPTABLE_ACCURACY = 50;
+
+function isNearBoundary(distance, accuracy) {
+    return distance + accuracy > RADIUS_METERS && distance - accuracy <= RADIUS_METERS;
+}
+
+function validFreshPosition(pos) {
+    if (window.GpsSampler) {
+        return window.GpsSampler.isValidSample(pos, { maxAgeMs: 10000, maxFutureMs: 5000 });
+    }
+    if (!pos || !pos.coords) return false;
+    var c = pos.coords;
+    var age = Date.now() - pos.timestamp;
+    return age >= -5000 && age <= 10000 && Number.isFinite(c.latitude) &&
+        Math.abs(c.latitude) <= 90 && Number.isFinite(c.longitude) &&
+        Math.abs(c.longitude) <= 180 && Number.isFinite(c.accuracy) && c.accuracy > 0;
+}
+
+// Wait briefly for confirming independent fixes and fuse via inverse-variance centroid.
+async function getFreshStablePosition() {
+    if (!navigator.geolocation || !window.GpsSampler) return null;
+    var result = await window.GpsSampler.capturePosition({
+        timeoutMs: 12000,
+        settleMs: 2800,
+        targetAccuracy: GPS_QUICK_ACCEPT,
+        maxAcceptableAccuracy: GPS_MAX_ACCEPTABLE_ACCURACY,
+        minClusterSamples: 2,
+        allowSingleFallback: false,
+        maxSamples: 5,
+        requireClusterIfDisagreeing: true,
+        maxSpreadMeters: 60,
+    });
+    return result.ok && result.fix ? result.fix.toGeolocationPosition() : null;
+}
+
+var PAGE_STATUS = String(__QR_CFG__.pageStatus || 'ready');
+window.addEventListener('load', function() { 
+    if (PAGE_STATUS !== 'setup') {
+        startGPS(); 
+    }
+});
+
+function startGPS() {
+    if (!GPS_VERIFICATION_ENABLED) {
+        setIcon('#ecfdf5', 'bi bi-check-circle-fill', '#059669');
+        document.getElementById('vTitle').textContent = 'GPS verification not required';
+        document.getElementById('vSub').textContent = 'Continue with the configured identity verification method.';
+        startBiometric();
+        return;
+    }
+
+    geoRetryDowngraded = false;
+    bestLocation = null;
+    bestAccuracy = Infinity;
+    if (locationWatcher !== null) {
+        navigator.geolocation.clearWatch(locationWatcher);
+        locationWatcher = null;
+    }
+    if (locationTimeoutId) {
+        clearTimeout(locationTimeoutId);
+        locationTimeoutId = null;
+    }
+
+    setSpinner();
+    document.getElementById('vTitle').textContent = 'Getting accurate location...';
+    document.getElementById('vSub').textContent = 'Waiting for a fresh GPS fix from this device...';
+    hideMsg();
+    document.getElementById('retryFpBtn').style.display = 'none';
+
+    if (fastFallbackTimer) {
+        clearTimeout(fastFallbackTimer);
+        fastFallbackTimer = null;
+    }
+
+    if (!navigator.geolocation) {
+        setIcon('#fef2f2', 'bi bi-geo-alt-fill', '#dc2626');
+        document.getElementById('vTitle').textContent = 'GPS Not Available';
+        document.getElementById('vSub').textContent = 'Your device does not support location services.';
+        showMsg('err', 'Location access is required to clock in.');
+        return;
+    }
+
+    // Request a fresh high-accuracy location reading immediately before geofence verification
+    requestLocation({ timeout: GPS_TIMEOUT_MS, enableHighAccuracy: true, maximumAge: 0 });
+}
+
+function requestLocation(options) {
+    var clearGpsTimers = function() {
+        if (locationWatcher !== null) {
+            navigator.geolocation.clearWatch(locationWatcher);
+            locationWatcher = null;
+        }
+        if (locationTimeoutId) {
+            clearTimeout(locationTimeoutId);
+            locationTimeoutId = null;
+        }
+        if (fastFallbackTimer) {
+            clearTimeout(fastFallbackTimer);
+            fastFallbackTimer = null;
+        }
+    };
+
+    clearGpsTimers();
+    bestLocation = null;
+    bestAccuracy = Infinity;
+    var locationReadings = [];
+    var bestEstimate = null;
+    var locationAccepted = false;
+
+    var acceptBestLocation = function(pos, accuracyLabel) {
+        if (locationAccepted) return;
+        locationAccepted = true;
+        clearGpsTimers();
+
+        var lat = pos.coords.latitude;
+        var lng = pos.coords.longitude;
+        var accuracy = pos.coords.accuracy || 0;
+
+        console.log('GPS Accepted:', lat, lng, 'Accuracy:', accuracy + 'm');
+        document.getElementById('latInput').value = lat;
+        document.getElementById('lngInput').value = lng;
+        document.getElementById('accuracyInput').value = accuracy;
+
+        // Check if student is within teacher laptop geofence
+        if (RADIUS_METERS > 0) {
+            if (CLASSROOM_LAT === null || CLASSROOM_LNG === null) {
+                showTeacherLocationMissingError();
+                return;
+            }
+
+            // Handle weak or inaccurate GPS signals gracefully instead of incorrectly reporting too far away
+            if (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 50) {
+                showWeakGpsError(accuracy);
+                return;
+            }
+
+            var dist = calculateDistance(lat, lng, CLASSROOM_LAT, CLASSROOM_LNG);
+            console.debug('Teacher laptop proximity check:', { rawDistanceMeters: dist, finalDistanceMeters: dist, allowedRadiusMeters: RADIUS_METERS });
+
+            if (dist + accuracy > RADIUS_METERS) {
+                if (isNearBoundary(dist, accuracy) || dist <= RADIUS_METERS) showLocationUncertainError(dist, accuracy);
+                else showOutsideClassroomError(dist, RADIUS_METERS);
+                return;
+            }
+        }
+
+        setIcon('#f0fdf4', 'bi bi-geo-alt-fill', '#16a34a');
+        setStep(3);
+        document.getElementById('vTitle').textContent = 'Inside Classroom';
+        document.getElementById('vSub').textContent = 'Location verified. Verifying identity...';
+        showMsg('ok', '<i class="bi bi-check-circle me-1"></i> You are inside the classroom (' + accuracyLabel + ').');
+        setTimeout(function() { startBiometric(); }, 800);
+    };
+
+    var onSuccess = function(pos) {
+        if (locationAccepted) return;
+        console.log('GPS Success:', pos.coords.latitude, pos.coords.longitude, 'Accuracy:', pos.coords.accuracy + 'm');
+
+        if (!validFreshPosition(pos)) return;
+        if (pos.coords.accuracy < bestAccuracy) {
+            bestAccuracy = pos.coords.accuracy;
+            bestLocation = pos;
+        }
+
+        var candidatePos = pos;
+        var evalAcc = pos.coords.accuracy;
+        var clustered = false;
+        var sampleCount = 1;
+
+        if (pos.coords.accuracy <= GPS_MAX_ACCEPTABLE_ACCURACY) {
+            var normalized = window.GpsSampler
+                ? window.GpsSampler.normalizeSample(pos)
+                : { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, timestamp: pos.timestamp };
+            if (normalized && !locationReadings.some(function(r) {
+                return r.timestamp === normalized.timestamp && r.lat === normalized.lat && r.lng === normalized.lng;
+            })) {
+                locationReadings.push(normalized);
+                locationReadings.sort(function(a, b) { return a.acc - b.acc; });
+                if (locationReadings.length > 5) locationReadings.pop();
+            }
+            if (window.GpsSampler && locationReadings.length) {
+                bestEstimate = window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: 60 });
+                candidatePos = bestEstimate.toGeolocationPosition();
+                evalAcc = bestEstimate.acc;
+                clustered = bestEstimate.clustered;
+                sampleCount = bestEstimate.sampleCount;
+            }
+        }
+
+        var isWithinBounds = false;
+        if (RADIUS_METERS > 0 && CLASSROOM_LAT !== null && CLASSROOM_LNG !== null) {
+            var rawDist = calculateDistance(candidatePos.coords.latitude, candidatePos.coords.longitude, CLASSROOM_LAT, CLASSROOM_LNG);
+            isWithinBounds = (rawDist + evalAcc <= RADIUS_METERS);
+        } else {
+            isWithinBounds = true;
+        }
+
+        if (isWithinBounds && clustered && sampleCount >= 2 && evalAcc <= GPS_MAX_ACCEPTABLE_ACCURACY) {
+            var label = clustered ? 'Location confirmed (' + sampleCount + '-fix average)' : 'Location confirmed';
+            acceptBestLocation(candidatePos, label);
+            return;
+        }
+
+        if (pos.coords.accuracy <= GPS_MAX_FAST_ACCEPT) {
+            showMsg('info', '<i class="bi bi-info-circle"></i> Refining GPS fix (±' + Math.round(evalAcc) + 'm)...');
+            return;
+        }
+
+        showMsg('info', '<i class="bi bi-info-circle"></i> Weak GPS signal (±' + Math.round(pos.coords.accuracy) + 'm). Refining location...');
+    };
+
+    var onError = function(err) {
+        if (locationAccepted) return;
+        clearGpsTimers();
+
+        if (!geoRetryDowngraded && (err.code === 3 || err.code === 2)) {
+            geoRetryDowngraded = true;
+            console.warn('Low-accuracy geolocation failed; retrying with higher accuracy.');
+            showMsg('info', '<i class="bi bi-info-circle"></i> Location fix was not fast enough. Retrying with higher accuracy...');
+            requestLocation({ timeout: GPS_TIMEOUT_MS, enableHighAccuracy: true, maximumAge: 0 });
+            return;
+        }
+
+        setIcon('#fef2f2', 'bi bi-geo-alt-fill', '#dc2626');
+        document.getElementById('vTitle').textContent = 'Location Failed';
+        var reason = '';
+        switch(err.code) {
+            case 1:
+                reason = 'Location permission denied. Please allow location access and try again.';
+                break;
+            case 2:
+                reason = 'Could not determine location. Please check your GPS/location settings.';
+                break;
+            case 3:
+                reason = 'Location request timed out. Please try again.';
+                break;
+            default:
+                reason = 'Location error occurred. Please try again.';
+        }
+        document.getElementById('vSub').textContent = reason;
+        showMsg('err', '<i class="bi bi-exclamation-circle me-1"></i> ' + reason + (geoRetryDowngraded ? ' (retry failed)' : ''));
+        var btn = document.getElementById('retryFpBtn');
+        btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
+        btn.onclick = function() { startGPS(); };
+        btn.style.display = 'flex';
+    };
+
+    locationWatcher = navigator.geolocation.watchPosition(onSuccess, onError, options);
+    fastFallbackTimer = setTimeout(function() {
+        if (locationAccepted) return;
+        var fastCandidate = (bestEstimate && bestEstimate.clustered && bestEstimate.sampleCount >= 2 && bestEstimate.acc <= GPS_MAX_FAST_ACCEPT)
+            ? bestEstimate.toGeolocationPosition()
+            : null;
+        if (fastCandidate) {
+            if (RADIUS_METERS > 0 && CLASSROOM_LAT !== null && CLASSROOM_LNG !== null) {
+                var earlyDist = calculateDistance(fastCandidate.coords.latitude, fastCandidate.coords.longitude, CLASSROOM_LAT, CLASSROOM_LNG);
+                if (earlyDist + fastCandidate.coords.accuracy <= RADIUS_METERS) {
+                    var fastLabel = (bestEstimate && bestEstimate.clustered)
+                        ? 'Location confirmed (' + bestEstimate.sampleCount + '-fix average)'
+                        : 'Location confirmed';
+                    acceptBestLocation(fastCandidate, fastLabel);
+                    return;
+                }
+                console.log('Fast fallback: location appears outside at 3s (' + Math.round(earlyDist) + 'm); continuing to watch for refined fix...');
+            } else {
+                acceptBestLocation(fastCandidate, 'Using best available location');
+            }
+        }
+    }, GPS_FAST_FALLBACK_MS);
+
+    locationTimeoutId = setTimeout(function() {
+        if (locationAccepted) return;
+        clearGpsTimers();
+
+        if (bestEstimate && bestEstimate.clustered && bestEstimate.sampleCount >= 2 && bestEstimate.acc <= GPS_MAX_ACCEPTABLE_ACCURACY) {
+            var timeoutLabel = bestEstimate.clustered
+                ? 'Using ' + bestEstimate.sampleCount + '-fix average'
+                : 'Using best available location';
+            acceptBestLocation(bestEstimate.toGeolocationPosition(), timeoutLabel);
+            return;
+        }
+
+        if (bestLocation || bestEstimate) {
+            setIcon('#fef3c7', 'bi bi-geo-alt-fill', '#d97706');
+            document.getElementById('vTitle').textContent = 'Location Not Stable Yet';
+            document.getElementById('vSub').textContent = 'GPS readings did not agree closely enough to confirm your position.';
+            showMsg('err', 'Move near a window, keep location enabled, and retry. You can also use the teacher’s approved alternative attendance method.');
+            var retryBtn = document.getElementById('retryFpBtn');
+            retryBtn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
+            retryBtn.onclick = function() { startGPS(); };
+            retryBtn.style.display = 'flex';
+            return;
+        }
+
+        onError({ code: 3 });
+    }, options.timeout || GPS_TIMEOUT_MS);
+}
+
+async function submitAttendance(payload, signal) {
+    var token = QR_TOKEN;
+    var isFace = (payload && payload.biometric_method === 'face');
+
+    if (!isFace) {
+        document.getElementById('vTitle').textContent = 'Confirming current location...';
+        document.getElementById('vSub').textContent = 'Checking a fresh GPS fix after device verification.';
+    } else {
+        setCameraStatus('Confirming location & face...', 'pulsing');
+    }
+
+    var freshPosition = GPS_VERIFICATION_ENABLED ? await getFreshStablePosition() : null;
+    if (signal?.aborted) return;
+
+    if (GPS_VERIFICATION_ENABLED && (!freshPosition || !freshPosition.coords ||
+        !validFreshPosition(freshPosition) ||
+        !Number.isFinite(freshPosition.coords.latitude) ||
+        !Number.isFinite(freshPosition.coords.longitude) ||
+        Math.abs(freshPosition.coords.latitude) > 90 ||
+        Math.abs(freshPosition.coords.longitude) > 180 ||
+        !Number.isFinite(freshPosition.coords.accuracy) ||
+        freshPosition.coords.accuracy <= 0 || freshPosition.coords.accuracy > 50)) {
+        if (isFace) resetFaceSubmission();
+        showWeakGpsError(freshPosition?.coords?.accuracy);
+        return;
+    }
+
+    var latitude = freshPosition ? freshPosition.coords.latitude : null;
+    var longitude = freshPosition ? freshPosition.coords.longitude : null;
+    var accuracy = freshPosition ? freshPosition.coords.accuracy : null;
+    if (freshPosition) {
+        document.getElementById('latInput').value = latitude;
+        document.getElementById('lngInput').value = longitude;
+        document.getElementById('accuracyInput').value = accuracy;
+    }
+
+    if (GPS_VERIFICATION_ENABLED && RADIUS_METERS > 0) {
+        if (CLASSROOM_LAT === null || CLASSROOM_LNG === null) {
+            if (isFace) resetFaceSubmission();
+            showTeacherLocationMissingError();
+            return;
+        }
+        var currentDistance = calculateDistance(latitude, longitude, CLASSROOM_LAT, CLASSROOM_LNG);
+        if (currentDistance + accuracy > RADIUS_METERS) {
+            if (isFace) resetFaceSubmission();
+            if (isNearBoundary(currentDistance, accuracy) || currentDistance <= RADIUS_METERS) showLocationUncertainError(currentDistance, accuracy);
+            else showOutsideClassroomError(currentDistance, RADIUS_METERS);
+            return;
+        }
+    }
+
+    var devKey = (typeof window.getOrCreateDeviceKey === 'function')
+        ? window.getOrCreateDeviceKey()
+        : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '');
+
+    var dKeyEl = document.getElementById('deviceKeyInput');
+    var dFpEl = document.getElementById('deviceFingerprintInput');
+    if (dKeyEl && devKey) dKeyEl.value = devKey;
+    if (dFpEl && devKey) dFpEl.value = devKey;
+
+    var reqData = {
+        token: token,
+        latitude: latitude,
+        longitude: longitude,
+        accuracy: accuracy,
+        location_timestamp_ms: freshPosition ? freshPosition.timestamp : null,
+        device_key: devKey,
+        device_fingerprint: devKey
+    };
+
+    if (isFace) {
+        reqData.biometric_method = 'face';
+        reqData.face_challenge = payload.face_challenge;
+        reqData.live_frames = payload.live_frames;
+        if (payload.credential) reqData.credential = payload.credential;
+    } else {
+        reqData.credential = payload;
+    }
+
+    var xhr2 = new XMLHttpRequest();
+    xhr2.open('POST', __QR_CFG__.routes?.verifyComplete || '/qr/verify-complete', true);
+    xhr2.withCredentials = true;
+    xhr2.setRequestHeader('X-CSRF-TOKEN', CSRF);
+    xhr2.setRequestHeader('Content-Type', 'application/json');
+    xhr2.setRequestHeader('Accept', 'application/json');
+    xhr2.onload = function() {
+        var response;
+        try {
+            response = JSON.parse(xhr2.responseText);
+        } catch (e) {
+            if (isFace) handleFaceError('Unable to read server response. Please try again.');
+            else showFpError('Unable to read server response. Please try again.');
+            return;
+        }
+
+        if (xhr2.status === 200 && response.success) {
+            fingerprintInProgress = false;
+
+            setStep(4);
+
+            if (isFace) {
+                var oval = document.getElementById('faceOvalGuide');
+                if (oval) oval.className = 'face-oval-guide matched';
+                var checkEl = document.getElementById('faceSuccessCheck');
+                if (checkEl) checkEl.style.display = 'flex';
+                var laser = document.getElementById('faceLaserLine');
+                if (laser) laser.style.display = 'none';
+
+                document.getElementById('faceLivenessStatus').textContent = response.face_verified ? 'Liveness passed' : 'Attendance already recorded';
+                setCameraStatus(response.face_verified ? 'Liveness and identity verified' : 'Attendance already recorded', '');
+                showMsg('ok', response.face_verified ? 'Attendance recorded.' : 'Attendance was already recorded.');
+
+                setTimeout(function() {
+                    stopCamera();
+                    window.location.href = response.redirect || '/home';
+                }, 800);
+            } else {
+                setIcon('#f0fdf4', 'bi bi-fingerprint', '#16a34a');
+                document.getElementById('vTitle').textContent = 'Identity Verified';
+                document.getElementById('vSub').textContent = 'Clocking you in now...';
+                showMsg('ok', 'Fingerprint confirmed.', 'bi bi-check-circle');
+                window.location.href = response.redirect || '/home';
+            }
+            return;
+        }
+
+        if (response.error_type === 'teacher_location_unavailable') {
+            if (isFace) resetFaceSubmission();
+            showTeacherLocationMissingError();
+            return;
+        }
+
+        if (response.error_type === 'unreliable_gps') {
+            if (isFace) resetFaceSubmission();
+            showWeakGpsError(response.accuracy || accuracy);
+            return;
+        }
+
+        if (response.error_type === 'location_uncertain' || response.error_type === 'stale_location') {
+            if (isFace) resetFaceSubmission();
+            showLocationUncertainError(response.distance, accuracy);
+            return;
+        }
+
+        if (response.error_type === 'outside_classroom') {
+            if (isFace) resetFaceSubmission();
+            showOutsideClassroomError(response.distance || 0, response.radius || RADIUS_METERS);
+            return;
+        }
+
+        if (isFace) {
+            handleFaceError(response.message || 'Face verification failed. Please try again.', response.code);
+        } else {
+            showFpError(response.message || 'Clock-in failed. Please try again.');
+        }
+    };
+    xhr2.onerror = function() {
+        if (isFace) handleFaceError('Network error while clocking in. Please try again.');
+        else showFpError('Network error while clocking in. Please try again.');
+    };
+    xhr2.timeout = 35000;
+    xhr2.ontimeout = xhr2.onerror;
+    signal?.addEventListener('abort', () => xhr2.abort(), { once: true });
+    xhr2.send(JSON.stringify(reqData));
+}
+
+function startBiometric() {
+    var selector = document.getElementById('methodSelector');
+    if (selector && HAS_FACE_METHOD && HAS_FINGERPRINT) {
+        selector.style.display = 'flex';
+    }
+
+    // Never automatically invoke a biometric prompt without explicit user interaction.
+    if (ACTIVE_METHOD === 'face' && HAS_FACE_METHOD) {
+        showFaceIntro();
+    } else if (HAS_FINGERPRINT) {
+        showFingerprintReady();
+    } else if (HAS_FACE_METHOD) {
+        showFaceIntro();
+    } else {
+        showMsg('err', 'No biometric method is registered on your account. Register a device in Settings or ask your instructor for help.');
+    }
+}
+
+function switchMethod(method) {
+    if (faceSubmitting || fingerprintInProgress) return;
+    ACTIVE_METHOD = method;
+
+    var btnFace = document.getElementById('btnMethodFace');
+    var btnFp = document.getElementById('btnMethodFp');
+    if (btnFace) btnFace.classList.toggle('active', method === 'face');
+    if (btnFp) btnFp.classList.toggle('active', method === 'fingerprint');
+
+    hideMsg();
+    if (method === 'face') {
+        fingerprintController?.abort();
+        document.getElementById('retryFpBtn').style.display = 'none';
+        document.getElementById('vIcon').style.display = 'none';
+        document.getElementById('vTitle').style.display = 'none';
+        document.getElementById('vSub').style.display = 'none';
+        showFaceIntro();
+    } else {
+        stopCamera();
+        document.getElementById('faceScanArea').style.display = 'none';
+        showFingerprintReady();
+    }
+}
+
+async function showFingerprintReady() {
+    fingerprintController?.abort();
+    fingerprintInProgress = false;
+    stopCamera();
+    var scanArea = document.getElementById('faceScanArea');
+    if (scanArea) scanArea.style.display = 'none';
+    document.getElementById('vIcon').style.display = 'flex';
+    document.getElementById('vTitle').style.display = 'block';
+    document.getElementById('vSub').style.display = 'block';
+    hideMsg();
+
+    var btn = document.getElementById('retryFpBtn');
+    setSpinner();
+    document.getElementById('vTitle').textContent = 'Checking device compatibility';
+    document.getElementById('vSub').textContent = 'Verifying whether this device supports platform authentication…';
+    btn.style.display = 'none';
+
+    var capability = await (window.DevicePasskeys?.check('get') || { available: false, reason: 'unsupported' });
+    if (ACTIVE_METHOD !== 'fingerprint') return;
+
+    if (!capability.available) {
+        setIcon('#fef3c7', 'bi bi-exclamation-triangle', '#d97706');
+        document.getElementById('vTitle').textContent = 'Device Authentication Unavailable';
+        document.getElementById('vSub').textContent = window.DevicePasskeys?.message(capability, 'get')
+            || 'This device or browser does not support built-in biometric/passkey verification.';
+        showMsg('err', '<i class="bi bi-info-circle me-1"></i> ' + (HAS_FACE_METHOD
+            ? 'Switch to Live Face Match above or ask your instructor for assistance.'
+            : 'Ask your instructor for an approved check-in fallback.'));
+        btn.style.display = 'none';
+        return;
+    }
+
+    var isNativeFp = Boolean(capability.supportsFingerprintSpecificUi);
+    setIcon('rgba(52, 211, 153, 0.14)', isNativeFp ? 'bi bi-fingerprint' : 'bi bi-shield-check', '#34d399');
+    document.getElementById('vTitle').textContent = isNativeFp ? 'Ready for Fingerprint Verification' : 'Ready for Device Verification';
+    document.getElementById('vSub').textContent = capability.disclaimer
+        || 'Tap the button below to trigger your operating system’s biometric or screen-lock verification prompt.';
+    btn.innerHTML = '<i class="bi ' + (isNativeFp ? 'bi-fingerprint' : 'bi-shield-check') + '"></i> '
+        + (isNativeFp ? 'Verify Fingerprint' : 'Verify with This Device');
+    btn.onclick = function() { doFingerprint(false); };
+    btn.style.display = 'flex';
+}
+
+function showFaceIntro() {
+    fingerprintController?.abort();
+    stopCamera();
+    document.getElementById('faceScanArea').style.display = 'block';
+    document.getElementById('faceAttendanceNotice').hidden = false;
+    document.getElementById('faceCapturePanel').hidden = true;
+    document.getElementById('btnCancelFace').hidden = true;
+    document.getElementById('btnRetryFace').hidden = true;
+    document.getElementById('retryFpBtn').style.display = 'none';
+    ['vIcon', 'vTitle', 'vSub'].forEach(id => document.getElementById(id).style.display = 'none');
+    hideMsg();
+}
+
+async function startFaceScan() {
+    if (faceSubmitting) return;
+    showFaceIntro();
+    const attempt = new AbortController();
+    faceAttempt = attempt;
+    const { signal } = attempt;
+    const video = document.getElementById('faceCameraVideo');
+    const progress = document.getElementById('faceCaptureProgress');
+    const progressLabel = document.getElementById('faceProgressLabel');
+    const instruction = document.getElementById('facePoseInstruction');
+    const confirmation = document.getElementById('faceCaptureConfirmation');
+    const status = document.getElementById('faceLivenessStatus');
+    document.getElementById('faceAttendanceNotice').hidden = true;
+    document.getElementById('faceCapturePanel').hidden = false;
+    document.getElementById('btnCancelFace').hidden = false;
+    document.getElementById('faceOvalGuide').className = 'face-oval-guide';
+    document.getElementById('faceSuccessCheck').style.display = 'none';
+    progress.value = 0;
+    progressLabel.textContent = '0/5 angles captured';
+    confirmation.textContent = '';
+    instruction.textContent = 'Position your face inside the oval.';
+    status.textContent = 'Liveness check pending';
+    setCameraStatus('Starting camera…', 'searching');
+
+    let detector;
+    try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error('This browser cannot open the camera. Use device verification or ask your teacher for help.');
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
+            audio: false,
+        });
+        if (signal.aborted) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+        }
+        activeStream = stream;
+        video.srcObject = stream;
+        stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
+            if (!signal.aborted) handleFaceError('The camera was disconnected. Try again or use device verification.');
+        }, { once: true }));
+        await video.play();
+        signal.throwIfAborted();
+        faceLighting?.start(stream);
+        setCameraStatus('Preparing face detection…', 'searching');
+        const guidance = await import(FACE_GUIDANCE_URL);
+        signal.throwIfAborted();
+        detector = await guidance.createDetector();
+        signal.throwIfAborted();
+
+        const devKey = typeof window.getOrCreateDeviceKey === 'function' ? window.getOrCreateDeviceKey() : '';
+        const response = await fetch(__QR_CFG__.routes?.verifyOptions || '/qr/verify-options', {
+            method: 'POST',
+            credentials: 'same-origin',
+            signal,
+            headers: {
+                'X-CSRF-TOKEN': CSRF,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                ...(devKey ? { 'X-Device-Key': devKey, 'X-Device-Fingerprint': devKey } : {}),
+            },
+            body: JSON.stringify({ token: QR_TOKEN, biometric_method: 'face' }),
+        });
+        const options = await response.json().catch(() => ({}));
+        signal.throwIfAborted();
+        const challenge = options.face_challenge;
+        if (!response.ok || !challenge?.id || challenge.poses?.length !== 5 || !challenge.expires_in) {
+            throw new Error(options.message || 'Unable to start the camera check. Please scan the QR again.');
+        }
+        const frames = await guidance.captureSequence({
+            video,
+            canvas: document.getElementById('faceCaptureCanvas'),
+            detector,
+            poses: challenge.poses,
+            signal,
+            expiresIn: challenge.expires_in,
+            onGuide(message, state, direction) {
+                if (instruction.textContent !== direction) instruction.textContent = direction;
+                setCameraStatus(message, state);
+            },
+            onProgress(count, pose) {
+                progress.value = count;
+                progressLabel.textContent = count + '/5 angles captured';
+                confirmation.textContent = { front: 'Front', left: 'Left', right: 'Right', up: 'Upward', down: 'Downward' }[pose] + ' view captured.';
+                window.triggerHaptic?.('light');
+            },
+        });
+        signal.throwIfAborted();
+        closeFaceStream();
+        let credential = null;
+        if (['fingerprint', 'fingerprint_and_device'].includes(FACE_ADDITIONAL_FACTOR)) {
+            setCameraStatus('Confirm with your registered device.', 'pulsing');
+            credential = await window.DevicePasskeys.verifyFingerprint({ ...options, timeout: 20000 }, signal, true);
+        }
+        signal.throwIfAborted();
+        faceSubmitting = true;
+        document.getElementById('btnCancelFace').hidden = true;
+        document.querySelectorAll('#methodSelector button').forEach(button => button.disabled = true);
+        status.textContent = 'Checking liveness and identity…';
+        await submitAttendance({
+            biometric_method: 'face',
+            face_challenge: challenge.id,
+            live_frames: frames,
+            credential,
+        }, signal);
+    } catch (error) {
+        if (!signal.aborted) {
+            const message = error.name === 'NotAllowedError'
+                ? 'Camera or device permission was declined. Try again or ask your teacher for help.'
+                : (error instanceof TypeError ? 'The camera check could not connect. Try again or use device verification.' : error.message);
+            handleFaceError(message || 'The camera check could not start. Try again or use device verification.');
+        }
+    } finally {
+        detector?.close();
+    }
+}
+
+function closeFaceStream() {
+    faceLighting?.stop();
+    activeStream?.getTracks().forEach(track => track.stop());
+    activeStream = null;
+    const video = document.getElementById('faceCameraVideo');
+    if (video) video.srcObject = null;
+    const canvas = document.getElementById('faceCaptureCanvas');
+    if (canvas) canvas.width = 0;
+}
+
+function stopCamera() {
+    faceAttempt?.abort();
+    faceAttempt = null;
+    closeFaceStream();
+}
+
+function setCameraStatus(text, state) {
+    const message = document.getElementById('cameraStatusText');
+    if (message && message.textContent !== text) message.textContent = text;
+    const dot = document.getElementById('cameraStatusDot');
+    if (dot) dot.className = 'status-dot ' + (state || '');
+}
+
+function resetFaceSubmission() {
+    faceSubmitting = false;
+    stopCamera();
+    document.getElementById('btnCancelFace').hidden = true;
+    document.getElementById('btnRetryFace').hidden = false;
+    document.querySelectorAll('#methodSelector button').forEach(button => button.disabled = false);
+}
+
+function handleFaceError(message, code) {
+    resetFaceSubmission();
+    document.getElementById('faceOvalGuide').className = 'face-oval-guide mismatch';
+    document.getElementById('faceLivenessStatus').textContent = ({
+        LIVENESS_FAILED: 'Liveness check failed',
+        LIVENESS_UNCERTAIN: 'Liveness inconclusive',
+        LIVE_POSE_MISMATCH: 'Movement check failed',
+        BIOMETRIC_MISMATCH: 'Liveness passed. Face did not match.',
+        IDENTITY_UNCERTAIN: 'Liveness passed. Face match inconclusive.',
+    })[code] || 'Camera check incomplete';
+    setCameraStatus('Camera check unsuccessful', 'err');
+    showMsg('err', '');
+    document.getElementById('vMsg').textContent = message;
+}
+
+window.addEventListener('pagehide', stopCamera);
+document.addEventListener('visibilitychange', function () {
+    if (document.hidden && faceAttempt && activeStream && !faceSubmitting) {
+        handleFaceError('The camera paused when you left this page. Start a new check to continue.');
+    }
+});
+window.addEventListener('pageshow', function (event) {
+    if (event.persisted && ACTIVE_METHOD === 'face' && HAS_FACE_METHOD) {
+        if (faceSubmitting) resetFaceSubmission();
+        showFaceIntro();
+    }
+});
+async function doFingerprint(allowSavedPasskey = false) {
+    if (fingerprintInProgress) return;
+    fingerprintController?.abort();
+    const controller = new AbortController();
+    fingerprintController = controller;
+    const signal = controller.signal;
+    fingerprintInProgress = true;
+    stopCamera();
+    const scanArea = document.getElementById('faceScanArea');
+    if (scanArea) scanArea.style.display = 'none';
+    document.getElementById('vIcon').style.display = 'flex';
+    document.getElementById('vTitle').style.display = 'block';
+    document.getElementById('vSub').style.display = 'block';
+    document.getElementById('retryFpBtn').style.display = 'none';
+    setSpinner();
+    document.getElementById('vTitle').textContent = 'Verify your fingerprint';
+    document.getElementById('vSub').textContent = 'Preparing your device prompt…';
+    hideMsg();
+
+    let lookupTimer;
+    try {
+        const capability = await window.DevicePasskeys.check('get');
+        if (signal.aborted) return;
+        if (!capability.available) {
+            showFpError(window.DevicePasskeys.message(capability, 'get') || 'Device verification is unavailable on this browser.');
+            return;
+        }
+        lookupTimer = setTimeout(() => {
+            controller.abort();
+            showFpError('The verification request timed out. Check your connection and try again.');
+        }, 15000);
+        const devKey = window.getOrCreateDeviceKey?.() || localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '';
+        const response = await fetch(__QR_CFG__.routes?.verifyOptions || '/qr/verify-options', {
+            method: 'POST', credentials: 'same-origin', signal,
+            headers: { 'X-CSRF-TOKEN': CSRF, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ token: QR_TOKEN, device_key: devKey, device_fingerprint: devKey })
+        });
+        const opts = await response.json().catch(() => ({}));
+        clearTimeout(lookupTimer);
+        if (signal.aborted) return;
+        if (!response.ok || !opts.success || !opts.challenge) {
+            showFpError(opts.message || 'Could not start verification for this attendance session. Try again or scan the current QR code.');
+            return;
+        }
+        var scanButton = document.getElementById('retryFpBtn');
+        var requestScan = async function() {
+            if (signal.aborted) return;
+            fingerprintInProgress = true;
+            scanButton.style.display = 'none';
+            document.getElementById('vTitle').textContent = 'Awaiting device verification';
+            document.getElementById('vSub').textContent = 'Follow the native biometric or screen-lock prompt shown by your device.';
+            try {
+                var credentialData = await window.DevicePasskeys.verifyFingerprint(opts, signal, allowSavedPasskey);
+                if (signal.aborted) return;
+                setStep(4);
+                setIcon('#f0fdf4', 'bi bi-shield-check', '#16a34a');
+                document.getElementById('vTitle').textContent = 'Validating on server';
+                document.getElementById('vSub').textContent = 'Confirming your cryptographic verification and recording attendance…';
+                document.getElementById('credentialInput').value = JSON.stringify(credentialData);
+                await submitAttendance(credentialData, signal);
+            } catch (err) {
+                if (signal.aborted) return;
+                if (err.canCheckSavedPasskey) {
+                    showFpError(
+                        'No matching credential was recognized on this device. Register this device or check your saved passkeys.',
+                        { href: __QR_CFG__.routes?.fingerprintSetup || '/settings/biometrics/fingerprint', label: 'Register this device' }
+                    );
+                    scanButton.textContent = 'Use a previously saved passkey';
+                    scanButton.onclick = () => doFingerprint(true);
+                } else {
+                    var classified = window.DevicePasskeys?.classifyError
+                        ? window.DevicePasskeys.classifyError(err, 'verify')
+                        : { message: 'Device verification could not finish. Try again.' };
+                    var extraAction = ['NotAllowedError', 'InvalidStateError', 'NotFoundError'].includes(err.name)
+                        ? { href: __QR_CFG__.routes?.fingerprintSetup || '/settings/biometrics/fingerprint', label: 'Manage registered devices' }
+                        : null;
+                    showFpError(classified.message, extraAction);
+                }
+            }
+        };
+        if (window.DevicePasskeys.needsTap('get', opts, allowSavedPasskey)) {
+            var readyAt = performance.now();
+            fingerprintInProgress = false;
+            document.getElementById('vTitle').textContent = 'Ready to verify';
+            document.getElementById('vSub').textContent = 'Tap below to open your device authentication prompt.';
+            scanButton.textContent = 'Open device prompt';
+            scanButton.style.display = 'flex';
+            scanButton.onclick = function() {
+                if (performance.now() - readyAt >= 45000) doFingerprint(allowSavedPasskey);
+                else requestScan();
+            };
+        } else {
+            requestScan();
+        }
+    } catch (error) {
+        if (!signal.aborted) showFpError('Could not prepare the fingerprint prompt. Check your connection and try again.');
+    } finally {
+        clearTimeout(lookupTimer);
+    }
+}
+
+window.addEventListener('pageshow', event => {
+    if (event.persisted && fingerprintController?.signal.aborted && ACTIVE_METHOD === 'fingerprint') {
+        showFpError('The previous fingerprint check ended. Start a new check to continue.');
+    }
+});
+
+function submitForm(msg) {
+    revealStatusHeader();
+    setIcon('#fef2f2', 'bi bi-exclamation-circle', '#dc2626');
+    document.getElementById('vTitle').textContent = 'Unable to Clock In';
+    document.getElementById('vSub').textContent = msg;
+    showMsg('err', msg, 'bi bi-exclamation-circle');
+}
+
+function showTeacherLocationMissingError() {
+    fingerprintInProgress = false;
+    revealStatusHeader();
+    setIcon('#fef3c7', 'bi bi-laptop', '#d97706');
+    document.getElementById('vTitle').textContent = 'Teacher Location Unavailable';
+    document.getElementById('vSub').textContent = 'Reference location for this session has not been set.';
+    showMsg('err', "The teacher's laptop location is not available for this session. Please ask your instructor to enable location on their laptop.", 'bi bi-exclamation-triangle-fill');
+    var btn = document.getElementById('retryFpBtn');
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh Page';
+    btn.onclick = function() { window.location.reload(); };
+    btn.style.display = 'flex';
+}
+
+function showWeakGpsError(acc) {
+    fingerprintInProgress = false;
+    revealStatusHeader();
+    setIcon('#fef2f2', 'bi bi-geo', '#dc2626');
+    document.getElementById('vTitle').textContent = 'Location Signal Unreliable';
+    var accMsg = (acc && acc > 0) ? ' (±' + Math.round(acc) + 'm)' : '';
+    document.getElementById('vSub').textContent = 'Location readings are weak or unstable' + accMsg + '.';
+    showMsg('err', 'Keep Wi-Fi and precise location enabled, wait for a better fix, then retry. If it remains unreliable indoors, ask your instructor for help.', 'bi bi-exclamation-triangle-fill');
+    var btn = document.getElementById('retryFpBtn');
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
+    btn.onclick = function() { startGPS(); };
+    btn.style.display = 'flex';
+}
+
+function showLocationUncertainError(dist, accuracy) {
+    fingerprintInProgress = false;
+    revealStatusHeader();
+    setIcon('#fef3c7', 'bi bi-geo-alt-fill', '#d97706');
+    document.getElementById('vTitle').textContent = 'Location Needs Another Check';
+    document.getElementById('vSub').textContent = 'The indoor location reading is too close to the boundary to decide.';
+    showMsg('err', 'Try again with location services on and Wi-Fi enabled. If GPS stays uncertain while you are in class, ask your instructor for an approved attendance fallback.', 'bi bi-exclamation-triangle-fill');
+    var btn = document.getElementById('retryFpBtn');
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
+    btn.onclick = function() { startGPS(); };
+    btn.style.display = 'flex';
+}
+
+function showOutsideClassroomError(dist, limit) {
+    fingerprintInProgress = false;
+    revealStatusHeader();
+    setIcon('#fef2f2', 'bi bi-geo-alt-fill', '#dc2626');
+    document.getElementById('vTitle').textContent = 'Failed to Scan';
+    const roundedDist = Math.round(dist);
+    document.getElementById('vSub').textContent = 'You are outside the classroom (' + roundedDist.toLocaleString() + 'm away).';
+    showMsg('err', 'Outside Classroom: Your phone is ' + roundedDist.toLocaleString() + 'm from the session center (limit ' + limit + 'm). If you are beside the instructor, ask them to check the saved center or use the verified campus anchor.', 'bi bi-x-circle-fill');
+    var btn = document.getElementById('retryFpBtn');
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
+    btn.onclick = function() { startGPS(); };
+    btn.style.display = 'flex';
+
+    showOutsideRangePopup({
+        distance: dist,
+        radius: limit,
+        message: 'You are ' + roundedDist.toLocaleString() + 'm from the session center (limit ' + limit + 'm). If you are beside the instructor, ask them to check the saved center or use the verified campus anchor.'
+    });
+}
+
+function showOutsideRangePopup(data) {
+    const modal = document.getElementById('outsideRangePopupModal');
+    if (!modal) return;
+
+    const rawDist = (data.distance !== undefined && data.distance !== null) ? Number(data.distance) : 
+                    ((data.dist !== undefined && data.dist !== null) ? Number(data.dist) : null);
+    const rawRadius = (data.radius !== undefined && data.radius !== null) ? Number(data.radius) : 
+                      ((data.limit !== undefined && data.limit !== null) ? Number(data.limit) : 50);
+
+    const dist = (rawDist !== null && !isNaN(rawDist)) ? Math.round(rawDist) : null;
+    const radius = !isNaN(rawRadius) ? Math.round(rawRadius) : 50;
+
+    const distEl = document.getElementById('outsideRangeDetectedDist');
+    const radEl = document.getElementById('outsideRangeAllowedRadius');
+    const msgEl = document.getElementById('outsideRangeMessage');
+
+    if (distEl) distEl.textContent = dist !== null ? (dist.toLocaleString() + 'm away') : 'Out of range';
+    if (radEl) radEl.textContent = radius + 'm radius';
+    if (msgEl && data.message) {
+        msgEl.textContent = data.message;
+    }
+
+    modal.style.display = 'flex';
+    if (window.triggerHaptic) window.triggerHaptic('error');
+}
+
+function closeOutsideRangePopup() {
+    const modal = document.getElementById('outsideRangePopupModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function retryScanFromOutsidePopup() {
+    closeOutsideRangePopup();
+    startGPS();
+}
+
+function showFpError(msg, actionLink) {
+    fingerprintInProgress = false; // Reset the flag on error
+    revealStatusHeader();
+    setIcon('#fef2f2', 'bi bi-fingerprint', '#dc2626');
+    document.getElementById('vTitle').textContent = 'Fingerprint Required';
+    document.getElementById('vSub').textContent = 'You must verify your fingerprint to clock in.';
+    showMsg('err', msg, 'bi bi-exclamation-circle', actionLink);
+    var btn = document.getElementById('retryFpBtn');
+    btn.innerHTML = '<i class="bi bi-fingerprint"></i> Try Fingerprint Again';
+    btn.onclick = function() { doFingerprint(); };
+    btn.style.display = 'flex';
+}

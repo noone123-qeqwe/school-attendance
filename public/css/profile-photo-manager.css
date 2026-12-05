@@ -193,8 +193,8 @@
     top: 0;
     left: 0;
     width: 100vw;
-    height: 100vh;
-    z-index: 105000;
+    height: 100dvh;
+    z-index: var(--sf-z-modal, 1800);
     overflow-x: hidden;
     overflow-y: auto;
     background: rgba(0, 0, 0, 0.75);
@@ -273,7 +273,7 @@
     display: block;
     max-width: none !important;
     max-height: none !important;
-    will-change: transform, width, height;
+    will-change: transform;
 }
 
 .ppm-crop-overlay-ring {
@@ -441,7 +441,7 @@
     font-weight: 600;
     display: flex;
     align-items: center;
-    z-index: 106000;
+    z-index: var(--sf-z-toast, 2200);
     animation: ppmToastIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

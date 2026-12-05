@@ -117,7 +117,7 @@
                 </div>
             </a>
 
-            <a href="{{ route('student.calendar', ['status' => 'absent']) }}" class="sf-kpi-tile">
+            <a href="{{ route('student.calendar', ['status' => 'Absent']) }}" class="sf-kpi-tile">
                 <div class="sf-kpi-top">
                     <span class="sf-kpi-label">Standing</span>
                     <svg class="sf-kpi-icon is-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
@@ -147,7 +147,7 @@
             <div class="sf-identity-greeting" style="margin-bottom:0;">
                 <span class="sf-spark">✦ {{ $greetingText }}</span>
             </div>
-            <h1>{{ $shell['shortName'] }}</h1>
+            <div class="sf-mobile-greeting-name">{{ $shell['shortName'] }}</div>
             @if($mobileCourseMeta !== '')
                 <div class="sf-identity-meta">{{ $mobileCourseMeta }}</div>
             @endif
@@ -179,14 +179,14 @@
                 <span class="sf-kpi-sub">{{ $totalUnitsFormatted }} units</span>
             </div>
         </a>
-        <a href="{{ route('student.calendar', ['status' => 'absent']) }}" class="sf-kpi-tile">
+        <a href="{{ route('student.calendar', ['status' => 'Absent']) }}" class="sf-kpi-tile">
             <div class="sf-kpi-top">
-                <span class="sf-kpi-label">Absences</span>
-                <svg class="sf-kpi-icon is-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+                <span class="sf-kpi-label">Standing</span>
+                <svg class="sf-kpi-icon is-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
             </div>
             <div class="sf-kpi-val-row">
-                <span class="sf-kpi-val {{ $unresolvedAbsencesCount === 0 ? 'is-emerald' : 'is-danger' }}">{{ $unresolvedAbsencesCount }}</span>
-                <span class="sf-kpi-sub">{{ $unresolvedAbsencesCount === 0 ? 'clear' : 'unexcused' }}</span>
+                <span class="sf-kpi-val {{ $attentionCount === 0 ? 'is-emerald' : 'is-danger' }}">{{ $attentionCount === 0 ? 'Clear' : $attentionCount }}</span>
+                <span class="sf-kpi-sub">{{ $attentionCount === 0 ? '0 flags' : \Illuminate\Support\Str::plural('flag', $attentionCount) }}</span>
             </div>
         </a>
         <a href="{{ route('excuses') }}" class="sf-kpi-tile">
@@ -302,7 +302,7 @@
                         </a>
                     </div>
                     @if($peerAvailable)
-                        <a href="{{ route('peer-snap.index') }}" class="sf-link" style="margin-top:9px;font-size:11.5px;">
+                        <a href="{{ route('peer-snap.index') }}" class="sf-btn sf-btn-ghost sf-btn-sm" style="margin-top:9px;width:100%;">
                             Need phone backup? Use Peer Snap →
                         </a>
                     @endif
@@ -415,7 +415,7 @@
                                         @if($slotStatusText)
                                             <span class="sf-pill {{ $slotPillTone }}">{{ $slotStatusText }}</span>
                                         @elseif($slot->active_session)
-                                            <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary sf-btn-sm sf-desktop-only">Check in</a>
+                                            <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary sf-btn-sm">Check in</a>
                                         @endif
                                         <span class="sf-sched-time">{{ $slot->start_time->format('g:i A') }} – {{ $slot->end_time->format('g:i A') }}</span>
                                     </div>
@@ -739,23 +739,23 @@
 (function () {
     'use strict';
 
-    // 1. Live Clock
-    function tickClock() {
+    // 1. Unified Live Clock & Hero Countdown (skips hidden viewport nodes)
+    const mqMobile = window.matchMedia('(max-width: 767.98px)');
+    function tickLiveTimers() {
         if (document.hidden) return;
         const now = new Date();
-        const dDesk = document.getElementById('studentDateDesktop');
-        const tDesk = document.getElementById('studentClockDesktop');
-        const dMob = document.getElementById('studentDateMobile');
-        const tMob = document.getElementById('studentClockMobile');
-        if (dDesk) dDesk.textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
-        if (tDesk) tDesk.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
-        if (dMob) dMob.textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-        if (tMob) tMob.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-    }
+        if (mqMobile.matches) {
+            const dMob = document.getElementById('studentDateMobile');
+            const tMob = document.getElementById('studentClockMobile');
+            if (dMob) dMob.textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+            if (tMob) tMob.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+        } else {
+            const dDesk = document.getElementById('studentDateDesktop');
+            const tDesk = document.getElementById('studentClockDesktop');
+            if (dDesk) dDesk.textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+            if (tDesk) tDesk.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+        }
 
-    // 2. Live Hero Countdown (Dd Hh Mm Ss)
-    function tickCountdown() {
-        if (document.hidden) return;
         const el = document.getElementById('sfHeroCountdown');
         if (!el) return;
         const targetMs = Number(el.dataset.targetMs || 0);
@@ -778,10 +778,8 @@
         el.textContent = prefix + ' ' + parts.join(' ');
     }
 
-    tickClock();
-    tickCountdown();
-    setInterval(tickClock, 1000);
-    setInterval(tickCountdown, 1000);
+    tickLiveTimers();
+    setInterval(tickLiveTimers, 1000);
 
     // 3. Schedule Segmented Filter Tabs
     const tabBtns = document.querySelectorAll('[data-sched-tab]');

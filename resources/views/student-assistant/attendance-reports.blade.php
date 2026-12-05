@@ -69,11 +69,17 @@
                 </div>
 
                 <div class="assistant-report-form-actions">
-                    <button type="submit" class="assistant-button assistant-button--primary">
+                    <button type="submit" id="assistantReportSubmitBtn" class="assistant-button assistant-button--primary">
                         <i class="bi bi-send" aria-hidden="true"></i> Send for teacher review
                     </button>
                 </div>
             </form>
+            <script @cspNonce>
+            document.querySelector('.assistant-report-form')?.addEventListener('submit', function () {
+                const btn = document.getElementById('assistantReportSubmitBtn');
+                if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+            });
+            </script>
         @endif
     @endif
 

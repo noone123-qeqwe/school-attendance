@@ -4,10 +4,8 @@
 
 @section('content')
 <style>
-    body { background: #100608; color: #f8e7d3; font-family: 'Inter', sans-serif; }
-    
     .legal-wrapper {
-        min-height: calc(100vh - 70px);
+        min-height: calc(100dvh - 70px);
         padding: 36px 20px 60px 20px;
         background: radial-gradient(circle at 10% 10%, rgba(216, 179, 92, 0.09), transparent 30%),
                     radial-gradient(circle at 90% 90%, rgba(138, 21, 21, 0.15), transparent 40%),
@@ -43,7 +41,7 @@
     }
 
     .legal-title {
-        font-family: 'Outfit', sans-serif;
+        font-family: var(--sf-font-sans, 'Inter', sans-serif);
         font-size: 2rem;
         font-weight: 800;
         color: #ffffff;
@@ -108,7 +106,7 @@
         position: sticky;
         top: 85px;
         backdrop-filter: blur(16px);
-        max-height: calc(100vh - 120px);
+        max-height: calc(100dvh - 120px);
         overflow-y: auto;
     }
     .legal-toc-title {
@@ -137,7 +135,7 @@
         font-size: 0.84rem;
         color: rgba(248, 231, 211, 0.75);
         text-decoration: none;
-        transition: all 0.2s ease;
+        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
         line-height: 1.35;
     }
     .legal-toc-links li a:hover {
@@ -168,7 +166,7 @@
         border-bottom: none;
     }
     .policy-section h3 {
-        font-family: 'Outfit', sans-serif;
+        font-family: var(--sf-font-sans, 'Inter', sans-serif);
         font-size: 1.35rem;
         font-weight: 700;
         color: #d8b35c;
@@ -253,7 +251,7 @@
         font-size: 0.88rem;
         font-weight: 600;
         text-decoration: none;
-        transition: all 0.2s ease;
+        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
         cursor: pointer;
         border: 1px solid transparent;
     }
@@ -299,7 +297,7 @@
         body { background: #fff !important; color: #000 !important; }
         .legal-wrapper { background: none !important; padding: 0 !important; }
         .legal-hero, .legal-content-card { box-shadow: none !important; border: 1px solid #ddd !important; color: #000 !important; }
-        .legal-toc, .legal-actions, .meta-badges, .burger-btn, #sidebar, .top-header { display: none !important; }
+        .legal-toc, .legal-actions, .meta-badges, .burger-btn, #sidebar, .top-header, .sf-topbar, .sf-bottom-nav { display: none !important; }
         .policy-section h3 { color: #8a1515 !important; }
         .policy-section p, .policy-section li { color: #222 !important; }
     }
@@ -358,7 +356,7 @@
             </aside>
 
             <!-- Terms Body -->
-            <main class="legal-content-card">
+            <article class="legal-content-card">
                 {!! $terms['content'] !!}
 
                 <!-- Action links -->
@@ -384,7 +382,7 @@
                         </button>
                     </div>
                 </div>
-            </main>
+            </article>
         </div>
 
     </div>

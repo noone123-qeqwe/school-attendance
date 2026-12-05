@@ -55,45 +55,23 @@ class VisualConsistencyAuditTest extends TestCase
 
     public function test_shared_stylesheets_strip_redundant_avatar_logo_and_icon_containers(): void
     {
-        $masterCss = file_get_contents(public_path('css/student-portal-master.css'));
-        $navCss = file_get_contents(public_path('css/student-portal-navigation.css'));
         $mobileCss = file_get_contents(public_path('css/mobile-enterprise.css'));
         $modernCss = file_get_contents(public_path('css/system-ui-modern.css'));
         $premiumCss = file_get_contents(public_path('css/premium.css'));
         $adminThemeCss = file_get_contents(public_path('css/admin-theme.css'));
-        $desktopUxCss = file_get_contents(public_path('css/student-desktop-ux.css'));
-        $dashboardCss = file_get_contents(public_path('css/student-dashboard.css'));
         $loginCss = file_get_contents(public_path('css/auth-login.css'));
         $settingsCss = file_get_contents(public_path('css/settings-page.css'));
-        $desktopSettingsCss = file_get_contents(public_path('css/student-desktop-settings.css'));
 
         foreach ([
-            $masterCss,
-            $navCss,
             $mobileCss,
             $modernCss,
             $premiumCss,
             $adminThemeCss,
-            $desktopUxCss,
-            $dashboardCss,
             $loginCss,
             $settingsCss,
-            $desktopSettingsCss,
         ] as $css) {
             $this->assertIsString($css);
         }
-
-        // Student header avatar trigger must not sit in a boxed rectangular outline.
-        $this->assertStringContainsString('body.student-portal .top-header :is(.burger-btn, .notif-btn, #headerSearchBar, .mobile-back-btn)', $masterCss);
-        $this->assertMatchesRegularExpression('/body\.student-portal\s+\.top-header\s+\.header-account-trigger\s*\{[^}]*border:\s*none\s*!important;[^}]*border-radius:\s*999px\s*!important;/s', $masterCss);
-        $this->assertStringContainsString('body.student-portal .top-header .header-account-trigger:focus-visible', $masterCss);
-        $this->assertMatchesRegularExpression('/body\.student-portal\s+\.top-header\s+\.header-profile-img\s*\{[^}]*border-radius:\s*50%\s*!important;/s', $masterCss);
-        $this->assertMatchesRegularExpression('/body\.student-mobile-portal\s+\.header-avatar-pill\s*\{[^}]*border:\s*none\s*!important;[^}]*border-radius:\s*50%\s*!important;/s', $masterCss);
-
-        // Desktop student nav preserves circular avatar without outer bordered box.
-        $this->assertStringContainsString('body.student-portal .top-header :is(.burger-btn, .notif-btn)', $navCss);
-        $this->assertMatchesRegularExpression('/body\.student-portal\s+\.top-header\s+\.header-profile-img\s*\{[^}]*border-radius:\s*50%;/s', $navCss);
-        $this->assertDoesNotMatchRegularExpression('/body\.student-portal\s+\.top-header\s+\.header-profile-img\s*\{[^}]*border-radius:\s*7px;/s', $navCss);
 
         // Mobile header trigger preserves 40x40 invisible circular hit target around circular avatar.
         $this->assertStringContainsString('.header-right .header-account-trigger', $mobileCss);
@@ -108,7 +86,6 @@ class VisualConsistencyAuditTest extends TestCase
         $this->assertMatchesRegularExpression('/\.sidebar-logo\s*\{[^}]*border:\s*none;/s', $premiumCss);
         $this->assertDoesNotMatchRegularExpression('/\.sidebar-logo:hover\s*\{[^}]*rotate/s', $premiumCss);
         $this->assertMatchesRegularExpression('/\.sidebar-logo\s*\{[^}]*background:\s*transparent\s*!important;/s', $adminThemeCss);
-        $this->assertMatchesRegularExpression('/body\.student-portal\s+\.sidebar\s+\.sidebar-logo\s*\{[^}]*border:\s*none;/s', $desktopUxCss);
         $this->assertMatchesRegularExpression('/\.glass-logo\s*\{[^}]*border:\s*none;[^}]*box-shadow:\s*none;/s', $loginCss);
 
         // Student frontend stylesheet preserves borderless crest, circular avatars, and clean mobile trigger.
@@ -121,6 +98,5 @@ class VisualConsistencyAuditTest extends TestCase
         // Non-student settings icon containers drop nested frame/bevel boxes.
         $this->assertMatchesRegularExpression('/\.sc-icon\s*\{[^}]*border:\s*none;/s', $settingsCss);
         $this->assertMatchesRegularExpression('/\.sec-card-icon\s*\{[^}]*border:\s*none\s*!important;/s', $settingsCss);
-        $this->assertMatchesRegularExpression('/\.student-biometric-choices\s*>\s*a\s*>\s*i:first-child\s*\{[^}]*border:\s*none;/s', $desktopSettingsCss);
     }
 }

@@ -16,7 +16,7 @@
     $hasCustomAvatar = !empty($studentUser?->profile_image);
     $avatarUrl = $hasCustomAvatar ? $studentUser->profile_photo_url_with_version : null;
 
-    $resolvedPageTitle = html_entity_decode(trim((string) View::yieldContent('page-title')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $resolvedPageTitle = trim(strip_tags(html_entity_decode(trim((string) View::yieldContent('page-title')), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     if ($resolvedPageTitle === '') {
         $resolvedPageTitle = match (true) {
             request()->routeIs('home') => 'Dashboard',
@@ -28,7 +28,7 @@
             request()->routeIs('settings') => 'Settings',
             request()->routeIs('profile*') => 'Profile',
             request()->routeIs('student-assistant.*') => 'Student Assistant',
-            request()->routeIs('mobile.peer-snap') => 'Peer Snap Verification',
+            request()->routeIs('peer-snap.*') => 'Peer Check-in',
             request()->routeIs('mobile.scan') => 'Scan QR Code',
             default => 'Student Portal',
         };
@@ -85,20 +85,37 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
         ],
         [
+            'label' => 'Go to Notifications',
+            'hint' => 'Attendance alerts, warnings, and announcements',
+            'keywords' => 'notifications alerts warnings unread inbox',
+            'url' => route('notifications'),
+            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+        ],
+        [
+            'label' => 'View My Profile',
+            'hint' => 'Student ID, attendance summary, and passkeys',
+            'keywords' => 'profile identity account passkeys summary',
+            'url' => route('profile'),
+            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',
+        ],
+        [
             'label' => 'Open Student Settings',
-            'hint' => 'Profile, guardians, biometrics, device & appearance',
-            'keywords' => 'settings profile guardians password email biometrics device recovery theme',
+            'hint' => 'Profile, guardians, biometrics, device & notifications',
+            'keywords' => 'settings profile guardians password email biometrics device recovery notifications',
             'url' => route('settings'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
         ],
-        [
-            'label' => 'Toggle Light / Dark Theme',
-            'hint' => 'Switch between Dark Oxblood and Light Porcelain',
-            'keywords' => 'theme dark light oxblood porcelain appearance mode',
-            'action' => 'toggleTheme',
-            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
-        ],
     ];
+
+    if (!empty($shell['hasActiveAssistantAssignment']) && \Illuminate\Support\Facades\Route::has('student-assistant.classes')) {
+        $sfCommands[] = [
+            'label' => 'Student Assistant Desk',
+            'hint' => 'Manage assigned live attendance sessions',
+            'keywords' => 'assistant student assistant desk qr session proctor',
+            'url' => route('student-assistant.classes'),
+            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        ];
+    }
 
     foreach ($shell['subjectsQuickList'] as $subj) {
         $sfCommands[] = [
@@ -125,17 +142,17 @@
     <script @cspNonce>
         (function () {
             try {
-                var saved = localStorage.getItem('student_portal_theme');
-                var theme = saved === 'light' ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-student-theme', theme);
-                document.documentElement.classList.toggle('dark', theme === 'dark');
+                if (localStorage.getItem('student_portal_theme')) {
+                    localStorage.removeItem('student_portal_theme');
+                }
             } catch (e) {}
+            document.documentElement.setAttribute('data-student-theme', 'dark');
+            document.documentElement.classList.add('dark');
         })();
     </script>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
     @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
@@ -164,6 +181,7 @@
     @endif
     @stack('styles')
 
+    @unless($isStandaloneScannerRoute || $isGateRoute)
     <script type="speculationrules" @cspNonce>
         {!! json_encode([
             'prefetch' => [[
@@ -178,24 +196,26 @@
             ]],
         ], JSON_UNESCAPED_SLASHES) !!}
     </script>
+    @endunless
 </head>
 <body @class([
     'sf-body',
     'student-portal',
     'sf-scanner-mode' => $isStandaloneScannerRoute,
     'scanner-page-layout' => $isStandaloneScannerRoute,
+    'sf-gate-mode' => $isGateRoute,
     'attendance-verification-page' => View::hasSection('focused-attendance-verification'),
 ])
     data-notif-poll-url="{{ $isGateRoute ? '' : route('notifications.poll') }}"
     data-notif-read-url="{{ $isGateRoute ? '' : route('notifications.read') }}"
-    data-scan-qr-url="{{ route('mobile.scan', ['open_scanner' => 1]) }}"
-    data-scan-pin-url="{{ route('mobile.scan', ['open_code' => 1]) }}">
+    data-scan-qr-url="{{ ($isGateRoute || $isStandaloneScannerRoute) ? '' : route('mobile.scan', ['open_scanner' => 1]) }}"
+    data-scan-pin-url="{{ ($isGateRoute || $isStandaloneScannerRoute) ? '' : route('mobile.scan', ['open_code' => 1]) }}">
 
     <a href="#mainContent" class="sf-skip-link">Skip to main content</a>
     <div class="sf-nav-progress" id="sfNavProgress" aria-hidden="true"></div>
 
     <div class="sf-shell">
-        @unless($isStandaloneScannerRoute)
+        @unless($isStandaloneScannerRoute || $isGateRoute)
         <aside class="sf-sidebar" id="sidebar" aria-label="Sidebar">
             @hasSection('role-sidebar')
                 @yield('role-sidebar')
@@ -209,6 +229,12 @@
                         <strong>{{ $studentUser->name }}</strong>
                         <span>ID {{ $studentUser->student_number ?: $studentUser->email }}</span>
                     </div>
+                    @if(!empty($shell['hasActiveAssistantAssignment']) && \Illuminate\Support\Facades\Route::has('student-assistant.classes'))
+                        <a href="{{ route('student-assistant.classes') }}" class="sf-popover-item" role="menuitem">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                            <span>Student Assistant</span>
+                        </a>
+                    @endif
                     <a href="{{ route('settings') }}" class="sf-popover-item" role="menuitem">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
                         <span>Settings</span>
@@ -219,7 +245,7 @@
                     </button>
                 </div>
 
-                <button type="button" class="sf-account-trigger" id="sfSidebarAccountBtn" aria-haspopup="menu" aria-label="Open account menu">
+                <button type="button" class="sf-account-trigger" id="sfSidebarAccountBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="sfAccountPopover" aria-label="Open account menu">
                     <span class="sf-avatar">
                         @if($hasCustomAvatar)
                             <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $studentUser->name }}">
@@ -232,11 +258,6 @@
                         <span class="sf-account-role" style="display:block;">Student</span>
                     </span>
                     <svg class="sf-account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
-                </button>
-
-                <button type="button" class="sf-theme-icon-btn" data-action="toggle-theme" title="Switch Light / Dark Theme" aria-label="Switch Light or Dark Theme">
-                    <svg data-theme-icon-sun viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                    <svg data-theme-icon-moon style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
                 </button>
             </div>
         </aside>
@@ -251,10 +272,10 @@
                 </div>
 
                 <div class="sf-topbar-right">
+                    @unless($isGateRoute)
                     <button type="button"
                             id="headerSearchBar"
                             class="sf-cmd-trigger"
-                            onclick="window.openCommandPalette?.()"
                             aria-label="Search or jump to pages and courses (Ctrl + K)"
                             title="Search or jump to... (Ctrl + K)">
                         <span class="sf-cmd-trigger-left">
@@ -268,14 +289,14 @@
                     </button>
 
                     <div class="sf-notif-wrap">
-                        <button type="button" class="sf-icon-btn" id="topNavNotifBtn" aria-label="Notifications" aria-expanded="false">
+                        <button type="button" class="sf-icon-btn" id="topNavNotifBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sfNotifDropdown">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                             <span class="sf-notif-dot" id="topNavNotifDot" @if(($shell['unreadNotificationsCount'] ?? 0) <= 0) hidden @endif></span>
                         </button>
                         <div class="sf-notif-dropdown" id="sfNotifDropdown" role="region" aria-label="Recent notifications">
                             <div class="sf-notif-dd-head">
                                 <span class="sf-notif-dd-title">Notifications</span>
-                                <button type="button" class="sf-notif-dd-mark" id="sfNotifMarkAllBtn" onclick="window.markAllRead?.()" @if(($shell['unreadNotificationsCount'] ?? 0) <= 0) hidden @endif>
+                                <button type="button" class="sf-notif-dd-mark" id="sfNotifMarkAllBtn" @if(($shell['unreadNotificationsCount'] ?? 0) <= 0) hidden @endif>
                                     Mark all read
                                 </button>
                             </div>
@@ -298,6 +319,11 @@
                             @endif
                         </span>
                     </button>
+                    @else
+                    <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" data-trigger-logout>
+                        Log out
+                    </button>
+                    @endunless
                 </div>
             </header>
             @endunless
@@ -308,7 +334,7 @@
         </div>
     </div>
 
-    @unless($isStandaloneScannerRoute)
+    @unless($isStandaloneScannerRoute || $isGateRoute)
     <nav class="sf-bottom-nav" id="mobileBottomNav" aria-label="Primary student navigation">
         <a href="{{ route('home') }}"
            class="sf-bn-item {{ $bnHomeActive ? 'active' : '' }}"
@@ -364,14 +390,20 @@
                 </div>
             </div>
             <div style="padding:8px;display:flex;flex-direction:column;gap:4px;">
+                <a href="{{ route('profile') }}" class="sf-popover-item" style="padding:11px 12px;font-size:13.5px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+                    <span>My Profile</span>
+                </a>
+                @if(!empty($shell['hasActiveAssistantAssignment']) && \Illuminate\Support\Facades\Route::has('student-assistant.classes'))
+                    <a href="{{ route('student-assistant.classes') }}" class="sf-popover-item" style="padding:11px 12px;font-size:13.5px;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <span>Student Assistant</span>
+                    </a>
+                @endif
                 <a href="{{ route('settings') }}" class="sf-popover-item" style="padding:11px 12px;font-size:13.5px;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
                     <span>Settings</span>
                 </a>
-                <button type="button" class="sf-popover-item" style="padding:11px 12px;font-size:13.5px;" data-action="toggle-theme">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                    <span>Switch Light / Dark Theme</span>
-                </button>
                 <div style="height:1px;background:var(--sf-border);margin:4px 8px;"></div>
                 <button type="button" class="sf-popover-item is-danger" style="padding:11px 12px;font-size:13.5px;" data-trigger-logout>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
@@ -409,29 +441,71 @@
         </div>
     </div>
 
+    {{-- Reusable Masked Password Confirmation Modal --}}
+    <div class="sf-modal-backdrop" id="sfPasswordConfirmModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="sfPwdModalTitle">
+        <div class="sf-modal-card is-sm">
+            <div class="sf-modal-head">
+                <div>
+                    <h3 id="sfPwdModalTitle">Confirm Your Password</h3>
+                    <p id="sfPwdModalDesc">Enter your account password to continue.</p>
+                </div>
+                <button type="button" class="sf-modal-close" id="sfPwdModalCloseBtn" aria-label="Close">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <form id="sfPwdConfirmForm">
+                <div class="sf-modal-body">
+                    <label class="sf-label" for="sfPwdConfirmInput">Account Password</label>
+                    <input type="password" id="sfPwdConfirmInput" class="sf-input" autocomplete="current-password" placeholder="Enter your password" required>
+                </div>
+                <div class="sf-modal-foot">
+                    <button type="button" class="sf-btn sf-btn-ghost" id="sfPwdModalCancelBtn">Cancel</button>
+                    <button type="submit" class="sf-btn sf-btn-primary" id="sfPwdModalSubmitBtn">Continue</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Reusable Action Confirmation Modal --}}
+    <div class="sf-modal-backdrop" id="sfActionConfirmModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="sfActionModalTitle">
+        <div class="sf-modal-card is-sm">
+            <div class="sf-modal-head">
+                <div>
+                    <h3 id="sfActionModalTitle">Confirm Action</h3>
+                </div>
+                <button type="button" class="sf-modal-close" id="sfActionModalCloseBtn" aria-label="Close">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="sf-modal-body">
+                <p id="sfActionModalDesc" style="margin:0;color:var(--sf-text-secondary);font-size:13px;line-height:1.5;">Are you sure you want to continue?</p>
+            </div>
+            <div class="sf-modal-foot">
+                <button type="button" class="sf-btn sf-btn-ghost" id="sfActionModalCancelBtn">Cancel</button>
+                <button type="button" class="sf-btn sf-btn-danger" id="sfActionModalSubmitBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+
     {{-- Linear Command Palette (Ctrl+K) --}}
     <div class="sf-modal-backdrop" id="cmdPaletteOverlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Command palette">
         <div class="sf-cmd-card">
             <div class="sf-cmd-input-row">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input type="text" id="cmdPaletteInput" class="sf-cmd-input" placeholder="Type a command or search courses..." autocomplete="off" spellcheck="false">
+                <input type="text" id="cmdPaletteInput" class="sf-cmd-input" role="combobox" aria-label="Search commands or courses" aria-expanded="false" aria-controls="cmdPaletteItems" aria-autocomplete="list" placeholder="Type a command or search courses..." autocomplete="off" spellcheck="false">
                 <kbd class="sf-kbd">ESC</kbd>
             </div>
-            <div class="sf-cmd-list" id="cmdPaletteItems"></div>
+            <div class="sf-cmd-list" id="cmdPaletteItems" role="listbox" aria-label="Commands"></div>
         </div>
     </div>
 
     {{-- Linear Toast Container --}}
     <div class="sf-toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>
 
-    @unless($isStandaloneScannerRoute || $isGateRoute)
-        @include('components.mobile.install-prompt')
-    @endunless
-    @unless($isGateRoute)
+    @unless($isGateRoute || $isStandaloneScannerRoute)
         @include('partials.student-presence-guardian')
     @endunless
 
-    <script @cspNonce src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
     <script @cspNonce>
         window.__SF_COMMANDS__ = @json($sfCommands);
     </script>
@@ -444,6 +518,20 @@
             var isApple = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform || navigator.userAgent);
             var modKey = document.getElementById('headerSearchModKey');
             if (modKey && isApple) modKey.textContent = '⌘';
+
+            var headerSearchBtn = document.getElementById('headerSearchBar');
+            if (headerSearchBtn) {
+                headerSearchBtn.addEventListener('click', function () {
+                    window.openCommandPalette?.();
+                });
+            }
+
+            var markAllBtn = document.getElementById('sfNotifMarkAllBtn');
+            if (markAllBtn) {
+                markAllBtn.addEventListener('click', function () {
+                    window.markAllRead?.();
+                });
+            }
 
             var mobileAvatarBtn = document.getElementById('sfMobileAvatarBtn');
             if (mobileAvatarBtn) {
@@ -467,8 +555,14 @@
                 });
             }
 
-            @if(session('success')) window.showToast?.(@json(session('success')), 'success'); @endif
-            @if(session('error')) window.showToast?.(@json(session('error')), 'error'); @endif
+            @if(session('success'))
+                if (!document.querySelector('.sf-flash.is-success')) window.showToast?.(@json(session('success')), 'success');
+            @endif
+            @if(session('error'))
+                if (!document.querySelector('.sf-flash.is-error')) window.showToast?.(@json(session('error')), 'error');
+            @elseif($errors->any())
+                if (!document.querySelector('.sf-flash.is-error')) window.showToast?.(@json($errors->first()), 'error');
+            @endif
             @if(session('warning')) window.showToast?.(@json(session('warning')), 'warning'); @endif
             @if(session('info')) window.showToast?.(@json(session('info')), 'info'); @endif
             @if(session('status')) window.showToast?.(@json(session('status')), 'info'); @endif

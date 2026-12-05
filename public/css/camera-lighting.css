@@ -96,3 +96,9 @@
     box-sizing: border-box;
     border: clamp(8px, 3vw, 18px) solid rgba(255, 255, 255, var(--camera-fill-opacity, 0.6));
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .camera-light-controls button {
+        transition: none;
+    }
+}

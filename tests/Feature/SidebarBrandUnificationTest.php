@@ -160,8 +160,6 @@ class SidebarBrandUnificationTest extends TestCase
         $premiumCss = file_get_contents(public_path('css/premium.css'));
         $adminSaasCss = file_get_contents(public_path('css/admin-saas.css'));
         $sharedCss = file_get_contents(public_path('css/portal-layout-refinements.css'));
-        $studentDesktopCss = file_get_contents(public_path('css/student-desktop.css'));
-        $studentUxCss = file_get_contents(public_path('css/student-desktop-ux.css'));
 
         $this->assertIsString($tokensCss);
         $this->assertStringContainsString('--ds-sidebar-width: 248px;', $tokensCss);
@@ -186,14 +184,6 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('left: var(--sidebar-mini, 72px) !important;', $sharedCss);
         $this->assertStringContainsString('padding-left: var(--sidebar-width, 248px) !important;', $sharedCss);
         $this->assertStringContainsString('padding-left: var(--sidebar-mini, 72px) !important;', $sharedCss);
-
-        $this->assertIsString($studentDesktopCss);
-        $this->assertStringContainsString('--sidebar-width: var(--ds-sidebar-width, 248px);', $studentDesktopCss);
-        $this->assertStringContainsString('--sidebar-mini: var(--ds-sidebar-mini, 72px);', $studentDesktopCss);
-
-        $this->assertIsString($studentUxCss);
-        $this->assertStringContainsString('width: 248px !important;', $studentUxCss);
-        $this->assertStringContainsString('width: 72px !important;', $studentUxCss);
 
         $this->flushSession();
         $admin = $this->createSyntheticUser('admin');

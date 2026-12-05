@@ -61,10 +61,6 @@
         @if(request()->routeIs('settings', 'profile', 'teacher.profile', 'parent.profile'))
             <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
         @endif
-        @if($isStandaloneScannerRoute)
-            <link rel="stylesheet" href="{{ asset('css/student-scanner.css') }}?v={{ filemtime(public_path('css/student-scanner.css')) }}">
-            <link rel="stylesheet" href="{{ asset('css/student-scanner-page.css') }}?v={{ filemtime(public_path('css/student-scanner-page.css')) }}">
-        @endif
         @if(Auth::user()->isAdmin())
             <link rel="stylesheet" href="{{ asset('css/admin-saas.css') }}?v={{ filemtime(public_path('css/admin-saas.css')) }}">
             <link rel="stylesheet" href="{{ asset('css/admin-theme.css') }}?v={{ filemtime(public_path('css/admin-theme.css')) }}">
@@ -108,22 +104,6 @@
     @if(Auth::user()?->isParent() && !request()->routeIs('parent.*.report'))
         <link rel="stylesheet" href="{{ asset('css/parent-portal-redesign.css') }}?v={{ filemtime(public_path('css/parent-portal-redesign.css')) }}">
         <link rel="stylesheet" href="{{ asset('css/parent-simple.css') }}?v={{ filemtime(public_path('css/parent-simple.css')) }}">
-    @endif
-    @if(Auth::user()?->isStudent() && request()->routeIs('settings'))
-        <link rel="stylesheet" href="{{ asset('css/student-settings.css') }}?v={{ filemtime(public_path('css/student-settings.css')) }}">
-    @endif
-    @if(Auth::user()?->isStudent())
-        @if(request()->routeIs('settings'))
-            <link rel="stylesheet" href="{{ asset('css/student-desktop-settings.css') }}?v={{ filemtime(public_path('css/student-desktop-settings.css')) }}">
-        @endif
-        @unless($isStandaloneScannerRoute)
-            <link rel="stylesheet" href="{{ asset('css/student-portal-navigation.css') }}?v={{ filemtime(public_path('css/student-portal-navigation.css')) }}">
-        @endunless
-        <link rel="stylesheet" href="{{ asset('css/student-portal-master.css') }}?v={{ filemtime(public_path('css/student-portal-master.css')) }}">
-        @if(request()->routeIs('home'))
-            <link rel="stylesheet" href="{{ asset('css/student-dashboard.css') }}?v={{ filemtime(public_path('css/student-dashboard.css')) }}">
-        @endif
-        <link rel="stylesheet" href="{{ asset('css/student-motion-craft.css') }}?v={{ filemtime(public_path('css/student-motion-craft.css')) }}">
     @endif
 </head>
 
@@ -1186,11 +1166,6 @@
             }
         });
         </script>
-        @else
-            @unless(request()->routeIs('mobile.scan'))
-                @include('partials.student-scanner-launcher')
-            @endunless
-            @include('partials.student-presence-guardian')
         @endif
     @endauth
     @auth
@@ -1418,9 +1393,6 @@
     @endif
     @if(Auth::user()?->isAdmin() && !request()->routeIs('admin.*.pdf'))
         <script src="{{ asset('js/admin-workspace.js') }}?v={{ filemtime(public_path('js/admin-workspace.js')) }}" defer></script>
-    @endif
-    @if(Auth::user()?->isStudent())
-        <script @cspNonce src="{{ asset('js/student-motion-craft.js') }}?v={{ filemtime(public_path('js/student-motion-craft.js')) }}" defer></script>
     @endif
     @include('partials.pwa-body')
 </body>

@@ -299,11 +299,78 @@ window.updateSettingsBreadcrumbs = function(tabId, secSub) {
     if (tabEl) tabEl.textContent = info.name;
 };
 
+// ── Masked Password & Confirmation Helpers (No cleartext window.prompt) ──
+async function requestMaskedPassword(title, message, confirmLabel = 'Continue', danger = false) {
+    if (typeof window.sfConfirmPassword === 'function') {
+        return await window.sfConfirmPassword({ title, message, confirmLabel, danger });
+    }
+    return await new Promise((resolve) => {
+        const backdrop = document.createElement('div');
+        backdrop.style.cssText = 'position:fixed;inset:0;z-index:2100;background:rgba(7,3,5,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
+        const card = document.createElement('div');
+        card.setAttribute('role', 'dialog');
+        card.setAttribute('aria-modal', 'true');
+        card.style.cssText = 'width:100%;max-width:380px;background:#160D10;border:1px solid rgba(255,215,224,0.16);border-radius:14px;padding:18px;color:#F8F4F5;box-shadow:0 24px 60px rgba(0,0,0,0.75);';
+        const h = document.createElement('h3');
+        h.style.cssText = 'margin:0 0 6px;font-size:15px;font-weight:700;';
+        h.textContent = title;
+        const p = document.createElement('p');
+        p.style.cssText = 'margin:0 0 12px;font-size:12.5px;color:#B8AAAE;line-height:1.45;';
+        p.textContent = message;
+        const form = document.createElement('form');
+        const input = document.createElement('input');
+        input.type = 'password';
+        input.autocomplete = 'current-password';
+        input.required = true;
+        input.placeholder = 'Enter your account password';
+        input.style.cssText = 'width:100%;min-height:42px;padding:8px 12px;border-radius:9px;border:1px solid rgba(255,215,224,0.2);background:#120A0D;color:#F8F4F5;font-size:16px;margin-bottom:14px;';
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.style.cssText = 'min-height:38px;padding:0 14px;border-radius:9px;border:1px solid rgba(255,215,224,0.16);background:transparent;color:#F8F4F5;cursor:pointer;';
+        const okBtn = document.createElement('button');
+        okBtn.type = 'submit';
+        okBtn.textContent = confirmLabel;
+        okBtn.style.cssText = 'min-height:38px;padding:0 16px;border-radius:9px;border:none;font-weight:600;cursor:pointer;' + (danger ? 'background:#E11D48;color:#fff;' : 'background:#F8F5F6;color:#140A0D;');
+        actions.append(cancelBtn, okBtn);
+        form.append(input, actions);
+        card.append(h, p, form);
+        backdrop.appendChild(card);
+        document.body.appendChild(backdrop);
+
+        const done = (val) => {
+            document.removeEventListener('keydown', onKey);
+            backdrop.remove();
+            resolve(val);
+        };
+        const onKey = (e) => { if (e.key === 'Escape') done(null); };
+        document.addEventListener('keydown', onKey);
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) done(null); });
+        cancelBtn.addEventListener('click', () => done(null));
+        form.addEventListener('submit', (e) => { e.preventDefault(); if (input.value) done(input.value); });
+        setTimeout(() => input.focus(), 20);
+    });
+}
+
+async function requestConfirmation(title, message, confirmLabel = 'Confirm', danger = true) {
+    if (typeof window.sfConfirmAction === 'function') {
+        return await window.sfConfirmAction({ title, message, confirmLabel, danger });
+    }
+    return window.confirm(message);
+}
+
 // ── Attendance Device Binding API Handlers ──
 window.deviceBindingExists = Boolean((window.__SETTINGS_CONFIG__ || {}).deviceBindingExists);
 window.handleBindCurrentDevice = async function(stepUpPassword = null) {
     if (window.deviceBindingExists && !stepUpPassword) {
-        stepUpPassword = prompt('Enter your account password to switch or re-verify this device:');
+        stepUpPassword = await requestMaskedPassword(
+            'Verify Device Change',
+            'Enter your account password to switch or re-verify this attendance device.',
+            'Verify & Bind',
+            false
+        );
         if (!stepUpPassword) return;
     }
 
@@ -387,7 +454,13 @@ window.handleBindCurrentDevice = async function(stepUpPassword = null) {
 };
 
 window.handleLockDevice = async function() {
-    if (!confirm('Freeze attendance for this device? Attendance clock-ins will be locked until you enter your password to unlock it.')) {
+    const confirmed = await requestConfirmation(
+        'Freeze Attendance Device',
+        'Attendance clock-ins will be paused on this device until you enter your password to unlock it.',
+        'Freeze / Lock',
+        true
+    );
+    if (!confirmed) {
         return;
     }
 
@@ -434,7 +507,12 @@ window.handleLockDevice = async function() {
 };
 
 window.handleUnlockDevice = async function() {
-    const pw = prompt('Enter your account password to unlock attendance for this device:');
+    const pw = await requestMaskedPassword(
+        'Unlock Attendance Device',
+        'Enter your account password to unlock attendance clock-ins for this device.',
+        'Unlock Device',
+        false
+    );
     if (!pw) return;
 
     const unlockBtn = document.getElementById('tabDeviceUnlockBtn');
@@ -480,11 +558,22 @@ window.handleUnlockDevice = async function() {
 };
 
 window.handleUnbindDevice = async function() {
-    if (!confirm('Are you sure you want to unbind this device? You will need to re-bind a device to record classroom attendance.')) {
+    const confirmed = await requestConfirmation(
+        'Unbind Attendance Device',
+        'You will need to re-bind a device to record classroom attendance.',
+        'Continue',
+        true
+    );
+    if (!confirmed) {
         return;
     }
 
-    const password = prompt('Enter your account password to unbind the device:');
+    const password = await requestMaskedPassword(
+        'Confirm Device Unbind',
+        'Enter your account password to unbind this attendance device.',
+        'Unbind Device',
+        true
+    );
     if (!password) return;
 
     const unbindBtns = document.querySelectorAll('#tabDeviceUnbindBtn, #secQuickUnbindBtn');
@@ -1003,8 +1092,14 @@ function cancelEmailOtp() {
     document.getElementById('inputNewEmail')?.focus();
 }
 
-function generateRecoveryCodes() {
-    if(!confirm("Are you sure? Generating new recovery codes will invalidate all your old codes.")) return;
+async function generateRecoveryCodes() {
+    const confirmed = await requestConfirmation(
+        'Regenerate Recovery Codes',
+        'Generating new recovery codes will immediately invalidate all of your previous unused codes.',
+        'Regenerate',
+        true
+    );
+    if (!confirmed) return;
     
     const btn = document.getElementById('generateCodesBtn');
     const originalText = btn.innerHTML;
@@ -1034,25 +1129,31 @@ function generateRecoveryCodes() {
                 container.appendChild(codeEl);
             });
             document.getElementById('recoveryCodesList').style.display = 'block';
+            const dlBtn = document.getElementById('downloadRecoveryCodesBtn');
+            const cpBtn = document.getElementById('copyRecoveryCodesBtn');
+            if (dlBtn) dlBtn.disabled = false;
+            if (cpBtn) cpBtn.disabled = false;
             if (typeof showToast === 'function') {
                 showToast('New recovery codes generated! Please save them now.', 'success');
-            } else {
-                alert('New recovery codes generated successfully. Please save them now.');
             }
         } else {
-            alert(data.message || 'Failed to generate recovery codes.');
+            const msg = data.message || 'Failed to generate recovery codes.';
+            if (typeof showToast === 'function') showToast(msg, 'error');
         }
     })
     .catch(err => {
         btn.disabled = false;
         btn.innerHTML = originalText;
-        alert('Network error. Please try again.');
+        if (typeof showToast === 'function') showToast('Network error. Please try again.', 'error');
     });
 }
 
 function copyAllRecoveryCodes(btn) {
     const chips = document.querySelectorAll('#codesContainer .recovery-code-chip');
-    if (!chips.length) return;
+    if (!chips.length) {
+        if (typeof showToast === 'function') showToast('Generate recovery codes first before copying.', 'info');
+        return;
+    }
     const codes = Array.from(chips).map(el => el.textContent.trim()).join('\n');
     navigator.clipboard.writeText(codes).then(() => {
         const orig = btn.innerHTML;
@@ -1061,13 +1162,16 @@ function copyAllRecoveryCodes(btn) {
         if (window.triggerHaptic) window.triggerHaptic('success');
         setTimeout(() => { btn.innerHTML = orig; }, 2000);
     }).catch(() => {
-        alert('Failed to copy to clipboard.');
+        if (typeof showToast === 'function') showToast('Failed to copy to clipboard.', 'error');
     });
 }
 
 function downloadRecoveryCodes() {
     const chips = document.querySelectorAll('#codesContainer .recovery-code-chip');
-    if (!chips.length) return;
+    if (!chips.length) {
+        if (typeof showToast === 'function') showToast('Generate recovery codes first before downloading.', 'info');
+        return;
+    }
     const codes = Array.from(chips).map(el => el.textContent.trim()).join('\n');
     const content = "SMART ATTENDANCE - EMERGENCY RECOVERY CODES\nGenerated: " + new Date().toLocaleString() + "\nAccount: " + String((window.__SETTINGS_CONFIG__ || {}).userEmail || '') + "\n\n" + codes + "\n\nStore these keys in a safe, offline location.";
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
@@ -1390,17 +1494,19 @@ function initSettingsPage() {
     }
     window.addEventListener('resize', updateStabsScrollArrows, { passive: true });
 
-    // Check if hash or localStorage requested a specific tab (e.g., #tab-fingerprint or #fingerprint)
-    const rawHash = window.location.hash.replace('#tab-', '').replace('#', '');
-    const storedTab = localStorage.getItem('active_settings_tab');
-    const targetTab = rawHash || storedTab || 'profile';
-    if (targetTab && window.switchTab) {
-        localStorage.removeItem('active_settings_tab');
-        if (targetTab.startsWith('security-')) {
-            const sub = targetTab.replace('security-', '');
-            window.switchSecuritySub(sub);
-        } else {
-            window.switchTab(targetTab);
+    // Check if hash or localStorage requested a specific tab (non-student roles; student-settings.js owns student routing)
+    if (!studentSettings) {
+        const rawHash = window.location.hash.replace('#tab-', '').replace('#', '');
+        const storedTab = localStorage.getItem('active_settings_tab');
+        const targetTab = rawHash || storedTab || 'profile';
+        if (targetTab && window.switchTab) {
+            localStorage.removeItem('active_settings_tab');
+            if (targetTab.startsWith('security-')) {
+                const sub = targetTab.replace('security-', '');
+                window.switchSecuritySub(sub);
+            } else {
+                window.switchTab(targetTab);
+            }
         }
     }
 

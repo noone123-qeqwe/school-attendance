@@ -1,66 +1,38 @@
 /**
  * Smart Classroom Attendance — Student Frontend Runtime
- * Handles Dark Oxblood / Light Porcelain theme, collapsible sidebar,
- * Linear Command Palette (Ctrl+K), global shortcuts (Q/P), notifications,
- * account modals, live countdowns, toasts, and celebratory confetti.
+ * Handles Dark Oxblood theme enforcement, collapsible sidebar,
+ * Linear Command Palette (Ctrl+K), guarded shortcuts (Q/P), notifications,
+ * accessible focus-trapped modals, live countdowns, toasts, and celebratory confetti.
  */
 (function () {
     'use strict';
 
     const THEME_KEY = 'student_portal_theme';
     const SIDEBAR_KEY = 'sidebarMini';
+    const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-    /* ── 1. Theme System (Dark Oxblood / Light Porcelain) ─────────────────── */
-    function getTheme() {
+    /* ── 1. Theme Enforcement (Dark Oxblood Only) ─────────────────────────── */
+    function enforceDarkTheme() {
+        document.documentElement.setAttribute('data-student-theme', 'dark');
+        document.documentElement.classList.add('dark');
         try {
-            const saved = localStorage.getItem(THEME_KEY);
-            return saved === 'light' ? 'light' : 'dark';
-        } catch (e) {
-            return 'dark';
-        }
-    }
-
-    function applyTheme(theme, announce) {
-        const resolved = theme === 'light' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-student-theme', resolved);
-        document.documentElement.classList.toggle('dark', resolved === 'dark');
-        try {
-            localStorage.setItem(THEME_KEY, resolved);
+            if (localStorage.getItem(THEME_KEY)) {
+                localStorage.removeItem(THEME_KEY);
+            }
         } catch (e) {}
 
         const metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) {
-            metaTheme.setAttribute('content', resolved === 'light' ? '#F7F3F4' : '#0C0709');
-        }
-
-        document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-            const isMatch = btn.getAttribute('data-theme-choice') === resolved;
-            btn.classList.toggle('active', isMatch);
-            btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-        });
-
-        document.querySelectorAll('[data-theme-icon-sun]').forEach((el) => {
-            el.style.display = resolved === 'dark' ? 'inline-block' : 'none';
-        });
-        document.querySelectorAll('[data-theme-icon-moon]').forEach((el) => {
-            el.style.display = resolved === 'light' ? 'inline-block' : 'none';
-        });
-
-        if (announce && typeof window.showToast === 'function') {
-            window.showToast(
-                resolved === 'light' ? 'Switched to Light Porcelain' : 'Switched to Dark Oxblood',
-                'info',
-                2400
-            );
+            metaTheme.setAttribute('content', '#0C0709');
         }
     }
 
-    window.setStudentTheme = function (theme) {
-        applyTheme(theme, true);
+    window.setStudentTheme = function () {
+        enforceDarkTheme();
     };
 
     window.toggleStudentTheme = function () {
-        applyTheme(getTheme() === 'dark' ? 'light' : 'dark', true);
+        enforceDarkTheme();
     };
 
     /* ── 2. Linear Toast Engine ───────────────────────────────────────────── */
@@ -108,7 +80,7 @@
     window.sfConfettiBurst = function () {
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const canvas = document.createElement('canvas');
-        canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2500;';
+        canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;z-index:var(--sf-z-toast,2200);';
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
         document.body.appendChild(canvas);
@@ -182,31 +154,205 @@
         } catch (e) {}
     };
 
-    /* ── 5. Modals, Popovers & Account Menu ───────────────────────────────── */
+    /* ── 5. Modals, Focus Trapping, Popovers & Confirm Dialogs ────────────── */
+    const modalReturnFocus = new WeakMap();
+    const modalTrapHandlers = new WeakMap();
+
+    function getFocusableElements(container) {
+        return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
+            if (el.hasAttribute('hidden')) return false;
+            const style = window.getComputedStyle(el);
+            return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
+        });
+    }
+
+    window.sfTrapFocus = function (container) {
+        if (!container) return;
+        window.sfReleaseFocusTrap(container);
+        const handler = (e) => {
+            if (e.key !== 'Tab') return;
+            const focusables = getFocusableElements(container);
+            if (!focusables.length) {
+                e.preventDefault();
+                return;
+            }
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey) {
+                if (document.activeElement === first || !container.contains(document.activeElement)) {
+                    e.preventDefault();
+                    last.focus();
+                }
+            } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+                e.preventDefault();
+                first.focus();
+            }
+        };
+        modalTrapHandlers.set(container, handler);
+        container.addEventListener('keydown', handler);
+    };
+
+    window.sfReleaseFocusTrap = function (container) {
+        if (!container) return;
+        const handler = modalTrapHandlers.get(container);
+        if (handler) {
+            container.removeEventListener('keydown', handler);
+            modalTrapHandlers.delete(container);
+        }
+    };
+
+    function syncModalBodyState() {
+        const hasOpenOverlay = Boolean(document.querySelector('.sf-modal-backdrop.open, .sf-drawer.open'));
+        document.body.style.overflow = hasOpenOverlay ? 'hidden' : '';
+        document.body.classList.toggle('sf-modal-open', hasOpenOverlay);
+    }
+
     function closeAllPopovers() {
-        document.getElementById('sfAccountPopover')?.classList.remove('open');
-        document.getElementById('sfNotifDropdown')?.classList.remove('open');
+        const accPopover = document.getElementById('sfAccountPopover');
+        const accBtn = document.getElementById('sfSidebarAccountBtn');
+        const notifDd = document.getElementById('sfNotifDropdown');
+        const notifBtn = document.getElementById('topNavNotifBtn');
+        accPopover?.classList.remove('open');
+        accBtn?.setAttribute('aria-expanded', 'false');
+        notifDd?.classList.remove('open');
+        notifBtn?.setAttribute('aria-expanded', 'false');
     }
 
     window.openSfModal = function (id) {
         closeAllPopovers();
         const el = document.getElementById(id);
         if (!el) return;
+        if (!el.classList.contains('open')) {
+            modalReturnFocus.set(el, document.activeElement);
+        }
         el.classList.add('open');
         el.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
-        const focusable = el.querySelector('input:not([type="hidden"]), select, textarea, button');
-        if (focusable) setTimeout(() => focusable.focus({ preventScroll: true }), 40);
+        syncModalBodyState();
+        window.sfTrapFocus(el);
+        const focusables = getFocusableElements(el);
+        const preferred = el.querySelector('input:not([type="hidden"]), select, textarea') || focusables[0];
+        if (preferred) setTimeout(() => preferred.focus({ preventScroll: true }), 40);
     };
 
     window.closeSfModal = function (id) {
         const el = document.getElementById(id);
         if (!el) return;
+        const wasOpen = el.classList.contains('open');
         el.classList.remove('open');
         el.setAttribute('aria-hidden', 'true');
-        if (!document.querySelector('.sf-modal-backdrop.open, .sf-drawer.open')) {
-            document.body.style.overflow = '';
+        window.sfReleaseFocusTrap(el);
+        syncModalBodyState();
+        if (wasOpen) {
+            const prev = modalReturnFocus.get(el);
+            modalReturnFocus.delete(el);
+            if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+                setTimeout(() => prev.focus({ preventScroll: true }), 20);
+            }
         }
+    };
+
+    window.sfConfirmPassword = function (options = {}) {
+        return new Promise((resolve) => {
+            const modal = document.getElementById('sfPasswordConfirmModal');
+            const form = document.getElementById('sfPwdConfirmForm');
+            const input = document.getElementById('sfPwdConfirmInput');
+            const titleEl = document.getElementById('sfPwdModalTitle');
+            const descEl = document.getElementById('sfPwdModalDesc');
+            const submitBtn = document.getElementById('sfPwdModalSubmitBtn');
+            const cancelBtn = document.getElementById('sfPwdModalCancelBtn');
+            const closeBtn = document.getElementById('sfPwdModalCloseBtn');
+            if (!modal || !form || !input) {
+                resolve(null);
+                return;
+            }
+
+            if (titleEl) titleEl.textContent = options.title || 'Confirm Your Password';
+            if (descEl) descEl.textContent = options.message || 'Enter your account password to continue.';
+            if (submitBtn) {
+                submitBtn.textContent = options.confirmLabel || 'Continue';
+                submitBtn.className = 'sf-btn ' + (options.danger ? 'sf-btn-danger' : 'sf-btn-primary');
+            }
+            input.value = '';
+
+            let settled = false;
+            const finish = (value) => {
+                if (settled) return;
+                settled = true;
+                form.removeEventListener('submit', onSubmit);
+                cancelBtn?.removeEventListener('click', onCancel);
+                closeBtn?.removeEventListener('click', onCancel);
+                modal.removeEventListener('click', onBackdrop);
+                document.removeEventListener('keydown', onEsc, true);
+                input.value = '';
+                window.closeSfModal('sfPasswordConfirmModal');
+                resolve(value);
+            };
+            const onSubmit = (e) => {
+                e.preventDefault();
+                const val = input.value;
+                if (!val) {
+                    input.focus();
+                    return;
+                }
+                finish(val);
+            };
+            const onCancel = () => finish(null);
+            const onBackdrop = (e) => { if (e.target === modal) finish(null); };
+            const onEsc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); finish(null); } };
+
+            form.addEventListener('submit', onSubmit);
+            cancelBtn?.addEventListener('click', onCancel);
+            closeBtn?.addEventListener('click', onCancel);
+            modal.addEventListener('click', onBackdrop);
+            document.addEventListener('keydown', onEsc, true);
+
+            window.openSfModal('sfPasswordConfirmModal');
+        });
+    };
+
+    window.sfConfirmAction = function (options = {}) {
+        return new Promise((resolve) => {
+            const modal = document.getElementById('sfActionConfirmModal');
+            const titleEl = document.getElementById('sfActionModalTitle');
+            const descEl = document.getElementById('sfActionModalDesc');
+            const submitBtn = document.getElementById('sfActionModalSubmitBtn');
+            const cancelBtn = document.getElementById('sfActionModalCancelBtn');
+            const closeBtn = document.getElementById('sfActionModalCloseBtn');
+            if (!modal || !submitBtn) {
+                resolve(false);
+                return;
+            }
+
+            if (titleEl) titleEl.textContent = options.title || 'Confirm Action';
+            if (descEl) descEl.textContent = options.message || 'Are you sure you want to continue?';
+            submitBtn.textContent = options.confirmLabel || 'Confirm';
+            submitBtn.className = 'sf-btn ' + (options.danger === false ? 'sf-btn-primary' : 'sf-btn-danger');
+
+            let settled = false;
+            const finish = (ok) => {
+                if (settled) return;
+                settled = true;
+                submitBtn.removeEventListener('click', onConfirm);
+                cancelBtn?.removeEventListener('click', onCancel);
+                closeBtn?.removeEventListener('click', onCancel);
+                modal.removeEventListener('click', onBackdrop);
+                document.removeEventListener('keydown', onEsc, true);
+                window.closeSfModal('sfActionConfirmModal');
+                resolve(ok);
+            };
+            const onConfirm = () => finish(true);
+            const onCancel = () => finish(false);
+            const onBackdrop = (e) => { if (e.target === modal) finish(false); };
+            const onEsc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); finish(false); } };
+
+            submitBtn.addEventListener('click', onConfirm);
+            cancelBtn?.addEventListener('click', onCancel);
+            closeBtn?.addEventListener('click', onCancel);
+            modal.addEventListener('click', onBackdrop);
+            document.addEventListener('keydown', onEsc, true);
+
+            window.openSfModal('sfActionConfirmModal');
+        });
     };
 
     /* ── 6. Notifications Bell Dropdown Polling ───────────────────────────── */
@@ -297,6 +443,9 @@
             filtered.forEach((item, idx) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
+                btn.id = 'sfCmdOpt_' + idx;
+                btn.setAttribute('role', 'option');
+                btn.setAttribute('aria-selected', idx === activeIdx ? 'true' : 'false');
                 btn.className = 'sf-cmd-item' + (idx === activeIdx ? ' active' : '');
                 btn.dataset.cmdIdx = String(idx);
                 btn.innerHTML = `
@@ -318,32 +467,36 @@
                 btn.addEventListener('click', () => execute(item));
                 listEl.appendChild(btn);
             });
+            input.setAttribute('aria-activedescendant', filtered.length ? ('sfCmdOpt_' + activeIdx) : '');
         }
 
         function syncActive() {
             listEl.querySelectorAll('.sf-cmd-item').forEach((el, idx) => {
-                el.classList.toggle('active', idx === activeIdx);
-                if (idx === activeIdx) el.scrollIntoView({ block: 'nearest' });
+                const isAct = idx === activeIdx;
+                el.classList.toggle('active', isAct);
+                el.setAttribute('aria-selected', isAct ? 'true' : 'false');
+                if (isAct) el.scrollIntoView({ block: 'nearest' });
             });
+            input.setAttribute('aria-activedescendant', filtered.length ? ('sfCmdOpt_' + activeIdx) : '');
         }
 
         function execute(item) {
             closePalette();
             if (!item) return;
-            if (item.action === 'toggleTheme') {
-                window.toggleStudentTheme();
-                return;
-            }
             if (item.url) {
                 window.location.assign(item.url);
             }
         }
 
+        let palettePrevFocus = null;
         function openPalette() {
             closeAllPopovers();
+            palettePrevFocus = document.activeElement;
             overlay.classList.add('open');
             overlay.setAttribute('aria-hidden', 'false');
-            document.body.style.overflow = 'hidden';
+            input.setAttribute('aria-expanded', 'true');
+            syncModalBodyState();
+            window.sfTrapFocus(overlay);
             input.value = '';
             filtered = items.slice();
             activeIdx = 0;
@@ -352,11 +505,17 @@
         }
 
         function closePalette() {
+            const wasOpen = overlay.classList.contains('open');
             overlay.classList.remove('open');
             overlay.setAttribute('aria-hidden', 'true');
-            if (!document.querySelector('.sf-modal-backdrop.open, .sf-drawer.open')) {
-                document.body.style.overflow = '';
+            input.setAttribute('aria-expanded', 'false');
+            input.setAttribute('aria-activedescendant', '');
+            window.sfReleaseFocusTrap(overlay);
+            syncModalBodyState();
+            if (wasOpen && palettePrevFocus && typeof palettePrevFocus.focus === 'function' && document.contains(palettePrevFocus)) {
+                setTimeout(() => palettePrevFocus.focus({ preventScroll: true }), 20);
             }
+            palettePrevFocus = null;
         }
 
         input.addEventListener('input', () => {
@@ -400,7 +559,7 @@
 
     /* ── 8. Global Boot & Event Wiring ────────────────────────────────────── */
     document.addEventListener('DOMContentLoaded', () => {
-        applyTheme(getTheme(), false);
+        enforceDarkTheme();
 
         try {
             if (!window.matchMedia('(max-width: 767.98px)').matches && localStorage.getItem(SIDEBAR_KEY) === 'true') {
@@ -410,7 +569,16 @@
 
         initCommandPalette();
 
-        // Sidebar Account Popover
+        // Keyboard activation for focusable file-input <label for="..." tabindex="0">
+        document.addEventListener('keydown', (e) => {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLLabelElement && e.target.hasAttribute('for')) {
+                e.preventDefault();
+                const targetInput = document.getElementById(e.target.getAttribute('for'));
+                targetInput?.click();
+            }
+        });
+
+        // Sidebar Account Popover with ARIA & arrow navigation
         const accBtn = document.getElementById('sfSidebarAccountBtn');
         const accPopover = document.getElementById('sfAccountPopover');
         if (accBtn && accPopover) {
@@ -418,11 +586,32 @@
                 e.stopPropagation();
                 const willOpen = !accPopover.classList.contains('open');
                 closeAllPopovers();
-                if (willOpen) accPopover.classList.add('open');
+                if (willOpen) {
+                    accPopover.classList.add('open');
+                    accBtn.setAttribute('aria-expanded', 'true');
+                    const firstItem = accPopover.querySelector('[role="menuitem"]');
+                    if (firstItem) setTimeout(() => firstItem.focus({ preventScroll: true }), 20);
+                }
+            });
+            accPopover.addEventListener('keydown', (e) => {
+                const menuItems = Array.from(accPopover.querySelectorAll('[role="menuitem"]'));
+                if (!menuItems.length) return;
+                const idx = menuItems.indexOf(document.activeElement);
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    menuItems[(idx + 1) % menuItems.length].focus();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    menuItems[(idx - 1 + menuItems.length) % menuItems.length].focus();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeAllPopovers();
+                    accBtn.focus();
+                }
             });
         }
 
-        // Notifications Bell Dropdown
+        // Notifications Bell Dropdown with ARIA state sync
         const notifBtn = document.getElementById('topNavNotifBtn');
         const notifDd = document.getElementById('sfNotifDropdown');
         if (notifBtn && notifDd) {
@@ -432,6 +621,7 @@
                 closeAllPopovers();
                 if (willOpen) {
                     notifDd.classList.add('open');
+                    notifBtn.setAttribute('aria-expanded', 'true');
                     window.refreshNotificationBell();
                 }
             });
@@ -443,17 +633,9 @@
             }
         });
 
-        // Theme toggle buttons
-        document.querySelectorAll('[data-action="toggle-theme"]').forEach((btn) => {
-            btn.addEventListener('click', () => window.toggleStudentTheme());
-        });
-
-        document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-            btn.addEventListener('click', () => window.setStudentTheme(btn.getAttribute('data-theme-choice')));
-        });
-
-        // Close modal backdrops on click outside or close buttons
+        // Close modal backdrops on click outside or close buttons (skip promise-managed confirm modals)
         document.querySelectorAll('.sf-modal-backdrop').forEach((backdrop) => {
+            if (backdrop.id === 'sfPasswordConfirmModal' || backdrop.id === 'sfActionConfirmModal') return;
             backdrop.addEventListener('click', (e) => {
                 if (e.target === backdrop) window.closeSfModal(backdrop.id);
             });
@@ -463,9 +645,12 @@
             btn.addEventListener('click', () => window.closeSfModal(btn.getAttribute('data-close-modal')));
         });
 
-        // Global keyboard shortcuts (Ctrl+K, Q for QR, P for PIN, Escape)
+        // Global keyboard shortcuts (Ctrl+K, guarded Q for QR, P for PIN, Escape)
         document.addEventListener('keydown', (e) => {
+            if (e.isComposing) return;
+
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                if (document.body.classList.contains('sf-gate-mode')) return;
                 e.preventDefault();
                 const overlay = document.getElementById('cmdPaletteOverlay');
                 if (overlay?.classList.contains('open')) window.closeCommandPalette?.();
@@ -476,15 +661,20 @@
             if (e.key === 'Escape') {
                 closeAllPopovers();
                 window.closeCommandPalette?.();
-                document.querySelectorAll('.sf-modal-backdrop.open').forEach((m) => window.closeSfModal(m.id));
+                document.querySelectorAll('.sf-modal-backdrop.open').forEach((m) => {
+                    if (m.id !== 'sfPasswordConfirmModal' && m.id !== 'sfActionConfirmModal') {
+                        window.closeSfModal(m.id);
+                    }
+                });
                 window.closeCourseDrawer?.();
                 return;
             }
 
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
-            if (e.ctrlKey || e.metaKey || e.altKey) return;
-            if (document.querySelector('.sf-modal-backdrop.open')) return;
+            if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+            if (document.body.classList.contains('sf-scanner-mode') || document.body.classList.contains('sf-gate-mode')) return;
+            if (document.querySelector('.sf-modal-backdrop.open, .sf-drawer.open, .sf-account-popover.open, .sf-notif-dropdown.open, .ppm-modal.show, .pwa-ios-modal.show, .pwa-update-banner.show')) return;
 
             const k = e.key.toLowerCase();
             if (k === 'q' && document.body.dataset.scanQrUrl) {
@@ -553,10 +743,11 @@
         });
 
         // Unread dot is already server-rendered by SidebarComposer, and opening the bell
-        // fetches immediately; keep a gentle 120s background poll only while the tab is visible.
+        // fetches immediately; poll every 120s only while tab is visible and Reverb WS isn't connected.
         if (document.body.dataset.notifPollUrl) {
             setInterval(() => {
-                if (document.visibilityState === 'visible') {
+                const wsState = window.Echo?.connector?.pusher?.connection?.state;
+                if (document.visibilityState === 'visible' && wsState !== 'connected') {
                     window.refreshNotificationBell();
                 }
             }, 120000);

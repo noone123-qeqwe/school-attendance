@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Attendance Status')
+@section('portal-title', 'Attendance Status')
+@section('page-title', 'Attendance Status')
 
 @section('content')
 <div style="max-width:460px;margin:32px auto;">
@@ -31,6 +32,14 @@
             <p style="margin:0 0 16px;font-size:13px;color:var(--sf-text-secondary);">{{ $message ?? 'You have already recorded attendance for this class today.' }}</p>
             @if(!empty($status_val))
                 <div style="margin-bottom:16px;"><span class="sf-pill is-sky">{{ $status_val }} @if(!empty($time)) · {{ $time }} @endif</span></div>
+            @endif
+            @if(!empty($subject) || !empty($instructor) || !empty($section) || !empty($date))
+                <div style="text-align:left;padding:12px 14px;border-radius:11px;background:var(--sf-surface-2);border:1px solid var(--sf-border);margin-bottom:18px;font-size:12.5px;display:flex;flex-direction:column;gap:6px;">
+                    @if(!empty($subject))<div><span style="color:var(--sf-text-muted);">Subject:</span> <strong style="color:var(--sf-text);">{{ $subject }}</strong></div>@endif
+                    @if(!empty($instructor))<div><span style="color:var(--sf-text-muted);">Instructor:</span> <span style="color:var(--sf-text-soft);">{{ $instructor }}</span></div>@endif
+                    @if(!empty($section))<div><span style="color:var(--sf-text-muted);">Section:</span> <span style="color:var(--sf-text-soft);">{{ $section }}</span></div>@endif
+                    @if(!empty($date))<div><span style="color:var(--sf-text-muted);">Date:</span> <span class="sf-mono" style="color:var(--sf-text-soft);">{{ $date }}</span></div>@endif
+                </div>
             @endif
         @else
             <div class="sf-bio-icon" style="width:58px;height:58px;margin:0 auto 16px;font-size:26px;background:var(--sf-danger-bg);border:1px solid var(--sf-danger-border);color:var(--sf-danger);">

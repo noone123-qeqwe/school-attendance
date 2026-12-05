@@ -42,7 +42,7 @@
             </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <label for="ppmFileInput" class="sf-btn sf-btn-secondary" tabindex="0" style="cursor:pointer;">Change photo</label>
+            <label for="ppmFileInput" class="sf-btn sf-btn-secondary" tabindex="0" role="button" style="cursor:pointer;">Change photo</label>
             @if($authUser->student_number)
                 <button type="button" class="sf-btn sf-btn-ghost sf-mono" onclick="navigator.clipboard?.writeText('{{ $authUser->student_number }}'); window.showToast?.('Student ID copied!', 'info');">
                     ID {{ $authUser->student_number }}
@@ -58,7 +58,7 @@
                 <h2 class="sf-card-title">Academic Record</h2>
                 <span class="sf-pill">Managed by Registrar</span>
             </div>
-            <div class="sf-academic-grid" style="grid-template-columns:1fr 1fr;">
+            <div class="sf-academic-grid sf-form-grid-2">
                 <div class="sf-academic-cell">
                     <small>Student ID</small>
                     <strong class="sf-mono">{{ $authUser->student_number ?: 'Not Assigned' }}</strong>
@@ -85,7 +85,7 @@
                 <span class="sf-pill sf-mono is-emerald">{{ $totalAll > 0 ? $onTimeShare . '% on-time' : '0 logged' }}</span>
             </div>
             <div class="sf-card-body" style="display:flex;flex-direction:column;gap:12px;">
-                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;">
+                <div class="sf-stat-grid-4">
                     <div class="sf-info-tile"><small>Present</small><strong style="color:var(--sf-emerald);">{{ $totalPresent }}</strong></div>
                     <div class="sf-info-tile"><small>Late</small><strong style="color:var(--sf-amber-text);">{{ $totalLate }}</strong></div>
                     <div class="sf-info-tile"><small>Absent</small><strong style="color:var(--sf-danger);">{{ $totalAbsent }}</strong></div>

@@ -311,6 +311,7 @@ class UiRedundancyAuditTest extends TestCase
             'css/profile-photo-manager.css',
             'css/pwa-ui.css',
             'css/biometric-flow.css',
+            'css/qr-verify.css',
         ] as $sheet) {
             $css = file_get_contents(public_path($sheet));
             $this->assertNotFalse($css, "Missing stylesheet {$sheet}");
@@ -376,22 +377,53 @@ class UiRedundancyAuditTest extends TestCase
         $this->assertStringContainsString('id="registerFpBtn"', $profileHtml);
         $this->assertStringContainsString('id="deviceList"', $profileHtml);
 
-        // 8. Settings exposes mobile grouped hub drill-down & appearance theme picker
+        // 8. Settings exposes mobile grouped hub drill-down & enforces Dark Oxblood only (no light theme)
         $settingsHtml = $this->actingAs($student)->get(route('settings'))->assertOk()->getContent();
         $this->assertStringNotContainsString('<div class="info-lbl academic-spec-label">Full Name</div>', $settingsHtml);
         $this->assertStringContainsString('sf-mobile-settings-hub', $settingsHtml);
-        $this->assertStringContainsString('sf-theme-picker', $settingsHtml);
+        $this->assertStringNotContainsString('sf-theme-picker', $settingsHtml);
+        $this->assertStringNotContainsString('Light Porcelain', $settingsHtml);
+        $this->assertStringNotContainsString('data-theme-choice="light"', $settingsHtml);
+        $this->assertStringContainsString('<h1 id="studentSettingsPageTitle">', $settingsHtml);
+
+        // 9. P0/P1/P2 student portal frontend hardening guarantees
+        $this->assertStringNotContainsString('status=absent', $homeHtml);
+        $this->assertStringContainsString('status=Absent', $homeHtml);
+        $this->assertSame(1, preg_match_all('/<h1\b/i', $homeHtml), 'Student dashboard should render a single h1.');
+        $this->assertStringNotContainsString('bootstrap.bundle.min.js', $homeHtml);
+        $this->assertStringNotContainsString('id="installPrompt"', $homeHtml);
+        $this->assertStringContainsString('id="sfPasswordConfirmModal"', $homeHtml);
+        $this->assertStringContainsString('js/pwa-runtime.js', $homeHtml);
+        $this->assertStringContainsString('download>', $calHtml);
+
+        $excusesHtml = $this->actingAs($student)->get(route('excuses'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('sf-btn-ghost sf-desktop-only" title="Open full multi-subject excuse form"', $excusesHtml);
+        $this->assertStringContainsString('sf-form-grid-2', $excusesHtml);
+
+        $settingsJs = file_get_contents(public_path('js/settings-page.js')) ?: '';
+        $this->assertDoesNotMatchRegularExpression('/\bprompt\s*\(/', $settingsJs, 'settings-page.js must never use cleartext window.prompt() for passwords.');
+
+        $studentCss = file_get_contents(public_path('css/student-frontend.css')) ?: '';
+        $this->assertStringNotContainsString('data-student-theme="light"', $studentCss);
+        $this->assertStringContainsString('--sf-brand-hover:', $studentCss);
+        $this->assertStringContainsString('--sf-z-toast:', $studentCss);
+        $this->assertStringContainsString('@media (pointer: coarse)', $studentCss);
+        $this->assertStringContainsString('@keyframes presencePulse', $studentCss);
+        $this->assertFileDoesNotExist(public_path('css/student-portal-master.css'));
+        $this->assertFileDoesNotExist(resource_path('views/attendance.blade.php'));
 
         $bioCss = file_get_contents(public_path('css/biometric-flow.css'));
         $this->assertNotFalse($bioCss);
         $this->assertMatchesRegularExpression('/\.bio-consent-card\s+a\s*\{[^}]*min-height:\s*44px;/s', $bioCss);
 
-        // 9. Error 403 & standalone scanner slim CSS guarantees
+        // 10. Error 403 & standalone scanner slim CSS guarantees
         $error403 = file_get_contents(resource_path('views/errors/403.blade.php')) ?: '';
         $this->assertStringContainsString("@section('page-title', 'Access Restricted')", $error403);
         $this->assertStringContainsString('<h1 ', $error403);
         $scanHtml = $this->actingAs($student)->get(route('mobile.scan'))->assertOk()->getContent();
         $this->assertStringContainsString('id="scannerPageTitle"', $scanHtml);
         $this->assertStringNotContainsString('dashboard-enterprise.css', $scanHtml);
+        $this->assertStringNotContainsString('id="studentPresenceGuardian"', $scanHtml);
+        $this->assertStringNotContainsString('type="speculationrules"', $scanHtml);
     }
 }

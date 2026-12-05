@@ -118,7 +118,7 @@
                 <div>
                     <label for="attachments" class="sf-label">Supporting Documents (Optional)</label>
                     <input type="file" name="attachments[]" id="attachments" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx" class="sf-input">
-                    <div style="font-size:11px;color:var(--sf-text-muted);margin-top:5px;">Accepted formats: JPG, PNG, PDF, DOC, DOCX (Max 5MB each)</div>
+                    <div id="specificAttachmentInfo" style="font-size:11.5px;color:var(--sf-text-muted);margin-top:5px;">Accepted formats: JPG, PNG, PDF, DOC, DOCX (Max 5 files · 5MB each)</div>
                 </div>
             </div>
 
@@ -185,12 +185,32 @@ if (descInput && charCount) {
     updateCount();
 }
 
+document.getElementById('attachments')?.addEventListener('change', function () {
+    const info = document.getElementById('specificAttachmentInfo');
+    const files = Array.from(this.files || []);
+    const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
+    if (files.length > 5 || oversized) {
+        this.value = '';
+        const msg = files.length > 5 ? 'Please attach at most 5 files.' : (oversized.name + ' exceeds the 5MB limit.');
+        if (info) { info.style.color = 'var(--sf-danger)'; info.textContent = msg; }
+        window.showToast?.(msg, 'error');
+        return;
+    }
+    if (info) {
+        info.style.color = 'var(--sf-text-muted)';
+        info.textContent = files.length ? (files.length + ' file(s): ' + files.map((f) => f.name).join(', ')) : 'Accepted formats: JPG, PNG, PDF, DOC, DOCX (Max 5 files · 5MB each)';
+    }
+});
+
 document.getElementById('excuseForm')?.addEventListener('submit', function (e) {
     if (!document.querySelectorAll('.subject-checkbox:checked').length) {
         e.preventDefault();
         const err = document.getElementById('subjectError');
         if (err) err.style.display = 'block';
+        return;
     }
+    const btn = document.getElementById('submitBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
 });
 document.addEventListener('DOMContentLoaded', updateSubjectSelectionState);
 </script>

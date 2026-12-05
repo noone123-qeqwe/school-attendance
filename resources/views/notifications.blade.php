@@ -152,6 +152,13 @@
                 @endif
             </div>
         @endforelse
+        <div class="sf-empty-state" id="notifDynamicEmpty" hidden>
+            <span class="sf-empty-icon-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            </span>
+            <h3 id="notifDynamicEmptyTitle">No matching notifications</h3>
+            <p id="notifDynamicEmptySub">Try clearing your search or switching to another filter tab.</p>
+        </div>
     </section>
 
     @if($notifications->hasPages())
@@ -189,22 +196,53 @@
         window.refreshNotificationBell?.();
     }
 
+    function syncEmptyState() {
+        const dynamicEmpty = document.getElementById('notifDynamicEmpty');
+        if (!dynamicEmpty) return;
+        const cards = Array.from(document.querySelectorAll('.notif-item-card'));
+        const visibleCount = cards.filter((c) => c.style.display !== 'none').length;
+        const hasServerEmpty = Boolean(document.querySelector('#notifListContainer > .sf-empty-state:not(#notifDynamicEmpty)'));
+        if (hasServerEmpty) {
+            dynamicEmpty.hidden = true;
+            return;
+        }
+        const titleEl = document.getElementById('notifDynamicEmptyTitle');
+        const subEl = document.getElementById('notifDynamicEmptySub');
+        if (cards.length === 0) {
+            if (titleEl) titleEl.textContent = 'All caught up!';
+            if (subEl) subEl.textContent = 'No notifications remain on this page.';
+            dynamicEmpty.hidden = false;
+        } else if (visibleCount === 0) {
+            if (titleEl) titleEl.textContent = 'No matching notifications';
+            if (subEl) subEl.textContent = 'No alerts on this page match your search. Press Enter to search all pages.';
+            dynamicEmpty.hidden = false;
+        } else {
+            dynamicEmpty.hidden = true;
+        }
+    }
+
+    function setCardBusy(card, busy) {
+        if (!card) return;
+        card.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
+    }
+
     window.markSingleNotificationRead = function (id) {
+        const card = document.getElementById('notifCard_' + id);
+        setCardBusy(card, true);
         fetch('/notifications/' + id + '/read', {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrfToken, 'Content-Type': 'application/json', Accept: 'application/json' }
         })
         .then(parseJsonResponse)
         .then(data => {
-            const card = document.getElementById('notifCard_' + id);
-            if (card) { card.classList.remove('unread'); card.style.background = ''; card.dataset.isUnread = 'false'; }
+            if (card) { card.classList.remove('unread'); card.style.background = ''; card.dataset.isUnread = 'false'; setCardBusy(card, false); }
             document.getElementById('btnMarkRead_' + id)?.remove();
             document.getElementById('itemUnreadBadge_' + id)?.remove();
             if (typeof data.unread_count !== 'undefined') updateUnreadUi(data.unread_count);
             else adjustTabCount('tabCountUnread', -1);
             window.showToast?.('Marked as read', 'success');
         })
-        .catch(err => window.showToast?.(err.message, 'error'));
+        .catch(err => { setCardBusy(card, false); window.showToast?.(err.message, 'error'); });
     };
 
     window.markAllNotificationsRead = function () {
@@ -229,6 +267,7 @@
 
     window.archiveNotification = function (id) {
         const card = document.getElementById('notifCard_' + id);
+        setCardBusy(card, true);
         fetch('/notifications/' + id + '/archive', {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrfToken, 'Content-Type': 'application/json', Accept: 'application/json' }
@@ -236,16 +275,18 @@
         .then(parseJsonResponse)
         .then(data => {
             card?.remove();
+            syncEmptyState();
             if (typeof data.unread_count !== 'undefined') updateUnreadUi(data.unread_count);
             adjustTabCount('tabCountActive', -1);
             adjustTabCount('tabCountArchived', 1);
             window.showToast?.('Notification archived', 'success');
         })
-        .catch(err => window.showToast?.(err.message, 'error'));
+        .catch(err => { setCardBusy(card, false); window.showToast?.(err.message, 'error'); });
     };
 
     window.unarchiveNotification = function (id) {
         const card = document.getElementById('notifCard_' + id);
+        setCardBusy(card, true);
         fetch('/notifications/' + id + '/unarchive', {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrfToken, 'Content-Type': 'application/json', Accept: 'application/json' }
@@ -253,12 +294,13 @@
         .then(parseJsonResponse)
         .then(data => {
             card?.remove();
+            syncEmptyState();
             if (typeof data.unread_count !== 'undefined') updateUnreadUi(data.unread_count);
             adjustTabCount('tabCountActive', 1);
             adjustTabCount('tabCountArchived', -1);
             window.showToast?.('Notification restored', 'success');
         })
-        .catch(err => window.showToast?.(err.message, 'error'));
+        .catch(err => { setCardBusy(card, false); window.showToast?.(err.message, 'error'); });
     };
 
     window.deleteNotification = function (id) {
@@ -270,6 +312,7 @@
             setTimeout(() => { if (btn) { delete btn.dataset.confirmPending; btn.textContent = 'Delete'; } }, 3500);
             return;
         }
+        setCardBusy(card, true);
         const isArchivedView = new URLSearchParams(window.location.search).get('status') === 'archived';
         fetch('/notifications/' + id, {
             method: 'DELETE',
@@ -278,11 +321,12 @@
         .then(parseJsonResponse)
         .then(data => {
             card?.remove();
+            syncEmptyState();
             if (typeof data.unread_count !== 'undefined') updateUnreadUi(data.unread_count);
             adjustTabCount(isArchivedView ? 'tabCountArchived' : 'tabCountActive', -1);
             window.showToast?.('Notification deleted', 'success');
         })
-        .catch(err => window.showToast?.(err.message, 'error'));
+        .catch(err => { setCardBusy(card, false); window.showToast?.(err.message, 'error'); });
     };
 
     const searchInput = document.getElementById('notifSearchInput');
@@ -291,6 +335,7 @@
         document.querySelectorAll('.notif-item-card').forEach(card => {
             card.style.display = (!q || card.textContent.toLowerCase().includes(q)) ? '' : 'none';
         });
+        syncEmptyState();
     });
 })();
 </script>

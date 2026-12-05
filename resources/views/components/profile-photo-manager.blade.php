@@ -148,7 +148,7 @@
 
                 @if($faceEnrollmentEnabled)
                     <div class="alert alert-info mt-3 mb-0 py-2 small text-start" role="note">
-                        <strong>For attendance face matching:</strong> use a recent, front-facing photo with even lighting and only you in frame. Keep your face clear and large enough to see; avoid masks, sunglasses, and heavy filters. The system checks photo quality, but face matching does not verify liveness.
+                        <strong>Profile display avatar:</strong> this photo is used for your portal profile avatar. Classroom attendance face verification uses a separate encrypted 3-pose enrollment under <strong>Settings → Biometrics</strong>.
                     </div>
                 @endif
                 

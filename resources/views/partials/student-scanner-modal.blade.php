@@ -16,7 +16,7 @@
             <button type="button" id="torchCameraBtn" data-action="toggle-torch" class="sf-icon-btn" title="Flashlight" aria-label="Flashlight" aria-pressed="false" style="display:none;border-radius:50%;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             </button>
-            <button type="button" id="flipCameraBtn" data-action="flip-camera" class="sf-icon-btn" title="Flip Camera" aria-label="Flip Camera" style="display:none !important;border-radius:50%;">
+            <button type="button" id="flipCameraBtn" data-action="flip-camera" class="sf-icon-btn" title="Switch Camera" aria-label="Switch Camera" style="display:none;border-radius:50%;">
                 <i class="bi bi-camera-reverse" aria-hidden="true"></i>
             </button>
             <button type="button" data-action="close-scanner" class="sf-icon-btn" style="border-radius:50%;" title="{{ $scannerPage ? 'Back to dashboard' : 'Close scanner' }}" aria-label="{{ $scannerPage ? 'Back to dashboard' : 'Close scanner' }}">
@@ -84,10 +84,7 @@
                 <span class="scanner-gps-text">Acquiring GPS location...</span>
             </div>
 
-            <div style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:310px;margin-top:18px;">
-                <button type="button" class="sf-btn sf-btn-primary sf-btn-lg sf-btn-block" data-action="switch-code">
-                    Enter 6-Digit PIN Instead
-                </button>
+            <div style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:310px;margin-top:14px;">
                 <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="paste-copied-code" id="cameraPasteBtn">
                     Paste Copied Code
                 </button>
@@ -221,15 +218,14 @@
                 </div>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-                <button type="button" class="sf-btn sf-btn-primary sf-btn-block" data-action="outside-retry-scan">Scan QR Code Again</button>
-                <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="outside-enter-code">Enter 6-Digit PIN</button>
+                <button type="button" class="sf-btn sf-btn-primary sf-btn-block" data-action="outside-retry-scan">Refresh GPS &amp; Retry Scan</button>
                 <button type="button" class="sf-btn sf-btn-ghost sf-btn-block" data-action="close-outside-popup">Dismiss</button>
             </div>
         </div>
     </div>
 </div>
 
-<script nonce="{{ csp_nonce() }}" src="{{ asset('js/html5-qrcode.min.js') }}?v={{ filemtime(public_path('js/html5-qrcode.min.js')) }}"></script>
+<script nonce="{{ csp_nonce() }}" src="{{ asset('js/html5-qrcode.min.js') }}?v={{ filemtime(public_path('js/html5-qrcode.min.js')) }}" defer></script>
 <script nonce="{{ csp_nonce() }}">
 let html5QrScanner = null;
 let isScannerStarting = false;
@@ -369,7 +365,7 @@ function refreshStudentLocation(force = false) {
     return studentGeoPromise;
 }
 
-if (navigator.geolocation) refreshStudentLocation(true);
+// Location watch starts cleanly inside openStudentScanner() on DOMContentLoaded
 
 function switchScannerMode(mode) {
     currentScannerMode = mode;
@@ -399,6 +395,8 @@ function switchScannerMode(mode) {
         if (scanView) scanView.style.display = 'none';
         if (codeView) codeView.style.display = 'block';
         if (torchBtn) torchBtn.style.display = 'none';
+        const flipBtn = document.getElementById('flipCameraBtn');
+        if (flipBtn) flipBtn.style.display = 'none';
         if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
         if (hint) { hint.style.color = 'var(--sf-text-muted)'; hint.textContent = '6-digit session PIN or copied QR token'; }
         safeStopScanner();
@@ -527,6 +525,8 @@ async function safeStopScanner() {
     const torchBtn = document.getElementById('torchCameraBtn');
     torchEnabled = false;
     if (torchBtn) { torchBtn.style.display = 'none'; torchBtn.setAttribute('aria-pressed', 'false'); }
+    const flipBtn = document.getElementById('flipCameraBtn');
+    if (flipBtn) flipBtn.style.display = 'none';
 }
 
 async function safeClearScanner() {
@@ -620,6 +620,9 @@ async function startHtml5Scanner() {
                     if (currentFacingMode === 'environment') {
                         const backCam = cameras.find(c => /back|rear|environment|main|world/i.test(c.label));
                         if (backCam) sel = backCam;
+                    } else {
+                        const frontCam = cameras.find(c => /front|user|face/i.test(c.label));
+                        if (frontCam) sel = frontCam;
                     }
                     await html5QrScanner.start(sel.id, qrConfig, onQrScanSuccess);
                     started = true;
@@ -663,7 +666,14 @@ function onScannerSuccessfullyStarted() {
     const laser = document.getElementById('scannerLaser');
     if (laser) laser.style.display = 'block';
     const torchBtn = document.getElementById('torchCameraBtn');
-    if (torchBtn && currentFacingMode === 'environment') torchBtn.style.display = 'inline-flex';
+    if (torchBtn) torchBtn.style.display = currentFacingMode === 'environment' ? 'inline-flex' : 'none';
+    const flipBtn = document.getElementById('flipCameraBtn');
+    if (flipBtn && navigator.mediaDevices?.enumerateDevices) {
+        navigator.mediaDevices.enumerateDevices().then((devices) => {
+            const cams = devices.filter((d) => d.kind === 'videoinput');
+            flipBtn.style.display = cams.length >= 2 ? 'inline-flex' : 'none';
+        }).catch(() => {});
+    }
 }
 
 function showCameraError(type = 'init_failed', customMsg = null) {
@@ -1038,12 +1048,21 @@ window.retryCurrentScanMode = retryCurrentScanMode;
 window.finishScanAndRefresh = finishScanAndRefresh;
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Wire 6-box OTP PIN inputs
+    // Wire 6-box OTP PIN inputs (supports OS SMS/keyboard multi-digit autofill)
     const pinBoxes = Array.from(document.querySelectorAll('.sf-otp-box'));
     pinBoxes.forEach((box, idx) => {
-        box.addEventListener('input', (e) => {
+        box.addEventListener('input', () => {
             const val = box.value.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-            box.value = val.slice(-1);
+            if (val.length > 1) {
+                for (let offset = 0; offset < val.length && (idx + offset) < pinBoxes.length; offset++) {
+                    pinBoxes[idx + offset].value = val[offset];
+                }
+                syncBackingFromPinBoxes();
+                const nextIdx = Math.min(idx + val.length, pinBoxes.length - 1);
+                pinBoxes[nextIdx].focus();
+                return;
+            }
+            box.value = val;
             syncBackingFromPinBoxes();
             if (box.value && idx < pinBoxes.length - 1) pinBoxes[idx + 1].focus();
         });
@@ -1086,6 +1105,10 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'submit-code': submitDirectCode(); break;
             case 'close-scanner': closeStudentScanner(); break;
             case 'toggle-torch': toggleTorch(); break;
+            case 'flip-camera':
+                currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+                startHtml5Scanner();
+                break;
             case 'result-done': finishScanAndRefresh(); break;
             case 'result-retry': retryCurrentScanMode(); break;
             case 'outside-retry-scan': closeOutsideRangePopup(); retryCurrentScanMode(); switchScannerMode('scan'); break;

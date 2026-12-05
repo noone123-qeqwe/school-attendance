@@ -193,7 +193,7 @@ test('classifyError maps all biometric states consistently (cancelled, duplicate
 });
 
 test('QR verification requires explicit user click (never auto-invokes biometric prompt) and supports Android bridge', async () => {
-    const view = fs.readFileSync(path.resolve(__dirname, '../../resources/views/qr/verify.blade.php'), 'utf8');
+    const view = fs.readFileSync(path.resolve(__dirname, '../../public/js/qr-verify.js'), 'utf8');
     assert.match(view, /DevicePasskeys\.verifyFingerprint\(opts, signal, allowSavedPasskey\)/);
     assert.match(view, /showFingerprintReady\(\)/);
     assert.doesNotMatch(view, /else if \(HAS_FINGERPRINT\) \{\s*doFingerprint\(\);/);

@@ -1,24 +1,24 @@
 {{-- Student Presence Guardian: Continuous In-Classroom Presence Verification --}}
 @auth
 @if(auth()->user()->isStudent() || auth()->user()->hasRole('student'))
-<div id="studentPresenceGuardian" class="presence-guardian-float" style="display: none; position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 1040; width: calc(100% - 32px); max-width: 420px; font-family: inherit;">
+<div id="studentPresenceGuardian" class="presence-guardian-float" style="display: none;">
     <div id="presenceCard" style="background: var(--sf-surface, #160D10); border: 1px solid var(--sf-border-accent, rgba(190, 60, 90, 0.36)); border-radius: 14px; padding: 12px 14px; box-shadow: var(--sf-shadow-modal, 0 16px 36px rgba(0, 0, 0, 0.55)); color: var(--sf-text, #F8F4F5);">
         <div class="d-flex align-items-center justify-content-between gap-2">
             <div class="d-flex align-items-center gap-2" style="min-width: 0;">
                 <span id="presencePulseDot" style="width: 10px; height: 10px; border-radius: 50%; background: #4ade80; display: inline-block; box-shadow: 0 0 10px #4ade80; flex-shrink: 0; animation: presencePulse 2s infinite;"></span>
                 <div style="min-width: 0;">
                     <div class="d-flex align-items-center gap-2">
-                        <span id="presenceTitle" style="font-size: 0.82rem; font-weight: 800; letter-spacing: 0.3px; color: #f3e7cd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Classroom Presence Active</span>
-                        <span id="presenceSubjectBadge" class="badge" style="background: rgba(207,164,111,0.2); color: #cfa46f; font-size: 0.68rem; border: 1px solid rgba(207,164,111,0.3); font-weight: 700;">Class</span>
+                        <span id="presenceTitle" style="font-size: 0.82rem; font-weight: 800; letter-spacing: 0.3px; color: var(--sf-text, #F8F4F5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Classroom Presence Active</span>
+                        <span id="presenceSubjectBadge" class="badge" style="background: rgba(207,164,111,0.2); color: #e2bd89; font-size: 0.68rem; border: 1px solid rgba(207,164,111,0.3); font-weight: 700;">Class</span>
                     </div>
-                    <div id="presenceSubtitle" style="font-size: 0.72rem; color: #b39b82; margin-top: 1px;">Verifying physical attendance...</div>
+                    <div id="presenceSubtitle" style="font-size: 0.72rem; color: var(--sf-text-secondary, #B8AAAE); margin-top: 1px;">Verifying physical attendance...</div>
                 </div>
             </div>
             <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                <button type="button" id="presencePingBtn" onclick="window.studentPresenceGuardian && window.studentPresenceGuardian.pingNow(true)" class="btn btn-sm presence-action-btn" style="background: rgba(207,164,111,0.15); color: #f3e7cd; border: 1px solid rgba(207,164,111,0.3); border-radius: 12px; min-width: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700;" title="Refresh Presence Fix" aria-label="Refresh presence location">
+                <button type="button" id="presencePingBtn" onclick="window.studentPresenceGuardian && window.studentPresenceGuardian.pingNow(true)" class="btn btn-sm presence-action-btn" style="background: rgba(207,164,111,0.15); color: var(--sf-text, #F8F4F5); border: 1px solid rgba(207,164,111,0.3); border-radius: 12px; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700;" title="Refresh Presence Fix" aria-label="Refresh presence location">
                     <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
                 </button>
-                <button type="button" onclick="window.studentPresenceGuardian && window.studentPresenceGuardian.toggleCollapse()" class="btn btn-sm presence-action-btn" style="background: rgba(255,255,255,0.04); color: #d1c5b4; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; min-width: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;" aria-label="Toggle presence details">
+                <button type="button" id="presenceToggleBtn" onclick="window.studentPresenceGuardian && window.studentPresenceGuardian.toggleCollapse()" class="btn btn-sm presence-action-btn" style="background: rgba(255,255,255,0.04); color: var(--sf-text-soft, #DCD0D3); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;" aria-label="Toggle presence details" aria-expanded="false" aria-controls="presenceDetails">
                     <i id="presenceToggleIcon" class="bi bi-chevron-down" aria-hidden="true"></i>
                 </button>
             </div>
@@ -101,11 +101,14 @@
                 }
             }, 1200);
 
-            // Set up lifecycle listeners (app reopen, visibility change, online)
+            // Set up lifecycle listeners (app reopen, visibility change, online) with cooldown
+            this.lastPingAt = 0;
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') {
                     if (this.activeSession) {
-                        this.pingNow(false);
+                        if (Date.now() - this.lastPingAt >= 15000) {
+                            this.pingNow(false);
+                        }
                     } else {
                         this.syncActiveSession(false);
                     }
@@ -189,11 +192,16 @@
             if (this.toggleIcon) {
                 this.toggleIcon.className = this.isCollapsed ? 'bi bi-chevron-down' : 'bi bi-chevron-up';
             }
+            const toggleBtn = document.getElementById('presenceToggleBtn');
+            if (toggleBtn) {
+                toggleBtn.setAttribute('aria-expanded', this.isCollapsed ? 'false' : 'true');
+            }
         }
 
         async pingNow(isManual = false) {
             if (!this.activeSession || this.isChecking) return;
             if (!isManual && document.hidden) return;
+            this.lastPingAt = Date.now();
 
             if (isManual && this.pingBtn) {
                 this.pingBtn.disabled = true;
@@ -263,7 +271,7 @@
                 this.isChecking = false;
                 if (isManual && this.pingBtn) {
                     this.pingBtn.disabled = false;
-                    this.pingBtn.innerHTML = '<i class="bi bi-geo-alt-fill"></i>';
+                    this.pingBtn.innerHTML = '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>';
                 }
             }
         }

@@ -316,7 +316,15 @@ async function loadDevices() {
 }
 
 async function removeDevice(credentialId, btn) {
-    if (!confirm('Revoke this device credential? It will immediately stop working for sign-in and attendance until re-registered.')) return;
+    const confirmed = typeof window.sfConfirmAction === 'function'
+        ? await window.sfConfirmAction({
+            title: 'Revoke Device Passkey',
+            message: 'This passkey will immediately stop working for sign-in and attendance until re-registered.',
+            confirmLabel: 'Revoke Passkey',
+            danger: true
+        })
+        : window.confirm('Revoke this device credential? It will immediately stop working for sign-in and attendance until re-registered.');
+    if (!confirmed) return;
     showDeviceActionStatus('');
     try {
         if (btn) {

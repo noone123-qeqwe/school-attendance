@@ -26,7 +26,7 @@
         box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 25px rgba(207, 164, 111, 0.2);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
-        z-index: 99999;
+        z-index: 1950;
         display: none;
         align-items: center;
         gap: 16px;
@@ -110,7 +110,7 @@
         background: rgba(0, 0, 0, 0.78);
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
-        z-index: 100000;
+        z-index: 1900;
         display: none;
         align-items: flex-end;
         justify-content: center;
@@ -130,14 +130,14 @@
         border: 1.5px solid rgba(207, 164, 111, 0.35);
         border-bottom: none;
         border-radius: 26px 26px 0 0;
-        padding: 16px 18px 24px;
+        padding: 16px 18px calc(24px + env(safe-area-inset-bottom, 0px));
         max-width: 440px;
         width: 100%;
         color: #F3E7CD;
         text-align: center;
         box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.75);
         position: relative;
-        max-height: min(90vh, 640px);
+        max-height: min(90dvh, 640px);
         overflow-y: auto;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
@@ -568,14 +568,14 @@
     /* Connectivity Toast */
     .pwa-network-toast {
         position: fixed;
-        top: 20px;
+        top: max(16px, env(safe-area-inset-top, 16px));
         left: 50%;
         transform: translateX(-50%) translateY(-60px);
         padding: 10px 22px;
         border-radius: 99px;
         font-size: 0.85rem;
         font-weight: 700;
-        z-index: 100000;
+        z-index: 2300;
         display: flex;
         align-items: center;
         gap: 8px;
@@ -612,7 +612,7 @@
         background: rgba(0, 0, 0, 0.75) !important;
         backdrop-filter: blur(12px) saturate(160%) !important;
         -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
-        z-index: 100000 !important;
+        z-index: 1900 !important;
         opacity: 0;
         transition: opacity 0.3s ease !important;
         pointer-events: auto;
@@ -654,7 +654,7 @@
         border-radius: 24px !important;
         padding: 0 !important;
         box-shadow: 0 30px 80px rgba(0,0,0,0.95), 0 0 0 1px rgba(255,255,255,0.07), 0 0 60px rgba(232,192,100,0.08) !important;
-        z-index: 100005 !important;
+        z-index: 1960 !important;
         display: none;
         flex-direction: column !important;
         animation: pwaSlideUpEnterprise 0.38s cubic-bezier(0.16,1,0.3,1) !important;
@@ -790,7 +790,7 @@
         align-items: center !important; gap: 10px !important;
         box-shadow: 0 12px 32px rgba(0,0,0,0.65) !important;
         backdrop-filter: blur(20px) !important; -webkit-backdrop-filter: blur(20px) !important;
-        z-index: 99999 !important; color: #FAF8F5 !important;
+        z-index: 1950 !important; color: #FAF8F5 !important;
         font-size: 0.82rem !important; font-weight: 700 !important; cursor: pointer !important;
         transition: transform 280ms cubic-bezier(0.23,1,0.32,1), opacity 220ms ease !important;
         opacity: 0; pointer-events: none; user-select: none; white-space: nowrap;
@@ -811,8 +811,8 @@
     @keyframes pwaFadeIn { from { opacity: 0; } to { opacity: 1; } }
 
     @media (prefers-reduced-motion: reduce) {
-        :is(.pwa-install-banner, .pwa-ios-modal, .pwa-network-toast, .pwa-update-pill, .pwa-pill-dot) {
-            animation-duration: 0.01ms !important;
+        :is(.pwa-install-banner, .pwa-ios-modal, .pwa-network-toast, .pwa-update-pill, .pwa-pill-dot, .pwa-update-banner, .pwa-spin-fast, .pwa-update-spin-icon) {
+            animation: none !important;
             transition-duration: 0.01ms !important;
         }
     }

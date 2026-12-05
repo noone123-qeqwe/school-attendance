@@ -10,13 +10,15 @@
     </header>
 
     <section class="peer-card" id="peerFormCard">
-        <div class="peer-step"><span>1</span><div><strong>Choose your class</strong><small>Only eligible live sessions appear here.</small></div></div>
-        <label for="peerSession">Active attendance session</label>
-        <select id="peerSession" required><option value="">Loading sessions…</option></select>
-        <div class="peer-step peer-step-second"><span>2</span><div><strong>Pass the phone to your classmate</strong><small>They enter their own student number privately.</small></div></div>
-        <label for="peerStudent">Student number</label>
-        <input id="peerStudent" type="text" autocomplete="off" autocapitalize="characters" maxlength="40" placeholder="Enter student number" required>
-        <button id="peerStart" type="button" class="peer-primary" disabled>Continue to camera <i class="bi bi-arrow-right"></i></button>
+        <form id="peerStartForm" novalidate>
+            <div class="peer-step"><span>1</span><div><strong>Choose your class</strong><small>Only eligible live sessions appear here.</small></div></div>
+            <label for="peerSession">Active attendance session</label>
+            <select id="peerSession" required><option value="">Loading sessions…</option></select>
+            <div class="peer-step peer-step-second"><span>2</span><div><strong>Pass the phone to your classmate</strong><small>They enter their own student number privately.</small></div></div>
+            <label for="peerStudent">Student number</label>
+            <input id="peerStudent" type="text" autocomplete="off" autocapitalize="characters" maxlength="40" placeholder="Enter student number" required>
+            <button id="peerStart" type="submit" class="peer-primary" disabled>Continue to camera <i class="bi bi-arrow-right"></i></button>
+        </form>
         <p id="peerFormMessage" class="peer-form-message" role="status" aria-live="polite">Loading available sessions…</p>
         <button id="peerRetrySessions" type="button" class="peer-secondary" hidden>Refresh available sessions</button>
     </section>
@@ -50,7 +52,7 @@
 .peer-step small{display:block;color:var(--sf-text-muted);margin-top:2px;font-size:12px}
 .peer-step-second{margin-top:18px;padding-top:16px;border-top:1px solid var(--sf-border)}
 .peer-card label{display:block;font-size:11.5px;font-weight:600;color:var(--sf-text-secondary);margin-bottom:6px}
-.peer-card select,.peer-card input{width:100%;min-height:42px;background:var(--sf-input-bg);color:var(--sf-text);border:1px solid var(--sf-border-strong);border-radius:9px;padding:9px 12px;font-size:13.5px}
+.peer-card select,.peer-card input{width:100%;min-height:44px;background:var(--sf-input-bg);color:var(--sf-text);border:1px solid var(--sf-border-strong);border-radius:9px;padding:9px 12px;font-size:16px}
 .peer-card select:focus,.peer-card input:focus{outline:none;border-color:var(--sf-rose);box-shadow:0 0 0 3px var(--sf-brand-soft)}
 .peer-primary,.peer-secondary{min-height:42px;width:100%;border:1px solid transparent;border-radius:9px;font-weight:600;padding:10px 16px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s ease,border-color .15s ease}
 .peer-primary{margin-top:16px;background:var(--sf-cta-bg);border-color:var(--sf-cta-bg);color:var(--sf-cta-text)}
@@ -126,7 +128,7 @@
         ticket = null; detector = null;
         cameraCard.hidden = true; formCard.hidden = false;
         sessionSelect.disabled = false; studentInput.disabled = false;
-        captureButton.disabled = false; challengeBox.hidden = true; challengeBox.textContent = '';
+        captureButton.disabled = false; captureButton.textContent = 'Begin live challenge'; challengeBox.hidden = true; challengeBox.textContent = '';
         countdown.textContent = ''; guidance.textContent = defaultGuidance;
         if (state !== 'IDLE') setState('IDLE');
         updateStartAvailability();
@@ -280,6 +282,7 @@
             for (let i=0;i<5;i++) { if (!isCurrent(id)) return; guidance.textContent = `Live challenge running · frame ${i+1} of 5`; const frame = await captureFrame(canvas, context); if (!isCurrent(id)) return; data.append(`frames[${i}]`,frame,`frame-${i}.jpg`); if (i<4) await new Promise(resolve => setTimeout(resolve,650)); }
             if (!isCurrent(id)) return;
             setState('MATCHING'); guidance.textContent = 'Verifying identity securely…';
+            captureButton.textContent = 'Verifying identity…';
             stopCamera();
             markPending(true);
             const response = await fetch(confirmUrl,{method:'POST',credentials:'same-origin',headers:{'X-CSRF-TOKEN':csrf,Accept:'application/json'},body:data});
@@ -298,7 +301,7 @@
             fail(uncertain ? 'The final result could not be confirmed. Ask your instructor to check attendance before trying this classmate again.' : (error.message || 'Verification failed. Please try again.'), error.status);
         } finally { lighting?.lock(false); canvas.width = 0; canvas.height = 0; }
     }
-    $('peerStart').addEventListener('click',start);
+    $('peerStartForm').addEventListener('submit', e => { e.preventDefault(); start(); });
     retrySessionsButton.addEventListener('click',loadSessions);
     sessionSelect.addEventListener('change',updateStartAvailability);
     studentInput.addEventListener('input',updateStartAvailability);
