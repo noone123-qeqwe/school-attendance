@@ -28,15 +28,6 @@
 
     <x-error-summary title="Please review your excuse submission" />
 
-    @if(session('error'))
-        <div class="portal-banner is-error" role="alert">
-            <div class="portal-banner-lead">
-                <span class="portal-banner-icon" aria-hidden="true"><i class="bi bi-exclamation-circle-fill"></i></span>
-                <div><div class="portal-banner-title">{{ session('error') }}</div></div>
-            </div>
-        </div>
-    @endif
-
     @if($subjects->isEmpty())
         <div class="portal-banner is-warning" role="status" data-alert-required>
             <div class="portal-banner-lead">
@@ -61,7 +52,7 @@
                     </div>
                     <div>
                         <div id="texcFormHeading">Excuse Details</div>
-                        <div style="font-size: 0.78rem; font-weight: 500; color: #a49890;">
+                        <div style="font-size: 0.78rem; font-weight: 500; color: var(--tf-text-secondary);">
                             Select the affected class, absence date, reason, and explanation
                         </div>
                     </div>
@@ -220,7 +211,7 @@
 
         <aside class="texc-aside" aria-label="Submission guidelines">
             <div class="texc-aside-head">
-                <i class="bi bi-info-circle" style="color: #d4af37;" aria-hidden="true"></i>
+                <i class="bi bi-info-circle" style="color: var(--tf-rose);" aria-hidden="true"></i>
                 <span>Before You Submit</span>
             </div>
             <ol class="texc-steps">

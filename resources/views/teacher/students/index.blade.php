@@ -11,7 +11,7 @@
         <a href="{{ route('teacher.students.preview', request()->query()) }}" class="tf-btn tf-btn-ghost">
             <i class="bi bi-eye-fill" aria-hidden="true"></i> Preview PDF
         </a>
-        <a href="{{ route('teacher.students.csv', request()->query()) }}" class="tf-btn tf-btn-primary">
+        <a href="{{ route('teacher.students.csv', request()->query()) }}" class="tf-btn tf-btn-primary" download>
             <i class="bi bi-download" aria-hidden="true"></i> Export CSV
         </a>
     </div>
@@ -95,8 +95,11 @@
                 @forelse($students as $student)
                     @php
                         $total = $student->attendances->count();
-                        $present = $student->attendances->whereIn('status', ['Present', 'Late'])->count();
-                        $rate = $total > 0 ? round(($present / $total) * 100) : 0;
+                        $creditable = $student->attendances->where('excused', true)->count()
+                            + $student->attendances->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
+                        $rate = isset($student->attendance_rate)
+                            ? (int) $student->attendance_rate
+                            : ($total > 0 ? round(($creditable / $total) * 100) : 0);
                         $rateColor = $rate >= 90 ? 'var(--tf-emerald)' : ($rate >= 75 ? 'var(--tf-amber-text)' : 'var(--tf-danger)');
                         $semesterValue = $student->semester;
                         if (is_numeric($semesterValue)) {
@@ -108,7 +111,7 @@
                         $stuInit = mb_strtoupper(mb_substr($parts[0] ?? 'S', 0, 1) . mb_substr($parts[1] ?? ($parts[0] ?? 'T'), 0, 1));
                     @endphp
                     <tr>
-                        <td>
+                        <td data-label="Student">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="tf-avatar">{{ $stuInit }}</span>
                                 <div>
@@ -117,14 +120,14 @@
                                 </div>
                             </div>
                         </td>
-                        <td>
+                        <td data-label="Course & Year">
                             <div class="d-flex flex-wrap gap-1">
                                 @if($student->course)<span class="tf-code-pill">{{ $student->course }}</span>@endif
                                 @if($student->year_level)<span class="tf-pill tf-pill-muted">{{ $student->year_level }}</span>@endif
                             </div>
                         </td>
-                        <td style="color:var(--tf-text-secondary);">{{ $semesterLabel }}</td>
-                        <td style="min-width:130px;">
+                        <td data-label="Semester" style="color:var(--tf-text-secondary);">{{ $semesterLabel }}</td>
+                        <td data-label="Attendance Rate" style="min-width:130px;">
                             <div class="d-flex align-items-center gap-2">
                                 <div style="flex:1;height:6px;background:var(--tf-surface-2);border-radius:999px;overflow:hidden;max-width:78px;">
                                     <div style="width:{{ $rate }}%;height:100%;background:{{ $rateColor }};border-radius:999px;"></div>
@@ -132,11 +135,11 @@
                                 <span class="tf-mono" style="font-size:12px;font-weight:700;color:{{ $rateColor }};">{{ $rate }}%</span>
                             </div>
                         </td>
-                        <td class="tf-mono">{{ $total }} <span style="font-family:var(--tf-font-sans);font-size:11.5px;color:var(--tf-text-muted);">records</span></td>
-                        <td class="text-end">
+                        <td data-label="Total Records" class="tf-mono">{{ $total }} <span style="font-family:var(--tf-font-sans);font-size:11.5px;color:var(--tf-text-muted);">records</span></td>
+                        <td data-label="Actions" class="text-end">
                             <div class="d-inline-flex gap-2">
                                 <a href="{{ route('teacher.student', $student) }}" class="tf-btn tf-btn-ghost tf-btn-sm">View</a>
-                                <button type="button" onclick="openWarningModal({{ $student->id }}, @js($student->name))" class="tf-btn tf-btn-danger tf-btn-sm">
+                                <button type="button" data-open-warning-id="{{ $student->id }}" data-open-warning-name="{{ $student->name }}" class="tf-btn tf-btn-danger tf-btn-sm">
                                     Warn
                                 </button>
                             </div>
@@ -185,7 +188,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="tf-label" for="warnTypeSelect">Warning Type</label>
-                        <select name="type" id="warnTypeSelect" class="tf-select" required onchange="toggleCustomMessage()">
+                        <select name="type" id="warnTypeSelect" class="tf-select" required>
                             <option value="warning_2">2 Consecutive Absences</option>
                             <option value="warning_3">3+ Absences (Final Notice)</option>
                             <option value="warning_consecutive_3">3 Consecutive Absences (OSAS Readmission Required)</option>
@@ -222,17 +225,35 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!form) return;
         input.addEventListener('input', debounce(() => form.submit(), 450));
     });
+    const warnModalEl = document.getElementById('warningModal');
+    const warnForm = document.getElementById('warningForm');
+    const warnTypeSelect = document.getElementById('warnTypeSelect');
+    const customMsgDiv = document.getElementById('customMessageDiv');
+    const customMsgInput = document.getElementById('warnCustomMsg');
+
+    function syncCustomMsg() {
+        const isCustom = warnTypeSelect?.value === 'custom';
+        if (customMsgDiv) customMsgDiv.style.display = isCustom ? 'block' : 'none';
+        if (customMsgInput) customMsgInput.required = Boolean(isCustom);
+    }
+
+    warnTypeSelect?.addEventListener('change', syncCustomMsg);
+
+    document.querySelectorAll('[data-open-warning-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-open-warning-id');
+            const name = btn.getAttribute('data-open-warning-name') || 'Student';
+            document.getElementById('studentName').textContent = name;
+            if (warnForm) warnForm.action = `/teacher/student/${id}/warn`;
+            syncCustomMsg();
+            if (warnModalEl) bootstrap.Modal.getOrCreateInstance(warnModalEl).show();
+        });
+    });
+
+    warnForm?.addEventListener('submit', () => {
+        const submitBtn = warnForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+    });
 });
-
-function openWarningModal(studentId, studentName) {
-    document.getElementById('studentName').textContent = studentName;
-    document.getElementById('warningForm').action = `/teacher/student/${studentId}/warn`;
-    new bootstrap.Modal(document.getElementById('warningModal')).show();
-}
-
-function toggleCustomMessage() {
-    const type = document.querySelector('#warningModal select[name="type"]').value;
-    document.getElementById('customMessageDiv').style.display = type === 'custom' ? 'block' : 'none';
-}
 </script>
 @endsection

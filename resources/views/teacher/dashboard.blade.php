@@ -185,26 +185,8 @@
         </a>
     </div>
 
-    {{-- ── 3. Contextual Alert Rail (Flashes + Live Echo Hooks) ──────────── --}}
+    {{-- ── 3. Contextual Alert Rail (Live Echo Hooks) ────────────────────── --}}
     <div class="portal-alert-rail" data-alert-group>
-        @if(session('error'))
-            <x-alert-banner class="portal-banner is-error" role="alert" data-alert-transient>
-                <div class="portal-banner-lead">
-                    <span class="portal-banner-icon" aria-hidden="true"><i class="bi bi-exclamation-circle-fill"></i></span>
-                    <div><div class="portal-banner-title">{{ session('error') }}</div></div>
-                </div>
-            </x-alert-banner>
-        @endif
-
-        @if(session('success'))
-            <x-alert-banner class="portal-banner is-success" role="status" data-alert-transient>
-                <div class="portal-banner-lead">
-                    <span class="portal-banner-icon" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></span>
-                    <div><div class="portal-banner-title">{{ session('success') }}</div></div>
-                </div>
-            </x-alert-banner>
-        @endif
-
         <x-alert-banner id="peerLiveNotice" class="portal-banner is-live" role="status" alert-key="peer-live-attendance"
                         dismiss-label="Dismiss live attendance notification" hidden>
             <span class="portal-banner-message" data-banner-message></span>
@@ -243,7 +225,7 @@
                 <div class="tf-schedule-list" id="dashScheduleRows">
                     @foreach($scheduleRows as $idx => $row)
                         @php $cls = $row->subject; @endphp
-                        <div class="tf-schedule-row{{ $idx >= 3 ? ' tf-mobile-extra-row' : '' }}">
+                        <div class="tf-schedule-row">
                             <div class="tf-schedule-info">
                                 <div class="tf-schedule-top">
                                     <span class="tf-code-pill">{{ $cls->code }}</span>
@@ -351,12 +333,13 @@
                                 {{ $ex->reason }} &middot; {{ $exDate }}
                             </div>
                             <div class="tf-excuse-actions">
-                                <form method="POST" action="{{ route('teacher.excuse.approve', $ex) }}">
+                                <form method="POST" action="{{ route('teacher.excuse.approve', $ex) }}" data-dash-excuse-form="approve" data-student-name="{{ $ex->user?->name ?? 'Student' }}" data-subject-code="{{ $exCode }}">
                                     @csrf
                                     <button type="submit" class="tf-btn tf-btn-approve tf-btn-sm">Approve</button>
                                 </form>
-                                <form method="POST" action="{{ route('teacher.excuse.reject', $ex) }}">
+                                <form method="POST" action="{{ route('teacher.excuse.reject', $ex) }}" data-dash-excuse-form="decline" data-student-name="{{ $ex->user?->name ?? 'Student' }}" data-subject-code="{{ $exCode }}">
                                     @csrf
+                                    <input type="hidden" name="admin_notes" value="">
                                     <button type="submit" class="tf-btn tf-btn-ghost tf-btn-sm">Decline</button>
                                 </form>
                             </div>
@@ -392,6 +375,47 @@
     setInterval(tick, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
     tick();
+})();
+
+// Guard inline Dashboard excuse Approve / Decline forms against accidental taps & double-submits
+(function () {
+    document.querySelectorAll('[data-dash-excuse-form]').forEach((form) => {
+        form.addEventListener('submit', async (e) => {
+            if (form.dataset.confirmed === 'true') return;
+            e.preventDefault();
+            if (form.dataset.submitting === 'true') return;
+
+            const mode = form.getAttribute('data-dash-excuse-form');
+            const student = form.getAttribute('data-student-name') || 'this student';
+            const subject = form.getAttribute('data-subject-code') || 'this class';
+            const btn = form.querySelector('button[type="submit"]');
+
+            if (typeof window.tfConfirm === 'function') {
+                const isDecline = mode === 'decline';
+                const res = await window.tfConfirm({
+                    title: isDecline ? 'Decline Excuse Submission' : 'Approve Excuse Submission',
+                    subtitle: `${student} · ${subject}`,
+                    message: isDecline
+                        ? 'Declining will keep this absence unexcused. Provide a brief reason so the student knows why.'
+                        : 'Approving will mark this student’s absence as excused.',
+                    confirmText: isDecline ? 'Decline Excuse' : 'Approve Excuse',
+                    tone: isDecline ? 'danger' : 'approve',
+                    showNote: isDecline,
+                    requireNote: isDecline,
+                    noteLabel: 'Reason for Declining *',
+                    notePlaceholder: 'Explain why this excuse cannot be approved...',
+                });
+                if (!res.confirmed) return;
+                const noteField = form.querySelector('input[name="admin_notes"]');
+                if (noteField) noteField.value = res.note;
+            }
+
+            form.dataset.submitting = 'true';
+            form.dataset.confirmed = 'true';
+            if (btn) btn.disabled = true;
+            form.submit();
+        });
+    });
 })();
 
 // Peer verification events update this dashboard without a page reload.

@@ -9,13 +9,13 @@
         <p>Weekly and daily attendance logs, absence lists, and student attendance rankings.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ route('teacher.reports.xlsx', request()->query()) }}" class="tf-btn tf-btn-ghost">
+        <a href="{{ route('teacher.reports.xlsx', request()->query()) }}" class="tf-btn tf-btn-ghost" download>
             <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Export Excel
         </a>
-        <a href="{{ route('teacher.reports.csv', request()->all()) }}" class="tf-btn tf-btn-ghost">
+        <a href="{{ route('teacher.reports.csv', request()->all()) }}" class="tf-btn tf-btn-ghost" download>
             <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Export CSV
         </a>
-        <a href="{{ route('teacher.reports.pdf', request()->all()) }}" class="tf-btn tf-btn-primary">
+        <a href="{{ route('teacher.reports.pdf', request()->all()) }}" class="tf-btn tf-btn-primary" download>
             <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Export PDF
         </a>
     </div>
@@ -142,18 +142,18 @@
                             $rateColor = $row['rate'] >= 80 ? 'var(--tf-emerald)' : ($row['rate'] >= 70 ? 'var(--tf-amber-text)' : 'var(--tf-danger)');
                         @endphp
                         <tr>
-                            <td class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
-                            <td style="font-weight:650;">{{ $row['student']->name }}</td>
-                            <td><span class="tf-pill tf-pill-muted tf-mono">{{ $row['student']->student_number ?? 'N/A' }}</span></td>
-                            <td><span class="tf-code-pill">{{ $row['student']->course ?? 'N/A' }}{{ $row['student']->section ? ' · ' . $row['student']->section : '' }}</span></td>
-                            <td class="tf-mono" style="font-weight:650;">{{ $row['total'] }}</td>
-                            <td class="tf-mono" style="color:var(--tf-emerald);font-weight:650;">{{ $row['present'] }}</td>
-                            <td class="tf-mono" style="color:var(--tf-amber-text);font-weight:650;">{{ $row['late'] }}</td>
-                            <td class="tf-mono" style="color:var(--tf-danger);font-weight:650;">
+                            <td data-label="#" class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
+                            <td data-label="Student" style="font-weight:650;">{{ $row['student']->name }}</td>
+                            <td data-label="Student ID"><span class="tf-pill tf-pill-muted tf-mono">{{ $row['student']->student_number ?? 'N/A' }}</span></td>
+                            <td data-label="Course & Section"><span class="tf-code-pill">{{ $row['student']->course ?? 'N/A' }}{{ $row['student']->section ? ' · ' . $row['student']->section : '' }}</span></td>
+                            <td data-label="Total" class="tf-mono" style="font-weight:650;">{{ $row['total'] }}</td>
+                            <td data-label="Present" class="tf-mono" style="color:var(--tf-emerald);font-weight:650;">{{ $row['present'] }}</td>
+                            <td data-label="Late" class="tf-mono" style="color:var(--tf-amber-text);font-weight:650;">{{ $row['late'] }}</td>
+                            <td data-label="Absent" class="tf-mono" style="color:var(--tf-danger);font-weight:650;">
                                 {{ $row['absent'] }}
                                 @if($row['excused'] > 0)<small style="color:var(--tf-sky);">({{ $row['excused'] }} exc)</small>@endif
                             </td>
-                            <td>
+                            <td data-label="Attendance %">
                                 <div class="d-flex align-items-center gap-2">
                                     <div style="width:68px;height:6px;border-radius:999px;background:var(--tf-surface-2);overflow:hidden;">
                                         <div style="height:100%;width:{{ $row['rate'] }}%;background:{{ $rateColor }};border-radius:999px;"></div>
@@ -188,13 +188,13 @@
                 <tbody>
                     @forelse($records as $i => $att)
                         <tr>
-                            <td class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
-                            <td style="font-weight:650;">{{ $att->date ? (is_string($att->date) ? \Carbon\Carbon::parse($att->date)->format('M d, Y') : $att->date->format('M d, Y')) : 'N/A' }}</td>
-                            <td class="tf-mono" style="color:var(--tf-rose);">{{ $att->time_in ?? '—' }}</td>
-                            <td style="font-weight:650;">{{ $att->user->name ?? 'Unknown' }}</td>
-                            <td><span class="tf-pill tf-pill-muted tf-mono">{{ $att->user->student_number ?? 'N/A' }}</span></td>
-                            <td><span class="tf-code-pill">{{ $att->subject_code }}</span></td>
-                            <td>
+                            <td data-label="#" class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
+                            <td data-label="Date" style="font-weight:650;">{{ $att->date ? (is_string($att->date) ? \Carbon\Carbon::parse($att->date)->format('M d, Y') : $att->date->format('M d, Y')) : 'N/A' }}</td>
+                            <td data-label="Time In" class="tf-mono" style="color:var(--tf-rose);">{{ $att->time_in ?? '—' }}</td>
+                            <td data-label="Student Name" style="font-weight:650;">{{ $att->user->name ?? 'Unknown' }}</td>
+                            <td data-label="Student ID"><span class="tf-pill tf-pill-muted tf-mono">{{ $att->user->student_number ?? 'N/A' }}</span></td>
+                            <td data-label="Subject"><span class="tf-code-pill">{{ $att->subject_code }}</span></td>
+                            <td data-label="Status">
                                 @if($att->excused)
                                     <span class="tf-pill tf-pill-sky">Excused</span>
                                 @elseif($att->status === 'Present')

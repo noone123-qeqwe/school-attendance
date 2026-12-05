@@ -158,10 +158,10 @@
             box-shadow: none !important;
         }
         
-        /* Mobile Calendar Header */
+        /* Mobile Calendar Header (offset cleanly below sticky .tf-topbar) */
         .holiday-dashboard .glass-card .adm-card-head {
             position: sticky !important;
-            top: 0 !important;
+            top: calc(56px + env(safe-area-inset-top, 0px)) !important;
             z-index: 100 !important;
             flex-direction: row !important;
             gap: 10px !important;
@@ -278,58 +278,58 @@
         
         /* Day headers */
         .fc .fc-col-header-cell {
-            padding: 12px 4px !important;
-            background: linear-gradient(180deg, rgba(207, 164, 111, 0.08), rgba(207, 164, 111, 0.03)) !important;
-            border-bottom: 2px solid rgba(207, 164, 111, 0.15) !important;
+            padding: 10px 4px !important;
+            background: var(--tf-surface-2) !important;
+            border-bottom: 1px solid var(--tf-border) !important;
             border-right: none !important;
         }
-        
+
         .fc .fc-col-header-cell-cushion {
             font-size: 0.7rem !important;
             font-weight: 800 !important;
             letter-spacing: 0.08em !important;
-            color: #d4a574 !important;
+            color: var(--tf-rose) !important;
         }
-        
+
         /* Day cells - Larger touch targets */
         .fc .fc-daygrid-day {
-            min-height: 85px !important;
-            border-right: 1px solid rgba(255,255,255,0.04) !important;
-            border-bottom: 1px solid rgba(255,255,255,0.04) !important;
+            min-height: 76px !important;
+            border-right: 1px solid var(--tf-border) !important;
+            border-bottom: 1px solid var(--tf-border) !important;
         }
-        
+
         .fc .fc-daygrid-day-frame {
-            min-height: 85px !important;
+            min-height: 76px !important;
             padding: 4px !important;
         }
-        
+
         .fc .fc-daygrid-day-number {
-            font-size: 1rem !important;
+            font-size: 0.92rem !important;
             font-weight: 700 !important;
-            padding: 8px 10px !important;
+            padding: 6px 8px !important;
             text-align: center !important;
         }
-        
+
         /* Other month days */
         .fc .fc-day-other {
-            opacity: 0.25 !important;
-            background: rgba(0,0,0,0.2) !important;
+            opacity: 0.35 !important;
+            background: var(--tf-bg) !important;
         }
-        
-        /* Today cell - Enhanced */
+
+        /* Today cell - Dark Oxblood Rose */
         .fc .fc-day-today {
-            background: linear-gradient(135deg, rgba(207, 164, 111, 0.18), rgba(207, 164, 111, 0.08)) !important;
-            box-shadow: inset 0 0 0 2px rgba(207, 164, 111, 0.4) !important;
+            background: var(--tf-brand-pill-bg) !important;
+            box-shadow: inset 0 0 0 1.5px var(--tf-rose) !important;
         }
-        
+
         .fc .fc-day-today .fc-daygrid-day-number {
-            color: #d4a574 !important;
-            font-weight: 900 !important;
-            background: rgba(207, 164, 111, 0.15) !important;
+            color: var(--tf-text) !important;
+            font-weight: 800 !important;
+            background: var(--tf-brand) !important;
             border-radius: 8px !important;
-            padding: 6px 12px !important;
+            padding: 4px 10px !important;
         }
-        
+
         /* Events - Better visibility */
         .fc .fc-daygrid-event {
             font-size: 0.7rem !important;
@@ -339,68 +339,64 @@
             min-height: 20px !important;
             transition: transform 0.15s ease !important;
         }
-        
+
         .fc .fc-daygrid-event:active {
             transform: scale(0.98) !important;
         }
-        
+
         .fc .fc-daygrid-event .fc-event-title {
             white-space: nowrap !important;
             overflow: hidden !important;
             text-overflow: ellipsis !important;
         }
-        
+
         /* Better touch targets */
         .fc .fc-daygrid-day-top {
             padding: 2px !important;
-            min-height: 36px !important;
+            min-height: 32px !important;
             justify-content: center !important;
         }
-        
+
         .fc .fc-daygrid-day-events {
             margin-top: 2px !important;
-            min-height: 40px !important;
+            min-height: 36px !important;
         }
-        
+
         /* More events indicator */
         .fc .fc-daygrid-more-link {
             font-size: 0.65rem !important;
             font-weight: 700 !important;
-            color: #d4a574 !important;
-            background: rgba(207, 164, 111, 0.15) !important;
+            color: var(--tf-rose) !important;
+            background: var(--tf-brand-pill-bg) !important;
             padding: 2px 6px !important;
             border-radius: 4px !important;
             margin: 2px !important;
         }
-        
-        /* Event Modal - Bottom Sheet */
-        .modal-dialog-centered {
+
+        /* Event Modal - Scoped Bottom Sheet */
+        #eventDetailModal .modal-dialog-centered {
             margin: 0 !important;
             max-width: 100% !important;
-            height: 100vh !important;
+            height: 100dvh !important;
             display: flex !important;
             align-items: flex-end !important;
         }
-        
-        .modal-backdrop {
-            background-color: rgba(0, 0, 0, 0.6) !important;
-            backdrop-filter: blur(4px) !important;
-        }
-        
-        .event-modal-content {
+
+        #eventDetailModal .event-modal-content {
             border-radius: 24px 24px 0 0 !important;
             margin: 0 !important;
             width: 100% !important;
-            max-height: 80vh !important;
+            max-height: 80dvh !important;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
         }
-        
-        .event-modal-header {
+
+        #eventDetailModal .event-modal-header {
             padding: 24px 24px 16px !important;
             border-radius: 24px 24px 0 0 !important;
             position: relative !important;
         }
-        
-        .event-modal-header::before {
+
+        #eventDetailModal .event-modal-header::before {
             content: '';
             position: absolute;
             top: 10px;
@@ -408,127 +404,86 @@
             transform: translateX(-50%);
             width: 48px;
             height: 5px;
-            background: rgba(255,255,255,0.2);
+            background: var(--tf-border-strong);
             border-radius: 3px;
         }
-        
-        .event-modal-header .modal-title {
-            font-size: 1.2rem !important;
+
+        #eventDetailModal .event-modal-header .modal-title {
+            font-size: 1.15rem !important;
             margin-top: 12px !important;
             line-height: 1.3 !important;
         }
-        
-        .event-modal-body {
+
+        #eventDetailModal .event-modal-body {
             padding: 20px 24px 32px !important;
-            max-height: calc(80vh - 100px) !important;
+            max-height: calc(80dvh - 100px) !important;
             overflow-y: auto !important;
             -webkit-overflow-scrolling: touch !important;
         }
-        
-        .event-detail-item {
-            margin-bottom: 20px !important;
-            padding-bottom: 20px !important;
+
+        #eventDetailModal .event-detail-item {
+            margin-bottom: 18px !important;
+            padding-bottom: 18px !important;
         }
-        
-        .event-detail-label {
+
+        #eventDetailModal .event-detail-label {
             font-size: 0.75rem !important;
-            margin-bottom: 8px !important;
+            margin-bottom: 6px !important;
         }
-        
-        .event-detail-value {
-            font-size: 1rem !important;
+
+        #eventDetailModal .event-detail-value {
+            font-size: 0.96rem !important;
         }
-        
-        .btn-close {
-            width: 36px !important;
-            height: 36px !important;
-            background-size: 16px !important;
-            opacity: 0.7 !important;
-        }
-        
-        /* Form inputs mobile */
-        .holiday-dashboard .adm-input {
-            font-size: 0.9rem !important;
-            padding: 10px 14px !important;
-        }
-        
-        .holiday-dashboard .form-label {
-            font-size: 0.75rem !important;
-        }
-        
-        /* Invitee chips mobile */
-        .chip {
-            font-size: 0.75rem !important;
-            padding: 5px 12px !important;
-        }
-        
-        /* Reschedule Modal Mobile */
-        .modal-dialog-centered .modal-dialog {
-            margin: 0.5rem !important;
-        }
-        
-        .modal-footer {
-            flex-direction: column !important;
-            gap: 10px !important;
-        }
-        
-        .modal-footer button {
-            width: 100% !important;
-        }
-        
-        /* Fix scrolling */
-        body {
-            overflow-x: hidden !important;
-        }
-        
+
         /* Tap highlighting */
         .fc .fc-daygrid-day {
-            -webkit-tap-highlight-color: rgba(207, 164, 111, 0.15);
+            -webkit-tap-highlight-color: rgba(229, 152, 168, 0.14);
             cursor: pointer;
         }
-        
-        /* Swipe hint */
+
+        /* Swipe hint positioned cleanly above .tf-bottom-nav */
         .swipe-hint {
             position: fixed;
-            bottom: 20px;
+            bottom: calc(92px + env(safe-area-inset-bottom, 0px));
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.8);
-            color: rgba(255, 255, 255, 0.7);
+            background: var(--tf-surface-2);
+            border: 1px solid var(--tf-border-strong);
+            color: var(--tf-text);
             padding: 8px 16px;
             border-radius: 20px;
             font-size: 0.75rem;
             font-weight: 600;
-            z-index: 98;
+            z-index: 1045;
             pointer-events: none;
             opacity: 0;
-            transition: opacity 0.3s;
+            transition: opacity 0.25s;
             backdrop-filter: blur(10px);
         }
-        
+
         .swipe-hint.show {
             opacity: 1;
         }
     }
-    
+
     /* Legend */
     .legend-container {
         display: flex;
         flex-wrap: wrap;
         gap: 20px;
-        margin-top: 24px;
-        padding: 16px 24px;
-        background: rgba(255,255,255,0.02);
-        border: 1px solid rgba(255,255,255,0.04);
-        border-radius: 16px;
+        margin-top: 20px;
+        padding: 14px 20px;
+        background: var(--tf-surface-2);
+        border: 1px solid var(--tf-border);
+        border-radius: 14px;
     }
     .legend-item {
         display: flex;
         align-items: center;
         gap: 10px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 600;
-        color: #b39b82;
+        color: var(--tf-text-secondary);
         letter-spacing: 0.5px;
         text-transform: uppercase;
     }
@@ -690,23 +645,23 @@
     <div class="col-12">
         <div class="adm-card glass-card">
             <div class="adm-card-head">
-                <div class="adm-card-title">
+                <h1 class="adm-card-title" style="margin: 0;">
                     <div class="adm-card-icon">
-                        <i class="bi bi-calendar3"></i>
+                        <i class="bi bi-calendar3" aria-hidden="true"></i>
                     </div>
                     School Calendar
-                </div>
+                </h1>
                 <div class="calendar-controls">
-                    <button type="button" onclick="previousMonth()" class="adm-btn adm-btn-ghost" style="padding: 6px 10px;">
-                        <i class="bi bi-chevron-left"></i>
+                    <button type="button" id="calPrevMonthBtn" class="adm-btn adm-btn-ghost" aria-label="Previous month" title="Previous month" style="padding: 6px 10px;">
+                        <i class="bi bi-chevron-left" aria-hidden="true"></i>
                     </button>
                     <span id="currentMonth" class="calendar-header">
                         {{ \Carbon\Carbon::create($year, $month)->format('F Y') }}
                     </span>
-                    <button type="button" onclick="nextMonth()" class="adm-btn adm-btn-ghost" style="padding: 6px 10px;">
-                        <i class="bi bi-chevron-right"></i>
+                    <button type="button" id="calNextMonthBtn" class="adm-btn adm-btn-ghost" aria-label="Next month" title="Next month" style="padding: 6px 10px;">
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
                     </button>
-                    <button type="button" onclick="goToToday()" class="adm-btn adm-btn-ghost" style="margin-left: 10px; margin-right: 10px;">
+                    <button type="button" id="calTodayBtn" class="adm-btn adm-btn-ghost" style="margin-left: 10px; margin-right: 10px;">
                         Today
                     </button>
                 </div>
@@ -847,6 +802,10 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     
     calendar.render();
+
+    document.getElementById('calPrevMonthBtn')?.addEventListener('click', previousMonth);
+    document.getElementById('calNextMonthBtn')?.addEventListener('click', nextMonth);
+    document.getElementById('calTodayBtn')?.addEventListener('click', goToToday);
     
     // Mobile touch enhancements
     if (window.innerWidth <= 768) {

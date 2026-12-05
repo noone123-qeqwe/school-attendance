@@ -22,8 +22,8 @@
             @endif
         </div>
         <div style="display:flex;gap:8px;">
-            <a href="{{ route('teacher.attendance.pdf', request()->query()) }}" class="tch-btn tch-btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
-                <i class="bi bi-download"></i> Download PDF
+            <a href="{{ route('teacher.attendance.pdf', request()->query()) }}" class="tch-btn tch-btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;" download>
+                <i class="bi bi-download" aria-hidden="true"></i> Download PDF
             </a>
         </div>
     </div>
@@ -71,9 +71,9 @@
                 <img src="{{ asset('images/logo.png') }}" alt="Logo" style="width:68px;height:68px;border-radius:50%;border:3px solid #800000;margin:0 auto 12px auto;display:block;">
                 <h1 style="font-size:1.5rem;font-weight:800;color:#1e293b;margin:0;">{{ config('app.name') }}</h1>
                 <p style="font-size:.9rem;color:#64748b;margin:4px 0 0 0;">{{ config('app.subtitle', 'QR, GPS, and Biometric-Based Attendance Monitoring') }}</p>
-                <h2 style="font-size:1.2rem;font-weight:700;color:#059669;margin:16px 0 0 0;">Attendance Records Report</h2>
-                <p style="font-size:.8rem;color:#94a3b8;margin:4px 0 0 0;">Generated on {{ now()->format('F d, Y \a\t h:i A') }}</p>
-                <p style="font-size:.8rem;color:#94a3b8;margin:4px 0 0 0;">Teacher: {{ $teacher->name }}</p>
+                <h2 style="font-size:1.2rem;font-weight:700;color:#800000;margin:16px 0 0 0;">Attendance Records Report</h2>
+                <p style="font-size:.8rem;color:#64748b;margin:4px 0 0 0;">Generated on {{ now()->format('F d, Y \a\t h:i A') }}</p>
+                <p style="font-size:.8rem;color:#64748b;margin:4px 0 0 0;">Teacher: {{ $teacher->name }}</p>
             </div>
 
             <!-- Summary -->
@@ -82,23 +82,23 @@
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;">
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Total Records</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#059669;">{{ $attendanceRecords->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#800000;">{{ $attendanceRecords->count() }}</div>
                     </div>
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Present</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#16a34a;">{{ $attendanceRecords->where('status', 'Present')->where('excused', false)->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#16a34a;">{{ $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Present')->count() }}</div>
                     </div>
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Late</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#d97706;">{{ $attendanceRecords->where('status', 'Late')->where('excused', false)->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#d97706;">{{ $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count() }}</div>
                     </div>
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Absent</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#dc2626;">{{ $attendanceRecords->where('status', 'Absent')->where('excused', false)->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#dc2626;">{{ $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Absent')->count() }}</div>
                     </div>
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Excused</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#059669;">{{ $attendanceRecords->where('excused', true)->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#0284c7;">{{ $attendanceRecords->filter(fn ($r) => (bool) $r->excused)->count() }}</div>
                     </div>
                 </div>
             </div>
@@ -121,8 +121,8 @@
                         <tr style="border-bottom:1px solid #f1f5f9;">
                             <td style="padding:8px;color:#6b7280;">{{ $i + 1 }}</td>
                             <td style="padding:8px;font-weight:600;color:#1f2937;">
-                                {{ $record->user->name ?? '—' }}
-                                @if($record->user->student_number)
+                                {{ $record->user?->name ?? '—' }}
+                                @if($record->user?->student_number)
                                 <br><span style="font-size:.7rem;color:#6b7280;">{{ $record->user->student_number }}</span>
                                 @endif
                             </td>
@@ -130,7 +130,7 @@
                             <td style="padding:8px;color:#374151;">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</td>
                             <td style="padding:8px;">
                                 @if($record->excused)
-                                <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Excused</span>
+                                <span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Excused</span>
                                 @elseif($record->status === 'Present')
                                 <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Present</span>
                                 @elseif($record->status === 'Late')

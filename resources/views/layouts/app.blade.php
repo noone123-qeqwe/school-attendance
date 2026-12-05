@@ -90,13 +90,6 @@
             <link rel="stylesheet" href="{{ asset('css/portal-unified-foundation.css') }}?v={{ filemtime(public_path('css/portal-unified-foundation.css')) }}">
         @endif
     @endunless
-    @if(Auth::check() && Auth::user()->isTeacher() && !request()->routeIs('teacher.*.pdf'))
-        @if(!request()->routeIs('teacher.*.preview'))
-            <link rel="stylesheet" href="{{ asset('css/teacher-portal-redesign.css') }}?v={{ filemtime(public_path('css/teacher-portal-redesign.css')) }}">
-            <link rel="stylesheet" href="{{ asset('css/teacher-simple.css') }}?v={{ filemtime(public_path('css/teacher-simple.css')) }}">
-        @endif
-        <link rel="stylesheet" href="{{ asset('css/teacher-portal-master.css') }}?v={{ filemtime(public_path('css/teacher-portal-master.css')) }}">
-    @endif
     @if(Auth::user()?->isAdmin() && !request()->routeIs('admin.*.pdf'))
         <link rel="stylesheet" href="{{ asset('css/admin-portal-redesign.css') }}?v={{ filemtime(public_path('css/admin-portal-redesign.css')) }}">
         <link rel="stylesheet" href="{{ asset('css/admin-simple.css') }}?v={{ filemtime(public_path('css/admin-simple.css')) }}">

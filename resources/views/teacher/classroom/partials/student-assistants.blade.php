@@ -1,8 +1,8 @@
 <section class="classroom-header" aria-labelledby="assistant-heading">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div>
-            <h2 id="assistant-heading" style="font-size:1.25rem;font-weight:700;color:#f3e7cd;margin:0;">Student Assistants</h2>
-            <p style="color:#b39b82;margin:5px 0 0;">Assign up to two enrolled students to display the QR and, if permitted, submit attendance for your review.</p>
+            <h2 id="assistant-heading" style="font-size:1.25rem;font-weight:700;color:var(--tf-text);margin:0;">Student Assistants</h2>
+            <p style="color:var(--tf-text-secondary);margin:5px 0 0;">Assign up to two enrolled students to display the QR and, if permitted, submit attendance for your review.</p>
         </div>
         @if($availableAssistantSlots > 0 && $eligibleAssistantStudents->isNotEmpty())
             <button type="button" class="btn-action" data-bs-toggle="modal" data-bs-target="#assignAssistantModal">
@@ -20,7 +20,7 @@
         $pastAssistants = $studentAssistants->filter(fn ($item) => $item->active_slot === null);
     @endphp
     @if($currentAssistants->isEmpty())
-        <p style="color:#b39b82;margin:18px 0 0;">No Student Assistants assigned yet.</p>
+        <p style="color:var(--tf-text-secondary);margin:18px 0 0;">No Student Assistants assigned yet.</p>
     @else
         <div class="row g-3 mt-1">
             @foreach($currentAssistants as $assistant)
@@ -30,7 +30,7 @@
                             <div>
                                 <div class="info-label">Assistant {{ $assistant->active_slot }} · {{ $assistant->status }}</div>
                                 <div class="info-value">{{ $assistant->student?->name ?? 'Unavailable student' }}</div>
-                                <small style="color:#b39b82;">Through {{ $assistant->expires_at->format('M d, Y') }}</small>
+                                <small style="color:var(--tf-text-secondary);">Through {{ $assistant->expires_at->format('M d, Y') }}</small>
                                 <div><small>{{ $assistant->can_submit_attendance ? 'QR and attendance submissions' : 'QR only' }}</small></div>
                             </div>
                             @if($assistant->revoked_at === null && $assistant->expires_at >= now())
@@ -38,7 +38,7 @@
                                     @if($eligibleAssistantStudents->isNotEmpty())
                                         <button type="button" class="btn-secondary btn-action" data-bs-toggle="modal" data-bs-target="#replaceAssistantModal{{ $assistant->id }}">Change</button>
                                     @endif
-                                    <form method="POST" action="{{ route('teacher.classroom.assistants.destroy', [$subject->code, $assistant->id]) }}" onsubmit="return confirm('Remove this Student Assistant?');">
+                                    <form method="POST" action="{{ route('teacher.classroom.assistants.destroy', [$subject->code, $assistant->id]) }}" data-remove-assistant-form data-assistant-name="{{ $assistant->student?->name ?? 'this student assistant' }}">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="btn-secondary btn-action">Remove</button>
                                     </form>
@@ -64,7 +64,7 @@
         </div>
     @endif
     @if($pastAssistants->isNotEmpty())
-        <details class="mt-3" style="color:#b39b82;">
+        <details class="mt-3" style="color:var(--tf-text-secondary);">
             <summary>Previous assignments ({{ $pastAssistants->count() }})</summary>
             <ul class="mt-2 mb-0">
                 @foreach($pastAssistants as $assistant)
@@ -118,3 +118,26 @@
         </div>
     @endif
 @endforeach
+
+<script @cspNonce>
+(function () {
+    document.querySelectorAll('[data-remove-assistant-form]').forEach((form) => {
+        form.addEventListener('submit', async (e) => {
+            if (form.dataset.confirmed === 'true') return;
+            e.preventDefault();
+            const name = form.getAttribute('data-assistant-name') || 'this Student Assistant';
+            if (typeof window.tfConfirm === 'function') {
+                const res = await window.tfConfirm({
+                    title: 'Remove Student Assistant',
+                    message: `Revoke student assistant permissions for ${name}?`,
+                    confirmText: 'Remove Assistant',
+                    tone: 'danger',
+                });
+                if (!res.confirmed) return;
+            }
+            form.dataset.confirmed = 'true';
+            form.submit();
+        });
+    });
+})();
+</script>

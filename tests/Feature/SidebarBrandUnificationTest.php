@@ -136,7 +136,7 @@ class SidebarBrandUnificationTest extends TestCase
         $adminRedesignCss = file_get_contents(public_path('css/admin-portal-redesign.css'));
         $adminSimpleCss = file_get_contents(public_path('css/admin-simple.css'));
         $parentFrontendCss = file_get_contents(public_path('css/parent-frontend.css'));
-        $teacherMasterCss = file_get_contents(public_path('css/teacher-portal-master.css'));
+        $teacherFrontendCss = file_get_contents(public_path('css/teacher-frontend.css'));
 
         $this->assertIsString($sharedCss);
         $this->assertStringContainsString('body:is(.admin-portal, .parent-portal, .teacher-portal) .sidebar .sidebar-head', $sharedCss);
@@ -151,8 +151,9 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringNotContainsString('.sidebar-head', $adminSimpleCss);
         $this->assertIsString($parentFrontendCss);
         $this->assertStringContainsString('.pf-sidebar-head', $parentFrontendCss);
-        $this->assertStringNotContainsString('.sidebar-head', $teacherMasterCss);
-        $this->assertStringNotContainsString('.teacher-sidebar-brand', $teacherMasterCss);
+        $this->assertIsString($teacherFrontendCss);
+        $this->assertStringContainsString('.tf-sidebar-head', $teacherFrontendCss);
+        $this->assertFileDoesNotExist(public_path('css/teacher-portal-master.css'));
     }
 
     public function test_all_roles_standardize_sidebar_width_and_offsets_to_student_reference(): void

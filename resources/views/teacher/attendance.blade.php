@@ -18,10 +18,10 @@
             <a href="{{ route('teacher.attendance.preview', $attendanceFilterQuery) }}" class="btn btn-outline">
                 <i class="bi bi-eye-fill"></i> Preview PDF
             </a>
-            <a href="{{ route('teacher.attendance.csv', $attendanceFilterQuery) }}" class="btn btn-outline">
-                <i class="bi bi-filetype-csv"></i> Export CSV
+            <a href="{{ route('teacher.attendance.csv', $attendanceFilterQuery) }}" class="btn btn-outline" download>
+                <i class="bi bi-filetype-csv" aria-hidden="true"></i> Export CSV
             </a>
-            <a href="{{ route('teacher.attendance.xlsx', $attendanceFilterQuery) }}" class="btn btn-outline">
+            <a href="{{ route('teacher.attendance.xlsx', $attendanceFilterQuery) }}" class="btn btn-outline" download>
                 <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Export Excel
             </a>
             <a href="{{ route('teacher.reports') }}" class="btn btn-outline">
@@ -182,24 +182,17 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                     btnEl.innerHTML = badgeHtml;
                     
-                    if (typeof Toastify !== 'undefined') {
-                        Toastify({
-                            text: data.message,
-                            duration: 3000,
-                            gravity: "top",
-                            position: "right",
-                            style: { background: "#4ade80", color: "#111827" }
-                        }).showToast();
+                    if (typeof window.showToast === 'function') {
+                        window.showToast(data.message || 'Status updated.', 'success');
                     }
                 } else {
                     btnEl.innerHTML = originalContent;
-                    alert(data.message || 'Error updating status');
+                    window.showToast?.(data.message || 'Error updating status', 'error');
                 }
             })
-            .catch(err => {
-                console.error(err);
+            .catch(() => {
                 btnEl.innerHTML = originalContent;
-                alert('A network error occurred.');
+                window.showToast?.('A network error occurred.', 'error');
             });
         });
     });

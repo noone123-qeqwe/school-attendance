@@ -12,7 +12,7 @@
             <i class="bi bi-person-fill" style="color:var(--tf-rose);" aria-hidden="true"></i>
             <span>Student Information</span>
         </div>
-        <button type="button" onclick="openWarningModal({{ $student->id }}, @js($student->name))" class="tf-btn tf-btn-danger tf-btn-sm">
+        <button type="button" id="openDetailWarningBtn" class="tf-btn tf-btn-danger tf-btn-sm">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Send Warning
         </button>
     </div>
@@ -31,7 +31,7 @@
                     @endif
                 </span>
                 <div style="min-width:0;">
-                    <h2 style="margin:0;font-size:18px;font-weight:700;color:var(--tf-text);">{{ $student->name }}</h2>
+                    <h1 style="margin:0;font-size:19px;font-weight:700;color:var(--tf-text);">{{ $student->name }}</h1>
                     <div class="tf-mono" style="font-size:12px;color:var(--tf-rose);margin-top:2px;">{{ $student->student_number }}</div>
                     <div style="font-size:12.5px;color:var(--tf-text-secondary);margin-top:2px;">{{ $student->email }}</div>
                     <div class="d-flex flex-wrap gap-1 mt-2">
@@ -41,7 +41,7 @@
                 </div>
             </div>
             <div class="col-md-5">
-                <div class="tc-stats-strip mb-0" style="grid-template-columns:repeat(2, minmax(0, 1fr));">
+                <div class="tc-stats-strip mb-0" style="grid-template-columns:repeat(auto-fit, minmax(96px, 1fr));">
                     <div class="tc-stat-chip is-present">
                         <span class="tc-stat-label">Present</span>
                         <span class="tc-stat-value tf-mono">{{ $totalPresent }}</span>
@@ -53,6 +53,10 @@
                     <div class="tc-stat-chip is-absent">
                         <span class="tc-stat-label">Absent</span>
                         <span class="tc-stat-value tf-mono">{{ $totalAbsent }}</span>
+                    </div>
+                    <div class="tc-stat-chip is-excused">
+                        <span class="tc-stat-label">Excused</span>
+                        <span class="tc-stat-value tf-mono">{{ $totalExcused ?? 0 }}</span>
                     </div>
                     <div class="tc-stat-chip">
                         <span class="tc-stat-label">Rate</span>
@@ -88,7 +92,7 @@
                         <p style="margin:0 0 8px;font-size:13px;color:var(--tf-text);white-space:pre-wrap;">{{ $note->note }}</p>
                         <div class="d-flex justify-content-between align-items-center">
                             <small class="tf-mono" style="color:var(--tf-text-muted);font-size:11px;">{{ $note->created_at->format('M j, Y h:i A') }}</small>
-                            <form action="{{ route('teacher.notes.destroy', $note->id) }}" method="POST" onsubmit="return confirm('Delete this note?');">
+                            <form action="{{ route('teacher.notes.destroy', $note->id) }}" method="POST" data-delete-note-form>
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="tf-btn tf-btn-danger tf-btn-sm">Delete</button>
@@ -127,13 +131,15 @@
             <tbody>
                 @forelse($records as $record)
                     <tr>
-                        <td style="font-weight:650;">{{ $record->date->format('M j, Y') }}</td>
-                        <td>
+                        <td data-label="Date" style="font-weight:650;">{{ $record->date->format('M j, Y') }}</td>
+                        <td data-label="Subject">
                             <span class="tf-code-pill">{{ $record->subject_code }}</span>
                             <div style="font-size:11.5px;color:var(--tf-text-secondary);margin-top:2px;">{{ $record->subject->name ?? 'N/A' }}</div>
                         </td>
-                        <td>
-                            @if($record->status === 'Present')
+                        <td data-label="Status">
+                            @if($record->excused)
+                                <span class="tf-pill tf-pill-sky">Excused</span>
+                            @elseif($record->status === 'Present')
                                 <span class="tf-pill tf-pill-live">Present</span>
                             @elseif($record->status === 'Late')
                                 <span class="tf-pill tf-pill-amber">Late</span>
@@ -141,8 +147,8 @@
                                 <span class="tf-pill tf-pill-danger">Absent</span>
                             @endif
                         </td>
-                        <td class="tf-mono" style="color:var(--tf-text-secondary);">{{ $record->created_at->format('g:i A') }}</td>
-                        <td>
+                        <td data-label="Time In" class="tf-mono" style="color:var(--tf-text-secondary);">{{ $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('g:i A') : '—' }}</td>
+                        <td data-label="Excused">
                             @if($record->excused)
                                 <span class="tf-pill tf-pill-sky">Yes</span>
                                 @if($record->excuse_note)
@@ -191,7 +197,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="tf-label" for="detailWarnType">Warning Type</label>
-                        <select name="type" id="detailWarnType" class="tf-select" required onchange="toggleCustomMessage()">
+                        <select name="type" id="detailWarnType" class="tf-select" required>
                             <option value="warning_2">2 Consecutive Absences</option>
                             <option value="warning_3">3+ Absences (Final Notice)</option>
                             <option value="warning_consecutive_3">3 Consecutive Absences (OSAS Readmission Required)</option>
@@ -215,12 +221,48 @@
 </div>
 
 <script @cspNonce>
-function openWarningModal() {
-    new bootstrap.Modal(document.getElementById('warningModal')).show();
-}
-function toggleCustomMessage() {
-    const type = document.querySelector('#warningModal select[name="type"]').value;
-    document.getElementById('customMessageDiv').style.display = type === 'custom' ? 'block' : 'none';
-}
+(function () {
+    const warnModalEl = document.getElementById('warningModal');
+    const warnType = document.getElementById('detailWarnType');
+    const customWrap = document.getElementById('customMessageDiv');
+    const customInput = document.getElementById('detailWarnMsg');
+    const warnForm = document.getElementById('warningForm');
+
+    function syncCustomMessage() {
+        const isCustom = warnType?.value === 'custom';
+        if (customWrap) customWrap.style.display = isCustom ? 'block' : 'none';
+        if (customInput) customInput.required = Boolean(isCustom);
+    }
+
+    warnType?.addEventListener('change', syncCustomMessage);
+
+    document.getElementById('openDetailWarningBtn')?.addEventListener('click', () => {
+        syncCustomMessage();
+        if (warnModalEl) bootstrap.Modal.getOrCreateInstance(warnModalEl).show();
+    });
+
+    warnForm?.addEventListener('submit', () => {
+        const btn = warnForm.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+    });
+
+    document.querySelectorAll('[data-delete-note-form]').forEach((form) => {
+        form.addEventListener('submit', async (e) => {
+            if (form.dataset.confirmed === 'true') return;
+            e.preventDefault();
+            if (typeof window.tfConfirm === 'function') {
+                const res = await window.tfConfirm({
+                    title: 'Delete Private Note',
+                    message: 'Permanently delete this note? This action cannot be undone.',
+                    confirmText: 'Delete Note',
+                    tone: 'danger',
+                });
+                if (!res.confirmed) return;
+            }
+            form.dataset.confirmed = 'true';
+            form.submit();
+        });
+    });
+})();
 </script>
 @endsection

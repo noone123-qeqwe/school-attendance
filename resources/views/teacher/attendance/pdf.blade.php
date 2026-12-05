@@ -57,10 +57,10 @@
     <!-- Statistics -->
     @php
         $totalRecords = $attendanceRecords->count();
-        $presentCount = $attendanceRecords->where('status', 'Present')->count();
-        $lateCount = $attendanceRecords->where('status', 'Late')->count();
-        $absentCount = $attendanceRecords->where('status', 'Absent')->count();
-        $excusedCount = $attendanceRecords->where('excused', true)->count();
+        $excusedCount = $attendanceRecords->filter(fn ($r) => (bool) $r->excused)->count();
+        $presentCount = $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Present')->count();
+        $lateCount = $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count();
+        $absentCount = $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Absent')->count();
     @endphp
     
     <div class="stats-grid">

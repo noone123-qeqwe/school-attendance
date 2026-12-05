@@ -10,18 +10,18 @@ This document contains {{ $students->count() }} {{ $students->count() !== 1 ? 's
 
 @section('additional-styles')
 .teacher-info {
-    background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
-    border: 1px solid #bbf7d0;
-    border-left: 4px solid #059669;
+    background: linear-gradient(135deg, #fdf2f4 0%, #fce7eb 100%);
+    border: 1px solid #f5c2cd;
+    border-left: 4px solid #800000;
     padding: 20px;
     border-radius: 12px;
     margin-bottom: 25px;
-    box-shadow: 0 2px 8px rgba(5, 150, 105, 0.1);
+    box-shadow: 0 2px 8px rgba(128, 0, 0, 0.08);
 }
 
 .teacher-info-title {
     font-weight: 700;
-    color: #059669;
+    color: #800000;
     font-size: 13px;
     margin-bottom: 12px;
     text-transform: uppercase;
@@ -35,7 +35,7 @@ This document contains {{ $students->count() }} {{ $students->count() !== 1 ? 's
 }
 
 .teacher-detail strong {
-    color: #059669;
+    color: #800000;
     font-weight: 600;
 }
 
@@ -58,7 +58,7 @@ This document contains {{ $students->count() }} {{ $students->count() !== 1 ? 's
 
 .subject-code {
     font-weight: 700;
-    color: #059669;
+    color: #800000;
     font-family: 'Courier New', monospace;
 }
 

@@ -5,29 +5,11 @@
 
 @section('content')
 <div class="tc-workspace" id="requestsHubWorkspace" data-active-tab="{{ $activeTab }}">
-    @if(session('success'))
-        <div class="portal-banner is-success mb-3" role="status">
-            <div class="portal-banner-lead">
-                <span class="portal-banner-icon" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></span>
-                <div><div class="portal-banner-title">{{ session('success') }}</div></div>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="portal-banner is-error mb-3" role="alert">
-            <div class="portal-banner-lead">
-                <span class="portal-banner-icon" aria-hidden="true"><i class="bi bi-exclamation-circle-fill"></i></span>
-                <div><div class="portal-banner-title">{{ session('error') }}</div></div>
-            </div>
-        </div>
-    @endif
-
     <header class="tc-header">
         <div class="tc-header-top">
             <div class="tc-header-copy">
                 <h1 class="tc-title" style="margin-top: 0;">Excuses &amp; Corrections</h1>
-                <p style="margin: 6px 0 0; font-size: 0.9rem; color: #a49890;">
+                <p style="margin: 6px 0 0; font-size: 0.9rem; color: var(--tf-text-secondary);">
                     Review student excuse letters, attendance correction requests, daily absent records, and your own faculty excuses.
                 </p>
             </div>
@@ -53,7 +35,7 @@
             <span>Excuse Reviews</span>
             <span class="tc-tab-count portal-mono">{{ $totalSubmissions }}</span>
             @if($pendingCount > 0)
-                <span style="background: rgba(251, 191, 36, 0.16); color: #fbbf24; padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $pendingCount }} pending</span>
+                <span style="background: var(--tf-amber-bg); color: var(--tf-amber-text); padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $pendingCount }} pending</span>
             @endif
         </button>
 
@@ -70,7 +52,7 @@
             <span>Correction Requests</span>
             <span class="tc-tab-count portal-mono">{{ $totalCorrectionsCount }}</span>
             @if($pendingCorrectionsTotal > 0)
-                <span style="background: rgba(251, 191, 36, 0.16); color: #fbbf24; padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $pendingCorrectionsTotal }} pending</span>
+                <span style="background: var(--tf-amber-bg); color: var(--tf-amber-text); padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $pendingCorrectionsTotal }} pending</span>
             @endif
         </button>
 
@@ -87,7 +69,7 @@
             <span>Absent Report</span>
             <span class="tc-tab-count portal-mono">{{ $absentRecordsCount }}</span>
             @if($absentUnexcusedCount > 0)
-                <span style="background: rgba(251, 113, 133, 0.16); color: #fda4af; padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $absentUnexcusedCount }} unexcused</span>
+                <span style="background: var(--tf-danger-bg); color: var(--tf-danger); padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $absentUnexcusedCount }} unexcused</span>
             @endif
         </button>
 

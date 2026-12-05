@@ -219,4 +219,118 @@ class TeacherPortalRedesignTest extends TestCase
         $this->assertStringNotContainsString('teacher-portal-master.css', $html);
         $this->assertStringNotContainsString('portal-unified-foundation.css', $html);
     }
+
+    public function test_teacher_portal_hardening_dark_oxblood_only_mobile_hygiene_excused_math_and_gate(): void
+    {
+        $teacher = $this->createSyntheticUser('teacher', [
+            'name' => 'Prof. Audit Hardening',
+            'employee_id' => 'FAC-AUDIT-99',
+        ]);
+        $student = $this->createSyntheticUser('student', [
+            'name' => 'Excused Math Student',
+            'student_number' => '2026-EXC-01',
+        ]);
+
+        $subject = Subject::create([
+            'code' => 'CS505',
+            'name' => 'Systems Design',
+            'year_level' => 3,
+            'semester' => 1,
+            'instructor_id' => $teacher->id,
+            'section' => 'A',
+        ]);
+        $subject->enrolledStudents()->attach($student->id);
+
+        // 1 Present + 1 Excused Absent = 100% non-penalized attendance rate
+        Attendance::create([
+            'user_id' => $student->id,
+            'subject_code' => $subject->code,
+            'date' => now()->subDay()->toDateString(),
+            'status' => 'Present',
+            'time_in' => '09:05:00',
+            'excused' => false,
+        ]);
+        Attendance::create([
+            'user_id' => $student->id,
+            'subject_code' => $subject->code,
+            'date' => now()->toDateString(),
+            'status' => 'Absent',
+            'excused' => true,
+            'excuse_note' => 'Medical certificate verified',
+        ]);
+
+        // 1. Dashboard: Dark Oxblood only, role-aware install prompt, no gps-sampler, deferred JS, notif dropdown outside topbar, reusable confirm modal
+        $dashHtml = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Light Porcelain', $dashHtml);
+        $this->assertStringNotContainsString('Switch Light / Dark Theme', $dashHtml);
+        $this->assertStringNotContainsString('Install Student App', $dashHtml);
+        $this->assertStringContainsString('Install Teacher App', $dashHtml);
+        $this->assertStringNotContainsString('js/gps-sampler.js', $dashHtml);
+        $this->assertStringContainsString('id="tfConfirmModal"', $dashHtml);
+        $this->assertStringContainsString('data-has-badge="true"', $dashHtml);
+        $this->assertSame(1, substr_count($dashHtml, '<meta name="csrf-token"'));
+
+        // Notification dropdown is mounted outside <header id="topHeader"> (escapes backdrop-filter fixed trap)
+        preg_match('/<header\b[^>]*\bid="topHeader"[^>]*>(.*?)<\/header>/s', $dashHtml, $headerMatch);
+        $this->assertStringNotContainsString('id="tfNotifDropdown"', $headerMatch[1] ?? '');
+        $this->assertStringContainsString('id="tfNotifDropdown"', $dashHtml);
+
+        // 2. Excused attendance math counts excused absences fairly (100%, not 50%) in Classroom Roster, Student Directory, and Student Detail
+        $classroomHtml = $this->actingAs($teacher)->get(route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'roster']))->assertOk()->getContent();
+        $this->assertStringContainsString('<strong>100%</strong>', $classroomHtml);
+
+        $studentsHtml = $this->actingAs($teacher)->get(route('teacher.students'))->assertOk()->getContent();
+        $this->assertStringContainsString('100%', $studentsHtml);
+        $this->assertStringContainsString('data-label="Attendance Rate"', $studentsHtml);
+
+        $detailHtml = $this->actingAs($teacher)->get(route('teacher.student', $student))->assertOk()->getContent();
+        $this->assertStringContainsString('100%', $detailHtml);
+        $this->assertStringContainsString('data-label="Time In"', $detailHtml);
+        $this->assertStringContainsString('9:05 AM', $detailHtml);
+        $this->assertStringNotContainsString("confirm('Delete this note?')", $detailHtml);
+
+        // 3. QR Studio loads gps-sampler.js, uses safe global toast (no innerHTML XSS toast), and dynamic geofence badge
+        $qrHtml = $this->actingAs($teacher)->get(route('teacher.qr', $subject->code))->assertOk()->getContent();
+        $this->assertStringContainsString('js/gps-sampler.js', $qrHtml);
+        $this->assertStringContainsString('id="headerGeofenceBadge"', $qrHtml);
+        $this->assertStringNotContainsString('toast.innerHTML = `<span style="font-size:1.1rem;">${icon}</span><span>${message}</span>`', $qrHtml);
+        $this->assertStringNotContainsString("confirm('Replace the current QR", $qrHtml);
+
+        // 4. Profile Settings: no Light Porcelain theme picker, compact sidebar hidden on mobile
+        $profileHtml = $this->actingAs($teacher)->get(route('teacher.profile'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Light Porcelain', $profileHtml);
+        $this->assertStringNotContainsString('setTeacherTheme', $profileHtml);
+        $this->assertStringContainsString('ts-pref-tile tf-desktop-only', $profileHtml);
+
+        // 5. Force-password-change gate renders distraction-free Teacher card without sidebar/bottom nav
+        $this->flushSession();
+        $gatedTeacher = $this->createSyntheticUser('teacher');
+        $gatedTeacher->forceFill(['must_change_password' => true])->save();
+        $gateHtml = $this->actingAs($gatedTeacher)->get(route('password.change.form'))->assertOk()->getContent();
+        $this->assertStringContainsString('tf-gate-mode', $gateHtml);
+        $this->assertStringContainsString('data-tf-toggle-pw="password"', $gateHtml);
+        $this->assertStringNotContainsString('id="mobileBottomNav"', $gateHtml);
+        $this->assertStringNotContainsString('id="sidebar"', $gateHtml);
+
+        // 6. CSS tokens, WCAG AA muted contrast, mobile stacked cards, safe-areas, reduced-motion, touch targets, and dead assets removed
+        $teacherCss = file_get_contents(public_path('css/teacher-frontend.css'));
+        $this->assertIsString($teacherCss);
+        $this->assertStringNotContainsString('[data-teacher-theme="light"]', $teacherCss);
+        $this->assertStringContainsString('--tf-text-muted: #A79299;', $teacherCss);
+        $this->assertStringContainsString('safe-area-inset-top', $teacherCss);
+        $this->assertStringContainsString('safe-area-inset-bottom', $teacherCss);
+        $this->assertStringContainsString('pointer: coarse', $teacherCss);
+        $this->assertStringContainsString('prefers-reduced-motion: reduce', $teacherCss);
+        $this->assertStringContainsString('body.tf-body.keyboard-open .tf-bottom-nav', $teacherCss);
+        $this->assertStringContainsString(':has(td[data-label])', $teacherCss);
+
+        $this->assertFileDoesNotExist(public_path('css/teacher-portal-master.css'));
+        $this->assertFileDoesNotExist(public_path('css/teacher-portal-redesign.css'));
+        $this->assertFileDoesNotExist(public_path('css/teacher-simple.css'));
+        $this->assertFileDoesNotExist(resource_path('views/teacher/excuse-reviews.blade.php'));
+        $this->assertFileDoesNotExist(resource_path('views/teacher/absent-report.blade.php'));
+        $this->assertFileDoesNotExist(resource_path('views/teacher/subjects/index.blade.php'));
+        $this->assertFileDoesNotExist(resource_path('views/teacher/my_excuses/index.blade.php'));
+        $this->assertFileDoesNotExist(resource_path('views/partials/teacher-page-header.blade.php'));
+    }
 }

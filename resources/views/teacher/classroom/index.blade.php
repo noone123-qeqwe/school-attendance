@@ -82,7 +82,7 @@
                     <div class="tf-class-disclosure-body">
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records']) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'roster']) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Student List</a>
-                        <a href="{{ route('teacher.attendance.csv', ['subject' => $subject->code, 'subject_id' => $subject->id]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Export CSV</a>
+                        <a href="{{ route('teacher.attendance.csv', ['subject' => $subject->code, 'subject_id' => $subject->id]) }}" class="tf-btn tf-btn-ghost tf-btn-sm" download>Export CSV</a>
                         <a href="{{ route('teacher.subjects.edit', $subject->id) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Edit</a>
                     </div>
                 </details>

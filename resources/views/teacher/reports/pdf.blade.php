@@ -3,8 +3,16 @@
 @section('title')
 @if($type === 'daily')
 Teacher Daily Report - {{ \Carbon\Carbon::parse($date)->format('F j, Y') }}
+@elseif($type === 'weekly')
+Teacher Weekly Report - Week of {{ \Carbon\Carbon::parse($date)->format('F j, Y') }}
 @elseif($type === 'monthly')
 Teacher Monthly Report - {{ \Carbon\Carbon::createFromFormat('Y-m', $month)->format('F Y') }}
+@elseif($type === 'range')
+Teacher Date Range Report
+@elseif($type === 'late')
+Teacher Late Students Report
+@elseif($type === 'absent')
+Teacher Absent Students Report
 @else
 Teacher Attendance Percentage Report
 @endif
@@ -13,8 +21,16 @@ Teacher Attendance Percentage Report
 @section('report-title')
 @if($type === 'daily')
 Daily Attendance Report — {{ \Carbon\Carbon::parse($date)->format('F j, Y') }}
+@elseif($type === 'weekly')
+Weekly Attendance Report — Week of {{ \Carbon\Carbon::parse($date)->format('F j, Y') }}
 @elseif($type === 'monthly')
 Monthly Attendance Report — {{ \Carbon\Carbon::createFromFormat('Y-m', $month)->format('F Y') }}
+@elseif($type === 'range')
+Attendance Report ({{ \Carbon\Carbon::parse($start_date ?? now())->format('M j, Y') }} – {{ \Carbon\Carbon::parse($end_date ?? now())->format('M j, Y') }})
+@elseif($type === 'late')
+Late Students Attendance Report
+@elseif($type === 'absent')
+Absent Students Attendance Report
 @else
 Student Attendance Percentage Report
 @endif
@@ -132,15 +148,17 @@ Student Attendance Percentage Report
         </table>
 
     @else
-        <!-- Daily/Monthly Report -->
+        <!-- Daily/Weekly/Monthly/Range/Late/Absent Report -->
         @php
             $totalRecords = is_countable($data) ? count($data) : $data->count();
             $presentCount = 0;
             $lateCount = 0;
             $absentCount = 0;
-            
+            $excusedCount = 0;
+
             foreach($data as $record) {
-                if($record->status === 'Present') $presentCount++;
+                if(!empty($record->excused)) $excusedCount++;
+                elseif($record->status === 'Present') $presentCount++;
                 elseif($record->status === 'Late') $lateCount++;
                 else $absentCount++;
             }
@@ -163,6 +181,10 @@ Student Attendance Percentage Report
             <div class="stat-card">
                 <div class="stat-number">{{ $absentCount }}</div>
                 <div class="stat-label">Absent</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ $excusedCount }}</div>
+                <div class="stat-label">Excused</div>
             </div>
         </div>
 
@@ -195,7 +217,9 @@ Student Attendance Percentage Report
                     </td>
                     <td>{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</td>
                     <td class="text-center">
-                        @if($record->status === 'Present')
+                        @if(!empty($record->excused))
+                            <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;">Excused</span>
+                        @elseif($record->status === 'Present')
                             <span class="badge badge-present">Present</span>
                         @elseif($record->status === 'Late')
                             <span class="badge badge-late">Late</span>

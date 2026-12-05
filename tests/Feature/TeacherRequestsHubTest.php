@@ -399,11 +399,11 @@ class TeacherRequestsHubTest extends TestCase
         $this->assertStringContainsString('class="tch-filter-actions"', $redirectedHtml);
         $this->assertStringNotContainsString('<div class="col-md-2" style="display: flex; align-items: end;', $redirectedHtml);
 
-        $masterCss = file_get_contents(public_path('css/teacher-portal-master.css'));
-        $this->assertIsString($masterCss);
-        $this->assertStringContainsString('body.teacher-portal .tch-btn', $masterCss);
-        $this->assertStringContainsString('display: inline-flex !important;', $masterCss);
-        $this->assertStringContainsString('text-decoration: none !important;', $masterCss);
+        $teacherCss = file_get_contents(public_path('css/teacher-frontend.css'));
+        $this->assertIsString($teacherCss);
+        $this->assertStringContainsString('body.tf-body .tch-btn', $teacherCss);
+        $this->assertStringContainsString('display: inline-flex;', $teacherCss);
+        $this->assertStringContainsString('text-decoration: none;', $teacherCss);
     }
 
     public function test_submit_excuse_form_renders_unified_frontend_and_handles_empty_or_assigned_subjects(): void
@@ -436,11 +436,10 @@ class TeacherRequestsHubTest extends TestCase
         $this->assertStringNotContainsString('onmouseover=', $workspaceHtml);
         $this->assertStringNotContainsString('onchange="handleFileSelect', $workspaceHtml);
 
-        $masterCss = file_get_contents(public_path('css/teacher-portal-master.css'));
-        $this->assertIsString($masterCss);
-        $this->assertStringContainsString('.texc-workspace', $masterCss);
-        $this->assertStringContainsString('.texc-grid', $masterCss);
-        $this->assertStringContainsString('.texc-dropzone', $masterCss);
-        $this->assertStringContainsString('.texc-reason-chip', $masterCss);
+        $teacherCss = file_get_contents(public_path('css/teacher-frontend.css'));
+        $this->assertIsString($teacherCss);
+        $this->assertStringContainsString('.texc-workspace', $teacherCss);
+        $this->assertStringContainsString('.texc-row-2', $teacherCss);
+        $this->assertStringContainsString('.texc-reason-chip', $teacherCss);
     }
 }

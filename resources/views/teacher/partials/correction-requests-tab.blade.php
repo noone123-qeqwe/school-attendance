@@ -6,17 +6,17 @@
             </div>
             <div>
                 <div>Student Correction Requests</div>
-                <div style="font-size: 0.78rem; font-weight: 500; color: #a49890;">
+                <div style="font-size: 0.78rem; font-weight: 500; color: var(--tf-text-secondary);">
                     Review and approve student requests for attendance adjustments
                 </div>
             </div>
         </div>
-        <form method="GET" action="{{ route('teacher.corrections') }}" class="d-flex gap-2 align-items-center m-0">
+        <form method="GET" action="{{ route('teacher.corrections') }}" class="d-flex gap-2 align-items-center m-0" id="correctionStatusFilterForm">
             <select name="status"
+                    id="correctionStatusSelectFilter"
                     aria-label="Filter correction requests by status"
                     class="tch-input"
-                    style="min-width: 170px; cursor: pointer;"
-                    onchange="this.form.submit()">
+                    style="min-width: 170px; cursor: pointer;">
                 <option value="">All Statuses</option>
                 <option value="pending" {{ $correctionStatus === 'pending' ? 'selected' : '' }}>Pending</option>
                 <option value="approved" {{ $correctionStatus === 'approved' ? 'selected' : '' }}>Approved</option>
@@ -73,23 +73,25 @@
                         <td data-label="Actions" style="text-align: right;">
                             @if($c->status === 'pending')
                                 <div class="action-group">
-                                    <form action="{{ route('teacher.corrections.update', $c) }}" method="POST" class="d-inline">
+                                    <form action="{{ route('teacher.corrections.update', $c) }}" method="POST" class="d-inline" data-correction-form="approve" data-student-name="{{ $c->student->name ?? 'Student' }}">
                                         @csrf
                                         <input type="hidden" name="action" value="approve">
+                                        <input type="hidden" name="notes" value="">
                                         <button type="submit" class="action-approve">
                                             <i class="bi bi-check-lg" aria-hidden="true"></i> Approve
                                         </button>
                                     </form>
-                                    <form action="{{ route('teacher.corrections.update', $c) }}" method="POST" class="d-inline">
+                                    <form action="{{ route('teacher.corrections.update', $c) }}" method="POST" class="d-inline" data-correction-form="reject" data-student-name="{{ $c->student->name ?? 'Student' }}">
                                         @csrf
                                         <input type="hidden" name="action" value="reject">
+                                        <input type="hidden" name="notes" value="">
                                         <button type="submit" class="action-reject">
                                             <i class="bi bi-x-lg" aria-hidden="true"></i> Reject
                                         </button>
                                     </form>
                                 </div>
                             @else
-                                <span style="font-size: 0.8rem; color: #a49890;">Processed</span>
+                                <span style="font-size: 0.8rem; color: var(--tf-text-secondary);">Processed</span>
                             @endif
                         </td>
                     </tr>
@@ -107,8 +109,52 @@
     </div>
 
     @if($corrections->hasPages())
-        <div style="padding: 16px 22px; border-top: 1px solid rgba(255,255,255,0.08);">
+        <div style="padding: 16px 22px; border-top: 1px solid var(--tf-border);">
             {{ $corrections->links() }}
         </div>
     @endif
 </div>
+
+<script @cspNonce>
+(function () {
+    const filterSelect = document.getElementById('correctionStatusSelectFilter');
+    filterSelect?.addEventListener('change', () => filterSelect.form?.submit());
+
+    document.querySelectorAll('[data-correction-form]').forEach((form) => {
+        form.addEventListener('submit', async (e) => {
+            if (form.dataset.confirmed === 'true') return;
+            e.preventDefault();
+            if (form.dataset.submitting === 'true') return;
+
+            const mode = form.getAttribute('data-correction-form');
+            const student = form.getAttribute('data-student-name') || 'this student';
+            const btn = form.querySelector('button[type="submit"]');
+
+            if (typeof window.tfConfirm === 'function') {
+                const isReject = mode === 'reject';
+                const res = await window.tfConfirm({
+                    title: isReject ? 'Reject Correction Request' : 'Approve Correction Request',
+                    subtitle: student,
+                    message: isReject
+                        ? 'Decline this attendance adjustment request and explain why to the student.'
+                        : 'Approve this attendance adjustment request and update the attendance status.',
+                    confirmText: isReject ? 'Reject Request' : 'Approve Request',
+                    tone: isReject ? 'danger' : 'approve',
+                    showNote: true,
+                    requireNote: isReject,
+                    noteLabel: isReject ? 'Reason for Rejection *' : 'Instructor Note (Optional)',
+                    notePlaceholder: isReject ? 'Provide a clear reason for rejecting this request...' : 'Optional verification note...',
+                });
+                if (!res.confirmed) return;
+                const notesField = form.querySelector('input[name="notes"]');
+                if (notesField) notesField.value = res.note;
+            }
+
+            form.dataset.submitting = 'true';
+            form.dataset.confirmed = 'true';
+            if (btn) btn.disabled = true;
+            form.submit();
+        });
+    });
+})();
+</script>

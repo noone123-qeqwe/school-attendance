@@ -10,7 +10,7 @@
             <img src="{{ $forPdf ? ('file://' . public_path('images/logo.png')) : asset('images/logo.png') }}" alt="Logo" style="width:68px;height:68px;border-radius:50%;border:3px solid #800000;margin:0 auto 12px auto;display:block;">
             <h1 style="font-size:1.5rem;font-weight:800;color:#1e293b;margin:0;">{{ config('app.name') }}</h1>
             <p style="font-size:.9rem;color:#64748b;margin:4px 0 0 0;">{{ config('app.subtitle', 'QR, GPS, and Biometric-Based Attendance Monitoring') }}</p>
-            <h2 style="font-size:1.2rem;font-weight:700;color:#059669;margin:16px 0 0 0;">My Students List Report</h2>
+            <h2 style="font-size:1.2rem;font-weight:700;color:#800000;margin:16px 0 0 0;">My Students List Report</h2>
             <p style="font-size:.8rem;color:#94a3b8;margin:4px 0 0 0;">Generated on {{ now()->format('F d, Y \a\t h:i A') }}</p>
             <p style="font-size:.8rem;color:#94a3b8;margin:4px 0 0 0;">Teacher: {{ $teacher->name }}</p>
         </div>
@@ -21,7 +21,7 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">
                 <div>
                     <div style="font-size:.72rem;color:#64748b;">My Students</div>
-                    <div style="font-size:1.1rem;font-weight:700;color:#059669;">{{ $students->count() }}</div>
+                    <div style="font-size:1.1rem;font-weight:700;color:#800000;">{{ $students->count() }}</div>
                 </div>
                 <div>
                     <div style="font-size:.72rem;color:#64748b;">My Subjects</div>
@@ -56,8 +56,11 @@
                     @forelse($display as $i => $student)
                     @php
                         $totalRecords = $student->attendances->count();
-                        $presentLate = $student->attendances->whereIn('status', ['Present', 'Late'])->count();
-                        $rate = $totalRecords > 0 ? round(($presentLate / $totalRecords) * 100) : 0;
+                        $creditable = $student->attendances->where('excused', true)->count()
+                            + $student->attendances->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
+                        $rate = isset($student->attendance_rate)
+                            ? (int) $student->attendance_rate
+                            : ($totalRecords > 0 ? round(($creditable / $totalRecords) * 100) : 0);
                     @endphp
                     <tr style="border-bottom:1px solid #f1f5f9;">
                         <td style="padding:8px;color:#6b7280;">{{ $i + 1 }}</td>

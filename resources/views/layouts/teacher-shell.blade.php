@@ -119,13 +119,6 @@
             'url' => route('teacher.profile'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
         ],
-        [
-            'label' => 'Toggle Light / Dark Theme',
-            'hint' => 'Switch between Dark Oxblood and Light Porcelain',
-            'keywords' => 'theme dark light oxblood porcelain appearance mode',
-            'action' => 'toggleTheme',
-            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
-        ],
     ];
 
     foreach ($shell['subjectsQuickList'] ?? [] as $subj) {
@@ -147,6 +140,28 @@
         && filled(config('broadcasting.connections.reverb.key'))
         && filled(config('broadcasting.connections.reverb.options.host'))
         && strtolower((string) config('broadcasting.connections.reverb.options.scheme', 'https')) === 'https';
+    $showMobileBack = !$isGateRoute && request()->routeIs(
+        'teacher.qr*',
+        'teacher.classroom.show',
+        'teacher.classroom.assistant-attendance.*',
+        'teacher.subjects.*',
+        'teacher.excuses.create',
+        'teacher.student',
+        'teacher.students*',
+        'teacher.reports*',
+        'teacher.notifications*',
+        'teacher.profile*',
+        'teacher.attendance.*'
+    );
+    $mobileBackUrl = match (true) {
+        request()->routeIs('teacher.excuses.create') => route('teacher.excuses'),
+        request()->routeIs('teacher.student', 'teacher.students.preview') => route('teacher.students'),
+        request()->routeIs('teacher.attendance.preview') => request('subject')
+            ? route('teacher.classroom.show', ['subjectCode' => request('subject'), 'tab' => 'records'])
+            : route('teacher.classroom.index', ['task' => 'records']),
+        request()->routeIs('teacher.qr*', 'teacher.classroom.show', 'teacher.classroom.assistant-attendance.*', 'teacher.subjects.*') => route('teacher.classroom.index'),
+        default => route('teacher.dashboard'),
+    };
 @endphp
 <!doctype html>
 <html lang="en" data-teacher-theme="dark" class="dark">
@@ -154,17 +169,15 @@
     <script @cspNonce>
         (function () {
             try {
-                var saved = localStorage.getItem('teacher_portal_theme');
-                var theme = saved === 'light' ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-teacher-theme', theme);
-                document.documentElement.classList.toggle('dark', theme === 'dark');
+                localStorage.removeItem('teacher_portal_theme');
             } catch (e) {}
+            document.documentElement.setAttribute('data-teacher-theme', 'dark');
+            document.documentElement.classList.add('dark');
         })();
     </script>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
     @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">
@@ -187,7 +200,9 @@
     @endif
     <link rel="stylesheet" href="{{ asset('css/teacher-frontend.css') }}?v={{ filemtime(public_path('css/teacher-frontend.css')) }}">
 
-    <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
+    @if(request()->routeIs('teacher.qr*'))
+        <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
+    @endif
     @if($reverbEnabled)
         @vite(['resources/js/app.js'])
     @endif
@@ -196,6 +211,7 @@
 <body @class([
     'tf-body',
     'teacher-portal',
+    'tf-gate-mode' => $isGateRoute,
 ])
     data-notif-poll-url="{{ $isGateRoute ? '' : route('notifications.poll') }}"
     data-notif-read-url="{{ $isGateRoute ? '' : route('notifications.read') }}">
@@ -204,6 +220,7 @@
     <div class="tf-nav-progress" id="tfNavProgress" aria-hidden="true"></div>
 
     <div class="tf-shell">
+        @unless($isGateRoute)
         <aside class="tf-sidebar" id="sidebar" aria-label="Sidebar">
             @hasSection('role-sidebar')
                 @yield('role-sidebar')
@@ -235,7 +252,7 @@
                     </button>
                 </div>
 
-                <button type="button" class="tf-account-trigger" id="tfSidebarAccountBtn" aria-haspopup="menu" aria-label="Open faculty account menu">
+                <button type="button" class="tf-account-trigger" id="tfSidebarAccountBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="tfAccountPopover" aria-label="Open faculty account menu">
                     <span class="tf-avatar">
                         @if($hasCustomAvatar)
                             <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $teacherUser->name }}">
@@ -249,25 +266,23 @@
                     </span>
                     <svg class="tf-account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
                 </button>
-
-                <button type="button" class="tf-theme-icon-btn" data-action="toggle-theme" title="Switch Light / Dark Theme" aria-label="Switch Light or Dark Theme">
-                    <svg data-theme-icon-sun viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                    <svg data-theme-icon-moon style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                </button>
             </div>
         </aside>
+        @endunless
 
         <div class="tf-main-wrap">
+            @unless($isGateRoute)
             <header class="tf-topbar" id="topHeader">
                 <div class="tf-topbar-left">
-                    @if(request()->routeIs('teacher.subjects.create', 'teacher.subjects.edit', 'teacher.excuses.create', 'teacher.student', 'teacher.classroom.assistant-attendance.*'))
-                        <a href="{{ request()->routeIs('teacher.excuses.create') ? route('teacher.excuses') : (request()->routeIs('teacher.student') ? route('teacher.students') : route('teacher.classroom.index')) }}"
+                    @if($showMobileBack)
+                        <a href="{{ $mobileBackUrl }}"
                            class="mobile-back-btn d-md-none"
                            aria-label="Go back">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
                         </a>
+                    @else
+                        <img src="{{ asset('images/logo.png') }}" class="tf-mobile-crest" alt="Osmeña Colleges">
                     @endif
-                    <img src="{{ asset('images/logo.png') }}" class="tf-mobile-crest" alt="Osmeña Colleges">
                     <div class="tf-topbar-brand-copy">
                         <div class="tf-topbar-title">{{ $resolvedPageTitle }}</div>
                         <div class="tf-topbar-mobile-sub">Osmeña Colleges Mobo</div>
@@ -278,7 +293,6 @@
                     <button type="button"
                             id="headerSearchBar"
                             class="tf-cmd-trigger"
-                            onclick="window.openCommandPalette?.()"
                             aria-label="Search classes, students, or pages (Ctrl + K)"
                             title="Search classes, students... (Ctrl + K)">
                         <span class="tf-cmd-trigger-left">
@@ -292,26 +306,11 @@
                     </button>
 
                     <div class="tf-notif-wrap">
-                        <button type="button" class="tf-icon-btn" id="topNavNotifBtn" aria-label="Notifications" aria-expanded="false">
+                        <button type="button" class="tf-icon-btn" id="topNavNotifBtn" aria-label="Notifications" aria-expanded="false" aria-controls="tfNotifDropdown">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                             <span class="tf-notif-dot" id="topNavNotifDot" @if($unreadNotifCount <= 0) hidden @endif></span>
                             <span class="tf-notif-badge-num tf-oc-badge" id="topNavNotifCount" @if($unreadNotifCount <= 0) hidden @endif>{{ $unreadNotifCount > 99 ? '99+' : $unreadNotifCount }}</span>
                         </button>
-                        <div class="tf-notif-dropdown" id="tfNotifDropdown" role="region" aria-label="Recent notifications">
-                            <div class="tf-notif-dd-head">
-                                <span class="tf-notif-dd-title">Notifications</span>
-                                <button type="button" class="tf-notif-dd-mark" id="tfNotifMarkAllBtn" onclick="window.markAllRead?.()" @if($unreadNotifCount <= 0) hidden @endif>
-                                    Mark all read
-                                </button>
-                            </div>
-                            <div class="tf-notif-dd-list" id="topNavNotifList">
-                                <div class="tf-notif-dd-empty">Loading notifications...</div>
-                            </div>
-                            <a href="{{ route('teacher.notifications') }}" class="tf-notif-dd-foot">
-                                View all notifications
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                            </a>
-                        </div>
                     </div>
 
                     <button type="button" class="tf-mobile-avatar-btn" id="tfMobileAvatarBtn" aria-label="Open faculty menu for {{ $teacherUser->name }}">
@@ -325,11 +324,30 @@
                     </button>
                 </div>
             </header>
+            @endunless
 
             <main class="tf-content{{ request()->routeIs('teacher.profile*') ? ' is-narrow' : '' }}" id="mainContent">
                 @yield('content')
             </main>
         </div>
+    </div>
+
+    @unless($isGateRoute)
+    {{-- Notification Dropdown (mounted outside .tf-topbar to avoid backdrop-filter fixed-position trapping on mobile) --}}
+    <div class="tf-notif-dropdown" id="tfNotifDropdown" role="region" aria-label="Recent notifications">
+        <div class="tf-notif-dd-head">
+            <span class="tf-notif-dd-title">Notifications</span>
+            <button type="button" class="tf-notif-dd-mark" id="tfNotifMarkAllBtn" @if($unreadNotifCount <= 0) hidden @endif>
+                Mark all read
+            </button>
+        </div>
+        <div class="tf-notif-dd-list" id="topNavNotifList">
+            <div class="tf-notif-dd-empty">Loading notifications...</div>
+        </div>
+        <a href="{{ route('teacher.notifications') }}" class="tf-notif-dd-foot">
+            View all notifications
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </a>
     </div>
 
     {{-- Mobile 5-Slot Bottom Navigation with Elevated Maroon Live QR Center FAB --}}
@@ -420,10 +438,6 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                     <span>Notifications</span>
                 </a>
-                <button type="button" class="tf-popover-item is-lg" data-action="toggle-theme">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                    <span>Switch Light / Dark Theme</span>
-                </button>
                 <div class="tf-popover-divider"></div>
                 <button type="button" class="tf-popover-item is-lg is-danger" data-trigger-logout>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
@@ -461,6 +475,33 @@
         </div>
     </div>
 
+    {{-- Reusable Faculty Action Confirmation & Note Modal (replaces native confirm/alert) --}}
+    <div class="tf-modal-backdrop" id="tfConfirmModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="tfConfirmTitle">
+        <div class="tf-modal-card is-sm">
+            <div class="tf-modal-head">
+                <div>
+                    <h3 id="tfConfirmTitle">Confirm Action</h3>
+                    <p id="tfConfirmSubtitle" hidden></p>
+                </div>
+                <button type="button" class="tf-modal-close" id="tfConfirmCloseBtn" aria-label="Close">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="tf-modal-body">
+                <p id="tfConfirmMessage" style="margin:0;color:var(--tf-text-secondary);font-size:13px;line-height:1.55;"></p>
+                <div id="tfConfirmNoteWrap" style="margin-top:14px;" hidden>
+                    <label for="tfConfirmNoteInput" class="tf-label" id="tfConfirmNoteLabel">Note</label>
+                    <textarea id="tfConfirmNoteInput" class="tf-textarea" rows="3" placeholder="Add a note..."></textarea>
+                    <div id="tfConfirmNoteError" style="margin-top:6px;font-size:12px;color:var(--tf-danger);" role="alert" hidden></div>
+                </div>
+            </div>
+            <div class="tf-modal-foot">
+                <button type="button" class="tf-btn tf-btn-ghost" id="tfConfirmCancelBtn">Cancel</button>
+                <button type="button" class="tf-btn tf-btn-danger" id="tfConfirmOkBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+
     {{-- Linear Command Palette (Ctrl+K) --}}
     <div class="tf-modal-backdrop" id="cmdPaletteOverlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Command palette">
         <div class="tf-cmd-card">
@@ -475,6 +516,7 @@
             </div>
         </div>
     </div>
+    @endunless
 
     {{-- Linear Toast Container --}}
     <div class="tf-toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>
@@ -483,16 +525,16 @@
         @include('components.mobile.install-prompt')
     @endunless
 
-    <script @cspNonce src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+    <script @cspNonce src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous" defer></script>
     <script @cspNonce>
         window.__TF_COMMANDS__ = @json($tfCommands);
     </script>
-    <script @cspNonce src="{{ asset('js/teacher-frontend.js') }}?v={{ filemtime(public_path('js/teacher-frontend.js')) }}"></script>
+    <script @cspNonce src="{{ asset('js/teacher-frontend.js') }}?v={{ filemtime(public_path('js/teacher-frontend.js')) }}" defer></script>
     <script @cspNonce>
-        window.openDsModal = window.openTfModal;
-        window.closeDsModal = window.closeTfModal;
-
         document.addEventListener('DOMContentLoaded', function () {
+            window.openDsModal = window.openTfModal;
+            window.closeDsModal = window.closeTfModal;
+
             var isApple = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform || navigator.userAgent);
             var modKey = document.getElementById('headerSearchModKey');
             if (modKey && isApple) modKey.textContent = '⌘';

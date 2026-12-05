@@ -7,7 +7,21 @@
         <h1>Notifications</h1>
         <p>Attendance warnings, system updates, and custom messages across your classes.</p>
     </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" id="pageMarkAllReadBtn" class="tf-btn tf-btn-ghost tf-btn-sm">
+            <i class="bi bi-check2-all" aria-hidden="true"></i> Mark All Read
+        </button>
+    </div>
 </div>
+
+@php
+    $counts = $notifCounts ?? [
+        'warning_2' => $notifications->where('type', 'warning_2')->count(),
+        'warning_3' => $notifications->where('type', 'warning_3')->count(),
+        'warning_consecutive_3' => $notifications->where('type', 'warning_consecutive_3')->count(),
+        'custom' => $notifications->where('type', 'custom')->count(),
+    ];
+@endphp
 
 <div class="tc-stats-strip">
     <div class="tc-stat-chip">
@@ -16,19 +30,19 @@
     </div>
     <div class="tc-stat-chip is-late">
         <span class="tc-stat-label">2nd Warnings</span>
-        <span class="tc-stat-value tf-mono">{{ $notifications->where('type', 'warning_2')->count() }}</span>
+        <span class="tc-stat-value tf-mono">{{ $counts['warning_2'] }}</span>
     </div>
     <div class="tc-stat-chip is-absent">
         <span class="tc-stat-label">Final Notices</span>
-        <span class="tc-stat-value tf-mono">{{ $notifications->where('type', 'warning_3')->count() }}</span>
+        <span class="tc-stat-value tf-mono">{{ $counts['warning_3'] }}</span>
     </div>
     <div class="tc-stat-chip">
         <span class="tc-stat-label">OSAS Warnings</span>
-        <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ $notifications->where('type', 'warning_consecutive_3')->count() }}</span>
+        <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ $counts['warning_consecutive_3'] }}</span>
     </div>
     <div class="tc-stat-chip is-present">
         <span class="tc-stat-label">Custom</span>
-        <span class="tc-stat-value tf-mono">{{ $notifications->where('type', 'custom')->count() }}</span>
+        <span class="tc-stat-value tf-mono">{{ $counts['custom'] }}</span>
     </div>
 </div>
 
@@ -84,42 +98,50 @@
             </thead>
             <tbody>
                 @forelse($notifications as $notification)
-                    <tr style="{{ $notification->archived_at ? 'opacity:0.6;' : '' }}">
-                        <td>
-                            <div style="font-weight:650;">{{ $notification->user->name ?? 'User' }}</div>
+                    @php $isUnreadOwn = ((int) $notification->user_id === (int) auth()->id()) && !$notification->is_read; @endphp
+                    <tr data-notif-row="{{ $notification->id }}" data-notif-unread="{{ $isUnreadOwn ? 'true' : 'false' }}" style="{{ $notification->archived_at ? 'opacity:0.6;' : ($isUnreadOwn ? 'background:rgba(110,29,47,0.11);' : '') }}">
+                        <td data-label="Recipient">
+                            <div style="font-weight:650;display:flex;align-items:center;gap:6px;">
+                                @if($isUnreadOwn)
+                                    <span class="tf-notif-dd-dot" data-unread-dot style="margin-top:0;" title="Unread"></span>
+                                @endif
+                                <span>{{ $notification->user->name ?? 'User' }}</span>
+                            </div>
                             <div class="tf-mono" style="font-size:11px;color:var(--tf-text-muted);">{{ $notification->user->student_number ?? '' }}</div>
                         </td>
-                        <td>
+                        <td data-label="Type">
                             @if($notification->type === 'system_update')
                                 <span class="tf-pill tf-pill-live">Update</span>
                             @elseif($notification->type === 'warning_2')
                                 <span class="tf-pill tf-pill-amber">2nd Warning</span>
                             @elseif($notification->type === 'warning_3')
                                 <span class="tf-pill tf-pill-danger">Final Notice</span>
+                            @elseif($notification->type === 'warning_consecutive_3')
+                                <span class="tf-pill tf-pill-danger">OSAS Warning</span>
                             @else
                                 <span class="tf-pill tf-pill-sky">Custom</span>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Subject">
                             <span class="tf-code-pill">{{ $notification->subject_code ?: 'General' }}</span>
                             @if($notification->subject?->name)
                                 <div style="font-size:11.5px;color:var(--tf-text-secondary);margin-top:2px;">{{ $notification->subject->name }}</div>
                             @endif
                         </td>
-                        <td style="max-width:320px;color:var(--tf-text-soft);">{{ $notification->message }}</td>
-                        <td>
+                        <td data-label="Message" style="max-width:320px;color:var(--tf-text-soft);">{{ $notification->message }}</td>
+                        <td data-label="Sent">
                             <div style="font-size:12.5px;">{{ $notification->created_at->format('M j, Y') }}</div>
                             <div class="tf-mono" style="font-size:11px;color:var(--tf-text-muted);">{{ $notification->created_at->format('g:i A') }}</div>
                         </td>
-                        <td class="text-end">
+                        <td data-label="Actions" class="text-end">
                             @if((int) $notification->user_id === (int) auth()->id())
                                 <div class="d-inline-flex gap-1">
                                     @if($notification->archived_at)
-                                        <button type="button" onclick="unarchiveNotification({{ $notification->id }})" class="tf-btn tf-btn-approve tf-btn-sm">Unarchive</button>
+                                        <button type="button" data-notif-action="unarchive" data-notif-id="{{ $notification->id }}" class="tf-btn tf-btn-approve tf-btn-sm">Unarchive</button>
                                     @else
-                                        <button type="button" onclick="archiveNotification({{ $notification->id }})" class="tf-btn tf-btn-ghost tf-btn-sm">Archive</button>
+                                        <button type="button" data-notif-action="archive" data-notif-id="{{ $notification->id }}" class="tf-btn tf-btn-ghost tf-btn-sm">Archive</button>
                                     @endif
-                                    <button type="button" onclick="deleteNotification({{ $notification->id }})" class="tf-btn tf-btn-danger tf-btn-sm">Delete</button>
+                                    <button type="button" data-notif-action="delete" data-notif-id="{{ $notification->id }}" class="tf-btn tf-btn-danger tf-btn-sm">Delete</button>
                                 </div>
                             @else
                                 <span style="font-size:11.5px;color:var(--tf-text-muted);">Recipient only</span>
@@ -147,26 +169,82 @@
 </div>
 
 <script @cspNonce>
-function archiveNotification(id) {
-    if (!confirm('Archive this notification?')) return;
-    fetch(`/teacher/notifications/${id}/archive`, {
-        method: 'POST',
-        headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Content-Type': 'application/json' }
-    }).then(r => r.json()).then(d => { if (d.success) location.reload(); });
-}
-function unarchiveNotification(id) {
-    if (!confirm('Unarchive this notification?')) return;
-    fetch(`/teacher/notifications/${id}/unarchive`, {
-        method: 'POST',
-        headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Content-Type': 'application/json' }
-    }).then(r => r.json()).then(d => { if (d.success) location.reload(); });
-}
-function deleteNotification(id) {
-    if (!confirm('Permanently delete this notification? This action cannot be undone.')) return;
-    fetch(`/teacher/notifications/${id}`, {
-        method: 'DELETE',
-        headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Content-Type': 'application/json' }
-    }).then(r => r.json()).then(d => { if (d.success) location.reload(); });
-}
+(function () {
+    const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+    document.getElementById('pageMarkAllReadBtn')?.addEventListener('click', () => {
+        window.markAllRead?.();
+    });
+
+    window.addEventListener('teacher:notifications-read', () => {
+        document.querySelectorAll('[data-notif-unread="true"]').forEach((row) => {
+            row.setAttribute('data-notif-unread', 'false');
+            row.style.background = '';
+            row.querySelector('[data-unread-dot]')?.remove();
+        });
+    });
+
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-notif-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-notif-action');
+        const id = btn.getAttribute('data-notif-id');
+        if (!id) return;
+
+        const configMap = {
+            archive: {
+                title: 'Archive Notification',
+                message: 'Move this notification to your archived list?',
+                confirmText: 'Archive',
+                tone: 'primary',
+                url: `/teacher/notifications/${id}/archive`,
+                method: 'POST',
+            },
+            unarchive: {
+                title: 'Restore Notification',
+                message: 'Move this notification back to your active inbox?',
+                confirmText: 'Unarchive',
+                tone: 'approve',
+                url: `/teacher/notifications/${id}/unarchive`,
+                method: 'POST',
+            },
+            delete: {
+                title: 'Delete Notification',
+                message: 'Permanently delete this notification? This action cannot be undone.',
+                confirmText: 'Delete',
+                tone: 'danger',
+                url: `/teacher/notifications/${id}`,
+                method: 'DELETE',
+            },
+        };
+        const cfg = configMap[action];
+        if (!cfg) return;
+
+        if (typeof window.tfConfirm === 'function') {
+            const res = await window.tfConfirm(cfg);
+            if (!res.confirmed) return;
+        }
+
+        btn.disabled = true;
+        try {
+            const res = await fetch(cfg.url, {
+                method: cfg.method,
+                headers: {
+                    'X-CSRF-TOKEN': csrf(),
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                },
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || 'Unable to update notification.');
+            }
+            location.reload();
+        } catch (err) {
+            btn.disabled = false;
+            window.showToast?.(err.message || 'Could not complete notification action.', 'error');
+        }
+    });
+})();
 </script>
 @endsection

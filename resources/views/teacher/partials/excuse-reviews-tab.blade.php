@@ -89,15 +89,18 @@
     bottom: 24px;
     left: 50%;
     transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
     background: var(--tf-surface);
     border: 1px solid var(--tf-brand-pill-border);
     box-shadow: var(--tf-shadow-modal);
     border-radius: 16px;
-    padding: 12px 20px;
+    padding: 12px 18px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
-    z-index: 1050;
+    justify-content: center;
+    gap: 10px 14px;
+    z-index: 1060;
 }
 .parent-pill {
     background: var(--tf-sky-bg);
@@ -137,47 +140,14 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
     .tch-stats {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .tch-table thead {
-        display: none;
-    }
-    .tch-table tbody tr {
-        display: block;
-        border-radius: 16px;
-        margin-bottom: 16px;
-        background: rgba(255,255,255,0.05);
-        box-shadow: 0 8px 20px rgba(255, 255, 255, 0.06);
-    }
-    .tch-table tbody td {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        flex-wrap: wrap;
-        gap: 8px;
-        padding: 14px 16px;
-        border-bottom: 1px solid rgba(255,255,255,0.08);
-        font-size: 0.88rem;
-        color: rgba(248,250,252,0.95);
-    }
-    .tch-table tbody td:last-child {
-        border-bottom: none;
-    }
-    .tch-table tbody td::before {
-        content: attr(data-label);
-        width: 100%;
-        font-size: 0.72rem;
-        font-weight: 700;
-        color: #94a3b8;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        margin-bottom: 6px;
-    }
-    .tch-table tbody td > div,
-    .tch-table tbody td > span {
-        width: 100%;
+    .bulk-action-bar {
+        bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+        width: calc(100vw - 24px);
+        padding: 10px 12px;
     }
     .action-group {
         width: 100%;
@@ -303,9 +273,18 @@
                             <input type="checkbox" class="excuse-row-checkbox form-check-input" value="{{ $excuse->id }}" data-status="{{ $excuse->status }}" {{ $excuse->status !== 'pending' ? 'disabled' : '' }} style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;">
                         </td>
                         <td data-label="Student">
+                            @php
+                                $exStuParts = preg_split('/\s+/', trim((string) ($excuse->user->name ?? 'ST'))) ?: [];
+                                $exStuInit = mb_strtoupper(mb_substr($exStuParts[0] ?? 'S', 0, 1) . mb_substr($exStuParts[1] ?? ($exStuParts[0] ?? 'T'), 0, 1));
+                            @endphp
                             <div class="student-info">
-                                <img src="{{ $excuse->user->profile_image ? (str_starts_with($excuse->user->profile_image, 'http') ? $excuse->user->profile_image : public_storage_url($excuse->user->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($excuse->user->name).'&background=800000&color=fff' }}"
-                                     class="student-avatar" alt="Student avatar">
+                                <span class="tf-avatar" style="width:36px;height:36px;border-radius:50%;">
+                                    @if($excuse->user->profile_image)
+                                        <img src="{{ str_starts_with($excuse->user->profile_image, 'http') ? $excuse->user->profile_image : public_storage_url($excuse->user->profile_image) }}" alt="{{ $excuse->user->name }}">
+                                    @else
+                                        {{ $exStuInit }}
+                                    @endif
+                                </span>
                                 <div class="student-meta">
                                     <div class="name">{{ $excuse->user->name }}</div>
                                     <div class="subtext">{{ $excuse->user->student_number }}</div>
@@ -394,18 +373,18 @@
 <!-- View Excuse Modal -->
 <div class="modal fade" id="viewExcuseModal" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div class="modal-content" style="border-radius: 14px; border: none; background: #2a2a2a; display: flex; flex-direction: column; max-height: calc(100vh - 30px); min-height: 0;">
-            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.12);">
-                <h5 class="modal-title" style="font-weight: 700; color: #f8fafc;">
-                    <i class="bi bi-file-text" style="color: #94a3b8;"></i>
+        <div class="modal-content" style="display: flex; flex-direction: column; max-height: calc(100vh - 30px); min-height: 0;">
+            <div class="modal-header">
+                <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
+                    <i class="bi bi-file-text" style="color: var(--tf-rose);" aria-hidden="true"></i>
                     Excuse Letter Details
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body" style="padding: 20px; color: #e2e8f0; overflow-y: auto; flex: 1 1 auto; min-height: 0;" id="excuseDetails">
+            <div class="modal-body" style="padding: 20px; color: var(--tf-text-soft); overflow-y: auto; flex: 1 1 auto; min-height: 0;" id="excuseDetails">
                 <!-- Content will be loaded here -->
             </div>
-            <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.12); padding: 16px 20px;">
+            <div class="modal-footer" style="padding: 16px 20px;">
                 <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
@@ -415,37 +394,37 @@
 <!-- Approve Excuse Modal -->
 <div class="modal fade" id="approveExcuseModal" tabindex="-1">
     <div class="modal-dialog">
-        <div class="modal-content" style="border-radius: 14px; border: none; background: #2a2a2a; color: #f8fafc;">
-            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.12);">
-                <h5 class="modal-title" style="font-weight: 700; color: #f8fafc;">
-                    <i class="bi bi-check-circle" style="color: #34d399;"></i>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
+                    <i class="bi bi-check-circle" style="color: var(--tf-emerald);" aria-hidden="true"></i>
                     Approve Excuse Letter
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="approveExcuseForm">
                 @csrf
-                <div class="modal-body" style="padding: 20px; color: #cbd5e1;">
-                    <p style="color: #cbd5e1; margin-bottom: 16px;">Are you sure you want to approve this excuse? This will update the attendance record.</p>
+                <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
+                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">Are you sure you want to approve this excuse? This will update the attendance record.</p>
                     
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: #f8fafc;">Attendance Status Action</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Attendance Status Action</label>
                         <select name="status_override" class="form-select tch-input">
-                            <option value="keep" selected>Keep current status & mark as Excused</option>
+                            <option value="keep" selected>Keep current status &amp; mark as Excused</option>
                             <option value="Excused">Change status to "Excused"</option>
                             <option value="Present">Override status to "Present"</option>
                         </select>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: #f8fafc;">Approval Note (Optional)</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Approval Note (Optional)</label>
                         <textarea name="admin_notes" class="tch-input" rows="3" placeholder="Add approval remarks or audit trail note..."></textarea>
                     </div>
                 </div>
-                <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.12); padding: 16px 20px;">
+                <div class="modal-footer" style="padding: 16px 20px;">
                     <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="tch-btn" style="background: #16a34a; color: white;">
-                        <i class="bi bi-check-lg"></i> Approve Excuse
+                    <button type="submit" class="tf-btn tf-btn-approve">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i> Approve Excuse
                     </button>
                 </div>
             </form>
@@ -456,34 +435,34 @@
 <!-- Bulk Approve Modal -->
 <div class="modal fade" id="bulkApproveModal" tabindex="-1">
     <div class="modal-dialog">
-        <div class="modal-content" style="border-radius: 14px; border: none; background: #2a2a2a; color: #f8fafc;">
-            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.12);">
-                <h5 class="modal-title" style="font-weight: 700; color: #f8fafc;">
-                    <i class="bi bi-check2-all" style="color: #34d399;"></i> Bulk Approve Excuses
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
+                    <i class="bi bi-check2-all" style="color: var(--tf-emerald);" aria-hidden="true"></i> Bulk Approve Excuses
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="bulkApproveForm">
                 @csrf
-                <div class="modal-body" style="padding: 20px; color: #cbd5e1;">
-                    <p style="color: #cbd5e1; margin-bottom: 16px;">You are about to approve <strong id="bulkApproveCountText" class="text-white">0</strong> pending excuse letters.</p>
+                <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
+                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are about to approve <strong id="bulkApproveCountText" style="color: var(--tf-text);">0</strong> pending excuse letters.</p>
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: #f8fafc;">Attendance Status Action</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Attendance Status Action</label>
                         <select name="status_override" class="form-select tch-input">
-                            <option value="keep" selected>Keep current status & mark as Excused</option>
+                            <option value="keep" selected>Keep current status &amp; mark as Excused</option>
                             <option value="Excused">Change status to "Excused"</option>
                             <option value="Present">Override status to "Present"</option>
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: #f8fafc;">Approval Note (Optional)</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Approval Note (Optional)</label>
                         <textarea name="admin_notes" class="tch-input" rows="3" placeholder="Add approval remarks or audit trail note..."></textarea>
                     </div>
                 </div>
-                <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.12); padding: 16px 20px;">
+                <div class="modal-footer" style="padding: 16px 20px;">
                     <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="tch-btn" style="background: #16a34a; color: white;">
-                        <i class="bi bi-check-lg"></i> Confirm Bulk Approval
+                    <button type="submit" class="tf-btn tf-btn-approve">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i> Confirm Bulk Approval
                     </button>
                 </div>
             </form>
@@ -494,26 +473,26 @@
 <!-- Bulk Reject Modal -->
 <div class="modal fade" id="bulkRejectModal" tabindex="-1">
     <div class="modal-dialog">
-        <div class="modal-content" style="border-radius: 14px; border: none; background: #2a2a2a; color: #f8fafc;">
-            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.12);">
-                <h5 class="modal-title" style="font-weight: 700; color: #f8fafc;">
-                    <i class="bi bi-x-circle" style="color: #f87171;"></i> Bulk Decline Excuses
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
+                    <i class="bi bi-x-circle" style="color: var(--tf-danger);" aria-hidden="true"></i> Bulk Decline Excuses
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="bulkRejectForm">
                 @csrf
-                <div class="modal-body" style="padding: 20px; color: #cbd5e1;">
-                    <p style="color: #cbd5e1; margin-bottom: 16px;">You are declining <strong id="bulkRejectCountText" class="text-white">0</strong> pending excuse letters.</p>
+                <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
+                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are declining <strong id="bulkRejectCountText" style="color: var(--tf-text);">0</strong> pending excuse letters.</p>
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: #f8fafc;">Reason for Declining *</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Reason for Declining *</label>
                         <textarea name="admin_notes" class="tch-input" rows="4" placeholder="Please provide specific justification for declining these excuses..." required></textarea>
                     </div>
                 </div>
-                <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.12); padding: 16px 20px;">
+                <div class="modal-footer" style="padding: 16px 20px;">
                     <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="tch-btn" style="background: #dc2626; color: white;">
-                        <i class="bi bi-x-lg"></i> Confirm Bulk Rejection
+                    <button type="submit" class="tf-btn tf-btn-danger">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i> Confirm Bulk Rejection
                     </button>
                 </div>
             </form>
@@ -524,17 +503,17 @@
 <!-- Floating Bulk Action Bar -->
 <div id="bulkActionBar" class="bulk-action-bar d-none">
     <div class="d-flex align-items-center gap-2">
-        <span class="badge bg-primary" id="selectedCountBadge" style="font-size: 0.85rem; padding: 6px 12px; border-radius: 999px;">0 selected</span>
-        <span style="font-weight: 600; font-size: 0.88rem; color: #f8fafc;">Excuses Selected</span>
+        <span class="tf-oc-badge" id="selectedCountBadge" style="font-size: 0.8rem; padding: 4px 10px;">0 selected</span>
+        <span style="font-weight: 600; font-size: 0.85rem; color: var(--tf-text);">Excuses Selected</span>
     </div>
-    <div class="d-flex align-items-center gap-2">
-        <button type="button" id="openBulkApproveModalBtn" class="tch-btn" style="background: #16a34a; color: white; padding: 8px 16px; font-size: 0.85rem; border-radius: 8px;">
-            <i class="bi bi-check2-all me-1"></i> Bulk Approve
+    <div class="d-flex align-items-center flex-wrap gap-2">
+        <button type="button" id="openBulkApproveModalBtn" class="tf-btn tf-btn-approve tf-btn-sm">
+            <i class="bi bi-check2-all" aria-hidden="true"></i> Bulk Approve
         </button>
-        <button type="button" id="openBulkRejectModalBtn" class="tch-btn" style="background: #dc2626; color: white; padding: 8px 16px; font-size: 0.85rem; border-radius: 8px;">
-            <i class="bi bi-x-circle me-1"></i> Bulk Reject
+        <button type="button" id="openBulkRejectModalBtn" class="tf-btn tf-btn-danger tf-btn-sm">
+            <i class="bi bi-x-circle" aria-hidden="true"></i> Bulk Reject
         </button>
-        <button type="button" id="clearSelectionBtn" class="tch-btn tch-btn-ghost" style="padding: 8px 14px; font-size: 0.85rem; color: #cbd5e1;">
+        <button type="button" id="clearSelectionBtn" class="tf-btn tf-btn-ghost tf-btn-sm">
             Clear
         </button>
     </div>
@@ -543,27 +522,27 @@
 <!-- Reject Excuse Modal -->
 <div class="modal fade" id="rejectExcuseModal" tabindex="-1">
     <div class="modal-dialog">
-        <div class="modal-content" style="border-radius: 14px; border: none;">
-            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.12);">
-                <h5 class="modal-title" style="font-weight: 700; color: #f8fafc;">
-                    <i class="bi bi-x-circle" style="color: #f87171;"></i>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
+                    <i class="bi bi-x-circle" style="color: var(--tf-danger);" aria-hidden="true"></i>
                     Reject Excuse
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="rejectExcuseForm">
                 @csrf
-                <div class="modal-body" style="padding: 20px; color: #cbd5e1;">
+                <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: #f8fafc;">Reason for Rejection *</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Reason for Rejection *</label>
                         <textarea name="admin_notes" class="tch-input" rows="4" placeholder="Please provide a reason for rejecting this excuse..." required></textarea>
-                        <div style="font-size: 0.75rem; color: #a8b2c1; margin-top: 4px;">The student will see this feedback.</div>
+                        <div style="font-size: 0.75rem; color: var(--tf-text-muted); margin-top: 4px;">The student will see this feedback.</div>
                     </div>
                 </div>
-                <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.12); padding: 16px 20px;">
+                <div class="modal-footer" style="padding: 16px 20px;">
                     <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="tch-btn" style="background: #dc2626; color: white;">
-                        <i class="bi bi-x"></i> Reject Excuse
+                    <button type="submit" class="tf-btn tf-btn-danger">
+                        <i class="bi bi-x" aria-hidden="true"></i> Reject Excuse
                     </button>
                 </div>
             </form>
@@ -574,23 +553,23 @@
 <!-- Image Viewer Modal -->
 <div class="modal fade" id="imageViewerModal" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content" style="border-radius: 14px; border: none; background: #2a2a2a;">
-            <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.12); background: #2a2a2a;">
-                <h5 class="modal-title" style="font-weight: 700; color: white;">
-                    <i class="bi bi-image" style="color: #10b981;"></i>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
+                    <i class="bi bi-image" style="color: var(--tf-emerald);" aria-hidden="true"></i>
                     <span id="imageTitle">Attachment Preview</span>
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body image-modal-body" style="padding: 0; background: #2a2a2a; text-align: center;">
+            <div class="modal-body image-modal-body" style="padding: 12px; background: var(--tf-bg); text-align: center;">
                 <img id="modalImage" src="" alt="Attachment" style="max-width: 100%; max-height: calc(100vh - 240px); object-fit: contain;">
             </div>
-            <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.12); background: #2a2a2a; justify-content: center; flex-shrink: 0;">
-                <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal" style="background: #374151; color: white; border-color: #4b5563;">
-                    <i class="bi bi-x"></i> Close
+            <div class="modal-footer" style="justify-content: center; flex-shrink: 0;">
+                <button type="button" class="tf-btn tf-btn-ghost" data-bs-dismiss="modal">
+                    <i class="bi bi-x" aria-hidden="true"></i> Close
                 </button>
-                <a id="downloadLink" href="" download class="tch-btn" style="background: #10b981; color: white;">
-                    <i class="bi bi-download"></i> Download
+                <a id="downloadLink" href="" download class="tf-btn tf-btn-approve">
+                    <i class="bi bi-download" aria-hidden="true"></i> Download
                 </a>
             </div>
         </div>
@@ -607,20 +586,26 @@ function escapeExcuseHtml(value) {
     })[character]);
 }
 
-function sanitizeExcuseForDisplay(value) {
-    if (Array.isArray(value)) return value.map(sanitizeExcuseForDisplay);
-    if (value && typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, sanitizeExcuseForDisplay(child)]));
-    }
-    return typeof value === 'string' ? escapeExcuseHtml(value) : value;
+function safeExcuseUrl(rawUrl) {
+    const str = String(rawUrl ?? '').trim();
+    if (!str) return '';
+    if (str.startsWith('/') || /^https?:\/\//i.test(str)) return str;
+    return '';
+}
+
+function getStudentInitials(name) {
+    const parts = String(name || 'ST').trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] || 'S') + (parts[1]?.[0] || parts[0]?.[1] || 'T')).toUpperCase();
 }
 
 function viewImage(imageUrl, imageName) {
-    document.getElementById('modalImage').src = imageUrl;
-    document.getElementById('imageTitle').textContent = imageName;
-    document.getElementById('downloadLink').href = imageUrl;
-    document.getElementById('downloadLink').download = imageName;
-    new bootstrap.Modal(document.getElementById('imageViewerModal')).show();
+    const safeUrl = safeExcuseUrl(imageUrl);
+    if (!safeUrl) return;
+    document.getElementById('modalImage').src = safeUrl;
+    document.getElementById('imageTitle').textContent = imageName || 'Attachment Preview';
+    document.getElementById('downloadLink').href = safeUrl;
+    document.getElementById('downloadLink').download = imageName || 'attachment';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('imageViewerModal')).show();
 }
 
 function viewExcuse(excuseId) {
@@ -629,151 +614,197 @@ function viewExcuse(excuseId) {
             'Accept': 'application/json'
         }
     })
-        .then(response => response.json())
+        .then(response => {
+            if (!response.ok) throw new Error('Unable to load excuse details.');
+            return response.json();
+        })
         .then(data => {
-            if (data.success) {
-                const excuse = sanitizeExcuseForDisplay(data.excuse);
-                document.getElementById('excuseDetails').innerHTML = `
-                    <div style="display: grid; gap: 20px;">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-                            <div>
-                                <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">Student</h6>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <img src="${excuse.user.profile_photo_url || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(excuse.user.name) + '&background=800000&color=fff')}"
-                                         style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;">
-                                    <div>
-                                        <div style="font-weight: 600;">${excuse.user.name}</div>
-                                        <div style="font-size: 0.8rem; color: #a8b2c1;">${excuse.user.student_number}</div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div>
-                                <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">Subject & Date</h6>
-                                <div style="font-weight: 600;">${excuse.attendance.subject_code}</div>
-                                <div style="font-size: 0.9rem; color: #a8b2c1;">${excuse.attendance.subject ? excuse.attendance.subject.name : ''}</div>
-                                <div style="font-size: 0.85rem; color: #f472b6; margin-top: 4px;">Absent: ${new Date(excuse.attendance.date).toLocaleDateString()}</div>
-                            </div>
-                        </div>
-                        
-                        <div>
-                            <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">Excuse Reason</h6>
-                            <div style="padding: 12px; background: rgba(255,255,255,0.06); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
-                                ${excuse.reason}
-                            </div>
-                        </div>
-                        
-                        <div>
-                            <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">Detailed Description</h6>
-                            <div style="padding: 12px; background: rgba(255,255,255,0.06); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); white-space: pre-wrap; line-height: 1.6; min-height: 60px; color: #e2e8f0;">
-                                ${excuse.description || 'No additional details provided.'}
-                            </div>
-                        </div>
-                        
-                        ${excuse.attachments && excuse.attachments.length > 0 ? `
-                            <div>
-                                <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">
-                                    Attachments <span style="background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 10px; font-size: 0.65rem; font-weight: 700;">${excuse.attachments.length}</span>
-                                </h6>
-                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px;">
-                                    ${excuse.attachments.map(attachment => {
-                                        const fileName = typeof attachment === 'string' ? attachment.split('/').pop() : attachment.name;
-                                        const fileUrl = typeof attachment === 'string' ? attachment : attachment.url;
-                                        const isImage = /\.(jpg|jpeg|png|gif|bmp|webp)$/i.test(fileName || '');
-                                        return `
-                                            <div class="attachment-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; font-size: 0.8rem;">
-                                                <div style="width: 32px; height: 32px; border-radius: 6px; background: ${isImage ? '#16a34a' : '#475569'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                                    <i class="bi ${isImage ? 'bi-image' : 'bi-paperclip'}" style="color: white; font-size: 0.9rem;"></i>
-                                                </div>
-                                                <div style="flex: 1; min-width: 0;">
-                                                    <div style="font-weight: 600; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${fileName}">
-                                                        ${fileName}
-                                                    </div>
-                                                    <div style="font-size: 0.7rem; color: #a8b2c1; margin-top: 1px;">
-                                                        ${isImage ? 'Image File' : 'Document'}
-                                                    </div>
-                                                </div>
-                                                <div style="display: flex; gap: 4px;">
-                                                    ${isImage ? `
-                                                        <button onclick="viewImage('${fileUrl}', '${fileName}')" 
-                                                                style="padding: 4px 8px; background: #16a34a; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.7rem; display: flex; align-items: center; gap: 2px;"
-                                                                title="View Image">
-                                                            <i class="bi bi-eye-fill"></i> View
-                                                        </button>
-                                                    ` : ''}
-                                                    <a href="${fileUrl}" target="_blank" 
-                                                       style="padding: 4px 8px; background: #6b7280; color: white; text-decoration: none; border-radius: 4px; font-size: 0.7rem; display: flex; align-items: center; gap: 2px;"
-                                                       title="Download File">
-                                                        <i class="bi bi-download"></i> Get
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        `;
-                                    }).join('')}
-                                </div>
-                            </div>
-                        ` : ''}
-                        
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-                            <div>
-                                <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">Status</h6>
-                                <span class="badge" style="background: ${excuse.status === 'approved' ? '#f0fdf4' : excuse.status === 'rejected' ? '#fef2f2' : '#fffbeb'}; color: ${excuse.status === 'approved' ? '#16a34a' : excuse.status === 'rejected' ? '#dc2626' : '#d97706'}; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600;">
-                                    ${excuse.status.charAt(0).toUpperCase() + excuse.status.slice(1)}
-                                </span>
-                            </div>
-                            <div>
-                                <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">Submitted</h6>
-                                <div style="font-size: 0.9rem; color: #a8b2c1;">${new Date(excuse.created_at).toLocaleString()}</div>
-                            </div>
-                        </div>
-                        
-                        ${excuse.reviewed_at ? `
-                            <div>
-                                <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">Review Information</h6>
-                                <div style="padding: 12px; background: rgba(255,255,255,0.06); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); color: #e2e8f0;">
-                                    <div style="margin-bottom: 8px;"><strong>Reviewed by:</strong> ${excuse.reviewer ? excuse.reviewer.name : 'Unknown'}</div>
-                                    <div style="margin-bottom: 8px;"><strong>Reviewed at:</strong> ${new Date(excuse.reviewed_at).toLocaleString()}</div>
-                                    ${excuse.admin_notes ? `<div><strong>Notes:</strong> ${excuse.admin_notes}</div>` : ''}
-                                </div>
-                            </div>
-                        ` : ''}
+            if (!data.success || !data.excuse) {
+                window.showToast?.(data.message || 'Unable to load excuse details.', 'error');
+                return;
+            }
+            const raw = data.excuse;
+            const stuName = escapeExcuseHtml(raw.user?.name || 'Student');
+            const stuNum = escapeExcuseHtml(raw.user?.student_number || '');
+            const photoUrl = safeExcuseUrl(raw.user?.profile_photo_url);
+            const avatarMarkup = photoUrl
+                ? `<img src="${escapeExcuseHtml(photoUrl)}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;" alt="${stuName}">`
+                : `<span class="tf-avatar" style="width:40px;height:40px;border-radius:50%;">${escapeExcuseHtml(getStudentInitials(raw.user?.name))}</span>`;
+            const subjCode = escapeExcuseHtml(raw.attendance?.subject_code || '');
+            const subjName = escapeExcuseHtml(raw.attendance?.subject?.name || '');
+            const absentDate = raw.attendance?.date ? new Date(raw.attendance.date).toLocaleDateString() : '—';
+            const reason = escapeExcuseHtml(raw.reason || '');
+            const description = escapeExcuseHtml(raw.description || 'No additional details provided.');
+            const statusKey = ['approved', 'rejected', 'pending'].includes(raw.status) ? raw.status : 'pending';
+            const statusClass = statusKey === 'approved' ? 'status-approved' : (statusKey === 'rejected' ? 'status-rejected' : 'status-pending');
+            const attachments = Array.isArray(raw.attachments) ? raw.attachments : [];
+            const comments = Array.isArray(raw.comments) ? raw.comments : [];
 
+            const detailsEl = document.getElementById('excuseDetails');
+            detailsEl.innerHTML = `
+                <div style="display: grid; gap: 18px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
                         <div>
-                            <h6 style="font-weight: 600; color: #f8fafc; margin-bottom: 8px;">Communication Thread</h6>
-                            <div style="padding: 12px; background: rgba(255,255,255,0.06); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); color: #e2e8f0; max-height: 250px; overflow-y: auto;">
-                                ${excuse.comments && excuse.comments.length > 0 ? excuse.comments.map(comment => `
-                                    <div style="margin-bottom: 12px; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
-                                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #a8b2c1;">
-                                            <strong>${comment.user.name}</strong>
-                                            <span>${new Date(comment.created_at).toLocaleString()}</span>
-                                        </div>
-                                        <div style="margin-top: 4px; font-size: 0.9rem;">${comment.body}</div>
-                                    </div>
-                                `).join('') : '<div style="color: #a8b2c1; font-size: 0.9rem;">No comments yet.</div>'}
+                            <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Student</h6>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                ${avatarMarkup}
+                                <div>
+                                    <div style="font-weight: 600; color: var(--tf-text);">${stuName}</div>
+                                    <div style="font-size: 0.8rem; color: var(--tf-text-secondary);">${stuNum}</div>
+                                </div>
                             </div>
-                            <form action="/teacher/excuse/${excuse.id}/comment" method="POST" style="margin-top: 12px; display: flex; gap: 8px;">
-                                <input type="hidden" name="_token" value="${document.querySelector('meta[name="csrf-token"]').content}">
-                                <input type="text" name="body" class="tch-input" style="flex: 1;" placeholder="Type a comment..." required>
-                                <button type="submit" class="tch-btn tch-btn-primary">Send</button>
-                            </form>
+                        </div>
+                        <div>
+                            <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Subject &amp; Date</h6>
+                            <div style="font-weight: 600; color: var(--tf-text);">${subjCode}</div>
+                            <div style="font-size: 0.88rem; color: var(--tf-text-secondary);">${subjName}</div>
+                            <div style="font-size: 0.84rem; color: var(--tf-rose); margin-top: 4px;">Absent: ${escapeExcuseHtml(absentDate)}</div>
                         </div>
                     </div>
-                `;
-                new bootstrap.Modal(document.getElementById('viewExcuseModal')).show();
-            }
+
+                    <div>
+                        <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Excuse Reason</h6>
+                        <div style="padding: 12px; background: var(--tf-surface-2); border-radius: 10px; border: 1px solid var(--tf-border); color: var(--tf-text);">
+                            ${reason}
+                        </div>
+                    </div>
+
+                    <div>
+                        <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Detailed Description</h6>
+                        <div style="padding: 12px; background: var(--tf-surface-2); border-radius: 10px; border: 1px solid var(--tf-border); white-space: pre-wrap; line-height: 1.6; min-height: 60px; color: var(--tf-text-soft);">
+                            ${description}
+                        </div>
+                    </div>
+
+                    ${attachments.length > 0 ? `
+                        <div>
+                            <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">
+                                Attachments <span class="tf-pill tf-pill-sky">${attachments.length}</span>
+                            </h6>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px;">
+                                ${attachments.map(attachment => {
+                                    const rawName = typeof attachment === 'string' ? attachment.split('/').pop() : (attachment?.name || 'Attachment');
+                                    const rawUrl = safeExcuseUrl(typeof attachment === 'string' ? attachment : attachment?.url);
+                                    const safeName = escapeExcuseHtml(rawName);
+                                    const safeHref = escapeExcuseHtml(rawUrl);
+                                    const isImage = /\.(jpg|jpeg|png|gif|bmp|webp)$/i.test(rawName || '');
+                                    return `
+                                        <div class="attachment-item" style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--tf-surface-2); border: 1px solid var(--tf-border); border-radius: 10px; font-size: 0.8rem;">
+                                            <div style="width: 32px; height: 32px; border-radius: 8px; background: ${isImage ? 'var(--tf-emerald-bg)' : 'var(--tf-brand-pill-bg)'}; color: ${isImage ? 'var(--tf-emerald)' : 'var(--tf-rose)'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                <i class="bi ${isImage ? 'bi-image' : 'bi-paperclip'}" aria-hidden="true"></i>
+                                            </div>
+                                            <div style="flex: 1; min-width: 0;">
+                                                <div style="font-weight: 600; color: var(--tf-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeName}">${safeName}</div>
+                                                <div style="font-size: 0.72rem; color: var(--tf-text-muted); margin-top: 1px;">${isImage ? 'Image File' : 'Document'}</div>
+                                            </div>
+                                            <div style="display: flex; gap: 4px;">
+                                                ${isImage && rawUrl ? `
+                                                    <button type="button" data-view-image-url="${safeHref}" data-view-image-name="${safeName}" class="tf-btn tf-btn-approve tf-btn-sm" title="View Image">
+                                                        <i class="bi bi-eye-fill" aria-hidden="true"></i> View
+                                                    </button>
+                                                ` : ''}
+                                                ${rawUrl ? `
+                                                    <a href="${safeHref}" target="_blank" rel="noopener noreferrer" download class="tf-btn tf-btn-ghost tf-btn-sm" title="Download File">
+                                                        <i class="bi bi-download" aria-hidden="true"></i> Get
+                                                    </a>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px;">
+                        <div>
+                            <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Status</h6>
+                            <span class="status-badge ${statusClass}">
+                                ${statusKey.charAt(0).toUpperCase() + statusKey.slice(1)}
+                            </span>
+                        </div>
+                        <div>
+                            <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Submitted</h6>
+                            <div style="font-size: 0.88rem; color: var(--tf-text-secondary);">${escapeExcuseHtml(new Date(raw.created_at).toLocaleString())}</div>
+                        </div>
+                    </div>
+
+                    ${raw.reviewed_at ? `
+                        <div>
+                            <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Review Information</h6>
+                            <div style="padding: 12px; background: var(--tf-surface-2); border-radius: 10px; border: 1px solid var(--tf-border); color: var(--tf-text-soft);">
+                                <div style="margin-bottom: 6px;"><strong>Reviewed by:</strong> ${escapeExcuseHtml(raw.reviewer?.name || 'Unknown')}</div>
+                                <div style="margin-bottom: 6px;"><strong>Reviewed at:</strong> ${escapeExcuseHtml(new Date(raw.reviewed_at).toLocaleString())}</div>
+                                ${raw.admin_notes ? `<div><strong>Notes:</strong> ${escapeExcuseHtml(raw.admin_notes)}</div>` : ''}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <div>
+                        <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Communication Thread</h6>
+                        <div style="padding: 12px; background: var(--tf-surface-2); border-radius: 10px; border: 1px solid var(--tf-border); color: var(--tf-text-soft); max-height: 250px; overflow-y: auto;">
+                            ${comments.length > 0 ? comments.map(comment => `
+                                <div style="margin-bottom: 10px; padding: 8px 10px; background: var(--tf-surface); border: 1px solid var(--tf-border); border-radius: 8px;">
+                                    <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--tf-text-secondary);">
+                                        <strong>${escapeExcuseHtml(comment.user?.name || 'User')}</strong>
+                                        <span>${escapeExcuseHtml(new Date(comment.created_at).toLocaleString())}</span>
+                                    </div>
+                                    <div style="margin-top: 4px; font-size: 0.88rem; color: var(--tf-text);">${escapeExcuseHtml(comment.body || '')}</div>
+                                </div>
+                            `).join('') : '<div style="color: var(--tf-text-muted); font-size: 0.86rem;">No comments yet.</div>'}
+                        </div>
+                        <form action="${escapeExcuseHtml(teacherExcuseBaseUrl)}/${Number(raw.id)}/comment" method="POST" style="margin-top: 12px; display: flex; gap: 8px;">
+                            <input type="hidden" name="_token" value="${escapeExcuseHtml(document.querySelector('meta[name="csrf-token"]')?.content || '')}">
+                            <input type="text" name="body" class="tch-input" style="flex: 1;" placeholder="Type a comment..." required>
+                            <button type="submit" class="tch-btn tch-btn-primary">Send</button>
+                        </form>
+                    </div>
+                </div>
+            `;
+
+            detailsEl.querySelectorAll('[data-view-image-url]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    viewImage(btn.getAttribute('data-view-image-url'), btn.getAttribute('data-view-image-name'));
+                });
+            });
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('viewExcuseModal')).show();
         })
-        .catch(error => console.error('Error:', error));
+        .catch(() => {
+            window.showToast?.('Unable to load excuse details. Please retry.', 'error');
+        });
 }
 
 function approveExcuse(excuseId) {
     currentExcuseId = excuseId;
     document.getElementById('approveExcuseForm').action = `${teacherExcuseBaseUrl}/${excuseId}/approve`;
-    new bootstrap.Modal(document.getElementById('approveExcuseModal')).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('approveExcuseModal')).show();
 }
 
 function rejectExcuse(excuseId) {
     currentExcuseId = excuseId;
     document.getElementById('rejectExcuseForm').action = `${teacherExcuseBaseUrl}/${excuseId}/reject`;
-    new bootstrap.Modal(document.getElementById('rejectExcuseModal')).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectExcuseModal')).show();
+}
+
+function markRowApprovedUi(excuseId) {
+    const row = document.querySelector(`[data-excuse-id="${excuseId}"]`);
+    if (!row) return;
+    const badge = row.querySelector('.status-badge');
+    if (badge) {
+        badge.textContent = 'Approved';
+        badge.className = 'status-badge status-approved';
+        badge.removeAttribute('style');
+    }
+    const actions = row.querySelector('.excuse-actions');
+    if (actions) {
+        actions.querySelectorAll('.action-approve, .action-reject').forEach((el) => el.remove());
+    }
+    const cb = row.querySelector('.excuse-row-checkbox');
+    if (cb) {
+        cb.checked = false;
+        cb.disabled = true;
+    }
 }
 
 // Bulk Selection Management
@@ -789,7 +820,7 @@ const bulkApproveForm = document.getElementById('bulkApproveForm');
 const bulkRejectForm = document.getElementById('bulkRejectForm');
 
 function getSelectedExcuseIds() {
-    return Array.from(document.querySelectorAll('.excuse-row-checkbox:checked')).map(cb => parseInt(cb.value));
+    return Array.from(document.querySelectorAll('.excuse-row-checkbox:checked')).map(cb => parseInt(cb.value, 10));
 }
 
 function updateBulkActionBar() {
@@ -837,219 +868,147 @@ if (clearSelectionBtn) {
 
 if (openBulkApproveModalBtn) {
     openBulkApproveModalBtn.addEventListener('click', function() {
-        const count = getSelectedExcuseIds().length;
-        if (count === 0) return;
-        new bootstrap.Modal(document.getElementById('bulkApproveModal')).show();
+        if (getSelectedExcuseIds().length === 0) return;
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkApproveModal')).show();
     });
 }
 
 if (openBulkRejectModalBtn) {
     openBulkRejectModalBtn.addEventListener('click', function() {
-        const count = getSelectedExcuseIds().length;
-        if (count === 0) return;
-        new bootstrap.Modal(document.getElementById('bulkRejectModal')).show();
+        if (getSelectedExcuseIds().length === 0) return;
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkRejectModal')).show();
     });
+}
+
+async function parseExcuseJson(response) {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || `Request failed (HTTP ${response.status}).`);
+    }
+    return data;
 }
 
 // Bulk Approve Form Submission
 if (bulkApproveForm) {
-    bulkApproveForm.addEventListener('submit', function(e) {
+    bulkApproveForm.addEventListener('submit', async function(e) {
         e.preventDefault();
         const ids = getSelectedExcuseIds();
         if (ids.length === 0) return;
+        const submitBtn = this.querySelector('button[type="submit"]');
+        if (submitBtn?.disabled) return;
+        if (submitBtn) submitBtn.disabled = true;
 
-        const formData = new FormData(this);
-        ids.forEach(id => formData.append('ids[]', id));
+        try {
+            const formData = new FormData(this);
+            ids.forEach(id => formData.append('ids[]', id));
 
-        fetch('{{ route('teacher.excuse.bulk.approve') }}', {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-            }
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                bootstrap.Modal.getInstance(document.getElementById('bulkApproveModal')).hide();
-                ids.forEach(id => {
-                    const row = document.querySelector(`[data-excuse-id="${id}"]`);
-                    if (row) {
-                        const badge = row.querySelector('.status-badge');
-                        if (badge) {
-                            badge.textContent = 'Approved';
-                            badge.className = 'status-badge status-approved';
-                        }
-                        const actions = row.querySelector('.excuse-actions');
-                        if (actions) {
-                            actions.innerHTML = '<span class="text-success"><i class="bi bi-check-circle-fill"></i> Approved</span>';
-                        }
-                        const cb = row.querySelector('.excuse-row-checkbox');
-                        if (cb) {
-                            cb.checked = false;
-                            cb.disabled = true;
-                        }
-                    }
-                });
-                updateBulkActionBar();
-                if (typeof showPremiumToast === 'function') {
-                    showPremiumToast(data.message, 'success');
-                } else {
-                    location.reload();
+            const res = await fetch('{{ route('teacher.excuse.bulk.approve') }}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
                 }
-            } else {
-                alert('Error: ' + (data.message || 'Bulk approve failed'));
-            }
-        })
-        .catch(err => {
-            console.error('Bulk approve error:', err);
-            alert('Failed to execute bulk approval: ' + err.message);
-        });
+            });
+            const data = await parseExcuseJson(res);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkApproveModal')).hide();
+            ids.forEach(markRowApprovedUi);
+            updateBulkActionBar();
+            window.showToast?.(data.message || 'Selected excuses approved.', 'success');
+        } catch (err) {
+            window.showToast?.(err.message || 'Failed to execute bulk approval.', 'error');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
     });
 }
 
 // Bulk Reject Form Submission
 if (bulkRejectForm) {
-    bulkRejectForm.addEventListener('submit', function(e) {
+    bulkRejectForm.addEventListener('submit', async function(e) {
         e.preventDefault();
         const ids = getSelectedExcuseIds();
         if (ids.length === 0) return;
+        const submitBtn = this.querySelector('button[type="submit"]');
+        if (submitBtn?.disabled) return;
+        if (submitBtn) submitBtn.disabled = true;
 
-        const formData = new FormData(this);
-        ids.forEach(id => formData.append('ids[]', id));
+        try {
+            const formData = new FormData(this);
+            ids.forEach(id => formData.append('ids[]', id));
 
-        fetch('{{ route('teacher.excuse.bulk.reject') }}', {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-            }
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                bootstrap.Modal.getInstance(document.getElementById('bulkRejectModal')).hide();
-                location.reload();
-            } else {
-                alert('Error: ' + (data.message || 'Bulk reject failed'));
-            }
-        })
-        .catch(err => {
-            console.error('Bulk reject error:', err);
-            alert('Failed to execute bulk rejection: ' + err.message);
-        });
+            const res = await fetch('{{ route('teacher.excuse.bulk.reject') }}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                }
+            });
+            await parseExcuseJson(res);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkRejectModal')).hide();
+            location.reload();
+        } catch (err) {
+            window.showToast?.(err.message || 'Failed to execute bulk rejection.', 'error');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
     });
 }
 
 // Handle single approve form submission
-document.getElementById('approveExcuseForm').addEventListener('submit', function(e) {
+document.getElementById('approveExcuseForm')?.addEventListener('submit', async function(e) {
     e.preventDefault();
-    
-    const formData = new FormData(this);
-    
-    fetch(this.action, {
-        method: 'POST',
-        body: formData,
-        headers: {
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-        }
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return response.json();
-    })
-    .then(data => {
-        if (data.success) {
-            bootstrap.Modal.getInstance(document.getElementById('approveExcuseModal')).hide();
-            
-            // Update the excuse row immediately
-            const excuseRow = document.querySelector(`[data-excuse-id="${currentExcuseId}"]`);
-            if (excuseRow) {
-                // Update status badge
-                const statusBadge = excuseRow.querySelector('.status-badge');
-                if (statusBadge) {
-                    statusBadge.textContent = 'Approved';
-                    statusBadge.className = 'status-badge status-approved';
-                    statusBadge.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-                    statusBadge.style.color = 'white';
-                }
-                
-                // Update action buttons
-                const actionButtons = excuseRow.querySelector('.excuse-actions');
-                if (actionButtons) {
-                    actionButtons.innerHTML = '<span class="text-success"><i class="bi bi-check-circle-fill"></i> Approved</span>';
-                }
+    const submitBtn = this.querySelector('button[type="submit"]');
+    if (submitBtn?.disabled) return;
+    if (submitBtn) submitBtn.disabled = true;
 
-                const cb = excuseRow.querySelector('.excuse-row-checkbox');
-                if (cb) {
-                    cb.checked = false;
-                    cb.disabled = true;
-                }
+    try {
+        const formData = new FormData(this);
+        const res = await fetch(this.action, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
             }
-            updateBulkActionBar();
-            
-            // Show success message
-            const successMsg = document.createElement('div');
-            successMsg.innerHTML = `
-                <div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;border-radius:12px;padding:12px 16px;font-size:.875rem;margin-bottom:20px;display:flex;align-items:center;gap:10px;">
-                    <i class="bi bi-check-circle-fill"></i><span>${data.message}</span>
-                </div>
-            `;
-            if (document.querySelector('.tch-stats')) {
-                document.querySelector('.tch-stats').parentNode.insertBefore(successMsg, document.querySelector('.tch-stats'));
-                setTimeout(() => {
-                    if (successMsg.parentNode) {
-                        successMsg.parentNode.removeChild(successMsg);
-                    }
-                }, 3000);
-            } else if (typeof showPremiumToast === 'function') {
-                showPremiumToast(data.message, 'success');
-            }
-        } else {
-            if (typeof showPremiumToast === 'function') showPremiumToast('Error: ' + (data.message || 'Unknown error occurred'), 'error');
-            else alert('Error: ' + (data.message || 'Unknown error occurred'));
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        if (typeof showPremiumToast === 'function') showPremiumToast('An error occurred while approving the excuse: ' + error.message, 'error');
-        else alert('An error occurred: ' + error.message);
-    });
+        });
+        const data = await parseExcuseJson(res);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('approveExcuseModal')).hide();
+        markRowApprovedUi(currentExcuseId);
+        updateBulkActionBar();
+        window.showToast?.(data.message || 'Excuse approved.', 'success');
+    } catch (error) {
+        window.showToast?.(error.message || 'An error occurred while approving the excuse.', 'error');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
 });
 
 // Handle single reject form submission
-document.getElementById('rejectExcuseForm').addEventListener('submit', function(e) {
+document.getElementById('rejectExcuseForm')?.addEventListener('submit', async function(e) {
     e.preventDefault();
-    
-    const formData = new FormData(this);
-    
-    fetch(this.action, {
-        method: 'POST',
-        body: formData,
-        headers: {
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            bootstrap.Modal.getInstance(document.getElementById('rejectExcuseModal')).hide();
-            location.reload();
-        } else {
-            if (typeof showPremiumToast === 'function') showPremiumToast('Error: ' + data.message, 'error');
-            else alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        if (typeof showPremiumToast === 'function') showPremiumToast('An error occurred while rejecting the excuse.', 'error');
-        else alert('An error occurred while rejecting the excuse.');
-    });
+    const submitBtn = this.querySelector('button[type="submit"]');
+    if (submitBtn?.disabled) return;
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+        const formData = new FormData(this);
+        const res = await fetch(this.action, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+            }
+        });
+        await parseExcuseJson(res);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectExcuseModal')).hide();
+        location.reload();
+    } catch (error) {
+        window.showToast?.(error.message || 'An error occurred while rejecting the excuse.', 'error');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
 });
 </script>

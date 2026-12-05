@@ -1,8 +1,9 @@
 /**
  * Smart Classroom Attendance — Teacher Portal Frontend Runtime
- * Handles Dark Oxblood / Light Porcelain theme, collapsible desktop sidebar,
- * Linear Command Palette (Ctrl+K), notification bell dropdown polling,
- * mobile centered modals, instant nav progress bar, and toast notifications.
+ * Dark Oxblood single-theme runtime: collapsible desktop sidebar,
+ * Linear Command Palette (Ctrl+K), notification bell polling & error recovery,
+ * focus-trapped modals, reusable confirm/note dialog, Android keyboard guard,
+ * nav progress bar with safety timeout, and unified toast engine.
  */
 (function () {
     'use strict';
@@ -10,65 +11,31 @@
     const THEME_KEY = 'teacher_portal_theme';
     const SIDEBAR_KEY = 'sidebarMini';
 
-    /* ── 1. Theme System (Dark Oxblood / Light Porcelain) ─────────────────── */
-    function getTheme() {
+    /* ── 1. Enforce Dark Oxblood Theme ────────────────────────────────────── */
+    function enforceDarkOxblood() {
+        document.documentElement.setAttribute('data-teacher-theme', 'dark');
+        document.documentElement.classList.add('dark');
         try {
-            const saved = localStorage.getItem(THEME_KEY);
-            return saved === 'light' ? 'light' : 'dark';
-        } catch (e) {
-            return 'dark';
-        }
-    }
-
-    function applyTheme(theme, announce) {
-        const resolved = theme === 'light' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-teacher-theme', resolved);
-        document.documentElement.classList.toggle('dark', resolved === 'dark');
-        try {
-            localStorage.setItem(THEME_KEY, resolved);
+            localStorage.removeItem(THEME_KEY);
         } catch (e) {}
-
         const metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) {
-            metaTheme.setAttribute('content', resolved === 'light' ? '#F8F5F6' : '#0B0708');
-        }
-
-        document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-            const isMatch = btn.getAttribute('data-theme-choice') === resolved;
-            btn.classList.toggle('active', isMatch);
-            btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-        });
-
-        document.querySelectorAll('[data-theme-icon-sun]').forEach((el) => {
-            el.style.display = resolved === 'dark' ? 'inline-block' : 'none';
-        });
-        document.querySelectorAll('[data-theme-icon-moon]').forEach((el) => {
-            el.style.display = resolved === 'light' ? 'inline-block' : 'none';
-        });
-
-        if (announce && typeof window.showToast === 'function') {
-            window.showToast(
-                resolved === 'light' ? 'Switched to Light Porcelain' : 'Switched to Dark Oxblood',
-                'info',
-                2400
-            );
-        }
+        if (metaTheme) metaTheme.setAttribute('content', '#0B0708');
     }
 
-    window.setTeacherTheme = function (theme) {
-        applyTheme(theme, true);
-    };
+    /* ── 2. Unified Toast Engine ──────────────────────────────────────────── */
+    function resolveToastTone(rawType) {
+        const key = String(rawType || 'info').toLowerCase();
+        if (key === 'success' || key === 'approved') return 'success';
+        if (key === 'error' || key === 'danger' || key === 'rejected' || key === 'warning_3') return 'error';
+        if (key === 'warning' || key === 'warn' || key === 'warning_2' || key === 'warning_consecutive_3') return 'warning';
+        return 'info';
+    }
 
-    window.toggleTeacherTheme = function () {
-        applyTheme(getTheme() === 'dark' ? 'light' : 'dark', true);
-    };
-
-    /* ── 2. Linear Toast Engine ───────────────────────────────────────────── */
-    window.showToast = function (message, type = 'success', duration = 4200) {
+    window.showToast = function (message, type = 'info', duration = 4200) {
         const container = document.getElementById('toastContainer');
         if (!container) return;
 
-        const tone = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'success';
+        const tone = resolveToastTone(type);
         const iconMap = {
             success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--tf-emerald)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
             error: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--tf-danger)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
@@ -78,10 +45,12 @@
 
         const toast = document.createElement('div');
         toast.className = 'tf-toast is-' + tone;
+        toast.setAttribute('role', tone === 'error' ? 'alert' : 'status');
         toast.style.setProperty('--tf-toast-dur', duration + 'ms');
 
         const iconSpan = document.createElement('span');
         iconSpan.style.display = 'inline-flex';
+        iconSpan.setAttribute('aria-hidden', 'true');
         iconSpan.innerHTML = iconMap[tone];
 
         const msgSpan = document.createElement('span');
@@ -94,7 +63,15 @@
         toast.append(iconSpan, msgSpan, bar);
         container.appendChild(toast);
 
+        // Keep at most 4 stacked toasts visible at once
+        while (container.children.length > 4) {
+            container.firstElementChild?.remove();
+        }
+
+        let removed = false;
         const remove = () => {
+            if (removed) return;
+            removed = true;
             toast.style.opacity = '0';
             toast.style.transition = 'opacity 180ms ease';
             setTimeout(() => toast.remove(), 200);
@@ -103,19 +80,24 @@
         setTimeout(remove, duration);
     };
     window.showPremiumToast = window.showToast;
+    window.showTeacherToast = window.showToast;
 
     /* ── 3. Collapsible Desktop Sidebar ───────────────────────────────────── */
     window.applyMini = function (collapsed) {
         const sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
-        sidebar.classList.toggle('collapsed', Boolean(collapsed));
-        document.body.classList.toggle('tf-sidebar-collapsed', Boolean(collapsed));
+        const isCollapsed = Boolean(collapsed);
+        sidebar.classList.toggle('collapsed', isCollapsed);
+        document.body.classList.toggle('tf-sidebar-collapsed', isCollapsed);
         const toggleBtn = document.getElementById('burgerBtn');
         if (toggleBtn) {
-            toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            const label = isCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+            toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+            toggleBtn.setAttribute('aria-label', label);
+            toggleBtn.setAttribute('title', label);
         }
         const compactToggle = document.getElementById('compactToggle');
-        if (compactToggle) compactToggle.checked = Boolean(collapsed);
+        if (compactToggle) compactToggle.checked = isCollapsed;
     };
 
     window.toggleSidebar = function () {
@@ -128,9 +110,41 @@
         } catch (e) {}
     };
 
-    /* ── 4. Modals & Popovers ─────────────────────────────────────────────── */
+    /* ── 4. Modals, Focus Trap & Popovers ─────────────────────────────────── */
+    const modalReturnFocus = new Map();
+    const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    function getFocusableElements(container) {
+        return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+            (el) => !el.hidden && el.offsetParent !== null
+        );
+    }
+
+    function trapModalTab(e) {
+        if (e.key !== 'Tab') return;
+        const openModals = Array.from(document.querySelectorAll('.tf-modal-backdrop.open'));
+        const topModal = openModals[openModals.length - 1];
+        if (!topModal) return;
+        const focusables = getFocusableElements(topModal);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey) {
+            if (document.activeElement === first || !topModal.contains(document.activeElement)) {
+                e.preventDefault();
+                last.focus();
+            }
+        } else if (document.activeElement === last || !topModal.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+        }
+    }
+
     function closeAllPopovers() {
-        document.getElementById('tfAccountPopover')?.classList.remove('open');
+        const accPopover = document.getElementById('tfAccountPopover');
+        if (accPopover) accPopover.classList.remove('open');
+        document.getElementById('tfSidebarAccountBtn')?.setAttribute('aria-expanded', 'false');
+
         const dd = document.getElementById('tfNotifDropdown');
         if (dd) dd.classList.remove('open');
         document.getElementById('topNavNotifBtn')?.setAttribute('aria-expanded', 'false');
@@ -140,11 +154,14 @@
         closeAllPopovers();
         const el = document.getElementById(id);
         if (!el) return;
+        if (document.activeElement && document.activeElement instanceof HTMLElement) {
+            modalReturnFocus.set(id, document.activeElement);
+        }
         el.classList.add('open');
         el.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
-        const focusable = el.querySelector('input:not([type="hidden"]), select, textarea, button, a[href]');
-        if (focusable) setTimeout(() => focusable.focus({ preventScroll: true }), 40);
+        const focusables = getFocusableElements(el);
+        if (focusables[0]) setTimeout(() => focusables[0].focus({ preventScroll: true }), 30);
     };
 
     window.closeTfModal = function (id) {
@@ -155,18 +172,94 @@
         if (!document.querySelector('.tf-modal-backdrop.open')) {
             document.body.style.overflow = '';
         }
+        const returnEl = modalReturnFocus.get(id);
+        modalReturnFocus.delete(id);
+        if (returnEl && typeof returnEl.focus === 'function' && document.contains(returnEl)) {
+            setTimeout(() => returnEl.focus({ preventScroll: true }), 10);
+        }
+    };
+    window.openDsModal = window.openTfModal;
+    window.closeDsModal = window.closeTfModal;
+
+    /* ── 4b. Reusable Faculty Confirm / Note Dialog (Replaces confirm/alert) ── */
+    let activeConfirmResolver = null;
+    let activeConfirmRequireNote = false;
+
+    function finishConfirmDialog(result) {
+        const resolver = activeConfirmResolver;
+        activeConfirmResolver = null;
+        activeConfirmRequireNote = false;
+        window.closeTfModal('tfConfirmModal');
+        if (resolver) resolver(result);
+    }
+
+    window.tfConfirm = function (options) {
+        const opts = typeof options === 'string' ? { message: options } : (options || {});
+        const modal = document.getElementById('tfConfirmModal');
+        if (!modal) {
+            return Promise.resolve({ confirmed: false, note: '' });
+        }
+
+        if (activeConfirmResolver) {
+            finishConfirmDialog({ confirmed: false, note: '' });
+        }
+
+        const titleEl = document.getElementById('tfConfirmTitle');
+        const subEl = document.getElementById('tfConfirmSubtitle');
+        const msgEl = document.getElementById('tfConfirmMessage');
+        const noteWrap = document.getElementById('tfConfirmNoteWrap');
+        const noteLabel = document.getElementById('tfConfirmNoteLabel');
+        const noteInput = document.getElementById('tfConfirmNoteInput');
+        const noteErr = document.getElementById('tfConfirmNoteError');
+        const okBtn = document.getElementById('tfConfirmOkBtn');
+        const cancelBtn = document.getElementById('tfConfirmCancelBtn');
+
+        if (titleEl) titleEl.textContent = opts.title || 'Confirm Action';
+        if (subEl) {
+            subEl.textContent = opts.subtitle || '';
+            subEl.hidden = !opts.subtitle;
+        }
+        if (msgEl) msgEl.textContent = opts.message || 'Are you sure you want to continue?';
+
+        const showNote = Boolean(opts.showNote || opts.requireNote);
+        activeConfirmRequireNote = Boolean(opts.requireNote);
+        if (noteWrap) noteWrap.hidden = !showNote;
+        if (noteLabel) noteLabel.textContent = opts.noteLabel || (opts.requireNote ? 'Reason *' : 'Note (Optional)');
+        if (noteInput) {
+            noteInput.value = opts.initialNote || '';
+            noteInput.placeholder = opts.notePlaceholder || 'Add a note...';
+        }
+        if (noteErr) {
+            noteErr.textContent = '';
+            noteErr.hidden = true;
+        }
+
+        if (okBtn) {
+            okBtn.textContent = opts.confirmText || 'Confirm';
+            okBtn.className = 'tf-btn ' + (opts.tone === 'primary' ? 'tf-btn-primary' : (opts.tone === 'approve' ? 'tf-btn-approve' : 'tf-btn-danger'));
+        }
+        if (cancelBtn) cancelBtn.textContent = opts.cancelText || 'Cancel';
+
+        return new Promise((resolve) => {
+            activeConfirmResolver = resolve;
+            window.openTfModal('tfConfirmModal');
+            if (showNote && noteInput) {
+                setTimeout(() => noteInput.focus({ preventScroll: true }), 40);
+            }
+        });
     };
 
-    /* ── 5. Notifications Bell Dropdown Polling ───────────────────────────── */
+    /* ── 5. Notifications Bell Dropdown Polling & Error Recovery ──────────── */
     let notifFetching = false;
     window.refreshNotificationBell = async function () {
         if (notifFetching) return;
         const pollUrl = document.body.dataset.notifPollUrl;
         if (!pollUrl) return;
         notifFetching = true;
+        const list = document.getElementById('topNavNotifList');
         try {
             const res = await fetch(pollUrl, { headers: { Accept: 'application/json' } });
-            if (!res.ok) return;
+            if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             const count = Number(data.unread_count || 0);
             const dot = document.getElementById('topNavNotifDot');
@@ -180,7 +273,6 @@
             const markBtn = document.getElementById('tfNotifMarkAllBtn');
             if (markBtn) markBtn.hidden = count <= 0;
 
-            const list = document.getElementById('topNavNotifList');
             if (!list) return;
             const items = Array.isArray(data.notifications) ? data.notifications : [];
             if (!items.length) {
@@ -208,7 +300,21 @@
                 list.appendChild(row);
             });
         } catch (e) {
-            // Silent retry on next open
+            if (list) {
+                list.replaceChildren();
+                const errWrap = document.createElement('div');
+                errWrap.className = 'tf-notif-dd-empty';
+                const msg = document.createElement('div');
+                msg.textContent = 'Unable to load notifications.';
+                msg.style.marginBottom = '8px';
+                const retryBtn = document.createElement('button');
+                retryBtn.type = 'button';
+                retryBtn.className = 'tf-btn tf-btn-ghost tf-btn-sm';
+                retryBtn.textContent = 'Retry';
+                retryBtn.addEventListener('click', () => window.refreshNotificationBell());
+                errWrap.append(msg, retryBtn);
+                list.appendChild(errWrap);
+            }
         } finally {
             notifFetching = false;
         }
@@ -223,11 +329,13 @@
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
             });
-            if (res.ok) {
-                window.refreshNotificationBell();
-                window.showToast('All notifications marked as read.', 'success', 2600);
-            }
-        } catch (e) {}
+            if (!res.ok) throw new Error('Failed to mark read');
+            window.refreshNotificationBell();
+            window.dispatchEvent(new CustomEvent('teacher:notifications-read'));
+            window.showToast('All notifications marked as read.', 'success', 2600);
+        } catch (e) {
+            window.showToast('Could not mark notifications as read. Please retry.', 'error', 3400);
+        }
     };
 
     /* ── 6. Linear Command Palette (Ctrl+K) ───────────────────────────────── */
@@ -289,10 +397,6 @@
         function execute(item) {
             closePalette();
             if (!item) return;
-            if (item.action === 'toggleTheme') {
-                window.toggleTeacherTheme();
-                return;
-            }
             if (item.url) {
                 startNavProgress();
                 window.location.assign(item.url);
@@ -300,10 +404,7 @@
         }
 
         function openPalette() {
-            closeAllPopovers();
-            overlay.classList.add('open');
-            overlay.setAttribute('aria-hidden', 'false');
-            document.body.style.overflow = 'hidden';
+            window.openTfModal('cmdPaletteOverlay');
             input.value = '';
             filtered = items.slice();
             activeIdx = 0;
@@ -312,11 +413,7 @@
         }
 
         function closePalette() {
-            overlay.classList.remove('open');
-            overlay.setAttribute('aria-hidden', 'true');
-            if (!document.querySelector('.tf-modal-backdrop.open')) {
-                document.body.style.overflow = '';
-            }
+            window.closeTfModal('cmdPaletteOverlay');
         }
 
         input.addEventListener('input', () => {
@@ -350,33 +447,55 @@
             }
         });
 
-        overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) closePalette();
-        });
-
         window.openCommandPalette = openPalette;
         window.closeCommandPalette = closePalette;
     }
 
-    /* ── 7. Instant Navigation Progress Bar ───────────────────────────────── */
+    /* ── 7. Instant Navigation Progress Bar (With Safety Timeout) ─────────── */
+    let navProgressTimer = null;
+
     function startNavProgress() {
         const bar = document.getElementById('tfNavProgress');
         if (!bar) return;
         bar.classList.remove('done');
         bar.classList.add('loading');
+        if (navProgressTimer) clearTimeout(navProgressTimer);
+        navProgressTimer = setTimeout(resetNavProgress, 8000);
     }
 
     function resetNavProgress() {
         const bar = document.getElementById('tfNavProgress');
+        if (navProgressTimer) {
+            clearTimeout(navProgressTimer);
+            navProgressTimer = null;
+        }
         if (!bar) return;
         bar.classList.remove('loading', 'done');
     }
 
     window.addEventListener('pageshow', resetNavProgress);
 
-    /* ── 8. Global Boot & Event Wiring ────────────────────────────────────── */
+    /* ── 8. Android Virtual Keyboard Guard ────────────────────────────────── */
+    function initKeyboardGuard() {
+        if (!window.visualViewport) return;
+        const syncKeyboard = () => {
+            const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
+            const active = document.activeElement;
+            const isField = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+            const heightDiff = window.innerHeight - window.visualViewport.height;
+            document.body.classList.toggle('keyboard-open', Boolean(isMobile && isField && heightDiff > 140));
+        };
+        window.visualViewport.addEventListener('resize', syncKeyboard);
+        document.addEventListener('focusin', syncKeyboard);
+        document.addEventListener('focusout', () => {
+            setTimeout(() => document.body.classList.remove('keyboard-open'), 120);
+        });
+    }
+
+    /* ── 9. Global Boot & Event Wiring ────────────────────────────────────── */
     document.addEventListener('DOMContentLoaded', () => {
-        applyTheme(getTheme(), false);
+        enforceDarkOxblood();
+        initKeyboardGuard();
 
         try {
             if (!window.matchMedia('(max-width: 767.98px)').matches && localStorage.getItem(SIDEBAR_KEY) === 'true') {
@@ -386,15 +505,67 @@
 
         initCommandPalette();
 
-        // Sidebar Account Popover
+        // Sidebar collapse button
+        document.getElementById('burgerBtn')?.addEventListener('click', () => window.toggleSidebar());
+
+        // Header search & notification mark-all buttons
+        document.getElementById('headerSearchBar')?.addEventListener('click', () => window.openCommandPalette?.());
+        document.getElementById('tfNotifMarkAllBtn')?.addEventListener('click', () => window.markAllRead?.());
+
+        // Reusable Confirm Modal controls
+        document.getElementById('tfConfirmCancelBtn')?.addEventListener('click', () => finishConfirmDialog({ confirmed: false, note: '' }));
+        document.getElementById('tfConfirmCloseBtn')?.addEventListener('click', () => finishConfirmDialog({ confirmed: false, note: '' }));
+        document.getElementById('tfConfirmOkBtn')?.addEventListener('click', () => {
+            const noteInput = document.getElementById('tfConfirmNoteInput');
+            const noteErr = document.getElementById('tfConfirmNoteError');
+            const note = (noteInput?.value || '').trim();
+            if (activeConfirmRequireNote && !note) {
+                if (noteErr) {
+                    noteErr.textContent = 'Please enter a reason before continuing.';
+                    noteErr.hidden = false;
+                }
+                noteInput?.focus();
+                return;
+            }
+            finishConfirmDialog({ confirmed: true, note });
+        });
+
+        // Sidebar Account Popover with ARIA + Arrow-Key navigation
         const accBtn = document.getElementById('tfSidebarAccountBtn');
         const accPopover = document.getElementById('tfAccountPopover');
         if (accBtn && accPopover) {
+            const getMenuItems = () => Array.from(accPopover.querySelectorAll('[role="menuitem"]'));
             accBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const willOpen = !accPopover.classList.contains('open');
                 closeAllPopovers();
-                if (willOpen) accPopover.classList.add('open');
+                if (willOpen) {
+                    accPopover.classList.add('open');
+                    accBtn.setAttribute('aria-expanded', 'true');
+                    getMenuItems()[0]?.focus();
+                }
+            });
+            accPopover.addEventListener('keydown', (e) => {
+                const items = getMenuItems();
+                if (!items.length) return;
+                const current = items.indexOf(document.activeElement);
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    items[(current + 1 + items.length) % items.length].focus();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    items[(current - 1 + items.length) % items.length].focus();
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    items[0].focus();
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    items[items.length - 1].focus();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeAllPopovers();
+                    accBtn.focus();
+                }
             });
         }
 
@@ -414,6 +585,13 @@
             });
         }
 
+        // Gentle 60s background notification poll when visible
+        if (document.body.dataset.notifPollUrl) {
+            setInterval(() => {
+                if (!document.hidden) window.refreshNotificationBell();
+            }, 60000);
+        }
+
         document.addEventListener('click', (e) => {
             if (!e.target.closest('#tfAccountPopover, #tfSidebarAccountBtn, #tfNotifDropdown, #topNavNotifBtn')) {
                 closeAllPopovers();
@@ -422,17 +600,26 @@
             // Close modal triggers
             const closeBtn = e.target.closest('[data-close-modal]');
             if (closeBtn) {
-                window.closeTfModal(closeBtn.getAttribute('data-close-modal'));
+                const targetId = closeBtn.getAttribute('data-close-modal');
+                if (targetId === 'tfConfirmModal') {
+                    finishConfirmDialog({ confirmed: false, note: '' });
+                } else {
+                    window.closeTfModal(targetId);
+                }
                 return;
             }
 
             // Clicking directly on backdrop closes modal
             if (e.target.classList?.contains('tf-modal-backdrop') && e.target.id) {
-                window.closeTfModal(e.target.id);
+                if (e.target.id === 'tfConfirmModal') {
+                    finishConfirmDialog({ confirmed: false, note: '' });
+                } else {
+                    window.closeTfModal(e.target.id);
+                }
                 return;
             }
 
-            // Instant progress bar on internal links
+            // Instant progress bar on internal links (skip download / export links)
             const link = e.target.closest('a[href]');
             if (
                 link &&
@@ -445,7 +632,11 @@
                 if (href && !href.startsWith('#') && !href.startsWith('javascript:') && !href.startsWith('mailto:')) {
                     try {
                         const url = new URL(link.href, window.location.origin);
-                        if (url.origin === window.location.origin && url.href !== window.location.href) {
+                        if (
+                            url.origin === window.location.origin &&
+                            url.href !== window.location.href &&
+                            !/\/(csv|xlsx|pdf|export)(\?|$)/i.test(url.pathname)
+                        ) {
                             startNavProgress();
                         }
                     } catch (err) {}
@@ -453,14 +644,12 @@
             }
         });
 
-        // Theme toggle buttons
-        document.querySelectorAll('[data-action="toggle-theme"]').forEach((btn) => {
-            btn.addEventListener('click', () => window.toggleTeacherTheme());
-        });
-
-        // Compact Sidebar checkbox (Settings -> Preferences)
+        // Compact Sidebar checkbox (Desktop Settings -> Preferences)
         const compactToggle = document.getElementById('compactToggle');
         if (compactToggle) {
+            try {
+                compactToggle.checked = localStorage.getItem(SIDEBAR_KEY) === 'true';
+            } catch (e) {}
             compactToggle.addEventListener('change', () => {
                 const next = Boolean(compactToggle.checked);
                 window.applyMini(next);
@@ -470,8 +659,10 @@
             });
         }
 
-        // Global keyboard shortcuts (Ctrl+K / Cmd+K & Escape)
+        // Global keyboard shortcuts (Ctrl+K / Cmd+K, Escape & Focus Trap)
         document.addEventListener('keydown', (e) => {
+            trapModalTab(e);
+
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
                 e.preventDefault();
                 window.openCommandPalette?.();
@@ -479,6 +670,10 @@
             }
             if (e.key === 'Escape') {
                 closeAllPopovers();
+                if (activeConfirmResolver) {
+                    finishConfirmDialog({ confirmed: false, note: '' });
+                    return;
+                }
                 document.querySelectorAll('.tf-modal-backdrop.open').forEach((m) => {
                     if (m.id) window.closeTfModal(m.id);
                 });

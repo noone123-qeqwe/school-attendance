@@ -659,7 +659,7 @@ class TeacherController extends Controller
             $excused = (int) ($row->excused_count ?? 0);
             $presentLate = (int) ($row->present_late_count ?? 0);
 
-            $student->attendance_rate = $total > 0 ? round(($presentLate / $total) * 100) : 0;
+            $student->attendance_rate = $total > 0 ? round((($present + $late + $excused) / $total) * 100) : 0;
 
             $summaryCollection = new class($total, $present, $late, $absent, $excused, $presentLate) extends \Illuminate\Support\Collection {
                 private int $totalCount;
@@ -835,18 +835,19 @@ class TeacherController extends Controller
             ->whereIn('subject_code', $subjectCodes)
             ->orderBy('date', 'desc')->get();
 
-        $totalPresent = $records->where('status', 'Present')->count();
-        $totalLate    = $records->where('status', 'Late')->count();
-        $totalAbsent  = $records->where('status', 'Absent')->count();
+        $totalExcused = $records->filter(fn ($r) => (bool) $r->excused)->count();
+        $totalPresent = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Present')->count();
+        $totalLate    = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count();
+        $totalAbsent  = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Absent')->count();
         $total        = $records->count();
-        $rate         = $total > 0 ? round((($totalPresent + $totalLate) / $total) * 100) : 0;
+        $rate         = $total > 0 ? round((($totalPresent + $totalLate + $totalExcused) / $total) * 100) : 0;
 
         $notes = \App\Models\StudentNote::where('student_id', $student->id)
             ->where('teacher_id', $teacher->id)
             ->orderBy('created_at', 'desc')
             ->get();
 
-        return view('teacher.student-detail', compact('student','records','totalPresent','totalLate','totalAbsent','total','rate','teacherSubjects', 'notes'));
+        return view('teacher.student-detail', compact('student','records','totalPresent','totalLate','totalAbsent','totalExcused','total','rate','teacherSubjects', 'notes'));
     }
 
     public function exportStudentsPdf(Request $request)
@@ -1049,6 +1050,18 @@ class TeacherController extends Controller
             $query->where('user_id', $request->integer('user_id'));
         }
 
+        $countsQuery = clone $query;
+        $typeBreakdown = $countsQuery->reorder()
+            ->selectRaw('type, COUNT(*) as cnt')
+            ->groupBy('type')
+            ->pluck('cnt', 'type');
+        $notifCounts = [
+            'warning_2' => (int) ($typeBreakdown['warning_2'] ?? 0),
+            'warning_3' => (int) ($typeBreakdown['warning_3'] ?? 0),
+            'warning_consecutive_3' => (int) ($typeBreakdown['warning_consecutive_3'] ?? 0),
+            'custom' => (int) ($typeBreakdown['custom'] ?? 0),
+        ];
+
         $notifications = $query->paginate(20)->withQueryString();
         
         // Show roster students for teacher's subjects without scanning all attendance logs
@@ -1060,7 +1073,7 @@ class TeacherController extends Controller
                 ->orderBy('name')
                 ->get();
 
-        return view('teacher.notifications.index', compact('notifications', 'users', 'teacherSubjects'));
+        return view('teacher.notifications.index', compact('notifications', 'users', 'teacherSubjects', 'notifCounts'));
     }
 
     public function archiveNotification(Notification $notification)

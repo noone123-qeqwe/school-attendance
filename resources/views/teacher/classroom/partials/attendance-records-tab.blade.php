@@ -17,10 +17,10 @@
             <a href="{{ route('teacher.attendance.preview', $exportQuery) }}" class="ent-btn ent-btn-secondary">
                 <i class="bi bi-eye-fill" aria-hidden="true"></i> Preview PDF
             </a>
-            <a href="{{ route('teacher.attendance.csv', $exportQuery) }}" class="ent-btn ent-btn-secondary">
+            <a href="{{ route('teacher.attendance.csv', $exportQuery) }}" class="ent-btn ent-btn-secondary" download>
                 <i class="bi bi-filetype-csv" aria-hidden="true"></i> Export CSV
             </a>
-            <a href="{{ route('teacher.attendance.xlsx', $exportQuery) }}" class="ent-btn ent-btn-secondary">
+            <a href="{{ route('teacher.attendance.xlsx', $exportQuery) }}" class="ent-btn ent-btn-secondary" download>
                 <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Export Excel
             </a>
         </div>
@@ -162,8 +162,8 @@
                             @endphp
                             <tr data-record-row="{{ $record->id }}">
                                 <td data-label="Date">
-                                    <div style="font-weight: 700; color: #faf8f5;">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
-                                    <div style="font-size: 0.74rem; color: #a49890;">{{ \Carbon\Carbon::parse($record->date)->format('l') }}</div>
+                                    <div style="font-weight: 700; color: var(--tf-text);">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
+                                    <div style="font-size: 0.74rem; color: var(--tf-text-secondary);">{{ \Carbon\Carbon::parse($record->date)->format('l') }}</div>
                                 </td>
                                 <td data-label="Student">
                                     @if($record->user)
@@ -171,7 +171,7 @@
                                             {{ $record->user->name }}
                                         </a>
                                         @if($record->user->student_number)
-                                            <div class="portal-mono" style="font-size: 0.74rem; color: #a49890;">{{ $record->user->student_number }}</div>
+                                            <div class="portal-mono" style="font-size: 0.74rem; color: var(--tf-text-secondary);">{{ $record->user->student_number }}</div>
                                         @endif
                                     @else
                                         <span class="text-muted">Unknown Student</span>
@@ -179,10 +179,10 @@
                                 </td>
                                 <td data-label="Session / Method">
                                     @if($linkedSession)
-                                        <div class="portal-mono" style="font-size: 0.78rem; color: #d4af37; font-weight: 700;">
+                                        <div class="portal-mono" style="font-size: 0.78rem; color: var(--tf-rose); font-weight: 700;">
                                             {{ $linkedSession->session_code ?: 'Session #' . $linkedSession->id }}
                                         </div>
-                                        <div style="font-size: 0.73rem; color: #a49890;">{{ $linkedSession->created_at?->format('M d, g:i A') }}</div>
+                                        <div style="font-size: 0.73rem; color: var(--tf-text-secondary);">{{ $linkedSession->created_at?->format('M d, g:i A') }}</div>
                                     @else
                                         <span class="tc-method-tag">{{ ucfirst(str_replace('_', ' ', (string) ($record->method ?: 'manual'))) }}</span>
                                     @endif
@@ -197,10 +197,11 @@
                                             id="statusBtn_{{ $record->id }}"
                                             class="btn btn-sm btn-outline dropdown-toggle tc-status-dropdown-btn"
                                             data-bs-toggle="dropdown"
+                                            data-bs-popper-config='{"strategy":"fixed"}'
                                             aria-expanded="false">
                                             <x-badge :type="$statusBadgeType">{{ $resolvedStatus }}</x-badge>
                                         </button>
-                                        <ul class="dropdown-menu dropdown-menu-dark">
+                                        <ul class="dropdown-menu">
                                             <li><a class="dropdown-item status-override" href="#" data-id="{{ $record->id }}" data-status="Present"><span class="text-success"><i class="bi bi-circle-fill me-2"></i>Present</span></a></li>
                                             <li><a class="dropdown-item status-override" href="#" data-id="{{ $record->id }}" data-status="Late"><span class="text-warning"><i class="bi bi-circle-fill me-2"></i>Late</span></a></li>
                                             <li><a class="dropdown-item status-override" href="#" data-id="{{ $record->id }}" data-status="Absent"><span class="text-danger"><i class="bi bi-circle-fill me-2"></i>Absent</span></a></li>
@@ -212,10 +213,10 @@
                                     @if($record->excused)
                                         <span class="text-success" style="font-size: 0.82rem; font-weight: 700;"><i class="bi bi-check-lg" aria-hidden="true"></i> Excused</span>
                                         @if($record->excuse_note)
-                                            <div style="font-size: 0.74rem; color: #d6ccc6; margin-top: 2px;">{{ $record->excuse_note }}</div>
+                                            <div style="font-size: 0.74rem; color: var(--tf-text-soft); margin-top: 2px;">{{ $record->excuse_note }}</div>
                                         @endif
                                     @else
-                                        <span style="color: #a49890;">—</span>
+                                        <span style="color: var(--tf-text-muted);">—</span>
                                     @endif
                                 </td>
                                 <td data-label="Actions" class="text-end">
@@ -244,7 +245,7 @@
                     </div>
                     @if($attendanceRecords->hasPages())
                         <div>
-                            {{ $attendanceRecords->links('pagination::bootstrap-4') }}
+                            {{ $attendanceRecords->links('pagination::bootstrap-5') }}
                         </div>
                     @endif
                 </div>

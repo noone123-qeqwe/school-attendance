@@ -75,10 +75,34 @@
         if (!setEditStatus(id, message, tone) && message) {
             if (typeof window.showToast === 'function') {
                 window.showToast(message, tone === 'error' ? 'error' : 'info');
-            } else {
-                window.alert(message);
             }
         }
+    }
+
+    function copyTextSafe(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            return navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
+        }
+        return fallbackCopyText(text);
+    }
+
+    function fallbackCopyText(text) {
+        return new Promise((resolve, reject) => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                if (ok) resolve();
+                else reject(new Error('Clipboard unavailable'));
+            } catch (err) {
+                reject(err);
+            }
+        });
     }
 
     function setEditProgress(id, step) {
@@ -413,7 +437,16 @@
 
         if (generateBtn) {
             generateBtn.addEventListener('click', async () => {
-                if (!window.confirm('Are you sure? Generating new recovery codes will invalidate all your old codes.')) return;
+                if (typeof window.tfConfirm === 'function') {
+                    const res = await window.tfConfirm({
+                        title: 'Generate New Recovery Codes',
+                        subtitle: 'Previous backup codes will stop working immediately',
+                        message: 'Are you sure you want to generate a new set of offline recovery codes? All previously generated codes will be invalidated.',
+                        confirmText: 'Generate Codes',
+                        tone: 'danger',
+                    });
+                    if (!res.confirmed) return;
+                }
                 const orig = generateBtn.innerHTML;
                 generateBtn.disabled = true;
                 generateBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Generating\u2026';
@@ -427,8 +460,8 @@
                             'Accept': 'application/json',
                         },
                     });
-                    const data = await response.json();
-                    if (data.success && Array.isArray(data.codes)) {
+                    const data = await response.json().catch(() => ({}));
+                    if (response.ok && data.success && Array.isArray(data.codes)) {
                         const container = document.getElementById('codesContainer');
                         container.innerHTML = '';
                         data.codes.forEach((code) => {
@@ -442,11 +475,13 @@
                         if (typeof window.showToast === 'function') {
                             window.showToast('New recovery codes generated! Please save them now.', 'success');
                         }
-                    } else {
-                        window.alert(data.message || 'Failed to generate recovery codes.');
+                    } else if (typeof window.showToast === 'function') {
+                        window.showToast(data.message || 'Failed to generate recovery codes.', 'error');
                     }
                 } catch (err) {
-                    window.alert('Network error. Please try again.');
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('Network error. Please try again.', 'error');
+                    }
                 } finally {
                     generateBtn.disabled = false;
                     generateBtn.innerHTML = orig;
@@ -459,11 +494,15 @@
                 const chips = document.querySelectorAll('#codesContainer .recovery-code-chip');
                 if (!chips.length) return;
                 const codes = Array.from(chips).map((el) => el.textContent.trim()).join('\n');
-                navigator.clipboard.writeText(codes).then(() => {
+                copyTextSafe(codes).then(() => {
                     const orig = copyAllBtn.innerHTML;
                     copyAllBtn.innerHTML = '<i class="bi bi-check2 me-1" aria-hidden="true"></i>Copied';
                     if (typeof window.showToast === 'function') window.showToast('Recovery codes copied!', 'success');
                     setTimeout(() => { copyAllBtn.innerHTML = orig; }, 2000);
+                }).catch(() => {
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('Unable to copy automatically. Use Download TXT instead.', 'warning');
+                    }
                 });
             });
         }
@@ -494,10 +533,14 @@
             btn.addEventListener('click', () => {
                 const text = btn.getAttribute('data-copy-text') || '';
                 const label = btn.getAttribute('data-copy-label') || 'Value';
-                if (!text || !navigator.clipboard) return;
-                navigator.clipboard.writeText(text).then(() => {
+                if (!text) return;
+                copyTextSafe(text).then(() => {
                     if (typeof window.showToast === 'function') {
                         window.showToast(label + ' copied!', 'info');
+                    }
+                }).catch(() => {
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('Could not copy ' + label.toLowerCase() + '.', 'warning');
                     }
                 });
             });
@@ -512,24 +555,9 @@
         }
 
         if (compactToggle) {
-            compactToggle.checked = localStorage.getItem('sidebarMini') === 'true';
-            compactToggle.addEventListener('change', function () {
-                localStorage.setItem('sidebarMini', String(this.checked));
-                if (typeof window.applyMini === 'function' && !window.matchMedia('(max-width: 767.98px)').matches) {
-                    window.applyMini(this.checked, true);
-                } else {
-                    window.location.reload();
-                }
-            });
-            const burgerBtn = document.getElementById('burgerBtn');
-            const sidebarEl = document.getElementById('sidebar');
-            if (burgerBtn && sidebarEl) {
-                burgerBtn.addEventListener('click', () => {
-                    setTimeout(() => {
-                        compactToggle.checked = sidebarEl.classList.contains('collapsed');
-                    }, 0);
-                });
-            }
+            try {
+                compactToggle.checked = localStorage.getItem('sidebarMini') === 'true';
+            } catch (e) {}
         }
     }
 

@@ -201,6 +201,104 @@
     });
 })();
 </script>
+@elseif(Auth::user()?->isTeacher())
+<div style="width:100%;max-width:460px;margin:28px auto;">
+    <section class="tf-card" style="padding:26px 24px;">
+        <div style="text-align:center;margin-bottom:20px;">
+            <div style="width:52px;height:52px;border-radius:14px;background:var(--tf-brand-pill-bg);border:1px solid var(--tf-brand-pill-border);color:var(--tf-rose);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h1 style="margin:0 0 6px;font-size:19px;font-weight:700;color:var(--tf-text);letter-spacing:-0.02em;">Update Your Password</h1>
+            <p style="margin:0;color:var(--tf-text-secondary);font-size:12.5px;line-height:1.5;">
+                Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.
+            </p>
+        </div>
+
+        @if($errors->any())
+            <div class="ts-flash ts-flash-err" role="alert" data-alert-required style="flex-direction:column;align-items:flex-start;gap:4px;">
+                @foreach($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('password.change.submit') }}" style="display:flex;flex-direction:column;gap:14px;">
+            @csrf
+
+            <div>
+                <label for="password" class="tf-label">New Password</label>
+                <div class="ts-pw-wrap">
+                    <input type="password"
+                           name="password"
+                           id="password"
+                           class="tf-input"
+                           style="padding-right:44px;min-height:44px;"
+                           placeholder="At least 12 characters"
+                           autocomplete="new-password"
+                           required
+                           minlength="12">
+                    <button type="button"
+                            class="ts-eye-btn"
+                            data-tf-toggle-pw="password"
+                            aria-controls="password"
+                            aria-label="Show password"
+                            title="Show password"
+                            aria-pressed="false">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <label for="password_confirmation" class="tf-label">Confirm New Password</label>
+                <div class="ts-pw-wrap">
+                    <input type="password"
+                           name="password_confirmation"
+                           id="password_confirmation"
+                           class="tf-input"
+                           style="padding-right:44px;min-height:44px;"
+                           placeholder="Repeat new password"
+                           autocomplete="new-password"
+                           required
+                           minlength="12">
+                    <button type="button"
+                            class="ts-eye-btn"
+                            data-tf-toggle-pw="password_confirmation"
+                            aria-controls="password_confirmation"
+                            aria-label="Show password confirmation"
+                            title="Show password confirmation"
+                            aria-pressed="false">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="tf-btn tf-btn-primary" style="width:100%;min-height:44px;margin-top:4px;">
+                Update Password
+            </button>
+        </form>
+    </section>
+</div>
+
+<script @cspNonce>
+(function () {
+    document.querySelectorAll('[data-tf-toggle-pw]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.getAttribute('data-tf-toggle-pw'));
+            if (!input) return;
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            var icon = btn.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('bi-eye', show);
+                icon.classList.toggle('bi-eye-slash', !show);
+            }
+        });
+    });
+})();
+</script>
 @else
 <div class="row justify-content-center my-4 my-md-5">
     <div class="col-md-7 col-lg-5">

@@ -28,24 +28,6 @@
 @endphp
 
 <div class="tc-workspace" id="classWorkspace" data-subject-code="{{ $subject->code }}" data-base-url="{{ route('teacher.classroom.show', $subject->code) }}">
-    @if(session('success'))
-        <div class="portal-banner is-success mb-3" role="status">
-            <div class="portal-banner-lead">
-                <span class="portal-banner-icon" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></span>
-                <div><div class="portal-banner-title">{{ session('success') }}</div></div>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="portal-banner is-error mb-3" role="alert">
-            <div class="portal-banner-lead">
-                <span class="portal-banner-icon" aria-hidden="true"><i class="bi bi-exclamation-circle-fill"></i></span>
-                <div><div class="portal-banner-title">{{ session('error') }}</div></div>
-            </div>
-        </div>
-    @endif
-
     <header class="tc-header">
         <div class="tc-header-top">
             <div class="tc-header-copy">
@@ -195,7 +177,7 @@
                 @endif
 
                 @if($recentClassRecords->isEmpty())
-                    <p class="mb-0" style="color: #a49890; font-size: 0.88rem;">
+                    <p class="mb-0" style="color: var(--tf-text-secondary); font-size: 0.88rem;">
                         No check-ins recorded for {{ $subject->code }} yet. Start a QR session or use Manual Roll Call under Attendance Sessions.
                     </p>
                 @else
@@ -212,8 +194,8 @@
                             @endphp
                             <div class="tc-overview-row">
                                 <div>
-                                    <div style="font-weight: 700; color: #faf8f5;">{{ $recent->user->name ?? 'Unknown Student' }}</div>
-                                    <div style="font-size: 0.76rem; color: #a49890;" class="portal-tabular">
+                                    <div style="font-weight: 700; color: var(--tf-text);">{{ $recent->user->name ?? 'Unknown Student' }}</div>
+                                    <div style="font-size: 0.76rem; color: var(--tf-text-secondary);" class="portal-tabular">
                                         {{ \Carbon\Carbon::parse($recent->date)->format('M d, Y') }}
                                         @if($recent->time_in) &middot; {{ \Carbon\Carbon::parse($recent->time_in)->format('g:i A') }} @endif
                                     </div>
@@ -288,13 +270,13 @@
                                         $studPresent = $studRecords->where('excused', false)->where('status', 'Present')->count();
                                         $studLate = $studRecords->where('excused', false)->where('status', 'Late')->count();
                                         $studAbsent = $studRecords->where('excused', false)->where('status', 'Absent')->count();
-                                        $studRate = $studTotal > 0 ? round((($studPresent + $studLate) / $studTotal) * 100) : 0;
+                                        $studRate = $studTotal > 0 ? round((($studPresent + $studLate + $studExcused) / $studTotal) * 100) : 0;
                                     @endphp
                                     <tr data-roster-row data-search-text="{{ strtolower($student->name . ' ' . ($student->student_number ?? '')) }}">
                                         <td data-label="Student Number">
                                             <span class="portal-mono">{{ $student->student_number ?: '—' }}</span>
                                         </td>
-                                        <td data-label="Name" style="font-weight: 700; color: #faf8f5;">{{ $student->name }}</td>
+                                        <td data-label="Name" style="font-weight: 700; color: var(--tf-text);">{{ $student->name }}</td>
                                         <td data-label="Year / Section">Year {{ $student->year_level }} &middot; {{ $student->section ?: 'All' }}</td>
                                         <td data-label="Total" class="text-center portal-mono">{{ $studTotal }}</td>
                                         <td data-label="Present" class="text-center"><x-badge type="present">{{ $studPresent }}</x-badge></td>
@@ -352,8 +334,8 @@
             <div class="modal-body">
                 <input type="hidden" id="correctionRecordId">
                 <div class="mb-3">
-                    <div style="font-size: 0.78rem; color: #a49890;">Student &amp; Date</div>
-                    <div id="correctionRecordSummary" style="font-weight: 700; color: #faf8f5;"></div>
+                    <div style="font-size: 0.78rem; color: var(--tf-text-secondary);">Student &amp; Date</div>
+                    <div id="correctionRecordSummary" style="font-weight: 700; color: var(--tf-text);"></div>
                 </div>
                 <div class="mb-3">
                     <label class="ds-label" for="correctionStatusSelect">Attendance Status *</label>
@@ -521,13 +503,13 @@
                 excuseCell.replaceChildren(label);
                 if (data.excuse_note) {
                     const noteDiv = document.createElement('div');
-                    noteDiv.style.cssText = 'font-size:0.74rem;color:#d6ccc6;margin-top:2px;';
+                    noteDiv.style.cssText = 'font-size:0.74rem;color:var(--tf-text-soft);margin-top:2px;';
                     noteDiv.textContent = data.excuse_note;
                     excuseCell.appendChild(noteDiv);
                 }
             } else {
                 const muted = document.createElement('span');
-                muted.style.color = '#a49890';
+                muted.style.color = 'var(--tf-text-muted)';
                 muted.textContent = '—';
                 excuseCell.replaceChildren(muted);
             }

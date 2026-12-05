@@ -31,12 +31,6 @@
         <p>Manage your faculty profile, account security, and notification preferences.</p>
     </header>
 
-    @if(session('success'))
-        <div class="ts-flash ts-flash-ok" role="status">
-            <i class="bi bi-check-circle-fill fs-5" aria-hidden="true"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
     @if($errors->any())
         <div class="ts-flash ts-flash-err" role="alert">
             <i class="bi bi-exclamation-circle-fill fs-5" aria-hidden="true"></i>
@@ -479,7 +473,7 @@
                     </button>
 
                     <div id="recoveryCodesList" class="ts-recovery-vault" style="display:none;">
-                        <div style="font-size:.82rem;font-weight:700;color:#fda4af;display:flex;align-items:center;gap:8px;">
+                        <div style="font-size:.82rem;font-weight:700;color:var(--tf-rose-bright);display:flex;align-items:center;gap:8px;">
                             <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                             <span>Save these codes in a safe place. They will only be shown once.</span>
                         </div>
@@ -540,20 +534,9 @@
                             </div>
                         </div>
 
-                        <div class="ts-pref-section-lbl mt-4">Appearance &amp; Layout</div>
+                        <div class="ts-pref-section-lbl mt-4 tf-desktop-only">Desktop Layout</div>
 
-                        <div class="tf-theme-picker" role="group" aria-label="Portal color theme">
-                            <button type="button" class="tf-theme-choice" data-theme-choice="dark" onclick="window.setTeacherTheme?.('dark')">
-                                <span style="width:16px;height:16px;border-radius:50%;background:#0B0708;border:2px solid #E598A8;flex-shrink:0;"></span>
-                                <span>Dark Oxblood</span>
-                            </button>
-                            <button type="button" class="tf-theme-choice" data-theme-choice="light" onclick="window.setTeacherTheme?.('light')">
-                                <span style="width:16px;height:16px;border-radius:50%;background:#F8F5F6;border:2px solid #6E1D2F;flex-shrink:0;"></span>
-                                <span>Light Porcelain</span>
-                            </button>
-                        </div>
-
-                        <div class="ts-pref-tile">
+                        <div class="ts-pref-tile tf-desktop-only">
                             <div class="ts-pref-left">
                                 <div class="ts-pref-icon"><i class="bi bi-layout-sidebar" aria-hidden="true"></i></div>
                                 <div>

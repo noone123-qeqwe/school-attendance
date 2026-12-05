@@ -1,3 +1,18 @@
+@php
+    $installRole = Auth::user()?->role;
+    $installTitle = match ($installRole) {
+        'teacher' => 'Install Teacher App',
+        'parent' => 'Install Parent App',
+        'admin' => 'Install Admin App',
+        default => 'Install Student App',
+    };
+    $installSubtitle = match ($installRole) {
+        'teacher' => '1-tap access for live QR attendance sessions, class rosters & excuse reviews.',
+        'parent' => '1-tap access to attendance alerts, schedules & excuse letters.',
+        'admin' => '1-tap access to campus monitoring, reports & faculty tools.',
+        default => '1-tap access from your home screen & fullscreen QR scanner.',
+    };
+@endphp
 {{-- Install PWA Prompt - Only shows on Dashboard when native browser install is available --}}
 <div id="installPrompt" class="install-prompt" style="display: none;" role="region" aria-label="Install application">
     <div class="install-prompt-row">
@@ -5,8 +20,8 @@
             <i class="bi bi-phone-fill"></i>
         </div>
         <div class="install-prompt-copy">
-            <strong>Install Student App</strong>
-            <span>1-tap access from your home screen &amp; fullscreen QR scanner.</span>
+            <strong>{{ $installTitle }}</strong>
+            <span>{{ $installSubtitle }}</span>
         </div>
         <div class="install-prompt-actions">
             <button type="button" class="install-prompt-btn" id="installPromptTrigger">Install</button>
@@ -41,7 +56,7 @@
 
     function shouldOfferInstallBanner() {
         if (isInstalledOrNativeApp()) return false;
-        if (!/^\/home\/?$/i.test(window.location.pathname)) return false;
+        if (!/^\/(home|teacher\/dashboard|parent\/dashboard|admin\/dashboard)\/?$/i.test(window.location.pathname)) return false;
         const dismissed = localStorage.getItem('installPromptDismissed');
         const dismissTime = Number(localStorage.getItem('installPromptDismissTime') || 0);
         return !dismissed || (Date.now() - dismissTime) > 7 * 24 * 60 * 60 * 1000;

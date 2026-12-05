@@ -37,7 +37,7 @@
             </div>
             <div>
                 <div>Absent Students Report (My Subjects)</div>
-                <div style="font-size: 0.78rem; font-weight: 500; color: #a49890;">
+                <div style="font-size: 0.78rem; font-weight: 500; color: var(--tf-text-secondary);">
                     Track missed classes, excuse absences, or send early attendance warnings
                 </div>
             </div>
@@ -106,9 +106,18 @@
                     <tr>
                         <td data-label="Student">
                             @if($record->user)
+                                @php
+                                    $absStuParts = preg_split('/\s+/', trim((string) ($record->user->name ?? 'ST'))) ?: [];
+                                    $absStuInit = mb_strtoupper(mb_substr($absStuParts[0] ?? 'S', 0, 1) . mb_substr($absStuParts[1] ?? ($absStuParts[0] ?? 'T'), 0, 1));
+                                @endphp
                                 <div class="student-info">
-                                    <img src="{{ $record->user->profile_image ? (str_starts_with($record->user->profile_image, 'http') ? $record->user->profile_image : public_storage_url($record->user->profile_image)) : 'https://ui-avatars.com/api/?name='.urlencode($record->user->name).'&background=800000&color=fff' }}"
-                                         class="student-avatar" alt="Student avatar">
+                                    <span class="tf-avatar" style="width:36px;height:36px;border-radius:50%;">
+                                        @if($record->user->profile_image)
+                                            <img src="{{ str_starts_with($record->user->profile_image, 'http') ? $record->user->profile_image : public_storage_url($record->user->profile_image) }}" alt="{{ $record->user->name }}">
+                                        @else
+                                            {{ $absStuInit }}
+                                        @endif
+                                    </span>
                                     <div class="student-meta">
                                         <div class="name">{{ $record->user->name }}</div>
                                         <div class="subtext">{{ $record->user->student_number }}</div>
@@ -144,7 +153,7 @@
                                         <i class="bi bi-check-circle me-1" aria-hidden="true"></i> Excused
                                     </span>
                                     @if($record->excuse_note)
-                                        <div style="font-size: 0.76rem; color: #a49890; margin-top: 4px;">{{ $record->excuse_note }}</div>
+                                        <div style="font-size: 0.76rem; color: var(--tf-text-secondary); margin-top: 4px;">{{ $record->excuse_note }}</div>
                                     @endif
                                 </div>
                             @else
@@ -308,9 +317,20 @@
         }
     });
 
+    const customMessageInput = document.getElementById('absentWarnCustomMessage');
+
     warningTypeSelect?.addEventListener('change', () => {
         if (!customMessageDiv) return;
-        customMessageDiv.style.display = warningTypeSelect.value === 'custom' ? 'block' : 'none';
+        const isCustom = warningTypeSelect.value === 'custom';
+        customMessageDiv.style.display = isCustom ? 'block' : 'none';
+        if (customMessageInput) customMessageInput.required = isCustom;
+    });
+
+    [excuseForm, warningForm].forEach((form) => {
+        form?.addEventListener('submit', () => {
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) btn.disabled = true;
+        });
     });
 })();
 </script>
