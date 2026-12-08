@@ -140,9 +140,14 @@ class PTController extends Controller
         $remember = $request->has('remember') ? $request->boolean('remember') : true;
         $lockoutService = app(\App\Services\AccountLockoutService::class);
 
-        // 1. Check account lockout (account-specific brute force protection)
-        if ($lockoutService->isAccountLocked($identifier)) {
-            $remaining = $lockoutService->getRemainingSeconds($identifier, $request->ip());
+        // 1. Check account lockout (both raw identifier and canonical resolved user ID)
+        $candidateUser = $identifier !== '' ? User::findByIdentifier($identifier, false) : null;
+        if ($lockoutService->isAccountLocked($identifier)
+            || ($candidateUser && $lockoutService->isUserLocked($candidateUser))) {
+            $remaining = max(
+                $lockoutService->getRemainingSeconds($identifier, $request->ip()),
+                $candidateUser ? $lockoutService->getRemainingSeconds($lockoutService->canonicalIdentifierForUser($candidateUser), $request->ip()) : 0
+            );
             $minutes = max(1, ceil($remaining / 60));
             $errorMessage = "This account is temporarily locked due to repeated failed login attempts. Please try again in {$minutes} minutes.";
 
@@ -153,7 +158,7 @@ class PTController extends Controller
                     'message' => $errorMessage,
                     'locked' => true,
                     'retry_after' => $remaining,
-                ], 429, ['Retry-After' => $remaining]);
+                ], 429, ['Retry-After' => max(1, $remaining), 'Cache-Control' => 'private, no-store']);
             }
 
             return back()->withInput($request->only('identifier'))
@@ -205,11 +210,7 @@ class PTController extends Controller
 
         if ($authenticated) {
 
-            $lockoutService->clear($identifier, $request->ip());
-            if ($user->email) $lockoutService->clear($user->email, $request->ip());
-            if ($user->student_number) $lockoutService->clear($user->student_number, $request->ip());
-            if ($user->employee_id) $lockoutService->clear($user->employee_id, $request->ip());
-            if ($user->phone) $lockoutService->clear($user->phone, $request->ip());
+            $lockoutService->clearForUser($user, $identifier);
 
             Log::info('Login successful', [
                 'user_id' => $user->id,
@@ -239,7 +240,14 @@ class PTController extends Controller
                     $targetUrl = route('qr.scan', ['token' => $request->qr_token]);
                 } else {
                     $intended = $request->session()->pull('url.intended');
-                    if ($intended && !str_contains($intended, '/admin') && !str_contains($intended, '/teacher') && !str_contains($intended, '/parent') && !str_contains($intended, '/login')) {
+                    $isSafeIntended = is_string($intended)
+                        && $intended !== ''
+                        && !str_starts_with($intended, '//')
+                        && (
+                            str_starts_with($intended, '/')
+                            || strtolower((string) parse_url($intended, PHP_URL_HOST)) === strtolower((string) $request->getHost())
+                        );
+                    if ($isSafeIntended && !str_contains($intended, '/admin') && !str_contains($intended, '/teacher') && !str_contains($intended, '/parent') && !str_contains($intended, '/login')) {
                         $targetUrl = $intended;
                     } else {
                         $targetUrl = route('home');
@@ -247,7 +255,7 @@ class PTController extends Controller
                 }
             } elseif ($user->isAdmin()) {
                 Log::info('Admin login successful', ['user_id' => $user->id, 'session_id' => $request->session()->getId()]);
-                $request->session()->forget('admin_2fa_verified');
+                \App\Http\Middleware\AdminTwoFactor::clear($request);
                 $request->session()->save();
                 $targetUrl = route('admin.2fa.form');
             } elseif ($user->isTeacher()) {
@@ -274,14 +282,14 @@ class PTController extends Controller
                     'role' => $user->role,
                     'redirect_url' => $targetUrl,
                     'dashboard_url' => $targetUrl,
-                ]);
+                ], 200, ['Cache-Control' => 'private, no-store, max-age=0']);
             }
 
             return redirect()->to($targetUrl);
         }
 
-        // Record failed attempt
-        $lockoutResult = $lockoutService->recordFailedAttempt($identifier, $request->ip());
+        // Record failed attempt against both raw identifier and canonical user
+        $lockoutResult = $lockoutService->recordFailedAttemptForUser($candidateUser, $identifier, $request->ip());
 
         if ($isIpLocked || $lockoutResult['locked']) {
             $remaining = $lockoutResult['lockout_seconds'] ?? ($isIpLocked ? $lockoutService->getRemainingSeconds($identifier, $request->ip()) : 900);
@@ -368,7 +376,8 @@ class PTController extends Controller
         $pdf = Pdf::loadView('student.classes-pdf', compact('user', 'subjects'))
             ->setPaper('a4', 'landscape');
 
-        $filename = 'Certificate_of_Registration_' . ($user->student_number ?: $user->id) . '.pdf';
-        return $pdf->download($filename);
+        $safeId = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($user->student_number ?: $user->id)) ?: (string) $user->id;
+        $filename = 'Certificate_of_Registration_' . $safeId . '.pdf';
+        return $pdf->download($filename)->setPrivate()->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }

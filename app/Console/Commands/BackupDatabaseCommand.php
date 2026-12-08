@@ -29,6 +29,12 @@ class BackupDatabaseCommand extends Command
      */
     public function handle(DatabaseBackupService $backupService): int
     {
+        $lock = \Illuminate\Support\Facades\Cache::lock('admin:db-backup-restore', 300);
+        if (!$lock->get()) {
+            $this->warn('Another database backup or restore operation is already in progress. Skipping.');
+            return self::FAILURE;
+        }
+
         $this->info('Starting automated database backup snapshot...');
 
         try {
@@ -107,6 +113,8 @@ class BackupDatabaseCommand extends Command
 
             $this->error('Failed to create database backup.');
             return self::FAILURE;
+        } finally {
+            $lock->release();
         }
     }
 }

@@ -266,15 +266,18 @@ class ParentManagementController extends Controller
             ];
 
             $passwordChanged = $request->filled('password');
+            $emailChanged = strcasecmp((string) $oldEmail, (string) $newEmail) !== 0;
             if ($passwordChanged) {
                 $data['password'] = Hash::make($validated['password']);
                 $data['must_change_password'] = true;
+            }
+            if ($passwordChanged || $emailChanged) {
                 $data['remember_token'] = Str::random(60);
             }
 
-            $locked->update($data);
+            $locked->forceFill($data)->save();
 
-            if ($passwordChanged) {
+            if ($passwordChanged || $emailChanged) {
                 $this->revokeUserSessionsAndTokens($locked);
             }
 

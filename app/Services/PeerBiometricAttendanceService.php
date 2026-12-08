@@ -77,23 +77,27 @@ class PeerBiometricAttendanceService
             }
 
             $subject = User::where('student_number', $studentNumber)->where('role', 'student')->first();
-            if ($subject && $this->locked($host->id, $subject->id)) {
+            $isClassMember = $subject && $subject->isActive() && $subject->id !== $host->id
+                && $this->policy->isClassMember($subject, $session->subject);
+
+            // Only check/apply per-subject lockout for actual members of this class so a host
+            // cannot cross-class DoS or enumerate unrelated students across the school.
+            if ($isClassMember && $this->locked($host->id, $subject->id)) {
                 Log::warning('peer_snap.start_denied', ['session_id' => $sessionId, 'voucher_student_id' => $host->id, 'reason' => 'subject_rate_limited']);
                 abort(429, 'Too many failed attempts. Please try later.');
             }
-            $enrollment = $subject ? $this->resolveActiveEnrollment($subject) : null;
-            $existing = $subject ? Attendance::withTrashed()->where('user_id', $subject->id)
+            $enrollment = $isClassMember ? $this->resolveActiveEnrollment($subject) : null;
+            $existing = $isClassMember ? Attendance::withTrashed()->where('user_id', $subject->id)
                 ->where('subject_code', $session->subject_code)->whereDate('date', now('Asia/Manila')->toDateString())
                 ->first() : null;
-            $eligible = $subject && $subject->isActive() && $subject->id !== $host->id
-                && $this->policy->isClassMember($subject, $session->subject)
+            $eligible = $isClassMember
                 && $enrollment && (!$existing || ($existing->status === 'Absent' && !$existing->excused));
 
             $nonce = bin2hex(random_bytes(32));
             $attempt = PeerVouchRequest::create([
                 'verification_id' => (string) Str::uuid(),
                 'session_id' => $session->id,
-                'subject_student_id' => $subject?->id,
+                'subject_student_id' => $eligible ? $subject->id : null,
                 'voucher_student_id' => $host->id,
                 'nonce_hash' => hash('sha256', $nonce),
                 'challenge' => collect(['blink_twice', 'turn_left', 'turn_right'])->random(),

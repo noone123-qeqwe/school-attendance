@@ -47,6 +47,7 @@ class OfflineAttendanceController extends Controller
         $failed = [];
         $skipped = [];
         $affectedStudentIds = [];
+        $affectedDates = [];
         $academicYearId = \App\Models\AcademicYear::currentId();
 
         foreach ($records as $index => $record) {
@@ -114,60 +115,88 @@ class OfflineAttendanceController extends Controller
                 continue;
             }
 
-            // Check for existing active record
-            $existing = Attendance::where('user_id', $userId)
-                ->where(function ($q) use ($subjectModel) {
-                    $q->where('subject_id', $subjectModel->id)
-                        ->orWhere('subject_code', $subjectModel->code);
-                })
-                ->where('date', $date)
-                ->first();
-
-            // Never overwrite verified check-ins (QR, code, peer, manual) or Escaped records.
-            // Offline sync may only update prior offline_sync rows or automatic_absence rows.
+            // Never overwrite verified check-ins (QR, code, peer, manual, null/legacy), Escaped,
+            // Excused, or soft-deleted records. Perform read + write atomically under a row lock.
             $overwritableMethods = ['offline_sync', Attendance::METHOD_AUTOMATIC_ABSENCE];
-            if ($existing && ($existing->status === 'Escaped'
-                || ($existing->method && !in_array($existing->method, $overwritableMethods, true)))) {
-                $skipped[] = [
-                    'index'    => $index,
-                    'local_id' => $record['local_id'] ?? null,
-                    'reason'   => 'Record already exists (created via ' . ($existing->method ?: $existing->status) . ').',
-                    'existing_status' => $existing->status,
-                ];
-                continue;
-            }
 
             try {
                 $isExcused = $statusNormalized === 'Excused';
                 $updateData = [
-                    'subject_id'       => $subjectModel->id,
-                    'subject_code'     => $subjectModel->code,
-                    'subject_name'     => $subjectModel->name,
-                    'class'            => $subjectModel->section ?? 'Regular',
-                    'academic_year_id' => $academicYearId,
-                    'status'           => $statusNormalized,
-                    'method'           => 'offline_sync',
-                    'excused'          => $isExcused,
-                    'excuse_note'      => $isExcused ? 'Marked excused via offline sync' : null,
+                    'subject_id'                => $subjectModel->id,
+                    'subject_code'              => $subjectModel->code,
+                    'subject_name'              => $subjectModel->name,
+                    'class'                     => $subjectModel->section ?? 'Regular',
+                    'academic_year_id'          => $academicYearId,
+                    'status'                    => $statusNormalized,
+                    'method'                    => 'offline_sync',
+                    'excused'                   => $isExcused,
+                    'excuse_note'               => $isExcused ? 'Marked excused via offline sync' : null,
+                    'monitoring_status'         => in_array($statusNormalized, ['Absent', 'Excused'], true) ? 'inactive' : 'manual_verified',
+                    'escaped_at'                => null,
+                    'outside_since'             => null,
+                    'consecutive_outside_count' => 0,
                 ];
 
-                if ($statusNormalized === 'Absent') {
+                if (in_array($statusNormalized, ['Absent', 'Excused'], true)) {
                     $updateData['time_in'] = null;
                 } elseif (!empty($record['time'])) {
                     $updateData['time_in'] = strlen($record['time']) === 5 ? $record['time'] . ':00' : $record['time'];
                 }
 
-                $attendance = Attendance::updateOrCreateRecord(
-                    [
-                        'user_id'      => $userId,
-                        'subject_id'   => $subjectModel->id,
-                        'subject_code' => $subjectModel->code,
-                        'date'         => $date,
-                    ],
-                    $updateData
-                );
+                $outcome = DB::transaction(function () use ($userId, $subjectModel, $date, $overwritableMethods, $updateData) {
+                    $existing = Attendance::withTrashed()
+                        ->where('user_id', $userId)
+                        ->where(function ($q) use ($subjectModel) {
+                            $q->where('subject_id', $subjectModel->id)
+                                ->orWhere('subject_code', $subjectModel->code);
+                        })
+                        ->where('date', $date)
+                        ->lockForUpdate()
+                        ->first();
 
+                    if ($existing && (
+                        (bool) $existing->excused
+                        || $existing->status === 'Escaped'
+                        || $existing->status === 'Excused'
+                        || !in_array((string) $existing->method, $overwritableMethods, true)
+                    )) {
+                        return [
+                            'skipped' => true,
+                            'reason' => 'Record already exists (created via ' . ($existing->method ?: $existing->status) . ').',
+                            'existing_status' => $existing->status,
+                        ];
+                    }
+
+                    if ($existing && $existing->trashed()) {
+                        $existing->restore();
+                    }
+
+                    $attendance = Attendance::updateOrCreateRecord(
+                        [
+                            'user_id'      => $userId,
+                            'subject_id'   => $subjectModel->id,
+                            'subject_code' => $subjectModel->code,
+                            'date'         => $date,
+                        ],
+                        $updateData
+                    );
+
+                    return ['skipped' => false, 'attendance' => $attendance];
+                }, 3);
+
+                if (!empty($outcome['skipped'])) {
+                    $skipped[] = [
+                        'index'    => $index,
+                        'local_id' => $record['local_id'] ?? null,
+                        'reason'   => $outcome['reason'],
+                        'existing_status' => $outcome['existing_status'],
+                    ];
+                    continue;
+                }
+
+                $attendance = $outcome['attendance'];
                 $affectedStudentIds[$userId] = true;
+                $affectedDates[$date] = true;
                 $synced[] = [
                     'index'         => $index,
                     'local_id'      => $record['local_id'] ?? null,
@@ -194,7 +223,13 @@ class OfflineAttendanceController extends Controller
             foreach (array_keys($affectedStudentIds) as $sid) {
                 \App\View\Composers\SidebarComposer::forgetStudentCache($sid);
             }
-            \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
+            if ($affectedDates !== []) {
+                foreach (array_keys($affectedDates) as $syncedDate) {
+                    \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $syncedDate);
+                }
+            } else {
+                \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
+            }
         }
 
         return response()->json([
@@ -208,7 +243,7 @@ class OfflineAttendanceController extends Controller
                 'skipped' => count($skipped),
                 'failed'  => count($failed),
             ],
-        ]);
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     /**
@@ -256,6 +291,6 @@ class OfflineAttendanceController extends Controller
             'success'    => true,
             'teacher_id' => $teacher->id,
             'subjects'   => $subjects,
-        ]);
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }

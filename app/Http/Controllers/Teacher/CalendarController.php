@@ -175,11 +175,11 @@ class CalendarController extends Controller
                 $subject = $subjectsById->get($classId);
                 if ($subject) {
                     if ($type === 'class_students') {
-                        $students = $subject->getAllStudents();
+                        $students = $subject->getAllStudents()->filter(fn ($s) => $s->isActive());
                         $userIdsToInvite = array_merge($userIdsToInvite, $students->pluck('id')->all());
                     } elseif ($type === 'class_parents') {
-                        $students = $subject->getAllStudents();
-                        $students->load('parents:id');
+                        $students = $subject->getAllStudents()->filter(fn ($s) => $s->isActive());
+                        $students->load(['parents' => fn ($pq) => $pq->where(fn ($w) => $w->where('is_active', true)->orWhereNull('is_active'))->select('users.id')]);
                         foreach ($students as $student) {
                             $userIdsToInvite = array_merge($userIdsToInvite, $student->parents->pluck('id')->all());
                         }
@@ -227,7 +227,8 @@ class CalendarController extends Controller
                 \App\Models\Notification::insert($notificationsToInsert);
             }
 
-            return response()->json(['success' => true, 'event' => $event]);
+            return response()->json(['success' => true, 'event' => $event])
+                ->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Teacher meeting creation failed.', [
@@ -252,10 +253,15 @@ class CalendarController extends Controller
         $request->validate([
             'date' => 'required_with:start_time|date',
             'start_time' => 'nullable|date_format:H:i',
-            'end_time' => 'nullable|date_format:H:i|after:start_time',
+            'end_time' => 'nullable|date_format:H:i',
             'location' => 'nullable|string|max:255',
             'reschedule_reason' => 'required|string|max:500',
         ]);
+
+        if ($event->status === 'cancelled') {
+            return response()->json(['message' => 'Cancelled events cannot be rescheduled.'], 422)
+                ->header('Cache-Control', 'private, no-store, max-age=0');
+        }
 
         $newDate = $request->date ? Carbon::parse($request->date)->format('Y-m-d') : $event->date->format('Y-m-d');
         $newStart = $request->filled('start_time')
@@ -269,49 +275,57 @@ class CalendarController extends Controller
         if ($newEnd <= $newStart) {
             return response()->json(['message' => 'End time must be after start time.'], 422);
         }
-        
-        $timeChanged = ($newDate !== $event->date->format('Y-m-d')) || 
-                       ($newStart !== $event->start_time->format('H:i:s')) || 
-                       ($newEnd !== $event->end_time->format('H:i:s'));
-                       
-        $locationChanged = $newLocation !== $event->location;
-
-        if (!$timeChanged && !$locationChanged) {
-            return response()->json(['message' => 'No changes provided for reschedule.'], 422);
-        }
 
         DB::beginTransaction();
         try {
+            $lockedEvent = Event::whereKey($event->id)->lockForUpdate()->firstOrFail();
+            if ($lockedEvent->status === 'cancelled') {
+                DB::rollBack();
+                return response()->json(['message' => 'Cancelled events cannot be rescheduled.'], 422)
+                    ->header('Cache-Control', 'private, no-store, max-age=0');
+            }
+
+            $timeChanged = ($newDate !== $lockedEvent->date->format('Y-m-d')) ||
+                           ($newStart !== $lockedEvent->start_time->format('H:i:s')) ||
+                           ($newEnd !== $lockedEvent->end_time->format('H:i:s'));
+            $locationChanged = $newLocation !== $lockedEvent->location;
+
+            if (!$timeChanged && !$locationChanged) {
+                DB::rollBack();
+                return response()->json(['message' => 'No changes provided for reschedule.'], 422);
+            }
+
             // Log the reschedule
             EventRescheduleLog::create([
-                'event_id' => $event->id,
+                'event_id' => $lockedEvent->id,
                 'changed_by' => Auth::id(),
-                'old_start' => $event->start_time,
-                'old_end' => $event->end_time,
+                'old_start' => $lockedEvent->start_time,
+                'old_end' => $lockedEvent->end_time,
                 'new_start' => $newStart,
                 'new_end' => $newEnd,
-                'old_location' => $event->location,
+                'old_location' => $lockedEvent->location,
                 'new_location' => $newLocation,
                 'reason' => $request->reschedule_reason
             ]);
 
             // If it's the first reschedule, save original fields
-            if ($event->status !== 'rescheduled') {
-                $event->original_start = $event->start_time;
-                $event->original_end = $event->end_time;
-                $event->original_location = $event->location;
+            if ($lockedEvent->status !== 'rescheduled') {
+                $lockedEvent->original_start = $lockedEvent->start_time;
+                $lockedEvent->original_end = $lockedEvent->end_time;
+                $lockedEvent->original_location = $lockedEvent->location;
             }
 
             // Update event
-            $event->date = Carbon::parse($newDate);
-            $event->start_time = $newStart;
-            $event->end_time = $newEnd;
-            $event->location = $newLocation;
-            $event->status = 'rescheduled';
-            $event->rescheduled_by = Auth::id();
-            $event->rescheduled_at = now();
-            $event->reschedule_reason = $request->reschedule_reason;
-            $event->save();
+            $lockedEvent->date = Carbon::parse($newDate);
+            $lockedEvent->start_time = $newStart;
+            $lockedEvent->end_time = $newEnd;
+            $lockedEvent->location = $newLocation;
+            $lockedEvent->status = 'rescheduled';
+            $lockedEvent->rescheduled_by = Auth::id();
+            $lockedEvent->rescheduled_at = now();
+            $lockedEvent->reschedule_reason = $request->reschedule_reason;
+            $lockedEvent->save();
+            $event = $lockedEvent;
 
             DB::commit();
 
@@ -342,7 +356,8 @@ class CalendarController extends Controller
                 \App\Models\Notification::insert($rescheduleNotifications);
             }
 
-            return response()->json(['success' => true, 'event' => $event]);
+            return response()->json(['success' => true, 'event' => $event])
+                ->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Teacher calendar reschedule failed.', [

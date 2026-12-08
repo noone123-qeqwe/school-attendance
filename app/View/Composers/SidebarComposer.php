@@ -236,6 +236,11 @@ class SidebarComposer
                                 WHERE status = ?
                                   AND user_id != ?
                                   AND EXISTS (
+                                      SELECT 1 FROM users
+                                      WHERE users.id = excuse_submissions.user_id
+                                        AND users.role = 'student'
+                                  )
+                                  AND EXISTS (
                                       SELECT 1 FROM attendances
                                       WHERE attendances.id = excuse_submissions.attendance_id
                                         AND attendances.deleted_at IS NULL

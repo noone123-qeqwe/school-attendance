@@ -76,7 +76,9 @@ class RoleController extends Controller
                 $activeSuperAdmins = User::where('role', 'admin')
                     ->where('admin_sub_role', 'super_admin')
                     ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+                    ->orderBy('id')
                     ->lockForUpdate()
+                    ->get(['id'])
                     ->count();
                 if ($activeSuperAdmins <= 1) {
                     return true;

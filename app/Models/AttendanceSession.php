@@ -25,6 +25,14 @@ class AttendanceSession extends Model
         'classroom_lat', 'classroom_lng', 'radius_meters', 'grace_period_minutes', 'webauthn_challenge',
     ];
 
+    protected $hidden = [
+        'token',
+        'previous_token',
+        'session_code',
+        'previous_session_code',
+        'webauthn_challenge',
+    ];
+
     protected $casts = [
         'expires_at'           => 'datetime',
         'session_ends_at'      => 'datetime',
@@ -115,10 +123,10 @@ class AttendanceSession extends Model
         $cleanCode = !empty($code) ? strtoupper(preg_replace('/[^0-9A-Za-z]/', '', (string) $code)) : null;
         $cleanToken = !empty($token) ? trim((string) $token) : null;
 
-        $matchesCurrentToken = $cleanToken && ($this->token === $cleanToken);
-        $matchesCurrentCode = $cleanCode && ($this->session_code === $cleanCode);
-        $matchesPrevToken = $cleanToken && ($this->previous_token === $cleanToken);
-        $matchesPrevCode = $cleanCode && ($this->previous_session_code === $cleanCode);
+        $matchesCurrentToken = $cleanToken !== null && is_string($this->token) && $this->token !== '' && hash_equals($this->token, $cleanToken);
+        $matchesCurrentCode = $cleanCode !== null && is_string($this->session_code) && $this->session_code !== '' && hash_equals($this->session_code, $cleanCode);
+        $matchesPrevToken = $cleanToken !== null && is_string($this->previous_token) && $this->previous_token !== '' && hash_equals($this->previous_token, $cleanToken);
+        $matchesPrevCode = $cleanCode !== null && is_string($this->previous_session_code) && $this->previous_session_code !== '' && hash_equals($this->previous_session_code, $cleanCode);
 
         if (!$matchesCurrentToken && !$matchesCurrentCode && !$matchesPrevToken && !$matchesPrevCode) {
             return [

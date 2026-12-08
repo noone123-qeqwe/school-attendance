@@ -62,9 +62,9 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'identifier' => 'required|string',
-            'password'   => 'required|string',
-            'qr_token'   => 'nullable|string',
+            'identifier' => 'required|string|max:255',
+            'password'   => 'required|string|max:255',
+            'qr_token'   => 'nullable|string|max:255',
             'remember'   => 'nullable|boolean',
         ];
     }

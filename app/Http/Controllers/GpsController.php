@@ -96,6 +96,6 @@ class GpsController extends Controller
             ])
             ->log('Quick-updated campus GPS geofence coordinates');
 
-        return response()->json(['success' => true, 'message' => 'Coordinates updated successfully!', 'radius' => $radius]);
+        return response()->json(['success' => true, 'message' => 'Coordinates updated successfully!', 'radius' => $radius], 200, ['Cache-Control' => 'private, no-store']);
     }
 }

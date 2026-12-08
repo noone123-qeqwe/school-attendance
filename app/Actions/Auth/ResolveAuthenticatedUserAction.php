@@ -47,21 +47,24 @@ class ResolveAuthenticatedUserAction
 
     private function findMatchingCandidate(string $identifier, string $password, ?int $excludeUserId): ?User
     {
-        $normalizedIdentifier = preg_replace(
+        $normalizedIdentifier = trim((string) preg_replace(
             '/^(?:student[\s_-]*(?:id|number|no|#)?|id[\s:#_-]*|sn[\s:#_-]*|lrn[\s:#_-]*)\s*/i',
             '',
             $identifier
-        );
-        $digitsOnly = preg_replace('/\D/', '', $normalizedIdentifier ?: $identifier);
-        $numericId = $digitsOnly !== '' ? (int) $digitsOnly : null;
+        ));
+
+        // Only generate zero-padded numeric student_number variants when the normalized
+        // identifier itself is strictly numeric (never strip digits from arbitrary strings
+        // or match raw primary-key `users.id` to prevent cross-account alias brute-forcing).
+        $isPureDigits = $normalizedIdentifier !== '' && ctype_digit($normalizedIdentifier);
+        $numericId = $isPureDigits ? (int) $normalizedIdentifier : null;
 
         $candidateVariants = array_filter(array_unique([
             $identifier,
             $normalizedIdentifier,
-            ltrim($identifier, '0'),
-            ltrim((string) $normalizedIdentifier, '0'),
-            preg_replace('/[^a-zA-Z0-9]/', '', $identifier),
-            preg_replace('/[^a-zA-Z0-9]/', '', (string) $normalizedIdentifier),
+            strtolower($identifier),
+            strtolower($normalizedIdentifier),
+            $isPureDigits ? ltrim($normalizedIdentifier, '0') : null,
             $numericId !== null ? sprintf('%06d', $numericId) : null,
             $numericId !== null ? sprintf('%07d', $numericId) : null,
             $numericId !== null ? sprintf('%08d', $numericId) : null,
@@ -71,13 +74,10 @@ class ResolveAuthenticatedUserAction
 
         $candidates = User::query()
             ->whereNull('deleted_at')
-            ->where(function ($query) use ($candidateVariants, $phoneVariants, $numericId) {
+            ->where(function ($query) use ($candidateVariants, $phoneVariants) {
                 $query->whereIn('student_number', $candidateVariants)
                     ->orWhereIn('employee_id', $candidateVariants)
                     ->orWhereIn('email', $candidateVariants);
-                if ($numericId !== null) {
-                    $query->orWhere('id', $numericId);
-                }
                 if (!empty($phoneVariants)) {
                     $query->orWhereIn('phone', $phoneVariants);
                 }

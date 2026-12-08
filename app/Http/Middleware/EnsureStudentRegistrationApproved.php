@@ -22,7 +22,7 @@ class EnsureStudentRegistrationApproved
             return $next($request);
         }
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
             return response()->json([
                 'success' => false,
                 'error' => 'STUDENT_REGISTRATION_PENDING',

@@ -14,17 +14,31 @@ class ExcuseAttachmentController extends Controller
     public function show(Request $request, ExcuseSubmission $excuseSubmission, int $index): StreamedResponse|\Illuminate\Http\Response
     {
         $user = $request->user();
-        if ($user->isAdmin() && !$request->session()->get('admin_2fa_verified', false)) {
+        abort_unless($user && $user->isActive(), 403, 'Your account is inactive.');
+
+        if ($user->isAdmin() && !\App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $user)) {
             abort(403, 'Administrator verification is required to access excuse attachments.');
         }
 
         $attendance = $excuseSubmission->attendance()->with('subject')->first();
+        $excuseOwner = $excuseSubmission->user;
+
+        $teacherOwnsExcuse = false;
+        if ($user->isTeacher() && $attendance && $excuseOwner && $excuseOwner->isStudent()) {
+            if ($attendance->subject_id) {
+                $teacherOwnsExcuse = $attendance->subject
+                    && (int) $attendance->subject->instructor_id === (int) $user->id;
+            } else {
+                $teacherOwnsExcuse = Subject::where('code', $attendance->subject_code)
+                    ->where('instructor_id', $user->id)
+                    ->exists();
+            }
+        }
 
         $isAuthorized = $user->isAdmin()
             || (int) $excuseSubmission->user_id === (int) $user->id
             || ($user->isParent() && $user->children()->where('student_id', $excuseSubmission->user_id)->exists())
-            || ($user->isTeacher() && $attendance && Subject::where('code', $attendance->subject_code)
-                ->where('instructor_id', $user->id)->exists());
+            || $teacherOwnsExcuse;
 
         abort_unless($isAuthorized, 403, 'You cannot access this excuse attachment.');
 

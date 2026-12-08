@@ -21,7 +21,19 @@ class VersionController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $isSuperAdmin = $request->user('sanctum')?->isSuperAdmin() ?? $request->user()?->isSuperAdmin() ?? false;
+        $sanctumUser = $request->user('sanctum');
+        $webUser = $request->user();
+        $isSuperAdmin = false;
+
+        if ($sanctumUser && $sanctumUser->isSuperAdmin()) {
+            $token = $sanctumUser->currentAccessToken();
+            $abilities = $token instanceof \Laravel\Sanctum\PersonalAccessToken ? ($token->abilities ?? []) : [];
+            $isSuperAdmin = in_array('admin-2fa-verified', $abilities, true)
+                || ($token instanceof \Laravel\Sanctum\TransientToken && \App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $sanctumUser));
+        } elseif ($webUser && $webUser->isSuperAdmin()) {
+            $isSuperAdmin = \App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $webUser);
+        }
+
         $latest = $this->versionService->getLatestVersion();
 
         $payload = [

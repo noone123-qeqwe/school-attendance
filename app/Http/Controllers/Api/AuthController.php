@@ -59,9 +59,14 @@ class AuthController extends Controller
 
         $ip = $request->ip() ?: 'unknown';
 
-        // 1. Check account lockout FIRST (account-specific brute force protection)
-        if ($this->lockoutService->isAccountLocked($identifier)) {
-            $remaining = $this->lockoutService->getRemainingSeconds($identifier, $ip);
+        // 1. Check account lockout FIRST (both raw identifier and canonical resolved user ID)
+        $candidateUser = $identifier !== '' ? User::findByIdentifier($identifier, false) : null;
+        if ($this->lockoutService->isAccountLocked($identifier)
+            || ($candidateUser && $this->lockoutService->isUserLocked($candidateUser))) {
+            $remaining = max(
+                $this->lockoutService->getRemainingSeconds($identifier, $ip),
+                $candidateUser ? $this->lockoutService->getRemainingSeconds($this->lockoutService->canonicalIdentifierForUser($candidateUser), $ip) : 0
+            );
             $minutes = max(1, ceil($remaining / 60));
 
             return response()->json([
@@ -70,7 +75,7 @@ class AuthController extends Controller
                 'message' => "This account is temporarily locked due to repeated failed login attempts. Please try again in {$minutes} minutes.",
                 'locked' => true,
                 'retry_after' => $remaining,
-            ], 429);
+            ], 429, ['Retry-After' => max(1, $remaining), 'Cache-Control' => 'private, no-store']);
         }
 
         // If IP is locked, defer blocking until after password check so valid credentials still work
@@ -147,13 +152,17 @@ class AuthController extends Controller
                 ], 403);
             }
 
-            $this->lockoutService->clear($identifier, $ip);
-            if ($user->email) $this->lockoutService->clear($user->email, $ip);
-            if ($user->student_number) $this->lockoutService->clear($user->student_number, $ip);
-            if ($user->employee_id) $this->lockoutService->clear($user->employee_id, $ip);
-            if ($user->phone) $this->lockoutService->clear($user->phone, $ip);
+            $this->lockoutService->clearForUser($user, $identifier);
 
             if ($user->isAdmin()) {
+                if (!\App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $user)) {
+                    return response()->json([
+                        'status' => 'error',
+                        'success' => false,
+                        'message' => 'Unauthorized IP address.',
+                    ], 403, ['Cache-Control' => 'private, no-store']);
+                }
+
                 $purpose = 'admin_api_login';
                 $otpInput = trim((string) $request->input('otp', ''));
 
@@ -274,11 +283,11 @@ class AuthController extends Controller
                 'device_bound' => $deviceBound,
                 'device_name' => $user->deviceBinding?->device_name,
                 'dashboard_url' => $dashboardUrl,
-            ]);
+            ], 200, ['Cache-Control' => 'private, no-store, max-age=0']);
         }
 
-        // 4. Record failed attempt & check if newly locked
-        $result = $this->lockoutService->recordFailedAttempt($identifier, $ip);
+        // 4. Record failed attempt against raw identifier and canonical resolved user
+        $result = $this->lockoutService->recordFailedAttemptForUser($candidateUser, $identifier, $ip);
 
         if ($isIpLocked || $result['locked']) {
             $lockSeconds = $result['lockout_seconds'] ?? ($isIpLocked ? $this->lockoutService->getRemainingSeconds($identifier, $ip) : 900);

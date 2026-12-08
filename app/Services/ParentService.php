@@ -24,6 +24,14 @@ class ParentService
             throw new DomainException('Only parent accounts can link to students.');
         }
 
+        // Apply per-parent-per-identifier cooldown BEFORE disclosing whether the student exists
+        $cooldownScope = 'parent:' . $parent->id . ':' . strtolower(trim($studentNumber));
+        $cooldown = Otp::getCooldownRemaining($cooldownScope, 'parent_link');
+        if ($cooldown > 0) {
+            throw new DomainException("Please wait {$cooldown} seconds before requesting another linking code.");
+        }
+        Otp::setCooldown($cooldownScope, 'parent_link');
+
         try {
             $student = $this->findStudent($studentNumber);
         } catch (Exception) {
@@ -36,12 +44,10 @@ class ParentService
             throw new DomainException("This student ({$student->name}) is already linked to your account.");
         }
 
-        $cooldown = Otp::getCooldownRemaining($student->id, 'parent_link');
-        if ($cooldown > 0) {
-            throw new DomainException("Please wait {$cooldown} seconds before requesting another linking code.");
+        // Generate OTP for the student (silent no-op if student itself is on cooldown so another parent cannot enumerate)
+        if (Otp::getCooldownRemaining($student->id, 'parent_link') > 0) {
+            return;
         }
-
-        // Generate OTP for the student
         $otp = Otp::generate($student->id, 'parent_link');
         Otp::setCooldown($student->id, 'parent_link');
 
@@ -74,12 +80,12 @@ class ParentService
             throw new DomainException("This student ({$student->name}) is already linked to your account.");
         }
 
-        if (Otp::hasExceededVerifyAttempts($student->id, 'parent_link')) {
-            Otp::invalidatePrevious($student->id, 'parent_link');
+        $attemptScope = 'parent:' . $parent->id . ':' . $student->id;
+        if (Otp::hasExceededVerifyAttempts($attemptScope, 'parent_link')) {
             throw new DomainException('Too many failed attempts. Please request a new linking code.');
         }
 
-        $outcome = DB::transaction(function () use ($parent, $student, $cleanOtp) {
+        $outcome = DB::transaction(function () use ($parent, $student, $cleanOtp, $attemptScope) {
             $otpRecord = Otp::where('user_id', $student->id)
                 ->whereCode($cleanOtp, 'parent_link', $student->id, $student->email)
                 ->where('purpose', 'parent_link')
@@ -100,7 +106,7 @@ class ParentService
             }
 
             $otpRecord->forceFill(['used' => true])->save();
-            Otp::clearFailedVerify($student->id, 'parent_link');
+            Otp::clearFailedVerify($attemptScope, 'parent_link');
 
             DB::table('parent_student')->insertOrIgnore([
                 'parent_id' => $parent->id,
@@ -121,10 +127,9 @@ class ParentService
         }
 
         if ($outcome['status'] === 'invalid_code') {
-            $fails = Otp::recordFailedVerify($student->id, 'parent_link');
+            $fails = Otp::recordFailedVerify($attemptScope, 'parent_link');
             if ($fails >= Otp::MAX_VERIFY_ATTEMPTS) {
-                Otp::invalidatePrevious($student->id, 'parent_link');
-                throw new DomainException('Too many failed attempts. This linking code has been invalidated.');
+                throw new DomainException('Too many failed attempts. Please request a new linking code.');
             }
             throw new DomainException('Invalid student ID or expired confirmation code.');
         }
@@ -411,20 +416,19 @@ class ParentService
     }
 
     /**
-     * Resolve a student account by student number or identifier.
+     * Resolve a student account strictly by student number (never by sequential primary key, email, or phone).
      */
     public function findStudent(string $studentNumber): User
     {
-        $student = User::where('student_number', trim($studentNumber))
-                       ->where('role', 'student')
-                       ->first();
+        $clean = trim($studentNumber);
+        $stripped = trim((string) preg_replace('/^(?:student[\s_-]*(?:id|number|no|#)?|sn[\s:#_-]*|lrn[\s:#_-]*)\s*/i', '', $clean));
+        $candidates = array_values(array_unique(array_filter([$clean, strtoupper($clean), $stripped, strtoupper($stripped)])));
 
-        if (!$student) {
-            $resolved = User::findByIdentifier(trim($studentNumber));
-            if ($resolved && $resolved->role === 'student') {
-                $student = $resolved;
-            }
-        }
+        $student = $candidates !== []
+            ? User::whereIn('student_number', $candidates)
+                ->where('role', 'student')
+                ->first()
+            : null;
 
         if (!$student) {
             throw new Exception("Student not found with that Student ID.");

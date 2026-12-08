@@ -296,11 +296,23 @@ class BackupController extends Controller
                     $pdo->exec($stmt);
                 };
 
-                while (($chunk = fread($handle, 65536)) !== false && $chunk !== '') {
-                    $len = strlen($chunk);
-                    for ($i = 0; $i < $len; $i++) {
-                        $ch = $chunk[$i];
-                        $next = ($i + 1 < $len) ? $chunk[$i + 1] : '';
+                $pending = '';
+                $isMysql = in_array($driver, ['mysql', 'mariadb'], true);
+
+                while (true) {
+                    $chunk = fread($handle, 65536);
+                    if ($chunk === false) {
+                        throw new \RuntimeException('Failed reading backup file during restore.');
+                    }
+                    $eof = feof($handle);
+                    $data = $pending . $chunk;
+                    $pending = '';
+                    $len = strlen($data);
+                    $limit = $eof ? $len : max(0, $len - 4);
+
+                    for ($i = 0; $i < $limit; $i++) {
+                        $ch = $data[$i];
+                        $next = ($i + 1 < $len) ? $data[$i + 1] : '';
 
                         if ($inLineComment) {
                             if ($ch === "\n") {
@@ -321,7 +333,7 @@ class BackupController extends Controller
                             $buffer .= $ch;
                             if ($escapeNext) {
                                 $escapeNext = false;
-                            } elseif ($ch === '\\' && in_array($driver, ['mysql', 'mariadb'], true)) {
+                            } elseif ($ch === '\\' && $isMysql) {
                                 $escapeNext = true;
                             } elseif ($ch === "'") {
                                 if ($next === "'") {
@@ -361,14 +373,16 @@ class BackupController extends Controller
                         }
 
                         // Outside quotes and comments
-                        if ($ch === '-' && $next === '-') {
+                        if (($ch === '-' && $next === '-') || ($isMysql && $ch === '#')) {
                             $inLineComment = true;
-                            $i++;
+                            if ($ch === '-') {
+                                $i++;
+                            }
                             continue;
                         }
                         if ($ch === '/' && $next === '*') {
-                            $next2 = ($i + 2 < $len) ? $chunk[$i + 2] : '';
-                            if ($next2 !== '!') {
+                            $next2 = ($i + 2 < $len) ? $data[$i + 2] : '';
+                            if (!($isMysql && $next2 === '!')) {
                                 $inBlockComment = true;
                                 $i++;
                                 continue;
@@ -400,10 +414,18 @@ class BackupController extends Controller
 
                         $buffer .= $ch;
                     }
+
+                    if ($i < $len) {
+                        $pending = substr($data, $i);
+                    }
+
+                    if ($eof) {
+                        break;
+                    }
                 }
 
-                if ($inSingleQuote || $inDoubleQuote || $inBacktick) {
-                    throw new \RuntimeException('Backup SQL contains an unterminated quoted literal.');
+                if ($inSingleQuote || $inDoubleQuote || $inBacktick || $inBlockComment) {
+                    throw new \RuntimeException('Backup SQL contains an unterminated quoted literal or comment.');
                 }
 
                 $executeStatement($buffer);
@@ -469,25 +491,34 @@ class BackupController extends Controller
     {
         abort_if(!Auth::user()?->isSuperAdmin(), 403);
 
-        $safeFilename = $backupService->safeBackupFilename($backup->filename);
-        if ($safeFilename !== null) {
-            $relativePath = 'backups/' . $safeFilename;
-            $filepath = $backupService->containedLocalBackupPath($safeFilename);
-            if ($filepath !== null && is_file($filepath)) {
-                @unlink($filepath);
-            }
-            $backupService->deleteFromRemoteDisk($relativePath);
+        $lock = Cache::lock('admin:db-backup-restore', 120);
+        if (!$lock->get()) {
+            return back()->with('error', 'A database backup or restore operation is already in progress. Please wait and try again.');
         }
 
-        $deletedName = $backup->filename;
-        $backup->delete();
+        try {
+            $safeFilename = $backupService->safeBackupFilename($backup->filename);
+            if ($safeFilename !== null) {
+                $relativePath = 'backups/' . $safeFilename;
+                $filepath = $backupService->containedLocalBackupPath($safeFilename);
+                if ($filepath !== null && is_file($filepath)) {
+                    @unlink($filepath);
+                }
+                $backupService->deleteFromRemoteDisk($relativePath);
+            }
 
-        activity('system')
-            ->causedBy(Auth::user())
-            ->withProperties(['filename' => $deletedName, 'ip' => request()->ip()])
-            ->log('Deleted database backup');
+            $deletedName = $backup->filename;
+            $backup->delete();
 
-        return back()->with('success', 'Backup deleted successfully!');
+            activity('system')
+                ->causedBy(Auth::user())
+                ->withProperties(['filename' => $deletedName, 'ip' => request()->ip()])
+                ->log('Deleted database backup');
+
+            return back()->with('success', 'Backup deleted successfully!');
+        } finally {
+            $lock->release();
+        }
     }
 
     private function flushPostRestoreCaches(): void

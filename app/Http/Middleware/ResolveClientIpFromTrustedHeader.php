@@ -9,19 +9,40 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ResolveClientIpFromTrustedHeader
 {
+    public static function isPeerTrusted(Request $request, ?string $peerRemoteAddr = null): bool
+    {
+        $trustedProxiesRaw = trim((string) config('app.trusted_proxies', ''));
+        $remoteAddr = $peerRemoteAddr ?? (string) $request->attributes->get('original_remote_addr', $request->server->get('REMOTE_ADDR', ''));
+
+        if ($trustedProxiesRaw === '*') {
+            return true;
+        }
+
+        if ($trustedProxiesRaw === '') {
+            // When TRUSTED_PROXIES is unset, only trust private/loopback edge proxy peers,
+            // never direct public internet clients attempting to spoof CLIENT_IP_HEADER.
+            return $remoteAddr !== ''
+                && app(\App\Services\AccountLockoutService::class)->isPrivateOrLoopbackIp($remoteAddr);
+        }
+
+        if ($remoteAddr === '' || filter_var($remoteAddr, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+
+        $proxyList = array_values(array_filter(array_map('trim', explode(',', $trustedProxiesRaw))));
+
+        return $proxyList !== [] && IpUtils::checkIp($remoteAddr, $proxyList);
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $header = trim((string) config('app.client_ip_header'));
+        $originalRemoteAddr = (string) $request->server->get('REMOTE_ADDR', '');
+        $request->attributes->set('original_remote_addr', $originalRemoteAddr);
 
         if ($header !== '') {
-            $trustedProxiesRaw = trim((string) env('TRUSTED_PROXIES', ''));
-            $remoteAddr = (string) $request->server->get('REMOTE_ADDR', '');
-            $peerTrusted = $trustedProxiesRaw === '' || $trustedProxiesRaw === '*';
-
-            if (!$peerTrusted && $remoteAddr !== '' && filter_var($remoteAddr, FILTER_VALIDATE_IP) !== false) {
-                $proxyList = array_values(array_filter(array_map('trim', explode(',', $trustedProxiesRaw))));
-                $peerTrusted = $proxyList !== [] && IpUtils::checkIp($remoteAddr, $proxyList);
-            }
+            $peerTrusted = self::isPeerTrusted($request, $originalRemoteAddr);
+            $request->attributes->set('client_ip_peer_trusted', $peerTrusted);
 
             if ($peerTrusted) {
                 $rawClientIp = $request->header($header);

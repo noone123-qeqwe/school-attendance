@@ -112,7 +112,9 @@ class SecurityHeaders
             app()->isProduction() ? "upgrade-insecure-requests;" : '',
         ]));
 
-        $response->headers->set('Content-Security-Policy', trim($csp));
+        if (!$response->headers->has('Content-Security-Policy')) {
+            $response->headers->set('Content-Security-Policy', trim($csp));
+        }
 
         // ── 4. HSTS ──────────────────────────────────────────────────────────
         // Set unconditionally in production so it survives behind a TLS-terminating

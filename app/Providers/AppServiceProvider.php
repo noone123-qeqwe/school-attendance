@@ -191,14 +191,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($this->rateLimitKey('profile_photo', $identity));
         });
         
-        // 1. Login: Multi-tier protection (5 attempts/min per account+IP, 10 attempts/min per IP)
+        // 1. Login: Multi-tier protection (5 attempts/min per canonical account+IP, 10 attempts/min per IP)
         RateLimiter::for('login', function (Request $request) {
             $fields = $request->is('api/*')
                 ? ['identifier', 'student_id', 'student_number', 'studentId', 'email', 'username', 'employee_id', 'employeeId', 'id', 'login', 'user', 'user_id', 'userId']
                 : ['identifier', 'phone', 'phone_number', 'mobile', 'student_id', 'student_number', 'studentId', 'email', 'username', 'employee_id', 'employeeId', 'id', 'login', 'user', 'user_id', 'userId'];
             $identifier = $this->requestIdentifier($request, $fields);
+            $canonicalIdentity = $this->canonicalAccountRateLimitIdentity($identifier);
             $ip = $request->ip() ?: 'unknown';
-            $accountIpKey = $this->rateLimitKey('login_id', ($identifier ?: 'missing') . '|' . $ip);
+            $accountIpKey = $this->rateLimitKey('login_id', ($canonicalIdentity ?: 'missing') . '|' . $ip);
             $ipKey = $this->rateLimitKey('login_ip', $ip);
 
             return [
@@ -313,7 +314,8 @@ class AppServiceProvider extends ServiceProvider
             $parentId = (string) ($request->user()?->getAuthIdentifier() ?? 'guest');
             $ip = $request->ip() ?: 'unknown';
             $studentNumber = strtolower(trim((string) $request->input('student_number', '')));
-            $studentIdentity = $studentNumber !== '' ? $studentNumber : 'missing|' . $ip;
+            $canonicalStudent = $studentNumber !== '' ? $this->canonicalAccountRateLimitIdentity($studentNumber) : '';
+            $studentIdentity = $canonicalStudent !== '' ? $canonicalStudent : 'missing|' . $ip;
 
             return [
                 Limit::perMinute(5)->by($this->rateLimitKey('parent_link_user_min', $parentId))
@@ -332,11 +334,13 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        // 4. Password change & reset: 2 attempts/min per account and 10 per IP.
+        // 4. Password change & reset: 2 attempts/min per canonical account and 10 per IP.
         RateLimiter::for('password.reset', function (Request $request) {
-            $email = $this->requestIdentifier($request, ['email', 'identifier', 'username', 'student_id', 'student_number', 'studentId', 'employee_id', 'employeeId', 'id', 'login', 'user', 'user_id', 'userId']);
+            // Sync field precedence with OtpController::sendForgotOtp & OtpApiController::requestPasswordReset
+            $identifier = $this->requestIdentifier($request, ['account_id', 'student_id', 'email', 'gmail', 'identifier', 'student_number', 'employee_id', 'username']);
+            $canonicalIdentity = $this->canonicalAccountRateLimitIdentity($identifier);
             $ip = $request->ip() ?: 'unknown';
-            $accountKey = $this->rateLimitKey('pw_reset_id', $email ?: 'missing|' . $ip);
+            $accountKey = $this->rateLimitKey('pw_reset_id', ($canonicalIdentity ?: 'missing') . '|' . $ip);
             $ipKey = $this->rateLimitKey('pw_reset_ip', $ip);
 
             return [
@@ -369,6 +373,13 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('admin.export', function (Request $request) {
             $identity = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip() ?? 'unknown');
             return Limit::perMinute(15)->by($this->rateLimitKey('admin_export', $identity))->response(function (Request $request, array $headers) {
+                return $this->format429Response($request, 'Too many export requests. Please wait a moment before exporting again.', $headers, 'RATE_LIMITED');
+            });
+        });
+
+        RateLimiter::for('teacher.export', function (Request $request) {
+            $identity = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip() ?? 'unknown');
+            return Limit::perMinute(20)->by($this->rateLimitKey('teacher_export', $identity))->response(function (Request $request, array $headers) {
                 return $this->format429Response($request, 'Too many export requests. Please wait a moment before exporting again.', $headers, 'RATE_LIMITED');
             });
         });
@@ -460,6 +471,26 @@ class AppServiceProvider extends ServiceProvider
 
             return $limits;
         });
+    }
+
+    /** Resolve an account identifier to its canonical uid when it matches a user, preventing alias rate-limit bypass. */
+    private function canonicalAccountRateLimitIdentity(string $identifier): string
+    {
+        $clean = strtolower(trim($identifier));
+        if ($clean === '') {
+            return '';
+        }
+
+        try {
+            $user = \App\Models\User::findByIdentifier($clean, false);
+            if ($user) {
+                return 'uid:' . $user->id;
+            }
+        } catch (\Throwable) {
+            // Fall back to raw identifier if DB is unavailable.
+        }
+
+        return $clean;
     }
 
     /** Return the first non-empty scalar using the configured field order. */

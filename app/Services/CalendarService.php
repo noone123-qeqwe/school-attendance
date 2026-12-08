@@ -247,8 +247,8 @@ class CalendarService
         return [
             'id' => 'event_' . $event->id,
             'title' => $event->name,
-            'start' => $event->date->format('Y-m-d') . 'T' . $event->start_time->format('H:i:s'),
-            'end' => $event->date->format('Y-m-d') . 'T' . $event->end_time->format('H:i:s'),
+            'start' => $event->date->format('Y-m-d') . 'T' . ($event->start_time?->format('H:i:s') ?? '00:00:00'),
+            'end' => $event->date->format('Y-m-d') . 'T' . ($event->end_time?->format('H:i:s') ?? '23:59:59'),
             'type' => $event->type,
             'location' => $event->location,
             'description' => $event->description,
@@ -292,12 +292,15 @@ class CalendarService
      */
     private function formatAttendanceAsEvent(Attendance $attendance, User $currentUser): array
     {
-        $color = match($attendance->status) {
-            'Present' => '#3b82f6', // blue
-            'Late' => '#f97316',    // orange
-            'Absent' => '#ef4444',  // red
-            default => '#6b7280'
-        };
+        $isExcused = (bool) $attendance->excused || strcasecmp((string) $attendance->status, 'Excused') === 0;
+        $color = $isExcused
+            ? '#64748b'
+            : match ($attendance->status) {
+                'Present' => '#3b82f6', // blue
+                'Late' => '#f97316',    // orange
+                'Absent', 'Escaped' => '#ef4444', // red
+                default => '#6b7280',
+            };
         
         $subjectCode = $attendance->subject_code;
         $subject = $attendance->subject;

@@ -16,12 +16,14 @@ class SendParentDigests extends Command
         $sentCount = 0;
 
         \App\Models\User::where('role', 'parent')
-            ->where('is_active', true)
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
             ->whereNotNull('email')
             ->with(['children' => function ($q) use ($todayManila) {
-                $q->with(['attendances' => function ($a) use ($todayManila) {
-                    $a->whereDate('date', $todayManila)->with('subject');
-                }]);
+                $q->where(fn ($c) => $c->where('users.is_active', true)->orWhereNull('users.is_active'))
+                    ->where('users.student_registration_pending', false)
+                    ->with(['attendances' => function ($a) use ($todayManila) {
+                        $a->whereDate('date', $todayManila)->with('subject');
+                    }]);
             }])
             ->chunkById(100, function ($parents) use (&$sentCount) {
                 foreach ($parents as $parent) {

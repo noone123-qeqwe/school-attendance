@@ -11,7 +11,7 @@ class StudentMiddleware
     public function handle(Request $request, Closure $next): Response
     {
         if (!auth()->check()) {
-            if ($request->expectsJson()) {
+            if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => false,
                     'require_login' => true,
@@ -24,7 +24,7 @@ class StudentMiddleware
         $user = auth()->user();
         
         if (!$user->isStudent()) {
-            if ($request->expectsJson()) {
+            if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Only enrolled students can record attendance.',

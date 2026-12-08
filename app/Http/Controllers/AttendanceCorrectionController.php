@@ -31,12 +31,21 @@ class AttendanceCorrectionController extends Controller
                 abort(403, 'Unauthorized');
             }
 
+            $todayStr = now('Asia/Manila')->toDateString();
+            $attDateStr = $attendance->date ? \Carbon\Carbon::parse($attendance->date)->toDateString() : null;
+            if ($attendance->status === 'Present'
+                || (bool) $attendance->excused
+                || $attendance->status === 'Excused'
+                || ($attDateStr !== null && $attDateStr > $todayStr)) {
+                return ['ineligible' => true, 'duplicate' => false, 'attendance' => $attendance];
+            }
+
             $existing = AttendanceCorrection::where('attendance_id', $attendance->id)
                 ->where('status', 'pending')
                 ->exists();
 
             if ($existing) {
-                return ['duplicate' => true, 'attendance' => $attendance];
+                return ['ineligible' => false, 'duplicate' => true, 'attendance' => $attendance];
             }
 
             $correction = AttendanceCorrection::create([
@@ -46,8 +55,15 @@ class AttendanceCorrectionController extends Controller
                 'status' => 'pending',
             ]);
 
-            return ['duplicate' => false, 'attendance' => $attendance, 'correction' => $correction];
+            return ['ineligible' => false, 'duplicate' => false, 'attendance' => $attendance, 'correction' => $correction];
         }, 3);
+
+        if (!empty($result['ineligible'])) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'This attendance record is not eligible for a correction request.'], 422);
+            }
+            return back()->with('error', 'This attendance record is not eligible for a correction request.');
+        }
 
         if ($result['duplicate']) {
             if ($request->expectsJson() || $request->ajax()) {
@@ -98,6 +114,11 @@ class AttendanceCorrectionController extends Controller
             $lockedCorrection = AttendanceCorrection::whereKey($correction->id)->lockForUpdate()->firstOrFail();
             $attendance = $lockedCorrection->attendance()->with('subject')->lockForUpdate()->first();
             $subject = $attendance?->subject;
+            if (!$subject && $attendance && !empty($attendance->subject_code)) {
+                $subject = \App\Models\Subject::where('code', $attendance->subject_code)
+                    ->where('instructor_id', $teacher->id)
+                    ->first();
+            }
 
             if (!$subject || (int) $subject->instructor_id !== (int) $teacher->id) {
                 abort(403, 'Unauthorized');
@@ -113,7 +134,7 @@ class AttendanceCorrectionController extends Controller
                     'teacher_notes' => $request->notes,
                 ]);
 
-                $targetStatus = $request->input('target_status', 'Present');
+                $targetStatus = $request->filled('target_status') ? (string) $request->input('target_status') : 'Present';
                 $oldStatus = $attendance->status . ($attendance->excused ? ' (Excused)' : '');
                 $isExcused = $targetStatus === 'Excused';
                 $actualStatus = $isExcused ? 'Absent' : $targetStatus;
@@ -177,10 +198,14 @@ class AttendanceCorrectionController extends Controller
         }
 
         SidebarComposer::forgetTeacherCache((int) $teacher->id);
-        \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
+        \App\Services\AnalyticsService::forgetTeacherDashboardCache(
+            (int) $teacher->id,
+            $attendance?->date ? \Carbon\Carbon::parse($attendance->date)->toDateString() : null
+        );
 
         if ($request->expectsJson() || $request->ajax()) {
-            return response()->json(['success' => true, 'message' => 'Correction request ' . $request->action . 'd.']);
+            return response()->json(['success' => true, 'message' => 'Correction request ' . $request->action . 'd.'])
+                ->header('Cache-Control', 'private, no-store');
         }
 
         return back()->with('success', 'Correction request ' . $request->action . 'd.');

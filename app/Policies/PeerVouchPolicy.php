@@ -24,7 +24,14 @@ class PeerVouchPolicy
         $presence = Attendance::where('session_id', $session->id)
             ->where('user_id', $host->id)
             ->whereIn('status', ['Present', 'Late'])
-            ->whereIn('method', ['qr', 'webauthn', 'qr_face'])
+            ->whereIn('method', [
+                'qr',
+                'webauthn',
+                'qr_face',
+                'qr_face_fingerprint',
+                'qr_face_device',
+                'qr_face_fingerprint_and_device',
+            ])
             ->where('monitoring_status', 'active')
             ->where('last_location_check_at', '>=', now()->subSeconds(config('peer_snap.presence_fresh_seconds')))
             ->where('last_location_check_at', '<=', now())
@@ -41,16 +48,6 @@ class PeerVouchPolicy
     /** Match Subject::getAllStudents without loading the whole roster. */
     public function isClassMember(User $student, Subject $subject): bool
     {
-        if ($student->role !== 'student' || $student->student_registration_pending) return false;
-
-        if ($subject->enrolledStudents()->whereKey($student->id)->exists()) return true;
-
-        return User::whereKey($student->id)
-            ->where('role', 'student')
-            ->where('year_level', $subject->year_level)
-            ->where('semester', $subject->semester)
-            ->when(!empty($subject->course), fn ($query) => $query->where('course', $subject->course))
-            ->when(!empty($subject->section), fn ($query) => $query->where('section', $subject->section))
-            ->exists();
+        return $subject->hasStudent($student);
     }
 }

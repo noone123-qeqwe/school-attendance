@@ -44,7 +44,7 @@ class DeviceBindingController extends Controller
                 'change_count'        => (int) $binding->change_count,
                 'metadata'            => $binding->client_metadata,
             ] : null,
-        ]);
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     /**
@@ -107,7 +107,7 @@ class DeviceBindingController extends Controller
                     'change_count'        => (int) $binding->change_count,
                     'metadata'            => $binding->client_metadata,
                 ],
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         return back()->with('success', 'This device has been successfully bound to your account for attendance.');
@@ -137,7 +137,41 @@ class DeviceBindingController extends Controller
                 : back()->with('error', $lockedMsg);
         }
 
+        $previousDeviceName = $binding?->device_name ?: 'Registered Device';
+        $previousChangeCount = (int) ($binding?->change_count ?? 0);
+        $wasBound = $binding !== null;
+
         $service->resetBinding($user);
+
+        if ($wasBound) {
+            activity('security')
+                ->causedBy($user)
+                ->withProperties([
+                    'previous_device' => $previousDeviceName,
+                    'previous_change_count' => $previousChangeCount,
+                    'ip' => $request->ip(),
+                ])
+                ->log('User self-unbound attendance device');
+
+            if ($user->isStudent()) {
+                try {
+                    app(\App\Services\SecurityAlertService::class)->alert(
+                        event: 'student_device_unbound',
+                        title: 'Student Unbound Attendance Device',
+                        message: "Student {$user->name} ({$user->student_number}) self-unbound their registered device ({$previousDeviceName}) from IP {$request->ip()}.",
+                        context: [
+                            'user_id' => $user->id,
+                            'previous_device' => $previousDeviceName,
+                            'previous_change_count' => $previousChangeCount,
+                            'ip' => $request->ip(),
+                        ],
+                        notifyAdmins: true,
+                        dedupScope: 'device_unbind:' . $user->id
+                    );
+                } catch (\Throwable) {
+                }
+            }
+        }
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
@@ -147,7 +181,7 @@ class DeviceBindingController extends Controller
                 'is_bound'          => false,
                 'is_current_device' => false,
                 'binding'           => null,
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         return back()->with('success', 'Device successfully unbound from your account.');

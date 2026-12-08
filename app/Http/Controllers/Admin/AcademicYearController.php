@@ -60,7 +60,16 @@ class AcademicYearController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $validated) {
-            AcademicYear::query()->lockForUpdate()->get(['id']);
+            AcademicYear::query()->orderBy('id')->lockForUpdate()->get(['id']);
+
+            $duplicate = AcademicYear::where('name', $validated['name'])
+                ->where('semester', (int) $validated['semester'])
+                ->exists();
+            if ($duplicate) {
+                throw ValidationException::withMessages([
+                    'name' => 'This academic year and semester already exists.',
+                ]);
+            }
 
             $isCurrent = $request->boolean('is_current');
             if ($isCurrent) {
@@ -81,6 +90,7 @@ class AcademicYearController extends Controller
                 DB::afterCommit(static function () {
                     Setting::flushCache();
                     Cache::forget('current_academic_year_start');
+                    Cache::forget('academic_year:current_id:v1');
                     AnalyticsService::forgetAdminDashboardCache();
                 });
             }
@@ -122,11 +132,22 @@ class AcademicYearController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $academicYear, $validated) {
-            AcademicYear::query()->lockForUpdate()->get(['id']);
+            AcademicYear::query()->orderBy('id')->lockForUpdate()->get(['id']);
             $locked = AcademicYear::whereKey($academicYear->id)->lockForUpdate()->firstOrFail();
 
+            $duplicate = AcademicYear::where('name', $validated['name'])
+                ->where('semester', (int) $validated['semester'])
+                ->where('id', '!=', $locked->id)
+                ->exists();
+            if ($duplicate) {
+                throw ValidationException::withMessages([
+                    'name' => 'This academic year and semester already exists.',
+                ]);
+            }
+
+            $wasCurrent = (bool) $locked->is_current;
             $isCurrent = $request->boolean('is_current');
-            if ($locked->is_current && !$isCurrent) {
+            if ($wasCurrent && !$isCurrent) {
                 $hasAnotherActive = AcademicYear::where('id', '!=', $locked->id)
                     ->where('is_current', true)
                     ->exists();
@@ -152,9 +173,13 @@ class AcademicYearController extends Controller
             if ($isCurrent) {
                 Setting::updateOrCreate(['key' => 'academic_year'], ['value' => $locked->name]);
                 Setting::updateOrCreate(['key' => 'current_semester'], ['value' => $locked->semester_label]);
+            }
+
+            if ($isCurrent || $wasCurrent) {
                 DB::afterCommit(static function () {
                     Setting::flushCache();
                     Cache::forget('current_academic_year_start');
+                    Cache::forget('academic_year:current_id:v1');
                     AnalyticsService::forgetAdminDashboardCache();
                 });
             }
@@ -174,7 +199,7 @@ class AcademicYearController extends Controller
     public function setCurrent(AcademicYear $academicYear)
     {
         $activated = DB::transaction(function () use ($academicYear) {
-            AcademicYear::query()->lockForUpdate()->get(['id']);
+            AcademicYear::query()->orderBy('id')->lockForUpdate()->get(['id']);
             $locked = AcademicYear::whereKey($academicYear->id)->lockForUpdate()->firstOrFail();
 
             AcademicYear::query()->update(['is_current' => false]);
@@ -186,6 +211,7 @@ class AcademicYearController extends Controller
             DB::afterCommit(static function () {
                 Setting::flushCache();
                 Cache::forget('current_academic_year_start');
+                Cache::forget('academic_year:current_id:v1');
                 AnalyticsService::forgetAdminDashboardCache();
             });
 

@@ -83,7 +83,8 @@ class SystemHealthCheckCommand extends Command
 
         foreach ($storagePaths as $name => $path) {
             if (!File::exists($path)) {
-                File::makeDirectory($path, 0755, true, true);
+                $mode = $name === 'backups' ? 0700 : 0755;
+                File::makeDirectory($path, $mode, true, true);
             }
             $isWritable = File::isWritable($path);
             $storageDetails[$name] = [

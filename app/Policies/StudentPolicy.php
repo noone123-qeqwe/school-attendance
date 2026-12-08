@@ -13,6 +13,10 @@ class StudentPolicy
      */
     public function view(User $user, User $student): bool
     {
+        if (!$user->isActive()) {
+            return false;
+        }
+
         if ($user->role === 'admin') {
             return true;
         }
@@ -45,7 +49,8 @@ class StudentPolicy
      */
     public function update(User $user, User $student): bool
     {
-        return $user->role === 'admin' || (int) $user->id === (int) $student->id;
+        return $user->canMutateAsAdmin()
+            || ($user->isActive() && (int) $user->id === (int) $student->id);
     }
 
     /**
@@ -53,6 +58,6 @@ class StudentPolicy
      */
     public function delete(User $user, User $student): bool
     {
-        return $user->role === 'admin';
+        return $user->canMutateAsAdmin();
     }
 }

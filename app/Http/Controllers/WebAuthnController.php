@@ -248,13 +248,17 @@ class WebAuthnController extends Controller
         }
 
         $ip = $request->ip() ?: 'unknown';
-        if ($lockout->isLocked($identifier, $ip)) {
-            return $this->lockedAccountResponse($lockout->getRemainingSeconds($identifier, $ip));
+        $user = $this->findUserByIdentifier($identifier);
+        if ($lockout->isLocked($identifier, $ip) || ($user && $lockout->isUserLocked($user))) {
+            $retrySeconds = max(
+                $lockout->getRemainingSeconds($identifier, $ip),
+                $user ? $lockout->getRemainingSeconds($lockout->canonicalIdentifierForUser($user), $ip) : 0
+            );
+            return $this->lockedAccountResponse($retrySeconds);
         }
 
-        $user = $this->findUserByIdentifier($identifier);
         if (!$user || !$user->isActive() || !Hash::check((string) $request->input('password'), (string) $user->password)) {
-            $attempt = $lockout->recordFailedAttempt($identifier, $ip);
+            $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
             if ($attempt['locked']) {
                 return $this->lockedAccountResponse($attempt['lockout_seconds']);
             }
@@ -263,10 +267,18 @@ class WebAuthnController extends Controller
                 'success' => false,
                 'code' => 'ACCOUNT_VERIFICATION_FAILED',
                 'message' => 'Account verification failed. Check your details or sign in with your password.',
-            ], 401);
+            ], 401)->header('Cache-Control', 'private, no-store');
         }
 
-        $lockout->clear($identifier, null);
+        if ($user->isAdmin() && !\App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $user)) {
+            return response()->json([
+                'success' => false,
+                'code' => 'IP_NOT_ALLOWED',
+                'message' => 'Unauthorized IP address.',
+            ], 403)->header('Cache-Control', 'private, no-store');
+        }
+
+        $lockout->clearForUser($user, $identifier);
         if ($user->ensurePasswordChangeRequired()) {
             return response()->json([
                 'success' => false,
@@ -326,7 +338,17 @@ class WebAuthnController extends Controller
                 'success' => false,
                 'code' => 'PASSKEY_CHALLENGE_EXPIRED',
                 'message' => 'Verification expired. Sign in again and restart device setup.',
-            ], 401);
+            ], 401)->header('Cache-Control', 'private, no-store');
+        }
+
+        if ($user->isAdmin() && !\App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $user)) {
+            session()->forget(['webauthn.setup_user_id', 'webauthn.register_challenge']);
+
+            return response()->json([
+                'success' => false,
+                'code' => 'IP_NOT_ALLOWED',
+                'message' => 'Unauthorized IP address.',
+            ], 403)->header('Cache-Control', 'private, no-store');
         }
 
         $credentialId = $request->input('credential_id') ?? $request->input('id') ?? $request->input('rawId');
@@ -507,6 +529,19 @@ class WebAuthnController extends Controller
             return $this->recordFailedWebauthnLogin($lockout, $lockoutKey, $ip, 'BIOMETRIC_UNAVAILABLE', 'Biometric sign-in could not be completed. Try again or use your password.');
         }
 
+        if ($lockout->isUserLocked($user)) {
+            return $this->lockedAccountResponse($lockout->getRemainingSeconds($lockout->canonicalIdentifierForUser($user), $ip));
+        }
+
+        if ($user->usesSharedStarterPassword()) {
+            $user->forceFill(['must_change_password' => true])->saveQuietly();
+            return response()->json([
+                'success' => false,
+                'code' => 'password_reset_required',
+                'message' => 'This account uses a shared starter password. Use Forgot Password to verify your email and set a new password.',
+            ], 403)->header('Cache-Control', 'private, no-store');
+        }
+
         try {
             $webauthn->verifyAssertion($user, (array) $request->input('assertion'), (string) $ceremony['challenge'], $dbCredential);
         } catch (\Throwable $e) {
@@ -517,11 +552,19 @@ class WebAuthnController extends Controller
             ]);
 
             $code = str_contains(strtolower($e->getMessage()), 'revoked') ? 'CREDENTIAL_REVOKED' : 'VERIFICATION_FAILED';
+            $attempt = $lockout->recordFailedAttemptForUser($user, $lockoutKey, $ip);
+            if ($attempt['locked']) {
+                return $this->lockedAccountResponse($attempt['lockout_seconds']);
+            }
 
-            return $this->recordFailedWebauthnLogin($lockout, $lockoutKey, $ip, $code, 'Biometric authentication could not be completed. Try again or use your password.');
+            return response()->json([
+                'success' => false,
+                'code' => $code,
+                'message' => 'Biometric authentication could not be completed. Try again or use your password.',
+            ], 401)->header('Cache-Control', 'private, no-store');
         }
 
-        $lockout->clear($lockoutKey, null);
+        $lockout->clearForUser($user, $lockoutKey);
 
         $redirectUrl = $this->completeAuthenticatedLogin(
             $request,
@@ -620,8 +663,12 @@ class WebAuthnController extends Controller
         }
 
         $user = $this->findUserByIdentifier($identifier);
+        if ($user && $lockout->isUserLocked($user)) {
+            return $this->lockedAccountResponse($lockout->getRemainingSeconds($lockout->canonicalIdentifierForUser($user), $ip));
+        }
+
         if (!$user || !$this->canUseFaceLogin($user)) {
-            $attempt = $lockout->recordFailedAttempt($identifier, $ip);
+            $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
             if ($attempt['locked']) {
                 return $this->lockedAccountResponse($attempt['lockout_seconds']);
             }
@@ -630,7 +677,16 @@ class WebAuthnController extends Controller
                 'success' => false,
                 'code' => 'FACE_VERIFICATION_FAILED',
                 'message' => 'Face sign-in is unavailable for those account details. Sign in with your password instead.',
-            ], 401);
+            ], 401)->header('Cache-Control', 'private, no-store');
+        }
+
+        if ($user->usesSharedStarterPassword()) {
+            $user->forceFill(['must_change_password' => true])->saveQuietly();
+            return response()->json([
+                'success' => false,
+                'code' => 'password_reset_required',
+                'message' => 'This account uses a shared starter password. Use Forgot Password to verify your email and set a new password.',
+            ], 403)->header('Cache-Control', 'private, no-store');
         }
 
         $limiter = app(FaceVerificationAttemptLimiter::class);
@@ -692,7 +748,7 @@ class WebAuthnController extends Controller
 
             $audit->record($user, $request, 0, true, '');
             $limiter->clear($user, 0);
-            $lockout->clear($identifier, null);
+            $lockout->clearForUser($user, $identifier);
 
             $redirectUrl = $this->completeAuthenticatedLogin(
                 $request,
@@ -700,7 +756,8 @@ class WebAuthnController extends Controller
                 $request->input('qr_token')
             );
 
-            return response()->json($this->loginSuccessPayload($user, $redirectUrl));
+            return response()->json($this->loginSuccessPayload($user, $redirectUrl))
+                ->header('Cache-Control', 'private, no-store');
         });
 
         if ($lockedResponse === false) {
@@ -756,7 +813,7 @@ class WebAuthnController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Device credential revoked. You can register this device again at any time.',
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function renameDevice(Request $request, WebauthnService $webauthn): JsonResponse
@@ -788,7 +845,7 @@ class WebAuthnController extends Controller
             'success' => true,
             'message' => 'Device name updated.',
             'device' => $this->serializeDevice($credential),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function devices(): JsonResponse
@@ -974,13 +1031,17 @@ class WebAuthnController extends Controller
     {
         Auth::login($user, true);
         $request->session()->regenerate();
-        $request->session()->forget('admin_2fa_verified');
+        \App\Http\Middleware\AdminTwoFactor::clear($request);
         $request->session()->put('user_role', $user->role);
         $request->session()->put('login_timestamp', now()->toString());
 
         if ($user->isStudent()) {
             app(DeviceBindingService::class)->bind($user, $request, $strictStudentBind);
             $request->session()->save();
+        }
+
+        if ($user->ensurePasswordChangeRequired()) {
+            return route('password.change.form');
         }
 
         return $this->redirectTargetForUser($user, $qrToken);

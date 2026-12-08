@@ -87,7 +87,8 @@ class CalendarController extends Controller
      */
     public function store(Request $request)
     {
-        $type = (string) $request->input('type', 'school_event');
+        $rawType = $request->input('type', 'school_event');
+        $type = is_scalar($rawType) ? (string) $rawType : 'school_event';
         $this->authorize('create', [Event::class, $type]);
 
         $validated = $request->validate([
@@ -106,16 +107,21 @@ class CalendarController extends Controller
 
         if (in_array($validated['type'], self::HOLIDAY_TYPES, true)) {
             $holiday = DB::transaction(function () use ($cleanDate, $cleanName, $cleanDescription, $validated) {
-                $holiday = Holiday::updateOrCreate(
-                    ['date' => $cleanDate],
-                    [
-                        'name' => $cleanName,
-                        'description' => $cleanDescription,
-                        'type' => $validated['type'],
-                        'is_active' => true,
-                        'created_by' => Auth::id(),
-                    ]
-                );
+                $existing = Holiday::where('date', $cleanDate)->lockForUpdate()->first();
+                if ($existing) {
+                    throw ValidationException::withMessages([
+                        'date' => 'A holiday is already scheduled on that date. Please edit the existing holiday instead.',
+                    ]);
+                }
+
+                $holiday = Holiday::create([
+                    'date' => $cleanDate,
+                    'name' => $cleanName,
+                    'description' => $cleanDescription,
+                    'type' => $validated['type'],
+                    'is_active' => true,
+                    'created_by' => Auth::id(),
+                ]);
 
                 activity('calendar')
                     ->causedBy(Auth::user())
@@ -129,7 +135,7 @@ class CalendarController extends Controller
             AnalyticsService::forgetCalendarCache();
 
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => true, 'holiday' => $holiday]);
+                return response()->json(['success' => true, 'holiday' => $holiday], 200, ['Cache-Control' => 'private, no-store']);
             }
             return back()->with('success', 'Holiday saved successfully!');
         }
@@ -166,7 +172,7 @@ class CalendarController extends Controller
         AnalyticsService::forgetCalendarCache();
 
         if ($request->wantsJson() || $request->ajax()) {
-            return response()->json(['success' => true, 'event' => $event]);
+            return response()->json(['success' => true, 'event' => $event], 200, ['Cache-Control' => 'private, no-store']);
         }
         return back()->with('success', 'Event saved successfully!');
     }
@@ -186,6 +192,8 @@ class CalendarController extends Controller
         ]);
 
         $entityType = $request->input('entity_type');
+        $rawTypeInput = $request->input('type');
+        $typeInput = is_scalar($rawTypeInput) ? (string) $rawTypeInput : '';
         $event = null;
         $holiday = null;
 
@@ -193,15 +201,22 @@ class CalendarController extends Controller
             $holiday = Holiday::findOrFail($numericId);
         } elseif ($entityType === 'event') {
             $event = Event::findOrFail($numericId);
-        } elseif (in_array((string) $request->input('type'), self::HOLIDAY_TYPES, true)) {
+        } elseif (in_array($typeInput, self::HOLIDAY_TYPES, true)) {
             $holiday = Holiday::find($numericId);
             if (!$holiday) {
                 $event = Event::findOrFail($numericId);
             }
         } else {
-            $event = Event::find($numericId);
+            $foundEvent = Event::find($numericId);
+            $foundHoliday = Holiday::find($numericId);
+            if ($foundEvent && $foundHoliday && !in_array($typeInput, self::EVENT_TYPES, true)) {
+                throw ValidationException::withMessages([
+                    'entity_type' => 'Please specify whether you are updating an event or a holiday.',
+                ]);
+            }
+            $event = $foundEvent;
             if (!$event) {
-                $holiday = Holiday::findOrFail($numericId);
+                $holiday = $foundHoliday ?? Holiday::findOrFail($numericId);
             }
         }
 
@@ -251,7 +266,7 @@ class CalendarController extends Controller
             AnalyticsService::forgetCalendarCache();
 
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => true, 'holiday' => $updatedHoliday]);
+                return response()->json(['success' => true, 'holiday' => $updatedHoliday], 200, ['Cache-Control' => 'private, no-store']);
             }
             return back()->with('success', 'Holiday updated successfully!');
         }
@@ -391,7 +406,7 @@ class CalendarController extends Controller
             }
 
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => true, 'event' => $result['event']]);
+                return response()->json(['success' => true, 'event' => $result['event']], 200, ['Cache-Control' => 'private, no-store']);
             }
             return back()->with('success', 'Event updated successfully!');
         } catch (ValidationException $e) {
@@ -399,7 +414,7 @@ class CalendarController extends Controller
         } catch (\Throwable $e) {
             report($e);
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => false, 'message' => 'Unable to update event. Please try again.'], 500);
+                return response()->json(['success' => false, 'message' => 'Unable to update event. Please try again.'], 500, ['Cache-Control' => 'private, no-store']);
             }
             return back()->with('error', 'Unable to update event. Please try again.');
         }
@@ -431,9 +446,16 @@ class CalendarController extends Controller
         } elseif ($entityType === 'event') {
             $event = Event::find($numericId);
         } else {
-            $event = Event::find($numericId);
+            $foundEvent = Event::find($numericId);
+            $foundHoliday = Holiday::find($numericId);
+            if ($foundEvent && $foundHoliday) {
+                throw ValidationException::withMessages([
+                    'entity_type' => 'Please specify whether you are deleting an event or a holiday.',
+                ]);
+            }
+            $event = $foundEvent;
             if (!$event) {
-                $holiday = Holiday::find($numericId);
+                $holiday = $foundHoliday;
             }
         }
 
@@ -458,14 +480,14 @@ class CalendarController extends Controller
             AnalyticsService::forgetCalendarCache();
 
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => true]);
+                return response()->json(['success' => true], 200, ['Cache-Control' => 'private, no-store']);
             }
             return back()->with('success', 'Holiday deleted successfully!');
         }
 
         if (!$event) {
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => false, 'message' => 'Event not found.'], 404);
+                return response()->json(['success' => false, 'message' => 'Event not found.'], 404, ['Cache-Control' => 'private, no-store']);
             }
             return back()->with('error', 'Event not found.');
         }
@@ -499,7 +521,7 @@ class CalendarController extends Controller
         }
 
         if ($request->wantsJson() || $request->ajax()) {
-            return response()->json(['success' => true]);
+            return response()->json(['success' => true], 200, ['Cache-Control' => 'private, no-store']);
         }
         return back()->with('success', 'Event cancelled successfully!');
     }
@@ -533,14 +555,14 @@ class CalendarController extends Controller
                 ->log('Synchronized official Philippine and school holidays');
 
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => true, 'message' => 'Official Philippine & school holidays auto-populated successfully!']);
+                return response()->json(['success' => true, 'message' => 'Official Philippine & school holidays auto-populated successfully!'], 200, ['Cache-Control' => 'private, no-store']);
             }
             return back()->with('success', 'Official Philippine & school holidays auto-populated successfully!');
         } catch (\Throwable $e) {
             report($e);
             $msg = 'Failed to auto-populate holidays. Please try again.';
             if ($request->wantsJson() || $request->ajax()) {
-                return response()->json(['success' => false, 'message' => $msg], 500);
+                return response()->json(['success' => false, 'message' => $msg], 500, ['Cache-Control' => 'private, no-store']);
             }
             return back()->with('error', $msg);
         } finally {

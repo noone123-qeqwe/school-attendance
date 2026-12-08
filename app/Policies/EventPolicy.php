@@ -46,11 +46,11 @@ class EventPolicy
         }
 
         if ($user->isTeacher() || $user->isStudent()) {
-            if ($event->type === 'meeting' && $event->organizer_id === $user->id) {
+            if ($event->type === 'meeting' && (int) $event->organizer_id === (int) $user->id) {
                 return true;
             }
-            
-            if ($user->isTeacher() && in_array($event->type, ['class', 'exam']) && $event->class_id) {
+
+            if ($user->isTeacher() && in_array($event->type, ['class', 'exam'], true) && $event->class_id) {
                 return $user->subjects()->where('id', $event->class_id)->exists();
             }
         }

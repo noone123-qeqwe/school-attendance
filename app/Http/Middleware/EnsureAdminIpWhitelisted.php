@@ -60,14 +60,25 @@ class EnsureAdminIpWhitelisted
     }
 
     /**
-     * Resolve the administrator's client IP consistently with trusted header config.
+     * Resolve the administrator's client IP consistently with trusted header config
+     * and verified proxy peer checks (never trusting headers from untrusted peers).
      */
     public static function resolveClientIp(Request $request): ?string
     {
         $clientIpHeader = trim((string) config('app.client_ip_header'));
-        $rawIp = $clientIpHeader !== ''
-            ? $request->header($clientIpHeader)
-            : $request->ip();
+        if ($clientIpHeader !== '') {
+            $peerTrusted = $request->attributes->has('client_ip_peer_trusted')
+                ? (bool) $request->attributes->get('client_ip_peer_trusted')
+                : ResolveClientIpFromTrustedHeader::isPeerTrusted($request);
+
+            if (!$peerTrusted) {
+                return null;
+            }
+
+            $rawIp = $request->header($clientIpHeader);
+        } else {
+            $rawIp = $request->ip();
+        }
 
         if (!is_string($rawIp)) {
             return null;
@@ -76,6 +87,32 @@ class EnsureAdminIpWhitelisted
         $clientIp = trim($rawIp);
 
         return filter_var($clientIp, FILTER_VALIDATE_IP) !== false ? $clientIp : null;
+    }
+
+    /**
+     * Reusable check for non-middleware callers (e.g. API login, broadcast channels, WebAuthn setup).
+     */
+    public static function allowsAdminRequest(Request $request, ?\App\Models\User $user): bool
+    {
+        if (config('app.env') === 'local' || !$user || !$user->isAdmin()) {
+            return true;
+        }
+
+        $entries = self::parseEntries(Setting::get('admin_ip_whitelist'));
+        if ($entries === []) {
+            return true;
+        }
+
+        $clientIp = self::resolveClientIp($request);
+        if ($clientIp === null) {
+            return false;
+        }
+
+        $isLoopbackInTesting = app()->environment('testing')
+            && in_array($clientIp, ['127.0.0.1', '::1'], true)
+            && trim((string) config('app.client_ip_header')) === '';
+
+        return self::isIpAllowed($clientIp, $entries) || $isLoopbackInTesting;
     }
 
     /**

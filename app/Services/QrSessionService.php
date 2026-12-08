@@ -47,6 +47,9 @@ class QrSessionService
         }
 
         return DB::transaction(function () use ($teacherId, $subjectCode, $lat, $lng, $radiusMeters, $gracePeriodMinutes, $now, $sessionEnd) {
+            // Serialize concurrent session starts per subject by locking the Subject row first
+            \App\Models\Subject::where('code', $subjectCode)->lockForUpdate()->first();
+
             // End any active sessions for this subject and invalidate their signed QR tokens
             $priorSessionIds = AttendanceSession::where('subject_code', $subjectCode)
                 ->where('active', true)

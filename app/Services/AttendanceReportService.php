@@ -51,27 +51,28 @@ class AttendanceReportService
             $query->whereIn('subject_code', $subjectCodes);
         }
 
-        $fallbackCode = $filters['subject'] ?? $filters['subject_code'] ?? null;
-        if (filled($filters['subject_id'] ?? null)) {
+        $rawFallback = $filters['subject'] ?? $filters['subject_code'] ?? null;
+        $fallbackCode = is_string($rawFallback) && trim($rawFallback) !== '' ? trim($rawFallback) : null;
+        if (filled($filters['subject_id'] ?? null) && is_scalar($filters['subject_id'])) {
             $subjectId = (int) $filters['subject_id'];
             $query->where(function (Builder $q) use ($subjectId, $fallbackCode) {
                 $q->where('subject_id', $subjectId);
-                if (filled($fallbackCode)) {
+                if ($fallbackCode !== null) {
                     $q->orWhere(fn (Builder $legacy) => $legacy->whereNull('subject_id')->where('subject_code', $fallbackCode));
                 }
             });
-        } elseif (filled($fallbackCode)) {
+        } elseif ($fallbackCode !== null) {
             $query->where('subject_code', $fallbackCode);
         }
 
-        if (filled($filters['student_id'] ?? null)) {
+        if (filled($filters['student_id'] ?? null) && is_scalar($filters['student_id'])) {
             $query->where('user_id', (int) $filters['student_id']);
         }
 
         $sessionFilter = $filters['session_id'] ?? null;
         if ($sessionFilter === 'manual') {
             $query->whereNull('session_id');
-        } elseif (filled($sessionFilter) && is_numeric($sessionFilter)) {
+        } elseif (is_scalar($sessionFilter) && is_numeric($sessionFilter)) {
             $query->where('session_id', (int) $sessionFilter);
         }
 
@@ -84,7 +85,8 @@ class AttendanceReportService
             }
         }
 
-        $status = strtolower(trim((string) ($filters['status'] ?? '')));
+        $rawStatus = $filters['status'] ?? '';
+        $status = is_string($rawStatus) ? strtolower(trim($rawStatus)) : '';
         if ($status === 'excused') {
             $query->where(function (Builder $attendance) {
                 $attendance->where('excused', true)
@@ -96,13 +98,14 @@ class AttendanceReportService
         }
 
         foreach (['course', 'year_level', 'semester'] as $filter) {
-            if (filled($filters[$filter] ?? null)) {
-                $query->whereHas('user', fn (Builder $student) => $student->where($filter, $filters[$filter]));
+            if (isset($filters[$filter]) && is_scalar($filters[$filter]) && trim((string) $filters[$filter]) !== '') {
+                $val = trim((string) $filters[$filter]);
+                $query->whereHas('user', fn (Builder $student) => $student->where($filter, $val));
             }
         }
         $search = $filters['search'] ?? $filters['student_name'] ?? null;
-        if (filled($search)) {
-            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim((string) $search));
+        if (is_string($search) && trim($search) !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr(trim($search), 0, 100));
             $query->whereHas('user', function (Builder $student) use ($escaped) {
                 $student->where('name', 'like', "%{$escaped}%")
                     ->orWhere('student_number', 'like', "%{$escaped}%");
@@ -155,13 +158,19 @@ class AttendanceReportService
      */
     public function generate(array $params, ?array $scopedSubjectCodes = null): array
     {
-        $type = $params['type'] ?? 'daily';
+        $rawType = $params['type'] ?? 'daily';
+        $type = is_string($rawType) ? $rawType : 'daily';
         $nowManila = now('Asia/Manila');
         $today = $nowManila->toDateString();
         $date = $params['date'] ?? $today;
-        $month = $params['month'] ?? $nowManila->format('Y-m');
+        $month = is_scalar($params['month'] ?? null) ? (string) $params['month'] : $nowManila->format('Y-m');
         $startDate = $params['start_date'] ?? $nowManila->copy()->subDays(7)->toDateString();
         $endDate = $params['end_date'] ?? $today;
+
+        $subjectParam = isset($params['subject']) && is_string($params['subject']) && trim($params['subject']) !== '' ? trim($params['subject']) : null;
+        $courseParam = isset($params['course']) && is_string($params['course']) && trim($params['course']) !== '' ? trim($params['course']) : null;
+        $yearParam = isset($params['year_level']) && is_scalar($params['year_level']) && trim((string) $params['year_level']) !== '' ? trim((string) $params['year_level']) : null;
+        $sectionParam = isset($params['section']) && is_string($params['section']) && trim($params['section']) !== '' ? trim($params['section']) : null;
 
         // Base attendance query (exclude faculty-excuse rows from student attendance reports)
         $baseQuery = Attendance::with(['user', 'subject', 'academicYear'])
@@ -176,20 +185,20 @@ class AttendanceReportService
             $baseQuery->whereIn('attendances.subject_code', $scopedSubjectCodes);
         }
 
-        if (!empty($params['subject'])) {
-            $baseQuery->where('attendances.subject_code', $params['subject']);
+        if ($subjectParam !== null) {
+            $baseQuery->where('attendances.subject_code', $subjectParam);
         }
 
-        if (!empty($params['course'])) {
-            $baseQuery->whereHas('user', fn($q) => $q->where('course', $params['course']));
+        if ($courseParam !== null) {
+            $baseQuery->whereHas('user', fn ($q) => $q->where('course', $courseParam));
         }
 
-        if (!empty($params['year_level'])) {
-            $baseQuery->whereHas('user', fn($q) => $q->where('year_level', $params['year_level']));
+        if ($yearParam !== null) {
+            $baseQuery->whereHas('user', fn ($q) => $q->where('year_level', $yearParam));
         }
 
-        if (!empty($params['section'])) {
-            $baseQuery->whereHas('user', fn($q) => $q->where('section', $params['section']));
+        if ($sectionParam !== null) {
+            $baseQuery->whereHas('user', fn ($q) => $q->where('section', $sectionParam));
         }
 
         $records = collect();
@@ -200,7 +209,18 @@ class AttendanceReportService
         $dateStr = $this->safeDateString($date, $today);
         $startDateStr = $this->safeDateString($startDate, $nowManila->copy()->subDays(7)->toDateString());
         $endDateStr = $this->safeDateString($endDate, $today);
-        $monthParts = explode('-', (string) $month);
+        $startCarbon = Carbon::parse($startDateStr);
+        $endCarbon = Carbon::parse($endDateStr);
+        if ($startCarbon->gt($endCarbon)) {
+            [$startCarbon, $endCarbon] = [$endCarbon, $startCarbon];
+        }
+        if ($startCarbon->diffInDays($endCarbon) > 366) {
+            $startCarbon = $endCarbon->copy()->subDays(366);
+        }
+        $startDateStr = $startCarbon->toDateString();
+        $endDateStr = $endCarbon->toDateString();
+
+        $monthParts = explode('-', $month);
         $monthYear = (int) ($monthParts[0] ?? $nowManila->year);
         $monthNum = (int) ($monthParts[1] ?? $nowManila->month);
         if ($monthYear < 1900 || $monthYear > 2200) {
@@ -211,12 +231,15 @@ class AttendanceReportService
         }
         $monthStr = sprintf('%04d-%02d', $monthYear, $monthNum);
 
+        $recordCap = 5000;
+
         switch ($type) {
             case 'daily':
                 $title = 'Daily Attendance Report - ' . Carbon::parse($dateStr)->format('F d, Y');
                 $records = (clone $baseQuery)
                     ->where('date', $dateStr)
                     ->orderBy('time_in', 'asc')
+                    ->limit($recordCap)
                     ->get();
                 break;
 
@@ -229,6 +252,7 @@ class AttendanceReportService
                     ->whereBetween('date', [$weekStart->toDateString(), $weekEnd->toDateString()])
                     ->orderBy('date', 'asc')
                     ->orderBy('time_in', 'asc')
+                    ->limit($recordCap)
                     ->get();
                 break;
 
@@ -238,6 +262,7 @@ class AttendanceReportService
                 $records = (clone $baseQuery)
                     ->whereBetween('date', [$monthAnchor->copy()->startOfMonth()->toDateString(), $monthAnchor->copy()->endOfMonth()->toDateString()])
                     ->orderBy('date', 'asc')
+                    ->limit($recordCap)
                     ->get();
                 break;
 
@@ -246,6 +271,7 @@ class AttendanceReportService
                 $records = (clone $baseQuery)
                     ->whereBetween('date', [$startDateStr, $endDateStr])
                     ->orderBy('date', 'asc')
+                    ->limit($recordCap)
                     ->get();
                 break;
 
@@ -253,17 +279,21 @@ class AttendanceReportService
                 $title = 'Late Students Report - ' . Carbon::parse($startDateStr)->format('M d, Y') . ' to ' . Carbon::parse($endDateStr)->format('M d, Y');
                 $records = (clone $baseQuery)
                     ->where('status', 'Late')
+                    ->where(fn ($q) => $q->whereNull('excused')->orWhere('excused', false))
                     ->whereBetween('date', [$startDateStr, $endDateStr])
                     ->orderBy('date', 'desc')
+                    ->limit($recordCap)
                     ->get();
                 break;
 
             case 'absent':
                 $title = 'Absent Students Report - ' . Carbon::parse($startDateStr)->format('M d, Y') . ' to ' . Carbon::parse($endDateStr)->format('M d, Y');
                 $records = (clone $baseQuery)
-                    ->where('status', 'Absent')
+                    ->whereIn('status', ['Absent', 'Escaped'])
+                    ->where(fn ($q) => $q->whereNull('excused')->orWhere('excused', false))
                     ->whereBetween('date', [$startDateStr, $endDateStr])
                     ->orderBy('date', 'desc')
+                    ->limit($recordCap)
                     ->get();
                 break;
 
@@ -274,12 +304,12 @@ class AttendanceReportService
                     ->join('users', 'attendances.user_id', '=', 'users.id')
                     ->selectRaw("
                         COALESCE(users.course, 'Unassigned') as course,
-                        COALESCE(users.year_level, '0') as year_level,
+                        COALESCE(users.year_level, 0) as year_level,
                         COALESCE(users.section, 'General') as section,
                         COUNT(attendances.id) as total_records,
                         SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status = 'Present' THEN 1 ELSE 0 END) as present_count,
                         SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status = 'Late' THEN 1 ELSE 0 END) as late_count,
-                        SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status = 'Absent' THEN 1 ELSE 0 END) as absent_count,
+                        SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status IN ('Absent', 'Escaped') THEN 1 ELSE 0 END) as absent_count,
                         SUM(CASE WHEN attendances.excused = TRUE OR attendances.status = 'Excused' THEN 1 ELSE 0 END) as excused_count
                     ")
                     ->groupBy('course', 'year_level', 'section')
@@ -305,7 +335,7 @@ class AttendanceReportService
                         COUNT(id) as total_records,
                         SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Present' THEN 1 ELSE 0 END) as present_count,
                         SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Late' THEN 1 ELSE 0 END) as late_count,
-                        SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Absent' THEN 1 ELSE 0 END) as absent_count,
+                        SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status IN ('Absent', 'Escaped') THEN 1 ELSE 0 END) as absent_count,
                         SUM(CASE WHEN excused = TRUE OR status = 'Excused' THEN 1 ELSE 0 END) as excused_count
                     ")
                     ->groupBy('subject_code')
@@ -335,21 +365,21 @@ class AttendanceReportService
                 $studentQuery = User::where('role', 'student')
                     ->where('student_registration_pending', false);
 
-                if (!empty($params['course'])) {
-                    $studentQuery->where('course', $params['course']);
+                if ($courseParam !== null) {
+                    $studentQuery->where('course', $courseParam);
                 }
-                if (!empty($params['year_level'])) {
-                    $studentQuery->where('year_level', $params['year_level']);
+                if ($yearParam !== null) {
+                    $studentQuery->where('year_level', $yearParam);
                 }
-                if (!empty($params['section'])) {
-                    $studentQuery->where('section', $params['section']);
+                if ($sectionParam !== null) {
+                    $studentQuery->where('section', $sectionParam);
                 }
 
                 $hasEmptyScope = false;
                 if ($scopedSubjectCodes !== null) {
                     $scopedSubjects = Subject::whereIn('code', $scopedSubjectCodes);
-                    if (!empty($params['subject'])) {
-                        $scopedSubjects->where('code', $params['subject']);
+                    if ($subjectParam !== null) {
+                        $scopedSubjects->where('code', $subjectParam);
                     }
 
                     $rosterIds = SubjectRosterService::studentIds($scopedSubjects->get());
@@ -360,7 +390,7 @@ class AttendanceReportService
                     }
                 }
 
-                $students = $hasEmptyScope ? collect() : $studentQuery->get();
+                $students = $hasEmptyScope ? collect() : $studentQuery->limit(5000)->get();
                 $studentIds = $students->modelKeys();
 
                 // Aggregate student attendance stats in SQL instead of hydrating all Attendance models
@@ -368,14 +398,14 @@ class AttendanceReportService
                     ? Attendance::query()
                         ->whereIn('user_id', $studentIds)
                         ->when($scopedSubjectCodes !== null, fn ($q) => $q->whereIn('subject_code', $scopedSubjectCodes))
-                        ->when(!empty($params['subject']), fn ($q) => $q->where('subject_code', $params['subject']))
+                        ->when($subjectParam !== null, fn ($q) => $q->where('subject_code', $subjectParam))
                         ->when(!empty($params['start_date']) && !empty($params['end_date']), fn ($q) => $q->whereBetween('date', [$startDateStr, $endDateStr]))
                         ->selectRaw("
                             user_id,
                             COUNT(*) as total_cnt,
                             SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Present' THEN 1 ELSE 0 END) as present_cnt,
                             SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Late' THEN 1 ELSE 0 END) as late_cnt,
-                            SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status = 'Absent' THEN 1 ELSE 0 END) as absent_cnt,
+                            SUM(CASE WHEN (excused IS NULL OR excused = FALSE) AND status IN ('Absent', 'Escaped') THEN 1 ELSE 0 END) as absent_cnt,
                             SUM(CASE WHEN excused = TRUE OR status = 'Excused' THEN 1 ELSE 0 END) as excused_cnt
                         ")
                         ->groupBy('user_id')

@@ -21,7 +21,7 @@ class ParentAttendanceIndexRequest extends FormRequest
     {
         return [
             'subject' => ['sometimes', 'string', 'max:64'],
-            'status' => ['sometimes', 'string', Rule::in(['Present', 'Late', 'Absent', 'Excused'])],
+            'status' => ['sometimes', 'string', Rule::in(['Present', 'Late', 'Absent', 'Excused', 'Escaped'])],
             'date_from' => ['sometimes', 'date_format:Y-m-d'],
             'date_to' => [
                 'sometimes',

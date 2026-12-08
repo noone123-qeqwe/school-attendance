@@ -73,11 +73,46 @@ class Subject extends Model
         return $this->hasMany(ClassStudentAssistant::class);
     }
 
+    public static function normalizeSemesterValue(mixed $value): ?int
+    {
+        $raw = strtolower(trim((string) $value));
+
+        return match ($raw) {
+            '1', '1st', '1st semester', 'first', 'first semester' => 1,
+            '2', '2nd', '2nd semester', 'second', 'second semester' => 2,
+            '3', 'summer', 'midyear', 'summer term' => 3,
+            default => ctype_digit($raw) ? (int) $raw : null,
+        };
+    }
+
+    /**
+     * All equivalent users.semester string values that match a given subject semester.
+     *
+     * @return array<int, string>
+     */
+    public static function semesterUserValues(mixed $semester): array
+    {
+        $norm = self::normalizeSemesterValue($semester);
+
+        return match ($norm) {
+            1 => ['1', '1st', '1st Semester'],
+            2 => ['2', '2nd', '2nd Semester'],
+            3 => ['3', 'Summer', 'summer'],
+            default => [(string) $semester],
+        };
+    }
+
     public function matchesStudentProfile(User $student): bool
     {
+        $subjectSem = self::normalizeSemesterValue($this->semester);
+        $studentSem = self::normalizeSemesterValue($student->semester);
+        $semesterMatches = ($subjectSem !== null && $studentSem !== null)
+            ? $subjectSem === $studentSem
+            : (string) $this->semester === (string) $student->semester;
+
         return !$student->student_registration_pending
             && (string) $this->year_level === (string) $student->year_level
-            && (string) $this->semester === (string) $student->semester
+            && $semesterMatches
             && (empty($this->course) || $this->course === $student->course)
             && (empty($this->section) || (!empty($student->section)
                 && strcasecmp(trim((string) $this->section), trim((string) $student->section)) === 0));
@@ -94,11 +129,7 @@ class Subject extends Model
             return true;
         }
 
-        return (string) $this->year_level === (string) $student->year_level
-            && (string) $this->semester === (string) $student->semester
-            && (empty($this->course) || $this->course === $student->course)
-            && (empty($this->section) || (!empty($student->section)
-                && strcasecmp(trim((string) $this->section), trim((string) $student->section)) === 0));
+        return $this->matchesStudentProfile($student);
     }
 
     /**
@@ -108,22 +139,22 @@ class Subject extends Model
     public function getAllStudents(): EloquentCollection
     {
         $explicit = $this->enrolledStudents()->where('student_registration_pending', false)->get();
-        
+
         $query = User::where('role', 'student')
             ->where('student_registration_pending', false)
             ->where('year_level', $this->year_level)
-            ->where('semester', $this->semester);
-            
+            ->whereIn('semester', self::semesterUserValues($this->semester));
+
         if (!empty($this->course)) {
             $query->where('course', $this->course);
         }
-        
+
         if (!empty($this->section)) {
             $query->whereRaw('LOWER(TRIM(section)) = ?', [mb_strtolower(trim((string) $this->section))]);
         }
-            
+
         $implicit = $query->get();
-            
+
         return $explicit->merge($implicit)->unique('id')->values();
     }
 

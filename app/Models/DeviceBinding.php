@@ -21,6 +21,11 @@ class DeviceBinding extends Model
         'last_verified_at',
     ];
 
+    protected $hidden = [
+        'device_hash',
+        'session_id',
+    ];
+
     protected $casts = [
         'last_seen_at'     => 'datetime',
         'last_verified_at' => 'datetime',

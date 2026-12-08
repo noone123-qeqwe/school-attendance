@@ -19,7 +19,7 @@ class SystemUpdateController extends Controller
 {
     public function index(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
 
         $activeTab = $request->query('tab', 'updates');
 
@@ -157,50 +157,62 @@ class SystemUpdateController extends Controller
 
         $appVersion = app(\App\Services\ChangelogService::class)->getLatestVersion();
 
-        return view('admin.system_update.index', compact(
-            'activeTab',
-            'isDown',
-            'laravelVersion',
-            'phpVersion',
-            'appEnvironment',
-            'debugMode',
-            'appVersion',
-            'driver',
-            'dbVersion',
-            'dbConnected',
-            'dbLatencyMs',
-            'dbTableCount',
-            'dbSizeBytes',
-            'swVersion',
-            'storageWritable',
-            'bootstrapCacheWritable',
-            'backupsWritable',
-            'diskFreeBytes',
-            'diskTotalBytes',
-            'diskUsedPercent',
-            'requiredExtensions',
-            'allExtensionsLoaded',
-            'memoryLimit',
-            'memoryUsedBytes',
-            'maxExecutionTime',
-            'opcacheEnabled',
-            'pendingMigrationsCount',
-            'pendingMigrations',
-            'allBackups',
-            'recentBackups',
-            'totalBackupCount',
-            'totalBackupSize',
-            'failedJobsCount',
-            'queueSize',
-            'mailHost',
-            'mailConfigured',
-            'healthScore'
-        ));
+        return response()
+            ->view('admin.system_update.index', compact(
+                'activeTab',
+                'isDown',
+                'laravelVersion',
+                'phpVersion',
+                'appEnvironment',
+                'debugMode',
+                'appVersion',
+                'driver',
+                'dbVersion',
+                'dbConnected',
+                'dbLatencyMs',
+                'dbTableCount',
+                'dbSizeBytes',
+                'swVersion',
+                'storageWritable',
+                'bootstrapCacheWritable',
+                'backupsWritable',
+                'diskFreeBytes',
+                'diskTotalBytes',
+                'diskUsedPercent',
+                'requiredExtensions',
+                'allExtensionsLoaded',
+                'memoryLimit',
+                'memoryUsedBytes',
+                'maxExecutionTime',
+                'opcacheEnabled',
+                'pendingMigrationsCount',
+                'pendingMigrations',
+                'allBackups',
+                'recentBackups',
+                'totalBackupCount',
+                'totalBackupSize',
+                'failedJobsCount',
+                'queueSize',
+                'mailHost',
+                'mailConfigured',
+                'healthScore'
+            ))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function runFullUpdate(Request $request)
     {
-        abort_if(!Auth::user()->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+
+        $lock = \Illuminate\Support\Facades\Cache::lock('admin:db-backup-restore', 300);
+        if (!$lock->get()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'A database backup, restore, or system update operation is already in progress. Please wait and try again.',
+            ], 409, ['Cache-Control' => 'private, no-store']);
+        }
+
+        try {
 
         $results = [];
         $overallSuccess = true;
@@ -312,6 +324,16 @@ class SystemUpdateController extends Controller
         $finalAppVer = $newAppVer ?? app(\App\Services\VersionService::class)->getVersion();
         $currentBuild = app(\App\Services\VersionService::class)->getBuild();
 
+        activity('system')
+            ->causedBy(Auth::user())
+            ->withProperties([
+                'success' => $overallSuccess,
+                'app_version' => 'v' . ltrim($finalAppVer, 'v'),
+                'build' => $currentBuild,
+                'ip' => $request->ip(),
+            ])
+            ->log('Executed full system update');
+
         return response()->json([
             'success' => $overallSuccess,
             'message' => $overallSuccess ? 'Full 1-click system update completed and broadcasted to all users successfully!' : 'System update completed with warnings or migration errors.',
@@ -321,7 +343,10 @@ class SystemUpdateController extends Controller
             'app_version' => 'v' . ltrim($finalAppVer, 'v'),
             'build' => $currentBuild,
             'timestamp' => now()->format('M d, Y h:i:s A')
-        ]);
+        ], 200, ['Cache-Control' => 'private, no-store']);
+        } finally {
+            $lock->release();
+        }
     }
 
     public function runMigrations(Request $request)

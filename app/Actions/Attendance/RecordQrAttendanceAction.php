@@ -207,7 +207,7 @@ class RecordQrAttendanceAction
             ];
 
             broadcast(new TeacherAttendanceUpdated(
-                (int) $session->created_by,
+                (int) ($subject->instructor_id ?: $session->created_by),
                 $student->name,
                 $session->subject_code,
                 $status,

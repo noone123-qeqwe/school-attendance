@@ -24,34 +24,35 @@ class GuestExcuseController extends Controller
         // Check if an excuse already exists
         $existing = ExcuseSubmission::where('attendance_id', $attendance->id)->first();
         if ($existing) {
-            return view('parent.guest-excuse-result', [
+            return response()->view('parent.guest-excuse-result', [
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => $existing,
                 'message' => 'An excuse letter has already been submitted for this attendance record.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         if ((bool) $attendance->excused) {
-            return view('parent.guest-excuse-result', [
+            return response()->view('parent.guest-excuse-result', [
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => null,
                 'message' => 'This attendance record has already been marked as excused.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         if (!in_array($attendance->status, ['Absent', 'Late'], true)
             || ($attendance->date && $attendance->date->isAfter(now('Asia/Manila')->endOfDay()))) {
-            return view('parent.guest-excuse-result', [
+            return response()->view('parent.guest-excuse-result', [
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => null,
                 'message' => 'An excuse can only be submitted for a recorded absence or late arrival.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
-        return view('parent.guest-excuse', compact('attendance'));
+        return response()->view('parent.guest-excuse', compact('attendance'))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function storeExcuse(Request $request, Attendance $attendance)
@@ -67,12 +68,12 @@ class GuestExcuseController extends Controller
         // Fast pre-check before validating/storing attachment
         $existing = ExcuseSubmission::where('attendance_id', $attendance->id)->first();
         if ($existing) {
-            return view('parent.guest-excuse-result', [
+            return response()->view('parent.guest-excuse-result', [
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => $existing,
                 'message' => 'An excuse letter has already been submitted for this attendance record.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         $request->validate([
@@ -148,12 +149,12 @@ class GuestExcuseController extends Controller
         } catch (QueryException) {
             $cleanupFile($filePath);
             $existing = ExcuseSubmission::where('attendance_id', $attendance->id)->first();
-            return view('parent.guest-excuse-result', [
+            return response()->view('parent.guest-excuse-result', [
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => $existing,
                 'message' => 'An excuse letter has already been submitted for this attendance record.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\Throwable $e) {
             $cleanupFile($filePath);
             throw $e;
@@ -166,12 +167,12 @@ class GuestExcuseController extends Controller
 
         if (!$result['created']) {
             $cleanupFile($filePath);
-            return view('parent.guest-excuse-result', [
+            return response()->view('parent.guest-excuse-result', [
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => $result['excuse'],
                 'message' => 'An excuse letter has already been submitted for this attendance record.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         $excuse = $result['excuse'];
@@ -229,12 +230,12 @@ class GuestExcuseController extends Controller
             }
         }
 
-        return view('parent.guest-excuse-result', [
+        return response()->view('parent.guest-excuse-result', [
             'status' => 'success',
             'attendance' => $attendance,
             'excuse' => $excuse,
             'message' => 'Your excuse letter has been successfully submitted and is pending teacher review.'
-        ]);
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }
 

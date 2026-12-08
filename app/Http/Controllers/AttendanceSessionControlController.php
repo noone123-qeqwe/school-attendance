@@ -32,7 +32,8 @@ class AttendanceSessionControlController extends Controller
                 'at' => $activity->created_at->toIso8601String(),
             ]);
 
-        return response()->json(['events' => $events, 'updated_at' => now()->toIso8601String()]);
+        return response()->json(['events' => $events, 'updated_at' => now()->toIso8601String()])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function extend(ExtendAttendanceSessionRequest $request, AttendanceSession $session)
@@ -85,6 +86,6 @@ class AttendanceSessionControlController extends Controller
             'session_id' => $session->id,
             'session_end' => $session->session_ends_at->timestamp,
             'message' => 'Attendance session extended.',
-        ]);
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }

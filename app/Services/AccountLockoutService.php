@@ -72,6 +72,73 @@ class AccountLockoutService
     }
 
     /**
+     * Canonical lockout identifier bound to a resolved User primary key so
+     * varying email / student_number / employee_id / phone aliases cannot bypass lockout.
+     */
+    public function canonicalIdentifierForUser(\App\Models\User $user): string
+    {
+        return 'uid:' . $user->id;
+    }
+
+    /**
+     * Check if a resolved user account is locked out under its canonical ID or known identifiers.
+     */
+    public function isUserLocked(\App\Models\User $user): bool
+    {
+        if ($this->isAccountLocked($this->canonicalIdentifierForUser($user))) {
+            return true;
+        }
+
+        foreach (array_filter([$user->email, $user->student_number, $user->employee_id, $user->phone]) as $alias) {
+            if ($this->isAccountLocked((string) $alias)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Record a failed attempt against both the raw identifier and canonical user ID (when resolved).
+     */
+    public function recordFailedAttemptForUser(?\App\Models\User $user, ?string $identifier, ?string $ip): array
+    {
+        $result = $this->recordFailedAttempt($identifier, $ip);
+
+        if ($user) {
+            $canonicalKey = $this->accountKey($this->canonicalIdentifierForUser($user));
+            if ($canonicalKey) {
+                $canonicalAttempts = $this->incrementCounter($canonicalKey, self::MAX_ATTEMPTS);
+                $canonicalLocked = $canonicalAttempts >= self::MAX_ATTEMPTS;
+                $result['locked'] = $result['locked'] || $canonicalLocked;
+                $result['attempts'] = max((int) $result['attempts'], $canonicalAttempts);
+                $result['remaining_attempts'] = min((int) $result['remaining_attempts'], max(0, self::MAX_ATTEMPTS - $canonicalAttempts));
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Clear account-scoped lockout counters for a user (never clears shared IP brute-force counters).
+     */
+    public function clearForUser(\App\Models\User $user, ?string $submittedIdentifier = null): void
+    {
+        $identifiers = array_filter([
+            $this->canonicalIdentifierForUser($user),
+            $submittedIdentifier,
+            $user->email,
+            $user->student_number,
+            $user->employee_id,
+            $user->phone,
+        ]);
+
+        foreach (array_unique($identifiers) as $id) {
+            $this->clear((string) $id, null);
+        }
+    }
+
+    /**
      * Check if the specific account identifier is locked out.
      */
     public function isAccountLocked(?string $identifier): bool
@@ -103,19 +170,25 @@ class AccountLockoutService
     }
 
     /**
-     * Get remaining lockout seconds for an account or IP.
+     * Get remaining lockout seconds for an account or IP (only for counters actually locked).
      */
     public function getRemainingSeconds(?string $identifier, ?string $ip): int
     {
         $accKey = $this->accountKey($identifier);
         $ipKey  = $this->ipKey($ip);
 
-        $accExpiry = $accKey ? (int) Cache::get($accKey . ':expires_at', 0) : 0;
-        $ipExpiry  = $ipKey ? (int) Cache::get($ipKey . ':expires_at', 0) : 0;
-
         $now = now()->timestamp;
-        $accRemaining = max(0, $accExpiry - $now);
-        $ipRemaining  = max(0, $ipExpiry - $now);
+        $accRemaining = 0;
+        if ($accKey && (int) Cache::get($accKey . ':attempts', 0) >= self::MAX_ATTEMPTS) {
+            $accExpiry = (int) Cache::get($accKey . ':expires_at', 0);
+            $accRemaining = max(0, $accExpiry - $now);
+        }
+
+        $ipRemaining = 0;
+        if ($ipKey && !$this->isPrivateOrLoopbackIp($ip) && (int) Cache::get($ipKey . ':attempts', 0) >= self::IP_MAX_ATTEMPTS) {
+            $ipExpiry = (int) Cache::get($ipKey . ':expires_at', 0);
+            $ipRemaining = max(0, $ipExpiry - $now);
+        }
 
         return max($accRemaining, $ipRemaining, 0);
     }
@@ -195,21 +268,17 @@ class AccountLockoutService
     }
 
     /**
-     * Clear failed login attempts after successful authentication.
+     * Clear failed login attempts for an account after successful authentication.
+     * Deliberately leaves IP-wide brute-force counters intact so logging into a
+     * disposable attacker account cannot wipe an IP's failed-attempt counter.
      */
     public function clear(?string $identifier, ?string $ip): void
     {
         $accKey = $this->accountKey($identifier);
-        $ipKey  = $this->ipKey($ip);
 
         if ($accKey) {
             Cache::forget($accKey . ':attempts');
             Cache::forget($accKey . ':expires_at');
-        }
-
-        if ($ipKey) {
-            Cache::forget($ipKey . ':attempts');
-            Cache::forget($ipKey . ':expires_at');
         }
     }
 

@@ -22,16 +22,22 @@ class RecoveryCodeController extends Controller
         $identifier = trim($request->identifier);
         $ip = $request->ip();
 
-        if ($lockoutService->isAccountLocked($identifier) || $lockoutService->isLocked($identifier, $ip)) {
-            $seconds = max(60, $lockoutService->getRemainingSeconds($identifier, $ip));
+        $user = User::findByIdentifier($identifier, false);
+
+        if ($lockoutService->isAccountLocked($identifier)
+            || $lockoutService->isLocked($identifier, $ip)
+            || ($user && $lockoutService->isUserLocked($user))) {
+            $seconds = max(
+                60,
+                $lockoutService->getRemainingSeconds($identifier, $ip),
+                $user ? $lockoutService->getRemainingSeconds($lockoutService->canonicalIdentifierForUser($user), $ip) : 0
+            );
             $minutes = (int) ceil($seconds / 60);
 
             return back()->withErrors([
                 'identifier' => "Too many failed sign-in attempts. Please wait {$minutes} minute(s) before trying again.",
             ])->withInput($request->only('identifier'));
         }
-
-        $user = User::findByIdentifier($identifier, false);
 
         if (!$user) {
             $lockoutService->recordFailedAttempt($identifier, $ip);
@@ -72,16 +78,16 @@ class RecoveryCodeController extends Controller
         });
 
         if (!$validCode) {
-            $lockoutService->recordFailedAttempt($identifier, $ip);
+            $lockoutService->recordFailedAttemptForUser($user, $identifier, $ip);
             return back()->withErrors(['identifier' => 'Invalid credentials or recovery code.'])->withInput($request->only('identifier'));
         }
 
-        $lockoutService->clear($identifier, $ip);
+        $lockoutService->clearForUser($user, $identifier);
 
         // Log the user in
         Auth::login($user, true);
         $request->session()->regenerate();
-        $request->session()->forget('admin_2fa_verified');
+        \App\Http\Middleware\AdminTwoFactor::clear($request);
         $request->session()->put('user_role', $user->role);
         $request->session()->put('login_timestamp', now()->toString());
 
@@ -105,24 +111,28 @@ class RecoveryCodeController extends Controller
     public function generate(Request $request)
     {
         $user = Auth::user();
-        
-        // Delete any existing unused codes
-        RecoveryCode::where('user_id', $user->id)->where('used', false)->delete();
 
-        $recoveryCodes = [];
-        for ($i = 0; $i < 5; $i++) {
-            $rawCode = strtoupper(\Illuminate\Support\Str::random(4) . '-' . \Illuminate\Support\Str::random(4));
-            $recoveryCodes[] = $rawCode;
-            
-            RecoveryCode::create([
-                'user_id' => $user->id,
-                'code' => Hash::make($rawCode),
-            ]);
-        }
+        $recoveryCodes = DB::transaction(function () use ($user): array {
+            // Delete any existing unused codes atomically with replacement creation
+            RecoveryCode::where('user_id', $user->id)->where('used', false)->delete();
+
+            $codes = [];
+            for ($i = 0; $i < 5; $i++) {
+                $rawCode = strtoupper(\Illuminate\Support\Str::random(4) . '-' . \Illuminate\Support\Str::random(4));
+                $codes[] = $rawCode;
+
+                RecoveryCode::create([
+                    'user_id' => $user->id,
+                    'code' => Hash::make($rawCode),
+                ]);
+            }
+
+            return $codes;
+        });
 
         return response()->json([
             'success' => true,
-            'codes' => $recoveryCodes
-        ]);
+            'codes' => $recoveryCodes,
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }

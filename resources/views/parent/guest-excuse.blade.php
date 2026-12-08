@@ -408,14 +408,14 @@
                 <!-- Student Banner -->
                 <div class="student-banner">
                     <div class="student-avatar">
-                        {{ strtoupper(substr($attendance->user->name ?? 'S', 0, 1)) }}
+                        {{ strtoupper(substr($attendance->user?->name ?? 'S', 0, 1)) }}
                     </div>
                     <div class="student-meta">
-                        <div class="student-name">{{ $attendance->user->name }}</div>
+                        <div class="student-name">{{ $attendance->user?->name ?? 'Student' }}</div>
                         <div class="student-sub">
-                            Student ID: <strong>{{ $attendance->user->student_number ?? 'N/A' }}</strong>
-                            @if($attendance->user->course)
-                                &bull; {{ $attendance->user->course }} {{ $attendance->user->section }}
+                            Student ID: <strong>{{ $attendance->user?->student_number ?? 'N/A' }}</strong>
+                            @if($attendance->user?->course)
+                                &bull; {{ $attendance->user?->course }} {{ $attendance->user?->section }}
                             @endif
                         </div>
                     </div>

@@ -108,7 +108,7 @@ class Attendance extends Model
             if ($attendance->status === 'Absent' && ($isNewAbsentRecord || $statusChangedToAbsent) && !$attendance->excused) {
                 try {
                     $student = $attendance->user;
-                    if (!$student) {
+                    if (!$student || !$student->isStudent()) {
                         return;
                     }
 
@@ -251,6 +251,7 @@ class Attendance extends Model
 
         // 1. Primary lookup: user_id + date + (subject_id or subject_code)
         $findExisting = function () use ($attributes, $userId, $date, $subjectId, $subjectCode) {
+            $inTx = \Illuminate\Support\Facades\DB::transactionLevel() > 0;
             $query = static::withTrashed();
             if ($userId && $date) {
                 $query->where('user_id', $userId)->where('date', $date);
@@ -264,9 +265,16 @@ class Attendance extends Model
                         $q->where('subject_code', $subjectCode);
                     }
                 });
+                if ($inTx) {
+                    $query->lockForUpdate();
+                }
                 return $query->first();
             }
-            return static::withTrashed()->where($attributes)->first();
+            $fallback = static::withTrashed()->where($attributes);
+            if ($inTx) {
+                $fallback->lockForUpdate();
+            }
+            return $fallback->first();
         };
 
         $instance = $findExisting();
@@ -282,7 +290,9 @@ class Attendance extends Model
         }
 
         try {
-            return static::create($allData);
+            // Wrap create in a nested transaction (SQL SAVEPOINT) so a unique-key collision
+            // never puts an outer PostgreSQL transaction into SQLSTATE[25P02] aborted state.
+            return \Illuminate\Support\Facades\DB::transaction(static fn () => static::create($allData));
         } catch (\Illuminate\Database\QueryException $e) {
             // Check for unique key constraint collision (code 23000 or 23505)
             $instance = $findExisting();

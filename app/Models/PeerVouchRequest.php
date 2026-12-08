@@ -14,6 +14,11 @@ class PeerVouchRequest extends Model
         'expires_at', 'consumed_at',
     ];
 
+    protected $hidden = [
+        'nonce_hash',
+        'decision_mac',
+    ];
+
     protected $casts = ['expires_at' => 'datetime', 'consumed_at' => 'datetime'];
 
     /** @return BelongsTo<AttendanceSession, $this> */

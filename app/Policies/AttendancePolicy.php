@@ -26,6 +26,10 @@ class AttendancePolicy
      */
     public function view(User $user, Attendance $attendance): bool
     {
+        if (!$user->isActive()) {
+            return false;
+        }
+
         if ($user->role === 'admin') {
             return true;
         }
@@ -33,7 +37,7 @@ class AttendancePolicy
         if ($user->role === 'teacher') {
             return $this->teacherOwnsAttendance($user, $attendance);
         }
-        
+
         return (int) $user->id === (int) $attendance->user_id;
     }
 
@@ -42,7 +46,7 @@ class AttendancePolicy
      */
     public function create(User $user): bool
     {
-        return $user->role === 'teacher' || $user->role === 'student';
+        return $user->isActive() && ($user->role === 'teacher' || $user->role === 'student');
     }
 
     /**
@@ -54,7 +58,7 @@ class AttendancePolicy
             return true;
         }
 
-        if ($user->role === 'teacher') {
+        if ($user->isActive() && $user->role === 'teacher') {
             return $this->teacherOwnsAttendance($user, $attendance);
         }
 

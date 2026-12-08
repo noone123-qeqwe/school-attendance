@@ -297,6 +297,22 @@ class OtpService
             $registeredEmail = strtolower(trim((string) $user->email));
         }
 
+        $attemptKey = $userId ?: $cleanIdentifier;
+        if (Otp::hasExceededVerifyAttempts($attemptKey, $purpose)) {
+            Otp::invalidatePrevious($cleanIdentifier, $purpose);
+            if ($registeredEmail && $registeredEmail !== $cleanIdentifier) {
+                Otp::invalidatePrevious($registeredEmail, $purpose);
+            }
+            if ($userId) {
+                Otp::invalidatePrevious($userId, $purpose);
+            }
+            return [
+                'success' => false,
+                'status'  => 'locked',
+                'message' => 'Too many failed verification attempts. This code has been invalidated. Please request a new one.',
+            ];
+        }
+
         // Look for matching active OTP record (matched by clean identifier, registered email, or user ID)
         $otpRecord = Otp::where('purpose', $purpose)
             ->whereCode($cleanCode, $purpose, $userId, $cleanIdentifier, $registeredEmail)
@@ -372,9 +388,21 @@ class OtpService
             ];
         }
 
-        // Successfully verified
+        // Atomically consume the OTP so concurrent verification requests cannot replay it
+        $consumed = Otp::whereKey($otpRecord->id)
+            ->where('used', false)
+            ->update(['used' => true]);
+
+        if ($consumed !== 1) {
+            return [
+                'success' => false,
+                'status'  => 'invalid',
+                'message' => 'Invalid or already used verification code. Please request a new one.',
+            ];
+        }
+
         Otp::clearFailedVerify($userId ?: $cleanIdentifier, $purpose);
-        $otpRecord->forceFill(['used' => true])->save();
+        $otpRecord->used = true;
 
         // Resolve authoritative user ID from all available sources
         $authoritativeUserId = $userId ?: ($otpRecord->user_id ?? $user?->id);

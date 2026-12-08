@@ -63,18 +63,56 @@ class ActivityLogController extends Controller
     {
         abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only super administrators and auditors can export activity logs.');
 
-        $query = $this->buildQuery($request)->limit(10000);
+        $baseQuery = $this->buildQuery($request)->orderByDesc('id');
         $filename = 'activity-logs-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.csv';
+        $maxRows = 10000;
+        $chunkSize = 500;
 
         activity('security')
             ->causedBy(Auth::user())
             ->withProperties(['ip' => $request->ip(), 'filename' => $filename])
             ->log('Exported activity logs CSV');
 
-        $response = Excel::download(new ActivityLogExport($query), $filename);
-        $response->headers->set('Cache-Control', 'private, no-store');
+        $exporter = new ActivityLogExport(clone $baseQuery);
 
-        return $response;
+        return response()->streamDownload(static function () use ($baseQuery, $exporter, $maxRows, $chunkSize): void {
+            $handle = fopen('php://output', 'wb');
+            if ($handle === false) {
+                return;
+            }
+
+            fputcsv($handle, $exporter->headings());
+
+            $exported = 0;
+            $page = 1;
+            while ($exported < $maxRows) {
+                $remaining = $maxRows - $exported;
+                $batchSize = min($chunkSize, $remaining);
+                $rows = (clone $baseQuery)->forPage($page, $chunkSize)->limit($batchSize)->get();
+                if ($rows->isEmpty()) {
+                    break;
+                }
+
+                foreach ($rows as $row) {
+                    fputcsv($handle, $exporter->map($row));
+                    $exported++;
+                    if ($exported >= $maxRows) {
+                        break;
+                    }
+                }
+
+                if ($rows->count() < $chunkSize) {
+                    break;
+                }
+
+                $page++;
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     private function buildQuery(Request $request)

@@ -70,9 +70,14 @@ class ProfilePhotoController extends Controller
                         $consent->update($user, $user, 'adult_student');
                     }
                     PeerFaceEnrollment::where('user_id', $user->id)
+                        ->where('verifier_subject_ref', 'local_profile_face_' . $user->id)
                         ->whereNotNull('revoked_at')
                         ->update(['revoked_at' => null, 'consented_at' => now()]);
                 });
+                activity('biometric')
+                    ->causedBy($user)
+                    ->withProperties(['mode' => 'multi_view', 'ip' => $request->ip()])
+                    ->log('Updated camera face enrollment');
             } catch (\Throwable $e) {
                 Log::error('Multi-view face enrollment storage failed', ['user_id' => $user->id, 'exception' => $e::class]);
                 return response()->json(['success' => false, 'message' => 'The face captures could not be saved securely. Please retry.'], 500);
@@ -176,14 +181,14 @@ class ProfilePhotoController extends Controller
 
         $storedPath = null;
         try {
-            // Secure internal filename generation
-            $extension = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'jpg');
-            if (!in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif'])) {
+            // Secure internal filename generation (prefer server-detected MIME extension over client filename)
+            $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'jpg');
+            if (!in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
                 $extension = 'jpg';
             }
             $safeFilename = Str::uuid()->toString() . '.' . $extension;
 
-            // Handle cloud storage if Cloudinary is explicitly configured, otherwise store to public disk
+            // Handle cloud storage if Cloudinary is explicitly configured, otherwise store EXIF-stripped image to public disk
             if (config('filesystems.default') === 'cloudinary' && config('filesystems.disks.cloudinary.url')) {
                 $uploaded = app(\Cloudinary\Cloudinary::class)->uploadApi()->upload($file->getRealPath(), [
                     'folder' => 'profile_images',
@@ -191,7 +196,15 @@ class ProfilePhotoController extends Controller
                 ]);
                 $storedPath = isset($uploaded['secure_url']) ? (string) $uploaded['secure_url'] : null;
             } else {
-                $storedPath = $file->storeAs('profile_images', $safeFilename, 'public');
+                $reencoded = $this->stripExifForPublicImage($file->get(), $extension);
+                if ($reencoded !== null) {
+                    $targetPath = 'profile_images/' . Str::uuid()->toString() . '.' . $reencoded['ext'];
+                    if (Storage::disk('public')->put($targetPath, $reencoded['bytes'])) {
+                        $storedPath = $targetPath;
+                    }
+                } else {
+                    $storedPath = $file->storeAs('profile_images', $safeFilename, 'public');
+                }
             }
             if (!is_string($storedPath) || $storedPath === '') {
                 throw new \RuntimeException('Profile photo storage failed.');
@@ -204,7 +217,7 @@ class ProfilePhotoController extends Controller
                 $user->save();
             });
 
-            if ($previousPath && !str_starts_with($previousPath, 'http')) {
+            if ($this->isSafeLocalProfileImagePath($previousPath)) {
                 Storage::disk('public')->delete($previousPath);
             }
 
@@ -296,7 +309,7 @@ class ProfilePhotoController extends Controller
                 }
             });
 
-            if ($previousPath && !str_starts_with($previousPath, 'http')) {
+            if ($this->isSafeLocalProfileImagePath($previousPath)) {
                 Storage::disk('public')->delete($previousPath);
             }
 
@@ -333,6 +346,63 @@ class ProfilePhotoController extends Controller
             }
 
             return back()->with('error', 'Unable to remove profile picture. Please try again.');
+        }
+    }
+
+    private function isSafeLocalProfileImagePath(?string $path): bool
+    {
+        if (!is_string($path) || $path === '' || str_starts_with($path, 'http')) {
+            return false;
+        }
+
+        $normalized = str_replace('\\', '/', ltrim($path, '/'));
+
+        return str_starts_with($normalized, 'profile_images/')
+            && !str_contains($normalized, '..')
+            && !str_contains($normalized, "\0");
+    }
+
+    /**
+     * Re-encode non-animated raster images via GD so EXIF/GPS metadata is stripped before public storage.
+     *
+     * @return array{bytes: string, ext: string}|null
+     */
+    private function stripExifForPublicImage(string $rawBytes, string $extension): ?array
+    {
+        if ($extension === 'gif' || !function_exists('imagecreatefromstring')) {
+            return null;
+        }
+
+        $img = @imagecreatefromstring($rawBytes);
+        if ($img === false) {
+            return null;
+        }
+
+        try {
+            ob_start();
+            if ($extension === 'png' && function_exists('imagepng')) {
+                imagesavealpha($img, true);
+                imagepng($img, null, 6);
+                $outExt = 'png';
+            } elseif ($extension === 'webp' && function_exists('imagewebp')) {
+                imagesavealpha($img, true);
+                imagewebp($img, null, 88);
+                $outExt = 'webp';
+            } elseif (function_exists('imagejpeg')) {
+                imagejpeg($img, null, 88);
+                $outExt = 'jpg';
+            } else {
+                ob_end_clean();
+                return null;
+            }
+            $bytes = ob_get_clean();
+            if (!is_string($bytes) || $bytes === '') {
+                return null;
+            }
+
+            return ['bytes' => $bytes, 'ext' => $outExt];
+        } finally {
+            imagedestroy($img);
         }
     }
 }

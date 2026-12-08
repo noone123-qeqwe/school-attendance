@@ -36,7 +36,7 @@ class OtpApiController extends Controller
                 'status' => 'error',
                 'success' => false,
                 'message' => 'Invalid verification purpose.',
-            ], 422);
+            ], 422)->header('Cache-Control', 'private, no-store');
         }
 
         // 1. Enforce OTP Cooldown by identifier
@@ -124,6 +124,7 @@ class OtpApiController extends Controller
                     }
                 }
             } catch (\Exception $e) {
+                $otp->forceFill(['used' => true])->save();
                 Log::error("API OTP Mail failed: " . $e->getMessage());
                 if (!in_array($purpose, ['forgot_password', 'reset'], true)) {
                     return response()->json([
@@ -136,9 +137,9 @@ class OtpApiController extends Controller
                 }
             }
         } else {
-            // Unregistered user / guest OTP
+            // Unregistered user / guest OTP (HMAC-derived using APP_KEY + purpose + identifier)
             $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-            $hash = hash('sha256', $code);
+            $hash = Otp::hashCode($code, $purpose, 'e:' . $identifier);
             $cacheKey = 'guest_otp:' . sha1($identifier . ':' . $purpose);
             Cache::put($cacheKey, $hash, now()->addMinutes(10));
 
@@ -174,7 +175,7 @@ class OtpApiController extends Controller
             'success'          => true,
             'message'          => 'If the account is registered, an OTP has been sent.',
             'cooldown_seconds' => Otp::COOLDOWN_SECONDS,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -197,7 +198,7 @@ class OtpApiController extends Controller
                 'status' => 'error',
                 'success' => false,
                 'message' => 'Invalid verification purpose.',
-            ], 422);
+            ], 422)->header('Cache-Control', 'private, no-store');
         }
 
         // Resolve user by email, student_number, or employee_id
@@ -215,7 +216,7 @@ class OtpApiController extends Controller
                 'status' => 'error',
                 'success' => false,
                 'message' => 'Too many failed verification attempts. This OTP has been invalidated. Please request a new one.',
-            ], 422);
+            ], 422)->header('Cache-Control', 'private, no-store');
         }
 
         $otpRecord = null;
@@ -234,7 +235,8 @@ class OtpApiController extends Controller
         } else {
             $cacheKey   = 'guest_otp:' . sha1($identifier . ':' . $purpose);
             $hashedCode = Cache::get($cacheKey);
-            if ($hashedCode && hash_equals($hashedCode, hash('sha256', $code))) {
+            $expectedGuestHash = Otp::hashCode($code, $purpose, 'e:' . $identifier);
+            if (is_string($hashedCode) && hash_equals($hashedCode, $expectedGuestHash)) {
                 $otpRecord = (object) ['is_guest' => true, 'cacheKey' => $cacheKey];
             }
         }
@@ -254,7 +256,7 @@ class OtpApiController extends Controller
                     'status' => 'error',
                     'success' => false,
                     'message' => 'Too many failed verification attempts. This OTP has been invalidated. Please request a new one.',
-                ], 422);
+                ], 422)->header('Cache-Control', 'private, no-store');
             }
 
             return response()->json([
@@ -262,21 +264,28 @@ class OtpApiController extends Controller
                 'success' => false,
                 'message' => 'Invalid or expired OTP. (' . (Otp::MAX_VERIFY_ATTEMPTS - $fails) . ' attempts remaining)',
                 'remaining_attempts' => max(0, Otp::MAX_VERIFY_ATTEMPTS - $fails),
-            ], 422);
+            ], 422)->header('Cache-Control', 'private, no-store');
         }
 
-        Otp::clearFailedVerify($userId, $purpose);
         if (isset($otpRecord->is_guest)) {
             Cache::forget($otpRecord->cacheKey);
         } elseif ($purpose !== 'forgot_password') {
-            $otpRecord->forceFill(['used' => true])->save();
+            $consumed = Otp::whereKey($otpRecord->id)->where('used', false)->update(['used' => true]);
+            if ($consumed !== 1) {
+                return response()->json([
+                    'status' => 'error',
+                    'success' => false,
+                    'message' => 'Invalid or expired OTP.',
+                ], 422)->header('Cache-Control', 'private, no-store');
+            }
         }
+        Otp::clearFailedVerify($userId, $purpose);
 
         return response()->json([
             'status' => 'success',
             'success' => true,
             'message' => 'OTP verified successfully.',
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -345,7 +354,7 @@ class OtpApiController extends Controller
         // 3. Look up account
         if (!empty($rawAccountId)) {
             $user = User::findByAccountId($rawAccountId);
-            if (!$user) {
+            if (!$user || !$user->isActive()) {
                 if ($cleanEmail !== '') Otp::setCooldown($cleanEmail, 'forgot_password');
                 Otp::setCooldown($rawAccountId, 'forgot_password');
                 Otp::setCooldown($ip, 'forgot_password');
@@ -355,7 +364,7 @@ class OtpApiController extends Controller
                     'success' => false,
                     'error'   => 'ACCOUNT_NOT_FOUND',
                     'message' => 'Unable to verify the account. Please check your Student ID and email address.',
-                ], 422);
+                ], 422)->header('Cache-Control', 'private, no-store');
             }
 
             // 4. Retrieve registered email and compare against entered email
@@ -383,7 +392,7 @@ class OtpApiController extends Controller
         if (!empty($rawAccountId)) Otp::setCooldown($rawAccountId, 'forgot_password');
         Otp::setCooldown($ip, 'forgot_password');
 
-        if ($user) {
+        if ($user && $user->isActive() && !empty($registeredEmail) && filter_var($registeredEmail, FILTER_VALIDATE_EMAIL)) {
             $otp = Otp::generateForEmail($registeredEmail, 'forgot_password', $user->id);
             $maskedEmail = \App\Services\OtpService::maskEmail($registeredEmail);
 
@@ -394,6 +403,7 @@ class OtpApiController extends Controller
                     Log::error("API Password Reset Mail rejected by provider for [{$registeredEmail}]: " . $delivery->error);
                 }
             } catch (\Exception $e) {
+                $otp->forceFill(['used' => true])->save();
                 Log::error("API Password Reset Mail failed: " . $e->getMessage());
             }
         } else {
@@ -406,7 +416,7 @@ class OtpApiController extends Controller
             'message'          => "If your account is registered, a password reset code has been sent.",
             'masked_email'     => $maskedEmail,
             'cooldown_seconds' => Otp::COOLDOWN_SECONDS,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -443,12 +453,12 @@ class OtpApiController extends Controller
             $user = User::findByIdentifier($rawIdentifier);
         }
 
-        if (!$user) {
+        if (!$user || !$user->isActive()) {
             Otp::recordFailedVerify($rawIdentifier ?: 'unknown', 'forgot_password');
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Invalid or expired reset code.',
-            ], 422);
+            ], 422)->header('Cache-Control', 'private, no-store');
         }
 
         if (Otp::hasExceededVerifyAttempts($user->id, 'forgot_password')) {
@@ -495,14 +505,31 @@ class OtpApiController extends Controller
             ], 422);
         }
 
+        $consumed = Otp::whereKey($otpRecord->id)
+            ->where('used', false)
+            ->update(['used' => true]);
+
+        if ($consumed !== 1) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Invalid or expired reset code.',
+            ], 422)->header('Cache-Control', 'private, no-store');
+        }
+
         Otp::clearFailedVerify($user->id, 'forgot_password');
-        $otpRecord->forceFill(['used' => true])->save();
         $user->forceFill([
             'password' => Hash::make($request->password),
             'email_verified_at' => $user->email_verified_at ?? now(),
             'must_change_password' => false,
+            'remember_token' => \Illuminate\Support\Str::random(60),
         ])->save();
         $user->tokens()->delete();
+        if (config('session.driver') === 'database') {
+            \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->delete();
+        }
+        app(\App\Services\AccountLockoutService::class)->clearForUser($user);
 
         // Invalidate any remaining forgot_password OTPs for this user
         Otp::invalidatePrevious($user->email, 'forgot_password');
@@ -511,7 +538,7 @@ class OtpApiController extends Controller
         return response()->json([
             'status'  => 'success',
             'message' => 'Password reset successfully.',
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**
@@ -519,7 +546,7 @@ class OtpApiController extends Controller
      */
     public function sendEmailVerification(Request $request)
     {
-        $email = strtolower(trim((string) $request->input('email', $request->user()->email ?? '')));
+        $email = strtolower(trim((string) $request->input('email', $request->user()?->email ?? '')));
         $ip = $request->ip() ?: 'unknown';
 
         // Enforce cooldown per email
@@ -577,19 +604,22 @@ class OtpApiController extends Controller
 
         $user = User::where('email', $email)->first();
 
+        $otpModel = null;
         if ($user) {
-            $otp = Otp::generate($user->id, 'email_verify');
-            $code = $otp->code;
+            $otpModel = Otp::generate($user->id, 'email_verify');
+            $code = $otpModel->code;
         } else {
             $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-            $hash = hash('sha256', $code);
+            $hash = Otp::hashCode($code, 'email_verify', 'e:' . $email);
             Cache::put('guest_otp:' . sha1($email . ':email_verify'), $hash, now()->addMinutes(10));
         }
 
         try {
             $delivery = app(EmailDeliveryService::class)->sendOtp($email, $code, 'email_verify', $user ? $user->name : 'User');
             if (!$delivery->success) {
-                if (!$user) {
+                if ($otpModel) {
+                    $otpModel->forceFill(['used' => true])->save();
+                } else {
                     Cache::forget('guest_otp:' . sha1($email . ':email_verify'));
                 }
                 return response()->json([
@@ -598,11 +628,13 @@ class OtpApiController extends Controller
                     'category' => 'unavailable',
                     'error'    => 'EMAIL_UNAVAILABLE',
                     'message'  => 'Unable to verify this email address. The verification code could not be delivered. Please check that the mailbox exists and can receive email.',
-                ], 422);
+                ], 422)->header('Cache-Control', 'private, no-store');
             }
         } catch (\Exception $e) {
             Log::error("Email verify mail failed: " . $e->getMessage());
-            if (!$user) {
+            if ($otpModel) {
+                $otpModel->forceFill(['used' => true])->save();
+            } else {
                 Cache::forget('guest_otp:' . sha1($email . ':email_verify'));
             }
             return response()->json([
@@ -611,7 +643,7 @@ class OtpApiController extends Controller
                 'category' => 'unavailable',
                 'error'    => 'EMAIL_UNAVAILABLE',
                 'message'  => 'Unable to verify this email address. The verification code could not be delivered. Please check that the mailbox exists and can receive email.',
-            ], 422);
+            ], 422)->header('Cache-Control', 'private, no-store');
         }
 
         return response()->json([
@@ -619,6 +651,6 @@ class OtpApiController extends Controller
             'success' => true,
             'message' => 'Verification email sent successfully.',
             'cooldown_seconds' => Otp::COOLDOWN_SECONDS,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 }

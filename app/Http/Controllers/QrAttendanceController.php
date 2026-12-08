@@ -164,13 +164,7 @@ class QrAttendanceController extends Controller
 
     private function buildScanUrl(string $token, Carbon $sessionEndTime): string
     {
-        try {
-            $baseUrl = request()->schemeAndHttpHost();
-        } catch (\Throwable $e) {
-            $baseUrl = config('app.url');
-        }
-
-        return rtrim($baseUrl, '/') . '/qr/scan/' . urlencode($token);
+        return route('qr.scan', ['token' => $token]);
     }
 
     private function base64UrlEncode(string $value): string
@@ -480,12 +474,13 @@ class QrAttendanceController extends Controller
             'radius_meters' => 'nullable|integer|min:0|max:1000',
         ]);
 
-        $session = AttendanceSession::findOrFail($request->session_id);
+        $session = AttendanceSession::with('subject')->findOrFail($request->session_id);
         $user = Auth::user();
-        $isTeacher = ((int) $session->created_by === (int) $user->id) 
-            || ($session->subject && (int) $session->subject->instructor_id === (int) $user->id);
+        $isTeacher = $session->subject
+            ? (int) $session->subject->instructor_id === (int) $user->id
+            : (int) $session->created_by === (int) $user->id;
 
-        if (!$isTeacher && !$user->isAdmin()) {
+        if (!$isTeacher && !$user->canMutateAsAdmin()) {
             return response()->json(['success' => false, 'message' => 'Unauthorized to update this session.'], 403);
         }
 
@@ -557,7 +552,7 @@ class QrAttendanceController extends Controller
             'classroom_lng' => (float) $session->classroom_lng,
             'location_source' => $this->isCampusAnchor($session) ? 'campus_anchor' : 'device',
             'radius_meters' => (int) $session->getAllowedRadius(),
-        ]);
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
     // ─────────────────────────────────────────
     // Teacher: Refresh QR token
@@ -587,9 +582,10 @@ class QrAttendanceController extends Controller
         }
 
         $user = Auth::user();
-        $isAuthorized = ((int) $session->created_by === (int) Auth::id())
-            || $user->isAdmin()
-            || ((int) $session->subject?->instructor_id === (int) Auth::id());
+        $isOwner = $session->subject
+            ? (int) $session->subject->instructor_id === (int) Auth::id()
+            : (int) $session->created_by === (int) Auth::id();
+        $isAuthorized = $isOwner || $user->canMutateAsAdmin();
         if (!$isAuthorized) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
@@ -600,10 +596,10 @@ class QrAttendanceController extends Controller
                     'success' => false,
                     'session_expired' => true,
                     'message' => 'Attendance session has ended.',
-                ], 422);
+                ], 422)->header('Cache-Control', 'private, no-store, max-age=0');
             }
             $tokens = app(AttendanceQrTokenService::class);
-            $signedToken = $tokens->issue($session, $user, $request->boolean('manual') ? 'emergency' : 'auto');
+            $signedToken = $tokens->issue($session, $user, $request->boolean('manual') ? 'manual' : 'auto');
             $rawToken = $tokens->tokenFor($signedToken);
 
             return response()->json([
@@ -617,7 +613,7 @@ class QrAttendanceController extends Controller
                 'session_end' => $session->session_ends_at->timestamp,
                 'signed_qr' => true,
                 'generated_by' => $signedToken->generator?->name,
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         try {
@@ -631,7 +627,7 @@ class QrAttendanceController extends Controller
                 'scan_url'       => $this->buildScanUrl($session->token, $session->session_ends_at),
                 'expires_at'     => $session->expires_at->timestamp,
                 'ttl'            => self::QR_TTL_SECONDS,
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\App\Exceptions\QrSessionException $e) {
             return response()->json([
                 'success'         => false,
@@ -678,9 +674,10 @@ class QrAttendanceController extends Controller
         }
 
         $user = Auth::user();
-        $isAuthorized = ((int) $session->created_by === (int) Auth::id())
-            || $user->isAdmin()
-            || ((int) $session->subject?->instructor_id === (int) Auth::id());
+        $isOwner = $session->subject
+            ? (int) $session->subject->instructor_id === (int) Auth::id()
+            : (int) $session->created_by === (int) Auth::id();
+        $isAuthorized = $isOwner || $user->canMutateAsAdmin();
         if (!$isAuthorized) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
@@ -734,7 +731,7 @@ class QrAttendanceController extends Controller
         if ($sessionStart->greaterThan($sessionEnd)) {
             $sessionStart = $sessionEnd->copy();
         }
-        $attendanceDate = $sessionEnd->toDateString();
+        $attendanceDate = $sessionStart->toDateString();
         
         if ($subject) {
             try {
@@ -807,7 +804,11 @@ class QrAttendanceController extends Controller
                         }
 
                         if ($result['created'] && in_array($attendance->status, ['Absent', 'Late']) && !$attendance->excused) {
-                            $signedUrl = \Illuminate\Support\Facades\URL::signedRoute('guest.excuse', ['attendance' => $attendance->id]);
+                            $signedUrl = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+                                'guest.excuse',
+                                now()->addDays(14),
+                                ['attendance' => $attendance->id]
+                            );
                             try {
                                 $student->notify(new \App\Notifications\AbsenceAlert($attendance, $signedUrl));
                             } catch (\Throwable $notifEx) {
@@ -907,22 +908,23 @@ class QrAttendanceController extends Controller
             && $session->getAllowedRadius() > 0;
 
         // Staleness audit: Detect students who closed their tab, killed GPS, or abandoned presence monitoring.
-        // Only run when GPS geofence monitoring is actually enabled for this session.
+        // Only run on records belonging to THIS active session that are not already completed/exempt.
         if ($gpsMonitoringActive && $session->active && $now->lte($session->session_ends_at)) {
+            $broadcastTeacherId = (int) ($subject->instructor_id ?: $session->created_by);
             foreach ($todayRecords as $record) {
-                // Skip peer-vouched and teacher/manual-verified rows (no personal phone heartbeat expected).
-                if ($this->isPresenceMonitoringExempt($record)) {
+                if ((int) $record->session_id !== (int) $session->id) {
                     continue;
                 }
-                if (!in_array($record->status, ['Present', 'Late'])) {
+                if ($record->monitoring_status === 'completed' || $this->isPresenceMonitoringExempt($record)) {
+                    continue;
+                }
+                if (!in_array($record->status, ['Present', 'Late'], true) || (bool) $record->excused) {
                     continue;
                 }
 
-                $dateStr = $record->date->format('Y-m-d');
-
-                $lastCheck = $record->last_location_check_at 
-                    ?? $record->checked_in_at 
-                    ?? $session->created_at 
+                $lastCheck = $record->last_location_check_at
+                    ?? $record->checked_in_at
+                    ?? $session->created_at
                     ?? now();
 
                 if (!$lastCheck) {
@@ -931,38 +933,87 @@ class QrAttendanceController extends Controller
 
                 $minutesSinceCheck = max(0, Carbon::parse($lastCheck)->diffInMinutes($now, false));
 
-                // If no heartbeat has arrived for longer than the grace period (abandonment, closed tab, killed GPS)
                 if ($minutesSinceCheck >= $graceMinutes) {
-                    $outsideSince = $record->outside_since ? Carbon::parse($record->outside_since) : Carbon::parse($lastCheck);
-                    $record->update([
-                        'status'                    => 'Escaped',
-                        'escaped_at'                => $now,
-                        'outside_since'             => $outsideSince,
-                        'monitoring_status'         => 'escaped',
-                        'consecutive_outside_count' => max(3, ($record->consecutive_outside_count ?? 0) + 1),
-                    ]);
-                    $record->status = 'Escaped';
-                    $record->monitoring_status = 'escaped';
-                    $record->escaped_at = $now;
+                    $transitioned = DB::transaction(function () use ($record, $session, $now, $graceMinutes): ?Attendance {
+                        $locked = Attendance::whereKey($record->id)->lockForUpdate()->first();
+                        if (!$locked
+                            || (int) $locked->session_id !== (int) $session->id
+                            || $locked->monitoring_status === 'completed'
+                            || $this->isPresenceMonitoringExempt($locked)
+                            || !in_array($locked->status, ['Present', 'Late'], true)
+                            || (bool) $locked->excused) {
+                            return null;
+                        }
 
-                    try {
-                        broadcast(new TeacherAttendanceUpdated(
-                            (int) $session->created_by,
-                            $record->user->name ?? 'Student',
-                            $session->subject_code,
-                            'Escaped',
-                            'status_override',
-                            (string) $record->user_id,
-                            $record->id
-                        ));
-                    } catch (\Throwable $e) {}
+                        $lockedLastCheck = $locked->last_location_check_at
+                            ?? $locked->checked_in_at
+                            ?? $session->created_at
+                            ?? $now;
+                        if (max(0, Carbon::parse($lockedLastCheck)->diffInMinutes($now, false)) < $graceMinutes) {
+                            return null;
+                        }
+
+                        $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : Carbon::parse($lockedLastCheck);
+                        $locked->update([
+                            'status'                    => 'Escaped',
+                            'escaped_at'                => $now,
+                            'outside_since'             => $outsideSince,
+                            'monitoring_status'         => 'escaped',
+                            'consecutive_outside_count' => max(3, ($locked->consecutive_outside_count ?? 0) + 1),
+                        ]);
+
+                        return $locked;
+                    }, 3);
+
+                    if ($transitioned) {
+                        $record->status = 'Escaped';
+                        $record->monitoring_status = 'escaped';
+                        $record->escaped_at = $now;
+
+                        try {
+                            broadcast(new TeacherAttendanceUpdated(
+                                $broadcastTeacherId,
+                                $record->user->name ?? 'Student',
+                                $session->subject_code,
+                                'Escaped',
+                                'status_override',
+                                (string) $record->user_id,
+                                $record->id
+                            ));
+                        } catch (\Throwable $e) {}
+                    }
                 } elseif ($minutesSinceCheck >= 2 && $record->monitoring_status !== 'warning') {
-                    // Missed 2+ scheduled pings (scheduled every 45s) -> flag as Warning / Heartbeat Lost
-                    $record->update([
-                        'outside_since'     => $record->outside_since ?? Carbon::parse($lastCheck),
-                        'monitoring_status' => 'warning',
-                    ]);
-                    $record->monitoring_status = 'warning';
+                    $warned = DB::transaction(function () use ($record, $session, $now): bool {
+                        $locked = Attendance::whereKey($record->id)->lockForUpdate()->first();
+                        if (!$locked
+                            || (int) $locked->session_id !== (int) $session->id
+                            || $locked->monitoring_status === 'completed'
+                            || $locked->monitoring_status === 'warning'
+                            || $this->isPresenceMonitoringExempt($locked)
+                            || !in_array($locked->status, ['Present', 'Late'], true)
+                            || (bool) $locked->excused) {
+                            return false;
+                        }
+
+                        $lockedLastCheck = $locked->last_location_check_at
+                            ?? $locked->checked_in_at
+                            ?? $session->created_at
+                            ?? $now;
+                        if (max(0, Carbon::parse($lockedLastCheck)->diffInMinutes($now, false)) < 2) {
+                            return false;
+                        }
+
+                        $locked->update([
+                            'outside_since'     => $locked->outside_since ?? Carbon::parse($lockedLastCheck),
+                            'monitoring_status' => 'warning',
+                        ]);
+
+                        return true;
+                    }, 3);
+
+                    if ($warned) {
+                        $record->monitoring_status = 'warning';
+                    }
                 }
             }
         }
@@ -1073,11 +1124,14 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'message' => 'The session is not linked to a valid subject.'], 422);
         }
 
-        $isAuthorized = $teacher->isAdmin()
-            || (int) $session->created_by === (int) $teacher->id
+        $isAuthorized = $teacher->canMutateAsAdmin()
             || (int) $subject->instructor_id === (int) $teacher->id;
         if (!$isAuthorized) {
             return response()->json(['success' => false, 'message' => 'You are not authorized to update attendance for this session.'], 403);
+        }
+
+        if (!$session->isSessionActive()) {
+            return response()->json(['success' => false, 'message' => 'Attendance overrides can only be performed on an active session.'], 422);
         }
 
         $student = User::where('id', $request->student_id)->where('role', 'student')->first();
@@ -1089,19 +1143,23 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'message' => 'This student is not enrolled in the session subject.'], 403);
         }
 
-        $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($student, $session, $subject, $request) {
+        $sessionDateManila = $session->created_at
+            ? $session->created_at->copy()->timezone('Asia/Manila')->toDateString()
+            : now('Asia/Manila')->toDateString();
+
+        $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($student, $session, $subject, $request, $sessionDateManila) {
             $isAbsent = $request->status === 'Absent';
             $isEscaped = $request->status === 'Escaped';
             $nowApp = now();
             $nowManila = now('Asia/Manila');
-            $todayManila = $nowManila->toDateString();
 
             $existing = Attendance::where('user_id', $student->id)
-                ->where('date', $todayManila)
+                ->where('date', $sessionDateManila)
                 ->where(function ($q) use ($session) {
                     $q->where('session_id', $session->id)
                       ->orWhere('subject_code', $session->subject_code);
                 })
+                ->lockForUpdate()
                 ->first();
 
             $timeIn = $isAbsent ? null : ($existing && $existing->time_in ? $existing->time_in : $nowManila->format('H:i:s'));
@@ -1110,7 +1168,7 @@ class QrAttendanceController extends Controller
                 [
                     'user_id'      => $student->id,
                     'subject_code' => $session->subject_code,
-                    'date'         => $todayManila,
+                    'date'         => $sessionDateManila,
                 ],
                 [
                     'status'                    => $request->status,
@@ -1138,7 +1196,7 @@ class QrAttendanceController extends Controller
 
             try {
                 broadcast(new TeacherAttendanceUpdated(
-                    (int) ($session->created_by ?? Auth::id()),
+                    (int) ($subject->instructor_id ?: $session->created_by ?: Auth::id()),
                     $student->name,
                     $session->subject_code,
                     $att->status,
@@ -1157,13 +1215,13 @@ class QrAttendanceController extends Controller
         }, 3);
 
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
-        \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) ($subject->instructor_id ?: $teacher->id));
+        \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) ($subject->instructor_id ?: $teacher->id), $sessionDateManila);
 
         return response()->json([
             'success' => true,
             'message' => "Student status updated to {$request->status}.",
             'status'  => $attendance->status,
-        ]);
+        ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     // ─────────────────────────────────────────
@@ -1207,7 +1265,7 @@ class QrAttendanceController extends Controller
                 })
                 ->first();
 
-            if ($att && $att->status !== 'Escaped' && $att->monitoring_status !== 'completed') {
+            if ($att && in_array($att->status, ['Present', 'Late'], true) && !(bool) $att->excused && $att->monitoring_status !== 'completed') {
                 $att->update(['monitoring_status' => 'completed']);
             }
 
@@ -1215,9 +1273,9 @@ class QrAttendanceController extends Controller
                 'success'           => true,
                 'session_active'    => false,
                 'monitoring_status' => 'completed',
-                'status'            => $att ? $att->status : 'Present',
+                'status'            => $att?->status,
                 'message'           => 'Attendance session has ended. Presence monitoring finalized.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         // Find student attendance record
@@ -1267,7 +1325,17 @@ class QrAttendanceController extends Controller
                 'monitoring_status' => 'escaped',
                 'escaped_at'        => $attendance->escaped_at ? $attendance->escaped_at->format('h:i A') : null,
                 'message'           => 'Your attendance was marked as ESCAPED because you remained outside the attendance area. Contact your instructor if this was an error.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
+        }
+
+        // Reject presence pings for Absent or Excused rows so they cannot be mutated into active/Escaped
+        if (!in_array($attendance->status, ['Present', 'Late'], true) || (bool) $attendance->excused) {
+            return response()->json([
+                'success'           => false,
+                'status'            => $attendance->status,
+                'monitoring_status' => $attendance->monitoring_status ?? 'inactive',
+                'message'           => 'Presence monitoring applies only to active Present or Late check-ins.',
+            ], 422)->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         $now = now();
@@ -1316,7 +1384,7 @@ class QrAttendanceController extends Controller
 
                 try {
                     broadcast(new TeacherAttendanceUpdated(
-                        (int) $session->created_by,
+                        (int) ($session->subject?->instructor_id ?: $session->created_by),
                         $user->name,
                         $session->subject_code,
                         'Escaped',
@@ -1361,50 +1429,51 @@ class QrAttendanceController extends Controller
         if (app(LocationIntegrityService::class)->isStaleClientFix(
             $request->filled('location_timestamp_ms') ? (int) $request->input('location_timestamp_ms') : null
         )) {
-            $attendance->update([
-                'last_location_check_at' => $now,
-                'monitoring_status'      => ($attendance->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps',
-            ]);
+            $nextMonitoringStatus = ($attendance->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
+            if ($attendance->monitoring_status !== $nextMonitoringStatus) {
+                $attendance->update(['monitoring_status' => $nextMonitoringStatus]);
+            }
 
             return response()->json([
                 'success'           => true,
                 'status'            => $attendance->status,
-                'monitoring_status' => 'unreliable_gps',
+                'monitoring_status' => $nextMonitoringStatus,
                 'message'           => 'Stale GPS fix ignored. Retaining current presence status while acquiring fresh location.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
-        // Do not turn an unknown or imprecise fix into an outside-classroom penalty.
+        // Do not turn an unknown or imprecise fix into an outside-classroom penalty,
+        // and NEVER refresh last_location_check_at or clear an active 'warning' state.
         if ($accuracy === null || $accuracy <= 0) {
-            $attendance->update([
-                'last_location_check_at' => $now,
-                'monitoring_status'      => 'unreliable_gps',
-            ]);
+            $nextMonitoringStatus = ($attendance->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
+            if ($attendance->monitoring_status !== $nextMonitoringStatus) {
+                $attendance->update(['monitoring_status' => $nextMonitoringStatus]);
+            }
 
             return response()->json([
                 'success'           => true,
                 'status'            => $attendance->status,
-                'monitoring_status' => 'unreliable_gps',
+                'monitoring_status' => $nextMonitoringStatus,
                 'message'           => 'Suspicious GPS accuracy reading detected. Retaining current presence status while retrying GPS fix.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         $isUnreliableAccuracy = $accuracy > 50;
         if ($isUnreliableAccuracy) {
+            $nextMonitoringStatus = ($attendance->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
             $attendance->update([
-                'last_location_check_at' => now(),
-                'last_accuracy'          => $accuracy,
-                'monitoring_status'      => ($attendance->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps',
+                'last_accuracy'     => $accuracy,
+                'monitoring_status' => $nextMonitoringStatus,
             ]);
 
             return response()->json([
                 'success'           => true,
                 'status'            => $attendance->status,
-                'monitoring_status' => 'unreliable_gps',
+                'monitoring_status' => $nextMonitoringStatus,
                 'accuracy'          => $accuracy,
                 'radius'            => $radius,
                 'message'           => 'GPS signal accuracy is low (' . round($accuracy) . 'm). Retaining current presence status while retrying GPS fix.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         // Server-side Haversine distance calculation
@@ -1417,26 +1486,26 @@ class QrAttendanceController extends Controller
                 'status' => $attendance->status,
                 'monitoring_status' => 'unreliable_gps',
                 'message' => 'Teacher laptop session center is unavailable. Ask the instructor to update the location.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
         $distance = $this->distance($studentLat, $studentLng, $schoolLat, $schoolLng);
 
         $now = now();
 
         if (app(LocationIntegrityService::class)->isUncertainBoundary($distance, $radius, $accuracy)) {
-            $attendance->update([
-                'last_location_check_at' => $now,
-                'monitoring_status' => ($attendance->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps',
-            ]);
+            $nextMonitoringStatus = ($attendance->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
+            if ($attendance->monitoring_status !== $nextMonitoringStatus) {
+                $attendance->update(['monitoring_status' => $nextMonitoringStatus]);
+            }
 
             return response()->json([
                 'success' => true,
                 'status' => $attendance->status,
-                'monitoring_status' => 'unreliable_gps',
+                'monitoring_status' => $nextMonitoringStatus,
                 'distance' => round($distance),
                 'radius' => $radius,
                 'message' => 'GPS uncertainty overlaps the classroom boundary. Current attendance status is retained while a clearer fix is requested.',
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         if ($distance + $accuracy <= $radius) {
@@ -1460,8 +1529,7 @@ class QrAttendanceController extends Controller
                         ]);
 
                         $attendance->update([
-                            'last_location_check_at' => $now,
-                            'monitoring_status'      => 'warning',
+                            'monitoring_status' => 'warning',
                         ]);
 
                         return response()->json([
@@ -1469,7 +1537,7 @@ class QrAttendanceController extends Controller
                             'status'            => $attendance->status,
                             'monitoring_status' => 'warning',
                             'message'           => 'Abnormal location change detected (' . round($speedMps * 3.6) . ' km/h). Retaining verification alert.'
-                        ]);
+                        ])->header('Cache-Control', 'private, no-store, max-age=0');
                     }
                 }
             }
@@ -1492,7 +1560,7 @@ class QrAttendanceController extends Controller
                 // Return to normal presence
                 try {
                     broadcast(new TeacherAttendanceUpdated(
-                        (int) $session->created_by,
+                        (int) ($session->subject?->instructor_id ?: $session->created_by),
                         $user->name,
                         $session->subject_code,
                         $attendance->status,
@@ -1510,7 +1578,7 @@ class QrAttendanceController extends Controller
                 'distance'          => round($distance),
                 'radius'            => $radius,
                 'message'           => 'Presence verified inside classroom (' . round($distance) . 'm).'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         // Outside allowed attendance area:
@@ -1537,7 +1605,7 @@ class QrAttendanceController extends Controller
 
             try {
                 broadcast(new TeacherAttendanceUpdated(
-                    (int) $session->created_by,
+                    (int) ($session->subject?->instructor_id ?: $session->created_by),
                     $user->name,
                     $session->subject_code,
                     'Escaped',
@@ -1555,7 +1623,7 @@ class QrAttendanceController extends Controller
                 'radius'            => $radius,
                 'escaped_at'        => $now->format('h:i A'),
                 'message'           => 'You have left the allowed attendance area (' . round($distance) . 'm away). Your attendance has been marked as ESCAPED because you remained outside the required attendance area.'
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         // Outside area, but still within grace period: Warning State
@@ -2572,14 +2640,18 @@ class QrAttendanceController extends Controller
             ], 403);
         }
 
-        // Enforce student device binding anti-proxy validation
-        $deviceService = app(\App\Services\DeviceBindingService::class);
-        if (!$deviceService->isCurrentDevice($user, $request)) {
-            return response()->json([
-                'success' => false,
-                'error_type' => 'device_mismatch',
-                'message' => 'This device is not recognized as your registered device. Please log out and sign in from your bound device to record attendance.'
-            ], 403);
+        // Enforce student device binding anti-proxy validation when enabled by policy/feature flag
+        $deviceBindingEnabled = app(FeatureFlagService::class)->enabled('feature.device_binding')
+            && Setting::get('enforce_device_binding', '1') === '1';
+        if ($deviceBindingEnabled) {
+            $deviceService = app(\App\Services\DeviceBindingService::class);
+            if (!$deviceService->isCurrentDevice($user, $request)) {
+                return response()->json([
+                    'success' => false,
+                    'error_type' => 'device_mismatch',
+                    'message' => 'This device is not recognized as your registered device. Please log out and sign in from your bound device to record attendance.'
+                ], 403)->header('Cache-Control', 'private, no-store, max-age=0');
+            }
         }
 
         $rawTokenInput = trim((string) ($request->input('token') ?? ''));

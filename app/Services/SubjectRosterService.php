@@ -69,7 +69,7 @@ final class SubjectRosterService
                     foreach ($cohorts as $cohort) {
                         $outer->orWhere(function ($q) use ($cohort) {
                             $q->where('year_level', $cohort['year_level'])
-                                ->where('semester', $cohort['semester']);
+                                ->whereIn('semester', Subject::semesterUserValues($cohort['semester']));
 
                             if ($cohort['course'] !== null) {
                                 $q->where('course', $cohort['course']);

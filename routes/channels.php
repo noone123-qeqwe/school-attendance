@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\AdminTwoFactor;
+use App\Http\Middleware\EnsureAdminIpWhitelisted;
+use App\Services\FeatureFlagService;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -9,32 +11,54 @@ use Illuminate\Support\Facades\Broadcast;
 |--------------------------------------------------------------------------
 */
 
-// Private channel — only the authenticated user themselves can listen (admins require 2FA)
+// Private channel — only the authenticated active user themselves can listen (admins require 2FA + whitelisted IP)
 Broadcast::channel('notifications.{userId}', function ($user, $userId) {
-    if ((int) $user->id !== (int) $userId) {
+    if (!$user || !$user->isActive() || (int) $user->id !== (int) $userId) {
         return false;
     }
 
-    return !$user->isAdmin() || AdminTwoFactor::isVerifiedFor(request(), $user);
+    if ($user->isAdmin()) {
+        return AdminTwoFactor::isVerifiedFor(request(), $user)
+            && EnsureAdminIpWhitelisted::allowsAdminRequest(request(), $user);
+    }
+
+    return true;
 });
 
-// Private channel — only the teacher themselves can listen
+// Private channel — only the active teacher themselves can listen
 Broadcast::channel('teacher.{teacherId}', function ($user, $teacherId) {
-    return (int) $user->id === (int) $teacherId && $user->isTeacher();
+    return $user && $user->isActive() && (int) $user->id === (int) $teacherId && $user->isTeacher();
 });
 
-// Private channel — admin dashboard (only 2FA-verified authenticated admins can listen)
+// Private channel — admin dashboard (only active, 2FA-verified, IP-whitelisted admins can listen)
 Broadcast::channel('admin-dashboard', function ($user) {
-    return $user && $user->isAdmin() && AdminTwoFactor::isVerifiedFor(request(), $user);
+    return $user
+        && $user->isActive()
+        && $user->isAdmin()
+        && AdminTwoFactor::isVerifiedFor(request(), $user)
+        && EnsureAdminIpWhitelisted::allowsAdminRequest(request(), $user);
 });
 
-// Private channel — only the teacher themselves (or 2FA-verified admin) can listen on their dashboard
+// Private channel — only the active teacher themselves (or active, 2FA-verified, IP-whitelisted admin) can listen
 Broadcast::channel('teacher-dashboard.{teacherId}', function ($user, $teacherId) {
-    return (int) $user->id === (int) $teacherId
-        && ($user->isTeacher() || ($user->isAdmin() && AdminTwoFactor::isVerifiedFor(request(), $user)));
+    if (!$user || !$user->isActive() || (int) $user->id !== (int) $teacherId) {
+        return false;
+    }
+
+    if ($user->isTeacher()) {
+        return true;
+    }
+
+    return $user->isAdmin()
+        && AdminTwoFactor::isVerifiedFor(request(), $user)
+        && EnsureAdminIpWhitelisted::allowsAdminRequest(request(), $user);
 });
 
 Broadcast::channel('assistant-session.{sessionId}', function ($user, $sessionId) {
+    if (!$user || !$user->isActive() || !app(FeatureFlagService::class)->enabled('feature.student_assistant_qr')) {
+        return false;
+    }
+
     $session = \App\Models\AttendanceSession::find($sessionId);
     return $session && $user->can('viewAssistantQr', $session);
 });

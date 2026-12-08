@@ -499,6 +499,7 @@ class AnalyticsService
             $windowRows = $subjectCodes->isNotEmpty()
                 ? Attendance::query()
                     ->where('user_id', '!=', $teacher->id)
+                    ->whereHas('user', fn ($u) => $u->where('role', 'student'))
                     ->whereIn('subject_code', $subjectCodes)
                     ->whereBetween('date', [$sevenDaysAgoStr, $targetDateStr])
                     ->selectRaw('date, subject_code, status, CASE WHEN excused = TRUE THEN 1 ELSE 0 END as is_excused, COUNT(*) as total')
@@ -576,6 +577,7 @@ class AnalyticsService
                         'subject:id,code,name'
                     ])
                     ->where('user_id', '!=', $teacher->id)
+                    ->whereHas('user', fn ($u) => $u->where('role', 'student'))
                     ->whereIn('subject_code', $subjectCodes)
                     ->orderBy('created_at', 'desc')
                     ->take(10)
@@ -588,6 +590,7 @@ class AnalyticsService
                 $pendingExcuseQuery = \App\Models\ExcuseSubmission::query()
                     ->where('status', 'pending')
                     ->where('user_id', '!=', $teacher->id)
+                    ->whereHas('user', fn ($u) => $u->where('role', 'student'))
                     ->whereHas('attendance', function ($q) use ($subjectCodes) {
                         $q->whereIn('subject_code', $subjectCodes);
                     });
@@ -622,6 +625,7 @@ class AnalyticsService
                     DB::raw('COUNT(DISTINCT user_id) as unique_students')
                 )
                     ->where('user_id', '!=', $teacher->id)
+                    ->whereHas('user', fn ($u) => $u->where('role', 'student'))
                     ->whereIn('subject_code', $subjectCodes)
                     ->groupBy('subject_code')
                     ->get()
@@ -651,6 +655,7 @@ class AnalyticsService
                     DB::raw("SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR excused = TRUE THEN 1 ELSE 0 END) as present_sessions")
                 )
                     ->where('user_id', '!=', $teacher->id)
+                    ->whereHas('user', fn ($u) => $u->where('role', 'student'))
                     ->whereIn('subject_code', $subjectCodes)
                     ->groupBy('user_id')
                     ->havingRaw("COUNT(*) > 0 AND (SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR excused = TRUE THEN 1 ELSE 0 END) * 200) < (COUNT(*) * 159)")

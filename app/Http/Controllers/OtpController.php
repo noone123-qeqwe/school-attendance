@@ -208,13 +208,13 @@ class OtpController extends Controller
             }
         }
 
-        return view('auth.forgot-password', compact(
+        return response()->view('auth.forgot-password', compact(
             'accountUser',
             'maskedEmail',
             'accountIdentifierType',
             'accountIdentifierValue',
             'errorMessage'
-        ));
+        ))->header('Cache-Control', 'private, no-store');
     }
 
     public function sendForgotOtp(Request $request)
@@ -232,7 +232,7 @@ class OtpController extends Controller
 
         if ($isResend && session('otp_verified_account') && session('otp_user_id')) {
             $user = User::find((int) session('otp_user_id'));
-            if ($user) {
+            if ($user && $user->isActive()) {
                 $registeredEmail = strtolower(trim((string) $user->email));
                 $cooldown = Otp::getCooldownRemaining($registeredEmail, 'forgot_password');
                 if ($cooldown > 0) {
@@ -330,11 +330,11 @@ class OtpController extends Controller
 
             $user = User::findByAccountId($rawAccountId);
 
-            if (!$user) {
+            if (!$user || !$user->isActive()) {
                 Otp::setCooldown($cleanEnteredEmail, 'forgot_password');
                 Otp::setCooldown($rawAccountId, 'forgot_password');
                 Otp::setCooldown($ip, 'forgot_password');
-                Log::warning("Forgot password verification failed: Account ID [{$rawAccountId}] not found.");
+                Log::warning("Forgot password verification failed: Account ID [{$rawAccountId}] not found or inactive.");
 
                 $safeError = 'Unable to verify the account. Please check your Student ID and email address.';
 
@@ -613,106 +613,107 @@ class OtpController extends Controller
 
         $request->validate([
             'otp'     => 'required|digits:6',
-            'purpose' => 'required|in:forgot_password,change_password,register',
+            'purpose' => 'required|in:forgot_password',
         ], [
             'otp.required' => 'The verification code is required.',
             'otp.digits'   => 'The verification code must be exactly 6 digits.',
         ]);
 
-        if ($purpose === 'forgot_password') {
-            $userId        = session('otp_user_id');
-            $verifiedEmail = session('otp_email');
+        $userId        = session('otp_user_id');
+        $verifiedEmail = session('otp_email');
 
-            if (!session('otp_verified_account') || !$userId || !$verifiedEmail) {
-                return redirect()->route('otp.forgot.form')
-                                 ->withErrors(['account_id' => 'Your session has expired. Please verify your account again.']);
+        if (!session('otp_verified_account') || !$userId || !$verifiedEmail) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'status'  => 'SESSION_EXPIRED',
+                    'message' => 'Your session has expired. Please verify your account again.',
+                ], 422)->header('Cache-Control', 'private, no-store');
             }
 
-            // Track verify attempts on session to prevent brute force
-            $attempts = (int) session('otp_attempts', 0) + 1;
-            session(['otp_attempts' => $attempts]);
+            return redirect()->route('otp.forgot.form')
+                             ->withErrors(['account_id' => 'Your session has expired. Please verify your account again.']);
+        }
 
-            if ($attempts > Otp::MAX_VERIFY_ATTEMPTS) {
-                Otp::invalidatePrevious($verifiedEmail, 'forgot_password');
-                Otp::invalidatePrevious($userId, 'forgot_password');
-                session()->forget([
-                    'otp_verified_account', 'otp_user_id', 'otp_account_id',
-                    'otp_email', 'otp_masked_email', 'otp_flow_token', 'otp_attempts'
-                ]);
+        // Track verify attempts on session to prevent brute force
+        $attempts = (int) session('otp_attempts', 0) + 1;
+        session(['otp_attempts' => $attempts]);
 
-                return redirect()->route('otp.forgot.form')->withErrors([
-                    'account_id' => 'Too many failed verification attempts. Please verify your account again and request a new code.'
-                ]);
-            }
-
-            $result = $this->otpService->verifyOtp($verifiedEmail, $otpClean, 'forgot_password', $userId);
-
-            if (!$result['success']) {
-                $remaining = max(0, Otp::MAX_VERIFY_ATTEMPTS - $attempts);
-                $msg = $result['message'] . ($remaining > 0 ? " ({$remaining} attempts remaining)" : '');
-
-                if ($request->expectsJson() || $request->ajax()) {
-                    return response()->json([
-                        'success'            => false,
-                        'status'             => $result['status'] ?? 'INVALID_OTP',
-                        'message'            => $msg,
-                        'remaining_attempts' => $remaining,
-                    ], 422);
-                }
-
-                return back()->with('maskedEmail', session('otp_masked_email'))
-                             ->withErrors(['otp' => $msg])
-                             ->withInput();
-            }
-
-            // Verification successful: create secure, single-use, 15-minute reset session bound to verified user
-            $resetToken = bin2hex(random_bytes(32));
-            $expiresAt  = now()->addMinutes(15)->timestamp;
-
-            session([
-                'password_reset_token'   => $resetToken,
-                'password_reset_user_id' => $userId,
-                'password_reset_expires' => $expiresAt,
-                'otp_verified_user'      => $userId,
-                'otp_purpose'            => 'forgot_password',
-            ]);
-
-            // Clean up OTP flow variables so OTP cannot be reused
+        if ($attempts > Otp::MAX_VERIFY_ATTEMPTS) {
+            Otp::invalidatePrevious($verifiedEmail, 'forgot_password');
+            Otp::invalidatePrevious($userId, 'forgot_password');
             session()->forget([
-                'otp_verified_account',
-                'otp_flow_token',
-                'otp_attempts',
+                'otp_verified_account', 'otp_user_id', 'otp_account_id',
+                'otp_email', 'otp_masked_email', 'otp_flow_token', 'otp_attempts'
             ]);
 
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
-                    'success'     => true,
-                    'status'      => 'success',
-                    'message'     => 'OTP verified successfully.',
-                    'reset_token' => $resetToken,
+                    'success' => false,
+                    'status'  => 'LOCKED',
+                    'message' => 'Too many failed verification attempts. Please verify your account again and request a new code.',
+                ], 422)->header('Cache-Control', 'private, no-store');
+            }
+
+            return redirect()->route('otp.forgot.form')->withErrors([
+                'account_id' => 'Too many failed verification attempts. Please verify your account again and request a new code.'
+            ]);
+        }
+
+        $result = $this->otpService->verifyOtp($verifiedEmail, $otpClean, 'forgot_password', $userId);
+
+        if (!$result['success']) {
+            if (($result['status'] ?? null) === 'locked') {
+                session()->forget([
+                    'otp_verified_account', 'otp_user_id', 'otp_account_id',
+                    'otp_email', 'otp_masked_email', 'otp_flow_token', 'otp_attempts'
                 ]);
             }
 
-            return redirect()->route('otp.reset.form');
-        }
+            $remaining = max(0, Otp::MAX_VERIFY_ATTEMPTS - $attempts);
+            $msg = $result['message'] . ($remaining > 0 ? " ({$remaining} attempts remaining)" : '');
 
-        // Other purposes fallback (e.g. change_password)
-        $identifierInput = $request->input('identifier', $request->input('email', session('otp_identifier', '')));
-        $identifier = strtolower(trim((string) $identifierInput));
-        $knownUserId = session('otp_user_id');
-        $result = $this->otpService->verifyOtp($identifier, $otpClean, $purpose, $knownUserId);
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success'            => false,
+                    'status'             => $result['status'] ?? 'INVALID_OTP',
+                    'message'            => $msg,
+                    'remaining_attempts' => $remaining,
+                ], 422)->header('Cache-Control', 'private, no-store');
+            }
 
-        if (!$result['success']) {
-            return back()->with('otp_identifier', $identifier)
-                         ->withErrors(['otp' => $result['message']])
+            return back()->with('maskedEmail', session('otp_masked_email'))
+                         ->withErrors(['otp' => $msg])
                          ->withInput();
         }
 
-        $verifiedUserId = $result['user_id'] ?: $knownUserId;
+        // Verification successful: create secure, single-use, 15-minute reset session bound strictly to verified forgot_password user
+        $resetToken = bin2hex(random_bytes(32));
+        $expiresAt  = now()->addMinutes(15)->timestamp;
+
         session([
-            'otp_verified_user' => $verifiedUserId,
-            'otp_purpose'       => $purpose,
+            'password_reset_token'   => $resetToken,
+            'password_reset_user_id' => (int) $userId,
+            'password_reset_expires' => $expiresAt,
+            'otp_verified_user'      => (int) $userId,
+            'otp_purpose'            => 'forgot_password',
         ]);
+
+        // Clean up OTP flow variables so OTP cannot be reused
+        session()->forget([
+            'otp_verified_account',
+            'otp_flow_token',
+            'otp_attempts',
+        ]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success'     => true,
+                'status'      => 'success',
+                'message'     => 'OTP verified successfully.',
+                'reset_token' => $resetToken,
+            ])->header('Cache-Control', 'private, no-store');
+        }
 
         return redirect()->route('otp.reset.form');
     }
@@ -722,38 +723,41 @@ class OtpController extends Controller
     // ─────────────────────────────────────────
     public function resetForm()
     {
-        $userId     = session('password_reset_user_id', session('otp_verified_user'));
+        $userId     = session('password_reset_user_id');
         $resetToken = session('password_reset_token');
-        $expires    = session('password_reset_expires', 0);
+        $expires    = (int) session('password_reset_expires', 0);
+        $purpose    = session('otp_purpose');
 
-        if (!$userId || ($expires > 0 && now()->timestamp > $expires)) {
-            session()->forget(['password_reset_token', 'password_reset_user_id', 'password_reset_expires', 'otp_verified_user']);
+        if (!$userId || !is_string($resetToken) || $resetToken === '' || $purpose !== 'forgot_password' || $expires <= now()->timestamp) {
+            session()->forget(['password_reset_token', 'password_reset_user_id', 'password_reset_expires', 'otp_verified_user', 'otp_purpose']);
             return redirect()->route('otp.forgot.form')
                              ->withErrors(['account_id' => 'Password reset session has expired or is invalid. Please verify your account again.']);
         }
 
-        return view('auth.reset-password', compact('resetToken'));
+        return response()
+            ->view('auth.reset-password', compact('resetToken'))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function resetPassword(Request $request)
     {
-        $userId       = session('password_reset_user_id', session('otp_verified_user'));
+        $userId       = session('password_reset_user_id');
         $sessionToken = session('password_reset_token');
-        $expires      = session('password_reset_expires', 0);
+        $expires      = (int) session('password_reset_expires', 0);
+        $purpose      = session('otp_purpose');
 
-        if (!$userId || ($expires > 0 && now()->timestamp > $expires)) {
-            session()->forget(['password_reset_token', 'password_reset_user_id', 'password_reset_expires', 'otp_verified_user']);
+        if (!$userId || !is_string($sessionToken) || $sessionToken === '' || $purpose !== 'forgot_password' || $expires <= now()->timestamp) {
+            session()->forget(['password_reset_token', 'password_reset_user_id', 'password_reset_expires', 'otp_verified_user', 'otp_purpose']);
             return redirect()->route('otp.forgot.form')
                              ->withErrors(['account_id' => 'Password reset session has expired. Please verify your account again.']);
         }
 
-        // Validate token binding if passed
-        if ($request->filled('reset_token') && $sessionToken) {
-            if (!hash_equals($sessionToken, (string) $request->input('reset_token'))) {
-                session()->forget(['password_reset_token', 'password_reset_user_id', 'password_reset_expires', 'otp_verified_user']);
-                return redirect()->route('otp.forgot.form')
-                                 ->withErrors(['account_id' => 'Invalid password reset token. Please verify your account again.']);
-            }
+        // Enforce strict token binding against the single-use reset session
+        $submittedToken = (string) $request->input('reset_token', '');
+        if ($submittedToken === '' || !hash_equals($sessionToken, $submittedToken)) {
+            session()->forget(['password_reset_token', 'password_reset_user_id', 'password_reset_expires', 'otp_verified_user', 'otp_purpose']);
+            return redirect()->route('otp.forgot.form')
+                             ->withErrors(['account_id' => 'Invalid password reset token. Please verify your account again.']);
         }
 
         $request->validate([
@@ -762,18 +766,33 @@ class OtpController extends Controller
         ]);
 
         $user = User::find($userId);
-        if ($user) {
-            $user->forceFill([
-                'password' => Hash::make($request->password),
-                'email_verified_at' => $user->email_verified_at ?? now(),
-                'must_change_password' => false,
-            ])->save();
-            $user->tokens()->delete();
-
-            // Invalidate any remaining unused forgot_password OTPs for this user
-            Otp::invalidatePrevious($user->email, 'forgot_password');
-            Otp::invalidatePrevious($user->id, 'forgot_password');
+        if (!$user || !$user->isActive()) {
+            session()->forget([
+                'password_reset_token', 'password_reset_user_id', 'password_reset_expires',
+                'otp_verified_user', 'otp_purpose', 'otp_identifier', 'otp_user_id',
+                'otp_email', 'otp_masked_email', 'otp_account_id',
+            ]);
+            return redirect()->route('otp.forgot.form')
+                             ->withErrors(['account_id' => 'This account is inactive or unavailable. Please contact an administrator.']);
         }
+
+        $user->forceFill([
+            'password' => Hash::make($request->password),
+            'email_verified_at' => $user->email_verified_at ?? now(),
+            'must_change_password' => false,
+            'remember_token' => \Illuminate\Support\Str::random(60),
+        ])->save();
+        $user->tokens()->delete();
+        if (config('session.driver') === 'database') {
+            \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->delete();
+        }
+        app(\App\Services\AccountLockoutService::class)->clearForUser($user);
+
+        // Invalidate any remaining unused forgot_password OTPs for this user
+        Otp::invalidatePrevious($user->email, 'forgot_password');
+        Otp::invalidatePrevious($user->id, 'forgot_password');
 
         session()->forget([
             'password_reset_token',
@@ -990,7 +1009,11 @@ class OtpController extends Controller
             return back()->withErrors(['otp' => $result['message']])->withInput();
         }
 
-        $user->forceFill(['password' => Hash::make($request->password), 'must_change_password' => false])->save();
+        $user->forceFill([
+            'password' => Hash::make($request->password),
+            'must_change_password' => false,
+            'remember_token' => \Illuminate\Support\Str::random(60),
+        ])->save();
         $user->tokens()->delete();
         if ($user->isAdmin()) {
             \App\Http\Middleware\AdminTwoFactor::clear($request);
@@ -1038,7 +1061,11 @@ class OtpController extends Controller
             return back()->withErrors(['otp' => $result['message']])->withInput();
         }
 
-        $user->forceFill(['password' => Hash::make($request->password), 'must_change_password' => false])->save();
+        $user->forceFill([
+            'password' => Hash::make($request->password),
+            'must_change_password' => false,
+            'remember_token' => \Illuminate\Support\Str::random(60),
+        ])->save();
         $user->tokens()->delete();
         if ($user->isAdmin()) {
             \App\Http\Middleware\AdminTwoFactor::clear($request);

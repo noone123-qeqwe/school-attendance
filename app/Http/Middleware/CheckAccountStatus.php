@@ -19,7 +19,7 @@ class CheckAccountStatus
             $user = Auth::guard('sanctum')->user();
         }
 
-        if ($user && isset($user->is_active) && !$user->is_active) {
+        if ($user && !$user->isActive()) {
             // Revoke Sanctum tokens first (RequestGuard has no logout() method)
             /** @var \Laravel\Sanctum\PersonalAccessToken|\Laravel\Sanctum\TransientToken|null $token */
             $token = method_exists($user, 'currentAccessToken') ? $user->currentAccessToken() : null;

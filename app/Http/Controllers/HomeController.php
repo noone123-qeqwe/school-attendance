@@ -15,6 +15,7 @@ use App\Models\Event;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 
 class HomeController extends Controller
@@ -354,9 +355,11 @@ class HomeController extends Controller
 
         try {
             $data = $parentService->generateStudentLinkCode($user);
-            return response()->json(array_merge(['success' => true], $data));
+            return response()->json(array_merge(['success' => true], $data))
+                ->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422)
+                ->header('Cache-Control', 'private, no-store, max-age=0');
         }
     }
 
@@ -389,8 +392,9 @@ class HomeController extends Controller
             $query->active();
         }
 
-        if (request()->filled('type')) {
-            $type = request('type');
+        $rawType = request('type');
+        if (is_string($rawType) && trim($rawType) !== '') {
+            $type = trim($rawType);
             if ($type === 'warning') {
                 $query->where('type', 'like', '%warning%');
             } elseif ($type === 'absence') {
@@ -402,13 +406,14 @@ class HomeController extends Controller
             }
         }
 
-        if (request()->filled('search')) {
-            $search = request('search');
-            $query->where(function($q) use ($search) {
-                $q->where('message', 'like', "%{$search}%")
-                  ->orWhere('subject_code', 'like', "%{$search}%")
-                  ->orWhereHas('subject', function($sq) use ($search) {
-                      $sq->where('name', 'like', "%{$search}%");
+        $rawSearch = request('search');
+        if (is_string($rawSearch) && trim($rawSearch) !== '') {
+            $escapedSearch = addcslashes(mb_substr(trim($rawSearch), 0, 100), '%_\\');
+            $query->where(function($q) use ($escapedSearch) {
+                $q->where('message', 'like', "%{$escapedSearch}%")
+                  ->orWhere('subject_code', 'like', "%{$escapedSearch}%")
+                  ->orWhereHas('subject', function($sq) use ($escapedSearch) {
+                      $sq->where('name', 'like', "%{$escapedSearch}%");
                   });
             });
         }
@@ -416,7 +421,7 @@ class HomeController extends Controller
         $agg = Notification::where('user_id', $user->id)
             ->selectRaw("
                 SUM(CASE WHEN archived_at IS NULL THEN 1 ELSE 0 END) AS active_count,
-                SUM(CASE WHEN archived_at IS NULL AND is_read = 0 THEN 1 ELSE 0 END) AS unread_count,
+                SUM(CASE WHEN archived_at IS NULL AND is_read = FALSE THEN 1 ELSE 0 END) AS unread_count,
                 SUM(CASE WHEN archived_at IS NOT NULL THEN 1 ELSE 0 END) AS archived_count,
                 SUM(CASE WHEN archived_at IS NULL AND type LIKE '%warning%' THEN 1 ELSE 0 END) AS warnings_count,
                 SUM(CASE WHEN archived_at IS NULL AND type IN ('absence', 'absence_alert') THEN 1 ELSE 0 END) AS absences_count
@@ -556,23 +561,37 @@ class HomeController extends Controller
             return response()->json(['unread_count' => 0, 'notifications' => []]);
         }
 
-        if ($user->isAdmin() && !$request->session()->get('admin_2fa_verified', false)) {
-            return response()->json(['message' => 'Admin verification is required.'], 403);
+        if ($user->isAdmin() && !\App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $user)) {
+            return response()->json(['message' => 'Admin verification is required.'], 403, ['Cache-Control' => 'private, no-store']);
         }
 
         if ($user->isParent()) {
             $childIds = $user->children()->pluck('users.id');
-            $recipientIds = $childIds->all();
-            $recipientIds[] = $user->id;
+            $privateChildTypes = ['parent_linked', 'parent_unlinked', 'security_alert', 'device_change', 'device_alert', 'device_binding'];
+
             $unreadCount = \App\Models\Notification::where('user_id', $user->id)->active()->where('is_read', false)->count()
-                + \App\Models\Notification::whereIn('user_id', $childIds)->active()->where('is_read', false)
-                    ->whereNotExists(function ($query) use ($user) {
-                        $query->selectRaw('1')->from('parent_notification_reads')
-                            ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
-                            ->where('parent_notification_reads.parent_id', $user->id);
-                    })->count();
+                + ($childIds->isNotEmpty()
+                    ? \App\Models\Notification::whereIn('user_id', $childIds)
+                        ->whereNotIn('type', $privateChildTypes)
+                        ->active()
+                        ->where('is_read', false)
+                        ->whereNotExists(function ($query) use ($user) {
+                            $query->selectRaw('1')->from('parent_notification_reads')
+                                ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
+                                ->where('parent_notification_reads.parent_id', $user->id);
+                        })->count()
+                    : 0);
+
             $notifications = \App\Models\Notification::with(['user', 'sender', 'subject', 'parentReads' => fn ($q) => $q->where('parent_id', $user->id)])
-                ->whereIn('user_id', $recipientIds)
+                ->where(function ($q) use ($user, $childIds, $privateChildTypes) {
+                    $q->where('user_id', $user->id);
+                    if ($childIds->isNotEmpty()) {
+                        $q->orWhere(function ($childQuery) use ($childIds, $privateChildTypes) {
+                            $childQuery->whereIn('user_id', $childIds)
+                                ->whereNotIn('type', $privateChildTypes);
+                        });
+                    }
+                })
                 ->active()
                 ->orderBy('created_at', 'desc')
                 ->take(8)
@@ -625,9 +644,13 @@ class HomeController extends Controller
     public function updatePreferences(Request $request)
     {
         $user = Auth::user();
-        
-        $prefs = $request->input('prefs', []);
-        
+
+        $validated = $request->validate([
+            'prefs' => ['nullable', 'array'],
+        ]);
+
+        $prefs = is_array($validated['prefs'] ?? null) ? $validated['prefs'] : [];
+
         // Ensure values are boolean
         $formattedPrefs = [
             'in_app' => !empty($prefs['in_app']),
@@ -790,77 +813,101 @@ class HomeController extends Controller
         }
 
         $attachmentPaths = [];
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $path = app(\App\Services\ExcuseAttachmentStorage::class)->store($file);
-                $attachmentPaths[] = $path;
+        $attachmentStorage = app(\App\Services\ExcuseAttachmentStorage::class);
+        $cleanupAttachments = static function (array $paths) use ($attachmentStorage): void {
+            if ($paths === []) {
+                return;
             }
-        }
-
-        $submittedCount = 0;
-        $notifiedInstructorIds = [];
-        foreach ($selectedCodes as $code) {
-            $subModel = $subjectsByCode->get($code);
-            // Excuse submissions must refer to an existing official absence.
-            // Students cannot create attendance rows through this form.
-            $attendance = $eligibleAttendancesByCode->get($code);
-
-            if (!$attendance) {
-                continue;
-            }
-
-            try {
-                $excuseSubmission = DB::transaction(function () use ($user, $attendance, $request, $attachmentPaths) {
-                    $lockedAttendance = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                    if (!$lockedAttendance || $lockedAttendance->status !== 'Absent'
-                        || $lockedAttendance->excused
-                        || ExcuseSubmission::where('attendance_id', $lockedAttendance->id)->exists()) {
-                        return null;
+            $disk = \Illuminate\Support\Facades\Storage::disk($attachmentStorage->diskName());
+            foreach ($paths as $storedPath) {
+                try {
+                    if (is_string($storedPath) && $storedPath !== '') {
+                        $disk->delete($storedPath);
                     }
+                } catch (\Throwable) {
+                }
+            }
+        };
 
-                    return ExcuseSubmission::create([
-                        'user_id' => $user->id,
-                        'attendance_id' => $lockedAttendance->id,
-                        'reason' => $request->reason,
-                        'description' => $request->description,
-                        'attachments' => $attachmentPaths,
-                        'status' => 'pending',
+        try {
+            if ($request->hasFile('attachments')) {
+                foreach ($request->file('attachments') as $file) {
+                    $path = $attachmentStorage->store($file);
+                    $attachmentPaths[] = $path;
+                }
+            }
+
+            $submittedCount = 0;
+            $notifiedInstructorIds = [];
+            foreach ($selectedCodes as $code) {
+                $subModel = $subjectsByCode->get($code);
+                // Excuse submissions must refer to an existing official absence.
+                // Students cannot create attendance rows through this form.
+                $attendance = $eligibleAttendancesByCode->get($code);
+
+                if (!$attendance) {
+                    continue;
+                }
+
+                try {
+                    $excuseSubmission = DB::transaction(function () use ($user, $attendance, $request, $attachmentPaths) {
+                        $lockedAttendance = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
+                        if (!$lockedAttendance || $lockedAttendance->status !== 'Absent'
+                            || $lockedAttendance->excused
+                            || ExcuseSubmission::where('attendance_id', $lockedAttendance->id)->exists()) {
+                            return null;
+                        }
+
+                        return ExcuseSubmission::create([
+                            'user_id' => $user->id,
+                            'attendance_id' => $lockedAttendance->id,
+                            'reason' => $request->reason,
+                            'description' => $request->description,
+                            'attachments' => $attachmentPaths,
+                            'status' => 'pending',
+                        ]);
+                    }, 3);
+                } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                    continue;
+                }
+
+                if (!$excuseSubmission) {
+                    continue;
+                }
+
+                $submittedCount++;
+
+                // Notify Teacher
+                if ($subModel && $subModel->instructor_id) {
+                    \App\Models\Notification::create([
+                        'user_id' => $subModel->instructor_id,
+                        'related_user_id' => $user->id,
+                        'sent_by' => $user->id,
+                        'subject_code' => $code,
+                        'message' => "{$user->name} submitted an excuse letter for {$subModel->name} ({$code}) on {$excuseDateFormatted}.",
+                        'type' => 'excuse_submitted',
+                        'is_read' => false,
                     ]);
-                }, 3);
-            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
-                continue;
+                    $notifiedInstructorIds[(int) $subModel->instructor_id] = true;
+
+                    event(new \App\Events\ExcuseSubmitted(
+                        $excuseSubmission,
+                        $user->name,
+                        $code,
+                        $subModel->instructor_id
+                    ));
+                }
             }
 
-            if (!$excuseSubmission) {
-                continue;
+            if ($submittedCount === 0) {
+                $cleanupAttachments($attachmentPaths);
+                return redirect()->route('excuses')->with('error', 'No unexcused absence record was found for the selected subjects and date.');
             }
-
-            $submittedCount++;
-
-            // Notify Teacher
-            if ($subModel && $subModel->instructor_id) {
-                \App\Models\Notification::create([
-                    'user_id' => $subModel->instructor_id,
-                    'related_user_id' => $user->id,
-                    'sent_by' => $user->id,
-                    'subject_code' => $code,
-                    'message' => "{$user->name} submitted an excuse letter for {$subModel->name} ({$code}) on {$excuseDateFormatted}.",
-                    'type' => 'excuse_submitted',
-                    'is_read' => false,
-                ]);
-                $notifiedInstructorIds[(int) $subModel->instructor_id] = true;
-
-                event(new \App\Events\ExcuseSubmitted(
-                    $excuseSubmission,
-                    $user->name,
-                    $code,
-                    $subModel->instructor_id
-                ));
+        } catch (\Throwable $e) {
+            if (($submittedCount ?? 0) === 0) {
+                $cleanupAttachments($attachmentPaths);
             }
-        }
-
-        if ($submittedCount === 0) {
-            return redirect()->route('excuses')->with('error', 'No unexcused absence record was found for the selected subjects and date.');
+            throw $e;
         }
 
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
@@ -948,82 +995,106 @@ class HomeController extends Controller
         }
 
         $attachmentPaths = [];
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $path = app(\App\Services\ExcuseAttachmentStorage::class)->store($file);
-                $attachmentPaths[] = $path;
+        $attachmentStorage = app(\App\Services\ExcuseAttachmentStorage::class);
+        $cleanupAttachments = static function (array $paths) use ($attachmentStorage): void {
+            if ($paths === []) {
+                return;
             }
-        }
-
-        // Batch-preload all referenced subjects outside the loop
-        $subjectsByCode = $enrolledSubjects ? $enrolledSubjects->keyBy('code') : collect();
-        $missingSubjectCodes = $targetAttendances
-            ->pluck('subject_code')
-            ->filter(fn ($code) => filled($code) && !$subjectsByCode->has($code))
-            ->unique()
-            ->values();
-        if ($missingSubjectCodes->isNotEmpty()) {
-            $subjectsByCode = $subjectsByCode->merge(
-                Subject::whereIn('code', $missingSubjectCodes->all())->get()->keyBy('code')
-            );
-        }
+            $disk = \Illuminate\Support\Facades\Storage::disk($attachmentStorage->diskName());
+            foreach ($paths as $storedPath) {
+                try {
+                    if (is_string($storedPath) && $storedPath !== '') {
+                        $disk->delete($storedPath);
+                    }
+                } catch (\Throwable) {
+                }
+            }
+        };
 
         $count = 0;
         $notifiedInstructorIds = [];
-        foreach ($targetAttendances as $attendance) {
-            try {
-                $excuseSubmission = DB::transaction(function () use ($user, $attendance, $request, $attachmentPaths) {
-                    $lockedAttendance = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                    if (!$lockedAttendance || $lockedAttendance->status !== 'Absent'
-                        || $lockedAttendance->excused
-                        || ExcuseSubmission::where('attendance_id', $lockedAttendance->id)->exists()) {
-                        return null;
-                    }
+        try {
+            if ($request->hasFile('attachments')) {
+                foreach ($request->file('attachments') as $file) {
+                    $path = $attachmentStorage->store($file);
+                    $attachmentPaths[] = $path;
+                }
+            }
 
-                    return ExcuseSubmission::create([
-                        'user_id' => $user->id,
-                        'attendance_id' => $lockedAttendance->id,
-                        'reason' => $request->reason,
-                        'description' => $request->description,
-                        'attachments' => $attachmentPaths,
-                        'status' => 'pending',
+            // Batch-preload all referenced subjects outside the loop
+            $subjectsByCode = $enrolledSubjects ? $enrolledSubjects->keyBy('code') : collect();
+            $missingSubjectCodes = $targetAttendances
+                ->pluck('subject_code')
+                ->filter(fn ($code) => filled($code) && !$subjectsByCode->has($code))
+                ->unique()
+                ->values();
+            if ($missingSubjectCodes->isNotEmpty()) {
+                $subjectsByCode = $subjectsByCode->merge(
+                    Subject::whereIn('code', $missingSubjectCodes->all())->get()->keyBy('code')
+                );
+            }
+
+            foreach ($targetAttendances as $attendance) {
+                try {
+                    $excuseSubmission = DB::transaction(function () use ($user, $attendance, $request, $attachmentPaths) {
+                        $lockedAttendance = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
+                        if (!$lockedAttendance || $lockedAttendance->status !== 'Absent'
+                            || $lockedAttendance->excused
+                            || ExcuseSubmission::where('attendance_id', $lockedAttendance->id)->exists()) {
+                            return null;
+                        }
+
+                        return ExcuseSubmission::create([
+                            'user_id' => $user->id,
+                            'attendance_id' => $lockedAttendance->id,
+                            'reason' => $request->reason,
+                            'description' => $request->description,
+                            'attachments' => $attachmentPaths,
+                            'status' => 'pending',
+                        ]);
+                    }, 3);
+                } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                    continue;
+                }
+
+                if (!$excuseSubmission) {
+                    continue;
+                }
+
+                $count++;
+
+                // Find teacher and notify
+                $subject = $subjectsByCode->get($attendance->subject_code);
+                if ($subject && $subject->instructor_id) {
+                    \App\Models\Notification::create([
+                        'user_id' => $subject->instructor_id,
+                        'related_user_id' => $user->id,
+                        'sent_by' => $user->id,
+                        'subject_code' => $attendance->subject_code,
+                        'message' => "New excuse letter submitted by {$user->name} for {$attendance->subject_code} (" . \Carbon\Carbon::parse($attendance->date)->format('M j, Y') . ").",
+                        'type' => 'excuse_submitted',
+                        'is_read' => false,
                     ]);
-                }, 3);
-            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
-                continue;
+                    $notifiedInstructorIds[(int) $subject->instructor_id] = true;
+
+                    event(new \App\Events\ExcuseSubmitted(
+                        $excuseSubmission,
+                        $user->name,
+                        $attendance->subject_code,
+                        $subject->instructor_id
+                    ));
+                }
             }
 
-            if (!$excuseSubmission) {
-                continue;
+            if ($count === 0) {
+                $cleanupAttachments($attachmentPaths);
+                return redirect()->route('excuses')->with('error', 'No eligible absence records found or excuse already submitted.');
             }
-
-            $count++;
-
-            // Find teacher and notify
-            $subject = $subjectsByCode->get($attendance->subject_code);
-            if ($subject && $subject->instructor_id) {
-                \App\Models\Notification::create([
-                    'user_id' => $subject->instructor_id,
-                    'related_user_id' => $user->id,
-                    'sent_by' => $user->id,
-                    'subject_code' => $attendance->subject_code,
-                    'message' => "New excuse letter submitted by {$user->name} for {$attendance->subject_code} (" . \Carbon\Carbon::parse($attendance->date)->format('M j, Y') . ").",
-                    'type' => 'excuse_submitted',
-                    'is_read' => false,
-                ]);
-                $notifiedInstructorIds[(int) $subject->instructor_id] = true;
-
-                event(new \App\Events\ExcuseSubmitted(
-                    $excuseSubmission,
-                    $user->name,
-                    $attendance->subject_code,
-                    $subject->instructor_id
-                ));
+        } catch (\Throwable $e) {
+            if ($count === 0) {
+                $cleanupAttachments($attachmentPaths);
             }
-        }
-
-        if ($count === 0) {
-            return redirect()->route('excuses')->with('error', 'No eligible absence records found or excuse already submitted.');
+            throw $e;
         }
 
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
@@ -1072,7 +1143,8 @@ class HomeController extends Controller
             $history->where('date', $date);
         }
         if (($filters['q'] ?? '') !== '') {
-            $search = '%'.$filters['q'].'%';
+            $escaped = addcslashes(mb_substr((string) $filters['q'], 0, 100), '%_\\');
+            $search = '%'.$escaped.'%';
             $history->where(fn ($query) => $query->whereLike('subject_code', $search)
                 ->orWhereLike('subject_name', $search)
                 ->orWhereHas('subject', fn ($subject) => $subject->whereLike('name', $search)
@@ -1143,13 +1215,19 @@ class HomeController extends Controller
 
         $safeCsvCell = static function (?string $value): string {
             $str = (string) ($value ?? '');
-            if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            if ($str === '') {
+                return '';
+            }
+            $trimmed = ltrim($str, " \t\r\n");
+            if (in_array($str[0], ["\t", "\r", "\n"], true)
+                || ($trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@', '|', '%'], true))) {
                 return "'" . $str;
             }
             return $str;
         };
 
-        $filename = 'attendance-log-' . ($user->student_number ?: $user->id) . '-' . now()->format('Y-m-d') . '.csv';
+        $safeStudentId = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($user->student_number ?: $user->id)) ?: (string) $user->id;
+        $filename = 'attendance-log-' . $safeStudentId . '-' . now()->format('Y-m-d') . '.csv';
 
         return response()->streamDownload(function () use ($records, $safeCsvCell): void {
             $out = fopen('php://output', 'w');
@@ -1195,13 +1273,23 @@ class HomeController extends Controller
         ]);
 
         $q = trim($validated['q']);
+        $alphaNumOnly = preg_replace('/[^A-Za-z0-9]/', '', $q) ?? '';
+        if (mb_strlen($alphaNumOnly) < 2) {
+            return response()->json([
+                'data' => [],
+                'current_page' => 1,
+                'last_page' => 1,
+                'total' => 0,
+            ])->header('Cache-Control', 'private, no-store');
+        }
+        $escapedQ = addcslashes($q, '%_\\');
 
         $results = User::query()
             ->where('is_active', true)
             ->where('student_registration_pending', false)
             ->where('id', '!=', Auth::id())
             ->whereIn('role', ['teacher', 'student'])
-            ->where('name', 'like', "%{$q}%")
+            ->whereLike('name', "%{$escapedQ}%", caseSensitive: false)
             ->select('id', 'name', 'role', 'profile_image')
             ->orderBy('name')
             ->paginate(10);
@@ -1267,7 +1355,8 @@ class HomeController extends Controller
 
             DB::commit();
 
-            return response()->json(['success' => true, 'event' => $event]);
+            return response()->json(['success' => true, 'event' => $event])
+                ->header('Cache-Control', 'private, no-store');
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Failed to create student meeting', [

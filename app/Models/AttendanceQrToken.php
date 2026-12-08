@@ -12,6 +12,10 @@ class AttendanceQrToken extends Model
         'generator_type', 'rotation_type', 'issued_at', 'expires_at', 'invalidated_at',
     ];
 
+    protected $hidden = [
+        'nonce',
+    ];
+
     protected $casts = [
         'issued_at' => 'datetime',
         'expires_at' => 'datetime',

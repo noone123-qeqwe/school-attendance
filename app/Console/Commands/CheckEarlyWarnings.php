@@ -32,15 +32,21 @@ class CheckEarlyWarnings extends Command
     {
         $this->info('Starting early warning checks...');
         
-        $thirtyDaysAgo = now()->subDays(30)->toDateString();
+        $thirtyDaysAgo = now('Asia/Manila')->subDays(30)->toDateString();
 
-        // Get counts of unexcused absences and lates per student per subject
-        $flaggedRecords = Attendance::selectRaw('user_id, subject_code, count(*) as infractions')
-            ->whereIn('status', ['Absent', 'Late'])
-            ->where('excused', false)
-            ->whereDate('date', '>=', $thirtyDaysAgo)
-            ->groupBy('user_id', 'subject_code')
-            ->having('infractions', '>=', 3)
+        // Get counts of unexcused absences/lates/escapes per active approved student per subject
+        $flaggedRecords = Attendance::query()
+            ->join('users', 'attendances.user_id', '=', 'users.id')
+            ->where('users.role', 'student')
+            ->where('users.student_registration_pending', false)
+            ->where(fn ($q) => $q->where('users.is_active', true)->orWhereNull('users.is_active'))
+            ->whereNull('users.deleted_at')
+            ->selectRaw('attendances.user_id, attendances.subject_code, COUNT(*) as infractions')
+            ->whereIn('attendances.status', ['Absent', 'Late', 'Escaped'])
+            ->where(fn ($q) => $q->where('attendances.excused', false)->orWhereNull('attendances.excused'))
+            ->whereDate('attendances.date', '>=', $thirtyDaysAgo)
+            ->groupBy('attendances.user_id', 'attendances.subject_code')
+            ->havingRaw('COUNT(*) >= 3')
             ->get();
 
         $count = 0;
@@ -54,25 +60,31 @@ class CheckEarlyWarnings extends Command
 
             if (!$recentWarning) {
                 $user = User::find($record->user_id);
-                
-                $warning = Warning::create([
-                    'user_id' => $record->user_id,
-                    'subject_code' => $record->subject_code,
-                    'type' => 'chronic_absenteeism',
-                    'message' => "Chronic absenteeism detected: {$record->infractions} unexcused absences/lates in the last 30 days.",
-                ]);
+                if (!$user || !$user->isStudent() || !$user->isActive()) {
+                    continue;
+                }
+
+                try {
+                    Warning::create([
+                        'user_id' => $record->user_id,
+                        'subject_code' => $record->subject_code,
+                        'type' => 'chronic_absenteeism',
+                        'message' => "Chronic absenteeism detected: {$record->infractions} unexcused absences/lates in the last 30 days.",
+                        'sent_by' => null,
+                    ]);
+                } catch (\Illuminate\Database\QueryException) {
+                    continue;
+                }
 
                 // Log the activity using Spatie Activitylog
-                if ($user) {
-                    activity()
-                        ->performedOn($user)
-                        ->withProperties([
-                            'subject_code' => $record->subject_code, 
-                            'infractions' => $record->infractions,
-                            'type' => 'early_warning_flag'
-                        ])
-                        ->log("Flagged for chronic absenteeism in {$record->subject_code}");
-                }
+                activity()
+                    ->performedOn($user)
+                    ->withProperties([
+                        'subject_code' => $record->subject_code,
+                        'infractions' => $record->infractions,
+                        'type' => 'early_warning_flag',
+                    ])
+                    ->log("Flagged for chronic absenteeism in {$record->subject_code}");
 
                 $count++;
             }

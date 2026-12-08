@@ -364,12 +364,6 @@ class User extends Authenticatable
                 if ($user) {
                     return $user;
                 }
-
-                // Fallback to primary key ID only after student_number / employee_id checks
-                $user = (clone $baseQuery)->where('id', $num)->first();
-                if ($user) {
-                    return $user;
-                }
             }
 
             // 3. Clean non-alphanumeric characters (e.g. hyphens, spaces in 070-3250, T-2024-001, 2024-0002)
@@ -551,10 +545,9 @@ class User extends Authenticatable
                 $pList = array_unique([$unpadded, $padded6, $padded7, $padded8]);
 
                 $user = static::whereNull('deleted_at')
-                    ->where(function ($q) use ($pList, $num) {
+                    ->where(function ($q) use ($pList) {
                         $q->whereIn('student_number', $pList)
-                          ->orWhereIn('employee_id', $pList)
-                          ->orWhere('id', $num);
+                          ->orWhereIn('employee_id', $pList);
                     })->first();
 
                 if ($user) {
@@ -563,7 +556,7 @@ class User extends Authenticatable
             }
         }
 
-        // 3. Numeric checks: padded/unpadded institutional numbers or primary key id
+        // 3. Numeric checks: padded/unpadded institutional numbers (never match raw primary key id)
         $numericCandidate = ctype_digit($normalizedRaw) ? $normalizedRaw : (ctype_digit($raw) ? $raw : null);
         if ($numericCandidate !== null) {
             $num = (int) $numericCandidate;
@@ -574,10 +567,9 @@ class User extends Authenticatable
             $pList = array_unique([$unpadded, $padded6, $padded7, $padded8]);
 
             $user = static::whereNull('deleted_at')
-                ->where(function ($q) use ($pList, $num) {
+                ->where(function ($q) use ($pList) {
                     $q->whereIn('student_number', $pList)
-                      ->orWhereIn('employee_id', $pList)
-                      ->orWhere('id', $num);
+                      ->orWhereIn('employee_id', $pList);
                 })->first();
 
             if ($user) {
@@ -690,7 +682,9 @@ class User extends Authenticatable
      */
     public function isSuperAdmin(): bool
     {
-        return $this->role === 'admin' && $this->admin_sub_role === 'super_admin';
+        return $this->isActive()
+            && $this->role === 'admin'
+            && $this->admin_sub_role === 'super_admin';
     }
 
     /**
@@ -893,30 +887,42 @@ class User extends Authenticatable
         }
 
         $sectionNormalized = mb_strtolower(trim((string) $this->section));
+        $rawSemester = trim((string) $this->semester);
+        $semesterInt = match (strtolower($rawSemester)) {
+            '1', '1st', '1st semester', 'first', 'first semester' => 1,
+            '2', '2nd', '2nd semester', 'second', 'second semester' => 2,
+            '3', 'summer', 'midyear', 'summer term' => 3,
+            default => ctype_digit($rawSemester) ? (int) $rawSemester : null,
+        };
+        $yearLevelInt = is_numeric($this->year_level) ? (int) $this->year_level : null;
 
         $subjects = Subject::query()
-            ->where(function ($outer) use ($sectionNormalized) {
+            ->where(function ($outer) use ($sectionNormalized, $semesterInt, $yearLevelInt) {
                 $outer->whereExists(function ($sub) {
                     $sub->selectRaw('1')
                         ->from('enrollments')
                         ->whereColumn('enrollments.subject_id', 'subjects.id')
                         ->where('enrollments.user_id', $this->id);
-                })->orWhere(function ($query) use ($sectionNormalized) {
-                    $query->where('year_level', $this->year_level)
-                        ->where('semester', $this->semester)
-                        ->where(function ($q) {
-                            $q->whereNull('course')
-                              ->orWhere('course', '')
-                              ->orWhere('course', $this->course);
-                        })
-                        ->where(function ($q) use ($sectionNormalized) {
-                            $q->whereNull('section')->orWhere('section', '');
-
-                            if ($sectionNormalized !== '') {
-                                $q->orWhereRaw('LOWER(TRIM(section)) = ?', [$sectionNormalized]);
-                            }
-                        });
                 });
+
+                if ($yearLevelInt !== null && $semesterInt !== null) {
+                    $outer->orWhere(function ($query) use ($sectionNormalized, $semesterInt, $yearLevelInt) {
+                        $query->where('year_level', $yearLevelInt)
+                            ->where('semester', $semesterInt)
+                            ->where(function ($q) {
+                                $q->whereNull('course')
+                                  ->orWhere('course', '')
+                                  ->orWhere('course', $this->course);
+                            })
+                            ->where(function ($q) use ($sectionNormalized) {
+                                $q->whereNull('section')->orWhere('section', '');
+
+                                if ($sectionNormalized !== '') {
+                                    $q->orWhereRaw('LOWER(TRIM(section)) = ?', [$sectionNormalized]);
+                                }
+                            });
+                    });
+                }
             })
             ->get();
 

@@ -36,14 +36,27 @@ class AttendanceAutoCloseService
         $closedCount = 0;
 
         foreach ($expiredSessions as $session) {
+            // Atomically claim session closure so concurrent scheduler workers never double-process it
+            $claimed = AttendanceSession::whereKey($session->id)
+                ->where('active', true)
+                ->update(['active' => false, 'webauthn_challenge' => null]);
+
+            if ($claimed !== 1) {
+                continue;
+            }
+
+            \App\Models\AttendanceQrToken::where('attendance_session_id', $session->id)
+                ->whereNull('invalidated_at')
+                ->update([
+                    'active_session_id' => null,
+                    'invalidated_at' => now(),
+                ]);
+
             Log::info('Auto-closing expired session', [
                 'session_id' => $session->id,
                 'subject_code' => $session->subject_code,
                 'session_ended_at' => $session->session_ends_at->toDateTimeString(),
             ]);
-
-            // Mark session as inactive
-            $session->update(['active' => false]);
 
             // Mark absent students for this session
             $this->markAbsentStudentsForSession($session, $adminUserId);
@@ -64,7 +77,14 @@ class AttendanceAutoCloseService
             return;
         }
 
-        $today = $session->session_ends_at->toDateString();
+        $sessionEnd = Carbon::parse($session->session_ends_at ?? $session->expires_at ?? $session->created_at)->timezone('Asia/Manila');
+        $sessionStart = $session->created_at
+            ? Carbon::parse($session->created_at)->timezone('Asia/Manila')
+            : $sessionEnd->copy();
+        if ($sessionStart->greaterThan($sessionEnd)) {
+            $sessionStart = $sessionEnd->copy();
+        }
+        $today = $sessionStart->toDateString();
 
         // Get all students who should attend this class
         $enrolledStudents = $subject->getAllStudents();
@@ -90,13 +110,6 @@ class AttendanceAutoCloseService
                 ->flip()
             : collect();
 
-        $sessionEnd = Carbon::parse($session->session_ends_at ?? $session->expires_at ?? $session->created_at)->timezone('Asia/Manila');
-        $sessionStart = $session->created_at
-            ? Carbon::parse($session->created_at)->timezone('Asia/Manila')
-            : $sessionEnd->copy();
-        if ($sessionStart->greaterThan($sessionEnd)) {
-            $sessionStart = $sessionEnd->copy();
-        }
         $absentCount = 0;
 
         foreach ($enrolledStudents as $student) {
@@ -171,9 +184,9 @@ class AttendanceAutoCloseService
             ->take(3)
             ->get();
 
-        // Check if all 3 are absent and consecutive
+        // Check if all 3 are unexcused absences/escapes and consecutive
         if ($recentAttendance->count() >= 3 &&
-            $recentAttendance->every(fn ($record) => $record->status === 'Absent')) {
+            $recentAttendance->every(fn ($record) => in_array($record->status, ['Absent', 'Escaped'], true) && !$record->excused)) {
 
             // Check if dates are consecutive (allowing for weekends/holidays)
             $dates = $recentAttendance->pluck('date')->map(function ($date) {
@@ -182,7 +195,8 @@ class AttendanceAutoCloseService
 
             $isConsecutive = true;
             for ($i = 1; $i < $dates->count(); $i++) {
-                $daysDiff = $dates[$i]->diffInDays($dates[$i - 1]);
+                // Carbon 3 diffInDays is signed; always take absolute day delta
+                $daysDiff = abs($dates[$i]->diffInDays($dates[$i - 1]));
                 // Allow up to 7 days difference (accounting for weekends)
                 if ($daysDiff > 7) {
                     $isConsecutive = false;
@@ -215,13 +229,17 @@ class AttendanceAutoCloseService
 
         $message = "🚨 URGENT: You have been absent for 3 CONSECUTIVE sessions in {$subjectName}. YOU HAVE TO GO TO THE OSAS TO GET THE READMISSION TO ENTER MY CLASS.";
 
-        Warning::create([
-            'user_id' => $studentId,
-            'subject_code' => $subjectCode,
-            'type' => 'warning_consecutive_3',
-            'message' => $message,
-            'sent_by' => $adminUserId,
-        ]);
+        try {
+            Warning::create([
+                'user_id' => $studentId,
+                'subject_code' => $subjectCode,
+                'type' => 'warning_consecutive_3',
+                'message' => $message,
+                'sent_by' => $adminUserId,
+            ]);
+        } catch (\Illuminate\Database\QueryException) {
+            return;
+        }
 
         // Create notification
         Notification::create([
@@ -230,6 +248,7 @@ class AttendanceAutoCloseService
             'type' => 'warning_consecutive_3',
             'subject_code' => $subjectCode,
             'message' => $message,
+            'is_read' => false,
         ]);
 
         try {

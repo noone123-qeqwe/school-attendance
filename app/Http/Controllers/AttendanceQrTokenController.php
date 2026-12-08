@@ -23,27 +23,32 @@ class AttendanceQrTokenController extends Controller
 
         return response()->json($token && $tokens->inspect($tokens->tokenFor($token))['status'] === 'valid'
             ? $this->payload($token, $tokens)
-            : ['success' => true, 'active' => false, 'session_ends_at' => $session->session_ends_at->timestamp]);
+            : ['success' => true, 'active' => false, 'session_ends_at' => $session->session_ends_at->timestamp])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function generate(GenerateAttendanceQrRequest $request, AttendanceSession $session, AttendanceQrTokenService $tokens)
     {
-        return response()->json($this->payload($tokens->issue($session, $request->user(), 'show'), $tokens));
+        return response()->json($this->payload($tokens->issue($session, $request->user(), 'show'), $tokens))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function rotate(GenerateAttendanceQrRequest $request, AttendanceSession $session, AttendanceQrTokenService $tokens)
     {
-        return response()->json($this->payload($tokens->issue($session, $request->user(), 'auto'), $tokens));
+        return response()->json($this->payload($tokens->issue($session, $request->user(), 'auto'), $tokens))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function replace(ReplaceAttendanceQrRequest $request, AttendanceSession $session, AttendanceQrTokenService $tokens)
     {
-        return response()->json($this->payload($tokens->issue($session, $request->user(), 'manual'), $tokens));
+        return response()->json($this->payload($tokens->issue($session, $request->user(), 'manual'), $tokens))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function emergency(TeacherEmergencyQrRequest $request, AttendanceSession $session, AttendanceQrTokenService $tokens)
     {
-        return response()->json($this->payload($tokens->issue($session, $request->user(), 'emergency'), $tokens));
+        return response()->json($this->payload($tokens->issue($session, $request->user(), 'emergency'), $tokens))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     private function payload(AttendanceQrToken $token, AttendanceQrTokenService $tokens): array

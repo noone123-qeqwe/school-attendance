@@ -281,7 +281,8 @@ class AttendanceController extends Controller
 
     // 4. SAVE RECORD (Atomic transaction, guarding against overwriting finalized/Escaped rows)
     $alreadyFinalized = null;
-    $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $activeSession, $request, $todayDate, $status, $now, &$alreadyFinalized) {
+    $resolvedDistance = isset($distance) ? (float) $distance : 0.0;
+    $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $activeSession, $request, $todayDate, $status, $now, $resolvedDistance, &$alreadyFinalized) {
         $current = Attendance::withTrashed()
             ->where('user_id', $user->id)
             ->where('date', $todayDate)
@@ -315,7 +316,7 @@ class AttendanceController extends Controller
             'last_latitude'             => $request->latitude,
             'last_longitude'            => $request->longitude,
             'last_accuracy'             => $request->accuracy,
-            'last_distance_meters'      => isset($distance) ? (float) $distance : 0.0,
+            'last_distance_meters'      => $resolvedDistance,
             'outside_since'             => null,
             'consecutive_outside_count' => 0,
             'escaped_at'                => null,

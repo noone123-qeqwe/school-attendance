@@ -28,7 +28,7 @@ class ManageStudentAssistantRequest extends FormRequest
                     'integer',
                     Rule::exists('users', 'id')->where(fn ($query) => $query
                         ->where('role', 'student')
-                        ->where('is_active', true)
+                        ->where(fn ($active) => $active->where('is_active', true)->orWhereNull('is_active'))
                         ->where('student_registration_pending', false)
                         ->whereNull('deleted_at')),
                 ],

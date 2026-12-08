@@ -19,10 +19,24 @@ class MarkAbsentStudents extends Command
 
     public function handle()
     {
-        // For testing, allow date parameter
-        $today = $this->argument('date') ? Carbon::parse($this->argument('date'))->timezone('Asia/Manila') : now('Asia/Manila');
+        // For testing/backfill, allow date parameter; date-only past dates evaluate the full day (23:59:59)
+        $rawDateArg = $this->argument('date');
+        $nowManila = now('Asia/Manila');
+        if ($rawDateArg) {
+            $today = Carbon::parse($rawDateArg, 'Asia/Manila')->timezone('Asia/Manila');
+            $hasExplicitTime = str_contains((string) $rawDateArg, ':');
+            if (!$hasExplicitTime) {
+                $currentTime = $today->toDateString() < $nowManila->toDateString()
+                    ? '23:59:59'
+                    : $nowManila->format('H:i:s');
+            } else {
+                $currentTime = $today->format('H:i:s');
+            }
+        } else {
+            $today = $nowManila;
+            $currentTime = $today->format('H:i:s');
+        }
         $dayName = $today->format('l'); // e.g. "Monday"
-        $currentTime = $today->format('H:i:s');
 
         // Check if today is a holiday (if auto holiday is enabled)
         if (\App\Models\Setting::get('auto_holiday', 1) && Holiday::isHoliday($today->toDateString())) {
@@ -50,6 +64,10 @@ class MarkAbsentStudents extends Command
             $students = $subject->getAllStudents();
 
             foreach ($students as $student) {
+                if (!$student->isActive() || $student->student_registration_pending) {
+                    continue;
+                }
+
                 // If student account was created after this class session started, skip marking absent
                 if ($student->created_at) {
                     $studentCreated = Carbon::parse($student->created_at)->timezone('Asia/Manila');
@@ -129,18 +147,19 @@ class MarkAbsentStudents extends Command
             ->take(3)
             ->get();
 
-        // Check if all 3 are absent and consecutive
-        if ($recentAttendance->count() >= 3 && 
-            $recentAttendance->every(fn($record) => $record->status === 'Absent')) {
-            
+        // Check if all 3 are unexcused absences/escapes and consecutive
+        if ($recentAttendance->count() >= 3 &&
+            $recentAttendance->every(fn ($record) => in_array($record->status, ['Absent', 'Escaped'], true) && !$record->excused)) {
+
             // Check if dates are consecutive (allowing for weekends/holidays)
-            $dates = $recentAttendance->pluck('date')->map(function($date) {
+            $dates = $recentAttendance->pluck('date')->map(function ($date) {
                 return $date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date);
             })->sort()->values();
             $isConsecutive = true;
-            
+
             for ($i = 1; $i < $dates->count(); $i++) {
-                $daysDiff = $dates[$i]->diffInDays($dates[$i-1]);
+                // Carbon 3 diffInDays is signed; always take absolute day delta
+                $daysDiff = abs($dates[$i]->diffInDays($dates[$i - 1]));
                 // Allow up to 7 days difference (accounting for weekends)
                 if ($daysDiff > 7) {
                     $isConsecutive = false;
@@ -156,18 +175,20 @@ class MarkAbsentStudents extends Command
                     ->exists();
 
                 if (!$osasWarningExists) {
-                    $this->sendAutomaticOsasWarning($studentId, $subjectCode);
-                    return true;
+                    return $this->sendAutomaticOsasWarning($studentId, $subjectCode);
                 }
             }
         }
-        
+
         return false;
     }
 
-    private function sendAutomaticOsasWarning($studentId, $subjectCode)
+    private function sendAutomaticOsasWarning($studentId, $subjectCode): bool
     {
         $student = User::find($studentId);
+        if (!$student || !$student->isActive()) {
+            return false;
+        }
         $subject = Subject::where('code', $subjectCode)->first();
         $subjectName = $subject ? $subject->name : $subjectCode;
 
@@ -175,14 +196,18 @@ class MarkAbsentStudents extends Command
 
         // Save warning record (sent by system - use admin ID or null)
         $adminUser = User::where('role', 'admin')->first();
-        
-        Warning::create([
-            'user_id' => $studentId,
-            'subject_code' => $subjectCode,
-            'type' => 'warning_consecutive_3',
-            'message' => $message,
-            'sent_by' => $adminUser ? $adminUser->id : null,
-        ]);
+
+        try {
+            Warning::create([
+                'user_id' => $studentId,
+                'subject_code' => $subjectCode,
+                'type' => 'warning_consecutive_3',
+                'message' => $message,
+                'sent_by' => $adminUser ? $adminUser->id : null,
+            ]);
+        } catch (\Illuminate\Database\QueryException) {
+            return false;
+        }
 
         // Create notification
         Notification::create([
@@ -190,7 +215,8 @@ class MarkAbsentStudents extends Command
             'sent_by' => $adminUser ? $adminUser->id : null,
             'type' => 'warning_consecutive_3',
             'subject_code' => $subjectCode,
-            'message' => $message
+            'message' => $message,
+            'is_read' => false,
         ]);
 
         try {
@@ -202,5 +228,7 @@ class MarkAbsentStudents extends Command
         } catch (\Exception $e) {
             // Broadcasting failed, continue silently
         }
+
+        return true;
     }
 }

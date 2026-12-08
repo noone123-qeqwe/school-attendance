@@ -132,7 +132,7 @@ class ParentApiController extends Controller
                 } elseif ($status === 'Late') {
                     $late++;
                     $effectiveStatus = 'Late';
-                } elseif ($status === 'Absent') {
+                } elseif ($status === 'Absent' || $status === 'Escaped') {
                     $absent++;
                     $effectiveStatus = 'Absent';
                 } else {

@@ -186,6 +186,50 @@ class StudentAssistantAssignmentService
         });
     }
 
+    /**
+     * Revoke an active student assistant assignment as part of an authorized admin
+     * enrollment removal or student deactivation/deletion workflow (supports both
+     * super_admin and data_entry without requiring direct assistant-management role).
+     */
+    public function revokeForStudentLifecycle(Subject $subject, User $actor, ClassStudentAssistant $assignment, string $reason = 'unenrolled'): void
+    {
+        abort_unless($actor->canMutateAsAdmin(), 403);
+
+        DB::transaction(function () use ($subject, $actor, $assignment, $reason) {
+            $subject = Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
+            $assignment = ClassStudentAssistant::whereKey($assignment->id)
+                ->where('subject_id', $subject->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$assignment || $assignment->active_slot === null || $assignment->revoked_at !== null) {
+                return;
+            }
+
+            $assignment->update(['active_slot' => null, 'revoked_at' => now()]);
+            $this->invalidateAssistantQrTokens($subject, (int) $assignment->student_id, $actor);
+
+            activity('student-assistants')->causedBy($actor)->performedOn($assignment)
+                ->withProperties([
+                    'subject_id' => $subject->id,
+                    'student_id' => $assignment->student_id,
+                    'reason' => $reason,
+                ])
+                ->log('student_assistant_revoked');
+            $this->notifyInstructorOfAdminChange($subject, $actor, 'removed');
+
+            $studentId = (int) $assignment->student_id;
+            $teacherId = $subject->instructor_id ? (int) $subject->instructor_id : null;
+            DB::afterCommit(function () use ($studentId, $teacherId) {
+                Cache::forget("student:assistant_codes:{$studentId}");
+                SidebarComposer::forgetStudentCache($studentId);
+                if ($teacherId !== null) {
+                    SidebarComposer::forgetTeacherCache($teacherId);
+                }
+            });
+        });
+    }
+
     private function notifyInstructorOfAdminChange(Subject $subject, User $actor, string $action): void
     {
         if (!$actor->isAdmin() || !$subject->instructorUser?->isTeacher() || !$subject->instructorUser->isActive()) {

@@ -7,9 +7,9 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateStudentRequest extends FormRequest
 {
-    public function authorize()
+    public function authorize(): bool
     {
-        return true;
+        return $this->user()?->canMutateAsAdmin() ?? false;
     }
 
     protected function prepareForValidation(): void
@@ -30,13 +30,14 @@ class UpdateStudentRequest extends FormRequest
         
         return [
             'name'       => 'required|string|max:255',
-            'course'     => 'nullable|string',
+            'course'     => 'nullable|string|max:50',
             'year_level' => 'required|integer|between:1,4',
             'semester'   => 'required|in:1,2,Summer',
             'section_id' => 'required|integer|exists:sections,id',
             'email'      => [
                 'required',
                 'email',
+                'max:255',
                 'unique:users,email,' . $studentId,
                 function ($attribute, $value, $fail) {
                     if (!\App\Services\OtpService::isValidGmailFormat((string) $value)) {

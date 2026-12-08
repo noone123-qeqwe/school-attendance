@@ -388,11 +388,17 @@ class DatabaseBackupService
             throw new RuntimeException('Backup file could not be opened for validation.');
         }
 
+        $isMysql = in_array($driver, ['mysql', 'mariadb'], true);
+        $isPgsql = ($driver === 'pgsql');
+        $allowMysqlConditional = $isMysql || $driver === null;
+        $allowNestedBlockComments = $isPgsql || $driver === null;
+
         $inSingleQuote = false;
+        $singleQuoteEscapeAllowed = false;
         $inDoubleQuote = false;
         $inBacktick = false;
         $inLineComment = false;
-        $inBlockComment = false;
+        $blockCommentDepth = 0;
         $inMysqlConditionalComment = false;
         $dollarTag = null;
         $escapeNext = false;
@@ -442,10 +448,15 @@ class DatabaseBackupService
                         continue;
                     }
 
-                    if ($inBlockComment) {
-                        if ($ch === '*' && $next === '/') {
-                            $inBlockComment = false;
-                            $statement .= ' ';
+                    if ($blockCommentDepth > 0) {
+                        if ($allowNestedBlockComments && $ch === '/' && $next === '*') {
+                            $blockCommentDepth++;
+                            $i++;
+                        } elseif ($ch === '*' && $next === '/') {
+                            $blockCommentDepth--;
+                            if ($blockCommentDepth === 0) {
+                                $statement .= ' ';
+                            }
                             $i++;
                         }
                         continue;
@@ -463,13 +474,14 @@ class DatabaseBackupService
                     if ($inSingleQuote) {
                         if ($escapeNext) {
                             $escapeNext = false;
-                        } elseif ($ch === '\\') {
+                        } elseif ($ch === '\\' && $singleQuoteEscapeAllowed) {
                             $escapeNext = true;
                         } elseif ($ch === "'") {
                             if ($next === "'") {
                                 $i++;
                             } else {
                                 $inSingleQuote = false;
+                                $singleQuoteEscapeAllowed = false;
                             }
                         }
                         continue;
@@ -505,8 +517,8 @@ class DatabaseBackupService
                         continue;
                     }
 
-                    // Line comments: "--" or "#"
-                    if (($ch === '-' && $next === '-') || $ch === '#') {
+                    // Line comments: "--" (all drivers) or "#" (MySQL/MariaDB only)
+                    if (($ch === '-' && $next === '-') || ($isMysql && $ch === '#')) {
                         $inLineComment = true;
                         if ($ch === '-') {
                             $i++;
@@ -517,7 +529,7 @@ class DatabaseBackupService
                     // Block comments: "/* ... */", unwrapping MySQL conditional "/*!NNNNN ... */"
                     if ($ch === '/' && $next === '*') {
                         $next2 = ($i + 2 < $len) ? $data[$i + 2] : '';
-                        if ($next2 === '!') {
+                        if ($allowMysqlConditional && $next2 === '!') {
                             $inMysqlConditionalComment = true;
                             $i += 2;
                             // Skip optional 5-digit version prefix after "/*!"
@@ -526,7 +538,7 @@ class DatabaseBackupService
                             }
                             $statement .= ' ';
                         } else {
-                            $inBlockComment = true;
+                            $blockCommentDepth = 1;
                             $i++;
                         }
                         continue;
@@ -537,9 +549,22 @@ class DatabaseBackupService
                         throw new RuntimeException('Backup file contains disallowed shell/meta commands.');
                     }
 
+                    // PostgreSQL escape string literal E'...' / e'...'
+                    if ($isPgsql && ($ch === 'E' || $ch === 'e') && $next === "'") {
+                        $prevChar = $statement !== '' ? substr($statement, -1) : '';
+                        if ($prevChar === '' || !ctype_alnum($prevChar) && $prevChar !== '_') {
+                            $inSingleQuote = true;
+                            $singleQuoteEscapeAllowed = true;
+                            $statement .= " '' ";
+                            $i++;
+                            continue;
+                        }
+                    }
+
                     // Single-quoted literal -> replace contents with placeholder ''
                     if ($ch === "'") {
                         $inSingleQuote = true;
+                        $singleQuoteEscapeAllowed = $isMysql;
                         $statement .= " '' ";
                         continue;
                     }
@@ -558,8 +583,8 @@ class DatabaseBackupService
                         continue;
                     }
 
-                    // PostgreSQL dollar-quoted literal ($tag$...$tag$ or $$...$$)
-                    if ($ch === '$') {
+                    // PostgreSQL dollar-quoted literal ($tag$...$tag$ or $$...$$) ONLY for pgsql
+                    if ($isPgsql && $ch === '$') {
                         $slice = substr($data, $i, 40);
                         if (preg_match('/\A\$([A-Za-z_][A-Za-z0-9_]*)?\$/', $slice, $m)) {
                             $dollarTag = $m[0];
@@ -585,8 +610,8 @@ class DatabaseBackupService
                     $statement .= $ch;
                 }
 
-                if ($limit < $len) {
-                    $pending = substr($data, $limit);
+                if ($i < $len) {
+                    $pending = substr($data, $i);
                 }
 
                 if ($eof) {
@@ -598,7 +623,7 @@ class DatabaseBackupService
                 $inCopyStdin = false;
             }
 
-            if ($inSingleQuote || $inDoubleQuote || $inBacktick || $inBlockComment || $dollarTag !== null || $inCopyStdin) {
+            if ($inSingleQuote || $inDoubleQuote || $inBacktick || $blockCommentDepth > 0 || $dollarTag !== null || $inCopyStdin) {
                 throw new RuntimeException('Backup SQL contains an unterminated literal, comment, or COPY block.');
             }
 
