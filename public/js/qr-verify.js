@@ -415,16 +415,26 @@ function requestLocation(options) {
     locationWatcher = navigator.geolocation.watchPosition(onSuccess, onError, options);
     fastFallbackTimer = setTimeout(function() {
         if (locationAccepted) return;
-        var fastCandidate = (bestEstimate && bestEstimate.clustered && bestEstimate.sampleCount >= 2 && bestEstimate.acc <= GPS_MAX_FAST_ACCEPT)
-            ? bestEstimate.toGeolocationPosition()
+        var fastNow = Date.now();
+        locationReadings = locationReadings.filter(function(r) {
+            var age = fastNow - r.timestamp;
+            return age >= -5000 && age <= 10000;
+        });
+        bestEstimate = (window.GpsSampler && locationReadings.length)
+            ? window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: 60 })
             : null;
+        var fastCandidate = (bestEstimate && bestEstimate.consistent && bestEstimate.acc <= GPS_MAX_FAST_ACCEPT)
+            ? bestEstimate.toGeolocationPosition()
+            : (!window.GpsSampler && bestLocation && validFreshPosition(bestLocation) && bestLocation.coords.accuracy <= GPS_MAX_FAST_ACCEPT
+                ? bestLocation
+                : null);
         if (fastCandidate) {
             if (RADIUS_METERS > 0 && CLASSROOM_LAT !== null && CLASSROOM_LNG !== null) {
                 var earlyDist = calculateDistance(fastCandidate.coords.latitude, fastCandidate.coords.longitude, CLASSROOM_LAT, CLASSROOM_LNG);
                 if (earlyDist + fastCandidate.coords.accuracy <= RADIUS_METERS) {
                     var fastLabel = (bestEstimate && bestEstimate.clustered)
                         ? 'Location confirmed (' + bestEstimate.sampleCount + '-fix average)'
-                        : 'Location confirmed';
+                        : 'Location confirmed (±' + Math.round(fastCandidate.coords.accuracy) + 'm)';
                     acceptBestLocation(fastCandidate, fastLabel);
                     return;
                 }
@@ -453,6 +463,14 @@ function requestLocation(options) {
                 ? 'Using ' + bestEstimate.sampleCount + '-fix average'
                 : 'Location confirmed (±' + Math.round(bestEstimate.acc) + 'm)';
             acceptBestLocation(bestEstimate.toGeolocationPosition(), timeoutLabel);
+            return;
+        }
+        if (!window.GpsSampler && bestLocation && validFreshPosition(bestLocation) && bestLocation.coords.accuracy <= GPS_MAX_ACCEPTABLE_ACCURACY) {
+            acceptBestLocation(bestLocation, 'Location confirmed (±' + Math.round(bestLocation.coords.accuracy) + 'm)');
+            return;
+        }
+        if (!bestEstimate && bestLocation && Number.isFinite(bestAccuracy) && bestAccuracy > GPS_MAX_ACCEPTABLE_ACCURACY) {
+            showWeakGpsError(bestAccuracy);
             return;
         }
 
@@ -610,7 +628,7 @@ async function submitAttendance(payload, signal) {
 
         if (response.error_type === 'unreliable_gps' || response.error_type === 'location_required') {
             if (isFace) resetFaceSubmission();
-            showWeakGpsError(response.accuracy || accuracy);
+            showWeakGpsError(response.accuracy || accuracy, response.message);
             return;
         }
 
@@ -1053,14 +1071,17 @@ function showTeacherLocationMissingError() {
     btn.style.display = 'flex';
 }
 
-function showWeakGpsError(acc) {
+function showWeakGpsError(acc, customMessage) {
     fingerprintInProgress = false;
     revealStatusHeader();
     setIcon('#fef2f2', 'bi bi-geo', '#dc2626');
     document.getElementById('vTitle').textContent = 'Location Signal Unreliable';
-    var accMsg = (acc && acc > 0) ? ' (±' + Math.round(acc) + 'm)' : '';
-    document.getElementById('vSub').textContent = 'Location readings are weak or unstable' + accMsg + '.';
-    showMsg('err', 'Keep Wi-Fi and precise location enabled, wait for a better fix, then retry. If it remains unreliable indoors, ask your instructor for help.', 'bi bi-exclamation-triangle-fill');
+    var numericAcc = Number(acc);
+    var accMsg = (Number.isFinite(numericAcc) && numericAcc > 0)
+        ? ' (±' + Math.round(numericAcc) + 'm; needs ±' + Math.round(GPS_MAX_ACCEPTABLE_ACCURACY) + 'm or better)'
+        : '';
+    document.getElementById('vSub').textContent = customMessage || ('Location readings are weak or unstable' + accMsg + '.');
+    showMsg('err', customMessage || 'Keep Wi-Fi and precise location enabled, wait for a better fix, then retry. If it remains unreliable indoors, ask your instructor for help.', 'bi bi-exclamation-triangle-fill');
     var btn = document.getElementById('retryFpBtn');
     btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
     btn.onclick = function() { startGPS(); };
@@ -1072,8 +1093,14 @@ function showLocationUncertainError(dist, accuracy, customTitle, customMessage) 
     revealStatusHeader();
     setIcon('#fef3c7', 'bi bi-geo-alt-fill', '#d97706');
     document.getElementById('vTitle').textContent = customTitle || 'Location Needs Another Check';
-    document.getElementById('vSub').textContent = customMessage || 'The indoor location reading is too close to the boundary to decide.';
-    showMsg('err', customMessage || 'Try again with location services on and Wi-Fi enabled. If GPS stays uncertain while you are in class, ask your instructor for an approved attendance fallback.', 'bi bi-exclamation-triangle-fill');
+    var numericDist = Number(dist);
+    var numericAcc = Number(accuracy);
+    var hasMetrics = Number.isFinite(numericDist) && Number.isFinite(numericAcc) && numericAcc > 0;
+    var detailSummary = hasMetrics
+        ? 'Reading (~' + Math.round(numericDist) + 'm from center, ±' + Math.round(numericAcc) + 'm uncertainty) overlaps the ' + RADIUS_METERS + 'm classroom boundary.'
+        : 'The indoor location reading is too close to the boundary to decide.';
+    document.getElementById('vSub').textContent = customMessage || detailSummary;
+    showMsg('err', customMessage || (detailSummary + ' Try again with location services on and Wi-Fi enabled, or ask your instructor for an approved attendance fallback.'), 'bi bi-exclamation-triangle-fill');
     var btn = document.getElementById('retryFpBtn');
     btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
     btn.onclick = function() { startGPS(); };

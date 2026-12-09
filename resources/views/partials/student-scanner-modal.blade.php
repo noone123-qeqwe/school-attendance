@@ -238,6 +238,8 @@ let studentGeoTimestamp = 0;
 let studentGeoSamples = [];
 let studentGeoPromise = null;
 let studentGeoRequestSerial = 0;
+let studentGeoAbortController = null;
+let lastStudentGpsError = null;
 let studentLocationWatchId = null;
 let currentScannerMode = 'scan';
 let autoCloseTimer = null;
@@ -300,10 +302,19 @@ function startContinuousLocationWatch() {
                 })) {
                     studentGeoCoords = { lat: candidate.lat, lng: candidate.lng, acc: candidate.acc, timestamp: candidate.timestamp };
                     studentGeoTimestamp = candidate.timestamp;
+                    lastStudentGpsError = null;
                 }
-            } else if (!studentGeoCoords || acc <= (studentGeoCoords.acc || Infinity) || (Date.now() - studentGeoTimestamp > 15000 && acc <= 50)) {
-                studentGeoCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: acc, timestamp: fixTs };
-                studentGeoTimestamp = fixTs;
+            } else {
+                const lat = Number(pos.coords.latitude);
+                const lng = Number(pos.coords.longitude);
+                const validCoords = Number.isFinite(lat) && Number.isFinite(lng)
+                    && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+                    && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001);
+                if (validCoords && (!studentGeoCoords || acc <= (studentGeoCoords.acc || Infinity) || (Date.now() - studentGeoTimestamp > 15000 && acc <= 50))) {
+                    studentGeoCoords = { lat: lat, lng: lng, acc: acc, timestamp: fixTs };
+                    studentGeoTimestamp = fixTs;
+                    lastStudentGpsError = null;
+                }
             }
 
             if (studentGeoCoords && studentGeoCoords.acc <= 50) {
@@ -313,7 +324,10 @@ function startContinuousLocationWatch() {
             }
         },
         err => {
-            if (err && err.code === 1) updateScannerGpsStatus('error', 'Enable location permission to check in');
+            if (err && err.code === 1) {
+                lastStudentGpsError = { reason: 'permission_denied', bestRawAccuracy: null };
+                updateScannerGpsStatus('error', 'Enable location permission to check in');
+            }
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
@@ -324,19 +338,31 @@ function stopContinuousLocationWatch() {
         navigator.geolocation.clearWatch(studentLocationWatchId);
         studentLocationWatchId = null;
     }
+    if (studentGeoAbortController) {
+        try { studentGeoAbortController.abort(); } catch (_) {}
+        studentGeoAbortController = null;
+    }
 }
 
 function refreshStudentLocation(force = false) {
     if (!navigator.geolocation || !window.GpsSampler) return Promise.resolve(null);
     const now = Date.now();
-    if (!force && studentGeoCoords && (now - studentGeoTimestamp < 8500) && (studentGeoCoords.acc <= 50)) {
+    if (!force && studentGeoCoords && (now - studentGeoTimestamp < 5500) && (studentGeoCoords.acc <= 50)) {
         return Promise.resolve(studentGeoCoords);
     }
     if (studentGeoPromise && !force) return studentGeoPromise;
 
+    if (studentGeoAbortController) {
+        try { studentGeoAbortController.abort(); } catch (_) {}
+        studentGeoAbortController = null;
+    }
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    studentGeoAbortController = controller;
+
     const requestSerial = ++studentGeoRequestSerial;
     studentGeoPromise = window.GpsSampler.capturePosition({
-        timeoutMs: 6500, settleMs: 2000, maxAgeMs: 10000, targetAccuracy: 15, maxAcceptableAccuracy: 50,
+        signal: controller ? controller.signal : undefined,
+        timeoutMs: 5000, settleMs: 1800, maxAgeMs: 10000, targetAccuracy: 15, maxAcceptableAccuracy: 50,
         minClusterSamples: 2, allowSingleFallback: true, requireClusterIfDisagreeing: true,
         fallbackToBestCoarse: true, maxSamples: 5,
         onSample: ({ estimate, bestRawAccuracy, sampleCount }) => {
@@ -347,11 +373,14 @@ function refreshStudentLocation(force = false) {
     }).then((result) => {
         if (requestSerial !== studentGeoRequestSerial) return null;
         studentGeoPromise = null;
+        if (studentGeoAbortController === controller) studentGeoAbortController = null;
+
         if (result.ok && result.fix && result.fix.acc <= 100) {
             const coords = { lat: result.fix.lat, lng: result.fix.lng, acc: result.fix.acc, timestamp: result.fix.timestamp };
             studentGeoCoords = coords;
             studentGeoTimestamp = coords.timestamp;
             studentGeoSamples = [coords];
+            lastStudentGpsError = null;
             if (coords.acc <= 50) {
                 updateScannerGpsStatus('ready', `Location ready (±${Math.round(coords.acc)}m)`);
             } else {
@@ -359,11 +388,35 @@ function refreshStudentLocation(force = false) {
             }
             return coords;
         }
-        studentGeoCoords = null;
-        studentGeoTimestamp = 0;
-        const accMsg = Number.isFinite(result.bestRawAccuracy)
-            ? `GPS signal weak (±${Math.round(result.bestRawAccuracy)}m) — move near window`
-            : 'GPS unavailable — move near window';
+
+        // Preserve a fresh continuous-watch fix on stationary phones if capturePosition timed out.
+        const finishNow = Date.now();
+        if (result.reason !== 'permission_denied' && result.reason !== 'aborted' && result.reason !== 'unstable'
+            && studentGeoCoords && (finishNow - studentGeoTimestamp < 12000) && studentGeoCoords.acc <= 100) {
+            lastStudentGpsError = null;
+            if (studentGeoCoords.acc <= 50) {
+                updateScannerGpsStatus('ready', `Location ready (±${Math.round(studentGeoCoords.acc)}m)`);
+            } else {
+                updateScannerGpsStatus('searching', `Indoor GPS (±${Math.round(studentGeoCoords.acc)}m)`);
+            }
+            return studentGeoCoords;
+        }
+
+        lastStudentGpsError = {
+            reason: result.reason || 'unavailable',
+            bestRawAccuracy: Number.isFinite(result.bestRawAccuracy) ? result.bestRawAccuracy : null,
+        };
+        if (result.reason === 'permission_denied' || !studentGeoCoords || (finishNow - studentGeoTimestamp >= 12000)) {
+            studentGeoCoords = null;
+            studentGeoTimestamp = 0;
+        }
+        const accMsg = result.reason === 'permission_denied'
+            ? 'Enable location permission to check in'
+            : (result.reason === 'unstable'
+                ? 'GPS unstable indoors — hold steady near window'
+                : (Number.isFinite(result.bestRawAccuracy)
+                    ? `GPS signal weak (±${Math.round(result.bestRawAccuracy)}m) — move near window`
+                    : 'GPS unavailable — move near window'));
         updateScannerGpsStatus('error', accMsg);
         return null;
     });
@@ -896,10 +949,21 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
         if (response.ok && data.success) renderScanSuccess(data);
         else {
             if (localGpsFailed && data?.error_type === 'location_required') {
+                const gpsErr = lastStudentGpsError || {};
+                let localMsg = 'Getting accurate location failed. Enable high-accuracy GPS, move near a window, and retry.';
+                let localType = 'unreliable_gps';
+                if (gpsErr.reason === 'permission_denied') {
+                    localType = 'location_required';
+                    localMsg = 'Location permission is blocked. Allow location access in your browser settings and try again.';
+                } else if (gpsErr.reason === 'unstable') {
+                    localMsg = 'GPS readings were inconsistent indoors. Hold steady near a window and try again.';
+                } else if (Number.isFinite(gpsErr.bestRawAccuracy)) {
+                    localMsg = `GPS signal accuracy is too low (±${Math.round(gpsErr.bestRawAccuracy)}m). Move near a window, enable High Accuracy GPS, and try again.`;
+                }
                 data = {
                     ...data,
-                    error_type: 'unreliable_gps',
-                    message: 'Getting accurate location failed. Enable high-accuracy GPS, move near a window, and retry.'
+                    error_type: localType,
+                    message: localMsg,
                 };
             }
             renderScanError(data);
@@ -1041,6 +1105,7 @@ function closeOutsideRangePopup() {
 }
 
 function retryCurrentScanMode() {
+    lastStudentGpsError = null;
     refreshStudentLocation(true);
     resetScannerView();
     switchScannerMode(currentScannerMode === 'code' ? 'code' : 'scan');

@@ -9,6 +9,8 @@ class LocationIntegrityService
 {
     public const MAX_ACCEPTABLE_ACCURACY_METERS = 50.0;
     public const MAX_LARGE_RADIUS_ACCURACY_METERS = 100.0;
+    public const MAX_CLIENT_FIX_AGE_MS = 20000;
+    public const MAX_CLIENT_CLOCK_LEAD_MS = 10000;
     public const MIN_SESSION_RADIUS_METERS = 10;
     public const MAX_SESSION_RADIUS_METERS = 1000;
     public const MAX_STORED_METRIC_METERS = 999999.99;
@@ -104,7 +106,10 @@ class LocationIntegrityService
             && $distance - $accuracy <= $radius;
     }
 
-    /** Browser timestamps help reject accidental stale fixes; they are not attestation. */
+    /**
+     * Browser timestamps help reject accidental stale fixes; they are not attestation.
+     * Allows mild device clock skew (+10s ahead) and mobile upload/face-frame latency (20s).
+     */
     public function isStaleClientFix(?int $timestampMs): bool
     {
         if ($timestampMs === null) {
@@ -113,7 +118,7 @@ class LocationIntegrityService
 
         $ageMs = (int) now()->getTimestampMs() - $timestampMs;
 
-        return $ageMs < -5000 || $ageMs > 15000;
+        return $ageMs < -self::MAX_CLIENT_CLOCK_LEAD_MS || $ageMs > self::MAX_CLIENT_FIX_AGE_MS;
     }
 
     /**

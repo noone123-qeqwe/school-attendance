@@ -2720,33 +2720,11 @@ class QrAttendanceController extends Controller
                 ], 422, $noStore);
             }
 
-            $studentAccuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
-            $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radiusMeters);
-
             if (app(LocationIntegrityService::class)->isStaleClientFix($request->filled('location_timestamp_ms') ? (int) $request->location_timestamp_ms : null)) {
                 return response()->json([
                     'success' => false,
                     'error_type' => 'stale_location',
                     'message' => 'Your location reading is no longer fresh. Please retry the location check.',
-                ], 422, $noStore);
-            }
-
-            if ($studentAccuracy === null || !is_finite($studentAccuracy) || $studentAccuracy <= 0) {
-                return response()->json([
-                    'success'    => false,
-                    'error_type' => 'unreliable_gps',
-                    'message'    => 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.'
-                ], 422, $noStore);
-            }
-
-            if ($studentAccuracy > $maxAccuracy) {
-                return response()->json([
-                    'success'      => false,
-                    'error_type'   => 'unreliable_gps',
-                    'accuracy'     => round($studentAccuracy),
-                    'max_accuracy' => round($maxAccuracy),
-                    'radius'       => $radiusMeters,
-                    'message'      => 'GPS signal accuracy is too low (±' . round($studentAccuracy) . 'm; needs ±' . round($maxAccuracy) . 'm or better) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
                 ], 422, $noStore);
             }
 
@@ -2764,6 +2742,28 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'message'    => 'Invalid GPS coordinates (0, 0) detected. Enable precise location and try again.',
+                ], 422, $noStore);
+            }
+
+            $studentAccuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
+            $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radiusMeters);
+
+            if ($studentAccuracy === null || !is_finite($studentAccuracy) || $studentAccuracy <= 0) {
+                return response()->json([
+                    'success'    => false,
+                    'error_type' => 'unreliable_gps',
+                    'message'    => 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.'
+                ], 422, $noStore);
+            }
+
+            if ($studentAccuracy > $maxAccuracy) {
+                return response()->json([
+                    'success'      => false,
+                    'error_type'   => 'unreliable_gps',
+                    'accuracy'     => round($studentAccuracy),
+                    'max_accuracy' => round($maxAccuracy),
+                    'radius'       => $radiusMeters,
+                    'message'      => 'GPS signal accuracy is too low (±' . round($studentAccuracy) . 'm; needs ±' . round($maxAccuracy) . 'm or better) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
                 ], 422, $noStore);
             }
 
@@ -2883,7 +2883,7 @@ class QrAttendanceController extends Controller
                     'success' => false,
                     'error_type' => 'location_jump_review',
                     'message' => 'Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your instructor for help.',
-                ], 422);
+                ], 422, $noStore);
             }
         }
 
@@ -3708,7 +3708,7 @@ class QrAttendanceController extends Controller
                 $status,
                 isset($studentLat) ? $studentLat : $request->latitude,
                 isset($studentLng) ? $studentLng : $request->longitude,
-                $request->accuracy,
+                isset($accuracy) ? $accuracy : ($request->filled('accuracy') ? $request->accuracy : null),
                 isset($distance) ? (float) $distance : 0.0,
                 $isCodeMethod ? 'code' : 'qr',
                 $signedQr ? $extractedToken : null,

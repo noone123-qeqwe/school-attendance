@@ -175,3 +175,132 @@ test('normalizeCoordinates and isNullIsland reject null, empty strings, and bool
     assert.equal(GpsSampler.isNullIsland(null, 123.62011), true);
     assert.equal(GpsSampler.normalizeSample({ coords: { latitude: null, longitude: 123.62011, accuracy: 10 }, timestamp: Date.now() }), null);
 });
+
+test('qr-verify.js accepts a stationary single consistent fix at fastFallbackTimer, rejects disagreeing fixes, and displays boundary metrics', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const vm = require('node:vm');
+
+    const source = fs.readFileSync(path.join(__dirname, '../../public/js/qr-verify.js'), 'utf8');
+
+    function createQrVerifyHarness(watchImpl) {
+        const elements = {};
+        const makeEl = (id) => {
+            const el = {
+                id,
+                value: '',
+                textContent: '',
+                innerHTML: '',
+                className: '',
+                style: {},
+                children: [],
+                dataset: {},
+                onclick: null,
+                setAttribute() {},
+                addEventListener() {},
+                replaceChildren() { this.children = []; this.textContent = ''; },
+                appendChild(child) {
+                    this.children.push(child);
+                    if (child && typeof child.textContent === 'string') {
+                        this.textContent += child.textContent;
+                    }
+                },
+            };
+            elements[id] = el;
+            return el;
+        };
+
+        ['vIcon', 'vTitle', 'vSub', 'vMsg', 'retryFpBtn', 'latInput', 'lngInput', 'accuracyInput', 'dot2', 'dot3', 'line2', 'faceScanArea'].forEach(makeEl);
+
+        const scheduled = [];
+        const cleared = new Set();
+        let nextTimerId = 1;
+
+        const sandbox = {
+            console: { log() {}, debug() {}, warn() {}, error() {} },
+            Date,
+            Math,
+            Number,
+            Boolean,
+            String,
+            Infinity,
+            NaN,
+            setTimeout(fn, ms) {
+                const id = nextTimerId++;
+                scheduled.push({ id, fn, ms });
+                return id;
+            },
+            clearTimeout(id) { cleared.add(id); },
+            document: {
+                getElementById(id) { return elements[id] || makeEl(id); },
+                querySelector() { return null; },
+                addEventListener() {},
+                createElement(tag) {
+                    return { tagName: tag, className: '', style: {}, textContent: '', setAttribute() {} };
+                },
+                createTextNode(text) { return { textContent: String(text) }; },
+            },
+            navigator: {
+                geolocation: {
+                    watchPosition: watchImpl,
+                    clearWatch() {},
+                },
+            },
+            window: null,
+        };
+        sandbox.window = sandbox;
+        sandbox.GpsSampler = GpsSampler;
+        sandbox.addEventListener = () => {};
+        sandbox.__QR_VERIFY_CONFIG__ = {
+            studentNumber: '2026-0001',
+            qrToken: 'tok-test',
+            csrfToken: 'csrf-test',
+            classroomLat: 12.37186,
+            classroomLng: 123.62011,
+            radiusMeters: 50,
+            gpsVerificationEnabled: true,
+            hasFaceMethod: false,
+            hasFingerprint: true,
+            pageStatus: 'ready',
+        };
+
+        vm.runInNewContext(source, sandbox);
+        // Prevent biometric step from needing full WebAuthn DOM
+        sandbox.startBiometric = () => {};
+        return { sandbox, elements, scheduled, cleared };
+    }
+
+    // 1. Stationary phone: 1 clean fix (12m inside 50m radius) accepted by 3s fastFallbackTimer
+    const h1 = createQrVerifyHarness((onSuccess) => {
+        onSuccess({
+            coords: { latitude: 12.37190, longitude: 123.62011, accuracy: 12 },
+            timestamp: Date.now(),
+        });
+        return 101;
+    });
+    h1.sandbox.startGPS();
+    const fastTimer1 = h1.scheduled.find(t => t.ms === 3000 && !h1.cleared.has(t.id));
+    assert.ok(fastTimer1, 'fastFallbackTimer should be scheduled at 3000ms');
+    fastTimer1.fn();
+    assert.equal(h1.elements.vTitle.textContent, 'Inside Classroom');
+    assert.equal(Number(h1.elements.accuracyInput.value), 12);
+
+    // 2. Two disagreeing readings (~150m apart) must NOT be accepted by fastFallbackTimer
+    const h2 = createQrVerifyHarness((onSuccess) => {
+        const now = Date.now();
+        onSuccess({ coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 10 }, timestamp: now });
+        onSuccess({ coords: { latitude: 12.37320, longitude: 123.62011, accuracy: 10 }, timestamp: now + 500 });
+        return 102;
+    });
+    h2.sandbox.startGPS();
+    const fastTimer2 = h2.scheduled.find(t => t.ms === 3000 && !h2.cleared.has(t.id));
+    assert.ok(fastTimer2);
+    fastTimer2.fn();
+    assert.notEqual(h2.elements.vTitle.textContent, 'Inside Classroom');
+
+    // 3. showLocationUncertainError formats detected distance, ±accuracy, and classroom radius
+    h1.sandbox.showLocationUncertainError(38, 22);
+    assert.match(h1.elements.vSub.textContent, /38m/);
+    assert.match(h1.elements.vSub.textContent, /±22m/);
+    assert.match(h1.elements.vSub.textContent, /50m/);
+});

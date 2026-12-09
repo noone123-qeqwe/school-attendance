@@ -802,6 +802,14 @@ class GpsGeofencingHardeningTest extends TestCase
             $this->assertSame(100.0, LocationIntegrityService::maxAcceptableAccuracyForRadius(200));
             $this->assertSame(100.0, LocationIntegrityService::maxAcceptableAccuracyForRadius(1000));
 
+            // Client fix freshness bounds (allows 18s mobile upload / 8s clock skew; rejects 30s stale or 15s future)
+            $integrity = app(LocationIntegrityService::class);
+            $this->assertTrue($integrity->isStaleClientFix(null));
+            $this->assertFalse($integrity->isStaleClientFix($now->copy()->subSeconds(18)->getTimestampMs()));
+            $this->assertFalse($integrity->isStaleClientFix($now->copy()->addSeconds(8)->getTimestampMs()));
+            $this->assertTrue($integrity->isStaleClientFix($now->copy()->subSeconds(30)->getTimestampMs()));
+            $this->assertTrue($integrity->isStaleClientFix($now->copy()->addSeconds(15)->getTimestampMs()));
+
             // 1. Missing teacher center returns teacher_location_unavailable BEFORE blaming student stale GPS
             $noCenterSession = AttendanceSession::create([
                 'subject_code' => $subject->code,
