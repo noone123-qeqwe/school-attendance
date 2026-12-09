@@ -113,7 +113,7 @@
                 </div>
                 <div class="saas-form-group">
                     <label class="saas-label">GPS Radius (Meters)</label>
-                    <input type="number" name="gps_radius" id="setting_gps_radius" class="saas-input" value="{{ \App\Models\Setting::get('gps_radius', 50) }}">
+                    <input type="number" name="gps_radius" id="setting_gps_radius" min="10" max="1000" class="saas-input" value="{{ \App\Models\Setting::get('gps_radius', 50) }}">
                     <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Maximum allowed distance from the classroom coordinates.</p>
                 </div>
                 <div class="saas-form-group">
@@ -175,11 +175,11 @@
                 <div class="admin-settings-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
                     <div class="saas-form-group">
                         <label class="saas-label">Campus Latitude</label>
-                        <input type="number" step="any" name="gps_lat" id="setting_gps_lat" class="saas-input" placeholder="e.g. 12.371860" value="{{ \App\Models\Setting::get('gps_lat', '') }}">
+                        <input type="number" step="any" min="-90" max="90" name="gps_lat" id="setting_gps_lat" class="saas-input" placeholder="e.g. 12.371860" value="{{ \App\Models\Setting::get('gps_lat', '') }}">
                     </div>
                     <div class="saas-form-group">
                         <label class="saas-label">Campus Longitude</label>
-                        <input type="number" step="any" name="gps_lng" id="setting_gps_lng" class="saas-input" placeholder="e.g. 123.620110" value="{{ \App\Models\Setting::get('gps_lng', '') }}">
+                        <input type="number" step="any" min="-180" max="180" name="gps_lng" id="setting_gps_lng" class="saas-input" placeholder="e.g. 123.620110" value="{{ \App\Models\Setting::get('gps_lng', '') }}">
                     </div>
                 </div>
                 <div id="campusGpsStatus" style="font-size:0.75rem;margin-top:8px;display:none;"></div>

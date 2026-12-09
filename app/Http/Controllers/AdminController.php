@@ -25,6 +25,8 @@ use App\Http\Middleware\AdminTwoFactor;
 use App\Http\Middleware\EnsureAdminIpWhitelisted;
 use App\Services\AnalyticsService;
 use App\Services\ClassScheduleLock;
+use App\Services\LocationIntegrityService;
+use App\Rules\ValidCoordinate;
 use App\View\Composers\SidebarComposer;
 use App\Http\Requests\UpdateStudentRequest;
 use App\Http\Requests\SendWarningRequest;
@@ -1688,8 +1690,8 @@ class AdminController extends Controller
             'absent_threshold'          => 'nullable|integer|min:1|max:480',
             'warning_threshold'         => 'nullable|integer|min:1|max:10',
             'attendance_rate_threshold' => 'nullable|integer|min:1|max:100',
-            'gps_lat'                   => 'nullable|numeric|between:-90,90',
-            'gps_lng'                   => 'nullable|numeric|between:-180,180',
+            'gps_lat'                   => ['nullable', ValidCoordinate::latitude()],
+            'gps_lng'                   => ['nullable', ValidCoordinate::longitude()],
             'gps_radius'                => 'nullable|integer|min:10|max:1000',
             'qr_expiry'                 => 'nullable|integer|min:5|max:300',
             'require_biometric'         => 'nullable|in:0,1',
@@ -1713,6 +1715,29 @@ class AdminController extends Controller
                 throw ValidationException::withMessages([
                     'absent_threshold' => 'Absent threshold must be greater than late threshold.',
                 ]);
+            }
+        }
+
+        // Validate Campus GPS coordinates pair (reject half-pairs and Null Island 0,0)
+        if ($request->has('gps_lat') || $request->has('gps_lng')) {
+            $effectiveLat = $request->has('gps_lat') ? $request->input('gps_lat') : \App\Models\Setting::get('gps_lat');
+            $effectiveLng = $request->has('gps_lng') ? $request->input('gps_lng') : \App\Models\Setting::get('gps_lng');
+            $hasLat = $effectiveLat !== null && trim((string) $effectiveLat) !== '';
+            $hasLng = $effectiveLng !== null && trim((string) $effectiveLng) !== '';
+
+            if ($hasLat !== $hasLng) {
+                throw ValidationException::withMessages([
+                    'gps_lat' => 'Both campus latitude and longitude are required when configuring a campus GPS anchor.',
+                ]);
+            }
+
+            if ($hasLat && $hasLng) {
+                if (!is_numeric($effectiveLat) || !is_numeric($effectiveLng)
+                    || LocationIntegrityService::isNullIsland((float) $effectiveLat, (float) $effectiveLng)) {
+                    throw ValidationException::withMessages([
+                        'gps_lat' => 'Invalid coordinates (0, 0 is not a valid campus location).',
+                    ]);
+                }
             }
         }
 
@@ -1750,9 +1775,14 @@ class AdminController extends Controller
         $changedKeys = [];
         foreach ($settingsToUpdate as $key) {
             if ($request->has($key)) {
+                if ($key === 'gps_radius' && !$request->filled('gps_radius')) {
+                    continue;
+                }
                 $val = $key === 'admin_ip_whitelist'
                     ? implode(', ', EnsureAdminIpWhitelisted::parseEntries($request->input($key)))
-                    : $request->input($key);
+                    : (in_array($key, ['gps_lat', 'gps_lng'], true) && $request->filled($key)
+                        ? number_format((float) $request->input($key), 6, '.', '')
+                        : $request->input($key));
                 $rows[] = ['key' => $key, 'value' => $val, 'created_at' => $now, 'updated_at' => $now];
                 $changedKeys[] = $key;
             }

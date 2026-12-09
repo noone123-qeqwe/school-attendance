@@ -96,15 +96,15 @@ class AttendanceController extends Controller
    $gpsVerificationEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
    $request->validate([
     'subject_code' => 'required|string',
-    'latitude' => [$gpsVerificationEnabled ? 'required' : 'nullable', ValidCoordinate::latitude()],
-    'longitude' => [$gpsVerificationEnabled ? 'required' : 'nullable', ValidCoordinate::longitude()],
-    'accuracy' => 'nullable|numeric',
+    'latitude' => ['nullable', ValidCoordinate::latitude()],
+    'longitude' => ['nullable', ValidCoordinate::longitude()],
+    'accuracy' => 'nullable|numeric|max:1000000',
     'location_timestamp_ms' => 'nullable|integer',
 ]);
     $user = auth()->user();
     $respondError = static function (string $message, int $status = 422) use ($request) {
         return ($request->expectsJson() || $request->ajax())
-            ? response()->json(['success' => false, 'message' => $message], $status)
+            ? response()->json(['success' => false, 'message' => $message], $status, ['Cache-Control' => 'private, no-store, max-age=0'])
             : redirect()->back()->with('error', $message);
     };
 
@@ -180,6 +180,9 @@ class AttendanceController extends Controller
     }
 
     $radiusMeters = $gpsVerificationEnabled ? (int) $activeSession->getAllowedRadius() : 0;
+    $studentLat = null;
+    $studentLng = null;
+    $accuracy = null;
 
     if ($radiusMeters > 0) {
         if ($activeSession->classroom_lat === null || $activeSession->classroom_lng === null) {
@@ -191,16 +194,27 @@ class AttendanceController extends Controller
         } catch (\InvalidArgumentException) {
             return $respondError('The teacher session has an invalid location center. Please ask your instructor to refresh the session location.');
         }
+        if (\App\Services\LocationIntegrityService::isNullIsland($schoolLat, $schoolLng)) {
+            return $respondError('The teacher session has an invalid location center. Please ask your instructor to refresh the session location.');
+        }
 
-        // GPS VALIDATION — use is_null() so 0.0 is accepted
+        // GPS VALIDATION — require both coordinates when geofencing is active
         if (is_null($request->latitude) || is_null($request->longitude)) {
             return $respondError('GPS location is required for clock-in.');
         }
 
-        [$studentLat, $studentLng] = \App\Http\Controllers\QrAttendanceController::normalizeCoordinates((float) $request->latitude, (float) $request->longitude);
+        try {
+            [$studentLat, $studentLng] = \App\Http\Controllers\QrAttendanceController::normalizeCoordinates((float) $request->latitude, (float) $request->longitude);
+        } catch (\InvalidArgumentException) {
+            return $respondError('Invalid GPS coordinates supplied. Acquire a fresh location fix and try again.');
+        }
+        if (\App\Services\LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
+            return $respondError('Invalid GPS coordinates (0, 0) detected. Enable precise location and try again.');
+        }
+
         $accuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
 
-        if ($accuracy === null || $accuracy <= 0) {
+        if ($accuracy === null || !is_finite($accuracy) || $accuracy <= 0) {
             return $respondError('Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.');
         }
 
@@ -227,6 +241,30 @@ class AttendanceController extends Controller
         if ($distance > $radiusMeters) {
             return $respondError("You are outside the attendance boundary (" . round($distance) . "m away, allowed within {$radiusMeters}m). Attendance can only be marked while near the teacher's laptop.");
         }
+
+        $jump = $integrity->impossibleRecentJump($user->id, $activeSession->id, $studentLat, $studentLng, $accuracy);
+        if ($jump) {
+            \Illuminate\Support\Facades\Log::warning('Manual GPS check-in location jump needs review', [
+                'user_id' => $user->id,
+                'session_id' => $activeSession->id,
+                'jump' => $jump,
+            ]);
+            return $respondError('Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your instructor for help.');
+        }
+    } elseif ($request->filled('latitude') && $request->filled('longitude')) {
+        try {
+            [$studentLat, $studentLng] = \App\Http\Controllers\QrAttendanceController::normalizeCoordinates((float) $request->latitude, (float) $request->longitude);
+            if (\App\Services\LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
+                $studentLat = null;
+                $studentLng = null;
+            }
+        } catch (\InvalidArgumentException) {
+            $studentLat = null;
+            $studentLng = null;
+        }
+        $accuracy = ($studentLat !== null && $studentLng !== null && $request->filled('accuracy'))
+            ? (float) $request->accuracy
+            : null;
     }
 
     // 1. DAY VALIDATION
@@ -279,67 +317,89 @@ class AttendanceController extends Controller
     $lateThreshold = $startTime->copy()->addMinutes($lateMinutes);
     $status = $now->lte($lateThreshold) ? 'Present' : 'Late';
 
-    // 4. SAVE RECORD (Atomic transaction, guarding against overwriting finalized/Escaped rows)
+    // 4. SAVE RECORD (Atomic transaction, guarding against closed sessions, races, and overwriting finalized/Escaped rows)
     $alreadyFinalized = null;
-    $resolvedDistance = isset($distance) ? (float) $distance : 0.0;
-    $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $activeSession, $request, $todayDate, $status, $now, $resolvedDistance, &$alreadyFinalized) {
-        $current = Attendance::withTrashed()
-            ->where('user_id', $user->id)
-            ->where('date', $todayDate)
-            ->where(function ($q) use ($subject) {
-                $q->where('subject_id', $subject->id)
-                    ->orWhere('subject_code', $subject->code);
-            })
-            ->lockForUpdate()
-            ->first();
+    $sessionClosed = false;
+    $resolvedDistance = $radiusMeters > 0
+        ? (\App\Services\LocationIntegrityService::clampMetricMeters(isset($distance) ? (float) $distance : 0.0) ?? 0.0)
+        : null;
+    $clampedAccuracy = \App\Services\LocationIntegrityService::clampMetricMeters($accuracy);
 
-        if ($current && ($current->status !== 'Absent' || $current->excused)) {
-            $alreadyFinalized = $current;
-            return $current;
-        }
-
-        $payload = [
-            'user_id'                   => $user->id,
-            'subject_id'                => $subject->id,
-            'subject_code'              => $subject->code,
-            'subject_name'              => $subject->name,
-            'class'                     => $subject->section ?? $user->section ?? 'Regular',
-            'session_id'                => $activeSession->id,
-            'academic_year_id'          => \App\Models\AcademicYear::currentId(),
-            'date'                      => $todayDate,
-            'status'                    => $status,
-            'excused'                   => false,
-            'excuse_note'               => null,
-            'time_in'                   => $now->format('H:i:s'),
-            'checked_in_at'             => $now,
-            'last_location_check_at'    => $now,
-            'last_latitude'             => $request->latitude,
-            'last_longitude'            => $request->longitude,
-            'last_accuracy'             => $request->accuracy,
-            'last_distance_meters'      => $resolvedDistance,
-            'outside_since'             => null,
-            'consecutive_outside_count' => 0,
-            'escaped_at'                => null,
-            'latitude'                  => $request->latitude,
-            'longitude'                 => $request->longitude,
-            'gps_accuracy'              => $request->accuracy,
-            'method'                    => 'manual_gps',
-            'monitoring_status'         => 'active',
-        ];
-
-        if ($current) {
-            if ($current->trashed()) {
-                $current->restore();
+    try {
+        $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $activeSession, $todayDate, $status, $now, $resolvedDistance, $studentLat, $studentLng, $clampedAccuracy, $radiusMeters, &$alreadyFinalized, &$sessionClosed) {
+            $lockedSession = \App\Models\AttendanceSession::whereKey($activeSession->id)->lockForUpdate()->first();
+            if (!$lockedSession || !$lockedSession->isSessionActive()) {
+                $sessionClosed = true;
+                return null;
             }
-            $current->fill($payload)->save();
-            $record = $current;
-        } else {
-            $record = Attendance::create($payload);
-        }
 
-        event(new \App\Events\AttendanceMarked($record));
-        return $record;
-    }, 3);
+            $current = Attendance::withTrashed()
+                ->where('user_id', $user->id)
+                ->where('date', $todayDate)
+                ->where(function ($q) use ($subject) {
+                    $q->where('subject_id', $subject->id)
+                        ->orWhere('subject_code', $subject->code);
+                })
+                ->lockForUpdate()
+                ->first();
+
+            if ($current && ($current->status !== 'Absent' || $current->excused)) {
+                $alreadyFinalized = $current;
+                return $current;
+            }
+
+            $payload = [
+                'user_id'                   => $user->id,
+                'subject_id'                => $subject->id,
+                'subject_code'              => $subject->code,
+                'subject_name'              => $subject->name,
+                'class'                     => $subject->section ?? $user->section ?? 'Regular',
+                'session_id'                => $activeSession->id,
+                'academic_year_id'          => \App\Models\AcademicYear::currentId(),
+                'date'                      => $todayDate,
+                'status'                    => $status,
+                'excused'                   => false,
+                'excuse_note'               => null,
+                'time_in'                   => $now->format('H:i:s'),
+                'checked_in_at'             => $now,
+                'last_location_check_at'    => $now,
+                'last_latitude'             => $studentLat,
+                'last_longitude'            => $studentLng,
+                'last_accuracy'             => $clampedAccuracy,
+                'last_distance_meters'      => $resolvedDistance,
+                'outside_since'             => null,
+                'consecutive_outside_count' => 0,
+                'escaped_at'                => null,
+                'latitude'                  => $studentLat,
+                'longitude'                 => $studentLng,
+                'gps_accuracy'              => $clampedAccuracy,
+                'method'                    => 'manual_gps',
+                'monitoring_status'         => $radiusMeters > 0 ? 'active' : 'disabled',
+            ];
+
+            if ($current) {
+                if ($current->trashed()) {
+                    $current->restore();
+                }
+                $current->fill($payload)->save();
+                $record = $current;
+            } else {
+                $record = Attendance::create($payload);
+            }
+
+            event(new \App\Events\AttendanceMarked($record));
+            return $record;
+        }, 3);
+    } catch (\Illuminate\Database\QueryException $e) {
+        if ((string) $e->getCode() === '23000' || (string) $e->getCode() === '23505') {
+            return $respondError('Attendance changed during verification. Please refresh and try again.', 409);
+        }
+        throw $e;
+    }
+
+    if ($sessionClosed || !$attendance) {
+        return $respondError('This attendance session has already ended.', 422);
+    }
 
     if ($alreadyFinalized !== null) {
         $label = $alreadyFinalized->excused ? 'Excused' : $alreadyFinalized->status;
@@ -408,7 +468,7 @@ class AttendanceController extends Controller
             'status' => $status,
             'attendance_id' => (string) $attendance->id,
             'message' => "Clock-in successful! Status: {$status}",
-        ]);
+        ], 200, ['Cache-Control' => 'private, no-store, max-age=0']);
     }
 
     return redirect()->route('home')->with('success', "Clock-in successful! Status: $status");

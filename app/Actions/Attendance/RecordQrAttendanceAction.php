@@ -10,6 +10,8 @@ use App\Models\Setting;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\AttendanceQrTokenService;
+use App\Services\FeatureFlagService;
+use App\Services\LocationIntegrityService;
 use App\Services\SubjectRosterService;
 use Carbon\Carbon;
 use Closure;
@@ -88,6 +90,28 @@ class RecordQrAttendanceAction
     ): array {
         $todayDate = $now->toDateString();
         $academicYearId = AcademicYear::currentId();
+        $normalizedLat = null;
+        $normalizedLng = null;
+        if (is_numeric($latitude) && is_numeric($longitude)) {
+            try {
+                [$normalizedLat, $normalizedLng] = LocationIntegrityService::normalizeCoordinates((float) $latitude, (float) $longitude);
+                if (LocationIntegrityService::isNullIsland($normalizedLat, $normalizedLng)) {
+                    $normalizedLat = null;
+                    $normalizedLng = null;
+                }
+            } catch (\InvalidArgumentException) {
+                $normalizedLat = null;
+                $normalizedLng = null;
+            }
+        }
+        $clampedAccuracy = ($normalizedLat !== null && $normalizedLng !== null && is_numeric($accuracy))
+            ? LocationIntegrityService::clampMetricMeters((float) $accuracy)
+            : null;
+        $gpsMonitoringActive = app(FeatureFlagService::class)->enabled('feature.gps_verification')
+            && $session->getAllowedRadius() > 0;
+        $clampedDistance = $gpsMonitoringActive
+            ? (LocationIntegrityService::clampMetricMeters($distance) ?? 0.0)
+            : null;
 
         $attendanceData = [
             'user_id'                   => $user->id,
@@ -103,17 +127,17 @@ class RecordQrAttendanceAction
             'time_in'                   => $now->format('H:i:s'),
             'checked_in_at'             => $now,
             'last_location_check_at'    => $now,
-            'last_latitude'             => $latitude,
-            'last_longitude'            => $longitude,
-            'last_accuracy'             => $accuracy,
-            'last_distance_meters'      => $distance,
+            'last_latitude'             => $normalizedLat,
+            'last_longitude'            => $normalizedLng,
+            'last_accuracy'             => $clampedAccuracy,
+            'last_distance_meters'      => $clampedDistance,
             'outside_since'             => null,
             'consecutive_outside_count' => 0,
             'escaped_at'                => null,
-            'monitoring_status'         => 'active',
-            'latitude'                  => $latitude,
-            'longitude'                 => $longitude,
-            'gps_accuracy'              => $accuracy,
+            'monitoring_status'         => $gpsMonitoringActive ? 'active' : 'disabled',
+            'latitude'                  => $normalizedLat,
+            'longitude'                 => $normalizedLng,
+            'gps_accuracy'              => $clampedAccuracy,
             'method'                    => $recordedMethod,
             'academic_year_id'          => $academicYearId,
         ];

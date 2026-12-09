@@ -106,7 +106,12 @@
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') {
                     if (this.activeSession) {
-                        if (Date.now() - this.lastPingAt >= 15000) {
+                        if (!this.shouldRunGpsHeartbeats(this.activeSession)) {
+                            if (this.activeSession.monitoring_status === 'disabled' && Date.now() - this.lastPingAt >= 15000) {
+                                this.lastPingAt = Date.now();
+                                this.syncActiveSession(true);
+                            }
+                        } else if (Date.now() - this.lastPingAt >= 15000) {
                             this.pingNow(false);
                         }
                     } else {
@@ -117,7 +122,13 @@
 
             window.addEventListener('online', () => {
                 if (this.activeSession && !document.hidden) {
-                    this.pingNow(false);
+                    if (!this.shouldRunGpsHeartbeats(this.activeSession)) {
+                        if (this.activeSession.monitoring_status === 'disabled') {
+                            this.syncActiveSession(true);
+                        }
+                    } else {
+                        this.pingNow(false);
+                    }
                 }
             });
         }
@@ -154,19 +165,47 @@
             }
         }
 
+        shouldRunGpsHeartbeats(sessionData) {
+            if (!sessionData) return false;
+            const radius = Number(sessionData.radius ?? 0);
+            const mStatus = String(sessionData.monitoring_status || '');
+            if (!Number.isFinite(radius) || radius <= 0) return false;
+            if (sessionData.status === 'Escaped') return false;
+            return !['disabled', 'peer_verified', 'manual_verified', 'completed', 'escaped'].includes(mStatus);
+        }
+
         startMonitoring(sessionData) {
             this.activeSession = sessionData;
             if (this.container) this.container.style.display = 'block';
 
             if (this.badgeEl) this.badgeEl.textContent = sessionData.subject_code || 'Class';
-            if (this.radiusVal) this.radiusVal.textContent = (sessionData.radius || 50) + 'm';
+            if (this.radiusVal) {
+                const rad = Number(sessionData.radius);
+                this.radiusVal.textContent = (Number.isFinite(rad) && rad > 0) ? `${Math.round(rad)}m` : 'Off';
+            }
 
             this.updateUiState(sessionData);
 
-            if (this.timer) clearInterval(this.timer);
+            if (this.timer) {
+                clearInterval(this.timer);
+                this.timer = null;
+            }
+            if (!this.shouldRunGpsHeartbeats(sessionData)) {
+                // Lightweight state sync for disabled-geofence sessions so mid-session geofence
+                // activation (0 -> >0) or session close is picked up without page reload.
+                if (sessionData.monitoring_status === 'disabled' && sessionData.status !== 'Escaped') {
+                    this.timer = setInterval(() => {
+                        if (!document.hidden && this.activeSession?.monitoring_status === 'disabled') {
+                            this.syncActiveSession(true);
+                        }
+                    }, 45000);
+                }
+                return;
+            }
+
             // Periodic presence check every 45 seconds (paused while tab is hidden)
             this.timer = setInterval(() => {
-                if (!document.hidden) {
+                if (!document.hidden && this.shouldRunGpsHeartbeats(this.activeSession)) {
                     this.pingNow(false);
                 }
             }, 45000);
@@ -200,6 +239,12 @@
 
         async pingNow(isManual = false) {
             if (!this.activeSession || this.isChecking) return;
+            if (!this.shouldRunGpsHeartbeats(this.activeSession)) {
+                if (isManual && this.activeSession.monitoring_status === 'disabled') {
+                    await this.syncActiveSession(true);
+                }
+                return;
+            }
             if (!isManual && document.hidden) return;
             this.lastPingAt = Date.now();
 
@@ -224,7 +269,7 @@
                         maxAcceptableAccuracy: 50,
                         maxSamples: 4,
                         minClusterSamples: 2,
-                        allowSingleFallback: false,
+                        allowSingleFallback: true,
                         requireClusterIfDisagreeing: true,
                         fallbackToBestCoarse: true,
                     });
@@ -239,12 +284,28 @@
                         return;
                     }
 
-                    const fallbackErr = result.error || {
-                        code: result.reason === 'permission_denied' ? 1 : 2,
-                        message: 'Location unavailable',
-                    };
-                    await this.reportLocationFailure(fallbackErr);
-                    this.handleLocationError(fallbackErr.message, fallbackErr.code);
+                    // Only report punitive hardware/permission failures; transient low accuracy/instability retries cleanly.
+                    if (result.reason === 'permission_denied' || result.reason === 'unsupported' || result.reason === 'unavailable') {
+                        const fallbackErr = result.error || {
+                            code: result.reason === 'permission_denied' ? 1 : 2,
+                            message: result.reason === 'permission_denied'
+                                ? 'Location permission denied'
+                                : 'Location unavailable',
+                        };
+                        await this.reportLocationFailure(fallbackErr);
+                        this.handleLocationError(fallbackErr.message, fallbackErr.code);
+                        return;
+                    }
+
+                    if (this.activeSession?.monitoring_status !== 'warning') {
+                        this.updateUiState({
+                            status: this.activeSession?.status || 'Present',
+                            monitoring_status: 'unreliable_gps',
+                            message: Number.isFinite(result.bestRawAccuracy)
+                                ? `Weak GPS signal (±${Math.round(result.bestRawAccuracy)}m). Retrying on next check.`
+                                : 'GPS signal temporarily unstable. Retrying on next check.',
+                        });
+                    }
                     return;
                 }
 
@@ -388,12 +449,24 @@
             const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             if (this.lastCheckedVal) this.lastCheckedVal.textContent = nowTime;
 
-            if (data.distance !== undefined && this.distanceVal) {
-                this.distanceVal.textContent = `${data.distance}m`;
+            const rawDist = data.distance !== undefined && data.distance !== null
+                ? data.distance
+                : (data.last_distance !== undefined && data.last_distance !== null ? data.last_distance : null);
+            const numericDist = rawDist !== null && Number.isFinite(Number(rawDist)) ? Math.round(Number(rawDist)) : null;
+
+            if (numericDist !== null && this.distanceVal) {
+                this.distanceVal.textContent = `${numericDist}m`;
+            }
+
+            if (this.activeSession && data) {
+                if (data.status !== undefined) this.activeSession.status = data.status;
+                if (data.monitoring_status !== undefined) this.activeSession.monitoring_status = data.monitoring_status;
+                if (data.radius !== undefined) this.activeSession.radius = data.radius;
             }
 
             if (data.status === 'Escaped' || data.monitoring_status === 'escaped') {
                 // ESCAPED STATE
+                if (this.timer) { clearInterval(this.timer); this.timer = null; }
                 if (this.card) this.card.style.border = '1px solid rgba(239, 68, 68, 0.6)';
                 if (this.pulseDot) {
                     this.pulseDot.style.background = '#ef4444';
@@ -413,6 +486,71 @@
                 return;
             }
 
+            if (data.monitoring_status === 'disabled' || Number(data.radius) === 0) {
+                if (this.timer) { clearInterval(this.timer); this.timer = null; }
+                if (this.card) this.card.style.border = '1px solid rgba(96, 165, 250, 0.45)';
+                if (this.pulseDot) {
+                    this.pulseDot.style.background = '#60a5fa';
+                    this.pulseDot.style.animation = 'none';
+                }
+                if (this.titleEl) {
+                    this.titleEl.textContent = 'Geofence Disabled for Session';
+                    this.titleEl.style.color = '#93c5fd';
+                }
+                if (this.subTitleEl) {
+                    this.subTitleEl.textContent = `Status: ${data.status || 'Present'} • Continuous GPS check is off.`;
+                    this.subTitleEl.style.color = '#b39b82';
+                }
+                if (this.distanceVal) this.distanceVal.textContent = 'Off';
+                if (this.graceContainer) this.graceContainer.style.display = 'none';
+                if (this.escapedBanner) this.escapedBanner.style.display = 'none';
+                if (this.countdownTimer) clearInterval(this.countdownTimer);
+                return;
+            }
+
+            if (data.monitoring_status === 'peer_verified' || data.monitoring_status === 'manual_verified') {
+                if (this.timer) { clearInterval(this.timer); this.timer = null; }
+                if (this.card) this.card.style.border = '1px solid rgba(207, 164, 111, 0.45)';
+                if (this.pulseDot) {
+                    this.pulseDot.style.background = '#4ade80';
+                    this.pulseDot.style.animation = 'none';
+                }
+                if (this.titleEl) {
+                    this.titleEl.textContent = data.monitoring_status === 'peer_verified'
+                        ? 'Verified via Peer Snap'
+                        : 'Verified by Instructor';
+                    this.titleEl.style.color = '#f3e7cd';
+                }
+                if (this.subTitleEl) {
+                    this.subTitleEl.textContent = `Status: ${data.status || 'Present'} • GPS heartbeats not required.`;
+                    this.subTitleEl.style.color = '#b39b82';
+                }
+                if (this.graceContainer) this.graceContainer.style.display = 'none';
+                if (this.escapedBanner) this.escapedBanner.style.display = 'none';
+                if (this.countdownTimer) clearInterval(this.countdownTimer);
+                return;
+            }
+
+            if (data.monitoring_status === 'unreliable_gps') {
+                if (this.card) this.card.style.border = '1px solid rgba(245, 158, 11, 0.45)';
+                if (this.pulseDot) {
+                    this.pulseDot.style.background = '#f59e0b';
+                    this.pulseDot.style.animation = 'presencePulse 2s infinite';
+                }
+                if (this.titleEl) {
+                    this.titleEl.textContent = 'GPS Signal Weak — Retrying';
+                    this.titleEl.style.color = '#fbbf24';
+                }
+                if (this.subTitleEl) {
+                    this.subTitleEl.textContent = data.message || 'Retaining current presence while acquiring a clearer GPS fix.';
+                    this.subTitleEl.style.color = '#fde68a';
+                }
+                if (this.graceContainer) this.graceContainer.style.display = 'none';
+                if (this.escapedBanner) this.escapedBanner.style.display = 'none';
+                if (this.countdownTimer) clearInterval(this.countdownTimer);
+                return;
+            }
+
             if (data.monitoring_status === 'warning') {
                 // WARNING / OUTSIDE AREA STATE
                 if (this.card) this.card.style.border = '1px solid rgba(245, 158, 11, 0.6)';
@@ -425,7 +563,9 @@
                     this.titleEl.style.color = '#fbbf24';
                 }
                 if (this.subTitleEl) {
-                    this.subTitleEl.textContent = `${data.distance}m away. Return to classroom immediately.`;
+                    this.subTitleEl.textContent = numericDist !== null
+                        ? `${numericDist}m away. Return to classroom immediately.`
+                        : (data.message || 'Location alert active. Keep GPS enabled inside the classroom.');
                     this.subTitleEl.style.color = '#fde68a';
                 }
                 if (this.escapedBanner) this.escapedBanner.style.display = 'none';
@@ -448,7 +588,7 @@
                 this.titleEl.style.color = '#f3e7cd';
             }
             if (this.subTitleEl) {
-                this.subTitleEl.textContent = data.distance !== undefined ? `In class (${data.distance}m) • Status: ${data.status || 'Present'}` : 'Presence confirmed inside classroom.';
+                this.subTitleEl.textContent = numericDist !== null ? `In class (${numericDist}m) • Status: ${data.status || 'Present'}` : 'Presence confirmed inside classroom.';
                 this.subTitleEl.style.color = '#b39b82';
             }
             if (this.graceContainer) this.graceContainer.style.display = 'none';
@@ -457,25 +597,38 @@
         }
 
         startGraceCountdown(seconds) {
-            this.remainingGraceSeconds = Math.max(0, Math.floor(seconds));
-            if (this.countdownTimer) clearInterval(this.countdownTimer);
+            this.remainingGraceSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+            if (this.countdownTimer) {
+                clearInterval(this.countdownTimer);
+                this.countdownTimer = null;
+            }
 
-            const updateDisplay = () => {
+            const renderRemaining = () => {
                 const mins = Math.floor(this.remainingGraceSeconds / 60);
                 const secs = this.remainingGraceSeconds % 60;
                 const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
                 if (this.graceCountdownEl) this.graceCountdownEl.textContent = formatted;
-
-                if (this.remainingGraceSeconds <= 0) {
-                    clearInterval(this.countdownTimer);
-                    this.pingNow(false);
-                } else {
-                    this.remainingGraceSeconds--;
-                }
             };
 
-            updateDisplay();
-            this.countdownTimer = setInterval(updateDisplay, 1000);
+            renderRemaining();
+            if (this.remainingGraceSeconds <= 0) {
+                return;
+            }
+
+            this.countdownTimer = setInterval(() => {
+                if (this.remainingGraceSeconds <= 1) {
+                    this.remainingGraceSeconds = 0;
+                    renderRemaining();
+                    clearInterval(this.countdownTimer);
+                    this.countdownTimer = null;
+                    if (!this.isChecking) {
+                        this.pingNow(false);
+                    }
+                    return;
+                }
+                this.remainingGraceSeconds--;
+                renderRemaining();
+            }, 1000);
         }
     }
 

@@ -6,12 +6,15 @@ use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\FeatureFlagService;
+use App\Services\LocationIntegrityService;
 
 class PeerVouchPolicy
 {
     public function create(User $host, AttendanceSession $session): bool
     {
         if ($host->role !== 'student' || !$host->isActive() || !$session->isSessionActive()
+            || !app(FeatureFlagService::class)->enabled('feature.gps_verification')
             || $session->getAllowedRadius() <= 0) {
             return false;
         }
@@ -37,12 +40,24 @@ class PeerVouchPolicy
             ->where('last_location_check_at', '<=', now())
             ->latest('id')->first();
 
+        $radius = $session->getAllowedRadius();
+        $accuracyOk = $presence !== null && (
+            $presence->last_accuracy === null
+            || (
+                $presence->last_accuracy > 0
+                && $presence->last_accuracy <= LocationIntegrityService::MAX_ACCEPTABLE_ACCURACY_METERS
+                && ($presence->last_distance_meters + $presence->last_accuracy) <= $radius
+            )
+        );
+
         return $presence !== null
             && $presence->last_distance_meters !== null
             && $presence->last_distance_meters >= 0
-            && $presence->last_distance_meters <= $session->getAllowedRadius()
+            && $presence->last_distance_meters <= $radius
+            && $accuracyOk
             && $session->classroom_lat !== null
-            && $session->classroom_lng !== null;
+            && $session->classroom_lng !== null
+            && !LocationIntegrityService::isNullIsland((float) $session->classroom_lat, (float) $session->classroom_lng);
     }
 
     /** Match Subject::getAllStudents without loading the whole roster. */

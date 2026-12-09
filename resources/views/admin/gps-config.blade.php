@@ -37,7 +37,7 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="latitude" class="form-label">Latitude</label>
-                                    <input type="number" step="any" class="form-control @error('latitude') is-invalid @enderror" 
+                                    <input type="number" step="any" min="-90" max="90" class="form-control @error('latitude') is-invalid @enderror" 
                                            id="latitude" name="latitude" value="{{ old('latitude', $currentLat) }}" required>
                                     @error('latitude')
                                         <div class="invalid-feedback">{{ $message }}</div>
@@ -48,7 +48,7 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="longitude" class="form-label">Longitude</label>
-                                    <input type="number" step="any" class="form-control @error('longitude') is-invalid @enderror" 
+                                    <input type="number" step="any" min="-180" max="180" class="form-control @error('longitude') is-invalid @enderror" 
                                            id="longitude" name="longitude" value="{{ old('longitude', $currentLng) }}" required>
                                     @error('longitude')
                                         <div class="invalid-feedback">{{ $message }}</div>
@@ -61,8 +61,8 @@
                             <label for="radius" class="form-label">Allowed Radius (meters)</label>
                             <input type="number" class="form-control @error('radius') is-invalid @enderror" 
                                    id="radius" name="radius" value="{{ old('radius', $currentRadius) }}" 
-                                   min="10" max="500" required>
-                            <div class="form-text">Students must be within this distance to clock in (10-500 meters)</div>
+                                   min="10" max="1000" required>
+                            <div class="form-text">Students must be within this distance to clock in (10-1000 meters)</div>
                             @error('radius')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -93,9 +93,12 @@
 <script @cspNonce src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script @cspNonce>
 document.addEventListener('DOMContentLoaded', function() {
-    let currentLat = parseFloat(document.getElementById('latitude').value);
-    let currentLng = parseFloat(document.getElementById('longitude').value);
-    let currentRadius = parseFloat(document.getElementById('radius').value);
+    const parsedLat = parseFloat(document.getElementById('latitude').value);
+    const parsedLng = parseFloat(document.getElementById('longitude').value);
+    const parsedRadius = parseFloat(document.getElementById('radius').value);
+    let currentLat = Number.isFinite(parsedLat) && Math.abs(parsedLat) <= 90 ? parsedLat : 12.37186;
+    let currentLng = Number.isFinite(parsedLng) && Math.abs(parsedLng) <= 180 ? parsedLng : 123.62011;
+    let currentRadius = Number.isFinite(parsedRadius) && parsedRadius >= 10 && parsedRadius <= 1000 ? parsedRadius : 50;
     
     const map = L.map('map').setView([currentLat, currentLng], 17);
     
@@ -132,14 +135,15 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     
     document.getElementById('radius').addEventListener('input', function(e) {
-        let r = parseFloat(e.target.value) || 10;
+        let r = Math.min(1000, Math.max(10, parseFloat(e.target.value) || 10));
         circle.setRadius(r);
         document.getElementById('display-radius').innerText = r;
     });
 
     document.getElementById('latitude').addEventListener('input', function(e) {
-        let lat = parseFloat(e.target.value) || 0;
-        let lng = parseFloat(document.getElementById('longitude').value) || 0;
+        let lat = parseFloat(e.target.value);
+        let lng = parseFloat(document.getElementById('longitude').value);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
         let newLatLng = new L.LatLng(lat, lng);
         marker.setLatLng(newLatLng);
         circle.setLatLng(newLatLng);
@@ -148,8 +152,9 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     document.getElementById('longitude').addEventListener('input', function(e) {
-        let lat = parseFloat(document.getElementById('latitude').value) || 0;
-        let lng = parseFloat(e.target.value) || 0;
+        let lat = parseFloat(document.getElementById('latitude').value);
+        let lng = parseFloat(e.target.value);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
         let newLatLng = new L.LatLng(lat, lng);
         marker.setLatLng(newLatLng);
         circle.setLatLng(newLatLng);

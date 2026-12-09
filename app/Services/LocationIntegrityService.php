@@ -3,9 +3,15 @@
 namespace App\Services;
 
 use App\Models\Attendance;
+use App\Models\Setting;
 
 class LocationIntegrityService
 {
+    public const MAX_ACCEPTABLE_ACCURACY_METERS = 50.0;
+    public const MIN_SESSION_RADIUS_METERS = 10;
+    public const MAX_SESSION_RADIUS_METERS = 1000;
+    public const MAX_STORED_METRIC_METERS = 999999.99;
+
     /**
      * Normalize only an unmistakably reversed pair where the supplied latitude
      * is impossible. Valid coordinate pairs are never guessed or re-ordered.
@@ -25,10 +31,56 @@ class LocationIntegrityService
         return [$lat, $lng];
     }
 
+    /** Reject (0, 0) Null Island defaults and non-finite coordinates. */
+    public static function isNullIsland(float $lat, float $lng): bool
+    {
+        return !is_finite($lat)
+            || !is_finite($lng)
+            || (abs($lat) < 0.0001 && abs($lng) < 0.0001);
+    }
+
+    /**
+     * Clamp meter measurements so PostgreSQL DECIMAL(8,2) columns never overflow
+     * on overseas coordinates or coarse cell-tower accuracy spikes.
+     */
+    public static function clampMetricMeters(?float $value): ?float
+    {
+        if ($value === null || !is_finite($value)) {
+            return null;
+        }
+
+        return min(self::MAX_STORED_METRIC_METERS, max(0.0, round($value, 2)));
+    }
+
+    /** A session geofence must either be disabled (0) or within 10m..1000m. */
+    public static function isValidSessionRadius(int $radius): bool
+    {
+        return $radius === 0
+            || ($radius >= self::MIN_SESSION_RADIUS_METERS && $radius <= self::MAX_SESSION_RADIUS_METERS);
+    }
+
+    public static function defaultCampusRadius(): int
+    {
+        $raw = Setting::get('gps_radius', 50);
+        if ($raw === null || $raw === '' || !is_numeric($raw)) {
+            return 50;
+        }
+
+        $configured = (int) $raw;
+        if ($configured <= 0) {
+            return 0;
+        }
+
+        return max(self::MIN_SESSION_RADIUS_METERS, min(self::MAX_SESSION_RADIUS_METERS, $configured));
+    }
+
     /** A close outside fix is inconclusive, but it must never count as inside. */
     public function isUncertainBoundary(float $distance, int $radius, float $accuracy): bool
     {
-        return is_finite($distance) && is_finite($accuracy) && $accuracy > 0
+        return $radius > 0
+            && is_finite($distance)
+            && is_finite($accuracy)
+            && $accuracy > 0
             && $distance + $accuracy > $radius
             && $distance - $accuracy <= $radius;
     }
@@ -51,18 +103,25 @@ class LocationIntegrityService
      */
     public function impossibleRecentJump(int $userId, int $sessionId, float $lat, float $lng, float $accuracy): ?array
     {
-        if ($accuracy <= 0 || $accuracy > 50) {
+        if (!is_finite($accuracy) || $accuracy <= 0 || $accuracy > self::MAX_ACCEPTABLE_ACCURACY_METERS) {
+            return null;
+        }
+        if (self::isNullIsland($lat, $lng)) {
             return null;
         }
 
         $prior = Attendance::where('user_id', $userId)
-            ->where('session_id', '!=', $sessionId)
-            ->whereIn('status', ['Present', 'Late'])
+            ->where(function ($query) use ($sessionId) {
+                $query->whereNull('session_id')
+                    ->orWhere('session_id', '!=', $sessionId);
+            })
+            ->whereIn('status', ['Present', 'Late', 'Escaped'])
             ->whereNotNull('last_latitude')
             ->whereNotNull('last_longitude')
+            ->whereRaw('(ABS(last_latitude) >= 0.0001 OR ABS(last_longitude) >= 0.0001)')
             ->whereNotNull('last_accuracy')
             ->where('last_accuracy', '>', 0)
-            ->where('last_accuracy', '<=', 50)
+            ->where('last_accuracy', '<=', self::MAX_ACCEPTABLE_ACCURACY_METERS)
             ->where('last_location_check_at', '>=', now()->subMinutes(5))
             ->orderByDesc('last_location_check_at')
             ->first();
@@ -71,18 +130,25 @@ class LocationIntegrityService
             return null;
         }
 
-        $seconds = abs($prior->last_location_check_at->diffInSeconds(now()));
-        if ($seconds < 5 || $seconds > 300) {
+        $priorLat = (float) $prior->last_latitude;
+        $priorLng = (float) $prior->last_longitude;
+        if (self::isNullIsland($priorLat, $priorLng)) {
             return null;
         }
 
+        $seconds = (int) $prior->last_location_check_at->diffInSeconds(now(), false);
+        if ($seconds < 0 || $seconds > 300) {
+            return null;
+        }
+        $effectiveSeconds = max(1, $seconds);
+
         try {
-            $distance = $this->distanceMeters($lat, $lng, (float) $prior->last_latitude, (float) $prior->last_longitude);
+            $distance = $this->distanceMeters($lat, $lng, $priorLat, $priorLng);
         } catch (\InvalidArgumentException) {
             return null;
         }
-        $minimumDistance = max(0, $distance - $accuracy - (float) $prior->last_accuracy);
-        $speedMetersPerSecond = $minimumDistance / $seconds;
+        $minimumDistance = max(0.0, $distance - $accuracy - (float) $prior->last_accuracy);
+        $speedMetersPerSecond = $minimumDistance / $effectiveSeconds;
 
         // Exclude ordinary GPS jitter and fast road travel. This is an anomaly,
         // not a definitive finding of spoofing or VPN use.

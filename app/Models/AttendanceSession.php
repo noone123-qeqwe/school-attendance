@@ -47,7 +47,7 @@ class AttendanceSession extends Model
         if ($this->radius_meters !== null) {
             return max(0, (int) $this->radius_meters);
         }
-        return max(0, (int) \App\Models\Setting::get('gps_radius', 50));
+        return \App\Services\LocationIntegrityService::defaultCampusRadius();
     }
 
     public function getGracePeriodMinutes(): int

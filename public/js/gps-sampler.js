@@ -11,9 +11,17 @@
 
     const EARTH_RADIUS_METERS = 6371000;
 
+    function toFiniteCoordinate(value) {
+        if (value === null || value === undefined || typeof value === 'boolean') return NaN;
+        if (typeof value === 'string' && value.trim() === '') return NaN;
+        if (typeof value !== 'number' && typeof value !== 'string') return NaN;
+        const n = Number(value);
+        return Number.isFinite(n) ? n : NaN;
+    }
+
     function normalizeCoordinates(lat, lng) {
-        let latitude = Number(lat);
-        let longitude = Number(lng);
+        let latitude = toFiniteCoordinate(lat);
+        let longitude = toFiniteCoordinate(lng);
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
             return null;
         }
@@ -49,18 +57,29 @@
         return EARTH_RADIUS_METERS * 2 * Math.atan2(Math.sqrt(clamped), Math.sqrt(1 - clamped));
     }
 
+    function isNullIsland(lat, lng) {
+        const latitude = toFiniteCoordinate(lat);
+        const longitude = toFiniteCoordinate(lng);
+        return !Number.isFinite(latitude)
+            || !Number.isFinite(longitude)
+            || (Math.abs(latitude) < 0.0001 && Math.abs(longitude) < 0.0001);
+    }
+
     function normalizeSample(input) {
         if (!input || typeof input !== 'object') return null;
         const source = input.coords && typeof input.coords === 'object' ? input.coords : input;
-        const lat = Number(source.latitude !== undefined ? source.latitude : source.lat);
-        const lng = Number(source.longitude !== undefined ? source.longitude : source.lng);
+        const rawLat = source.latitude !== undefined ? source.latitude : source.lat;
+        const rawLng = source.longitude !== undefined ? source.longitude : source.lng;
+        const normalizedCoords = normalizeCoordinates(rawLat, rawLng);
+        if (!normalizedCoords) return null;
+        const [lat, lng] = normalizedCoords;
+        if (isNullIsland(lat, lng)) return null;
+
         const acc = Number(source.accuracy !== undefined ? source.accuracy : source.acc);
         const rawTs = input.timestamp !== undefined ? input.timestamp : source.timestamp;
         if (rawTs === undefined || rawTs === null || !Number.isFinite(Number(rawTs))) return null;
         const timestamp = Number(rawTs);
 
-        if (!Number.isFinite(lat) || Math.abs(lat) > 90) return null;
-        if (!Number.isFinite(lng) || Math.abs(lng) > 180) return null;
         if (!Number.isFinite(acc) || acc <= 0) return null;
 
         return { lat, lng, acc, timestamp };
@@ -318,10 +337,37 @@
             let lastError = null;
             const acceptableReadings = [];
 
+            const pruneExpiredReadings = (nowMs) => {
+                for (let i = acceptableReadings.length - 1; i >= 0; i--) {
+                    const age = nowMs - acceptableReadings[i].timestamp;
+                    if (age > maxAgeMs || age < -5000) {
+                        acceptableReadings.splice(i, 1);
+                    }
+                }
+                if (bestCoarseSample) {
+                    const coarseAge = nowMs - bestCoarseSample.timestamp;
+                    if (coarseAge > maxAgeMs || coarseAge < -5000) {
+                        bestCoarseSample = null;
+                    }
+                }
+            };
+
             const finalizeFromReadings = (timedOut) => {
+                const nowMs = Date.now();
+                pruneExpiredReadings(nowMs);
                 const rawAcc = Number.isFinite(bestRawAccuracy) ? bestRawAccuracy : null;
                 if (acceptableReadings.length > 0) {
                     const estimate = fuseCluster(acceptableReadings, { maxSpreadMeters });
+                    if (!estimate) {
+                        return {
+                            ok: false,
+                            fix: null,
+                            bestRawAccuracy: rawAcc,
+                            sampleCount: 0,
+                            reason: rawAcc !== null ? 'low_accuracy' : 'timeout',
+                            error: lastError,
+                        };
+                    }
                     if (acceptableReadings.length > 1 && !estimate.clustered && requireClusterIfDisagreeing) {
                         return {
                             ok: false,
@@ -379,8 +425,8 @@
                 finished = true;
                 if (timeoutTimer !== null) clearTimeout(timeoutTimer);
                 if (settleTimer !== null) clearTimeout(settleTimer);
-                if (options.signal && onAbort) {
-                    try { options.signal.removeEventListener('abort', onAbort); } catch (_) {}
+                if (opts.signal && onAbort) {
+                    try { opts.signal.removeEventListener('abort', onAbort); } catch (_) {}
                 }
                 if (watchId !== null && typeof geo.clearWatch === 'function') {
                     const idToClear = watchId;
@@ -393,8 +439,8 @@
             };
 
             let onAbort = null;
-            if (options.signal) {
-                if (options.signal.aborted) {
+            if (opts.signal) {
+                if (opts.signal.aborted) {
                     finish({
                         ok: false,
                         fix: null,
@@ -415,7 +461,7 @@
                         error: null,
                     });
                 };
-                options.signal.addEventListener('abort', onAbort, { once: true });
+                opts.signal.addEventListener('abort', onAbort, { once: true });
             }
 
             const handlePosition = (pos) => {
@@ -423,6 +469,8 @@
                 if (!isValidSample(pos, { nowMs, maxAgeMs })) return;
                 const sample = normalizeSample(pos);
                 if (!sample) return;
+
+                pruneExpiredReadings(nowMs);
 
                 if (sample.acc < bestRawAccuracy) {
                     bestRawAccuracy = sample.acc;
@@ -485,9 +533,18 @@
                     return;
                 }
 
-                if (settleTimer === null && settleMs > 0) {
+                const hasQualifyingFix = estimate && (
+                    allowSingleFallback
+                    || (estimate.clustered && estimate.sampleCount >= minClusterSamples)
+                );
+
+                if (settleTimer === null && settleMs > 0 && hasQualifyingFix) {
                     settleTimer = setTimeout(() => {
-                        finish(finalizeFromReadings(false));
+                        settleTimer = null;
+                        const outcome = finalizeFromReadings(false);
+                        if (outcome.ok) {
+                            finish(outcome);
+                        }
                     }, settleMs);
                 }
             };
@@ -557,6 +614,7 @@
 
     return {
         normalizeCoordinates,
+        isNullIsland,
         distanceMeters,
         normalizeSample,
         isValidSample,

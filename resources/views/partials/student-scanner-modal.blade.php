@@ -839,12 +839,11 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
     if (hint) hint.textContent = 'Checking location...';
 
     let scanLocation = null;
+    let localGpsFailed = false;
     if (@json(app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification'))) {
         try { scanLocation = await refreshStudentLocation(false); } catch (e) {}
         if (!scanLocation) {
-            if (overlay) overlay.style.display = 'none';
-            renderScanError({ error_type: 'unreliable_gps', message: 'Getting accurate location failed. Enable high-accuracy GPS, move near a window, and retry.' });
-            return;
+            localGpsFailed = true;
         }
     }
 
@@ -877,7 +876,7 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
             },
             body: JSON.stringify(payload)
         });
-        const data = await response.json();
+        let data = await response.json();
         if (overlay) overlay.style.display = 'none';
 
         if (response.ok && data.verification_url) {
@@ -890,7 +889,16 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
             return;
         }
         if (response.ok && data.success) renderScanSuccess(data);
-        else renderScanError(data);
+        else {
+            if (localGpsFailed && data?.error_type === 'location_required') {
+                data = {
+                    ...data,
+                    error_type: 'unreliable_gps',
+                    message: 'Getting accurate location failed. Enable high-accuracy GPS, move near a window, and retry.'
+                };
+            }
+            renderScanError(data);
+        }
     } catch (error) {
         if (overlay) overlay.style.display = 'none';
         renderScanError({ message: 'Network connection failed. Please check your connection and try again.' });
@@ -994,6 +1002,11 @@ function renderScanError(data) {
         invalid_token: 'Invalid QR Code',
         location_required: 'Location Required',
         unreliable_gps: 'Weak GPS Signal',
+        stale_location: 'Location Reading Expired',
+        location_uncertain: 'Location Uncertain',
+        location_jump_review: 'Location Verification Needed',
+        teacher_location_unavailable: 'Classroom Location Not Set',
+        attendance_finalized: 'Attendance Finalized',
         outside_classroom: 'Outside Classroom Range',
     };
     title.textContent = titleMap[errDetail] || titleMap[errType] || 'Unable to Record Attendance';

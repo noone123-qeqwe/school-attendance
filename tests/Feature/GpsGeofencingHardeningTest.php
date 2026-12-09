@@ -1,0 +1,901 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\AdminTwoFactor;
+use App\Models\Attendance;
+use App\Models\AttendanceSession;
+use App\Models\Schedule;
+use App\Models\Setting;
+use App\Models\Subject;
+use App\Models\User;
+use App\Services\FeatureFlagService;
+use App\Services\LocationIntegrityService;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class GpsGeofencingHardeningTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const CLASSROOM_LAT = 12.371860;
+    private const CLASSROOM_LNG = 123.620110;
+
+    private function createUser(string $role, array $overrides = []): User
+    {
+        static $seq = 1;
+        $n = $seq++;
+
+        return User::forceCreate(array_merge([
+            'name' => ucfirst($role) . " GPS {$n}",
+            'student_number' => $role === 'student' ? sprintf('2026-8%04d', $n) : null,
+            'employee_id' => in_array($role, ['teacher', 'admin'], true) ? strtoupper($role[0]) . "-GPS-{$n}" : null,
+            'course' => $role === 'student' ? 'BSCS' : 'FACULTY',
+            'year_level' => '2',
+            'semester' => '1',
+            'section' => $role === 'student' ? 'A' : null,
+            'email' => "{$role}.gps{$n}@example.test",
+            'password' => Hash::make('Password123!'),
+            'role' => $role,
+            'admin_sub_role' => $role === 'admin' ? 'super_admin' : null,
+            'is_active' => true,
+            'must_change_password' => false,
+            'student_registration_pending' => false,
+        ], $overrides));
+    }
+
+    private function createSubjectWithSchedule(User $teacher, string $code, Carbon $now): Subject
+    {
+        $subject = Subject::create([
+            'code' => $code,
+            'name' => "Subject {$code}",
+            'instructor_id' => $teacher->id,
+            'course' => 'BSCS',
+            'year_level' => '2',
+            'semester' => '1',
+            'section' => 'A',
+        ]);
+
+        Schedule::create([
+            'subject_id' => $subject->id,
+            'day' => $now->format('l'),
+            'start_time' => $now->copy()->subMinutes(5)->format('H:i:s'),
+            'end_time' => $now->copy()->addMinutes(55)->format('H:i:s'),
+            'room' => 'Room 201',
+        ]);
+
+        return $subject;
+    }
+
+    public function test_location_integrity_service_helpers_and_fast_jump_detection(): void
+    {
+        $service = app(LocationIntegrityService::class);
+
+        // Null Island detection
+        $this->assertTrue(LocationIntegrityService::isNullIsland(0.0, 0.0));
+        $this->assertTrue(LocationIntegrityService::isNullIsland(0.00005, -0.00005));
+        $this->assertTrue(LocationIntegrityService::isNullIsland(NAN, 123.6));
+        $this->assertTrue(LocationIntegrityService::isNullIsland(INF, 123.6));
+        $this->assertFalse(LocationIntegrityService::isNullIsland(self::CLASSROOM_LAT, self::CLASSROOM_LNG));
+
+        // PostgreSQL DECIMAL(8,2) overflow clamping
+        $this->assertSame(999999.99, LocationIntegrityService::clampMetricMeters(10750000.12));
+        $this->assertSame(0.0, LocationIntegrityService::clampMetricMeters(-14.5));
+        $this->assertSame(42.35, LocationIntegrityService::clampMetricMeters(42.349));
+        $this->assertNull(LocationIntegrityService::clampMetricMeters(null));
+        $this->assertNull(LocationIntegrityService::clampMetricMeters(NAN));
+        $this->assertNull(LocationIntegrityService::clampMetricMeters(INF));
+
+        // Valid session radius bounds (0 or 10..1000)
+        $this->assertTrue(LocationIntegrityService::isValidSessionRadius(0));
+        $this->assertTrue(LocationIntegrityService::isValidSessionRadius(10));
+        $this->assertTrue(LocationIntegrityService::isValidSessionRadius(50));
+        $this->assertTrue(LocationIntegrityService::isValidSessionRadius(1000));
+        $this->assertFalse(LocationIntegrityService::isValidSessionRadius(-5));
+        $this->assertFalse(LocationIntegrityService::isValidSessionRadius(1));
+        $this->assertFalse(LocationIntegrityService::isValidSessionRadius(9));
+        $this->assertFalse(LocationIntegrityService::isValidSessionRadius(1001));
+
+        // Boundary uncertainty partitioning
+        $this->assertFalse($service->isUncertainBoundary(10.0, 0, 5.0));
+        $this->assertFalse($service->isUncertainBoundary(20.0, 50, 10.0)); // 20 + 10 <= 50 (provably inside)
+        $this->assertTrue($service->isUncertainBoundary(45.0, 50, 12.0));  // straddles 50m
+        $this->assertTrue($service->isUncertainBoundary(55.0, 50, 12.0));  // straddles 50m
+        $this->assertFalse($service->isUncertainBoundary(70.0, 50, 10.0)); // 70 - 10 > 50 (provably outside)
+
+        // Haversine accuracy (1 degree lat ≈ 111,195m)
+        $dist = $service->distanceMeters(12.0, 123.0, 13.0, 123.0);
+        $this->assertGreaterThan(111190.0, $dist);
+        $this->assertLessThan(111200.0, $dist);
+
+        // impossibleRecentJump catches <5s teleportation AND NULL session_id AND prior Escaped rows
+        $student = $this->createUser('student');
+        $teacher = $this->createUser('teacher');
+        $now = Carbon::today('Asia/Manila')->setTime(9, 10, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            $subject = $this->createSubjectWithSchedule($teacher, 'JMP101', $now);
+
+            // Prior attendance with NULL session_id and status Escaped 2 seconds ago, 5.5 km north
+            Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subject->id,
+                'subject_code' => $subject->code,
+                'session_id' => null,
+                'date' => $now->toDateString(),
+                'status' => 'Escaped',
+                'last_latitude' => self::CLASSROOM_LAT + 0.05,
+                'last_longitude' => self::CLASSROOM_LNG,
+                'last_accuracy' => 10.0,
+                'last_location_check_at' => $now->copy()->subSeconds(2),
+            ]);
+
+            $jump = $service->impossibleRecentJump(
+                $student->id,
+                999,
+                self::CLASSROOM_LAT,
+                self::CLASSROOM_LNG,
+                10.0
+            );
+            $this->assertNotNull($jump);
+            $this->assertGreaterThan(5000, $jump['distance_meters']);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_teacher_session_start_and_update_enforce_radius_bounds_default_setting_null_island_and_auditor_block(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(10, 0, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            $teacher = $this->createUser('teacher');
+            $auditor = $this->createUser('admin', ['admin_sub_role' => 'auditor']);
+            $subject = $this->createSubjectWithSchedule($teacher, 'GEO201', $now);
+
+            Setting::set('gps_radius', '120');
+            Setting::flushCache();
+
+            // 1. Read-only auditor cannot start a QR session
+            $this->actingAs($auditor)->postJson(route('teacher.qr.start'), [
+                'subject_code' => $subject->code,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 10,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+                'radius_meters' => 50,
+            ])->assertStatus(403);
+            $this->flushSession();
+
+            // 2. Physically impossible radius (1..9m) rejected on start
+            $this->actingAs($teacher)->postJson(route('teacher.qr.start'), [
+                'subject_code' => $subject->code,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 10,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+                'radius_meters' => 5,
+            ])->assertStatus(422);
+
+            // 3. Near-Null Island rejected on start
+            $this->actingAs($teacher)->postJson(route('teacher.qr.start'), [
+                'subject_code' => $subject->code,
+                'classroom_lat' => 0.00005,
+                'classroom_lng' => -0.00005,
+                'teacher_accuracy' => 10,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+                'radius_meters' => 50,
+            ])->assertStatus(422);
+
+            // 4. Omitting radius_meters inherits configured Setting::get('gps_radius') = 120m (not hardcoded 50)
+            $startRes = $this->actingAs($teacher)->postJson(route('teacher.qr.start'), [
+                'subject_code' => $subject->code,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 10,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()
+                ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
+                ->assertJsonPath('radius_meters', 120);
+
+            $sessionId = (int) $startRes->json('session_id');
+
+            // 5. Physically impossible radius (1..9m) rejected on updateSessionLocation
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $sessionId,
+                'radius_meters' => 4,
+            ])->assertStatus(422);
+
+            // 6. Disabling GPS verification globally blocks enabling radius_meters > 0 via updateSessionLocation
+            $superAdmin = $this->createUser('admin', ['admin_sub_role' => 'super_admin']);
+            app(FeatureFlagService::class)->set('feature.gps_verification', false, $superAdmin);
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $sessionId,
+                'radius_meters' => 75,
+            ])->assertStatus(422);
+            app(FeatureFlagService::class)->set('feature.gps_verification', true, $superAdmin);
+
+            // 7. Updating radius to 0 on a session with null coordinates preserves null (never returns 0.0)
+            AttendanceSession::whereKey($sessionId)->update([
+                'classroom_lat' => null,
+                'classroom_lng' => null,
+            ]);
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $sessionId,
+                'radius_meters' => 0,
+            ])->assertOk()
+                ->assertJsonPath('classroom_lat', null)
+                ->assertJsonPath('classroom_lng', null)
+                ->assertJsonPath('radius_meters', 0);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_active_presence_session_guards_disabled_geofence_active_lookup_and_zero_distance(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(11, 0, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            $teacher = $this->createUser('teacher');
+            $student = $this->createUser('student');
+            $subjA = $this->createSubjectWithSchedule($teacher, 'PRSA101', $now);
+            $subjB = $this->createSubjectWithSchedule($teacher, 'PRSB102', $now);
+            $student->enrolledSubjects()->attach([$subjA->id, $subjB->id]);
+
+            // 1. Active session with geofence disabled (radius_meters = 0) MUST NOT mark student Escaped after 20 minutes
+            $disabledSession = AttendanceSession::create([
+                'subject_code' => $subjA->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '111222',
+                'classroom_lat' => null,
+                'classroom_lng' => null,
+                'radius_meters' => 0,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+
+            $disabledAtt = Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subjA->id,
+                'subject_code' => $subjA->code,
+                'session_id' => $disabledSession->id,
+                'date' => $now->toDateString(),
+                'status' => 'Present',
+                'method' => 'qr',
+                'monitoring_status' => 'active',
+                'last_location_check_at' => $now->copy()->subMinutes(20),
+            ]);
+
+            $this->actingAs($student)->getJson(route('student.presence.active'))
+                ->assertOk()
+                ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
+                ->assertJsonPath('has_active_session', true)
+                ->assertJsonPath('status', 'Present')
+                ->assertJsonPath('monitoring_status', 'disabled')
+                ->assertJsonPath('radius', 0);
+
+            $this->assertSame('Present', $disabledAtt->fresh()->status);
+
+            // 2. Active earlier session with 0.0m distance is STILL returned even if a newer row belongs to an ended session
+            $disabledSession->update(['active' => false]);
+            $activeSession = AttendanceSession::create([
+                'subject_code' => $subjA->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '333444',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+
+            $disabledAtt->update([
+                'session_id' => $activeSession->id,
+                'monitoring_status' => 'active',
+                'last_distance_meters' => 0.0,
+                'last_location_check_at' => $now,
+            ]);
+
+            $endedSession = AttendanceSession::create([
+                'subject_code' => $subjB->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '555666',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->subMinutes(10),
+                'session_ends_at' => $now->copy()->subMinutes(5),
+                'active' => false,
+            ]);
+
+            Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subjB->id,
+                'subject_code' => $subjB->code,
+                'session_id' => $endedSession->id,
+                'date' => $now->toDateString(),
+                'status' => 'Present',
+                'method' => 'qr',
+                'monitoring_status' => 'completed',
+                'last_location_check_at' => $now->copy()->subMinutes(5),
+            ]);
+
+            $this->actingAs($student)->getJson(route('student.presence.active'))
+                ->assertOk()
+                ->assertJsonPath('has_active_session', true)
+                ->assertJsonPath('session_id', $activeSession->id)
+                ->assertJsonPath('last_distance', 0);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_verify_presence_blocks_fast_teleportation_null_island_and_clamps_overflow_metrics(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(13, 0, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            $teacher = $this->createUser('teacher');
+            $student = $this->createUser('student');
+            $subject = $this->createSubjectWithSchedule($teacher, 'VPR301', $now);
+            $student->enrolledSubjects()->attach($subject->id);
+
+            $session = AttendanceSession::create([
+                'subject_code' => $subject->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '777888',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+
+            $attendance = Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subject->id,
+                'subject_code' => $subject->code,
+                'session_id' => $session->id,
+                'date' => $now->toDateString(),
+                'status' => 'Present',
+                'method' => 'qr',
+                'monitoring_status' => 'warning',
+                'outside_since' => $now->copy()->subMinute(),
+                'consecutive_outside_count' => 1,
+                'last_latitude' => self::CLASSROOM_LAT + 0.05, // ~5.5 km away
+                'last_longitude' => self::CLASSROOM_LNG,
+                'last_accuracy' => 10.0,
+                'last_location_check_at' => $now->copy()->subSeconds(2),
+            ]);
+
+            // 1. Teleporting back into classroom only 2 seconds later MUST NOT bypass velocity check
+            $this->actingAs($student)->postJson(route('student.presence.verify'), [
+                'session_id' => $session->id,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 8,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()
+                ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
+                ->assertJsonPath('monitoring_status', 'warning')
+                ->assertJsonPath('distance', 0);
+
+            $attendance->refresh();
+            $this->assertSame('warning', $attendance->monitoring_status);
+            $this->assertNotNull($attendance->outside_since);
+
+            // 2. Null Island (0, 0) ping MUST NOT clear warning or refresh last_location_check_at
+            $previousCheckAt = $attendance->last_location_check_at->copy();
+            Carbon::setTestNow($now->copy()->addSeconds(30));
+            $this->actingAs($student)->postJson(route('student.presence.verify'), [
+                'session_id' => $session->id,
+                'latitude' => 0.0,
+                'longitude' => 0.0,
+                'accuracy' => 10,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()
+                ->assertJsonPath('monitoring_status', 'warning');
+
+            $this->assertTrue($attendance->fresh()->last_location_check_at->equalTo($previousCheckAt));
+
+            // 3. Overseas distance (> 1,000,000m, London) clamps cleanly to DECIMAL(8,2) max (999999.99)
+            $this->actingAs($student)->postJson(route('student.presence.verify'), [
+                'session_id' => $session->id,
+                'latitude' => 51.5074,
+                'longitude' => -0.1278,
+                'accuracy' => 12,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()
+                ->assertJsonPath('monitoring_status', 'warning');
+
+            $this->assertEquals(999999.99, (float) $attendance->fresh()->last_distance_meters);
+
+            // 4. Disabled-geofence session accepts verifyPresence without coordinates and sets monitoring_status = disabled
+            $session->update(['radius_meters' => 0]);
+            $this->actingAs($student)->postJson(route('student.presence.verify'), [
+                'session_id' => $session->id,
+            ])->assertOk()
+                ->assertJsonPath('monitoring_status', 'disabled')
+                ->assertJsonPath('distance', null)
+                ->assertJsonPath('radius', 0);
+
+            $this->assertSame('disabled', $attendance->fresh()->monitoring_status);
+            $this->assertNull($attendance->fresh()->last_distance_meters);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_pass2_coarse_ping_cannot_poison_last_accuracy_to_bypass_velocity_or_jump(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(15, 0, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            $teacher = $this->createUser('teacher');
+            $student = $this->createUser('student');
+            $subject = $this->createSubjectWithSchedule($teacher, 'POIS501', $now);
+            $student->enrolledSubjects()->attach($subject->id);
+
+            $session = AttendanceSession::create([
+                'subject_code' => $subject->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '456789',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+
+            $attendance = Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subject->id,
+                'subject_code' => $subject->code,
+                'session_id' => $session->id,
+                'date' => $now->toDateString(),
+                'status' => 'Present',
+                'method' => 'qr',
+                'monitoring_status' => 'warning',
+                'outside_since' => $now->copy()->subMinute(),
+                'consecutive_outside_count' => 1,
+                'last_latitude' => self::CLASSROOM_LAT + 0.05, // ~5.5 km away
+                'last_longitude' => self::CLASSROOM_LNG,
+                'last_accuracy' => 10.0,
+                'last_location_check_at' => $now->copy()->subSeconds(5),
+            ]);
+
+            // Attacker sends coarse 10,000m ping attempting to poison last_accuracy
+            $this->actingAs($student)->postJson(route('student.presence.verify'), [
+                'session_id' => $session->id,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 10000,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()->assertJsonPath('monitoring_status', 'warning');
+
+            // last_accuracy MUST remain 10.0 (unpoisoned)
+            $this->assertEquals(10.0, (float) $attendance->fresh()->last_accuracy);
+
+            // 1 second later attacker spoofs classroom coords -> STILL caught by 40 m/s velocity check!
+            Carbon::setTestNow($now->copy()->addSecond());
+            $this->actingAs($student)->postJson(route('student.presence.verify'), [
+                'session_id' => $session->id,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 8,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()->assertJsonPath('monitoring_status', 'warning');
+
+            // Cross-session impossibleRecentJump MUST still see the unpoisoned 10m row
+            $jump = app(LocationIntegrityService::class)->impossibleRecentJump(
+                $student->id,
+                $session->id + 99,
+                self::CLASSROOM_LAT,
+                self::CLASSROOM_LNG,
+                8.0
+            );
+            $this->assertNotNull($jump);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_pass2_peer_vouch_respects_global_flag_mid_session_enable_does_not_mass_escape_and_admin_fallbacks(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(16, 0, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            $superAdmin = $this->createUser('admin', ['admin_sub_role' => 'super_admin']);
+            $teacher = $this->createUser('teacher');
+            $student = $this->createUser('student');
+            $subjectA = $this->createSubjectWithSchedule($teacher, 'PASS601', $now);
+            $subjectB = $this->createSubjectWithSchedule($teacher, 'PASS602', $now);
+            $student->enrolledSubjects()->attach([$subjectA->id, $subjectB->id]);
+
+            // 1. Mid-session geofence enable (0 -> 50) resets heartbeat baseline instead of instant Escaped
+            $sessionA = AttendanceSession::create([
+                'subject_code' => $subjectA->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '601602',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 0,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+
+            $attA = Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subjectA->id,
+                'subject_code' => $subjectA->code,
+                'session_id' => $sessionA->id,
+                'date' => $now->toDateString(),
+                'status' => 'Present',
+                'method' => 'qr',
+                'monitoring_status' => 'disabled',
+                'last_location_check_at' => $now->copy()->subMinutes(20),
+            ]);
+
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $sessionA->id,
+                'radius_meters' => 50,
+            ])->assertOk()->assertJsonPath('radius_meters', 50);
+
+            $this->actingAs($teacher)->getJson(route('teacher.qr.clockins', ['session_id' => $sessionA->id]))
+                ->assertOk()
+                ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+
+            $attA->refresh();
+            $this->assertSame('Present', $attA->status);
+            $this->assertSame('active', $attA->monitoring_status);
+
+            // 2. PeerVouchPolicy returns false when global feature.gps_verification is disabled
+            $attA->update(['last_distance_meters' => 5.0, 'last_accuracy' => 8.0, 'last_location_check_at' => $now]);
+            $policy = app(\App\Policies\PeerVouchPolicy::class);
+            $this->assertTrue($policy->create($student, $sessionA->fresh()));
+
+            app(FeatureFlagService::class)->set('feature.gps_verification', false, $superAdmin);
+            $this->assertFalse($policy->create($student, $sessionA->fresh()));
+            app(FeatureFlagService::class)->set('feature.gps_verification', true, $superAdmin);
+
+            // 3. Newer Excused row on Session B does NOT mask active geofenced Session A
+            $sessionB = AttendanceSession::create([
+                'subject_code' => $subjectB->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '603604',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+            Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subjectB->id,
+                'subject_code' => $subjectB->code,
+                'session_id' => $sessionB->id,
+                'date' => $now->toDateString(),
+                'status' => 'Absent',
+                'excused' => true,
+                'method' => 'qr',
+                'monitoring_status' => 'inactive',
+            ]);
+
+            $this->flushSession();
+            $this->actingAs($student)->getJson(route('student.presence.active'))
+                ->assertOk()
+                ->assertJsonPath('has_active_session', true)
+                ->assertJsonPath('session_id', $sessionA->id);
+
+            // 4. Clearing only gps_lng fails validation; blank gps_radius does not disable default geofencing
+            Setting::set('gps_lat', '12.371860');
+            Setting::set('gps_lng', '123.620110');
+            Setting::set('gps_radius', '85');
+            Setting::flushCache();
+
+            $this->flushSession();
+            $this->actingAs($superAdmin)
+                ->withoutMiddleware(AdminTwoFactor::class)
+                ->post(route('admin.settings.update'), [
+                    'gps_lat' => '12.371860',
+                    'gps_lng' => '',
+                ])->assertSessionHasErrors('gps_lat');
+
+            $this->actingAs($superAdmin)
+                ->withoutMiddleware(AdminTwoFactor::class)
+                ->post(route('admin.settings.update'), [
+                    'gps_radius' => '',
+                ])->assertSessionHasNoErrors();
+            Setting::flushCache();
+            $this->assertSame('85', (string) Setting::get('gps_radius'));
+
+            // Blank gps_lat/gps_lng/gps_radius in DB never crash /admin/gps or return 0 radius
+            Setting::set('gps_lat', '');
+            Setting::set('gps_lng', '');
+            Setting::set('gps_radius', '');
+            Setting::flushCache();
+            $this->assertSame(50, LocationIntegrityService::defaultCampusRadius());
+
+            $this->actingAs($superAdmin)
+                ->withoutMiddleware(AdminTwoFactor::class)
+                ->get(route('admin.gps'))
+                ->assertOk()
+                ->assertSee('12.37186');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_pass3_ended_session_cannot_complete_live_session_expired_grace_cannot_self_recover_and_disable_clears_warning(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(17, 0, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            $teacher = $this->createUser('teacher');
+            $student = $this->createUser('student');
+            $subject = $this->createSubjectWithSchedule($teacher, 'PASS701', $now);
+            $student->enrolledSubjects()->attach($subject->id);
+
+            $endedSession = AttendanceSession::create([
+                'subject_code' => $subject->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '701702',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->subHours(2),
+                'session_ends_at' => $now->copy()->subHour(),
+                'active' => false,
+            ]);
+
+            $liveSession = AttendanceSession::create([
+                'subject_code' => $subject->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '703704',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+
+            $liveAtt = Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subject->id,
+                'subject_code' => $subject->code,
+                'session_id' => $liveSession->id,
+                'date' => $now->toDateString(),
+                'status' => 'Present',
+                'method' => 'qr',
+                'monitoring_status' => 'warning',
+                'outside_since' => $now->copy()->subMinutes(2),
+                'consecutive_outside_count' => 1,
+                'last_latitude' => self::CLASSROOM_LAT + 0.002,
+                'last_longitude' => self::CLASSROOM_LNG,
+                'last_accuracy' => 10.0,
+                'last_location_check_at' => $now->copy()->subMinute(),
+            ]);
+
+            // 1. Submitting an OLD ended session_id for the same subject MUST NOT flip live session to completed!
+            $studentHeaders = ['X-Device-Key' => 'pass3-student-dev-key'];
+            $this->actingAs($student)->withHeaders($studentHeaders)->postJson(route('student.presence.verify'), [
+                'session_id' => $endedSession->id,
+            ])->assertOk();
+            $this->assertSame('warning', $liveAtt->fresh()->monitoring_status);
+
+            // 2. Discarded coarse ping while in warning MUST include remaining_grace_seconds & outside_since
+            $this->actingAs($student)->withHeaders($studentHeaders)->postJson(route('student.presence.verify'), [
+                'session_id' => $liveSession->id,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 120,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()
+                ->assertJsonPath('monitoring_status', 'warning')
+                ->assertJsonStructure(['outside_since', 'remaining_grace_seconds', 'grace_period_minutes']);
+
+            // 3. Disabling geofencing mid-session (>0 -> 0) clears warning so teacher roster stops showing "Outside Area"
+            $this->flushSession();
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $liveSession->id,
+                'radius_meters' => 0,
+            ])->assertOk()->assertJsonPath('radius_meters', 0);
+
+            $this->assertSame('disabled', $liveAtt->fresh()->monitoring_status);
+            $this->assertNull($liveAtt->fresh()->outside_since);
+
+            $clockins = $this->actingAs($teacher)->getJson(route('teacher.qr.clockins', ['session_id' => $liveSession->id]))
+                ->assertOk()
+                ->assertJsonPath('stats.outside_area', 0)
+                ->assertJsonPath('stats.present', 1);
+            $this->assertSame('Present', $clockins->json('clockins.0.status'));
+
+            // 4. After grace period expires (blackout > 5 min), an inside ping CANNOT self-recover to active -> Escaped!
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $liveSession->id,
+                'radius_meters' => 50,
+            ])->assertOk();
+
+            Carbon::setTestNow($now->copy()->addMinutes(12));
+            auth()->logout();
+            $this->flushSession();
+            $this->actingAs($student)->withHeaders($studentHeaders)->postJson(route('student.presence.verify'), [
+                'session_id' => $liveSession->id,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 8,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()
+                ->assertJsonPath('status', 'Escaped')
+                ->assertJsonPath('monitoring_status', 'escaped');
+            $this->assertSame('Escaped', $liveAtt->fresh()->status);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_direct_scan_and_manual_gps_store_enforce_null_island_disabled_radius_and_jump_guards(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(14, 5, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            Setting::set('require_biometric', '0');
+            Setting::set('enforce_device_binding', '0');
+            Setting::set('anti_proxy_device_check', '0');
+            Setting::flushCache();
+
+            $teacher = $this->createUser('teacher');
+            $student = $this->createUser('student');
+            $subjA = $this->createSubjectWithSchedule($teacher, 'SCN401', $now);
+            $subjB = $this->createSubjectWithSchedule($teacher, 'SCN402', $now);
+            $student->enrolledSubjects()->attach([$subjA->id, $subjB->id]);
+
+            $sessionA = AttendanceSession::create([
+                'subject_code' => $subjA->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '901234',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+
+            // 1. processScan rejects Null Island (0, 0)
+            $this->actingAs($student)->postJson(route('qr.scan.direct'), [
+                'token' => $sessionA->token,
+                'latitude' => 0.0,
+                'longitude' => 0.0,
+                'accuracy' => 10,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertStatus(422)->assertJsonPath('error_type', 'unreliable_gps');
+
+            // 2. AttendanceController::store rejects Null Island (0, 0)
+            $this->actingAs($student)->postJson(route('attendance.store'), [
+                'subject_code' => $subjA->code,
+                'latitude' => 0.0,
+                'longitude' => 0.0,
+                'accuracy' => 10,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertStatus(422);
+
+            // 3. AttendanceController::store blocks impossible recent jump from another session
+            Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subjB->id,
+                'subject_code' => $subjB->code,
+                'session_id' => null,
+                'date' => $now->toDateString(),
+                'status' => 'Present',
+                'last_latitude' => self::CLASSROOM_LAT + 0.06, // ~6.6 km away
+                'last_longitude' => self::CLASSROOM_LNG,
+                'last_accuracy' => 10.0,
+                'last_location_check_at' => $now->copy()->subSeconds(3),
+            ]);
+
+            $this->actingAs($student)->postJson(route('attendance.store'), [
+                'subject_code' => $subjA->code,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 10,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertStatus(422);
+
+            // 4. Disabled-geofence session (radius_meters = 0) allows direct check-in without GPS even when feature flag is ON
+            $sessionA->update(['radius_meters' => 0]);
+            $this->actingAs($student)->postJson(route('qr.scan.direct'), [
+                'token' => $sessionA->token,
+            ])->assertOk()
+                ->assertJsonPath('success', true)
+                ->assertJsonPath('monitoring_active', false)
+                ->assertJsonPath('radius', 0);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_admin_settings_rejects_null_island_and_half_coordinate_pairs(): void
+    {
+        $superAdmin = $this->createUser('admin', ['admin_sub_role' => 'super_admin']);
+
+        // Rejects Null Island (0, 0)
+        $this->actingAs($superAdmin)
+            ->withoutMiddleware(AdminTwoFactor::class)
+            ->post(route('admin.settings.update'), [
+                'gps_lat' => '0',
+                'gps_lng' => '0',
+            ])->assertSessionHasErrors('gps_lat');
+
+        // Rejects half-pair when longitude is missing
+        Setting::set('gps_lat', '');
+        Setting::set('gps_lng', '');
+        Setting::flushCache();
+
+        $this->actingAs($superAdmin)
+            ->withoutMiddleware(AdminTwoFactor::class)
+            ->post(route('admin.settings.update'), [
+                'gps_lat' => '12.371860',
+            ])->assertSessionHasErrors('gps_lat');
+
+        // Accepts valid formatted pair
+        $this->actingAs($superAdmin)
+            ->withoutMiddleware(AdminTwoFactor::class)
+            ->post(route('admin.settings.update'), [
+                'gps_lat' => '12.37186',
+                'gps_lng' => '123.62011',
+                'gps_radius' => '80',
+            ])->assertSessionHasNoErrors();
+
+        Setting::flushCache();
+        $this->assertSame('12.371860', (string) Setting::get('gps_lat'));
+        $this->assertSame('123.620110', (string) Setting::get('gps_lng'));
+        $this->assertSame('80', (string) Setting::get('gps_radius'));
+    }
+}

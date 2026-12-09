@@ -75,6 +75,22 @@ class QrSessionService
                 $sessionCode = AttendanceSession::generateSessionCode();
             }
 
+            $resolvedRadius = $radiusMeters !== null
+                ? (int) $radiusMeters
+                : LocationIntegrityService::defaultCampusRadius();
+            $normalizedLat = null;
+            $normalizedLng = null;
+            if ($lat !== null && $lng !== null) {
+                [$normalizedLat, $normalizedLng] = LocationIntegrityService::normalizeCoordinates((float) $lat, (float) $lng);
+                if (LocationIntegrityService::isNullIsland($normalizedLat, $normalizedLng)) {
+                    if ($resolvedRadius > 0) {
+                        throw new QrSessionException('The selected session center is invalid (0,0). Please choose a valid location.');
+                    }
+                    $normalizedLat = null;
+                    $normalizedLng = null;
+                }
+            }
+
             return AttendanceSession::create([
                 'subject_code'          => $subjectCode,
                 'created_by'            => $teacherId,
@@ -85,9 +101,9 @@ class QrSessionService
                 'expires_at'            => $now->copy()->addSeconds(15)->min($sessionEnd),
                 'session_ends_at'       => $sessionEnd,
                 'active'                => true,
-                'classroom_lat'         => $lat,
-                'classroom_lng'         => $lng,
-                'radius_meters'         => $radiusMeters ?? (int) \App\Models\Setting::get('gps_radius', 50),
+                'classroom_lat'         => $normalizedLat,
+                'classroom_lng'         => $normalizedLng,
+                'radius_meters'         => $resolvedRadius,
                 'grace_period_minutes'  => $gracePeriodMinutes ?? (int) \App\Models\Setting::get('presence_grace_minutes', 5),
             ]);
         });
