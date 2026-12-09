@@ -44,7 +44,7 @@ class EnsureStudentDeviceIsBound
             return $next($request);
         }
 
-        $enforce = (bool) \App\Models\Setting::get('enforce_device_binding', 1);
+        $enforce = filter_var(\App\Models\Setting::get('enforce_device_binding', '1'), FILTER_VALIDATE_BOOLEAN);
         if (!$enforce) {
             return $next($request);
         }

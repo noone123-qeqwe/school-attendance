@@ -110,7 +110,7 @@ class AttendanceSession extends Model
      * @param int $graceSeconds (Default 5s)
      * @return array ['valid' => bool, 'is_expired' => bool, 'reason' => string]
      */
-    public function validateCodeOrToken(?string $token, ?string $code, int $ttlSeconds = 15, int $graceSeconds = 5): array
+    public function validateCodeOrToken(?string $token, ?string $code, int $ttlSeconds = 15, int $graceSeconds = 5, ?int $cachedRotatedAt = null): array
     {
         if (!$this->isSessionActive()) {
             return [
@@ -128,7 +128,13 @@ class AttendanceSession extends Model
         $matchesPrevToken = $cleanToken !== null && is_string($this->previous_token) && $this->previous_token !== '' && hash_equals($this->previous_token, $cleanToken);
         $matchesPrevCode = $cleanCode !== null && is_string($this->previous_session_code) && $this->previous_session_code !== '' && hash_equals($this->previous_session_code, $cleanCode);
 
+        $now = now('Asia/Manila');
+
         if (!$matchesCurrentToken && !$matchesCurrentCode && !$matchesPrevToken && !$matchesPrevCode) {
+            // Support exact grace validation for a recently rotated token/code found via cache
+            if ($cachedRotatedAt !== null && ($now->timestamp - $cachedRotatedAt) <= $graceSeconds) {
+                return ['valid' => true, 'is_expired' => false, 'reason' => 'previous_cached_in_grace'];
+            }
             return [
                 'valid' => false,
                 'is_expired' => false,
@@ -136,7 +142,6 @@ class AttendanceSession extends Model
             ];
         }
 
-        $now = now('Asia/Manila');
         $expiresAt = $this->dateTimeAttribute('expires_at')?->setTimezone('Asia/Manila') ?? $now;
 
         // Current token or current code:
@@ -154,10 +159,10 @@ class AttendanceSession extends Model
 
         // Previous token or previous code:
         if ($matchesPrevToken || $matchesPrevCode) {
-            // The previous code was rotated at ($expiresAt - $ttlSeconds).
-            // It expired at that rotation moment. It is accepted within graceSeconds after rotation.
-            $rotationTime = $expiresAt->copy()->subSeconds($ttlSeconds);
-            $elapsedSeconds = $now->timestamp - $rotationTime->timestamp;
+            // Prefer exact cached rotation timestamp (handles session-end clamped expires_at);
+            // fall back to ($expiresAt - $ttlSeconds) when cache metadata is unavailable.
+            $rotationTs = $cachedRotatedAt ?? $expiresAt->copy()->subSeconds($ttlSeconds)->timestamp;
+            $elapsedSeconds = $now->timestamp - $rotationTs;
 
             if ($elapsedSeconds <= $graceSeconds) {
                 return ['valid' => true, 'is_expired' => false, 'reason' => 'previous_valid_in_grace'];

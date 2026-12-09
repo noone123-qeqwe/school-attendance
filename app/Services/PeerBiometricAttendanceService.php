@@ -86,12 +86,21 @@ class PeerBiometricAttendanceService
                 Log::warning('peer_snap.start_denied', ['session_id' => $sessionId, 'voucher_student_id' => $host->id, 'reason' => 'subject_rate_limited']);
                 abort(429, 'Too many failed attempts. Please try later.');
             }
+            $nowStartManila = now('Asia/Manila');
+            $sessionDate = $nowStartManila->toDateString();
+            if ($session->created_at) {
+                $sessionStartManila = $session->created_at->copy()->timezone('Asia/Manila');
+                $hoursElapsed = $sessionStartManila->diffInHours($nowStartManila, false);
+                if ($sessionStartManila->toDateString() !== $sessionDate && $hoursElapsed >= 0 && $hoursElapsed <= 18) {
+                    $sessionDate = $sessionStartManila->toDateString();
+                }
+            }
             $enrollment = $isClassMember ? $this->resolveActiveEnrollment($subject) : null;
             $existing = $isClassMember ? Attendance::withTrashed()->where('user_id', $subject->id)
-                ->where('subject_code', $session->subject_code)->whereDate('date', now('Asia/Manila')->toDateString())
+                ->where('subject_code', $session->subject_code)->whereDate('date', $sessionDate)
                 ->first() : null;
             $eligible = $isClassMember
-                && $enrollment && (!$existing || ($existing->status === 'Absent' && !$existing->excused));
+                && $enrollment && (!$existing || $existing->trashed() || ($existing->status === 'Absent' && !$existing->excused));
 
             $nonce = bin2hex(random_bytes(32));
             $attempt = PeerVouchRequest::create([
@@ -205,10 +214,17 @@ class PeerBiometricAttendanceService
                 }
                 $nowManila = now('Asia/Manila');
                 $today = $nowManila->toDateString();
+                if ($session->created_at) {
+                    $sessionStartManila = $session->created_at->copy()->timezone('Asia/Manila');
+                    $hoursElapsed = $sessionStartManila->diffInHours($nowManila, false);
+                    if ($sessionStartManila->toDateString() !== $today && $hoursElapsed >= 0 && $hoursElapsed <= 18) {
+                        $today = $sessionStartManila->toDateString();
+                    }
+                }
                 $attendance = Attendance::withTrashed()->where('user_id', $subject->id)
                     ->where('subject_code', $session->subject_code)->whereDate('date', $today)
                     ->lockForUpdate()->first();
-                if ($attendance && ($attendance->status !== 'Absent' || $attendance->excused)) {
+                if ($attendance && !$attendance->trashed() && ($attendance->status !== 'Absent' || $attendance->excused)) {
                     $lockedAttempt->update(['status' => 'rejected', 'failure_reason' => 'duplicate_attendance', 'consumed_at' => now()]);
                     return ['error' => 409, 'message' => 'Attendance has already been recorded.'];
                 }
@@ -222,7 +238,12 @@ class PeerBiometricAttendanceService
                     'class' => $session->subject->section ?? $subject->section ?? 'Regular',
                     'session_id' => $session->id, 'academic_year_id' => \App\Models\AcademicYear::currentId(),
                     'date' => $today, 'status' => $resolvedStatus,
+                    'excused' => false, 'excuse_note' => null,
                     'time_in' => $nowManila->format('H:i:s'), 'checked_in_at' => now(),
+                    'last_location_check_at' => now(),
+                    'last_latitude' => null, 'last_longitude' => null, 'last_accuracy' => null, 'last_distance_meters' => null,
+                    'outside_since' => null, 'consecutive_outside_count' => 0, 'escaped_at' => null,
+                    'latitude' => null, 'longitude' => null, 'gps_accuracy' => null,
                     'method' => 'peer_biometric', 'verification_channel' => 'peer_biometric',
                     'is_provisional' => false, 'monitoring_status' => 'peer_verified',
                 ];

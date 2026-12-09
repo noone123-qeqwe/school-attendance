@@ -303,4 +303,44 @@ test('qr-verify.js accepts a stationary single consistent fix at fastFallbackTim
     assert.match(h1.elements.vSub.textContent, /38m/);
     assert.match(h1.elements.vSub.textContent, /±22m/);
     assert.match(h1.elements.vSub.textContent, /50m/);
+
+    // 4. syncGeofenceConfig updates live radius and scaled accuracy ceiling dynamically
+    h1.sandbox.syncGeofenceConfig({
+        gps_verification_enabled: true,
+        classroom_lat: 12.37200,
+        classroom_lng: 123.62020,
+        radius_meters: 100,
+    });
+    assert.equal(h1.sandbox.RADIUS_METERS, 100);
+    assert.equal(h1.sandbox.GPS_MAX_ACCEPTABLE_ACCURACY, 65);
+    assert.equal(h1.sandbox.CLASSROOM_LAT, 12.372);
+});
+
+test('gps-sampler rounds fractional timestamps, accepts Android GNSS +8s clock skew, and decouples continuous watch staleAfterMs from maxAgeMs', () => {
+    const now = Date.now();
+    // Fractional WebView timestamps round cleanly; boolean/empty timestamps rejected
+    const sample = GpsSampler.normalizeSample({
+        coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 12 },
+        timestamp: now + 0.6,
+    });
+    assert.equal(sample.timestamp, Math.round(now + 0.6));
+    assert.equal(GpsSampler.normalizeSample({ coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 12 }, timestamp: '' }), null);
+    assert.equal(GpsSampler.normalizeSample({ coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 12 }, timestamp: false }), null);
+
+    // +8s ahead GNSS timestamp is valid under default 10s clock-skew tolerance; +12s ahead rejected
+    assert.equal(GpsSampler.isValidSample({ coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 12 }, timestamp: now + 8000 }, { nowMs: now }), true);
+    assert.equal(GpsSampler.isValidSample({ coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 12 }, timestamp: now + 12000 }, { nowMs: now }), false);
+
+    // shouldReplaceContinuousFix refreshes timestamp after 4s even when candidate timestamp lags Date.now() by 6s
+    const current = { lat: 12.37186, lng: 123.62011, acc: 10, timestamp: now - 11000 };
+    const candidate = { lat: 12.37187, lng: 123.62011, acc: 18, timestamp: now - 6000 };
+    assert.equal(
+        GpsSampler.shouldReplaceContinuousFix(current, candidate, {
+            nowMs: now,
+            staleAfterMs: 4000,
+            maxAgeMs: 12000,
+            maxAcceptableAccuracy: 50,
+        }),
+        true
+    );
 });

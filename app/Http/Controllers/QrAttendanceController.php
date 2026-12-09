@@ -344,7 +344,7 @@ class QrAttendanceController extends Controller
             'classroom_lat'        => ['nullable', ValidCoordinate::latitude()],
             'classroom_lng'        => ['nullable', ValidCoordinate::longitude()],
             'teacher_accuracy'     => 'nullable|numeric|gt:0|max:10000',
-            'teacher_location_timestamp_ms' => 'nullable|integer',
+            'teacher_location_timestamp_ms' => 'nullable|numeric',
             'location_source'      => 'nullable|in:device,campus_anchor',
             'radius_meters'        => 'nullable|integer|min:0|max:1000',
             'grace_period_minutes' => 'nullable|integer|min:1|max:60',
@@ -384,12 +384,14 @@ class QrAttendanceController extends Controller
                 return response()->json(['success' => false, 'message' => 'Device GPS accuracy is too poor. Please retry location capture or use the configured campus anchor.'], 422);
             }
             if ($radius > 0 && app(LocationIntegrityService::class)->isStaleClientFix(
-                $request->filled('teacher_location_timestamp_ms') ? (int) $request->teacher_location_timestamp_ms : null
+                LocationIntegrityService::parseClientTimestampMs($request->input('teacher_location_timestamp_ms'))
             )) {
                 return response()->json(['success' => false, 'message' => 'The teacher GPS reading expired before the session started. Refresh the location and retry.'], 422);
             }
-            $lat = $request->filled('classroom_lat') ? (float) $request->classroom_lat : null;
-            $lng = $request->filled('classroom_lng') ? (float) $request->classroom_lng : null;
+            // When starting with geofencing disabled (radius = 0), do not persist unvalidated/stale device
+            // coordinates that could later be activated mid-session without accuracy verification.
+            $lat = ($radius > 0 && $request->filled('classroom_lat')) ? (float) $request->classroom_lat : null;
+            $lng = ($radius > 0 && $request->filled('classroom_lng')) ? (float) $request->classroom_lng : null;
         }
         if ($radius > 0 && ($lat === null || $lng === null || LocationIntegrityService::isNullIsland((float) $lat, (float) $lng))) {
             return response()->json(['success' => false, 'message' => 'The selected session center is invalid (0,0). Please choose a valid location.'], 422);
@@ -491,7 +493,7 @@ class QrAttendanceController extends Controller
             'classroom_lat' => ['nullable', ValidCoordinate::latitude()],
             'classroom_lng' => ['nullable', ValidCoordinate::longitude()],
             'teacher_accuracy' => 'nullable|numeric|gt:0|max:10000',
-            'teacher_location_timestamp_ms' => 'nullable|integer',
+            'teacher_location_timestamp_ms' => 'nullable|numeric',
             'location_source' => 'nullable|in:device,campus_anchor',
             'radius_meters' => 'nullable|integer|min:0|max:1000',
         ]);
@@ -499,7 +501,8 @@ class QrAttendanceController extends Controller
         $noStore = ['Cache-Control' => 'private, no-store, max-age=0'];
         $user = Auth::user();
         $gpsVerificationEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
-        if ($request->has('radius_meters') && $request->radius_meters !== null) {
+        $hasRadius = $request->filled('radius_meters');
+        if ($hasRadius) {
             $requestedRadius = (int) $request->radius_meters;
             if (!LocationIntegrityService::isValidSessionRadius($requestedRadius)) {
                 return response()->json(['success' => false, 'message' => 'Geofence radius must be 0 (disabled) or between 10 and 1000 meters.'], 422, $noStore);
@@ -511,7 +514,7 @@ class QrAttendanceController extends Controller
         $locationSource = $request->input('location_source', 'device');
         $hasCampusAnchor = $locationSource === 'campus_anchor';
         $hasLocation = $hasCampusAnchor || $request->filled('classroom_lat') || $request->filled('classroom_lng');
-        if (!$hasLocation && !$request->has('radius_meters')) {
+        if (!$hasLocation && !$hasRadius) {
             return response()->json(['success' => false, 'message' => 'No location or radius change was provided.'], 422, $noStore);
         }
 
@@ -533,7 +536,7 @@ class QrAttendanceController extends Controller
                     return response()->json(['success' => false, 'message' => 'Device GPS accuracy is too poor. Please retry or use the configured campus anchor.'], 422, $noStore);
                 }
                 if (app(LocationIntegrityService::class)->isStaleClientFix(
-                    $request->filled('teacher_location_timestamp_ms') ? (int) $request->teacher_location_timestamp_ms : null
+                    LocationIntegrityService::parseClientTimestampMs($request->input('teacher_location_timestamp_ms'))
                 )) {
                     return response()->json(['success' => false, 'message' => 'The teacher GPS reading is stale. Refresh the location and retry.'], 422, $noStore);
                 }
@@ -562,24 +565,36 @@ class QrAttendanceController extends Controller
                 return response()->json(['success' => false, 'message' => 'Only an active session can be updated.'], 422, $noStore);
             }
 
-            $wasDisabled = $session->getAllowedRadius() <= 0;
+            $previousRadius = $session->getAllowedRadius();
+            $wasDisabled = $previousRadius <= 0;
+            $previousLat = $session->classroom_lat !== null ? (float) $session->classroom_lat : null;
+            $previousLng = $session->classroom_lng !== null ? (float) $session->classroom_lng : null;
 
             if ($hasLocation) {
                 $session->classroom_lat = $newLat;
                 $session->classroom_lng = $newLng;
             }
-            if ($request->has('radius_meters') && (int) $request->radius_meters > 0 &&
+            if ($request->filled('radius_meters') && (int) $request->radius_meters > 0 &&
                 ($session->classroom_lat === null || $session->classroom_lng === null || LocationIntegrityService::isNullIsland((float) $session->classroom_lat, (float) $session->classroom_lng))) {
                 return response()->json(['success' => false, 'message' => 'Set a valid session location before enabling the geofence.'], 422, $noStore);
             }
-            if ($request->has('radius_meters') && $request->radius_meters !== null) {
+            if ($request->filled('radius_meters')) {
                 $session->radius_meters = (int) $request->radius_meters;
             }
             $session->save();
 
-            // When enabling geofencing mid-session (0 -> >0), reset the heartbeat baseline
-            // so already-checked-in students are not instantaneously marked Escaped.
-            if ($wasDisabled && $session->getAllowedRadius() > 0) {
+            $newRadius = $session->getAllowedRadius();
+            $locationMoved = $hasLocation && (
+                $previousLat === null || $previousLng === null
+                || abs($previousLat - (float) $newLat) > 1e-7
+                || abs($previousLng - (float) $newLng) > 1e-7
+            );
+            $radiusChanged = $newRadius !== $previousRadius;
+
+            // Reset presence telemetry & warning state whenever geofencing is enabled (0 -> >0)
+            // or the active geofence center/radius changes so pre-change coords cannot trigger
+            // false teleportation warnings, stuck warnings, or stale PeerVouch approvals.
+            if ($newRadius > 0 && ($wasDisabled || $locationMoved || $radiusChanged)) {
                 Attendance::where('session_id', $session->id)
                     ->whereIn('status', ['Present', 'Late'])
                     ->where(function ($q) {
@@ -592,10 +607,14 @@ class QrAttendanceController extends Controller
                     ->update([
                         'monitoring_status' => 'active',
                         'last_location_check_at' => now(),
+                        'last_latitude' => null,
+                        'last_longitude' => null,
+                        'last_accuracy' => null,
+                        'last_distance_meters' => null,
                         'outside_since' => null,
                         'consecutive_outside_count' => 0,
                     ]);
-            } elseif (!$wasDisabled && $session->getAllowedRadius() <= 0) {
+            } elseif (!$wasDisabled && $newRadius <= 0) {
                 // Symmetric cleanup when disabling geofencing mid-session (>0 -> 0)
                 // so students in warning state are no longer shown as "Outside Area".
                 Attendance::where('session_id', $session->id)
@@ -609,6 +628,10 @@ class QrAttendanceController extends Controller
                     })
                     ->update([
                         'monitoring_status' => 'disabled',
+                        'last_latitude' => null,
+                        'last_longitude' => null,
+                        'last_accuracy' => null,
+                        'last_distance_meters' => null,
                         'outside_since' => null,
                         'consecutive_outside_count' => 0,
                     ]);
@@ -1031,6 +1054,10 @@ class QrAttendanceController extends Controller
                         $locked->update([
                             'monitoring_status' => 'active',
                             'last_location_check_at' => $now,
+                            'last_latitude' => null,
+                            'last_longitude' => null,
+                            'last_accuracy' => null,
+                            'last_distance_meters' => null,
                             'outside_since' => null,
                             'consecutive_outside_count' => 0,
                         ]);
@@ -1116,8 +1143,9 @@ class QrAttendanceController extends Controller
                             ));
                         } catch (\Throwable $e) {}
                     }
-                } elseif ($minutesSinceCheck >= 2 && $record->monitoring_status !== 'warning') {
-                    $warned = DB::transaction(function () use ($record, $session, $now): bool {
+                } elseif ($minutesSinceCheck >= ($graceMinutes <= 1 ? 1 : min(2, $graceMinutes - 1)) && $record->monitoring_status !== 'warning') {
+                    $warningThresholdMinutes = $graceMinutes <= 1 ? 1 : min(2, $graceMinutes - 1);
+                    $warned = DB::transaction(function () use ($record, $session, $now, $warningThresholdMinutes): bool {
                         $locked = Attendance::whereKey($record->id)->lockForUpdate()->first();
                         if (!$locked
                             || (int) $locked->session_id !== (int) $session->id
@@ -1134,7 +1162,7 @@ class QrAttendanceController extends Controller
                             ?? $locked->checked_in_at
                             ?? $session->created_at
                             ?? $now;
-                        if (max(0, Carbon::parse($lockedLastCheck)->diffInMinutes($now, false)) < 2) {
+                        if (max(0, Carbon::parse($lockedLastCheck)->diffInMinutes($now, false)) < $warningThresholdMinutes) {
                             return false;
                         }
 
@@ -1215,7 +1243,7 @@ class QrAttendanceController extends Controller
 
         $escaped = $todayRecords->where('status', 'Escaped')->count();
         $outsideArea = $gpsMonitoringActive
-            ? $todayRecords->where('monitoring_status', 'warning')->where('status', '!=', 'Escaped')->count()
+            ? $todayRecords->where('monitoring_status', 'warning')->whereNotIn('status', ['Escaped', 'Absent'])->count()
             : 0;
         $present = $gpsMonitoringActive
             ? $todayRecords->where('status', 'Present')->where('monitoring_status', '!=', 'warning')->count()
@@ -1326,7 +1354,6 @@ class QrAttendanceController extends Controller
                     'consecutive_outside_count' => $isEscaped ? 3 : 0,
                     'escaped_at'                => $isEscaped ? $nowApp : null,
                     'monitoring_status'         => $isEscaped ? 'escaped' : ($isAbsent ? 'inactive' : 'manual_verified'),
-                    'last_location_check_at'    => $nowApp,
                 ]
             );
 
@@ -1368,6 +1395,25 @@ class QrAttendanceController extends Controller
     // ─────────────────────────────────────────
     // Student: Periodic Presence Verification Ping
     // ─────────────────────────────────────────
+    /**
+     * Resolve the attendance date for a session, anchoring overnight sessions
+     * that cross midnight to the session's start date in Asia/Manila.
+     */
+    private function resolveSessionAttendanceDate(AttendanceSession $session, ?Carbon $nowManila = null): string
+    {
+        $now = $nowManila ? $nowManila->copy()->timezone('Asia/Manila') : now('Asia/Manila');
+        $today = $now->toDateString();
+        if ($session->created_at) {
+            $sessionStart = $session->created_at->copy()->timezone('Asia/Manila');
+            $hoursElapsed = $sessionStart->diffInHours($now, false);
+            if ($sessionStart->toDateString() !== $today && $hoursElapsed >= 0 && $hoursElapsed <= 18) {
+                return $sessionStart->toDateString();
+            }
+        }
+
+        return $today;
+    }
+
     public function verifyPresence(Request $request)
     {
         $gpsVerificationEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
@@ -1376,7 +1422,7 @@ class QrAttendanceController extends Controller
             'latitude'              => ['nullable', ValidCoordinate::latitude()],
             'longitude'             => ['nullable', ValidCoordinate::longitude()],
             'accuracy'              => 'nullable|numeric|max:1000000',
-            'location_timestamp_ms' => 'nullable|integer',
+            'location_timestamp_ms' => 'nullable|numeric',
             'error_code'            => 'nullable|string|max:50',
             'error_message'         => 'nullable|string|max:255',
         ]);
@@ -1393,13 +1439,13 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'message' => 'Attendance session not found.'], 404, $noStore);
         }
 
-        $todayManila = now('Asia/Manila')->toDateString();
+        $sessionDateManila = $this->resolveSessionAttendanceDate($session);
 
         // Check if session has expired or ended — ONLY finalize attendance rows belonging to THIS session_id
         if (!$session->active || now()->gt($session->session_ends_at)) {
             $att = Attendance::where('user_id', $user->id)
-                ->where('date', $todayManila)
                 ->where('session_id', $session->id)
+                ->latest('id')
                 ->first();
 
             if ($att && in_array($att->status, ['Present', 'Late'], true) && !(bool) $att->excused && $att->monitoring_status !== 'completed') {
@@ -1425,13 +1471,14 @@ class QrAttendanceController extends Controller
             ], 200, $noStore);
         }
 
-        // Find student attendance record for THIS session (only fall back by subject when session_id IS NULL)
+        // Find student attendance record for THIS session (supports overnight sessions crossing midnight;
+        // only falls back by subject + session date when session_id IS NULL)
         $attendance = Attendance::where('user_id', $user->id)
-            ->where('date', $todayManila)
-            ->where(function ($q) use ($session) {
+            ->where(function ($q) use ($session, $sessionDateManila) {
                 $q->where('session_id', $session->id)
-                    ->orWhere(function ($legacy) use ($session) {
+                    ->orWhere(function ($legacy) use ($session, $sessionDateManila) {
                         $legacy->whereNull('session_id')
+                            ->where('date', $sessionDateManila)
                             ->where(function ($sub) use ($session) {
                                 if ($session->subject) {
                                     $sub->where('subject_id', $session->subject->id)
@@ -1442,6 +1489,7 @@ class QrAttendanceController extends Controller
                             });
                     });
             })
+            ->latest('id')
             ->first();
 
         if (!$attendance) {
@@ -1546,35 +1594,161 @@ class QrAttendanceController extends Controller
             return null;
         };
 
-        if ($radius <= 0) {
-            $optLat = null;
-            $optLng = null;
-            if ($request->filled('latitude') && $request->filled('longitude')) {
-                try {
-                    [$optLat, $optLng] = self::normalizeCoordinates((float) $request->latitude, (float) $request->longitude);
-                    if (LocationIntegrityService::isNullIsland($optLat, $optLng)) {
-                        $optLat = null;
-                        $optLng = null;
+        $broadcastEvent = null;
+        $broadcastIfNeeded = function () use (&$broadcastEvent, $broadcastTeacherId, $user, $session, $attendance): void {
+            if ($broadcastEvent === null) {
+                return;
+            }
+            try {
+                broadcast(new TeacherAttendanceUpdated(
+                    $broadcastTeacherId,
+                    $user->name,
+                    $session->subject_code,
+                    $broadcastEvent['status'],
+                    $broadcastEvent['type'],
+                    (string) $user->id,
+                    $attendance->id
+                ));
+            } catch (\Throwable $e) {}
+            $broadcastEvent = null;
+        };
+
+        $enforceLockedSessionAndGrace = function (
+            ?Attendance $locked,
+            ?AttendanceSession $lockedSession,
+            bool $enforceActiveGeofence = true,
+            ?array $escapeExtraFields = null,
+            ?array $escapeResponseExtra = null
+        ) use ($lockedGuardResponse, $gpsVerificationEnabled, $now, $noStore, &$broadcastEvent): ?\Illuminate\Http\JsonResponse {
+            if ($guard = $lockedGuardResponse($locked)) {
+                return $guard;
+            }
+
+            if (!$lockedSession || !$lockedSession->isSessionActive()) {
+                if ((int) $locked->session_id === (int) ($lockedSession?->id ?? 0) && $locked->monitoring_status !== 'completed') {
+                    $locked->update(['monitoring_status' => 'completed']);
+                }
+                return response()->json([
+                    'success'           => true,
+                    'session_active'    => false,
+                    'monitoring_status' => 'completed',
+                    'status'            => $locked->status,
+                    'message'           => 'Attendance session has ended. Presence monitoring finalized.',
+                ], 200, $noStore);
+            }
+
+            $currentRadius = $gpsVerificationEnabled ? $lockedSession->getAllowedRadius() : 0;
+            $currentGrace = $lockedSession->getGracePeriodMinutes();
+
+            if (!$enforceActiveGeofence && $currentRadius > 0) {
+                // Teacher concurrently enabled geofencing (0 -> >0) while this request arrived:
+                // reset baseline to active instead of overwriting with 'disabled'.
+                $locked->update([
+                    'monitoring_status'         => 'active',
+                    'last_location_check_at'    => $now,
+                    'last_latitude'             => null,
+                    'last_longitude'            => null,
+                    'last_accuracy'             => null,
+                    'last_distance_meters'      => null,
+                    'outside_since'             => null,
+                    'consecutive_outside_count' => 0,
+                ]);
+                return response()->json([
+                    'success'              => true,
+                    'status'               => $locked->status,
+                    'monitoring_status'    => 'active',
+                    'radius'               => $currentRadius,
+                    'grace_period_minutes' => $currentGrace,
+                    'message'              => 'Geofencing was enabled for this session. Verifying classroom location.',
+                ], 200, $noStore);
+            }
+
+            if ($enforceActiveGeofence) {
+                if ($currentRadius <= 0) {
+                    $locked->update([
+                        'last_latitude'             => null,
+                        'last_longitude'            => null,
+                        'last_accuracy'             => null,
+                        'last_distance_meters'      => null,
+                        'outside_since'             => null,
+                        'consecutive_outside_count' => 0,
+                        'monitoring_status'         => 'disabled',
+                    ]);
+                    return response()->json([
+                        'success'           => true,
+                        'status'            => $locked->status,
+                        'monitoring_status' => 'disabled',
+                        'distance'          => null,
+                        'radius'            => 0,
+                        'message'           => 'Presence monitoring is disabled for this session.',
+                    ], 200, $noStore);
+                }
+
+                // Transitioning out of disabled mode: reset heartbeat baseline cleanly so a following
+                // unreliable_gps or warning update never leaves a stale last_location_check_at.
+                if ($locked->monitoring_status === 'disabled') {
+                    $locked->update([
+                        'monitoring_status'         => 'active',
+                        'last_location_check_at'    => $now,
+                        'last_latitude'             => null,
+                        'last_longitude'            => null,
+                        'last_accuracy'             => null,
+                        'last_distance_meters'      => null,
+                        'outside_since'             => null,
+                        'consecutive_outside_count' => 0,
+                    ]);
+                } else {
+                    $lockedLastCheck = $locked->last_location_check_at
+                        ?? $locked->checked_in_at
+                        ?? $lockedSession->created_at
+                        ?? $now;
+                    $minutesSinceLast = max(0, (int) Carbon::parse($lockedLastCheck)->diffInMinutes($now, false));
+                    $minutesOutside = $locked->outside_since
+                        ? max(0, (int) Carbon::parse($locked->outside_since)->diffInMinutes($now, false))
+                        : 0;
+                    $alreadyExpiredGrace = $minutesSinceLast >= $currentGrace
+                        || ($locked->outside_since !== null && $minutesOutside >= $currentGrace && (($locked->consecutive_outside_count ?? 0) >= 2 || $minutesSinceLast >= 1));
+
+                    if ($alreadyExpiredGrace) {
+                        $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : Carbon::parse($lockedLastCheck);
+                        $locked->update(array_merge([
+                            'status'                    => 'Escaped',
+                            'escaped_at'                => $now,
+                            'outside_since'             => $outsideSince,
+                            'consecutive_outside_count' => max(3, ($locked->consecutive_outside_count ?? 0) + 1),
+                            'monitoring_status'         => 'escaped',
+                        ], $escapeExtraFields ?? []));
+                        $broadcastEvent = ['status' => 'Escaped', 'type' => 'status_override'];
+
+                        return response()->json(array_merge([
+                            'success'           => true,
+                            'status'            => 'Escaped',
+                            'monitoring_status' => 'escaped',
+                            'radius'            => $currentRadius,
+                            'escaped_at'        => $now->format('h:i A'),
+                            'message'           => 'Your grace period expired before presence could be re-verified. Your attendance has been marked as ESCAPED.',
+                        ], $escapeResponseExtra ?? []), 200, $noStore);
                     }
-                } catch (\InvalidArgumentException) {
-                    $optLat = null;
-                    $optLng = null;
                 }
             }
-            $optAcc = ($optLat !== null && $optLng !== null && $request->filled('accuracy'))
-                ? LocationIntegrityService::clampMetricMeters((float) $request->accuracy)
-                : null;
 
-            return DB::transaction(function () use ($attendance, $now, $optLat, $optLng, $optAcc, $lockedGuardResponse, $noStore) {
+            return null;
+        };
+
+        if ($radius <= 0) {
+            return DB::transaction(function () use ($attendance, $session, $now, $enforceLockedSessionAndGrace, $noStore) {
+                $lockedSession = AttendanceSession::whereKey($session->id)->lockForUpdate()->first();
                 $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                if ($guard = $lockedGuardResponse($locked)) {
+                if ($guard = $enforceLockedSessionAndGrace($locked, $lockedSession, false)) {
                     return $guard;
                 }
+                // Do not persist unvalidated client GPS coordinates when geofencing is disabled
+                // so disabled sessions cannot poison cross-session impossibleRecentJump() checks.
                 $locked->update([
                     'last_location_check_at'    => $now,
-                    'last_latitude'             => $optLat,
-                    'last_longitude'            => $optLng,
-                    'last_accuracy'             => $optAcc,
+                    'last_latitude'             => null,
+                    'last_longitude'            => null,
+                    'last_accuracy'             => null,
                     'last_distance_meters'      => null,
                     'outside_since'             => null,
                     'consecutive_outside_count' => 0,
@@ -1594,29 +1768,29 @@ class QrAttendanceController extends Controller
 
         // 1. Client-reported GPS permission denial or location hardware failure
         if ($request->filled('error_code')) {
-            $shouldBroadcastEscape = false;
-            $response = DB::transaction(function () use ($attendance, $now, $graceMinutes, $lockedGuardResponse, $noStore, &$shouldBroadcastEscape) {
+            $response = DB::transaction(function () use ($attendance, $session, $now, $enforceLockedSessionAndGrace, $noStore, &$broadcastEvent) {
+                $lockedSession = AttendanceSession::whereKey($session->id)->lockForUpdate()->first();
                 $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                if ($guard = $lockedGuardResponse($locked)) {
+                if ($guard = $enforceLockedSessionAndGrace($locked, $lockedSession, true)) {
                     return $guard;
                 }
 
+                $currentGrace = $lockedSession->getGracePeriodMinutes();
                 $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : $now;
                 $newConsecutiveCount = ($locked->consecutive_outside_count ?? 0) + 1;
                 $elapsedSeconds = max(0, (int) $outsideSince->diffInSeconds($now, false));
                 $elapsedMinutes = max(0, (int) $outsideSince->diffInMinutes($now, false));
 
                 // Grace period check
-                if ($elapsedMinutes >= $graceMinutes && $newConsecutiveCount >= 2) {
+                if ($elapsedMinutes >= $currentGrace && $newConsecutiveCount >= 2) {
                     $locked->update([
                         'status'                    => 'Escaped',
                         'escaped_at'                => $now,
                         'outside_since'             => $outsideSince,
                         'consecutive_outside_count' => $newConsecutiveCount,
                         'monitoring_status'         => 'escaped',
-                        'last_location_check_at'    => $now,
                     ]);
-                    $shouldBroadcastEscape = true;
+                    $broadcastEvent = ['status' => 'Escaped', 'type' => 'status_override'];
 
                     return response()->json([
                         'success'           => true,
@@ -1627,14 +1801,15 @@ class QrAttendanceController extends Controller
                     ], 200, $noStore);
                 }
 
+                // Never refresh last_location_check_at on an error ping so silence gaps
+                // cannot be reset and stale coordinates are not re-timestamped.
                 $locked->update([
                     'outside_since'             => $outsideSince,
                     'consecutive_outside_count' => $newConsecutiveCount,
                     'monitoring_status'         => 'warning',
-                    'last_location_check_at'    => $now,
                 ]);
 
-                $remainingGraceSeconds = max(0, ($graceMinutes * 60) - $elapsedSeconds);
+                $remainingGraceSeconds = max(0, ($currentGrace * 60) - $elapsedSeconds);
 
                 return response()->json([
                     'success'                 => true,
@@ -1642,24 +1817,12 @@ class QrAttendanceController extends Controller
                     'monitoring_status'       => 'warning',
                     'outside_since'           => $outsideSince->toIso8601String(),
                     'remaining_grace_seconds' => $remainingGraceSeconds,
-                    'grace_period_minutes'    => $graceMinutes,
+                    'grace_period_minutes'    => $currentGrace,
                     'message'                 => 'Warning: Location permission denied or unavailable. Please enable GPS permissions immediately to avoid being marked Escaped.'
                 ], 200, $noStore);
             }, 3);
 
-            if ($shouldBroadcastEscape) {
-                try {
-                    broadcast(new TeacherAttendanceUpdated(
-                        $broadcastTeacherId,
-                        $user->name,
-                        $session->subject_code,
-                        'Escaped',
-                        'status_override',
-                        (string) $user->id,
-                        $attendance->id
-                    ));
-                } catch (\Throwable $e) {}
-            }
+            $broadcastIfNeeded();
 
             return $response;
         }
@@ -1682,7 +1845,7 @@ class QrAttendanceController extends Controller
 
         $accuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
         $integrity = app(LocationIntegrityService::class);
-        $warningMeta = static function (Attendance $locked) use ($now, $graceMinutes): array {
+        $warningMeta = static function (Attendance $locked, int $activeGraceMinutes) use ($now): array {
             if ($locked->monitoring_status !== 'warning' || $locked->outside_since === null) {
                 return [];
             }
@@ -1691,17 +1854,20 @@ class QrAttendanceController extends Controller
 
             return [
                 'outside_since'           => $outsideSince->toIso8601String(),
-                'remaining_grace_seconds' => max(0, ($graceMinutes * 60) - $elapsedSec),
-                'grace_period_minutes'    => $graceMinutes,
+                'remaining_grace_seconds' => max(0, ($activeGraceMinutes * 60) - $elapsedSec),
+                'grace_period_minutes'    => $activeGraceMinutes,
             ];
         };
 
-        if (LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
-            return DB::transaction(function () use ($attendance, $lockedGuardResponse, $warningMeta, $noStore) {
+        $respondUnreliable = function (string $message, array $extraPayload = []) use ($attendance, $session, $enforceLockedSessionAndGrace, $warningMeta, $noStore, $broadcastIfNeeded) {
+            $resp = DB::transaction(function () use ($attendance, $session, $enforceLockedSessionAndGrace, $warningMeta, $noStore, $message, $extraPayload) {
+                $lockedSession = AttendanceSession::whereKey($session->id)->lockForUpdate()->first();
                 $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                if ($guard = $lockedGuardResponse($locked)) {
+                if ($guard = $enforceLockedSessionAndGrace($locked, $lockedSession, true)) {
                     return $guard;
                 }
+                $currentGrace = $lockedSession->getGracePeriodMinutes();
+                // Never overwrite last_location_check_at or last_accuracy on discarded fixes.
                 $nextMonitoringStatus = ($locked->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
                 if ($locked->monitoring_status !== $nextMonitoringStatus) {
                     $locked->update(['monitoring_status' => $nextMonitoringStatus]);
@@ -1711,125 +1877,35 @@ class QrAttendanceController extends Controller
                     'success'           => true,
                     'status'            => $locked->status,
                     'monitoring_status' => $nextMonitoringStatus,
-                    'message'           => 'Invalid GPS coordinates (0, 0) ignored. Retaining current presence status while acquiring fresh location.'
-                ], $warningMeta($locked)), 200, $noStore);
+                    'message'           => $message,
+                ], $extraPayload, $warningMeta($locked, $currentGrace)), 200, $noStore);
             }, 3);
+
+            $broadcastIfNeeded();
+            return $resp;
+        };
+
+        if (LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
+            return $respondUnreliable('Invalid GPS coordinates (0, 0) ignored. Retaining current presence status while acquiring fresh location.');
         }
 
         if ($integrity->isStaleClientFix(
-            $request->filled('location_timestamp_ms') ? (int) $request->input('location_timestamp_ms') : null
+            LocationIntegrityService::parseClientTimestampMs($request->input('location_timestamp_ms'))
         )) {
-            return DB::transaction(function () use ($attendance, $lockedGuardResponse, $warningMeta, $noStore) {
-                $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                if ($guard = $lockedGuardResponse($locked)) {
-                    return $guard;
-                }
-                $nextMonitoringStatus = ($locked->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
-                if ($locked->monitoring_status !== $nextMonitoringStatus) {
-                    $locked->update(['monitoring_status' => $nextMonitoringStatus]);
-                }
-
-                return response()->json(array_merge([
-                    'success'           => true,
-                    'status'            => $locked->status,
-                    'monitoring_status' => $nextMonitoringStatus,
-                    'message'           => 'Stale GPS fix ignored. Retaining current presence status while acquiring fresh location.'
-                ], $warningMeta($locked)), 200, $noStore);
-            }, 3);
+            return $respondUnreliable('Stale GPS fix ignored. Retaining current presence status while acquiring fresh location.');
         }
 
         // Do not turn an unknown or imprecise fix into an outside-classroom penalty,
         // and NEVER refresh last_location_check_at or clear an active 'warning' state.
         if ($accuracy === null || !is_finite($accuracy) || $accuracy <= 0) {
-            return DB::transaction(function () use ($attendance, $lockedGuardResponse, $warningMeta, $noStore) {
-                $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                if ($guard = $lockedGuardResponse($locked)) {
-                    return $guard;
-                }
-                $nextMonitoringStatus = ($locked->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
-                if ($locked->monitoring_status !== $nextMonitoringStatus) {
-                    $locked->update(['monitoring_status' => $nextMonitoringStatus]);
-                }
-
-                return response()->json(array_merge([
-                    'success'           => true,
-                    'status'            => $locked->status,
-                    'monitoring_status' => $nextMonitoringStatus,
-                    'message'           => 'Suspicious GPS accuracy reading detected. Retaining current presence status while retrying GPS fix.'
-                ], $warningMeta($locked)), 200, $noStore);
-            }, 3);
+            return $respondUnreliable('Suspicious GPS accuracy reading detected. Retaining current presence status while retrying GPS fix.');
         }
 
         $clampedAccuracy = LocationIntegrityService::clampMetricMeters($accuracy);
-        $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radius);
 
-        if ($accuracy > $maxAccuracy) {
-            return DB::transaction(function () use ($attendance, $accuracy, $radius, $lockedGuardResponse, $warningMeta, $noStore) {
-                $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                if ($guard = $lockedGuardResponse($locked)) {
-                    return $guard;
-                }
-                // Never overwrite last_accuracy on a discarded coarse fix — keeping it paired
-                // with (last_latitude, last_longitude) prevents velocity/jump bypass via poisoning.
-                $nextMonitoringStatus = ($locked->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
-                if ($locked->monitoring_status !== $nextMonitoringStatus) {
-                    $locked->update([
-                        'monitoring_status' => $nextMonitoringStatus,
-                    ]);
-                }
-
-                return response()->json(array_merge([
-                    'success'           => true,
-                    'status'            => $locked->status,
-                    'monitoring_status' => $nextMonitoringStatus,
-                    'accuracy'          => round($accuracy),
-                    'radius'            => $radius,
-                    'message'           => 'GPS signal accuracy is low (' . round($accuracy) . 'm). Retaining current presence status while retrying GPS fix.'
-                ], $warningMeta($locked)), 200, $noStore);
-            }, 3);
-        }
-
-        // Server-side Haversine distance calculation
-        $coords = $this->resolveClassroomCoords($session, $studentLat, $studentLng);
-        $schoolLat = $coords['schoolLat'];
-        $schoolLng = $coords['schoolLng'];
-        if ($schoolLat === null || $schoolLng === null) {
-            return response()->json([
-                'success' => true,
-                'status' => $attendance->status,
-                'monitoring_status' => 'unreliable_gps',
-                'message' => 'Teacher laptop session center is unavailable. Ask the instructor to update the location.'
-            ], 200, $noStore);
-        }
-        $distance = $this->distance($studentLat, $studentLng, $schoolLat, $schoolLng);
-        $clampedDistance = LocationIntegrityService::clampMetricMeters($distance) ?? 0.0;
-
-        $now = now();
-
-        if ($integrity->isUncertainBoundary($distance, $radius, $accuracy)) {
-            return DB::transaction(function () use ($attendance, $distance, $radius, $lockedGuardResponse, $warningMeta, $noStore) {
-                $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-                if ($guard = $lockedGuardResponse($locked)) {
-                    return $guard;
-                }
-                $nextMonitoringStatus = ($locked->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
-                if ($locked->monitoring_status !== $nextMonitoringStatus) {
-                    $locked->update(['monitoring_status' => $nextMonitoringStatus]);
-                }
-
-                return response()->json(array_merge([
-                    'success' => true,
-                    'status' => $locked->status,
-                    'monitoring_status' => $nextMonitoringStatus,
-                    'distance' => round($distance),
-                    'radius' => $radius,
-                    'message' => 'GPS uncertainty overlaps the classroom boundary. Current attendance status is retained while a clearer fix is requested.',
-                ], $warningMeta($locked)), 200, $noStore);
-            }, 3);
-        }
-
-        $broadcastEvent = null;
-
+        // Evaluate accuracy ceiling, classroom coordinates, Haversine distance, boundary uncertainty,
+        // and grace-period transitions atomically inside the locked session/attendance transaction
+        // so concurrent updateSessionLocation() / stopTeacherSession() calls cannot race.
         $response = DB::transaction(function () use (
             $attendance,
             $session,
@@ -1839,59 +1915,71 @@ class QrAttendanceController extends Controller
             $studentLng,
             $accuracy,
             $clampedAccuracy,
-            $distance,
-            $clampedDistance,
-            $radius,
-            $graceMinutes,
-            $lockedGuardResponse,
+            $gpsVerificationEnabled,
+            $integrity,
+            $enforceLockedSessionAndGrace,
+            $warningMeta,
             $noStore,
             &$broadcastEvent
         ) {
+            $lockedSession = AttendanceSession::whereKey($session->id)->lockForUpdate()->first();
             $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
-            if ($guard = $lockedGuardResponse($locked)) {
+
+            // First guard session active/disabled/expired-grace using authoritative locked session
+            if ($guard = $enforceLockedSessionAndGrace($locked, $lockedSession, true)) {
                 return $guard;
             }
 
-            // Enforce grace-period expiry BEFORE allowing inside-classroom self-recovery
-            // so closing/locking the device past graceMinutes cannot erase an expired absence window.
-            if ($locked->monitoring_status !== 'disabled') {
-                $lockedLastCheck = $locked->last_location_check_at
-                    ?? $locked->checked_in_at
-                    ?? $session->created_at
-                    ?? $now;
-                $minutesSinceLast = max(0, (int) Carbon::parse($lockedLastCheck)->diffInMinutes($now, false));
-                $minutesOutside = $locked->outside_since
-                    ? max(0, (int) Carbon::parse($locked->outside_since)->diffInMinutes($now, false))
-                    : 0;
-                $alreadyExpiredGrace = $minutesSinceLast >= $graceMinutes
-                    || ($locked->outside_since !== null && $minutesOutside >= $graceMinutes && (($locked->consecutive_outside_count ?? 0) >= 2 || $minutesSinceLast >= 1));
+            $radius = $gpsVerificationEnabled ? $lockedSession->getAllowedRadius() : 0;
+            $graceMinutes = $lockedSession->getGracePeriodMinutes();
+            $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radius);
 
-                if ($alreadyExpiredGrace) {
-                    $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : Carbon::parse($lockedLastCheck);
-                    $locked->update([
-                        'status'                    => 'Escaped',
-                        'escaped_at'                => $now,
-                        'outside_since'             => $outsideSince,
-                        'consecutive_outside_count' => max(3, ($locked->consecutive_outside_count ?? 0) + 1),
-                        'monitoring_status'         => 'escaped',
-                        'last_location_check_at'    => $now,
-                        'last_latitude'             => $studentLat,
-                        'last_longitude'            => $studentLng,
-                        'last_accuracy'             => $clampedAccuracy,
-                        'last_distance_meters'      => $clampedDistance,
-                    ]);
-                    $broadcastEvent = ['status' => 'Escaped', 'type' => 'status_override'];
-
-                    return response()->json([
-                        'success'           => true,
-                        'status'            => 'Escaped',
-                        'monitoring_status' => 'escaped',
-                        'distance'          => round($distance),
-                        'radius'            => $radius,
-                        'escaped_at'        => $now->format('h:i A'),
-                        'message'           => 'Your grace period expired before presence could be re-verified. Your attendance has been marked as ESCAPED.',
-                    ], 200, $noStore);
+            if ($accuracy > $maxAccuracy) {
+                $nextMonitoringStatus = ($locked->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
+                if ($locked->monitoring_status !== $nextMonitoringStatus) {
+                    $locked->update(['monitoring_status' => $nextMonitoringStatus]);
                 }
+
+                return response()->json(array_merge([
+                    'success'           => true,
+                    'status'            => $locked->status,
+                    'monitoring_status' => $nextMonitoringStatus,
+                    'accuracy'          => round($accuracy),
+                    'radius'            => $radius,
+                    'message'           => 'GPS signal accuracy is low (' . round($accuracy) . 'm). Retaining current presence status while retrying GPS fix.',
+                ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
+            }
+
+            $coords = $this->resolveClassroomCoords($lockedSession, $studentLat, $studentLng);
+            $schoolLat = $coords['schoolLat'];
+            $schoolLng = $coords['schoolLng'];
+            if ($schoolLat === null || $schoolLng === null) {
+                $nextMonitoringStatus = ($locked->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
+                return response()->json(array_merge([
+                    'success' => true,
+                    'status' => $locked->status,
+                    'monitoring_status' => $nextMonitoringStatus,
+                    'message' => 'Teacher laptop session center is unavailable. Ask the instructor to update the location.'
+                ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
+            }
+
+            $distance = $this->distance($studentLat, $studentLng, $schoolLat, $schoolLng);
+            $clampedDistance = LocationIntegrityService::clampMetricMeters($distance) ?? 0.0;
+
+            if ($integrity->isUncertainBoundary($distance, $radius, $accuracy)) {
+                $nextMonitoringStatus = ($locked->monitoring_status === 'warning') ? 'warning' : 'unreliable_gps';
+                if ($locked->monitoring_status !== $nextMonitoringStatus) {
+                    $locked->update(['monitoring_status' => $nextMonitoringStatus]);
+                }
+
+                return response()->json(array_merge([
+                    'success'           => true,
+                    'status'            => $locked->status,
+                    'monitoring_status' => $nextMonitoringStatus,
+                    'distance'          => round($distance),
+                    'radius'            => $radius,
+                    'message'           => 'GPS uncertainty overlaps the classroom boundary. Current attendance status is retained while a clearer fix is requested.',
+                ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
             }
 
             if ($distance + $accuracy <= $radius) {
@@ -1900,71 +1988,77 @@ class QrAttendanceController extends Controller
                     $prevLat = (float) $locked->last_latitude;
                     $prevLng = (float) $locked->last_longitude;
                     if (!LocationIntegrityService::isNullIsland($prevLat, $prevLng)) {
-                        $distDeltaMeters = $this->distance($studentLat, $studentLng, $prevLat, $prevLng);
-                        $prevAccuracy = ($locked->last_accuracy !== null && (float) $locked->last_accuracy > 0)
-                            ? (float) $locked->last_accuracy
-                            : 0.0;
-                        $minimumDeltaMeters = max(0.0, $distDeltaMeters - $accuracy - $prevAccuracy);
-                        $secondsElapsed = (int) Carbon::parse($locked->last_location_check_at)->diffInSeconds($now, false);
+                        try {
+                            $distDeltaMeters = $this->distance($studentLat, $studentLng, $prevLat, $prevLng);
+                        } catch (\InvalidArgumentException) {
+                            $distDeltaMeters = null;
+                        }
+                        if ($distDeltaMeters !== null) {
+                            $prevAccuracy = ($locked->last_accuracy !== null && (float) $locked->last_accuracy > 0)
+                                ? (float) $locked->last_accuracy
+                                : 0.0;
+                            $minimumDeltaMeters = max(0.0, $distDeltaMeters - $accuracy - $prevAccuracy);
+                            $secondsElapsed = (int) Carbon::parse($locked->last_location_check_at)->diffInSeconds($now, false);
 
-                        if ($secondsElapsed >= 0 && $secondsElapsed <= 300 && $minimumDeltaMeters > 200) {
-                            $effectiveSeconds = max(1, $secondsElapsed);
-                            $speedMps = $minimumDeltaMeters / $effectiveSeconds;
-                            // 40 m/s = 144 km/h (impossible physical movement in a school setting)
-                            if ($speedMps > 40) {
-                                Log::warning('GPS spoofing / teleportation leap into classroom detected', [
-                                    'user_id'         => $user->id,
-                                    'session_id'      => $session->id,
-                                    'speed_kmh'       => round($speedMps * 3.6),
-                                    'distance_meters' => round($minimumDeltaMeters),
-                                    'seconds_elapsed' => $secondsElapsed,
-                                ]);
+                            if ($secondsElapsed >= 0 && $secondsElapsed <= 300 && $minimumDeltaMeters > 200) {
+                                $effectiveSeconds = max(1, $secondsElapsed);
+                                $speedMps = $minimumDeltaMeters / $effectiveSeconds;
+                                // 40 m/s = 144 km/h (impossible physical movement in a school setting)
+                                if ($speedMps > 40) {
+                                    Log::warning('GPS spoofing / teleportation leap into classroom detected', [
+                                        'user_id'         => $user->id,
+                                        'session_id'      => $session->id,
+                                        'speed_kmh'       => round($speedMps * 3.6),
+                                        'distance_meters' => round($minimumDeltaMeters),
+                                        'seconds_elapsed' => $secondsElapsed,
+                                    ]);
 
-                                $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : $now;
-                                $newConsecutiveCount = ($locked->consecutive_outside_count ?? 0) + 1;
-                                $elapsedSeconds = max(0, (int) $outsideSince->diffInSeconds($now, false));
-                                $elapsedMinutes = max(0, (int) $outsideSince->diffInMinutes($now, false));
+                                    $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : $now;
+                                    $newConsecutiveCount = ($locked->consecutive_outside_count ?? 0) + 1;
+                                    $elapsedSeconds = max(0, (int) $outsideSince->diffInSeconds($now, false));
+                                    $elapsedMinutes = max(0, (int) $outsideSince->diffInMinutes($now, false));
 
-                                if ($elapsedMinutes >= $graceMinutes && $newConsecutiveCount >= 2) {
+                                    if ($elapsedMinutes >= $graceMinutes && $newConsecutiveCount >= 2) {
+                                        $locked->update([
+                                            'status'                    => 'Escaped',
+                                            'escaped_at'                => $now,
+                                            'outside_since'             => $outsideSince,
+                                            'consecutive_outside_count' => $newConsecutiveCount,
+                                            'monitoring_status'         => 'escaped',
+                                        ]);
+                                        $broadcastEvent = ['status' => 'Escaped', 'type' => 'status_override'];
+
+                                        return response()->json([
+                                            'success'           => true,
+                                            'status'            => 'Escaped',
+                                            'monitoring_status' => 'escaped',
+                                            'distance'          => round($distance),
+                                            'radius'            => $radius,
+                                            'escaped_at'        => $now->format('h:i A'),
+                                            'message'           => 'Abnormal location change persisted past the grace period. Your attendance has been marked as ESCAPED.',
+                                        ], 200, $noStore);
+                                    }
+
                                     $locked->update([
-                                        'status'                    => 'Escaped',
-                                        'escaped_at'                => $now,
                                         'outside_since'             => $outsideSince,
                                         'consecutive_outside_count' => $newConsecutiveCount,
-                                        'monitoring_status'         => 'escaped',
+                                        'monitoring_status'         => 'warning',
                                     ]);
-                                    $broadcastEvent = ['status' => 'Escaped', 'type' => 'status_override'];
+
+                                    $remainingGraceSeconds = max(0, ($graceMinutes * 60) - $elapsedSeconds);
 
                                     return response()->json([
-                                        'success'           => true,
-                                        'status'            => 'Escaped',
-                                        'monitoring_status' => 'escaped',
-                                        'distance'          => round($distance),
-                                        'radius'            => $radius,
-                                        'escaped_at'        => $now->format('h:i A'),
-                                        'message'           => 'Abnormal location change persisted past the grace period. Your attendance has been marked as ESCAPED.',
+                                        'success'                 => true,
+                                        'status'                  => $locked->status,
+                                        'monitoring_status'       => 'warning',
+                                        'distance'                => round($distance),
+                                        'radius'                  => $radius,
+                                        'outside_since'           => $outsideSince->toIso8601String(),
+                                        'remaining_grace_seconds' => $remainingGraceSeconds,
+                                        'grace_period_minutes'    => $graceMinutes,
+                                        'message'                 => 'Abnormal location change detected (' . round($speedMps * 3.6) . ' km/h). Retaining verification alert.'
                                     ], 200, $noStore);
                                 }
-
-                                $locked->update([
-                                    'outside_since'             => $outsideSince,
-                                    'consecutive_outside_count' => $newConsecutiveCount,
-                                    'monitoring_status'         => 'warning',
-                                ]);
-
-                                $remainingGraceSeconds = max(0, ($graceMinutes * 60) - $elapsedSeconds);
-
-                                return response()->json([
-                                    'success'                 => true,
-                                    'status'                  => $locked->status,
-                                    'monitoring_status'       => 'warning',
-                                    'distance'                => round($distance),
-                                    'radius'                  => $radius,
-                                    'outside_since'           => $outsideSince->toIso8601String(),
-                                    'remaining_grace_seconds' => $remainingGraceSeconds,
-                                    'grace_period_minutes'    => $graceMinutes,
-                                    'message'                 => 'Abnormal location change detected (' . round($speedMps * 3.6) . ' km/h). Retaining verification alert.'
-                                ], 200, $noStore);
                             }
                         }
                     }
@@ -2060,19 +2154,7 @@ class QrAttendanceController extends Controller
             ], 200, $noStore);
         }, 3);
 
-        if ($broadcastEvent !== null) {
-            try {
-                broadcast(new TeacherAttendanceUpdated(
-                    $broadcastTeacherId,
-                    $user->name,
-                    $session->subject_code,
-                    $broadcastEvent['status'],
-                    $broadcastEvent['type'],
-                    (string) $user->id,
-                    $attendance->id
-                ));
-            } catch (\Throwable $e) {}
-        }
+        $broadcastIfNeeded();
 
         return $response;
     }
@@ -2088,11 +2170,11 @@ class QrAttendanceController extends Controller
             return response()->json(['has_active_session' => false], 401, $noStore);
         }
 
-        $todayDate = now('Asia/Manila')->toDateString();
+        $minDate = now('Asia/Manila')->subDay()->toDateString();
         $now = now();
         $candidates = Attendance::with('session.subject')
             ->where('user_id', $user->id)
-            ->where('date', $todayDate)
+            ->where('date', '>=', $minDate)
             ->whereNotNull('session_id')
             ->whereIn('status', ['Present', 'Late', 'Escaped'])
             ->where(function ($q) {
@@ -2140,7 +2222,10 @@ class QrAttendanceController extends Controller
                         && $locked->monitoring_status !== 'completed') {
                         $locked->update([
                             'monitoring_status' => 'disabled',
-                            'last_location_check_at' => $now,
+                            'last_latitude' => null,
+                            'last_longitude' => null,
+                            'last_accuracy' => null,
+                            'last_distance_meters' => null,
                             'outside_since' => null,
                             'consecutive_outside_count' => 0,
                         ]);
@@ -2191,6 +2276,10 @@ class QrAttendanceController extends Controller
                     $locked->update([
                         'monitoring_status' => 'active',
                         'last_location_check_at' => $now,
+                        'last_latitude' => null,
+                        'last_longitude' => null,
+                        'last_accuracy' => null,
+                        'last_distance_meters' => null,
                         'outside_since' => null,
                         'consecutive_outside_count' => 0,
                     ]);
@@ -2207,6 +2296,7 @@ class QrAttendanceController extends Controller
                     : 0;
                 $exceededGrace = $minutesSinceLast >= $graceMinutes
                     || ($locked->outside_since !== null && $minutesOutside >= $graceMinutes && (($locked->consecutive_outside_count ?? 0) >= 2 || $minutesSinceLast >= 1));
+                $warningThresholdMinutes = $graceMinutes <= 1 ? 1 : min(2, $graceMinutes - 1);
 
                 if ($exceededGrace) {
                     $locked->update([
@@ -2217,7 +2307,7 @@ class QrAttendanceController extends Controller
                         'consecutive_outside_count' => max(3, ($locked->consecutive_outside_count ?? 0) + 1),
                     ]);
                     $transitionedToEscaped = true;
-                } elseif ($minutesSinceLast >= 2 && $locked->monitoring_status !== 'warning') {
+                } elseif ($minutesSinceLast >= $warningThresholdMinutes && $locked->monitoring_status !== 'warning') {
                     $locked->update([
                         'outside_since'     => $locked->outside_since ?? Carbon::parse($lockedLastCheck),
                         'monitoring_status' => 'warning',
@@ -2313,10 +2403,13 @@ class QrAttendanceController extends Controller
             ]);
         }
 
+        $cachedTokenMeta = !$signedQr ? Cache::get("session_prev_token_{$token}") : null;
+        $cachedPrevSessionId = is_array($cachedTokenMeta) ? ($cachedTokenMeta['session_id'] ?? null) : $cachedTokenMeta;
         $session = $signedQr
             ? $signedQr['token']->session
             : AttendanceSession::where('token', $token)->orWhere('previous_token', $token)->first();
         $session ??= !$signedQr && $admittedId ? AttendanceSession::find($admittedId) : null;
+        $session ??= !$signedQr && $cachedPrevSessionId ? AttendanceSession::find($cachedPrevSessionId) : null;
 
         if (!$session) {
             return view('qr.result', ['status' => 'expired', 'message' => 'This QR code is no longer active. Please scan the latest QR from your teacher.']);
@@ -2325,8 +2418,11 @@ class QrAttendanceController extends Controller
         if (!$signedQr && $session->qrTokens()->exists()) {
             return view('qr.result', ['status' => 'expired', 'message' => 'This QR was replaced. Please scan the current QR.']);
         }
+        $cachedRotatedAt = (is_array($cachedTokenMeta) && (int) ($cachedTokenMeta['session_id'] ?? 0) === (int) $session->id && isset($cachedTokenMeta['rotated_at']) && is_numeric($cachedTokenMeta['rotated_at']))
+            ? (int) $cachedTokenMeta['rotated_at']
+            : null;
         $tokenValidation = $signedQr || $admittedId === (int) $session->id
-            ? ['valid' => true] : $session->validateCodeOrToken($token, null, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS);
+            ? ['valid' => true] : $session->validateCodeOrToken($token, null, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS, $cachedRotatedAt);
         if (!$tokenValidation['valid']) {
             return view('qr.result', ['status' => 'expired', 'message' => 'This QR code has expired (QR codes refresh every 15 seconds). Please scan the latest QR from your teacher.']);
         }
@@ -2341,7 +2437,7 @@ class QrAttendanceController extends Controller
             return view('qr.result', ['status' => 'error', 'message' => 'Class subject not found.']);
         }
         $now       = now('Asia/Manila');
-        $todayDate = $now->toDateString();
+        $todayDate = $this->resolveSessionAttendanceDate($session, $now);
 
         $mismatchReason = $this->scheduleMismatchReason($subject, $user);
         if ($mismatchReason) {
@@ -2387,14 +2483,21 @@ class QrAttendanceController extends Controller
         }
 
         $existing = Attendance::where('user_id', $user->id)
-            ->where('subject_code', $session->subject_code)
             ->where('date', $todayDate)
+            ->where(function ($q) use ($subject, $session) {
+                $q->where('subject_id', $subject->id)
+                    ->orWhere('subject_code', $session->subject_code);
+            })
             ->first();
 
-        if ($existing && in_array($existing->status, ['Present', 'Late'])) {
-            return view('qr.result', [
-                'status'     => 'already',
-                'message'    => 'You have already clocked in for this class today.',
+        if ($existing && ($existing->status !== 'Absent' || $existing->excused)) {
+            $isCheckedIn = in_array($existing->status, ['Present', 'Late'], true);
+            $finalizedLabel = $existing->excused ? 'Excused' : $existing->status;
+            return response()->view('qr.result', [
+                'status'     => $isCheckedIn ? 'already' : 'error',
+                'message'    => $isCheckedIn
+                    ? 'You have already clocked in for this class today.'
+                    : "Your attendance for this class has already been finalized ({$finalizedLabel}). Please ask your instructor for help.",
                 'subject'    => $subject->name . ' (' . $subject->code . ')',
                 'instructor' => $subject->instructorUser()->value('name')
                     ?? (is_string($subject->getAttribute('instructor')) ? $subject->getAttribute('instructor') : null)
@@ -2403,7 +2506,7 @@ class QrAttendanceController extends Controller
                 'time'       => $existing->time_in ? Carbon::parse($existing->time_in)->format('h:i A') : '',
                 'date'       => Carbon::parse($existing->date)->format('F j, Y'),
                 'status_val' => $existing->status
-            ]);
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         $gpsVerificationEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
@@ -2455,10 +2558,13 @@ class QrAttendanceController extends Controller
         if ($signedQr && $signedQr['status'] !== 'valid') {
             return response()->json(['success' => false, 'message' => 'This QR is expired or no longer active. Please scan the current QR.'], 422);
         }
+        $cachedTokenMeta = !$signedQr ? Cache::get("session_prev_token_{$request->token}") : null;
+        $cachedPrevSessionId = is_array($cachedTokenMeta) ? ($cachedTokenMeta['session_id'] ?? null) : $cachedTokenMeta;
         $session = $signedQr
             ? $signedQr['token']->session
             : AttendanceSession::where('token', $request->token)->orWhere('previous_token', $request->token)->first();
         $session ??= !$signedQr && $admittedId ? AttendanceSession::find($admittedId) : null;
+        $session ??= !$signedQr && $cachedPrevSessionId ? AttendanceSession::find($cachedPrevSessionId) : null;
 
         if (!$session) {
             Log::error('QR verificationOptions - attendance session not found', [
@@ -2471,8 +2577,11 @@ class QrAttendanceController extends Controller
         if (!$signedQr && $session->qrTokens()->exists()) {
             return response()->json(['success' => false, 'message' => 'This QR was replaced. Please scan the current QR.'], 422);
         }
+        $cachedRotatedAt = (is_array($cachedTokenMeta) && (int) ($cachedTokenMeta['session_id'] ?? 0) === (int) $session->id && isset($cachedTokenMeta['rotated_at']) && is_numeric($cachedTokenMeta['rotated_at']))
+            ? (int) $cachedTokenMeta['rotated_at']
+            : null;
         $tokenValidation = $signedQr || $admittedId === (int) $session->id
-            ? ['valid' => true] : $session->validateCodeOrToken($request->token, null, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS);
+            ? ['valid' => true] : $session->validateCodeOrToken($request->token, null, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS, $cachedRotatedAt);
         if (!$tokenValidation['valid']) {
             return response()->json(['success' => false, 'message' => 'This QR code has expired (QR codes refresh every 15 seconds). Please scan the latest QR code displayed by your teacher.'], 422);
         }
@@ -2539,6 +2648,13 @@ class QrAttendanceController extends Controller
             ], self::QR_SCAN_BUFFER_SECONDS);
             $scanKey = "webauthn_qr_scan_{$user->id}_".hash('sha256', $request->token);
             Cache::put($scanKey, $session->id, self::QR_SCAN_BUFFER_SECONDS);
+            // Extend an existing scan admission (strictly bounded by ADMIT_MAX_WINDOW_SECONDS)
+            // so retries issued late in the window do not fail mid-verification.
+            $faceChallenge->extendAdmittedScan($request, $session, $request->token, self::QR_SCAN_BUFFER_SECONDS + 5);
+
+            $liveGpsEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
+            $liveCoords = $liveGpsEnabled ? $this->resolveClassroomCoords($session) : ['schoolLat' => null, 'schoolLng' => null];
+            $liveRadius = $liveGpsEnabled ? (int) $session->getAllowedRadius() : 0;
 
             return response()->json([
                 'success' => true,
@@ -2553,6 +2669,12 @@ class QrAttendanceController extends Controller
                 'userVerification' => 'required',
                 'timeout' => 60000,
                 'face_challenge' => $face ? $faceChallenge->issue($request, $session) : null,
+                'gps_config' => [
+                    'gps_verification_enabled' => $liveGpsEnabled,
+                    'classroom_lat' => $liveCoords['schoolLat'],
+                    'classroom_lng' => $liveCoords['schoolLng'],
+                    'radius_meters' => $liveRadius,
+                ],
             ])->header('Cache-Control', 'private, no-store');
         };
 
@@ -2579,7 +2701,7 @@ class QrAttendanceController extends Controller
             'latitude'         => ['nullable', ValidCoordinate::latitude()],
             'longitude'        => ['nullable', ValidCoordinate::longitude()],
             'accuracy'         => 'nullable|numeric|max:1000000',
-            'location_timestamp_ms' => 'nullable|integer',
+            'location_timestamp_ms' => 'nullable|numeric',
             'credential'       => 'nullable',
             'face_descriptor'  => 'nullable|string|max:4096',
             'live_frame'       => 'prohibited',
@@ -2608,12 +2730,17 @@ class QrAttendanceController extends Controller
         if ($signedQr && $signedQr['status'] !== 'valid') {
             return response()->json(['success' => false, 'message' => 'This QR is expired or no longer active. Please scan the current QR.'], 422);
         }
+        $cachedTokenMeta = !$signedQr ? Cache::get("session_prev_token_{$request->token}") : null;
+        $cachedPrevSessionId = is_array($cachedTokenMeta) ? ($cachedTokenMeta['session_id'] ?? null) : $cachedTokenMeta;
         $session = $signedQr
             ? $signedQr['token']->session
             : AttendanceSession::where('token', $request->token)->orWhere('previous_token', $request->token)->first();
 
         if (!$session && $startedSessionId) {
             $session = AttendanceSession::find($startedSessionId);
+        }
+        if (!$session && !$signedQr && $cachedPrevSessionId) {
+            $session = AttendanceSession::find($cachedPrevSessionId);
         }
 
         if (!$session) {
@@ -2627,7 +2754,10 @@ class QrAttendanceController extends Controller
             ], 422);
         }
 
-        $tokenValidation = $signedQr ? ['valid' => true] : $session->validateCodeOrToken($request->token, null, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS);
+        $cachedRotatedAt = (is_array($cachedTokenMeta) && (int) ($cachedTokenMeta['session_id'] ?? 0) === (int) $session->id && isset($cachedTokenMeta['rotated_at']) && is_numeric($cachedTokenMeta['rotated_at']))
+            ? (int) $cachedTokenMeta['rotated_at']
+            : null;
+        $tokenValidation = $signedQr ? ['valid' => true] : $session->validateCodeOrToken($request->token, null, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS, $cachedRotatedAt);
         $cacheKey = "webauthn_qr_challenge_{$user->id}_{$session->id}";
         $startedScanValid = $startedSessionId && (int) $startedSessionId === (int) $session->id && Cache::has($cacheKey);
         if (!$tokenValidation['valid'] && !$startedScanValid) {
@@ -2667,7 +2797,7 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'message' => 'Class subject not found.'], 404);
         }
         $now       = now('Asia/Manila');
-        $todayDate = $now->toDateString();
+        $todayDate = $this->resolveSessionAttendanceDate($session, $now);
 
         $mismatchReason = $this->scheduleMismatchReason($subject, $user);
         if ($mismatchReason) {
@@ -2695,19 +2825,75 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'error_type' => 'not_enrolled', 'message' => 'You are not enrolled in this class.'], 422);
         }
 
+        $noStore = ['Cache-Control' => 'private, no-store, max-age=0'];
+
+        // Check existing finalized / already-clocked-in attendance BEFORE GPS checks
+        // (mirrors scan() and processScan() so duplicate submissions return already_clocked_in cleanly).
+        $existing = Attendance::where('user_id', $user->id)
+            ->where('date', $todayDate)
+            ->where(function ($q) use ($session) {
+                $q->where('subject_id', $session->subject->id)
+                    ->orWhere('subject_code', $session->subject_code);
+            })
+            ->first();
+
+        if ($existing && ($existing->status !== 'Absent' || $existing->excused)) {
+            $isCheckedIn = in_array($existing->status, ['Present', 'Late'], true);
+            $subj = $session->subject;
+            $subjName = $subj->name;
+            $subjId = (string) $subj->id;
+
+            if (!$isCheckedIn) {
+                $finalizedLabel = $existing->excused ? 'Excused' : $existing->status;
+                return response()->json([
+                    'success'            => false,
+                    'already_clocked_in' => true,
+                    'error_type'         => 'attendance_finalized',
+                    'message'            => "Attendance has already been finalized ({$finalizedLabel}). Ask your instructor for help.",
+                    'attendance_id'      => (string) $existing->id,
+                    'student_id'         => (string) $user->id,
+                    'session_id'         => (string) $session->id,
+                    'status'             => $existing->status,
+                ], 409, $noStore);
+            }
+
+            return response()->json([
+                'success'            => true,
+                'already_clocked_in' => true,
+                'redirect'           => route('home'),
+                'message'            => 'Attendance already recorded for this session. You have already clocked in.',
+                'attendance_id'      => (string) $existing->id,
+                'attendanceId'       => (string) $existing->id,
+                'student_id'         => (string) $user->id,
+                'studentId'          => (string) $user->id,
+                'subject'            => $subjName,
+                'subject_id'         => $subjId,
+                'subjectId'          => $subjId,
+                'session_id'         => (string) $session->id,
+                'sessionId'          => (string) $session->id,
+                'status'             => $existing->status,
+            ], 200, $noStore);
+        }
+
         if ($proxyResponse = $this->checkAntiProxyDeviceUsage($request, $user, $session)) {
             return $proxyResponse;
         }
 
         $radiusMeters = $gpsVerificationEnabled ? (int) $session->getAllowedRadius() : 0;
-        $noStore = ['Cache-Control' => 'private, no-store, max-age=0'];
 
         if ($radiusMeters > 0) {
             $coords = $this->resolveClassroomCoords($session);
+            $liveGpsConfig = [
+                'gps_verification_enabled' => $gpsVerificationEnabled,
+                'classroom_lat' => $coords['schoolLat'],
+                'classroom_lng' => $coords['schoolLng'],
+                'radius_meters' => $radiusMeters,
+            ];
             if (!$coords['disabled'] && ($coords['schoolLat'] === null || $coords['schoolLng'] === null)) {
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'teacher_location_unavailable',
+                    'gps_config' => $liveGpsConfig,
                     'message'    => 'The session location center is not set. Please ask your instructor to update the device location or select the configured campus anchor.'
                 ], 422, $noStore);
             }
@@ -2716,14 +2902,16 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'location_required',
+                    'gps_config' => $liveGpsConfig,
                     'message'    => 'A fresh student device GPS location is required. Enable location and retry.',
                 ], 422, $noStore);
             }
 
-            if (app(LocationIntegrityService::class)->isStaleClientFix($request->filled('location_timestamp_ms') ? (int) $request->location_timestamp_ms : null)) {
+            if (app(LocationIntegrityService::class)->isStaleClientFix(LocationIntegrityService::parseClientTimestampMs($request->input('location_timestamp_ms')))) {
                 return response()->json([
                     'success' => false,
                     'error_type' => 'stale_location',
+                    'gps_config' => $liveGpsConfig,
                     'message' => 'Your location reading is no longer fresh. Please retry the location check.',
                 ], 422, $noStore);
             }
@@ -2734,6 +2922,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
+                    'gps_config' => $liveGpsConfig,
                     'message'    => 'Invalid GPS coordinates supplied. Acquire a fresh location fix and try again.',
                 ], 422, $noStore);
             }
@@ -2741,6 +2930,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
+                    'gps_config' => $liveGpsConfig,
                     'message'    => 'Invalid GPS coordinates (0, 0) detected. Enable precise location and try again.',
                 ], 422, $noStore);
             }
@@ -2752,6 +2942,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
+                    'gps_config' => $liveGpsConfig,
                     'message'    => 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.'
                 ], 422, $noStore);
             }
@@ -2763,6 +2954,7 @@ class QrAttendanceController extends Controller
                     'accuracy'     => round($studentAccuracy),
                     'max_accuracy' => round($maxAccuracy),
                     'radius'       => $radiusMeters,
+                    'gps_config'   => $liveGpsConfig,
                     'message'      => 'GPS signal accuracy is too low (±' . round($studentAccuracy) . 'm; needs ±' . round($maxAccuracy) . 'm or better) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
                 ], 422, $noStore);
             }
@@ -2799,6 +2991,7 @@ class QrAttendanceController extends Controller
                         'distance' => round($distance),
                         'accuracy' => round($studentAccuracy),
                         'radius' => $radiusMeters,
+                        'gps_config' => $liveGpsConfig,
                         'message' => 'Your GPS reading (~' . round($distance) . 'm from center with ±' . round($studentAccuracy) . 'm uncertainty) overlaps the ' . $radiusMeters . 'm classroom boundary. Wait for a clearer fix and retry, or ask your instructor for help.',
                     ], 422, $noStore);
                 }
@@ -2817,56 +3010,11 @@ class QrAttendanceController extends Controller
                         'effective_distance' => round($distance),
                         'accuracy'           => round($studentAccuracy),
                         'radius'             => $radiusMeters,
+                        'gps_config'         => $liveGpsConfig,
                         'message'            => 'Failed to scan: You are outside the classroom boundary (' . round($distance) . 'm from the session location; allowed within ' . $radiusMeters . 'm). If you are beside the instructor, ask them to check the saved location center or select the verified campus anchor.'
                     ], 422, $noStore);
                 }
             }
-        }
-
-        $existing = Attendance::where('user_id', $user->id)
-            ->where('date', $todayDate)
-            ->where(function ($q) use ($session) {
-                $q->where('subject_id', $session->subject->id)
-                    ->orWhere('subject_code', $session->subject_code);
-            })
-            ->first();
-
-        if ($existing && ($existing->status !== 'Absent' || $existing->excused)) {
-            $isCheckedIn = in_array($existing->status, ['Present', 'Late'], true);
-            $subj = $session->subject;
-            $subjName = $subj->name;
-            $subjId = (string) $subj->id;
-
-            if (!$isCheckedIn) {
-                $finalizedLabel = $existing->excused ? 'Excused' : $existing->status;
-                return response()->json([
-                    'success'            => false,
-                    'already_clocked_in' => true,
-                    'error_type'         => 'attendance_finalized',
-                    'message'            => "Attendance has already been finalized ({$finalizedLabel}). Ask your instructor for help.",
-                    'attendance_id'      => (string) $existing->id,
-                    'student_id'         => (string) $user->id,
-                    'session_id'         => (string) $session->id,
-                    'status'             => $existing->status,
-                ], 409);
-            }
-
-            return response()->json([
-                'success'            => true,
-                'already_clocked_in' => true,
-                'redirect'           => route('home'),
-                'message'            => 'Attendance already recorded for this session. You have already clocked in.',
-                'attendance_id'      => (string) $existing->id,
-                'attendanceId'       => (string) $existing->id,
-                'student_id'         => (string) $user->id,
-                'studentId'          => (string) $user->id,
-                'subject'            => $subjName,
-                'subject_id'         => $subjId,
-                'subjectId'          => $subjId,
-                'session_id'         => (string) $session->id,
-                'sessionId'          => (string) $session->id,
-                'status'             => $existing->status,
-            ]);
         }
 
         if ($radiusMeters > 0) {
@@ -2892,11 +3040,11 @@ class QrAttendanceController extends Controller
         if ($isFaceMethod) {
             if (!$this->faceAttendanceAvailable($user)) {
                 return response()->json(['success' => false, 'code' => 'FACE_VERIFICATION_UNAVAILABLE',
-                    'message' => 'Camera attendance is unavailable. Use device verification or ask your teacher for help.'], 403);
+                    'message' => 'Camera attendance is unavailable. Use device verification or ask your teacher for help.'], 403, $noStore);
             }
 
             $faceResult = Cache::lock(app(FaceAttendanceChallenge::class)->lockKey($user, $session), 30)->get(
-                fn () => $this->verifyAttendanceFace($request, $user, $session, $credential, $challenge, $webauthn)
+                fn () => $this->verifyAttendanceFace($request, $user, $session, $credential, $challenge, $webauthn, $allowedCredentialIds)
             );
             if ($faceResult === false) {
                 return $this->faceVerificationBusy();
@@ -2967,7 +3115,7 @@ class QrAttendanceController extends Controller
                 isset($studentLat) ? $studentLat : $request->latitude,
                 isset($studentLng) ? $studentLng : $request->longitude,
                 isset($studentAccuracy) ? $studentAccuracy : ($request->filled('accuracy') ? $request->accuracy : null),
-                isset($distance) ? (float) $distance : 0.0,
+                isset($distance) ? (float) $distance : null,
                 $recordedMethod,
                 $signedQr ? $request->token : null,
                 false,
@@ -2977,7 +3125,23 @@ class QrAttendanceController extends Controller
             $attendance = $persisted['attendance'];
             $alreadyRecorded = $persisted['already_recorded'];
         } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json(['success' => false, 'message' => $e->errors()['qr'][0]], 422);
+            $freshSession = AttendanceSession::find($session->id);
+            $freshGpsEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
+            $freshCoords = ($freshSession && $freshGpsEnabled)
+                ? $this->resolveClassroomCoords($freshSession)
+                : ['schoolLat' => null, 'schoolLng' => null];
+            $freshRadius = ($freshSession && $freshGpsEnabled) ? (int) $freshSession->getAllowedRadius() : 0;
+            return response()->json([
+                'success' => false,
+                'error_type' => 'geofence_or_session_changed',
+                'message' => $e->errors()['qr'][0],
+                'gps_config' => [
+                    'gps_verification_enabled' => $freshGpsEnabled,
+                    'classroom_lat' => $freshCoords['schoolLat'],
+                    'classroom_lng' => $freshCoords['schoolLng'],
+                    'radius_meters' => $freshRadius,
+                ],
+            ], 422, $noStore);
         } catch (\Illuminate\Database\QueryException $e) {
             // Check if it's a unique constraint violation (code 23000 or 23505)
             if ($e->getCode() == '23000' || $e->getCode() == '23505') {
@@ -2989,7 +3153,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Attendance changed during verification. Please refresh and try again.',
-                ], 409);
+                ], 409, $noStore);
             } else {
                 throw $e;
             }
@@ -3007,7 +3171,7 @@ class QrAttendanceController extends Controller
                 'student_id' => (string) $user->id,
                 'session_id' => (string) $session->id,
                 'status' => $attendance->status,
-            ], $checkedIn ? 200 : 409);
+            ], $checkedIn ? 200 : 409, $noStore);
         }
 
         // Keep the scan usable through validation and persistence failures, then
@@ -3083,7 +3247,7 @@ class QrAttendanceController extends Controller
             ->header('Retry-After', (string) $limiter->secondsUntilRetry($user, (int) $session->id));
     }
 
-    private function verifyAttendanceFace(Request $request, User $user, AttendanceSession $session, mixed $credential, string $challenge, WebauthnService $webauthn): string|\Illuminate\Http\JsonResponse
+    private function verifyAttendanceFace(Request $request, User $user, AttendanceSession $session, mixed $credential, string $challenge, WebauthnService $webauthn, array $allowedCredentialIds = []): string|\Illuminate\Http\JsonResponse
     {
         $limiter = app(FaceVerificationAttemptLimiter::class);
         $audit = app(BiometricVerificationAuditService::class);
@@ -3124,7 +3288,7 @@ class QrAttendanceController extends Controller
                 if (!is_array($credential)) {
                     throw new RuntimeException('Device assertion is required.');
                 }
-                $this->verifyQrFingerprintAssertion($user, $credential, $challenge, $webauthn);
+                $this->verifyQrFingerprintAssertion($user, $credential, $challenge, $webauthn, $allowedCredentialIds);
             }
             if (in_array($factor, ['device', 'fingerprint_and_device'], true)
                 && (!$user->deviceBinding()->exists() || !app(\App\Services\DeviceBindingService::class)->isCurrentDevice($user, $request))) {
@@ -3150,7 +3314,7 @@ class QrAttendanceController extends Controller
             'latitude'  => ['nullable', ValidCoordinate::latitude()],
             'longitude' => ['nullable', ValidCoordinate::longitude()],
             'accuracy'  => 'nullable|numeric|max:1000000',
-            'location_timestamp_ms' => 'nullable|integer',
+            'location_timestamp_ms' => 'nullable|numeric',
         ]);
 
         if (!Auth::check()) {
@@ -3171,7 +3335,7 @@ class QrAttendanceController extends Controller
 
         // Enforce student device binding anti-proxy validation when enabled by policy/feature flag
         $deviceBindingEnabled = app(FeatureFlagService::class)->enabled('feature.device_binding')
-            && Setting::get('enforce_device_binding', '1') === '1';
+            && filter_var(Setting::get('enforce_device_binding', '1'), FILTER_VALIDATE_BOOLEAN);
         if ($deviceBindingEnabled) {
             $deviceService = app(\App\Services\DeviceBindingService::class);
             if (!$deviceService->isCurrentDevice($user, $request)) {
@@ -3294,20 +3458,37 @@ class QrAttendanceController extends Controller
             return null;
         };
 
-        if (empty($extractedCode)) {
-            $extractedCode = $extractSessionPin($rawCodeInput) ?: $extractSessionPin($rawTokenInput);
-        }
-
-        // If no token extracted from URL/JSON, check if rawTokenInput itself is a token
-        if (empty($extractedToken) && !empty($rawTokenInput)) {
-            $cleanToken = trim($rawTokenInput);
-            if (strlen($cleanToken) >= 16 && !str_contains($cleanToken, '/') && !str_contains($cleanToken, ' ')) {
-                $extractedToken = $cleanToken;
+        // Detect raw QR tokens (signed aqr.* or >=16-char token with strict token charset) from EITHER
+        // token or code input BEFORE extracting 6-digit PINs — but never overwrite an already-parsed
+        // JSON code payload (e.g. '{"code":"849201"}') or prefixed text PIN (e.g. 'AttendanceCode:849201').
+        if (empty($extractedToken) && empty($extractedCode)) {
+            foreach ([$rawTokenInput, $rawCodeInput] as $rawCandidate) {
+                $cleanCandidate = trim((string) $rawCandidate);
+                if ($cleanCandidate === '' || !preg_match('/^[A-Za-z0-9._-]+$/', $cleanCandidate)) {
+                    continue;
+                }
+                if (str_starts_with($cleanCandidate, 'aqr.') || strlen($cleanCandidate) >= 16) {
+                    $extractedToken = $cleanCandidate;
+                    break;
+                }
             }
         }
 
-        // If still no code extracted, normalize code candidate while strictly preserving leading zeros
+        // Only extract a 6-digit PIN when no QR token was parsed, OR when a distinct
+        // non-URL 6-char code input was explicitly provided alongside a token.
         if (empty($extractedCode)) {
+            if (empty($extractedToken)) {
+                $extractedCode = $extractSessionPin($rawCodeInput) ?: $extractSessionPin($rawTokenInput);
+            } elseif (!empty($rawCodeInput) && $rawCodeInput !== $rawTokenInput && !str_contains($rawCodeInput, '/')) {
+                $cleanExplicitCode = strtoupper(preg_replace('/[^0-9A-Za-z]/', '', $rawCodeInput));
+                if (strlen($cleanExplicitCode) === 6) {
+                    $extractedCode = $cleanExplicitCode;
+                }
+            }
+        }
+
+        // Only fall back to normalizing raw input as a code when no QR token was identified
+        if (empty($extractedCode) && empty($extractedToken)) {
             $codeCandidate = !empty($rawCodeInput) ? $rawCodeInput : $rawTokenInput;
             $cleanCandidate = strtoupper(preg_replace('/[^0-9A-Za-z]/', '', (string) $codeCandidate));
             if (!empty($cleanCandidate) && !str_contains((string) $codeCandidate, '/')) {
@@ -3315,7 +3496,8 @@ class QrAttendanceController extends Controller
             }
         }
 
-        $isCodeMethod = ($request->input('method') === 'code') || (!empty($extractedCode) && empty($extractedToken));
+        $isCodeMethod = empty($extractedToken) && ($request->input('method') === 'code' || !empty($extractedCode));
+        $queryByTokenOnly = !empty($extractedToken) && !$isCodeMethod;
 
         // Signed assistant/teacher QR values are verified independently of the
         // legacy 15-second token and code rotation.
@@ -3338,8 +3520,11 @@ class QrAttendanceController extends Controller
             $session = AttendanceSession::with(['subject.instructor'])
                 ->where('active', true)
                 ->where('session_ends_at', '>', now('Asia/Manila'))
-                ->where(function ($query) use ($extractedToken, $extractedCode) {
-                    if (!empty($extractedToken) && !empty($extractedCode)) {
+                ->where(function ($query) use ($extractedToken, $extractedCode, $queryByTokenOnly) {
+                    if ($queryByTokenOnly) {
+                        $query->where('token', $extractedToken)
+                              ->orWhere('previous_token', $extractedToken);
+                    } elseif (!empty($extractedToken) && !empty($extractedCode)) {
                         $query->where('token', $extractedToken)
                               ->orWhere('previous_token', $extractedToken)
                               ->orWhere('session_code', $extractedCode)
@@ -3356,31 +3541,46 @@ class QrAttendanceController extends Controller
                 ->first();
         }
 
-        // Step 2: Check cache for rotated token or code within grace window
-        if (!$session && !empty($extractedCode)) {
+        // Step 2: Check cache for rotated token or code metadata (exact rotated_at grace timestamp)
+        $cachedRotatedAt = null;
+        if (!empty($extractedCode) && !$queryByTokenOnly) {
             $cachedCode = Cache::get("session_prev_code_{$extractedCode}");
             $prevSessionId = is_array($cachedCode) ? ($cachedCode['session_id'] ?? null) : $cachedCode;
-            if ($prevSessionId) {
+            if (!$session && $prevSessionId) {
                 $prevSession = AttendanceSession::with(['subject.instructor'])->find($prevSessionId);
                 if ($prevSession && $prevSession->active && now('Asia/Manila')->lte($prevSession->session_ends_at)) {
                     $session = $prevSession;
                 }
             }
+            if ($session && is_array($cachedCode) && (int) ($cachedCode['session_id'] ?? 0) === (int) $session->id
+                && isset($cachedCode['rotated_at']) && is_numeric($cachedCode['rotated_at'])) {
+                $cachedRotatedAt = (int) $cachedCode['rotated_at'];
+            }
         }
-        if (!$session && !empty($extractedToken)) {
+        if (!empty($extractedToken)) {
             $cachedToken = Cache::get("session_prev_token_{$extractedToken}");
             $prevSessionId = is_array($cachedToken) ? ($cachedToken['session_id'] ?? null) : $cachedToken;
-            if ($prevSessionId) {
+            if (!$session && $prevSessionId) {
                 $prevSession = AttendanceSession::with(['subject.instructor'])->find($prevSessionId);
                 if ($prevSession && $prevSession->active && now('Asia/Manila')->lte($prevSession->session_ends_at)) {
                     $session = $prevSession;
                 }
+            }
+            if ($session && is_array($cachedToken) && (int) ($cachedToken['session_id'] ?? 0) === (int) $session->id
+                && isset($cachedToken['rotated_at']) && is_numeric($cachedToken['rotated_at'])) {
+                $cachedRotatedAt = $cachedRotatedAt ?? (int) $cachedToken['rotated_at'];
             }
         }
 
         // Step 3: Validate server-side 15-second expiration and network grace tolerance
         if ($session && !$signedQr) {
-            $codeValidation = $session->validateCodeOrToken($extractedToken, $extractedCode, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS);
+            $codeValidation = $session->validateCodeOrToken(
+                $extractedToken,
+                $queryByTokenOnly ? null : $extractedCode,
+                self::QR_TTL_SECONDS,
+                self::NETWORK_GRACE_SECONDS,
+                $cachedRotatedAt
+            );
             if (!$codeValidation['valid']) {
                 return response()->json([
                     'success'      => false,
@@ -3397,8 +3597,11 @@ class QrAttendanceController extends Controller
         if (!$session) {
             $pastSession = null;
             if (!empty($extractedToken) || !empty($extractedCode)) {
-                $pastSession = AttendanceSession::where(function ($query) use ($extractedToken, $extractedCode) {
-                    if (!empty($extractedToken) && !empty($extractedCode)) {
+                $pastSession = AttendanceSession::where(function ($query) use ($extractedToken, $extractedCode, $queryByTokenOnly) {
+                    if ($queryByTokenOnly) {
+                        $query->where('token', $extractedToken)
+                              ->orWhere('previous_token', $extractedToken);
+                    } elseif (!empty($extractedToken) && !empty($extractedCode)) {
                         $query->where('token', $extractedToken)
                               ->orWhere('previous_token', $extractedToken)
                               ->orWhere('session_code', $extractedCode)
@@ -3468,7 +3671,7 @@ class QrAttendanceController extends Controller
         }
 
         $now = now('Asia/Manila');
-        $todayDate = $now->toDateString();
+        $todayDate = $this->resolveSessionAttendanceDate($session, $now);
 
         // 1. Schedule & Class / Section Validation
         $mismatchReason = $this->scheduleMismatchReason($subject, $user);
@@ -3571,7 +3774,7 @@ class QrAttendanceController extends Controller
                     'message' => 'A fresh student device GPS location is required. Enable location and retry.'
                 ], 422, $noStore);
             }
-            if (app(LocationIntegrityService::class)->isStaleClientFix($request->filled('location_timestamp_ms') ? (int) $request->location_timestamp_ms : null)) {
+            if (app(LocationIntegrityService::class)->isStaleClientFix(LocationIntegrityService::parseClientTimestampMs($request->input('location_timestamp_ms')))) {
                 return response()->json([
                     'success' => false,
                     'error_type' => 'stale_location',
@@ -3695,7 +3898,7 @@ class QrAttendanceController extends Controller
 
         // 4. Calculate Timing (Present vs Late threshold) & persist via shared action
         $recordAction = app(RecordQrAttendanceAction::class);
-        $status = $recordAction->resolveStatus($subject, $now, false);
+        $status = $recordAction->resolveStatus($subject, $now, true);
 
         // 5. Record Attendance in Database (never overwrite Present/Late/Escaped/Excused rows)
         $alreadyRecorded = false;
@@ -3709,7 +3912,7 @@ class QrAttendanceController extends Controller
                 isset($studentLat) ? $studentLat : $request->latitude,
                 isset($studentLng) ? $studentLng : $request->longitude,
                 isset($accuracy) ? $accuracy : ($request->filled('accuracy') ? $request->accuracy : null),
-                isset($distance) ? (float) $distance : 0.0,
+                isset($distance) ? (float) $distance : null,
                 $isCodeMethod ? 'code' : 'qr',
                 $signedQr ? $extractedToken : null,
                 false
@@ -3721,44 +3924,75 @@ class QrAttendanceController extends Controller
                 'success' => false,
                 'error_type' => 'invalid_or_expired',
                 'message' => $e->errors()['qr'][0],
-            ], 422);
-        } catch (\Exception $e) {
+            ], 422, $noStore);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if ((string) $e->getCode() === '23000' || (string) $e->getCode() === '23505') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Attendance changed during verification. Please refresh and try again.',
+                ], 409, $noStore);
+            }
             Log::error('Failed to record attendance in processScan: ' . $e->getMessage(), [
                 'user_id' => $user->id,
                 'subject_code' => $session->subject_code,
-                'exception' => $e
+                'exception' => $e,
             ]);
-            $attendance = Attendance::where('user_id', $user->id)
-                ->where('date', $todayDate)
-                ->where(function ($q) use ($subject, $session) {
-                    $q->where('subject_id', $subject->id)
-                      ->orWhere('subject_code', $session->subject_code);
-                })
-                ->first();
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to save attendance record. Please try again or notify your instructor.',
+            ], 500, $noStore);
+        } catch (\Throwable $e) {
+            Log::error('Failed to record attendance in processScan: ' . $e->getMessage(), [
+                'user_id' => $user->id,
+                'subject_code' => $session->subject_code,
+                'exception' => $e,
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to save attendance record. Please try again or notify your instructor.',
+            ], 500, $noStore);
         }
 
         if (!$attendance) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unable to save attendance record. Please try again or notify your instructor.'
-            ], 500);
+            ], 500, $noStore);
         }
+
+        $legacyInstructor = $subject->getAttribute('instructor');
+        $instructorName = $subject->instructorUser()->value('name')
+            ?? (is_string($legacyInstructor) ? $legacyInstructor : null)
+            ?? 'Instructor';
 
         if ($alreadyRecorded) {
             $checkedIn = in_array($attendance->status, ['Present', 'Late'], true);
             $finalizedLabel = $attendance->excused ? 'Excused' : $attendance->status;
+            $existingTime = $attendance->time_in ? Carbon::parse($attendance->time_in)->format('h:i A') : 'Earlier';
             return response()->json([
                 'success'            => $checkedIn,
                 'already_clocked_in' => true,
                 'error_type'         => $checkedIn ? null : 'attendance_finalized',
                 'status'             => $attendance->status,
+                'time'               => $existingTime,
+                'date'               => Carbon::parse($attendance->date)->format('F j, Y'),
+                'student_name'       => $user->name,
+                'student_id'         => (string) $user->id,
+                'studentId'          => (string) $user->id,
                 'subject'            => $subject->name,
+                'subject_id'         => (string) $subject->id,
+                'subjectId'          => (string) $subject->id,
                 'subject_code'       => $subject->code,
                 'attendance_id'      => (string) $attendance->id,
+                'attendanceId'       => (string) $attendance->id,
+                'section'            => $subject->section ?? $user->section ?? 'Regular',
+                'instructor'         => $instructorName,
+                'session_id'         => (string) $session->id,
+                'sessionId'          => (string) $session->id,
                 'message'            => $checkedIn
                     ? "Already recorded as {$attendance->status} for {$subject->name}."
                     : "Your attendance for {$subject->name} has already been finalized ({$finalizedLabel}). Please ask your instructor for help.",
-            ], $checkedIn ? 200 : 409);
+            ], $checkedIn ? 200 : 409, $noStore);
         }
 
         event(new \App\Events\AttendanceMarked($attendance));
@@ -3766,11 +4000,6 @@ class QrAttendanceController extends Controller
 
         // 6. Broadcast Real-Time Update to Teacher using canonical SubjectRosterService
         $recordAction->broadcastTeacherUpdate($session, $subject, $user, $status, $todayDate);
-
-        $legacyInstructor = $subject->getAttribute('instructor');
-        $instructorName = $subject->instructorUser()->value('name')
-            ?? (is_string($legacyInstructor) ? $legacyInstructor : null)
-            ?? 'Instructor';
 
         return response()->json([
             'success'              => true,
@@ -3869,24 +4098,30 @@ class QrAttendanceController extends Controller
         AttendanceSession $session,
         bool $logWarning = false,
     ): ?\Illuminate\Http\JsonResponse {
-        if (!(bool) Setting::get('anti_proxy_device_check', 1)) {
+        if (!filter_var(Setting::get('anti_proxy_device_check', 1), FILTER_VALIDATE_BOOLEAN)) {
             return null;
         }
 
         $deviceService = app(\App\Services\DeviceBindingService::class);
-        $currentDeviceHash = $user->deviceBinding?->device_hash ?: $deviceService->getDeviceHashFromRequest($request);
-        $currentHwFp = $user->deviceBinding?->hardware_fingerprint ?: $deviceService->getHardwareFingerprintFromRequest($request);
+        $deviceHashes = array_values(array_unique(array_filter([
+            $user->deviceBinding?->device_hash,
+            $deviceService->getDeviceHashFromRequest($request),
+        ])));
+        $hwFingerprints = array_values(array_unique(array_filter([
+            $user->deviceBinding?->hardware_fingerprint,
+            $deviceService->getHardwareFingerprintFromRequest($request),
+        ])));
 
-        if (!$currentDeviceHash && !$currentHwFp) {
+        if (empty($deviceHashes) && empty($hwFingerprints)) {
             return null;
         }
 
-        $otherUserIdsOnSameDevice = \App\Models\DeviceBinding::where(function ($q) use ($currentDeviceHash, $currentHwFp) {
-            if ($currentDeviceHash) {
-                $q->where('device_hash', $currentDeviceHash);
+        $otherUserIdsOnSameDevice = \App\Models\DeviceBinding::where(function ($q) use ($deviceHashes, $hwFingerprints) {
+            if (!empty($deviceHashes)) {
+                $q->orWhereIn('device_hash', $deviceHashes);
             }
-            if ($currentHwFp) {
-                $q->orWhere('hardware_fingerprint', $currentHwFp);
+            if (!empty($hwFingerprints)) {
+                $q->orWhereIn('hardware_fingerprint', $hwFingerprints);
             }
         })
             ->where('user_id', '!=', $user->id)
@@ -3910,7 +4145,7 @@ class QrAttendanceController extends Controller
                 'current_user_id' => $user->id,
                 'peer_user_id'    => $alreadyClockedInPeer->user_id,
                 'session_id'      => $session->id,
-                'device_hash'     => $currentDeviceHash,
+                'device_hash'     => $deviceHashes[0] ?? null,
             ]);
         }
 
@@ -3918,7 +4153,7 @@ class QrAttendanceController extends Controller
             'success'    => false,
             'error_type' => 'proxy_device_detected',
             'message'    => 'Proxy attendance detected. This device was already used by another student to clock in for this session. Each student must use their own personal device.',
-        ], 422);
+        ], 422, ['Cache-Control' => 'private, no-store, max-age=0']);
     }
 
     /**

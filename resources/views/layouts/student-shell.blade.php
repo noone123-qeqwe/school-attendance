@@ -503,7 +503,7 @@
     {{-- Linear Toast Container --}}
     <div class="sf-toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>
 
-    @unless($isGateRoute || $isStandaloneScannerRoute)
+    @unless($isGateRoute || $isStandaloneScannerRoute || \Illuminate\Support\Facades\View::hasSection('focused-attendance-verification'))
         @include('partials.student-presence-guardian')
     @endunless
 

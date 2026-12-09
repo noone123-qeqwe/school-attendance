@@ -29,6 +29,7 @@ class PeerVouchPolicy
             ->whereIn('status', ['Present', 'Late'])
             ->whereIn('method', [
                 'qr',
+                'code',
                 'webauthn',
                 'qr_face',
                 'qr_face_fingerprint',
@@ -40,25 +41,49 @@ class PeerVouchPolicy
             ->where('last_location_check_at', '<=', now())
             ->latest('id')->first();
 
+        if ($presence === null
+            || $session->classroom_lat === null
+            || $session->classroom_lng === null
+            || LocationIntegrityService::isNullIsland((float) $session->classroom_lat, (float) $session->classroom_lng)) {
+            return false;
+        }
+
         $radius = $session->getAllowedRadius();
         $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radius);
-        $accuracyOk = $presence !== null && (
-            $presence->last_accuracy === null
-            || (
-                $presence->last_accuracy > 0
-                && $presence->last_accuracy <= $maxAccuracy
-                && ($presence->last_distance_meters + $presence->last_accuracy) <= $radius
-            )
-        );
+        $effectiveDistance = $presence->last_distance_meters !== null ? (float) $presence->last_distance_meters : null;
 
-        return $presence !== null
-            && $presence->last_distance_meters !== null
-            && $presence->last_distance_meters >= 0
-            && $presence->last_distance_meters <= $radius
-            && $accuracyOk
-            && $session->classroom_lat !== null
-            && $session->classroom_lng !== null
-            && !LocationIntegrityService::isNullIsland((float) $session->classroom_lat, (float) $session->classroom_lng);
+        // Recompute distance against current session coordinates whenever host coordinates exist
+        // so a mid-session center change cannot leave a stale distance approved.
+        if ($presence->last_latitude !== null && $presence->last_longitude !== null) {
+            $hostLat = (float) $presence->last_latitude;
+            $hostLng = (float) $presence->last_longitude;
+            if (LocationIntegrityService::isNullIsland($hostLat, $hostLng)) {
+                return false;
+            }
+            try {
+                $effectiveDistance = app(LocationIntegrityService::class)->distanceMeters(
+                    $hostLat,
+                    $hostLng,
+                    (float) $session->classroom_lat,
+                    (float) $session->classroom_lng
+                );
+            } catch (\InvalidArgumentException) {
+                return false;
+            }
+        }
+
+        if ($effectiveDistance === null || !is_finite($effectiveDistance) || $effectiveDistance < 0 || $effectiveDistance > $radius) {
+            return false;
+        }
+
+        if ($presence->last_accuracy !== null) {
+            $acc = (float) $presence->last_accuracy;
+            if (!is_finite($acc) || $acc <= 0 || $acc > $maxAccuracy || ($effectiveDistance + $acc) > $radius) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Match Subject::getAllStudents without loading the whole roster. */

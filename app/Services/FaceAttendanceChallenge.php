@@ -14,9 +14,34 @@ class FaceAttendanceChallenge
     public const FRAME_COUNT = 14;
     public const MAX_FRAME_LENGTH = 240000;
 
+    public const ADMIT_INITIAL_TTL_SECONDS = 100;
+    public const ADMIT_MAX_WINDOW_SECONDS = 180;
+
     public function admitScan(Request $request, AttendanceSession $session, string $token): void
     {
-        Cache::add($this->scanKey($request, $token), (int) $session->id, 100);
+        $key = $this->scanKey($request, $token);
+        Cache::add($key, (int) $session->id, self::ADMIT_INITIAL_TTL_SECONDS);
+        Cache::add($key.':started_at', now()->timestamp, self::ADMIT_MAX_WINDOW_SECONDS);
+    }
+
+    /**
+     * Extend an already-admitted scan when a student starts/retries verification options,
+     * strictly bounded by ADMIT_MAX_WINDOW_SECONDS from initial scan and session_ends_at.
+     */
+    public function extendAdmittedScan(Request $request, AttendanceSession $session, string $token, int $neededSeconds = 95): void
+    {
+        $key = $this->scanKey($request, $token);
+        if ((int) Cache::get($key, 0) !== (int) $session->id) {
+            return;
+        }
+        $nowTs = now()->timestamp;
+        $startedAt = (int) Cache::get($key.':started_at', $nowTs);
+        $remainingCap = max(0, ($startedAt + self::ADMIT_MAX_WINDOW_SECONDS) - $nowTs);
+        $remainingSession = max(0, $session->session_ends_at->timestamp - $nowTs);
+        $ttl = min($neededSeconds, $remainingCap, $remainingSession);
+        if ($ttl > 0) {
+            Cache::put($key, (int) $session->id, $ttl);
+        }
     }
 
     public function admittedSession(Request $request, string $token): int

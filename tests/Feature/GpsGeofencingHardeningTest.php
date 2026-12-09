@@ -304,7 +304,7 @@ class GpsGeofencingHardeningTest extends TestCase
                 'active' => true,
             ]);
 
-            $disabledAtt->update([
+            $disabledAtt->refresh()->update([
                 'session_id' => $activeSession->id,
                 'monitoring_status' => 'active',
                 'last_distance_meters' => 0.0,
@@ -882,6 +882,7 @@ class GpsGeofencingHardeningTest extends TestCase
             // 3. 50m default geofence STILL strictly rejects ±62m as unreliable_gps
             $noCenterSession->update(['radius_meters' => 50]);
             $this->flushSession();
+            $this->flushSession();
             $this->actingAs($studentB)->postJson(route('qr.scan.direct'), [
                 'token' => $noCenterSession->token,
                 'latitude' => self::CLASSROOM_LAT,
@@ -1058,5 +1059,254 @@ class GpsGeofencingHardeningTest extends TestCase
         $this->assertSame('12.371860', (string) Setting::get('gps_lat'));
         $this->assertSame('123.620110', (string) Setting::get('gps_lng'));
         $this->assertSame('80', (string) Setting::get('gps_radius'));
+    }
+
+    public function test_strict_audit_error_code_escape_soft_delete_hex_token_overnight_anti_proxy_and_throttle_isolation(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(23, 35, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            Setting::set('require_biometric', '0');
+            Setting::set('enforce_device_binding', '0');
+            Setting::set('anti_proxy_device_check', '1');
+            Setting::flushCache();
+
+            $teacher = $this->createUser('teacher');
+            $studentA = $this->createUser('student');
+            $studentB = $this->createUser('student');
+            $studentC = $this->createUser('student');
+
+            $subj1 = Subject::create([
+                'code' => 'OVN901',
+                'name' => 'Overnight Lab',
+                'year_level' => 2,
+                'semester' => 1,
+                'course' => 'BSIT',
+                'section' => 'A',
+                'instructor_id' => $teacher->id,
+            ]);
+            \App\Models\Schedule::create([
+                'subject_id' => $subj1->id,
+                'day' => $now->format('l'),
+                'start_time' => '23:25:00',
+                'end_time' => '00:45:00',
+                'room' => 'Night Lab',
+            ]);
+            $subj2 = $this->createSubjectWithSchedule($teacher, 'HEX902', $now);
+            $subj1->enrolledStudents()->attach([$studentA->id, $studentB->id, $studentC->id]);
+            $subj2->enrolledStudents()->attach([$studentA->id, $studentB->id]);
+
+            // 1. startTeacherSession with radius=0 must NOT persist unvalidated coordinates
+            $this->actingAs($teacher)->postJson(route('teacher.qr.start'), [
+                'subject_code' => $subj2->code,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 9000,
+                'teacher_location_timestamp_ms' => $now->copy()->subMinutes(5)->getTimestampMs(),
+                'radius_meters' => 0,
+            ])->assertOk()->assertJsonPath('radius_meters', 0);
+
+            $disabledSess = AttendanceSession::where('subject_code', $subj2->code)->latest('id')->firstOrFail();
+            $this->assertNull($disabledSess->classroom_lat);
+            $this->assertNull($disabledSess->classroom_lng);
+
+            // Attempting to enable geofencing without providing a fresh center fails
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $disabledSess->id,
+                'radius_meters' => 50,
+            ])->assertStatus(422);
+
+            // 2. Hex QR token containing a 6-digit substring matching ANOTHER active session's PIN
+            //    must NEVER resolve to the wrong session, even when submitted in `code` with method='code'
+            $hexTokenWithEmbeddedPin = 'abcdef123456fedcba9876543210abcdef123456fedcba9876543210abcdef01';
+            $overnightSession = AttendanceSession::create([
+                'subject_code' => $subj1->code,
+                'created_by' => $teacher->id,
+                'token' => $hexTokenWithEmbeddedPin,
+                'session_code' => '999888',
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(70),
+                'active' => true,
+            ]);
+            $disabledSess->update([
+                'session_code' => '123456',
+                'expires_at' => $now->copy()->addMinutes(5),
+                'session_ends_at' => $now->copy()->addMinutes(70),
+                'active' => true,
+            ]);
+
+            // Also verify fractional JS timestamp is accepted cleanly
+            $this->flushSession();
+            $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
+                'code' => $hexTokenWithEmbeddedPin,
+                'method' => 'code',
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 10,
+                'location_timestamp_ms' => $now->getTimestampMs() + 0.6,
+            ])->assertOk()
+                ->assertJsonPath('subject_code', $subj1->code)
+                ->assertJsonPath('session_id', (string) $overnightSession->id);
+
+            // 3. Soft-deleted Escaped / peer_biometric row must restore cleanly and clear verification_channel
+            $softDeleted = Attendance::create([
+                'user_id' => $studentB->id,
+                'subject_id' => $subj1->id,
+                'subject_code' => $subj1->code,
+                'session_id' => $overnightSession->id,
+                'date' => $now->toDateString(),
+                'status' => 'Escaped',
+                'verification_channel' => 'peer_biometric',
+                'is_provisional' => true,
+            ]);
+            $softDeleted->delete();
+
+            $this->flushSession();
+            $this->actingAs($studentB)->postJson(route('qr.scan.direct'), [
+                'token' => $hexTokenWithEmbeddedPin,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 10,
+                'location_timestamp_ms' => $now->getTimestampMs(),
+            ])->assertOk()->assertJsonPath('already_clocked_in', false);
+
+            $restored = Attendance::where('user_id', $studentB->id)->where('subject_code', $subj1->code)->first();
+            $this->assertNotNull($restored);
+            $this->assertFalse($restored->trashed());
+            $this->assertContains($restored->status, ['Present', 'Late']);
+            $this->assertNull($restored->verification_channel);
+            $this->assertFalse((bool) $restored->is_provisional);
+
+            // 4. Overnight midnight rollover (00:10 Day 2): verifyPresence & getActivePresenceSession STILL work
+            $afterMidnight = $now->copy()->addMinutes(35); // 00:10 next day
+            Carbon::setTestNow($afterMidnight);
+            $studentAAtt = Attendance::where('user_id', $studentA->id)->where('session_id', $overnightSession->id)->firstOrFail();
+            $studentAAtt->update(['last_location_check_at' => $afterMidnight->copy()->subMinutes(1)]);
+
+            $this->flushSession();
+            $this->actingAs($studentA)->getJson(route('student.presence.active'))
+                ->assertOk()
+                ->assertJsonPath('has_active_session', true)
+                ->assertJsonPath('session_id', $overnightSession->id);
+
+            $this->actingAs($studentA)->postJson(route('student.presence.verify'), [
+                'session_id' => $overnightSession->id,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 10,
+                'location_timestamp_ms' => $afterMidnight->getTimestampMs(),
+            ])->assertOk()->assertJsonPath('monitoring_status', 'active');
+
+            // 5. error_code branch within grace does NOT advance last_location_check_at,
+            //    and error_code AFTER grace expires transitions to Escaped (closing the silence-reset bypass!)
+            $checkBaseline = $afterMidnight->copy();
+            $studentAAtt->refresh();
+            $this->assertEquals($checkBaseline->timestamp, $studentAAtt->last_location_check_at->timestamp);
+
+            Carbon::setTestNow($checkBaseline->copy()->addMinutes(2));
+            $this->actingAs($studentA)->postJson(route('student.presence.verify'), [
+                'session_id' => $overnightSession->id,
+                'error_code' => 'position_unavailable',
+            ])->assertOk()->assertJsonPath('monitoring_status', 'warning');
+            $this->assertEquals($checkBaseline->timestamp, $studentAAtt->fresh()->last_location_check_at->timestamp);
+
+            Carbon::setTestNow($checkBaseline->copy()->addMinutes(8));
+            $this->actingAs($studentA)->postJson(route('student.presence.verify'), [
+                'session_id' => $overnightSession->id,
+                'error_code' => 'position_unavailable',
+            ])->assertOk()->assertJsonPath('status', 'Escaped');
+            $this->assertSame('Escaped', $studentAAtt->fresh()->status);
+
+            // 6. Anti-proxy union check: Student C has own bound device C, borrows Student B's device key -> blocked!
+            $overnightSession->update(['expires_at' => now()->addMinutes(5)]);
+            $bindingSvc = app(\App\Services\DeviceBindingService::class);
+            \App\Models\DeviceBinding::create([
+                'user_id' => $studentB->id,
+                'device_hash' => $bindingSvc->hashDeviceKey('student-b-device-key-999'),
+                'device_name' => 'Phone B',
+            ]);
+            \App\Models\DeviceBinding::create([
+                'user_id' => $studentC->id,
+                'device_hash' => $bindingSvc->hashDeviceKey('student-c-device-key-999'),
+                'device_name' => 'Phone C',
+            ]);
+            $this->flushSession();
+            $this->actingAs($studentC)
+                ->withHeader('X-Device-Key', 'student-b-device-key-999')
+                ->postJson(route('qr.scan.direct'), [
+                    'token' => $hexTokenWithEmbeddedPin,
+                    'latitude' => self::CLASSROOM_LAT,
+                    'longitude' => self::CLASSROOM_LNG,
+                    'accuracy' => 10,
+                    'location_timestamp_ms' => now()->getTimestampMs(),
+                ])->assertStatus(422)
+                ->assertJsonPath('error_type', 'proxy_device_detected');
+
+            // 7. PeerVouchPolicy immediately rejects host when teacher moves classroom center 2km away
+            $policy = app(\App\Policies\PeerVouchPolicy::class);
+            $restored->refresh()->update([
+                'last_location_check_at' => now(),
+                'last_latitude' => self::CLASSROOM_LAT,
+                'last_longitude' => self::CLASSROOM_LNG,
+                'last_accuracy' => 8.0,
+                'last_distance_meters' => 2.0,
+                'monitoring_status' => 'active',
+            ]);
+            $this->assertTrue($policy->create($studentB, $overnightSession));
+            $overnightSession->update(['classroom_lat' => self::CLASSROOM_LAT + 0.02]); // ~2.2km north
+            $this->assertFalse($policy->create($studentB, $overnightSession->fresh()));
+
+            // 8. Near-session-end previous token rotation grace works via cached rotated_at
+            $nearEndTime = now('Asia/Manila');
+            $nearEndSession = AttendanceSession::create([
+                'subject_code' => $subj2->code,
+                'created_by' => $teacher->id,
+                'token' => 'new-token-' . bin2hex(random_bytes(16)),
+                'previous_token' => 'prev-token-' . bin2hex(random_bytes(16)),
+                'session_code' => '777666',
+                'previous_session_code' => '666555',
+                'expires_at' => $nearEndTime->copy()->addSeconds(6), // clamped to session_ends_at (<15s)
+                'session_ends_at' => $nearEndTime->copy()->addSeconds(6),
+                'active' => true,
+            ]);
+            // Without cachedRotatedAt, expires_at - 15s looks 9s old (>5s grace); with cachedRotatedAt = now - 2s, valid!
+            $this->assertFalse($nearEndSession->validateCodeOrToken($nearEndSession->previous_token, null, 15, 5)['valid']);
+            $this->assertTrue($nearEndSession->validateCodeOrToken($nearEndSession->previous_token, null, 15, 5, $nearEndTime->timestamp - 2)['valid']);
+
+            // 9. Dedicated throttle bucket isolation: 6 presence-active requests do NOT trip 429 on peer-snap.confirm (5/min)
+            $this->flushSession();
+            $this->actingAs($studentB);
+            for ($i = 0; $i < 6; $i++) {
+                $this->getJson(route('student.presence.active'))->assertOk();
+            }
+            $peerStatus = $this->postJson(route('peer-snap.confirm'), [])->getStatusCode();
+            $this->assertNotSame(429, $peerStatus);
+
+            // 10. Compact JSON PIN payloads ('{"code":"123456"}') and spaceless prefixed PINs ('AttendanceCode:123456')
+            //     must parse as 6-digit PINs, never overwritten as raw QR tokens!
+            $disabledSess->update([
+                'radius_meters' => 0,
+                'expires_at' => now()->addMinutes(5),
+                'session_ends_at' => now()->addMinutes(30),
+                'active' => true,
+            ]);
+            $this->flushSession();
+            $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
+                'token' => '{"code":"123456"}',
+            ])->assertOk()->assertJsonPath('session_id', (string) $disabledSess->id);
+
+            $this->flushSession();
+            $this->actingAs($studentB)->postJson(route('qr.scan.direct'), [
+                'token' => 'AttendanceCode:123456',
+            ])->assertOk()->assertJsonPath('session_id', (string) $disabledSess->id);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

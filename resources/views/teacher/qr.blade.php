@@ -723,7 +723,7 @@ async function updateSessionTimeline() {
             credentials: 'same-origin', headers: { 'Accept': 'application/json' }
         });
         if (!response.ok) throw new Error('Activity unavailable');
-        const data = await response.json();
+        const data = await response.json().catch(() => ({ events: [] }));
         timelineList.replaceChildren();
         if (!data.events.length) {
             const item = document.createElement('li');
@@ -779,13 +779,17 @@ document.addEventListener('DOMContentLoaded', () => {
     subscribeToTeacherAttendanceUpdates();
 });
 
-// Cleanup intervals when page unloads
+// Cleanup intervals and any in-flight GPS capture when page unloads
 window.addEventListener('beforeunload', () => {
     if (refreshInterval) clearInterval(refreshInterval);
     if (clockinInterval) clearInterval(clockinInterval);
     if (timerInterval) clearInterval(timerInterval);
     if (scheduleCheckInterval) clearInterval(scheduleCheckInterval);
     if (refreshCountdownInterval) clearInterval(refreshCountdownInterval);
+    if (typeof abortTeacherLocationCapture === 'function') abortTeacherLocationCapture();
+});
+window.addEventListener('pagehide', () => {
+    if (typeof abortTeacherLocationCapture === 'function') abortTeacherLocationCapture();
 });
 
 async function checkScheduleStatus() {
@@ -967,7 +971,14 @@ startBtn.addEventListener('click', async () => {
             body: JSON.stringify(bodyPayload)
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok && !data.message) {
+            data.message = response.status === 419
+                ? 'Your session expired. Refresh the page and try again.'
+                : (response.status === 429
+                    ? 'Too many requests. Please wait a moment and try again.'
+                    : 'Server error (' + response.status + '). Please try again.');
+        }
 
         if (data.success) {
             currentSession = data;
@@ -1203,7 +1214,11 @@ let isRefreshingQr = false;
 async function performAutoRefresh(isManual = false) {
     if (isRefreshingQr) return;
     const sessionId = currentSession?.session_id || currentSession?.id;
-    if (!sessionId && !currentSession) {
+    if (!sessionId || !currentSession || currentSession.active === false) {
+        if (refreshCountdownInterval) {
+            clearInterval(refreshCountdownInterval);
+            refreshCountdownInterval = null;
+        }
         if (isManual) showTeacherToast('No active attendance session to refresh', 'warning');
         return;
     }
@@ -1231,6 +1246,7 @@ async function performAutoRefresh(isManual = false) {
         });
 
         const data = await response.json().catch(() => ({}));
+        if (!currentSession || currentSession.active === false) return;
 
         if (response.ok && data.success) {
             currentSession.token = data.token;
@@ -1294,6 +1310,13 @@ async function performAutoRefresh(isManual = false) {
         }
     } catch (error) {
         console.error('Error refreshing QR:', error);
+        if (!currentSession || currentSession.active === false) {
+            if (refreshCountdownInterval) {
+                clearInterval(refreshCountdownInterval);
+                refreshCountdownInterval = null;
+            }
+            return;
+        }
         if (isManual) {
             showTeacherToast('Network error while refreshing QR code', 'error');
         }
@@ -1342,7 +1365,14 @@ emergencyQrBtn.addEventListener('click', async () => {
             method: 'POST', credentials: 'same-origin',
             headers: { 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' }
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok && !data.message) {
+            data.message = response.status === 419
+                ? 'Your session expired. Refresh the page and try again.'
+                : (response.status === 429
+                    ? 'Too many requests. Please wait a moment and try again.'
+                    : 'Server error (' + response.status + '). Please try again.');
+        }
         if (!response.ok || !data.success) throw new Error(data.message || 'Unable to generate emergency QR.');
         currentSession.token = data.token;
         currentSession.scan_url = data.scan_url;
@@ -1375,7 +1405,14 @@ extendSessionBtn.addEventListener('click', async () => {
             headers: { 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json', 'Content-Type': 'application/json' },
             body: JSON.stringify({ minutes: 10 })
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok && !data.message) {
+            data.message = response.status === 419
+                ? 'Your session expired. Refresh the page and try again.'
+                : (response.status === 429
+                    ? 'Too many requests. Please wait a moment and try again.'
+                    : 'Server error (' + response.status + '). Please try again.');
+        }
         if (!response.ok || !data.success) throw new Error(data.message || 'Unable to extend attendance.');
         currentSession.session_end = data.session_end;
         startSessionTimer(data.session_end);
@@ -1452,6 +1489,8 @@ function enterGracePeriod() {
     if (currentSession) {
         currentSession.active = false;
     }
+    if (typeof abortTeacherLocationCapture === 'function') abortTeacherLocationCapture();
+    if (locationStatus) locationStatus.style.display = 'none';
 
     startBtn.style.display = 'none';
     refreshBtn.style.display = 'none';
@@ -1768,7 +1807,7 @@ async function updateClockIns() {
         const response = await fetch(`{{ route("teacher.qr.clockins") }}?session_id=${currentSession.session_id}`);
         if (!response.ok) return;
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         if (!data || !data.stats) return;
 
         const incomingClockins = data.clockins || [];
@@ -1821,10 +1860,21 @@ async function updateClockIns() {
     }
 }
 
+let clockInDebounceTimer = null;
+function scheduleClockInRefresh() {
+    if (clockInDebounceTimer) return;
+    clockInDebounceTimer = setTimeout(() => {
+        clockInDebounceTimer = null;
+        if (currentSession && currentSession.active !== false) {
+            updateClockIns();
+        }
+    }, 600);
+}
+
 function handleIncomingCheckIn(payload) {
     const key = payload.student_id ? `${payload.student_id}:${payload.status || 'Present'}` : null;
     if (key && notifiedCheckInIds.has(key)) {
-        updateClockIns();
+        scheduleClockInRefresh();
         return;
     }
     if (key) notifiedCheckInIds.add(key);
@@ -1835,7 +1885,7 @@ function handleIncomingCheckIn(payload) {
         time: payload.time
     });
     showTeacherToast(`${payload.student_name} checked in (${payload.status})`, 'success');
-    updateClockIns();
+    scheduleClockInRefresh();
 }
 
 let echoSubscribeAttempts = 0;
@@ -1875,9 +1925,9 @@ function subscribeToTeacherAttendanceUpdates() {
                 updateSessionTimeline();
             })
             .listen('.attendance.qr.changed', (payload) => {
-                if (!currentSession || payload.session_id !== (currentSession.session_id || currentSession.id)) return;
+                if (!currentSession || currentSession.active === false || payload.session_id !== (currentSession.session_id || currentSession.id)) return;
                 performAutoRefresh(false);
-                updateClockIns();
+                scheduleClockInRefresh();
                 updateSessionTimeline();
             })
             .listen('.attendance.session.changed', (payload) => {
@@ -1905,7 +1955,7 @@ function subscribeToTeacherAttendanceUpdates() {
                 reconnectTimer = null;
                 if (connection.state === 'connected') return;
                 try { connection.connect(); } catch (_) { /* Polling remains available. */ }
-                if (currentSession) {
+                if (currentSession && currentSession.active !== false) {
                     updateClockIns();
                     updateSessionTimeline();
                 }
@@ -1917,7 +1967,7 @@ function subscribeToTeacherAttendanceUpdates() {
             if (reconnectTimer) clearTimeout(reconnectTimer);
             reconnectTimer = null;
             reconnectDelay = 1000;
-            if (currentSession) {
+            if (currentSession && currentSession.active !== false) {
                 performAutoRefresh(false);
                 updateClockIns();
                 updateSessionTimeline();
@@ -2000,7 +2050,14 @@ async function syncSessionClassroomLocation(sessionId, changes) {
             },
             body: JSON.stringify(payload)
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok && !data.message) {
+            data.message = res.status === 419
+                ? 'Your session expired. Refresh the page and try again.'
+                : (res.status === 429
+                    ? 'Too many location updates. Please wait a moment and try again.'
+                    : 'Unable to update the session location (' + res.status + ').');
+        }
         if (data.success) {
             if (currentSession) {
                 currentSession.classroom_lat = data.classroom_lat;
@@ -2023,21 +2080,7 @@ async function syncSessionClassroomLocation(sessionId, changes) {
 function renderLocationHUD(state) {
     if (!locationStatus) return;
 
-    if (state === 'acquiring') {
-        locationStatus.innerHTML = `
-            <div class="qr-alert qr-alert-info d-flex align-items-center justify-content-between p-3" style="border-radius: 14px;">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
-                    <div>
-                        <div class="fw-bold" style="font-size: 0.9rem;">Getting accurate location...</div>
-                        <div class="text-muted small">Detecting device coordinates as the central reference point for attendance.</div>
-                    </div>
-                </div>
-            </div>
-        `;
-        return;
-    }
-
+    const isAcquiring = state === 'acquiring';
     const usingCampusAnchor = selectedLocationSource === 'campus_anchor';
     const savedCenter = currentSession && currentSession.classroom_lat !== null && currentSession.classroom_lng !== null
         ? { latitude: Number(currentSession.classroom_lat), longitude: Number(currentSession.classroom_lng) }
@@ -2073,13 +2116,17 @@ function renderLocationHUD(state) {
         <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(207,164,111,0.25); border-radius: 16px; padding: 14px 18px; margin-top: 10px;">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                 <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-geo-alt-fill" style="color: ${hasCoords ? '#10b981' : (selectedRadius <= 0 ? '#60a5fa' : '#f59e0b')}; font-size: 1.15rem;"></i>
+                    ${isAcquiring
+                        ? '<div class="spinner-border spinner-border-sm text-warning" role="status"></div>'
+                        : `<i class="bi bi-geo-alt-fill" style="color: ${hasCoords ? '#10b981' : (selectedRadius <= 0 ? '#60a5fa' : '#f59e0b')}; font-size: 1.15rem;"></i>`}
                     <span style="font-weight: 700; color: #f3e7cd; font-size: 0.92rem;">
-                        ${selectedRadius <= 0 
-                            ? 'Geofence: Disabled' 
-                            : (hasCoords 
-                                ? (usingCampusAnchor ? 'Campus Anchor Geofence: Active (' : 'Teacher Device Geofence: Active (') + radiusLabel + ')'
-                                : (CAMPUS_GPS_ANCHOR ? 'Choose a location center' : 'Teacher Device Geofence: Location Needed'))}
+                        ${isAcquiring
+                            ? 'Getting accurate device location...'
+                            : (selectedRadius <= 0 
+                                ? 'Geofence: Disabled' 
+                                : (hasCoords 
+                                    ? (usingCampusAnchor ? 'Campus Anchor Geofence: Active (' : 'Teacher Device Geofence: Active (') + radiusLabel + ')'
+                                    : (CAMPUS_GPS_ANCHOR ? 'Choose a location center' : 'Teacher Device Geofence: Location Needed')))}
                     </span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
@@ -2097,11 +2144,13 @@ function renderLocationHUD(state) {
 
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 text-muted small" style="font-size: 0.8rem;">
                 <div>
-                    ${hasCoords 
-                        ? `<span><strong>${usingCampusAnchor ? 'Configured campus anchor' : (savedCenter ? 'Saved session center' : 'Device preview')}:</strong> ${center.latitude.toFixed(6)}, ${center.longitude.toFixed(6)}${!usingCampusAnchor && !savedCenter && teacherLocation ? ' (±' + Math.round(teacherLocation.accuracy) + 'm)' : ''} &mdash; ${usingCampusAnchor ? 'Students are checked against the admin-configured campus point.' : (savedCenter ? 'This center stays fixed until you update it.' : 'A new reading is required when starting the session.')}</span>`
-                        : (selectedRadius <= 0 
-                            ? `<span>Students anywhere (home/remote/labs) can record attendance without location restrictions.</span>`
-                            : `<span><i class="bi bi-exclamation-triangle text-warning me-1"></i> ${teacherLocationIssue || 'Device location not detected. Allow browser location access or select the configured campus anchor.'}</span>`)}
+                    ${isAcquiring
+                        ? `<span>Detecting device coordinates... You can also switch to the configured campus anchor or adjust radius now.</span>`
+                        : (hasCoords 
+                            ? `<span><strong>${usingCampusAnchor ? 'Configured campus anchor' : (savedCenter ? 'Saved session center' : 'Device preview')}:</strong> ${center.latitude.toFixed(6)}, ${center.longitude.toFixed(6)}${!usingCampusAnchor && !savedCenter && teacherLocation ? ' (±' + Math.round(teacherLocation.accuracy) + 'm)' : ''} &mdash; ${usingCampusAnchor ? 'Students are checked against the admin-configured campus point.' : (savedCenter ? 'This center stays fixed until you update it.' : 'A new reading is required when starting the session.')}</span>`
+                            : (selectedRadius <= 0 
+                                ? `<span>Students anywhere (home/remote/labs) can record attendance without location restrictions.</span>`
+                                : `<span><i class="bi bi-exclamation-triangle text-warning me-1"></i> ${teacherLocationIssue || 'Device location not detected. Allow browser location access or select the configured campus anchor.'}</span>`))}
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <span style="color: #b39b82;">Radius:</span>
@@ -2155,11 +2204,21 @@ async function recalibrateLocation() {
     }
 }
 
+let teacherGeoAbortController = null;
+function abortTeacherLocationCapture() {
+    locationRequestSerial++;
+    if (teacherGeoAbortController) {
+        try { teacherGeoAbortController.abort(); } catch (_) {}
+        teacherGeoAbortController = null;
+    }
+}
+
 async function toggleLocationSource() {
     if (!CAMPUS_GPS_ANCHOR) {
         showTeacherToast('A campus GPS anchor is not configured. Ask an administrator to set it first.', 'warning');
         return;
     }
+    abortTeacherLocationCapture();
     const previousSource = selectedLocationSource;
     selectedLocationSource = selectedLocationSource === 'campus_anchor' ? 'device' : 'campus_anchor';
     renderLocationHUD();
@@ -2173,12 +2232,18 @@ async function toggleLocationSource() {
 }
 
 async function setSessionRadius(radius) {
+    if (radius <= 0) abortTeacherLocationCapture();
     if (currentSession && currentSession.session_id) {
+        const payload = { radius_meters: radius };
         if (radius > 0 && (currentSession.classroom_lat === null || currentSession.classroom_lng === null)) {
-            showTeacherToast('Update the device location before enabling the geofence.', 'warning');
-            return;
+            if (selectedLocationSource === 'campus_anchor' && CAMPUS_GPS_ANCHOR) {
+                payload.location_source = 'campus_anchor';
+            } else {
+                showTeacherToast('Update the device location or select the campus anchor before enabling the geofence.', 'warning');
+                return;
+            }
         }
-        if (!await syncSessionClassroomLocation(currentSession.session_id, { radius_meters: radius })) return;
+        if (!await syncSessionClassroomLocation(currentSession.session_id, payload)) return;
         showTeacherToast('Geofence radius set to ' + (radius <= 0 ? 'Disabled' : radius + 'm'), 'success');
     }
     selectedRadius = radius;
@@ -2200,22 +2265,27 @@ function captureTeacherLocation() {
         return Promise.resolve(null);
     }
 
-    const requestSerial = ++locationRequestSerial;
+    abortTeacherLocationCapture();
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    teacherGeoAbortController = controller;
+    const requestSerial = locationRequestSerial;
     teacherLocation = null;
     teacherLocationIssue = '';
     renderLocationHUD('acquiring');
 
     return window.GpsSampler.capturePosition({
+        signal: controller ? controller.signal : undefined,
         timeoutMs: 15000,
         settleMs: 3500,
         targetAccuracy: 15,
         maxAcceptableAccuracy: 50,
         minClusterSamples: 2,
-        allowSingleFallback: false,
+        allowSingleFallback: true,
         requireClusterIfDisagreeing: true,
         maxSamples: 5,
     }).then((result) => {
-        if (requestSerial !== locationRequestSerial) return null;
+        if (requestSerial !== locationRequestSerial || result.reason === 'aborted') return null;
+        if (teacherGeoAbortController === controller) teacherGeoAbortController = null;
         if (result.ok && result.fix) {
             teacherLocation = {
                 latitude: result.fix.lat,
@@ -2227,9 +2297,11 @@ function captureTeacherLocation() {
             teacherLocation = null;
             teacherLocationIssue = result.reason === 'permission_denied'
                 ? 'Location permission denied. Allow location access in your browser and retry.'
-                : (Number.isFinite(result.bestRawAccuracy)
-                    ? `Device location is weak or unstable (best accuracy ±${Math.round(result.bestRawAccuracy)}m). Keep Wi-Fi enabled, move near a window, and retry.`
-                    : 'Could not get a fresh device location. Check browser permission and device location, then retry.');
+                : (result.reason === 'unstable'
+                    ? 'Device GPS readings did not agree closely enough. Hold steady near a window or use the campus anchor.'
+                    : (Number.isFinite(result.bestRawAccuracy)
+                        ? `Device location is weak or unstable (best accuracy ±${Math.round(result.bestRawAccuracy)}m). Keep Wi-Fi enabled, move near a window, and retry.`
+                        : 'Could not get a fresh device location. Check browser permission and device location, then retry.'));
         }
         renderLocationHUD();
         return teacherLocation;

@@ -107,6 +107,22 @@ class LocationIntegrityService
     }
 
     /**
+     * Parse numeric client timestamp (including fractional WebView ms timestamps) safely.
+     */
+    public static function parseClientTimestampMs(mixed $value): ?int
+    {
+        if ($value === null || $value === '' || is_bool($value) || !is_numeric($value)) {
+            return null;
+        }
+        $floatVal = (float) $value;
+        if (!is_finite($floatVal) || abs($floatVal) > 9e15) {
+            return null;
+        }
+
+        return (int) round($floatVal);
+    }
+
+    /**
      * Browser timestamps help reject accidental stale fixes; they are not attestation.
      * Allows mild device clock skew (+10s ahead) and mobile upload/face-frame latency (20s).
      */
@@ -140,6 +156,10 @@ class LocationIntegrityService
                     ->orWhere('session_id', '!=', $sessionId);
             })
             ->whereIn('status', ['Present', 'Late', 'Escaped'])
+            ->where(function ($query) {
+                $query->whereNull('monitoring_status')
+                    ->orWhere('monitoring_status', '!=', 'disabled');
+            })
             ->whereNotNull('last_latitude')
             ->whereNotNull('last_longitude')
             ->whereRaw('(ABS(last_latitude) >= 0.0001 OR ABS(last_longitude) >= 0.0001)')
@@ -147,6 +167,7 @@ class LocationIntegrityService
             ->where('last_accuracy', '>', 0)
             ->where('last_accuracy', '<=', self::MAX_LARGE_RADIUS_ACCURACY_METERS)
             ->where('last_location_check_at', '>=', now()->subMinutes(5))
+            ->where('last_location_check_at', '<=', now())
             ->orderByDesc('last_location_check_at')
             ->first();
 

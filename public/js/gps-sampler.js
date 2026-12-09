@@ -77,8 +77,10 @@
 
         const acc = Number(source.accuracy !== undefined ? source.accuracy : source.acc);
         const rawTs = input.timestamp !== undefined ? input.timestamp : source.timestamp;
-        if (rawTs === undefined || rawTs === null || !Number.isFinite(Number(rawTs))) return null;
-        const timestamp = Number(rawTs);
+        if (rawTs === undefined || rawTs === null || typeof rawTs === 'boolean' || (typeof rawTs === 'string' && rawTs.trim() === '')) return null;
+        const parsedTs = Number(rawTs);
+        if (!Number.isFinite(parsedTs)) return null;
+        const timestamp = Math.round(parsedTs);
 
         if (!Number.isFinite(acc) || acc <= 0) return null;
 
@@ -89,7 +91,7 @@
         const opts = options || {};
         const nowMs = opts.nowMs !== undefined ? opts.nowMs : Date.now();
         const maxAgeMs = opts.maxAgeMs !== undefined ? opts.maxAgeMs : 12000;
-        const maxFutureMs = opts.maxFutureMs !== undefined ? opts.maxFutureMs : 5000;
+        const maxFutureMs = opts.maxFutureMs !== undefined ? opts.maxFutureMs : 10000;
         const maxAccuracy = opts.maxAccuracy !== undefined ? opts.maxAccuracy : Infinity;
 
         const sample = normalizeSample(input);
@@ -232,12 +234,13 @@
     function shouldReplaceContinuousFix(currentFix, candidateInput, options) {
         const opts = options || {};
         const staleAfterMs = opts.staleAfterMs !== undefined ? opts.staleAfterMs : 15000;
+        const maxAgeMs = opts.maxAgeMs !== undefined ? opts.maxAgeMs : Math.max(staleAfterMs, 12000);
         const maxAcceptableAccuracy = opts.maxAcceptableAccuracy !== undefined ? opts.maxAcceptableAccuracy : 50;
         const coarseExpiryMs = opts.coarseExpiryMs !== undefined ? opts.coarseExpiryMs : 30000;
         const nowMs = opts.nowMs !== undefined ? opts.nowMs : Date.now();
 
         const candidate = normalizeSample(candidateInput);
-        if (!candidate || !isValidSample(candidate, { nowMs, maxAgeMs: staleAfterMs, maxFutureMs: 5000 })) return false;
+        if (!candidate || !isValidSample(candidate, { nowMs, maxAgeMs, maxFutureMs: 10000 })) return false;
 
         const current = normalizeSample(currentFix);
         if (!current) return true;
@@ -263,9 +266,9 @@
 
         const candidate = normalizeSample(candidateInput);
         const existing = (Array.isArray(buffer) ? buffer : []).filter(item =>
-            isValidSample(item, { nowMs, maxAgeMs: windowMs, maxFutureMs: 5000 })
+            isValidSample(item, { nowMs, maxAgeMs: windowMs, maxFutureMs: 10000 })
         );
-        if (!candidate || !isValidSample(candidate, { nowMs, maxAgeMs: windowMs, maxFutureMs: 5000 })) {
+        if (!candidate || !isValidSample(candidate, { nowMs, maxAgeMs: windowMs, maxFutureMs: 10000 })) {
             const fallbackEstimate = fuseCluster(existing, { maxClusterWindowMs: windowMs });
             return { buffer: existing, estimate: fallbackEstimate, accepted: false };
         }
@@ -340,13 +343,13 @@
             const pruneExpiredReadings = (nowMs) => {
                 for (let i = acceptableReadings.length - 1; i >= 0; i--) {
                     const age = nowMs - acceptableReadings[i].timestamp;
-                    if (age > maxAgeMs || age < -5000) {
+                    if (age > maxAgeMs || age < -10000) {
                         acceptableReadings.splice(i, 1);
                     }
                 }
                 if (bestCoarseSample) {
                     const coarseAge = nowMs - bestCoarseSample.timestamp;
-                    if (coarseAge > maxAgeMs || coarseAge < -5000) {
+                    if (coarseAge > maxAgeMs || coarseAge < -10000) {
                         bestCoarseSample = null;
                     }
                 }

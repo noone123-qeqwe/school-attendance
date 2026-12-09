@@ -390,19 +390,19 @@ Route::middleware('auth')->prefix('mobile')->name('mobile.')->group(function () 
 // Authenticated Routes (Protected) - Student Routes
 Route::middleware(['auth', 'student'])->group(function () {
     Route::get('/peer-snap', [App\Http\Controllers\PeerBiometricAttendanceController::class, 'index'])->middleware('feature:peer_biometric')->name('peer-snap.index');
-    Route::get('/peer-snap/sessions', [App\Http\Controllers\PeerBiometricAttendanceController::class, 'sessions'])->middleware(['feature:peer_biometric', 'device.bound', 'throttle:30,1'])->name('peer-snap.sessions');
-    Route::post('/peer-snap/session', [App\Http\Controllers\PeerBiometricAttendanceController::class, 'start'])->middleware(['feature:peer_biometric', 'device.bound', 'throttle:10,1'])->name('peer-snap.start');
+    Route::get('/peer-snap/sessions', [App\Http\Controllers\PeerBiometricAttendanceController::class, 'sessions'])->middleware(['feature:peer_biometric', 'device.bound', 'throttle:30,1,peer-snap-sessions'])->name('peer-snap.sessions');
+    Route::post('/peer-snap/session', [App\Http\Controllers\PeerBiometricAttendanceController::class, 'start'])->middleware(['feature:peer_biometric', 'device.bound', 'throttle:10,1,peer-snap-start'])->name('peer-snap.start');
     // Enforce feature flag, bound device, and attempt throttle on confirmation.
-    Route::post('/peer-snap/confirm', [App\Http\Controllers\PeerBiometricAttendanceController::class, 'confirm'])->middleware(['feature:peer_biometric', 'device.bound', 'throttle:5,1'])->name('peer-snap.confirm');
+    Route::post('/peer-snap/confirm', [App\Http\Controllers\PeerBiometricAttendanceController::class, 'confirm'])->middleware(['feature:peer_biometric', 'device.bound', 'throttle:5,1,peer-snap-confirm'])->name('peer-snap.confirm');
     Route::get('/student-assistant/classes', [App\Http\Controllers\StudentAssistantSessionController::class, 'index'])->middleware('feature:student_assistant_qr')->name('student-assistant.classes');
     Route::get('/student-assistant/sessions/{session}', [App\Http\Controllers\StudentAssistantSessionController::class, 'show'])->middleware('feature:student_assistant_qr')->name('student-assistant.sessions.show');
-    Route::post('/student-assistant/sessions/{session}/attendance-reports', [App\Http\Controllers\StudentAssistantSessionController::class, 'submitAttendance'])->middleware(['feature:student_assistant_qr', 'throttle:30,1'])->name('student-assistant.attendance-reports.store');
+    Route::post('/student-assistant/sessions/{session}/attendance-reports', [App\Http\Controllers\StudentAssistantSessionController::class, 'submitAttendance'])->middleware(['feature:student_assistant_qr', 'throttle:30,1,assistant-report-store'])->name('student-assistant.attendance-reports.store');
     Route::get('/student-assistant/sessions/{session}/qr', [App\Http\Controllers\AttendanceQrTokenController::class, 'status'])->middleware('feature:student_assistant_qr')->name('student-assistant.qr.status');
-    Route::post('/student-assistant/sessions/{session}/qr', [App\Http\Controllers\AttendanceQrTokenController::class, 'generate'])->middleware(['feature:student_assistant_qr', 'throttle:12,1'])->name('student-assistant.qr.generate');
-    Route::post('/student-assistant/sessions/{session}/qr/rotate', [App\Http\Controllers\AttendanceQrTokenController::class, 'rotate'])->middleware(['feature:student_assistant_qr', 'throttle:12,1'])->name('student-assistant.qr.rotate');
-    Route::post('/student-assistant/sessions/{session}/qr/replace', [App\Http\Controllers\AttendanceQrTokenController::class, 'replace'])->middleware(['feature:student_assistant_qr', 'throttle:6,1'])->name('student-assistant.qr.replace');
+    Route::post('/student-assistant/sessions/{session}/qr', [App\Http\Controllers\AttendanceQrTokenController::class, 'generate'])->middleware(['feature:student_assistant_qr', 'throttle:12,1,assistant-qr-generate'])->name('student-assistant.qr.generate');
+    Route::post('/student-assistant/sessions/{session}/qr/rotate', [App\Http\Controllers\AttendanceQrTokenController::class, 'rotate'])->middleware(['feature:student_assistant_qr', 'throttle:12,1,assistant-qr-rotate'])->name('student-assistant.qr.rotate');
+    Route::post('/student-assistant/sessions/{session}/qr/replace', [App\Http\Controllers\AttendanceQrTokenController::class, 'replace'])->middleware(['feature:student_assistant_qr', 'throttle:6,1,assistant-qr-replace'])->name('student-assistant.qr.replace');
     Route::get('/profile', [PTController::class, 'profile'])->name('profile');
-    Route::post('/attendance/store', [AttendanceController::class, 'store'])->name('attendance.store')->middleware(['throttle:30,1', 'device.bound']);
+    Route::post('/attendance/store', [AttendanceController::class, 'store'])->name('attendance.store')->middleware(['throttle:30,1,attendance-store', 'device.bound']);
     Route::get('/attendance/records', [AttendanceController::class, 'index'])->name('attendance.records');
     Route::get('/attendance/history-data', [AttendanceController::class, 'historyData'])->name('attendance.history.data');
     Route::get('/attendance/history', [AttendanceController::class, 'index'])->name('attendance.history');
@@ -448,24 +448,24 @@ Route::middleware(['auth', 'student'])->group(function () {
 Route::middleware(['auth', 'admin.ip', 'admin.2fa'])->get('/notifications/poll', [App\Http\Controllers\HomeController::class, 'pollNotifications'])->name('notifications.poll');
 
 // QR Scan (student) - allow public access so guests can scan and login through the QR flow
-Route::get('/qr/scan/{token}', [App\Http\Controllers\QrAttendanceController::class, 'scan'])->middleware(['throttle:120,1', 'audit.attendance.qr'])->name('qr.scan');
+Route::get('/qr/scan/{token}', [App\Http\Controllers\QrAttendanceController::class, 'scan'])->middleware(['throttle:120,1,qr-scan-view', 'audit.attendance.qr'])->name('qr.scan');
 
 Route::middleware(['auth', 'student'])->group(function () {
-    Route::post('/qr/confirm', [App\Http\Controllers\QrAttendanceController::class, 'confirm'])->middleware(['throttle:30,1', 'audit.attendance.qr', 'device.bound'])->name('qr.confirm');
+    Route::post('/qr/confirm', [App\Http\Controllers\QrAttendanceController::class, 'confirm'])->middleware(['throttle:30,1,qr-confirm', 'audit.attendance.qr', 'device.bound'])->name('qr.confirm');
 
 
 
     // WebAuthn QR verification
-    Route::post('/qr/verify-options', [App\Http\Controllers\QrAttendanceController::class, 'verificationOptions'])->middleware('throttle:30,1')->name('qr.verify.options');
-    Route::post('/qr/verify-complete', [App\Http\Controllers\QrAttendanceController::class, 'completeVerification'])->middleware(['throttle:30,1', 'audit.attendance.qr', 'device.bound'])->name('qr.verify.complete');
+    Route::post('/qr/verify-options', [App\Http\Controllers\QrAttendanceController::class, 'verificationOptions'])->middleware('throttle:30,1,qr-verify-options')->name('qr.verify.options');
+    Route::post('/qr/verify-complete', [App\Http\Controllers\QrAttendanceController::class, 'completeVerification'])->middleware(['throttle:30,1,qr-verify-complete', 'audit.attendance.qr', 'device.bound'])->name('qr.verify.complete');
     
     // Direct QR Scanner Processing
-    Route::post('/qr/scan-process', [App\Http\Controllers\QrAttendanceController::class, 'processScan'])->name('qr.scan.process')->middleware(['throttle:30,1', 'audit.attendance.qr', 'device.bound']);
-    Route::post('/qr/scan-direct', [App\Http\Controllers\QrAttendanceController::class, 'processScan'])->name('qr.scan.direct')->middleware(['throttle:30,1', 'audit.attendance.qr', 'device.bound']);
+    Route::post('/qr/scan-process', [App\Http\Controllers\QrAttendanceController::class, 'processScan'])->name('qr.scan.process')->middleware(['throttle:30,1,qr-scan-process', 'audit.attendance.qr', 'device.bound']);
+    Route::post('/qr/scan-direct', [App\Http\Controllers\QrAttendanceController::class, 'processScan'])->name('qr.scan.direct')->middleware(['throttle:30,1,qr-scan-direct', 'audit.attendance.qr', 'device.bound']);
 
     // Continuous Presence Verification
-    Route::post('/student/presence-verify', [App\Http\Controllers\QrAttendanceController::class, 'verifyPresence'])->name('student.presence.verify')->middleware(['throttle:60,1', 'device.bound']);
-    Route::get('/student/active-presence-session', [App\Http\Controllers\QrAttendanceController::class, 'getActivePresenceSession'])->middleware('throttle:60,1')->name('student.presence.active');
+    Route::post('/student/presence-verify', [App\Http\Controllers\QrAttendanceController::class, 'verifyPresence'])->name('student.presence.verify')->middleware(['throttle:60,1,presence-verify', 'device.bound']);
+    Route::get('/student/active-presence-session', [App\Http\Controllers\QrAttendanceController::class, 'getActivePresenceSession'])->middleware('throttle:60,1,presence-active')->name('student.presence.active');
 
     // Student Parent Linking & Guardian Controls
     Route::post('/student/parent-link/generate-code', [App\Http\Controllers\HomeController::class, 'generateParentLinkCode'])->middleware('throttle:parent-link-code')->name('student.parent_link.generate_code');
@@ -513,15 +513,15 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     // QR Attendance for Teachers
     // Specific routes must come BEFORE the parameterized route
     Route::get('/qr/schedule-info', [App\Http\Controllers\QrAttendanceController::class, 'getScheduleInfo'])->name('qr.schedule');
-    Route::post('/qr/start', [App\Http\Controllers\QrAttendanceController::class, 'startTeacherSession'])->middleware('throttle:20,1')->name('qr.start');
-    Route::post('/qr/refresh', [App\Http\Controllers\QrAttendanceController::class, 'refreshTeacherToken'])->middleware('throttle:30,1')->name('qr.refresh');
-    Route::post('/qr/sessions/{session}/emergency', [App\Http\Controllers\AttendanceQrTokenController::class, 'emergency'])->middleware('throttle:6,1')->name('qr.emergency');
-    Route::post('/qr/sessions/{session}/extend', [App\Http\Controllers\AttendanceSessionControlController::class, 'extend'])->middleware('throttle:6,1')->name('qr.extend');
+    Route::post('/qr/start', [App\Http\Controllers\QrAttendanceController::class, 'startTeacherSession'])->middleware('throttle:20,1,teacher-qr-start')->name('qr.start');
+    Route::post('/qr/refresh', [App\Http\Controllers\QrAttendanceController::class, 'refreshTeacherToken'])->middleware('throttle:30,1,teacher-qr-refresh')->name('qr.refresh');
+    Route::post('/qr/sessions/{session}/emergency', [App\Http\Controllers\AttendanceQrTokenController::class, 'emergency'])->middleware('throttle:6,1,teacher-qr-emergency')->name('qr.emergency');
+    Route::post('/qr/sessions/{session}/extend', [App\Http\Controllers\AttendanceSessionControlController::class, 'extend'])->middleware('throttle:6,1,teacher-qr-extend')->name('qr.extend');
     Route::get('/qr/sessions/{session}/timeline', [App\Http\Controllers\AttendanceSessionControlController::class, 'timeline'])->name('qr.timeline');
-    Route::post('/qr/stop', [App\Http\Controllers\QrAttendanceController::class, 'stopTeacherSession'])->middleware('throttle:20,1')->name('qr.stop');
-    Route::post('/qr/override', [App\Http\Controllers\QrAttendanceController::class, 'overrideStudentStatus'])->middleware('throttle:60,1')->name('qr.override');
-    Route::get('/qr/clockins', [App\Http\Controllers\QrAttendanceController::class, 'getTeacherClockIns'])->name('qr.clockins');
-    Route::post('/qr/update-location', [App\Http\Controllers\QrAttendanceController::class, 'updateSessionLocation'])->middleware('throttle:30,1')->name('qr.update-location');
+    Route::post('/qr/stop', [App\Http\Controllers\QrAttendanceController::class, 'stopTeacherSession'])->middleware('throttle:20,1,teacher-qr-stop')->name('qr.stop');
+    Route::post('/qr/override', [App\Http\Controllers\QrAttendanceController::class, 'overrideStudentStatus'])->middleware('throttle:60,1,teacher-qr-override')->name('qr.override');
+    Route::get('/qr/clockins', [App\Http\Controllers\QrAttendanceController::class, 'getTeacherClockIns'])->middleware('throttle:120,1,teacher-qr-clockins')->name('qr.clockins');
+    Route::post('/qr/update-location', [App\Http\Controllers\QrAttendanceController::class, 'updateSessionLocation'])->middleware('throttle:30,1,teacher-qr-location')->name('qr.update-location');
     // Parameterized route comes last
     Route::get('/qr/{subjectCode}', [App\Http\Controllers\QrAttendanceController::class, 'showTeacherQrPage'])->name('qr');
     

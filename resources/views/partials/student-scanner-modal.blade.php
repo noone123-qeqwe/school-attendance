@@ -230,6 +230,7 @@
 let html5QrScanner = null;
 let isScannerStarting = false;
 let isScannerRunning = false;
+let scannerStartSerial = 0;
 let isScanInFlight = false;
 let currentFacingMode = "environment";
 let torchEnabled = false;
@@ -241,12 +242,18 @@ let studentGeoRequestSerial = 0;
 let studentGeoAbortController = null;
 let lastStudentGpsError = null;
 let studentLocationWatchId = null;
+let scanAttemptSerial = 0;
 let currentScannerMode = 'scan';
 let autoCloseTimer = null;
 let autoCloseCountdownInterval = null;
+const scannerGpsVerificationEnabled = @json(app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification'));
 const studentScannerPageUrl = @json(route('mobile.scan'));
 const studentDashboardUrl = @json(route('home'));
 const isDedicatedStudentScannerPage = @json(request()->routeIs('mobile.scan'));
+
+function getScannerCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
+}
 
 function syncPinBoxesFromBacking() {
     const backing = document.getElementById('directSessionCodeInput');
@@ -270,6 +277,11 @@ function syncBackingFromPinBoxes() {
 
 function updateScannerGpsStatus(state, message) {
     document.querySelectorAll('#scannerGpsBadge, #scannerCodeGpsBadge').forEach(badge => {
+        if (!scannerGpsVerificationEnabled) {
+            badge.style.display = 'none';
+            return;
+        }
+        badge.style.display = '';
         badge.setAttribute('data-gps-state', state);
         badge.className = 'sf-pill ' + (state === 'ready' ? 'is-emerald' : (state === 'error' ? 'is-danger' : 'is-amber'));
         const textEl = badge.querySelector('.scanner-gps-text');
@@ -278,6 +290,10 @@ function updateScannerGpsStatus(state, message) {
 }
 
 function startContinuousLocationWatch() {
+    if (!scannerGpsVerificationEnabled) {
+        updateScannerGpsStatus('disabled', 'GPS check disabled');
+        return;
+    }
     if (!navigator.geolocation) {
         updateScannerGpsStatus('error', 'Location unsupported on this browser');
         return;
@@ -288,17 +304,20 @@ function startContinuousLocationWatch() {
         pos => {
             if (!pos || !pos.coords) return;
             const acc = pos.coords.accuracy || 0;
-            const fixTs = Number(pos.timestamp);
+            const fixTs = Math.round(Number(pos.timestamp));
             if (!Number.isFinite(acc) || acc <= 0 || !Number.isFinite(fixTs)) return;
 
             if (window.GpsSampler) {
+                // Protect precise <=50m fixes from coarse spike dilution while still tracking 51-100m
+                // coarse indoor fixes when no precise fix is available; staleAfterMs 4s keeps timestamp fresh
+                // while maxAgeMs 12s tolerates normal Android/iOS GNSS lag.
                 const merged = window.GpsSampler.mergeContinuousSamples(studentGeoSamples, pos, {
-                    windowMs: 15000, maxAcceptableAccuracy: 50, maxBufferSize: 5,
+                    windowMs: 12000, maxAcceptableAccuracy: 50, maxBufferSize: 5,
                 });
                 studentGeoSamples = merged.buffer;
                 const candidate = merged.estimate;
                 if (candidate && window.GpsSampler.shouldReplaceContinuousFix(studentGeoCoords, candidate, {
-                    staleAfterMs: 15000, maxAcceptableAccuracy: 50,
+                    staleAfterMs: 4000, maxAgeMs: 12000, maxAcceptableAccuracy: 50,
                 })) {
                     studentGeoCoords = { lat: candidate.lat, lng: candidate.lng, acc: candidate.acc, timestamp: candidate.timestamp };
                     studentGeoTimestamp = candidate.timestamp;
@@ -310,15 +329,18 @@ function startContinuousLocationWatch() {
                 const validCoords = Number.isFinite(lat) && Number.isFinite(lng)
                     && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
                     && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001);
-                if (validCoords && (!studentGeoCoords || acc <= (studentGeoCoords.acc || Infinity) || (Date.now() - studentGeoTimestamp > 15000 && acc <= 50))) {
+                if (validCoords && (!studentGeoCoords || acc <= (studentGeoCoords.acc || Infinity) || (Date.now() - studentGeoTimestamp > 4000 && acc <= 100))) {
                     studentGeoCoords = { lat: lat, lng: lng, acc: acc, timestamp: fixTs };
                     studentGeoTimestamp = fixTs;
                     lastStudentGpsError = null;
                 }
             }
 
-            if (studentGeoCoords && studentGeoCoords.acc <= 50) {
+            const isFresh = studentGeoCoords && (Date.now() - studentGeoTimestamp < 12000);
+            if (isFresh && studentGeoCoords.acc <= 50) {
                 updateScannerGpsStatus('ready', `Location ready (±${Math.round(studentGeoCoords.acc)}m)`);
+            } else if (isFresh && studentGeoCoords.acc <= 100) {
+                updateScannerGpsStatus('searching', `Indoor GPS (±${Math.round(studentGeoCoords.acc)}m)...`);
             } else {
                 updateScannerGpsStatus('searching', `Refining GPS (±${Math.round(acc)}m)...`);
             }
@@ -342,14 +364,53 @@ function stopContinuousLocationWatch() {
         try { studentGeoAbortController.abort(); } catch (_) {}
         studentGeoAbortController = null;
     }
+    studentGeoPromise = null;
 }
 
 function refreshStudentLocation(force = false) {
-    if (!navigator.geolocation || !window.GpsSampler) return Promise.resolve(null);
+    if (!scannerGpsVerificationEnabled || !navigator.geolocation) return Promise.resolve(null);
     const now = Date.now();
-    if (!force && studentGeoCoords && (now - studentGeoTimestamp < 5500) && (studentGeoCoords.acc <= 50)) {
+    if (force) {
+        studentGeoCoords = null;
+        studentGeoTimestamp = 0;
+        studentGeoSamples = [];
+        lastStudentGpsError = null;
+    } else if (studentGeoCoords && (now - studentGeoTimestamp < 5500) && (studentGeoCoords.acc <= 50)) {
         return Promise.resolve(studentGeoCoords);
     }
+
+    if (!window.GpsSampler) {
+        return new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = Number(pos?.coords?.latitude);
+                    const lng = Number(pos?.coords?.longitude);
+                    const acc = Number(pos?.coords?.accuracy);
+                    const ts = Math.round(Number(pos?.timestamp));
+                    const valid = Number.isFinite(lat) && Number.isFinite(lng) && Number.isFinite(acc) && acc > 0 && acc <= 100
+                        && Number.isFinite(ts) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+                        && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001);
+                    if (valid) {
+                        const coords = { lat, lng, acc, timestamp: ts };
+                        studentGeoCoords = coords;
+                        studentGeoTimestamp = ts;
+                        lastStudentGpsError = null;
+                        updateScannerGpsStatus(acc <= 50 ? 'ready' : 'searching', `${acc <= 50 ? 'Location ready' : 'Indoor GPS'} (±${Math.round(acc)}m)`);
+                        resolve(coords);
+                    } else {
+                        lastStudentGpsError = { reason: Number.isFinite(acc) ? 'low_accuracy' : 'unavailable', bestRawAccuracy: Number.isFinite(acc) ? acc : null };
+                        resolve(null);
+                    }
+                },
+                (err) => {
+                    lastStudentGpsError = { reason: err && err.code === 1 ? 'permission_denied' : 'timeout', bestRawAccuracy: null };
+                    resolve(null);
+                },
+                { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+            );
+        });
+    }
+
     if (studentGeoPromise && !force) return studentGeoPromise;
 
     if (studentGeoAbortController) {
@@ -364,7 +425,7 @@ function refreshStudentLocation(force = false) {
         signal: controller ? controller.signal : undefined,
         timeoutMs: 5000, settleMs: 1800, maxAgeMs: 10000, targetAccuracy: 15, maxAcceptableAccuracy: 50,
         minClusterSamples: 2, allowSingleFallback: true, requireClusterIfDisagreeing: true,
-        fallbackToBestCoarse: true, maxSamples: 5,
+        fallbackToBestCoarse: true, maxSamples: 5, maxSpreadMeters: 60,
         onSample: ({ estimate, bestRawAccuracy, sampleCount }) => {
             if (requestSerial !== studentGeoRequestSerial) return;
             if (estimate) updateScannerGpsStatus('searching', `Locking GPS (±${Math.round(estimate.acc)}m${sampleCount > 1 ? `, ${sampleCount} fixes` : ''})...`);
@@ -374,6 +435,7 @@ function refreshStudentLocation(force = false) {
         if (requestSerial !== studentGeoRequestSerial) return null;
         studentGeoPromise = null;
         if (studentGeoAbortController === controller) studentGeoAbortController = null;
+        if (result.reason === 'aborted') return null;
 
         if (result.ok && result.fix && result.fix.acc <= 100) {
             const coords = { lat: result.fix.lat, lng: result.fix.lng, acc: result.fix.acc, timestamp: result.fix.timestamp };
@@ -389,9 +451,9 @@ function refreshStudentLocation(force = false) {
             return coords;
         }
 
-        // Preserve a fresh continuous-watch fix on stationary phones if capturePosition timed out.
+        // Preserve a fresh continuous-watch fix on stationary phones if non-forced capture timed out.
         const finishNow = Date.now();
-        if (result.reason !== 'permission_denied' && result.reason !== 'aborted' && result.reason !== 'unstable'
+        if (!force && result.reason !== 'permission_denied' && result.reason !== 'unstable'
             && studentGeoCoords && (finishNow - studentGeoTimestamp < 12000) && studentGeoCoords.acc <= 100) {
             lastStudentGpsError = null;
             if (studentGeoCoords.acc <= 50) {
@@ -543,8 +605,12 @@ function openStudentScanner(initialMode = 'scan', autoPaste = false) {
     }
     const modal = document.getElementById('studentScannerModal');
     if (!modal) return;
-    startContinuousLocationWatch();
-    refreshStudentLocation(true);
+    if (scannerGpsVerificationEnabled) {
+        startContinuousLocationWatch();
+        refreshStudentLocation(true);
+    } else {
+        updateScannerGpsStatus('disabled', 'GPS check disabled');
+    }
     currentScannerMode = initialMode;
     modal.style.display = 'flex';
     resetScannerView();
@@ -554,9 +620,12 @@ function openStudentScanner(initialMode = 'scan', autoPaste = false) {
 
 let isNavigatingAwayFromScanner = false;
 
-function stopCameraStreamsNow() {
+function stopCameraStreamsNow(resetStarting = true) {
     isScannerRunning = false;
-    isScannerStarting = false;
+    if (resetStarting) {
+        scannerStartSerial++;
+        isScannerStarting = false;
+    }
     const reader = document.getElementById('reader');
     if (reader) {
         reader.querySelectorAll('video').forEach(v => {
@@ -568,14 +637,14 @@ function stopCameraStreamsNow() {
     }
 }
 
-async function safeStopScanner() {
+async function safeStopScanner(resetStarting = true) {
     if (html5QrScanner) {
         try {
             const state = typeof html5QrScanner.getState === 'function' ? html5QrScanner.getState() : null;
             if (state === 2 || state === 3 || isScannerRunning) await html5QrScanner.stop();
         } catch (e) {}
     }
-    stopCameraStreamsNow();
+    stopCameraStreamsNow(resetStarting);
     const loadingOverlay = document.getElementById('scannerLoadingOverlay');
     if (loadingOverlay) loadingOverlay.style.display = 'none';
     const laser = document.getElementById('scannerLaser');
@@ -587,8 +656,8 @@ async function safeStopScanner() {
     if (flipBtn) flipBtn.style.display = 'none';
 }
 
-async function safeClearScanner() {
-    await safeStopScanner();
+async function safeClearScanner(resetStarting = true) {
+    await safeStopScanner(resetStarting);
     if (html5QrScanner) {
         try { await html5QrScanner.clear(); } catch (e) {}
         html5QrScanner = null;
@@ -608,10 +677,10 @@ async function waitForHtml5Qrcode(maxWaitMs = 3000) {
 
 async function startHtml5Scanner() {
     if (currentScannerMode !== 'scan') return;
-    if (isScannerStarting || isScannerRunning) {
+    if (isScannerStarting) return;
+    if (isScannerRunning) {
         const activeVideo = document.querySelector('#reader video');
-        if (isScannerRunning && activeVideo && !activeVideo.paused && !activeVideo.ended && activeVideo.readyState >= 2) return;
-        isScannerStarting = false;
+        if (activeVideo && !activeVideo.paused && !activeVideo.ended && activeVideo.readyState >= 2) return;
         isScannerRunning = false;
     }
 
@@ -629,21 +698,30 @@ async function startHtml5Scanner() {
         showCameraError("unsupported", "Camera scanning is unavailable on this browser. Use the 6-digit PIN instead.");
         return;
     }
-    const libLoaded = await waitForHtml5Qrcode();
-    if (!libLoaded) {
-        if (loadingOverlay) loadingOverlay.style.display = 'none';
-        showCameraError("init_failed", "Unable to initialize the QR scanner. Please retry.");
-        return;
-    }
-    if (currentScannerMode !== 'scan') {
-        if (loadingOverlay) loadingOverlay.style.display = 'none';
-        return;
-    }
 
+    const mySerial = ++scannerStartSerial;
     isScannerStarting = true;
+    const isSuperseded = () => (mySerial !== scannerStartSerial || currentScannerMode !== 'scan');
+
     try {
-        await safeClearScanner();
-        if (currentScannerMode !== 'scan') { isScannerStarting = false; return; }
+        const libLoaded = await waitForHtml5Qrcode();
+        if (isSuperseded()) {
+            if (mySerial === scannerStartSerial) isScannerStarting = false;
+            if (loadingOverlay) loadingOverlay.style.display = 'none';
+            return;
+        }
+        if (!libLoaded) {
+            isScannerStarting = false;
+            if (loadingOverlay) loadingOverlay.style.display = 'none';
+            showCameraError("init_failed", "Unable to initialize the QR scanner. Please retry.");
+            return;
+        }
+
+        await safeClearScanner(false);
+        if (isSuperseded()) {
+            if (mySerial === scannerStartSerial) isScannerStarting = false;
+            return;
+        }
         if (loadingOverlay) loadingOverlay.style.display = 'flex';
         const readerContainer = document.getElementById('reader');
         if (readerContainer) readerContainer.innerHTML = '';
@@ -665,14 +743,28 @@ async function startHtml5Scanner() {
             started = true;
         } catch (err1) {
             lastError = err1;
+            if (isSuperseded()) {
+                if (mySerial === scannerStartSerial) isScannerStarting = false;
+                return;
+            }
             if (err1.name === 'NotAllowedError' || err1.name === 'PermissionDeniedError') throw err1;
             try { await html5QrScanner.clear(); } catch (e) {}
             html5QrScanner = new Html5Qrcode("reader");
         }
 
-        if (!started && currentScannerMode === 'scan') {
+        if (started && isSuperseded()) {
+            safeStopScanner(false);
+            if (mySerial === scannerStartSerial) isScannerStarting = false;
+            return;
+        }
+
+        if (!started && !isSuperseded()) {
             try {
                 const cameras = await Html5Qrcode.getCameras();
+                if (isSuperseded()) {
+                    if (mySerial === scannerStartSerial) isScannerStarting = false;
+                    return;
+                }
                 if (cameras && cameras.length > 0) {
                     let sel = cameras[0];
                     if (currentFacingMode === 'environment') {
@@ -687,21 +779,30 @@ async function startHtml5Scanner() {
                 }
             } catch (err2) {
                 lastError = err2;
+                if (isSuperseded()) {
+                    if (mySerial === scannerStartSerial) isScannerStarting = false;
+                    return;
+                }
                 if (err2.name === 'NotAllowedError' || err2.name === 'PermissionDeniedError') throw err2;
                 try { await html5QrScanner.clear(); } catch (e) {}
                 html5QrScanner = new Html5Qrcode("reader");
             }
         }
 
-        if (!started && currentScannerMode === 'scan') {
+        if (!started && !isSuperseded()) {
             await html5QrScanner.start({ facingMode: { ideal: currentFacingMode } }, qrConfig, onQrScanSuccess);
             started = true;
         }
 
+        if (isSuperseded()) {
+            if (started) safeStopScanner(false);
+            if (mySerial === scannerStartSerial) isScannerStarting = false;
+            return;
+        }
         if (!started) throw lastError || new Error("Unable to start scanner");
-        if (currentScannerMode !== 'scan') { safeStopScanner(); return; }
         onScannerSuccessfullyStarted();
     } catch (err) {
+        if (mySerial !== scannerStartSerial) return;
         isScannerStarting = false;
         isScannerRunning = false;
         if (loadingOverlay) loadingOverlay.style.display = 'none';
@@ -838,7 +939,8 @@ function extractQrToken(raw) {
     if (str.includes('/qr/scan/')) {
         const parts = str.split('/qr/scan/');
         let tail = parts[1] ? parts[1].split('?')[0].split('#')[0] : '';
-        token = decodeURIComponent(tail).replace(/['".,;:)\/]+$/, '').trim();
+        try { tail = decodeURIComponent(tail); } catch (_) {}
+        token = tail.replace(/['".,;:)\/]+$/, '').trim();
     } else if (candidateUrl) {
         try {
             const urlObj = new URL(candidateUrl);
@@ -854,19 +956,26 @@ function extractQrToken(raw) {
     }
 
     if (!token && !code) {
-        const pinMatch = str.match(/(?:code|pin|session|attendance)[:\s#\-_]*([0-9]{3})[\s\-_]*([0-9]{3})\b/i) ||
-                         str.match(/(?:code|pin|session|attendance)[:\s#\-_]*([0-9]{6})\b/i) ||
-                         str.match(/(?<![0-9])([0-9]{3})[\s\-_]+([0-9]{3})(?![0-9])/) ||
-                         str.match(/(?<![0-9])([0-9]{6})(?![0-9])/);
-        if (pinMatch) {
-            code = pinMatch[1] ? (pinMatch[2] ? pinMatch[1] + pinMatch[2] : pinMatch[1]) : pinMatch[0].replace(/\D/g, '');
+        // Detect raw QR tokens (signed aqr.* or >=16-char token with strict token charset) BEFORE
+        // matching 6-digit substrings, so random digit runs inside hex HMAC tokens stay intact
+        // while prefixed PIN strings (e.g. "AttendanceCode:849201") still parse as PINs.
+        if ((str.startsWith('aqr.') || str.length >= 16) && /^[A-Za-z0-9._-]+$/.test(str)) {
+            token = str;
         } else {
-            const cleanAlphaNum = str.replace(/[^0-9A-Za-z]/g, '');
-            if (cleanAlphaNum.length >= 4 && cleanAlphaNum.length <= 10 && !str.includes('/')) {
-                const endDigits = cleanAlphaNum.match(/[0-9]{6}$/);
-                code = endDigits ? endDigits[0] : cleanAlphaNum;
+            const pinMatch = str.match(/(?:code|pin|session|attendance)[:\s#\-_]*([0-9]{3})[\s\-_]*([0-9]{3})\b/i) ||
+                             str.match(/(?:code|pin|session|attendance)[:\s#\-_]*([0-9]{6})\b/i) ||
+                             str.match(/(?<![0-9])([0-9]{3})[\s\-_]+([0-9]{3})(?![0-9])/) ||
+                             str.match(/(?<![0-9])([0-9]{6})(?![0-9])/);
+            if (pinMatch) {
+                code = pinMatch[1] ? (pinMatch[2] ? pinMatch[1] + pinMatch[2] : pinMatch[1]) : pinMatch[0].replace(/\D/g, '');
             } else {
-                token = str;
+                const cleanAlphaNum = str.replace(/[^0-9A-Za-z]/g, '');
+                if (cleanAlphaNum.length >= 4 && cleanAlphaNum.length <= 10 && !str.includes('/')) {
+                    const endDigits = cleanAlphaNum.match(/[0-9]{6}$/);
+                    code = endDigits ? endDigits[0] : cleanAlphaNum;
+                } else {
+                    token = str;
+                }
             }
         }
     }
@@ -891,18 +1000,22 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
     window.triggerHaptic?.('medium');
 
     const parsedData = extractQrToken(decodedText);
-    const resolvedMethod = (method === 'code' || currentScannerMode === 'code' || (parsedData.code && !parsedData.token)) ? 'code' : 'qr';
+    const resolvedMethod = (!parsedData.token && (method === 'code' || currentScannerMode === 'code' || Boolean(parsedData.code))) ? 'code' : 'qr';
     const processingText = document.querySelector('#scannerProcessingOverlay .processing-sub');
-    if (processingText) processingText.textContent = 'Checking location...';
-    if (hint) hint.textContent = 'Checking location...';
+    const thisAttempt = ++scanAttemptSerial;
 
     let scanLocation = null;
     let localGpsFailed = false;
-    if (@json(app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification'))) {
+    if (scannerGpsVerificationEnabled) {
+        if (processingText) processingText.textContent = 'Checking location...';
+        if (hint) hint.textContent = 'Checking location...';
         try { scanLocation = await refreshStudentLocation(false); } catch (e) {}
+        if (!isScanInFlight || thisAttempt !== scanAttemptSerial) return;
         if (!scanLocation) {
             localGpsFailed = true;
         }
+    } else {
+        if (processingText) processingText.textContent = 'Verifying attendance...';
     }
 
     const devKey = (typeof window.getOrCreateDeviceKey === 'function')
@@ -911,7 +1024,7 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
 
     const payload = {
         token: parsedData.token || (resolvedMethod === 'code' ? parsedData.code : ''),
-        code: parsedData.code || parsedData.token || '',
+        code: parsedData.code || '',
         method: resolvedMethod,
         device_key: devKey,
         device_fingerprint: devKey,
@@ -927,19 +1040,32 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
             credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'X-CSRF-TOKEN': getScannerCsrfToken(),
                 'Accept': 'application/json',
                 'X-Device-Key': devKey,
                 'X-Device-Fingerprint': devKey
             },
             body: JSON.stringify(payload)
         });
-        let data = await response.json();
+        if (!isScanInFlight || thisAttempt !== scanAttemptSerial) return;
+        let data = await response.json().catch(() => ({}));
         if (overlay) overlay.style.display = 'none';
+
+        if (!response.ok && (!data || !data.message)) {
+            if (response.status === 419) {
+                data = { error_type: 'session_expired', message: 'Your login session expired. Please refresh this page and try again.' };
+            } else if (response.status === 429) {
+                data = { error_type: 'rate_limited', message: 'Too many scan attempts. Please wait a few seconds and try again.' };
+            } else {
+                data = { message: 'Server returned an unexpected response (' + response.status + '). Please try again.' };
+            }
+        }
 
         if (response.ok && data.verification_url) {
             const destination = new URL(data.verification_url, window.location.origin);
             if (destination.origin === window.location.origin && destination.pathname.startsWith('/qr/scan/')) {
+                isScanInFlight = false;
+                if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
                 window.location.assign(destination.href);
                 return;
             }
@@ -969,6 +1095,7 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
             renderScanError(data);
         }
     } catch (error) {
+        if (!isScanInFlight || thisAttempt !== scanAttemptSerial) return;
         if (overlay) overlay.style.display = 'none';
         renderScanError({ message: 'Network connection failed. Please check your connection and try again.' });
     }
@@ -1030,6 +1157,7 @@ function renderScanSuccess(data) {
         }
     }
 
+    try { sessionStorage.removeItem('sf_presence_none_until'); } catch (_) {}
     window.studentPresenceGuardian?.syncActiveSession(true);
     document.getElementById('resultSubject').textContent = (data.subject || 'Subject') + (data.subject_code ? ' (' + data.subject_code + ')' : '');
     document.getElementById('resultInstructor').textContent = data.instructor || 'Instructor';
@@ -1106,7 +1234,9 @@ function closeOutsideRangePopup() {
 
 function retryCurrentScanMode() {
     lastStudentGpsError = null;
-    refreshStudentLocation(true);
+    if (scannerGpsVerificationEnabled) {
+        refreshStudentLocation(true);
+    }
     resetScannerView();
     switchScannerMode(currentScannerMode === 'code' ? 'code' : 'scan');
 }
@@ -1190,11 +1320,11 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'toggle-torch': toggleTorch(); break;
             case 'flip-camera':
                 currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
-                startHtml5Scanner();
+                safeClearScanner().then(() => startHtml5Scanner());
                 break;
             case 'result-done': finishScanAndRefresh(); break;
             case 'result-retry': retryCurrentScanMode(); break;
-            case 'outside-retry-scan': closeOutsideRangePopup(); retryCurrentScanMode(); switchScannerMode('scan'); break;
+            case 'outside-retry-scan': closeOutsideRangePopup(); retryCurrentScanMode(); break;
             case 'outside-enter-code': closeOutsideRangePopup(); resetScannerView(); switchScannerMode('code'); break;
             case 'close-outside-popup': closeOutsideRangePopup(); break;
         }
@@ -1202,7 +1332,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('studentScannerModal')?.addEventListener('click', handleModalAction, true);
     document.getElementById('outsideRangePopupModal')?.addEventListener('click', handleModalAction, true);
-    window.addEventListener('pagehide', () => stopCameraStreamsNow());
+    window.addEventListener('pagehide', () => {
+        scanAttemptSerial++;
+        isScanInFlight = false;
+        stopCameraStreamsNow();
+        stopContinuousLocationWatch();
+    });
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
+        isScanInFlight = false;
+        isScannerStarting = false;
+        isScannerRunning = false;
+        const overlay = document.getElementById('scannerProcessingOverlay');
+        if (overlay) overlay.style.display = 'none';
+        const codeBtn = document.getElementById('codeSubmitBtn');
+        if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
+        const modal = document.getElementById('studentScannerModal');
+        const resultView = document.getElementById('scannerResultView');
+        const showingResult = resultView && resultView.style.display !== 'none';
+        if (modal && modal.style.display !== 'none' && !showingResult) {
+            if (scannerGpsVerificationEnabled) {
+                stopContinuousLocationWatch();
+                startContinuousLocationWatch();
+                refreshStudentLocation(true);
+            }
+            if (currentScannerMode === 'scan') {
+                startHtml5Scanner();
+            }
+        }
+    });
     window.addEventListener('beforeunload', () => {
         if (!isNavigatingAwayFromScanner) stopCameraStreamsNow();
     });

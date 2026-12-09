@@ -139,10 +139,17 @@
                 try {
                     const skipUntil = Number(sessionStorage.getItem(this.noneCacheKey) || 0);
                     if (skipUntil > Date.now()) {
+                        if (!this.resyncTimer) {
+                            this.resyncTimer = setTimeout(() => {
+                                this.resyncTimer = null;
+                                this.syncActiveSession(false);
+                            }, Math.max(1000, skipUntil - Date.now() + 250));
+                        }
                         return;
                     }
                 } catch (e) {}
             } else {
+                if (this.resyncTimer) { clearTimeout(this.resyncTimer); this.resyncTimer = null; }
                 try { sessionStorage.removeItem(this.noneCacheKey); } catch (e) {}
             }
 
@@ -174,8 +181,25 @@
             return !['disabled', 'peer_verified', 'manual_verified', 'completed', 'escaped'].includes(mStatus);
         }
 
+        maxAcceptableAccuracyForRadius(radius) {
+            const numericRadius = Number(radius ?? 50);
+            if (!Number.isFinite(numericRadius) || numericRadius <= 50) return 50;
+            return Math.min(100, Math.max(50, Math.round(numericRadius * 0.65 * 10) / 10));
+        }
+
+        scheduleDisabledSync() {
+            if (this.timer) { clearInterval(this.timer); this.timer = null; }
+            this.timer = setInterval(() => {
+                if (!document.hidden && this.activeSession?.monitoring_status === 'disabled') {
+                    this.syncActiveSession(true);
+                }
+            }, 45000);
+        }
+
         startMonitoring(sessionData) {
+            if (this.endHideTimer) { clearTimeout(this.endHideTimer); this.endHideTimer = null; }
             this.activeSession = sessionData;
+            this.consecutiveLocalGpsFailures = 0;
             if (this.container) this.container.style.display = 'block';
 
             if (this.badgeEl) this.badgeEl.textContent = sessionData.subject_code || 'Class';
@@ -194,11 +218,7 @@
                 // Lightweight state sync for disabled-geofence sessions so mid-session geofence
                 // activation (0 -> >0) or session close is picked up without page reload.
                 if (sessionData.monitoring_status === 'disabled' && sessionData.status !== 'Escaped') {
-                    this.timer = setInterval(() => {
-                        if (!document.hidden && this.activeSession?.monitoring_status === 'disabled') {
-                            this.syncActiveSession(true);
-                        }
-                    }, 45000);
+                    this.scheduleDisabledSync();
                 }
                 return;
             }
@@ -217,8 +237,10 @@
         }
 
         stopMonitoring() {
-            if (this.timer) clearInterval(this.timer);
-            if (this.countdownTimer) clearInterval(this.countdownTimer);
+            if (this.timer) { clearInterval(this.timer); this.timer = null; }
+            if (this.countdownTimer) { clearInterval(this.countdownTimer); this.countdownTimer = null; }
+            if (this.resyncTimer) { clearTimeout(this.resyncTimer); this.resyncTimer = null; }
+            if (this.endHideTimer) { clearTimeout(this.endHideTimer); this.endHideTimer = null; }
             this.activeSession = null;
             if (this.container) this.container.style.display = 'none';
         }
@@ -262,11 +284,13 @@
                 }
 
                 if (window.GpsSampler) {
+                    const maxAcc = this.maxAcceptableAccuracyForRadius(this.activeSession?.radius);
                     const result = await window.GpsSampler.capturePosition({
                         timeoutMs: 8000,
                         settleMs: 2200,
                         targetAccuracy: 20,
-                        maxAcceptableAccuracy: 50,
+                        maxAcceptableAccuracy: maxAcc,
+                        maxSpreadMeters: Math.max(60, maxAcc),
                         maxSamples: 4,
                         minClusterSamples: 2,
                         allowSingleFallback: true,
@@ -275,6 +299,7 @@
                     });
 
                     if (result.ok && result.fix) {
+                        this.consecutiveLocalGpsFailures = 0;
                         await this.sendVerificationPayload({
                             latitude: result.fix.lat,
                             longitude: result.fix.lng,
@@ -292,11 +317,14 @@
                                 ? 'Location permission denied'
                                 : 'Location unavailable',
                         };
-                        await this.reportLocationFailure(fallbackErr);
-                        this.handleLocationError(fallbackErr.message, fallbackErr.code);
+                        const serverUpdated = await this.reportLocationFailure(fallbackErr);
+                        if (!serverUpdated) {
+                            this.handleLocationError(fallbackErr.message, fallbackErr.code);
+                        }
                         return;
                     }
 
+                    this.consecutiveLocalGpsFailures = (this.consecutiveLocalGpsFailures || 0) + 1;
                     if (this.activeSession?.monitoring_status !== 'warning') {
                         this.updateUiState({
                             status: this.activeSession?.status || 'Present',
@@ -306,12 +334,19 @@
                                 : 'GPS signal temporarily unstable. Retrying on next check.',
                         });
                     }
+                    // Periodically sync server state during prolonged local GPS outages so server-side
+                    // warning/grace/Escaped transitions surface immediately instead of hiding silently.
+                    if (this.consecutiveLocalGpsFailures >= 2) {
+                        this.consecutiveLocalGpsFailures = 0;
+                        await this.syncActiveSession(true);
+                    }
                     return;
                 }
 
                 await new Promise((resolve) => {
                     navigator.geolocation.getCurrentPosition(
                         async (position) => {
+                            this.consecutiveLocalGpsFailures = 0;
                             await this.sendVerificationPayload({
                                 latitude: position.coords.latitude,
                                 longitude: position.coords.longitude,
@@ -321,8 +356,18 @@
                             resolve();
                         },
                         async (error) => {
-                            await this.reportLocationFailure(error);
-                            this.handleLocationError(error.message, error.code);
+                            if (error && error.code === 3) {
+                                this.consecutiveLocalGpsFailures = (this.consecutiveLocalGpsFailures || 0) + 1;
+                                if (this.consecutiveLocalGpsFailures >= 2) {
+                                    this.consecutiveLocalGpsFailures = 0;
+                                    await this.syncActiveSession(true);
+                                }
+                            } else {
+                                const serverUpdated = await this.reportLocationFailure(error);
+                                if (!serverUpdated) {
+                                    this.handleLocationError(error?.message, error?.code);
+                                }
+                            }
                             resolve();
                         },
                         { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
@@ -364,16 +409,23 @@
                     })
                 });
 
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
+                if (data && (data.session_active === false || data.monitoring_status === 'completed')) {
+                    this.handleSessionEnded(data);
+                    return true;
+                }
                 if (data && (data.success || data.monitoring_status)) {
                     this.updateUiState(data);
+                    return true;
                 }
             } catch (e) {
                 console.warn('[PresenceGuardian] Error reporting failure:', e);
             }
+            return false;
         }
 
         async sendVerificationPayload(coords) {
+            if (!this.activeSession) return;
             const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const devKey = (typeof window.getOrCreateDeviceKey === 'function')
                 ? window.getOrCreateDeviceKey()
@@ -394,13 +446,13 @@
                         latitude: coords.latitude,
                         longitude: coords.longitude,
                         accuracy: coords.accuracy,
-                        location_timestamp_ms: coords.timestamp,
+                        location_timestamp_ms: Math.round(Number(coords.timestamp)),
                         device_key: devKey,
                         device_fingerprint: devKey
                     })
                 });
 
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
 
                 if (!res.ok) {
                     console.warn('[PresenceGuardian] Verification server error:', data);
@@ -431,6 +483,13 @@
         }
 
         handleSessionEnded(data) {
+            if (this.timer) { clearInterval(this.timer); this.timer = null; }
+            if (this.countdownTimer) { clearInterval(this.countdownTimer); this.countdownTimer = null; }
+            if (this.resyncTimer) { clearTimeout(this.resyncTimer); this.resyncTimer = null; }
+            if (this.endHideTimer) { clearTimeout(this.endHideTimer); this.endHideTimer = null; }
+            if (this.activeSession) {
+                this.activeSession.monitoring_status = 'completed';
+            }
             if (this.pulseDot) {
                 this.pulseDot.style.background = '#94a3b8';
                 this.pulseDot.style.boxShadow = 'none';
@@ -440,7 +499,8 @@
             if (this.subTitleEl) this.subTitleEl.textContent = `Final Status: ${data.status || 'Recorded'}`;
             if (this.graceContainer) this.graceContainer.style.display = 'none';
 
-            setTimeout(() => {
+            this.endHideTimer = setTimeout(() => {
+                this.endHideTimer = null;
                 this.stopMonitoring();
             }, 6000);
         }
@@ -461,7 +521,13 @@
             if (this.activeSession && data) {
                 if (data.status !== undefined) this.activeSession.status = data.status;
                 if (data.monitoring_status !== undefined) this.activeSession.monitoring_status = data.monitoring_status;
-                if (data.radius !== undefined) this.activeSession.radius = data.radius;
+                if (data.radius !== undefined) {
+                    this.activeSession.radius = data.radius;
+                    if (this.radiusVal) {
+                        const rad = Number(data.radius);
+                        this.radiusVal.textContent = (Number.isFinite(rad) && rad > 0) ? `${Math.round(rad)}m` : 'Off';
+                    }
+                }
             }
 
             if (data.status === 'Escaped' || data.monitoring_status === 'escaped') {
@@ -486,8 +552,13 @@
                 return;
             }
 
-            if (data.monitoring_status === 'disabled' || Number(data.radius) === 0) {
-                if (this.timer) { clearInterval(this.timer); this.timer = null; }
+            if (data.session_active === false || data.monitoring_status === 'completed') {
+                this.handleSessionEnded(data);
+                return;
+            }
+
+            const hasExplicitZeroRadius = data.radius !== undefined && data.radius !== null && data.radius !== '' && Number(data.radius) === 0;
+            if (data.monitoring_status === 'disabled' || hasExplicitZeroRadius) {
                 if (this.card) this.card.style.border = '1px solid rgba(96, 165, 250, 0.45)';
                 if (this.pulseDot) {
                     this.pulseDot.style.background = '#60a5fa';
@@ -505,6 +576,7 @@
                 if (this.graceContainer) this.graceContainer.style.display = 'none';
                 if (this.escapedBanner) this.escapedBanner.style.display = 'none';
                 if (this.countdownTimer) clearInterval(this.countdownTimer);
+                this.scheduleDisabledSync();
                 return;
             }
 

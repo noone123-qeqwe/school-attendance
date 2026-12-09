@@ -41,21 +41,25 @@ class RecordQrAttendanceAction
         );
 
         if ($matchingSchedules->isNotEmpty()) {
+            $tz = $now->getTimezone();
             $todaySchedule = $matchWindowSlot
-                ? ($matchingSchedules->first(function ($sched) use ($now, $todayDate) {
-                    $slotStart = Carbon::parse($todayDate . ' ' . $sched->start_time)->subMinutes(30);
-                    $slotEnd = Carbon::parse($todayDate . ' ' . $sched->end_time)->addMinutes(30);
-                    return $now->between($slotStart, $slotEnd);
+                ? ($matchingSchedules->first(function ($sched) use ($now, $todayDate, $tz) {
+                    $slotStart = Carbon::parse($todayDate . ' ' . $sched->start_time, $tz);
+                    $slotEnd = Carbon::parse($todayDate . ' ' . $sched->end_time, $tz);
+                    if ($slotEnd->lte($slotStart)) {
+                        $slotEnd->addDay();
+                    }
+                    return $now->between($slotStart->copy()->subMinutes(30), $slotEnd->copy()->addMinutes(30));
                 }) ?? $matchingSchedules->first())
                 : $matchingSchedules->first();
 
             if (!empty($todaySchedule->start_time)) {
-                $startTime = Carbon::parse($todayDate . ' ' . $todaySchedule->start_time);
+                $startTime = Carbon::parse($todayDate . ' ' . $todaySchedule->start_time, $tz);
             }
         }
 
         if (!$startTime && $subject->start_time) {
-            $startTime = Carbon::parse($todayDate . ' ' . $subject->start_time);
+            $startTime = Carbon::parse($todayDate . ' ' . $subject->start_time, $now->getTimezone());
         }
 
         if (!$startTime) {
@@ -81,7 +85,7 @@ class RecordQrAttendanceAction
         mixed $latitude,
         mixed $longitude,
         mixed $accuracy,
-        float $distance,
+        ?float $distance,
         string $recordedMethod,
         ?string $signedToken = null,
         bool $allowOverwritePresent = false,
@@ -89,6 +93,13 @@ class RecordQrAttendanceAction
         bool $allowChallengeGrace = false
     ): array {
         $todayDate = $now->toDateString();
+        if ($session->created_at) {
+            $sessionCreatedLocal = $session->created_at->copy()->timezone($now->getTimezone());
+            $hoursElapsed = $sessionCreatedLocal->diffInHours($now, false);
+            if ($sessionCreatedLocal->toDateString() !== $todayDate && $hoursElapsed >= 0 && $hoursElapsed <= 18) {
+                $todayDate = $sessionCreatedLocal->toDateString();
+            }
+        }
         $academicYearId = AcademicYear::currentId();
         $normalizedLat = null;
         $normalizedLng = null;
@@ -104,43 +115,9 @@ class RecordQrAttendanceAction
                 $normalizedLng = null;
             }
         }
-        $clampedAccuracy = ($normalizedLat !== null && $normalizedLng !== null && is_numeric($accuracy))
+        $clampedAccuracy = ($normalizedLat !== null && $normalizedLng !== null && is_numeric($accuracy) && (float) $accuracy > 0)
             ? LocationIntegrityService::clampMetricMeters((float) $accuracy)
             : null;
-        $gpsMonitoringActive = app(FeatureFlagService::class)->enabled('feature.gps_verification')
-            && $session->getAllowedRadius() > 0;
-        $clampedDistance = $gpsMonitoringActive
-            ? (LocationIntegrityService::clampMetricMeters($distance) ?? 0.0)
-            : null;
-
-        $attendanceData = [
-            'user_id'                   => $user->id,
-            'subject_id'                => $subject->id,
-            'subject_code'              => $session->subject_code,
-            'date'                      => $todayDate,
-            'subject_name'              => $subject->name,
-            'class'                     => $subject->section ?? $user->section ?? 'Regular',
-            'session_id'                => $session->id,
-            'status'                    => $status,
-            'excused'                   => false,
-            'excuse_note'               => null,
-            'time_in'                   => $now->format('H:i:s'),
-            'checked_in_at'             => $now,
-            'last_location_check_at'    => $now,
-            'last_latitude'             => $normalizedLat,
-            'last_longitude'            => $normalizedLng,
-            'last_accuracy'             => $clampedAccuracy,
-            'last_distance_meters'      => $clampedDistance,
-            'outside_since'             => null,
-            'consecutive_outside_count' => 0,
-            'escaped_at'                => null,
-            'monitoring_status'         => $gpsMonitoringActive ? 'active' : 'disabled',
-            'latitude'                  => $normalizedLat,
-            'longitude'                 => $normalizedLng,
-            'gps_accuracy'              => $clampedAccuracy,
-            'method'                    => $recordedMethod,
-            'academic_year_id'          => $academicYearId,
-        ];
 
         $alreadyRecorded = false;
 
@@ -149,27 +126,127 @@ class RecordQrAttendanceAction
             $session,
             $user,
             $subject,
+            $now,
+            $status,
             $todayDate,
-            $attendanceData,
+            $academicYearId,
+            $normalizedLat,
+            $normalizedLng,
+            $clampedAccuracy,
+            $distance,
+            $recordedMethod,
             $allowOverwritePresent,
             $beforeWrite,
             $allowChallengeGrace,
             &$alreadyRecorded
         ) {
+            $lockedSession = AttendanceSession::whereKey($session->id)->lockForUpdate()->first();
+            if (!$lockedSession || !$lockedSession->isSessionActive()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'qr' => 'The attendance session has ended. Please get a new QR code.',
+                ]);
+            }
+            if ($signedToken === null && $lockedSession->qrTokens()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'qr' => 'This QR was replaced. Please scan the current QR.',
+                ]);
+            }
+
             if ($beforeWrite !== null) {
                 $beforeWrite();
             }
 
+            $gpsEnabled = app(FeatureFlagService::class)->enabled('feature.gps_verification');
+            $lockedRadius = $gpsEnabled ? (int) $lockedSession->getAllowedRadius() : 0;
+            $gpsMonitoringActive = $lockedRadius > 0;
+
+            $storedLat = null;
+            $storedLng = null;
+            $storedAccuracy = null;
+            $storedDistance = null;
+
+            if ($gpsMonitoringActive) {
+                $integrity = app(LocationIntegrityService::class);
+                $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($lockedRadius);
+                if ($lockedSession->classroom_lat === null
+                    || $lockedSession->classroom_lng === null
+                    || LocationIntegrityService::isNullIsland((float) $lockedSession->classroom_lat, (float) $lockedSession->classroom_lng)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'qr' => 'The session location center is not set. Please ask your instructor to update the location.',
+                    ]);
+                }
+                if ($normalizedLat === null || $normalizedLng === null || $clampedAccuracy === null || $clampedAccuracy <= 0 || $clampedAccuracy > $maxAccuracy) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'qr' => 'Classroom GPS requirements changed during verification. Please retry with a fresh GPS fix.',
+                    ]);
+                }
+                try {
+                    $recomputedDistance = $integrity->distanceMeters(
+                        $normalizedLat,
+                        $normalizedLng,
+                        (float) $lockedSession->classroom_lat,
+                        (float) $lockedSession->classroom_lng
+                    );
+                } catch (\InvalidArgumentException) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'qr' => 'Invalid classroom location center. Please ask your instructor to refresh the session location.',
+                    ]);
+                }
+                if ($integrity->isUncertainBoundary($recomputedDistance, $lockedRadius, $clampedAccuracy) || $recomputedDistance > $lockedRadius) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'qr' => 'Classroom location or geofence changed during verification. Please scan again with a fresh GPS fix.',
+                    ]);
+                }
+
+                $storedLat = $normalizedLat;
+                $storedLng = $normalizedLng;
+                $storedAccuracy = $clampedAccuracy;
+                $storedDistance = LocationIntegrityService::clampMetricMeters($recomputedDistance) ?? 0.0;
+            } elseif ($distance !== null) {
+                $storedDistance = null;
+            }
+
+            $attendanceData = [
+                'user_id'                   => $user->id,
+                'subject_id'                => $subject->id,
+                'subject_code'              => $lockedSession->subject_code,
+                'date'                      => $todayDate,
+                'subject_name'              => $subject->name,
+                'class'                     => $subject->section ?? $user->section ?? 'Regular',
+                'session_id'                => $lockedSession->id,
+                'status'                    => $status,
+                'excused'                   => false,
+                'excuse_note'               => null,
+                'time_in'                   => $now->format('H:i:s'),
+                'checked_in_at'             => $now,
+                'last_location_check_at'    => $now,
+                'last_latitude'             => $storedLat,
+                'last_longitude'            => $storedLng,
+                'last_accuracy'             => $storedAccuracy,
+                'last_distance_meters'      => $storedDistance,
+                'outside_since'             => null,
+                'consecutive_outside_count' => 0,
+                'escaped_at'                => null,
+                'monitoring_status'         => $gpsMonitoringActive ? 'active' : 'disabled',
+                'latitude'                  => $storedLat,
+                'longitude'                 => $storedLng,
+                'gps_accuracy'              => $storedAccuracy,
+                'method'                    => $recordedMethod,
+                'verification_channel'      => null,
+                'is_provisional'            => false,
+                'academic_year_id'          => $academicYearId,
+            ];
+
             return $this->tokenService->recordWhileValid(
                 $signedToken,
-                $session,
-                function () use ($user, $subject, $session, $todayDate, $attendanceData, $allowOverwritePresent, &$alreadyRecorded) {
+                $lockedSession,
+                function () use ($user, $subject, $lockedSession, $todayDate, $attendanceData, $allowOverwritePresent, &$alreadyRecorded) {
                     if ($allowOverwritePresent) {
                         return Attendance::updateOrCreateRecord(
                             [
                                 'user_id'      => $user->id,
                                 'subject_id'   => $subject->id,
-                                'subject_code' => $session->subject_code,
+                                'subject_code' => $lockedSession->subject_code,
                                 'date'         => $todayDate,
                             ],
                             collect($attendanceData)->except(['user_id', 'subject_id', 'subject_code', 'date'])->all()
@@ -178,12 +255,15 @@ class RecordQrAttendanceAction
 
                     $current = Attendance::withTrashed()
                         ->where('user_id', $user->id)
-                        ->where('subject_code', $session->subject_code)
                         ->where('date', $todayDate)
+                        ->where(function ($q) use ($subject, $lockedSession) {
+                            $q->where('subject_id', $subject->id)
+                                ->orWhere('subject_code', $lockedSession->subject_code);
+                        })
                         ->lockForUpdate()
                         ->first();
 
-                    if ($current && ($current->status !== 'Absent' || $current->excused)) {
+                    if ($current && !$current->trashed() && ($current->status !== 'Absent' || $current->excused)) {
                         $alreadyRecorded = true;
                         return $current;
                     }

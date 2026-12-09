@@ -128,14 +128,37 @@ document.getElementById('qrWithdrawConsentForm')?.addEventListener('submit', asy
 });
 function hideMsg() { document.getElementById('vMsg').style.display = 'none'; }
 function setStep(step) {
-    if (step >= 3) {
-        document.getElementById('dot2').className = 'sdot done';
-        document.getElementById('dot2').innerHTML = '<i class="bi bi-check2"></i>';
-        document.getElementById('line2').className = 'sline done';
-        document.getElementById('dot3').className = step >= 4 ? 'sdot done' : 'sdot active';
-        if (step >= 4) document.getElementById('dot3').innerHTML = '<i class="bi bi-check2"></i>';
-        else document.getElementById('dot3').textContent = '3';
+    var dot2 = document.getElementById('dot2');
+    var dot3 = document.getElementById('dot3');
+    var line2 = document.getElementById('line2');
+    if (step <= 2) {
+        if (dot2) { dot2.className = 'sdot active'; dot2.textContent = '2'; }
+        if (line2) line2.className = 'sline';
+        if (dot3) { dot3.className = 'sdot pending'; dot3.textContent = '3'; }
+        return;
     }
+    if (step >= 3) {
+        if (dot2) { dot2.className = 'sdot done'; dot2.innerHTML = '<i class="bi bi-check2"></i>'; }
+        if (line2) line2.className = 'sline done';
+        if (dot3) {
+            dot3.className = step >= 4 ? 'sdot done' : 'sdot active';
+            if (step >= 4) dot3.innerHTML = '<i class="bi bi-check2"></i>';
+            else dot3.textContent = '3';
+        }
+    }
+}
+
+function resetBiometricStateForGps() {
+    fingerprintController?.abort();
+    fingerprintInProgress = false;
+    faceSubmitting = false;
+    if (typeof stopCamera === 'function') stopCamera();
+    var selector = document.getElementById('methodSelector');
+    if (selector) {
+        selector.style.display = 'none';
+        selector.querySelectorAll?.('button').forEach(function(b) { b.disabled = false; });
+    }
+    setStep(2);
 }
 
 let geoRetryDowngraded = false;
@@ -149,59 +172,148 @@ let firstLocationReceived = false;
 const GPS_TIMEOUT_MS = 15000;            // Time to obtain a fresh, reliable device fix
 const GPS_FAST_FALLBACK_MS = 3000;       // Wait briefly for a confirming multi-fix lock
 const GPS_QUICK_ACCEPT = 12;
-const GPS_MAX_ACCEPTABLE_ACCURACY = RADIUS_METERS > 50
+var GPS_MAX_ACCEPTABLE_ACCURACY = RADIUS_METERS > 50
     ? Math.min(100, Math.max(50, Math.round(RADIUS_METERS * 0.65 * 10) / 10))
     : 50;
-const GPS_MAX_FAST_ACCEPT = GPS_MAX_ACCEPTABLE_ACCURACY;
+var GPS_MAX_FAST_ACCEPT = GPS_MAX_ACCEPTABLE_ACCURACY;
+var GPS_MAX_SPREAD_METERS = Math.max(60, GPS_MAX_ACCEPTABLE_ACCURACY);
+
+function syncGeofenceConfig(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    if (cfg.gps_verification_enabled !== undefined) {
+        GPS_VERIFICATION_ENABLED = Boolean(cfg.gps_verification_enabled);
+    }
+    if (cfg.classroom_lat !== undefined) {
+        CLASSROOM_LAT = cfg.classroom_lat === null ? null : Number(cfg.classroom_lat);
+    }
+    if (cfg.classroom_lng !== undefined) {
+        CLASSROOM_LNG = cfg.classroom_lng === null ? null : Number(cfg.classroom_lng);
+    }
+    if (cfg.radius_meters !== undefined && cfg.radius_meters !== null && Number.isFinite(Number(cfg.radius_meters))) {
+        RADIUS_METERS = Number(cfg.radius_meters);
+    }
+    GPS_MAX_ACCEPTABLE_ACCURACY = RADIUS_METERS > 50
+        ? Math.min(100, Math.max(50, Math.round(RADIUS_METERS * 0.65 * 10) / 10))
+        : 50;
+    GPS_MAX_FAST_ACCEPT = GPS_MAX_ACCEPTABLE_ACCURACY;
+    GPS_MAX_SPREAD_METERS = Math.max(60, GPS_MAX_ACCEPTABLE_ACCURACY);
+}
+
+function getVerifyCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.content || CSRF;
+}
 
 function isNearBoundary(distance, accuracy) {
     return distance + accuracy > RADIUS_METERS && distance - accuracy <= RADIUS_METERS;
 }
 
-function validFreshPosition(pos) {
+function validFreshPosition(pos, maxAgeMs) {
+    var limitAge = maxAgeMs !== undefined ? maxAgeMs : 10000;
     if (window.GpsSampler) {
-        return window.GpsSampler.isValidSample(pos, { maxAgeMs: 10000, maxFutureMs: 5000 });
+        return window.GpsSampler.isValidSample(pos, { maxAgeMs: limitAge, maxFutureMs: 10000 });
     }
     if (!pos || !pos.coords) return false;
     var c = pos.coords;
-    var age = Date.now() - pos.timestamp;
+    var ts = Math.round(Number(pos.timestamp));
+    var age = Date.now() - ts;
     var isNullIsland = Math.abs(c.latitude) < 0.0001 && Math.abs(c.longitude) < 0.0001;
-    return !isNullIsland && age >= -5000 && age <= 10000 && Number.isFinite(c.latitude) &&
+    return !isNullIsland && Number.isFinite(ts) && age >= -10000 && age <= limitAge && Number.isFinite(c.latitude) &&
         Math.abs(c.latitude) <= 90 && Number.isFinite(c.longitude) &&
         Math.abs(c.longitude) <= 180 && Number.isFinite(c.accuracy) && c.accuracy > 0;
 }
 
 // Wait briefly for confirming independent fixes and fuse via inverse-variance centroid.
-async function getFreshStablePosition() {
-    if (!navigator.geolocation || !window.GpsSampler) return null;
+async function getFreshStablePosition(signal, options) {
+    var opts = options || {};
+    var maxAgeMs = opts.maxAgeMs !== undefined ? opts.maxAgeMs : 10000;
+    if (!navigator.geolocation) {
+        return { ok: false, fix: null, position: null, reason: 'unsupported', bestRawAccuracy: null };
+    }
+    if (!window.GpsSampler) {
+        return new Promise(function(resolve) {
+            if (signal?.aborted) {
+                resolve({ ok: false, fix: null, position: null, reason: 'aborted', bestRawAccuracy: null });
+                return;
+            }
+            var settled = false;
+            var done = function(outcome) {
+                if (settled) return;
+                settled = true;
+                resolve(outcome);
+            };
+            signal?.addEventListener('abort', function() {
+                done({ ok: false, fix: null, position: null, reason: 'aborted', bestRawAccuracy: null });
+            }, { once: true });
+            navigator.geolocation.getCurrentPosition(
+                function(pos) {
+                    var acc = Number(pos?.coords?.accuracy);
+                    if (validFreshPosition(pos, maxAgeMs) && acc <= GPS_MAX_ACCEPTABLE_ACCURACY) {
+                        done({ ok: true, fix: null, position: pos, reason: 'fallback', bestRawAccuracy: acc });
+                    } else {
+                        done({ ok: false, fix: null, position: null, reason: Number.isFinite(acc) ? 'low_accuracy' : 'unavailable', bestRawAccuracy: Number.isFinite(acc) ? acc : null });
+                    }
+                },
+                function(err) {
+                    done({ ok: false, fix: null, position: null, reason: err && err.code === 1 ? 'permission_denied' : 'timeout', bestRawAccuracy: null });
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        });
+    }
     var result = await window.GpsSampler.capturePosition({
+        signal: signal,
         timeoutMs: 10000,
         settleMs: 2400,
-        maxAgeMs: 10000,
+        maxAgeMs: maxAgeMs,
         targetAccuracy: GPS_QUICK_ACCEPT,
         maxAcceptableAccuracy: GPS_MAX_ACCEPTABLE_ACCURACY,
         minClusterSamples: 2,
         allowSingleFallback: true,
         maxSamples: 5,
         requireClusterIfDisagreeing: true,
-        maxSpreadMeters: 60,
+        maxSpreadMeters: GPS_MAX_SPREAD_METERS,
     });
-    return result.ok && result.fix ? result.fix.toGeolocationPosition() : null;
+    return {
+        ok: Boolean(result.ok && result.fix),
+        fix: result.fix || null,
+        position: result.ok && result.fix ? result.fix.toGeolocationPosition() : null,
+        reason: result.reason || (result.ok ? 'ok' : 'timeout'),
+        bestRawAccuracy: Number.isFinite(result.bestRawAccuracy) ? result.bestRawAccuracy : null,
+    };
 }
 
 var PAGE_STATUS = String(__QR_CFG__.pageStatus || 'ready');
-window.addEventListener('load', function() { 
+var qrVerifyBooted = false;
+function bootQrVerifyPage() {
+    if (qrVerifyBooted) return;
+    qrVerifyBooted = true;
     if (PAGE_STATUS !== 'setup') {
-        startGPS(); 
+        startGPS();
     }
-});
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootQrVerifyPage, { once: true });
+} else if (document.readyState === 'complete') {
+    bootQrVerifyPage();
+} else {
+    window.addEventListener('load', bootQrVerifyPage, { once: true });
+}
 
 function startGPS() {
+    resetBiometricStateForGps();
+    revealStatusHeader();
+
     if (!GPS_VERIFICATION_ENABLED || RADIUS_METERS <= 0) {
         setIcon('#ecfdf5', 'bi bi-check-circle-fill', '#059669');
+        setStep(3);
         document.getElementById('vTitle').textContent = 'GPS verification not required';
         document.getElementById('vSub').textContent = 'Continue with the configured identity verification method.';
         startBiometric();
+        return;
+    }
+
+    if (CLASSROOM_LAT === null || CLASSROOM_LNG === null) {
+        showTeacherLocationMissingError();
         return;
     }
 
@@ -237,7 +349,7 @@ function startGPS() {
     }
 
     // Request a fresh high-accuracy location reading immediately before geofence verification
-    requestLocation({ timeout: GPS_TIMEOUT_MS, enableHighAccuracy: true, maximumAge: 0 });
+    requestLocation({ timeout: GPS_TIMEOUT_MS + 2500, enableHighAccuracy: true, maximumAge: 0 });
 }
 
 function requestLocation(options) {
@@ -327,13 +439,13 @@ function requestLocation(options) {
         var nowMs = Date.now();
         locationReadings = locationReadings.filter(function(r) {
             var age = nowMs - r.timestamp;
-            return age >= -5000 && age <= 10000;
+            return age >= -10000 && age <= 10000;
         });
 
         if (pos.coords.accuracy <= GPS_MAX_ACCEPTABLE_ACCURACY) {
             var normalized = window.GpsSampler
                 ? window.GpsSampler.normalizeSample(pos)
-                : { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, timestamp: pos.timestamp };
+                : { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, timestamp: Math.round(Number(pos.timestamp)) };
             if (normalized && !locationReadings.some(function(r) {
                 return r.timestamp === normalized.timestamp && r.lat === normalized.lat && r.lng === normalized.lng;
             })) {
@@ -344,7 +456,7 @@ function requestLocation(options) {
         }
         if (window.GpsSampler) {
             bestEstimate = locationReadings.length
-                ? window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: 60 })
+                ? window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: GPS_MAX_SPREAD_METERS })
                 : null;
             if (bestEstimate) {
                 candidatePos = bestEstimate.toGeolocationPosition();
@@ -378,13 +490,19 @@ function requestLocation(options) {
 
     var onError = function(err) {
         if (locationAccepted) return;
+        // Ignore transient POSITION_UNAVAILABLE (code 2) while the 15s watch timer is still running
+        // so already-collected indoor samples are not wiped prematurely.
+        if (err && err.code === 2 && locationTimeoutId !== null) {
+            showMsg('info', 'Acquiring indoor GPS signal...', 'bi bi-info-circle');
+            return;
+        }
         clearGpsTimers();
 
-        if (!geoRetryDowngraded && (err.code === 3 || err.code === 2)) {
+        if (!geoRetryDowngraded && err && (err.code === 3 || err.code === 2) && !bestLocation) {
             geoRetryDowngraded = true;
-            console.warn('Low-accuracy geolocation failed; retrying with higher accuracy.');
-            showMsg('info', 'Location fix was not fast enough. Retrying with higher accuracy...', 'bi bi-info-circle');
-            requestLocation({ timeout: GPS_TIMEOUT_MS, enableHighAccuracy: true, maximumAge: 0 });
+            console.warn('Geolocation timed out without a fix; retrying...');
+            showMsg('info', 'Location fix was not fast enough. Retrying...', 'bi bi-info-circle');
+            requestLocation({ timeout: GPS_TIMEOUT_MS + 2500, enableHighAccuracy: true, maximumAge: 0 });
             return;
         }
 
@@ -418,10 +536,10 @@ function requestLocation(options) {
         var fastNow = Date.now();
         locationReadings = locationReadings.filter(function(r) {
             var age = fastNow - r.timestamp;
-            return age >= -5000 && age <= 10000;
+            return age >= -10000 && age <= 10000;
         });
         bestEstimate = (window.GpsSampler && locationReadings.length)
-            ? window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: 60 })
+            ? window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: GPS_MAX_SPREAD_METERS })
             : null;
         var fastCandidate = (bestEstimate && bestEstimate.consistent && bestEstimate.acc <= GPS_MAX_FAST_ACCEPT)
             ? bestEstimate.toGeolocationPosition()
@@ -450,12 +568,16 @@ function requestLocation(options) {
         clearGpsTimers();
 
         var timeoutNow = Date.now();
-        locationReadings = locationReadings.filter(function(r) {
+        var retainedReadings = locationReadings.filter(function(r) {
             var age = timeoutNow - r.timestamp;
-            return age >= -5000 && age <= 10000;
+            return age >= -10000 && age <= (GPS_TIMEOUT_MS + 2000);
+        });
+        locationReadings = retainedReadings.filter(function(r) {
+            var age = timeoutNow - r.timestamp;
+            return age >= -10000 && age <= 10000;
         });
         bestEstimate = (window.GpsSampler && locationReadings.length)
-            ? window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: 60 })
+            ? window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: GPS_MAX_SPREAD_METERS })
             : null;
 
         if (bestEstimate && bestEstimate.consistent && bestEstimate.acc <= GPS_MAX_ACCEPTABLE_ACCURACY) {
@@ -468,6 +590,24 @@ function requestLocation(options) {
         if (!window.GpsSampler && bestLocation && validFreshPosition(bestLocation) && bestLocation.coords.accuracy <= GPS_MAX_ACCEPTABLE_ACCURACY) {
             acceptBestLocation(bestLocation, 'Location confirmed (±' + Math.round(bestLocation.coords.accuracy) + 'm)');
             return;
+        }
+        if (!bestEstimate && retainedReadings.length && window.GpsSampler) {
+            // A consistent fix arrived early on a stationary phone (e.g., outside classroom / boundary overlap)
+            // and timed out without a newer fix: classify its actual distance/boundary outcome instead of
+            // misleadingly claiming "readings did not agree".
+            var priorEstimate = window.GpsSampler.fuseCluster(retainedReadings, { maxSpreadMeters: GPS_MAX_SPREAD_METERS });
+            if (priorEstimate && priorEstimate.consistent && priorEstimate.acc <= GPS_MAX_ACCEPTABLE_ACCURACY
+                && RADIUS_METERS > 0 && CLASSROOM_LAT !== null && CLASSROOM_LNG !== null) {
+                var priorDist = calculateDistance(priorEstimate.lat, priorEstimate.lng, CLASSROOM_LAT, CLASSROOM_LNG);
+                if (priorDist + priorEstimate.acc > RADIUS_METERS) {
+                    if (isNearBoundary(priorDist, priorEstimate.acc) || priorDist <= RADIUS_METERS) {
+                        showLocationUncertainError(priorDist, priorEstimate.acc);
+                    } else {
+                        showOutsideClassroomError(priorDist, RADIUS_METERS);
+                    }
+                    return;
+                }
+            }
         }
         if (!bestEstimate && bestLocation && Number.isFinite(bestAccuracy) && bestAccuracy > GPS_MAX_ACCEPTABLE_ACCURACY) {
             showWeakGpsError(bestAccuracy);
@@ -487,7 +627,7 @@ function requestLocation(options) {
         }
 
         onError({ code: 3 });
-    }, options.timeout || GPS_TIMEOUT_MS);
+    }, GPS_TIMEOUT_MS);
 }
 
 async function submitAttendance(payload, signal) {
@@ -504,11 +644,13 @@ async function submitAttendance(payload, signal) {
         }
     }
 
-    var freshPosition = requiresGps ? await getFreshStablePosition() : null;
+    var gpsMaxAgeMs = isFace ? 6000 : 10000;
+    var freshResult = requiresGps ? await getFreshStablePosition(signal, { maxAgeMs: gpsMaxAgeMs }) : null;
     if (signal?.aborted) return;
+    var freshPosition = freshResult?.position || null;
 
     if (requiresGps && (!freshPosition || !freshPosition.coords ||
-        !validFreshPosition(freshPosition) ||
+        !validFreshPosition(freshPosition, gpsMaxAgeMs) ||
         !Number.isFinite(freshPosition.coords.latitude) ||
         !Number.isFinite(freshPosition.coords.longitude) ||
         Math.abs(freshPosition.coords.latitude) > 90 ||
@@ -517,7 +659,13 @@ async function submitAttendance(payload, signal) {
         !Number.isFinite(freshPosition.coords.accuracy) ||
         freshPosition.coords.accuracy <= 0 || freshPosition.coords.accuracy > GPS_MAX_ACCEPTABLE_ACCURACY)) {
         if (isFace) resetFaceSubmission();
-        showWeakGpsError(freshPosition?.coords?.accuracy);
+        var failAcc = freshPosition?.coords?.accuracy ?? freshResult?.bestRawAccuracy;
+        var failMsg = freshResult?.reason === 'permission_denied'
+            ? 'Location permission is denied. Allow location access in your browser settings and retry.'
+            : (freshResult?.reason === 'unstable'
+                ? 'GPS readings did not agree closely enough indoors. Hold steady near a window and retry.'
+                : null);
+        showWeakGpsError(failAcc, failMsg);
         return;
     }
 
@@ -576,7 +724,7 @@ async function submitAttendance(payload, signal) {
     var xhr2 = new XMLHttpRequest();
     xhr2.open('POST', __QR_CFG__.routes?.verifyComplete || '/qr/verify-complete', true);
     xhr2.withCredentials = true;
-    xhr2.setRequestHeader('X-CSRF-TOKEN', CSRF);
+    xhr2.setRequestHeader('X-CSRF-TOKEN', getVerifyCsrfToken());
     xhr2.setRequestHeader('Content-Type', 'application/json');
     xhr2.setRequestHeader('Accept', 'application/json');
     xhr2.onload = function() {
@@ -584,13 +732,23 @@ async function submitAttendance(payload, signal) {
         try {
             response = JSON.parse(xhr2.responseText);
         } catch (e) {
-            if (isFace) handleFaceError('Unable to read server response. Please try again.');
-            else showFpError('Unable to read server response. Please try again.');
+            var fallbackErrMsg = xhr2.status === 419
+                ? 'Your session expired. Refresh this page and try again.'
+                : (xhr2.status === 429
+                    ? 'Too many verification attempts. Wait a few seconds and try again.'
+                    : 'Unable to read server response. Please try again.');
+            if (isFace) handleFaceError(fallbackErrMsg);
+            else showFpError(fallbackErrMsg);
             return;
+        }
+
+        if (response && response.gps_config) {
+            syncGeofenceConfig(response.gps_config);
         }
 
         if (xhr2.status === 200 && response.success) {
             fingerprintInProgress = false;
+            try { sessionStorage.removeItem('sf_presence_none_until'); } catch (_) {}
 
             setStep(4);
 
@@ -646,6 +804,12 @@ async function submitAttendance(payload, signal) {
             return;
         }
 
+        if (response.error_type === 'geofence_or_session_changed') {
+            if (isFace) resetFaceSubmission();
+            showLocationUncertainError(null, null, 'Session Settings Updated', response.message || 'Classroom geofence settings changed during verification. Tap Retry Location Check to continue.');
+            return;
+        }
+
         if (response.error_type === 'outside_classroom') {
             if (isFace) resetFaceSubmission();
             showOutsideClassroomError(response.distance || 0, response.radius || RADIUS_METERS);
@@ -661,6 +825,10 @@ async function submitAttendance(payload, signal) {
     xhr2.onerror = function() {
         if (isFace) handleFaceError('Network error while clocking in. Please try again.');
         else showFpError('Network error while clocking in. Please try again.');
+    };
+    xhr2.onabort = function() {
+        fingerprintInProgress = false;
+        faceSubmitting = false;
     };
     xhr2.timeout = 35000;
     xhr2.ontimeout = xhr2.onerror;
@@ -824,7 +992,7 @@ async function startFaceScan() {
             credentials: 'same-origin',
             signal,
             headers: {
-                'X-CSRF-TOKEN': CSRF,
+                'X-CSRF-TOKEN': getVerifyCsrfToken(),
                 'Accept': 'application/json',
                 'Content-Type': 'application/json',
                 ...(devKey ? { 'X-Device-Key': devKey, 'X-Device-Fingerprint': devKey } : {}),
@@ -832,6 +1000,7 @@ async function startFaceScan() {
             body: JSON.stringify({ token: QR_TOKEN, biometric_method: 'face' }),
         });
         const options = await response.json().catch(() => ({}));
+        if (options.gps_config) syncGeofenceConfig(options.gps_config);
         signal.throwIfAborted();
         const challenge = options.face_challenge;
         if (!response.ok || !challenge?.id || challenge.poses?.length !== 5 || !challenge.expires_in) {
@@ -977,10 +1146,11 @@ async function doFingerprint(allowSavedPasskey = false) {
         const devKey = window.getOrCreateDeviceKey?.() || localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '';
         const response = await fetch(__QR_CFG__.routes?.verifyOptions || '/qr/verify-options', {
             method: 'POST', credentials: 'same-origin', signal,
-            headers: { 'X-CSRF-TOKEN': CSRF, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            headers: { 'X-CSRF-TOKEN': getVerifyCsrfToken(), 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify({ token: QR_TOKEN, device_key: devKey, device_fingerprint: devKey })
         });
         const opts = await response.json().catch(() => ({}));
+        if (opts.gps_config) syncGeofenceConfig(opts.gps_config);
         clearTimeout(lookupTimer);
         if (signal.aborted) return;
         if (!response.ok || !opts.success || !opts.challenge) {
@@ -997,7 +1167,6 @@ async function doFingerprint(allowSavedPasskey = false) {
             try {
                 var credentialData = await window.DevicePasskeys.verifyFingerprint(opts, signal, allowSavedPasskey);
                 if (signal.aborted) return;
-                setStep(4);
                 setIcon('#f0fdf4', 'bi bi-shield-check', '#16a34a');
                 document.getElementById('vTitle').textContent = 'Validating on server';
                 document.getElementById('vSub').textContent = 'Confirming your cryptographic verification and recording attendance…';
@@ -1059,7 +1228,7 @@ function submitForm(msg) {
 }
 
 function showTeacherLocationMissingError() {
-    fingerprintInProgress = false;
+    resetBiometricStateForGps();
     revealStatusHeader();
     setIcon('#fef3c7', 'bi bi-laptop', '#d97706');
     document.getElementById('vTitle').textContent = 'Teacher Location Unavailable';
@@ -1072,7 +1241,7 @@ function showTeacherLocationMissingError() {
 }
 
 function showWeakGpsError(acc, customMessage) {
-    fingerprintInProgress = false;
+    resetBiometricStateForGps();
     revealStatusHeader();
     setIcon('#fef2f2', 'bi bi-geo', '#dc2626');
     document.getElementById('vTitle').textContent = 'Location Signal Unreliable';
@@ -1089,7 +1258,7 @@ function showWeakGpsError(acc, customMessage) {
 }
 
 function showLocationUncertainError(dist, accuracy, customTitle, customMessage) {
-    fingerprintInProgress = false;
+    resetBiometricStateForGps();
     revealStatusHeader();
     setIcon('#fef3c7', 'bi bi-geo-alt-fill', '#d97706');
     document.getElementById('vTitle').textContent = customTitle || 'Location Needs Another Check';
@@ -1108,7 +1277,7 @@ function showLocationUncertainError(dist, accuracy, customTitle, customMessage) 
 }
 
 function showOutsideClassroomError(dist, limit) {
-    fingerprintInProgress = false;
+    resetBiometricStateForGps();
     revealStatusHeader();
     setIcon('#fef2f2', 'bi bi-geo-alt-fill', '#dc2626');
     document.getElementById('vTitle').textContent = 'Failed to Scan';

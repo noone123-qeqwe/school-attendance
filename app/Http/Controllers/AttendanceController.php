@@ -99,7 +99,7 @@ class AttendanceController extends Controller
     'latitude' => ['nullable', ValidCoordinate::latitude()],
     'longitude' => ['nullable', ValidCoordinate::longitude()],
     'accuracy' => 'nullable|numeric|max:1000000',
-    'location_timestamp_ms' => 'nullable|integer',
+    'location_timestamp_ms' => 'nullable|numeric',
 ]);
     $user = auth()->user();
     $respondError = static function (string $message, int $status = 422) use ($request) {
@@ -115,11 +115,6 @@ class AttendanceController extends Controller
 
     $now = now('Asia/Manila');
     $todayDate = $now->toDateString();
-
-    if (filter_var(\App\Models\Setting::get('auto_holiday', 1), FILTER_VALIDATE_BOOLEAN)
-        && \App\Models\Holiday::isHoliday($todayDate)) {
-        return $respondError('Attendance check-in is disabled on declared school holidays.');
-    }
 
     $subject = Subject::with('schedules')->where('code', $request->subject_code)->first();
 
@@ -144,23 +139,41 @@ class AttendanceController extends Controller
         return $respondError('No active attendance session is currently open for this class. Wait for your instructor to start attendance.');
     }
 
+    // Anchor overnight sessions crossing midnight to the session's start date/day in Asia/Manila
+    $sessionAnchor = $now;
+    if ($activeSession->created_at) {
+        $sessionStartManila = $activeSession->created_at->copy()->timezone('Asia/Manila');
+        $hoursElapsed = $sessionStartManila->diffInHours($now, false);
+        if ($sessionStartManila->toDateString() !== $todayDate && $hoursElapsed >= 0 && $hoursElapsed <= 18) {
+            $todayDate = $sessionStartManila->toDateString();
+            $sessionAnchor = $sessionStartManila;
+        }
+    }
+
+    if (filter_var(\App\Models\Setting::get('auto_holiday', 1), FILTER_VALIDATE_BOOLEAN)
+        && \App\Models\Holiday::isHoliday($todayDate)) {
+        return $respondError('Attendance check-in is disabled on declared school holidays.');
+    }
+
     // Anti-proxy device check (mirrors QrAttendanceController::checkAntiProxyDeviceUsage)
     if (filter_var(\App\Models\Setting::get('anti_proxy_device_check', 1), FILTER_VALIDATE_BOOLEAN)) {
         $bindingService = app(\App\Services\DeviceBindingService::class);
-        $rawKey = $request->header('X-Device-Key')
-            ?? $request->input('device_key')
-            ?? $request->cookie(\App\Services\DeviceBindingService::COOKIE_NAME);
-        $currentDeviceHash = $rawKey ? $bindingService->hashDeviceKey((string) $rawKey) : $user->deviceBinding?->device_hash;
-        $rawHwFp = $request->header('X-Device-Fingerprint') ?? $request->input('device_fingerprint');
-        $currentHwFp = $rawHwFp ? $bindingService->hashDeviceKey((string) $rawHwFp) : $user->deviceBinding?->hardware_fingerprint;
+        $deviceHashes = array_values(array_unique(array_filter([
+            $user->deviceBinding?->device_hash,
+            $bindingService->getDeviceHashFromRequest($request),
+        ])));
+        $hwFingerprints = array_values(array_unique(array_filter([
+            $user->deviceBinding?->hardware_fingerprint,
+            $bindingService->getHardwareFingerprintFromRequest($request),
+        ])));
 
-        if ($currentDeviceHash || $currentHwFp) {
-            $otherUserIds = \App\Models\DeviceBinding::where(function ($q) use ($currentDeviceHash, $currentHwFp) {
-                if ($currentDeviceHash) {
-                    $q->orWhere('device_hash', $currentDeviceHash);
+        if (!empty($deviceHashes) || !empty($hwFingerprints)) {
+            $otherUserIds = \App\Models\DeviceBinding::where(function ($q) use ($deviceHashes, $hwFingerprints) {
+                if (!empty($deviceHashes)) {
+                    $q->orWhereIn('device_hash', $deviceHashes);
                 }
-                if ($currentHwFp) {
-                    $q->orWhere('hardware_fingerprint', $currentHwFp);
+                if (!empty($hwFingerprints)) {
+                    $q->orWhereIn('hardware_fingerprint', $hwFingerprints);
                 }
             })
                 ->where('user_id', '!=', $user->id)
@@ -224,7 +237,7 @@ class AttendanceController extends Controller
         }
 
         $integrity = app(\App\Services\LocationIntegrityService::class);
-        if ($integrity->isStaleClientFix($request->filled('location_timestamp_ms') ? (int) $request->input('location_timestamp_ms') : null)) {
+        if ($integrity->isStaleClientFix(\App\Services\LocationIntegrityService::parseClientTimestampMs($request->input('location_timestamp_ms')))) {
             return $respondError('Your GPS reading is stale. Acquire a fresh location fix and try again.');
         }
 
@@ -252,48 +265,34 @@ class AttendanceController extends Controller
             ]);
             return $respondError('Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your instructor for help.');
         }
-    } elseif ($request->filled('latitude') && $request->filled('longitude')) {
-        try {
-            [$studentLat, $studentLng] = \App\Http\Controllers\QrAttendanceController::normalizeCoordinates((float) $request->latitude, (float) $request->longitude);
-            if (\App\Services\LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
-                $studentLat = null;
-                $studentLng = null;
-            }
-        } catch (\InvalidArgumentException) {
-            $studentLat = null;
-            $studentLng = null;
-        }
-        $accuracy = ($studentLat !== null && $studentLng !== null && $request->filled('accuracy'))
-            ? (float) $request->accuracy
-            : null;
     }
 
-    // 1. DAY VALIDATION
-    $todayFull = $now->format('l'); // e.g. "Monday", "Thursday"
-    $scheduledDays = $subject->schedules->pluck('day');
+    // 1. DAY VALIDATION (case-insensitive & trimmed; anchored to session start day for overnight classes)
+    $todayFull = $sessionAnchor->format('l'); // e.g. "Monday", "Thursday"
+    $todaySchedules = $subject->schedules->filter(function ($sched) use ($todayFull) {
+        return strcasecmp(trim((string) ($sched->day ?? '')), $todayFull) === 0;
+    });
 
-    if (!$scheduledDays->contains($todayFull)) {
+    if ($todaySchedules->isEmpty()) {
         return $respondError("This class does not meet on {$todayFull}.");
     }
 
     // 2. TIME & LOCKOUT VALIDATION
-    $todaySchedules = $subject->schedules->filter(function ($sched) use ($todayFull) {
-        return strcasecmp(trim($sched->day ?? ''), $todayFull) === 0;
-    });
-
-    if ($todaySchedules->isEmpty()) {
-        return $respondError('No schedule found for this subject today.');
-    }
-
-    // Match the specific schedule slot for the current time
+    // Match the specific schedule slot for the current time (supporting overnight schedules)
     $todaySchedule = $todaySchedules->first(function ($sched) use ($now, $todayDate) {
-        $slotStart = \Carbon\Carbon::parse($todayDate . ' ' . $sched->start_time, 'Asia/Manila')->subMinutes(15);
+        $slotStart = \Carbon\Carbon::parse($todayDate . ' ' . $sched->start_time, 'Asia/Manila');
         $slotEnd = \Carbon\Carbon::parse($todayDate . ' ' . $sched->end_time, 'Asia/Manila');
-        return $now->between($slotStart, $slotEnd);
+        if ($slotEnd->lte($slotStart)) {
+            $slotEnd->addDay();
+        }
+        return $now->between($slotStart->copy()->subMinutes(15), $slotEnd);
     }) ?? $todaySchedules->first();
 
     $startTime = \Carbon\Carbon::parse($todayDate . ' ' . $todaySchedule->start_time, 'Asia/Manila');
     $endTime = \Carbon\Carbon::parse($todayDate . ' ' . $todaySchedule->end_time, 'Asia/Manila');
+    if ($endTime->lte($startTime)) {
+        $endTime->addDay();
+    }
 
     $lateMinutes = max(1, (int) \App\Models\Setting::get('late_threshold', 15));
     $absentMinutes = max($lateMinutes, (int) \App\Models\Setting::get('absent_threshold', 45));
@@ -318,20 +317,57 @@ class AttendanceController extends Controller
     $lateThreshold = $startTime->copy()->addMinutes($lateMinutes);
     $status = $now->lte($lateThreshold) ? 'Present' : 'Late';
 
-    // 4. SAVE RECORD (Atomic transaction, guarding against closed sessions, races, and overwriting finalized/Escaped rows)
+    // 4. SAVE RECORD (Atomic transaction, guarding against closed sessions, geofence TOCTOU, races, and overwriting finalized/Escaped rows)
     $alreadyFinalized = null;
     $sessionClosed = false;
-    $resolvedDistance = $radiusMeters > 0
-        ? (\App\Services\LocationIntegrityService::clampMetricMeters(isset($distance) ? (float) $distance : 0.0) ?? 0.0)
+    $geofenceChanged = false;
+    $clampedAccuracy = ($accuracy !== null && $accuracy > 0)
+        ? \App\Services\LocationIntegrityService::clampMetricMeters($accuracy)
         : null;
-    $clampedAccuracy = \App\Services\LocationIntegrityService::clampMetricMeters($accuracy);
 
     try {
-        $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $activeSession, $todayDate, $status, $now, $resolvedDistance, $studentLat, $studentLng, $clampedAccuracy, $radiusMeters, &$alreadyFinalized, &$sessionClosed) {
+        $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $activeSession, $todayDate, $status, $now, $studentLat, $studentLng, $clampedAccuracy, &$alreadyFinalized, &$sessionClosed, &$geofenceChanged) {
             $lockedSession = \App\Models\AttendanceSession::whereKey($activeSession->id)->lockForUpdate()->first();
             if (!$lockedSession || !$lockedSession->isSessionActive()) {
                 $sessionClosed = true;
                 return null;
+            }
+
+            $gpsNowEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
+            $lockedRadius = $gpsNowEnabled ? (int) $lockedSession->getAllowedRadius() : 0;
+
+            $storedLat = null;
+            $storedLng = null;
+            $storedAcc = null;
+            $storedDist = null;
+            if ($lockedRadius > 0) {
+                $integrity = app(\App\Services\LocationIntegrityService::class);
+                $maxAcc = \App\Services\LocationIntegrityService::maxAcceptableAccuracyForRadius($lockedRadius);
+                if ($lockedSession->classroom_lat === null
+                    || $lockedSession->classroom_lng === null
+                    || \App\Services\LocationIntegrityService::isNullIsland((float) $lockedSession->classroom_lat, (float) $lockedSession->classroom_lng)
+                    || $studentLat === null
+                    || $studentLng === null
+                    || $clampedAccuracy === null
+                    || $clampedAccuracy <= 0
+                    || $clampedAccuracy > $maxAcc) {
+                    $geofenceChanged = true;
+                    return null;
+                }
+                try {
+                    $recomputedDist = $integrity->distanceMeters($studentLat, $studentLng, (float) $lockedSession->classroom_lat, (float) $lockedSession->classroom_lng);
+                } catch (\InvalidArgumentException) {
+                    $geofenceChanged = true;
+                    return null;
+                }
+                if ($integrity->isUncertainBoundary($recomputedDist, $lockedRadius, $clampedAccuracy) || $recomputedDist > $lockedRadius) {
+                    $geofenceChanged = true;
+                    return null;
+                }
+                $storedLat = $studentLat;
+                $storedLng = $studentLng;
+                $storedAcc = $clampedAccuracy;
+                $storedDist = \App\Services\LocationIntegrityService::clampMetricMeters($recomputedDist) ?? 0.0;
             }
 
             $current = Attendance::withTrashed()
@@ -344,7 +380,7 @@ class AttendanceController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if ($current && ($current->status !== 'Absent' || $current->excused)) {
+            if ($current && !$current->trashed() && ($current->status !== 'Absent' || $current->excused)) {
                 $alreadyFinalized = $current;
                 return $current;
             }
@@ -355,7 +391,7 @@ class AttendanceController extends Controller
                 'subject_code'              => $subject->code,
                 'subject_name'              => $subject->name,
                 'class'                     => $subject->section ?? $user->section ?? 'Regular',
-                'session_id'                => $activeSession->id,
+                'session_id'                => $lockedSession->id,
                 'academic_year_id'          => \App\Models\AcademicYear::currentId(),
                 'date'                      => $todayDate,
                 'status'                    => $status,
@@ -364,18 +400,20 @@ class AttendanceController extends Controller
                 'time_in'                   => $now->format('H:i:s'),
                 'checked_in_at'             => $now,
                 'last_location_check_at'    => $now,
-                'last_latitude'             => $studentLat,
-                'last_longitude'            => $studentLng,
-                'last_accuracy'             => $clampedAccuracy,
-                'last_distance_meters'      => $resolvedDistance,
+                'last_latitude'             => $storedLat,
+                'last_longitude'            => $storedLng,
+                'last_accuracy'             => $storedAcc,
+                'last_distance_meters'      => $storedDist,
                 'outside_since'             => null,
                 'consecutive_outside_count' => 0,
                 'escaped_at'                => null,
-                'latitude'                  => $studentLat,
-                'longitude'                 => $studentLng,
-                'gps_accuracy'              => $clampedAccuracy,
+                'latitude'                  => $storedLat,
+                'longitude'                 => $storedLng,
+                'gps_accuracy'              => $storedAcc,
                 'method'                    => 'manual_gps',
-                'monitoring_status'         => $radiusMeters > 0 ? 'active' : 'disabled',
+                'verification_channel'      => null,
+                'is_provisional'            => false,
+                'monitoring_status'         => $lockedRadius > 0 ? 'active' : 'disabled',
             ];
 
             if ($current) {
@@ -396,6 +434,10 @@ class AttendanceController extends Controller
             return $respondError('Attendance changed during verification. Please refresh and try again.', 409);
         }
         throw $e;
+    }
+
+    if ($geofenceChanged) {
+        return $respondError('Classroom location or geofence changed during verification. Please retry with a fresh GPS fix.', 422);
     }
 
     if ($sessionClosed || !$attendance) {
