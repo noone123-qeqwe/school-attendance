@@ -218,8 +218,9 @@ class AttendanceController extends Controller
             return $respondError('Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.');
         }
 
-        if ($accuracy > 50) {
-            return $respondError("GPS signal accuracy is too low (±" . round($accuracy) . "m) to verify your proximity. Please move near a window, enable High Accuracy GPS, and try again.");
+        $maxAccuracy = \App\Services\LocationIntegrityService::maxAcceptableAccuracyForRadius($radiusMeters);
+        if ($accuracy > $maxAccuracy) {
+            return $respondError("GPS signal accuracy is too low (±" . round($accuracy) . "m; needs ±" . round($maxAccuracy) . "m or better) to verify your proximity. Please move near a window, enable High Accuracy GPS, and try again.");
         }
 
         $integrity = app(\App\Services\LocationIntegrityService::class);

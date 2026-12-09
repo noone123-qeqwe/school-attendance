@@ -8,9 +8,28 @@ use App\Models\Setting;
 class LocationIntegrityService
 {
     public const MAX_ACCEPTABLE_ACCURACY_METERS = 50.0;
+    public const MAX_LARGE_RADIUS_ACCURACY_METERS = 100.0;
     public const MIN_SESSION_RADIUS_METERS = 10;
     public const MAX_SESSION_RADIUS_METERS = 1000;
     public const MAX_STORED_METRIC_METERS = 999999.99;
+
+    /**
+     * Maximum acceptable GPS uncertainty for a session geofence radius.
+     * Strict 50m cap for standard <=50m classrooms; scales smoothly up to 100m
+     * for wider 100m–1000m geofences while distance + accuracy <= radius still
+     * guarantees the entire uncertainty circle stays inside the boundary.
+     */
+    public static function maxAcceptableAccuracyForRadius(int $radius): float
+    {
+        if ($radius <= 50) {
+            return self::MAX_ACCEPTABLE_ACCURACY_METERS;
+        }
+
+        return min(
+            self::MAX_LARGE_RADIUS_ACCURACY_METERS,
+            max(self::MAX_ACCEPTABLE_ACCURACY_METERS, round($radius * 0.65, 1))
+        );
+    }
 
     /**
      * Normalize only an unmistakably reversed pair where the supplied latitude
@@ -103,7 +122,7 @@ class LocationIntegrityService
      */
     public function impossibleRecentJump(int $userId, int $sessionId, float $lat, float $lng, float $accuracy): ?array
     {
-        if (!is_finite($accuracy) || $accuracy <= 0 || $accuracy > self::MAX_ACCEPTABLE_ACCURACY_METERS) {
+        if (!is_finite($accuracy) || $accuracy <= 0 || $accuracy > self::MAX_LARGE_RADIUS_ACCURACY_METERS) {
             return null;
         }
         if (self::isNullIsland($lat, $lng)) {
@@ -121,7 +140,7 @@ class LocationIntegrityService
             ->whereRaw('(ABS(last_latitude) >= 0.0001 OR ABS(last_longitude) >= 0.0001)')
             ->whereNotNull('last_accuracy')
             ->where('last_accuracy', '>', 0)
-            ->where('last_accuracy', '<=', self::MAX_ACCEPTABLE_ACCURACY_METERS)
+            ->where('last_accuracy', '<=', self::MAX_LARGE_RADIUS_ACCURACY_METERS)
             ->where('last_location_check_at', '>=', now()->subMinutes(5))
             ->orderByDesc('last_location_check_at')
             ->first();

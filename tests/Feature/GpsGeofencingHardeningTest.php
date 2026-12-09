@@ -776,6 +776,159 @@ class GpsGeofencingHardeningTest extends TestCase
         }
     }
 
+    public function test_qr_and_code_scan_gps_accuracy_scaling_error_order_and_biometric_scan_admission(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(9, 10, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            Setting::set('require_biometric', '0');
+            Setting::set('enforce_device_binding', '0');
+            Setting::set('anti_proxy_device_check', '0');
+            Setting::flushCache();
+
+            $teacher = $this->createUser('teacher');
+            $studentA = $this->createUser('student');
+            $studentB = $this->createUser('student');
+            $studentC = $this->createUser('student');
+            $subject = $this->createSubjectWithSchedule($teacher, 'ACC801', $now);
+            $subject->enrolledStudents()->attach([$studentA->id, $studentB->id, $studentC->id]);
+
+            // Radius-scaled accuracy ceiling helper
+            $this->assertSame(50.0, LocationIntegrityService::maxAcceptableAccuracyForRadius(20));
+            $this->assertSame(50.0, LocationIntegrityService::maxAcceptableAccuracyForRadius(50));
+            $this->assertSame(65.0, LocationIntegrityService::maxAcceptableAccuracyForRadius(100));
+            $this->assertSame(100.0, LocationIntegrityService::maxAcceptableAccuracyForRadius(200));
+            $this->assertSame(100.0, LocationIntegrityService::maxAcceptableAccuracyForRadius(1000));
+
+            // 1. Missing teacher center returns teacher_location_unavailable BEFORE blaming student stale GPS
+            $noCenterSession = AttendanceSession::create([
+                'subject_code' => $subject->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => '801802',
+                'classroom_lat' => null,
+                'classroom_lng' => null,
+                'radius_meters' => 50,
+                'grace_period_minutes' => 5,
+                'expires_at' => $now->copy()->addSeconds(15),
+                'session_ends_at' => $now->copy()->addMinutes(45),
+                'active' => true,
+            ]);
+
+            $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
+                'code' => '801802',
+                'method' => 'code',
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 10,
+                'location_timestamp_ms' => $now->copy()->subSeconds(30)->getTimestampMs(),
+            ])->assertStatus(422)
+                ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
+                ->assertJsonPath('error_type', 'teacher_location_unavailable');
+
+            // 2. 100m geofence allows ±62m indoor GPS when provably inside (10 + 62 <= 100),
+            //    rejects boundary overlap with accuracy included in JSON, and rejects >65m as unreliable_gps
+            $noCenterSession->update([
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'radius_meters' => 100,
+            ]);
+
+            // Too weak (> 65m for 100m radius)
+            $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
+                'code' => '801802',
+                'method' => 'code',
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 70,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertStatus(422)
+                ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
+                ->assertJsonPath('error_type', 'unreliable_gps')
+                ->assertJsonPath('max_accuracy', 65);
+
+            // Uncertain boundary (~50m north + ±62m = 112m > 100m) includes accuracy in JSON
+            $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
+                'code' => '801802',
+                'method' => 'code',
+                'latitude' => self::CLASSROOM_LAT + 0.00045, // ~50m north
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 62,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertStatus(422)
+                ->assertJsonPath('error_type', 'location_uncertain')
+                ->assertJsonPath('accuracy', 62);
+
+            // Provably inside (~10m north + ±62m = 72m <= 100m) succeeds via 6-digit PIN!
+            $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
+                'code' => '801802',
+                'method' => 'code',
+                'latitude' => self::CLASSROOM_LAT + 0.00009, // ~10m north
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 62,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()->assertJsonPath('success', true);
+
+            // 3. 50m default geofence STILL strictly rejects ±62m as unreliable_gps
+            $noCenterSession->update(['radius_meters' => 50]);
+            $this->flushSession();
+            $this->actingAs($studentB)->postJson(route('qr.scan.direct'), [
+                'token' => $noCenterSession->token,
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 62,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertStatus(422)
+                ->assertJsonPath('error_type', 'unreliable_gps')
+                ->assertJsonPath('max_accuracy', 50);
+
+            // 4. Fingerprint student entering 6-digit PIN with require_biometric=1 is admitted so
+            //    acquiring GPS #2 on /qr/scan/{token} (>20s later) does not expire /qr/verify-options
+            Setting::set('require_biometric', '1');
+            Setting::flushCache();
+
+            \App\Models\WebauthnCredential::forceCreate([
+                'user_id' => $studentC->id,
+                'credential_id' => 'cred-fp-' . bin2hex(random_bytes(8)),
+                'public_key' => "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEtestkeydata\n-----END PUBLIC KEY-----",
+                'sign_count' => 1,
+                'device_name' => 'Student Phone',
+                'transports' => ['internal'],
+            ]);
+
+            $this->flushSession();
+            $this->actingAs($studentC);
+            $scanRes = $this->postJson(route('qr.scan.direct'), [
+                'code' => '801802',
+                'method' => 'code',
+                'latitude' => self::CLASSROOM_LAT,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 10,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()
+                ->assertJsonPath('verification_required', true);
+
+            $this->assertNotEmpty($scanRes->json('verification_url'));
+            $sessionId = $scanRes->getCookie(config('session.cookie'))?->getValue();
+            $this->assertNotEmpty($sessionId);
+
+            // Simulate 25 seconds spent acquiring GPS #2 on /qr/scan/{token} (> 15s + 5s token rotation)
+            Carbon::setTestNow($now->copy()->addSeconds(25));
+
+            $this->withCredentials()
+                ->withCookie(config('session.cookie'), $sessionId)
+                ->postJson(route('qr.verify.options'), [
+                    'token' => $noCenterSession->token,
+                    'biometric_method' => 'fingerprint',
+                ])->assertOk()
+                ->assertJsonPath('success', true);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_direct_scan_and_manual_gps_store_enforce_null_island_disabled_radius_and_jump_guards(): void
     {
         Cache::flush();

@@ -329,15 +329,16 @@ function stopContinuousLocationWatch() {
 function refreshStudentLocation(force = false) {
     if (!navigator.geolocation || !window.GpsSampler) return Promise.resolve(null);
     const now = Date.now();
-    if (!force && studentGeoCoords && (now - studentGeoTimestamp < 5000) && (studentGeoCoords.acc <= 50)) {
+    if (!force && studentGeoCoords && (now - studentGeoTimestamp < 8500) && (studentGeoCoords.acc <= 50)) {
         return Promise.resolve(studentGeoCoords);
     }
     if (studentGeoPromise && !force) return studentGeoPromise;
 
     const requestSerial = ++studentGeoRequestSerial;
     studentGeoPromise = window.GpsSampler.capturePosition({
-        timeoutMs: 14000, settleMs: 3200, targetAccuracy: 15, maxAcceptableAccuracy: 50,
-        minClusterSamples: 2, allowSingleFallback: false, requireClusterIfDisagreeing: true, maxSamples: 5,
+        timeoutMs: 6500, settleMs: 2000, maxAgeMs: 10000, targetAccuracy: 15, maxAcceptableAccuracy: 50,
+        minClusterSamples: 2, allowSingleFallback: true, requireClusterIfDisagreeing: true,
+        fallbackToBestCoarse: true, maxSamples: 5,
         onSample: ({ estimate, bestRawAccuracy, sampleCount }) => {
             if (requestSerial !== studentGeoRequestSerial) return;
             if (estimate) updateScannerGpsStatus('searching', `Locking GPS (±${Math.round(estimate.acc)}m${sampleCount > 1 ? `, ${sampleCount} fixes` : ''})...`);
@@ -346,12 +347,16 @@ function refreshStudentLocation(force = false) {
     }).then((result) => {
         if (requestSerial !== studentGeoRequestSerial) return null;
         studentGeoPromise = null;
-        if (result.ok && result.fix) {
+        if (result.ok && result.fix && result.fix.acc <= 100) {
             const coords = { lat: result.fix.lat, lng: result.fix.lng, acc: result.fix.acc, timestamp: result.fix.timestamp };
             studentGeoCoords = coords;
             studentGeoTimestamp = coords.timestamp;
             studentGeoSamples = [coords];
-            updateScannerGpsStatus('ready', `Location ready (±${Math.round(coords.acc)}m)`);
+            if (coords.acc <= 50) {
+                updateScannerGpsStatus('ready', `Location ready (±${Math.round(coords.acc)}m)`);
+            } else {
+                updateScannerGpsStatus('searching', `Indoor GPS (±${Math.round(coords.acc)}m)`);
+            }
             return coords;
         }
         studentGeoCoords = null;

@@ -1761,8 +1761,9 @@ class QrAttendanceController extends Controller
         }
 
         $clampedAccuracy = LocationIntegrityService::clampMetricMeters($accuracy);
+        $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radius);
 
-        if ($accuracy > LocationIntegrityService::MAX_ACCEPTABLE_ACCURACY_METERS) {
+        if ($accuracy > $maxAccuracy) {
             return DB::transaction(function () use ($attendance, $accuracy, $radius, $lockedGuardResponse, $warningMeta, $noStore) {
                 $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
                 if ($guard = $lockedGuardResponse($locked)) {
@@ -2339,7 +2340,7 @@ class QrAttendanceController extends Controller
         if (!$subject) {
             return view('qr.result', ['status' => 'error', 'message' => 'Class subject not found.']);
         }
-        $now       = now();
+        $now       = now('Asia/Manila');
         $todayDate = $now->toDateString();
 
         $mismatchReason = $this->scheduleMismatchReason($subject, $user);
@@ -2413,7 +2414,7 @@ class QrAttendanceController extends Controller
         $classroomLng = $coords['schoolLng'];
         $radiusMeters = $gpsVerificationEnabled ? (int) $session->getAllowedRadius() : 0;
 
-        if (!$admittedId && $this->faceAttendanceApproved($user)) {
+        if (!$admittedId && ($hasCredentials || $this->faceAttendanceApproved($user))) {
             $faceChallenge->admitScan($request, $session, $token);
         }
 
@@ -2699,24 +2700,35 @@ class QrAttendanceController extends Controller
         }
 
         $radiusMeters = $gpsVerificationEnabled ? (int) $session->getAllowedRadius() : 0;
+        $noStore = ['Cache-Control' => 'private, no-store, max-age=0'];
 
         if ($radiusMeters > 0) {
+            $coords = $this->resolveClassroomCoords($session);
+            if (!$coords['disabled'] && ($coords['schoolLat'] === null || $coords['schoolLng'] === null)) {
+                return response()->json([
+                    'success'    => false,
+                    'error_type' => 'teacher_location_unavailable',
+                    'message'    => 'The session location center is not set. Please ask your instructor to update the device location or select the configured campus anchor.'
+                ], 422, $noStore);
+            }
+
             if (!$request->filled('latitude') || !$request->filled('longitude')) {
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'location_required',
                     'message'    => 'A fresh student device GPS location is required. Enable location and retry.',
-                ], 422);
+                ], 422, $noStore);
             }
 
             $studentAccuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
+            $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radiusMeters);
 
             if (app(LocationIntegrityService::class)->isStaleClientFix($request->filled('location_timestamp_ms') ? (int) $request->location_timestamp_ms : null)) {
                 return response()->json([
                     'success' => false,
                     'error_type' => 'stale_location',
                     'message' => 'Your location reading is no longer fresh. Please retry the location check.',
-                ], 422);
+                ], 422, $noStore);
             }
 
             if ($studentAccuracy === null || !is_finite($studentAccuracy) || $studentAccuracy <= 0) {
@@ -2724,18 +2736,18 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'message'    => 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.'
-                ], 422);
+                ], 422, $noStore);
             }
 
-            // A 50m classroom boundary cannot be decided from a wider GPS uncertainty.
-            if ($studentAccuracy > 50) {
+            if ($studentAccuracy > $maxAccuracy) {
                 return response()->json([
-                    'success'    => false,
-                    'error_type' => 'unreliable_gps',
-                    'accuracy'   => round($studentAccuracy),
-                    'radius'     => $radiusMeters,
-                    'message'    => 'GPS signal accuracy is too low (±' . round($studentAccuracy) . 'm) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
-                ], 422);
+                    'success'      => false,
+                    'error_type'   => 'unreliable_gps',
+                    'accuracy'     => round($studentAccuracy),
+                    'max_accuracy' => round($maxAccuracy),
+                    'radius'       => $radiusMeters,
+                    'message'      => 'GPS signal accuracy is too low (±' . round($studentAccuracy) . 'm; needs ±' . round($maxAccuracy) . 'm or better) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
+                ], 422, $noStore);
             }
 
             try {
@@ -2745,26 +2757,17 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'message'    => 'Invalid GPS coordinates supplied. Acquire a fresh location fix and try again.',
-                ], 422);
+                ], 422, $noStore);
             }
             if (LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'message'    => 'Invalid GPS coordinates (0, 0) detected. Enable precise location and try again.',
-                ], 422);
+                ], 422, $noStore);
             }
-            $coords = $this->resolveClassroomCoords($session, $studentLat, $studentLng);
 
             if (!$coords['disabled']) {
-                if ($coords['schoolLat'] === null || $coords['schoolLng'] === null) {
-                    return response()->json([
-                        'success'    => false,
-                        'error_type' => 'teacher_location_unavailable',
-                        'message'    => 'The session location center is not set. Please ask your instructor to update the device location or select the configured campus anchor.'
-                    ], 422);
-                }
-
                 $schoolLat = $coords['schoolLat'];
                 $schoolLng = $coords['schoolLng'];
 
@@ -2794,9 +2797,10 @@ class QrAttendanceController extends Controller
                         'success' => false,
                         'error_type' => 'location_uncertain',
                         'distance' => round($distance),
+                        'accuracy' => round($studentAccuracy),
                         'radius' => $radiusMeters,
-                        'message' => 'GPS uncertainty overlaps the classroom boundary. Retry for a clearer location reading or ask your instructor for help.',
-                    ], 422);
+                        'message' => 'Your GPS reading (~' . round($distance) . 'm from center with ±' . round($studentAccuracy) . 'm uncertainty) overlaps the ' . $radiusMeters . 'm classroom boundary. Wait for a clearer fix and retry, or ask your instructor for help.',
+                    ], 422, $noStore);
                 }
                 if ($distance > $radiusMeters) {
                     Log::warning('QR distance validation failed: student outside classroom', [
@@ -2811,9 +2815,10 @@ class QrAttendanceController extends Controller
                         'error_type'         => 'outside_classroom',
                         'distance'           => round($distance),
                         'effective_distance' => round($distance),
+                        'accuracy'           => round($studentAccuracy),
                         'radius'             => $radiusMeters,
                         'message'            => 'Failed to scan: You are outside the classroom boundary (' . round($distance) . 'm from the session location; allowed within ' . $radiusMeters . 'm). If you are beside the instructor, ask them to check the saved location center or select the verified campus anchor.'
-                    ], 422);
+                    ], 422, $noStore);
                 }
             }
         }
@@ -3547,28 +3552,31 @@ class QrAttendanceController extends Controller
             ? (int) $session->getAllowedRadius()
             : 0;
         $hasCoordinates = $request->filled('latitude') && $request->filled('longitude');
+        $noStore = ['Cache-Control' => 'private, no-store, max-age=0'];
 
         if ($radiusMeters > 0) {
+            $coords = $this->resolveClassroomCoords($session);
+            if (!$coords['disabled'] && ($coords['schoolLat'] === null || $coords['schoolLng'] === null)) {
+                return response()->json([
+                    'success' => false,
+                    'error_type' => 'teacher_location_unavailable',
+                    'message' => 'The session location center is not set. Please ask your instructor to update the device location or select the configured campus anchor.'
+                ], 422, $noStore);
+            }
+
             if (!$hasCoordinates) {
                 return response()->json([
                     'success' => false,
                     'error_type' => 'location_required',
                     'message' => 'A fresh student device GPS location is required. Enable location and retry.'
-                ], 422);
+                ], 422, $noStore);
             }
             if (app(LocationIntegrityService::class)->isStaleClientFix($request->filled('location_timestamp_ms') ? (int) $request->location_timestamp_ms : null)) {
                 return response()->json([
                     'success' => false,
                     'error_type' => 'stale_location',
                     'message' => 'Your location reading is no longer fresh. Please retry the location check.',
-                ], 422);
-            }
-            if ($session->classroom_lat === null || $session->classroom_lng === null) {
-                return response()->json([
-                    'success' => false,
-                    'error_type' => 'teacher_location_unavailable',
-                    'message' => 'The session location center is not set. Please ask your instructor to update the device location or select the configured campus anchor.'
-                ], 422);
+                ], 422, $noStore);
             }
             try {
                 [$studentLat, $studentLng] = self::normalizeCoordinates((float) $request->latitude, (float) $request->longitude);
@@ -3577,84 +3585,78 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'message'    => 'Invalid GPS coordinates supplied. Acquire a fresh location fix and try again.',
-                ], 422);
+                ], 422, $noStore);
             }
             if (LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'message'    => 'Invalid GPS coordinates (0, 0) detected. Enable precise location and try again.',
-                ], 422);
+                ], 422, $noStore);
             }
-                $accuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
+            $accuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
+            $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radiusMeters);
 
-                if ($accuracy === null || !is_finite($accuracy) || $accuracy <= 0) {
+            if ($accuracy === null || !is_finite($accuracy) || $accuracy <= 0) {
+                return response()->json([
+                    'success'    => false,
+                    'error_type' => 'unreliable_gps',
+                    'message'    => 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.'
+                ], 422, $noStore);
+            }
+
+            if ($accuracy > $maxAccuracy) {
+                return response()->json([
+                    'success'      => false,
+                    'error_type'   => 'unreliable_gps',
+                    'accuracy'     => round($accuracy),
+                    'max_accuracy' => round($maxAccuracy),
+                    'radius'       => $radiusMeters,
+                    'message'      => 'GPS signal accuracy is too low (±' . round($accuracy) . 'm; needs ±' . round($maxAccuracy) . 'm or better) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
+                ], 422, $noStore);
+            }
+
+            if (!$coords['disabled']) {
+                $schoolLat = $coords['schoolLat'];
+                $schoolLng = $coords['schoolLng'];
+
+                $distance = $this->distance($studentLat, $studentLng, $schoolLat, $schoolLng);
+
+                if (config('app.debug')) {
+                    Log::debug('QR scan geofence distance check', [
+                        'attendance_session_id' => $session->id,
+                        'teacher_latitude' => $schoolLat,
+                        'teacher_longitude' => $schoolLng,
+                        'student_latitude' => $studentLat,
+                        'student_longitude' => $studentLng,
+                        'student_accuracy_meters' => $accuracy,
+                        'raw_distance_meters' => $distance,
+                        'final_distance_meters' => $distance,
+                        'allowed_radius_meters' => $radiusMeters,
+                    ]);
+                }
+                if (app(LocationIntegrityService::class)->isUncertainBoundary($distance, $radiusMeters, $accuracy)) {
                     return response()->json([
-                        'success'    => false,
-                        'error_type' => 'unreliable_gps',
-                        'message'    => 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.'
-                    ], 422);
+                        'success' => false,
+                        'error_type' => 'location_uncertain',
+                        'distance' => round($distance),
+                        'accuracy' => round($accuracy),
+                        'radius' => $radiusMeters,
+                        'message' => 'Your GPS reading (~' . round($distance) . 'm from center with ±' . round($accuracy) . 'm uncertainty) overlaps the ' . $radiusMeters . 'm classroom boundary. Wait for a clearer fix and retry, or ask your instructor for help.',
+                    ], 422, $noStore);
                 }
-
-                if ($accuracy > 50) {
+                if ($distance > $radiusMeters) {
                     return response()->json([
-                        'success'    => false,
-                        'error_type' => 'unreliable_gps',
-                        'accuracy'   => round($accuracy),
-                        'radius'     => $radiusMeters,
-                        'message'    => 'GPS signal accuracy is too low (±' . round($accuracy) . 'm) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
-                    ], 422);
+                        'success'            => false,
+                        'error_type'         => 'outside_classroom',
+                        'distance'           => round($distance),
+                        'effective_distance' => round($distance),
+                        'accuracy'           => round($accuracy),
+                        'radius'             => $radiusMeters,
+                        'message'            => 'You are outside the classroom boundary (' . round($distance) . 'm from the session location; allowed within ' . $radiusMeters . 'm). If you are beside the instructor, ask them to check the saved location center or select the verified campus anchor.'
+                    ], 422, $noStore);
                 }
-
-                $coords = $this->resolveClassroomCoords($session, $studentLat, $studentLng);
-
-                if (!$coords['disabled']) {
-                    if ($coords['schoolLat'] === null || $coords['schoolLng'] === null) {
-                        return response()->json([
-                            'success'    => false,
-                            'error_type' => 'teacher_location_unavailable',
-                            'message'    => 'The session location center is not set. Please ask your instructor to update the device location or select the configured campus anchor.'
-                        ], 422);
-                    }
-
-                    $schoolLat = $coords['schoolLat'];
-                    $schoolLng = $coords['schoolLng'];
-
-                    $distance = $this->distance($studentLat, $studentLng, $schoolLat, $schoolLng);
-
-                    if (config('app.debug')) {
-                        Log::debug('QR scan geofence distance check', [
-                            'attendance_session_id' => $session->id,
-                            'teacher_latitude' => $schoolLat,
-                            'teacher_longitude' => $schoolLng,
-                            'student_latitude' => $studentLat,
-                            'student_longitude' => $studentLng,
-                            'student_accuracy_meters' => $accuracy,
-                            'raw_distance_meters' => $distance,
-                            'final_distance_meters' => $distance,
-                            'allowed_radius_meters' => $radiusMeters,
-                        ]);
-                    }
-                    if (app(LocationIntegrityService::class)->isUncertainBoundary($distance, $radiusMeters, $accuracy)) {
-                        return response()->json([
-                            'success' => false,
-                            'error_type' => 'location_uncertain',
-                            'distance' => round($distance),
-                            'radius' => $radiusMeters,
-                            'message' => 'GPS uncertainty overlaps the classroom boundary. Retry for a clearer location reading or ask your instructor for help.',
-                        ], 422);
-                    }
-                    if ($distance > $radiusMeters) {
-                        return response()->json([
-                            'success'            => false,
-                            'error_type'         => 'outside_classroom',
-                            'distance'           => round($distance),
-                            'effective_distance' => round($distance),
-                            'radius'             => $radiusMeters,
-                            'message'            => 'You are outside the classroom boundary (' . round($distance) . 'm from the session location; allowed within ' . $radiusMeters . 'm). If you are beside the instructor, ask them to check the saved location center or select the verified campus anchor.'
-                        ], 422);
-                    }
-                }
+            }
         }
 
         if ($radiusMeters > 0) {
@@ -3671,7 +3673,7 @@ class QrAttendanceController extends Controller
                     'success' => false,
                     'error_type' => 'location_jump_review',
                     'message' => 'Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your instructor for help.',
-                ], 422);
+                ], 422, $noStore);
             }
         }
 
@@ -3680,15 +3682,15 @@ class QrAttendanceController extends Controller
         $biometricRequired = filter_var(Setting::get('require_biometric', 1), FILTER_VALIDATE_BOOLEAN);
         if ($this->faceAttendanceApproved($user) || $biometricRequired) {
             $verificationToken = $signedQr ? $extractedToken : (string) $session->token;
-            if ($this->faceAttendanceApproved($user)) {
-                app(FaceAttendanceChallenge::class)->admitScan($request, $session, $verificationToken);
-            }
+            // Admit the validated scan for both fingerprint and face verification so
+            // acquiring a fresh GPS lock on /qr/scan/{token} does not expire the 15s token.
+            app(FaceAttendanceChallenge::class)->admitScan($request, $session, $verificationToken);
 
             return response()->json([
                 'success' => true,
                 'verification_required' => true,
                 'verification_url' => route('qr.scan', $verificationToken, false),
-            ])->header('Cache-Control', 'private, no-store');
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
         // 4. Calculate Timing (Present vs Late threshold) & persist via shared action

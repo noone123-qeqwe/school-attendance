@@ -149,8 +149,10 @@ let firstLocationReceived = false;
 const GPS_TIMEOUT_MS = 15000;            // Time to obtain a fresh, reliable device fix
 const GPS_FAST_FALLBACK_MS = 3000;       // Wait briefly for a confirming multi-fix lock
 const GPS_QUICK_ACCEPT = 12;
-const GPS_MAX_FAST_ACCEPT = 50;
-const GPS_MAX_ACCEPTABLE_ACCURACY = 50;
+const GPS_MAX_ACCEPTABLE_ACCURACY = RADIUS_METERS > 50
+    ? Math.min(100, Math.max(50, Math.round(RADIUS_METERS * 0.65 * 10) / 10))
+    : 50;
+const GPS_MAX_FAST_ACCEPT = GPS_MAX_ACCEPTABLE_ACCURACY;
 
 function isNearBoundary(distance, accuracy) {
     return distance + accuracy > RADIUS_METERS && distance - accuracy <= RADIUS_METERS;
@@ -173,13 +175,13 @@ function validFreshPosition(pos) {
 async function getFreshStablePosition() {
     if (!navigator.geolocation || !window.GpsSampler) return null;
     var result = await window.GpsSampler.capturePosition({
-        timeoutMs: 12000,
-        settleMs: 2800,
+        timeoutMs: 10000,
+        settleMs: 2400,
         maxAgeMs: 10000,
         targetAccuracy: GPS_QUICK_ACCEPT,
         maxAcceptableAccuracy: GPS_MAX_ACCEPTABLE_ACCURACY,
         minClusterSamples: 2,
-        allowSingleFallback: false,
+        allowSingleFallback: true,
         maxSamples: 5,
         requireClusterIfDisagreeing: true,
         maxSpreadMeters: 60,
@@ -283,7 +285,7 @@ function requestLocation(options) {
             }
 
             // Handle weak or inaccurate GPS signals gracefully instead of incorrectly reporting too far away
-            if (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 50 ||
+            if (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > GPS_MAX_ACCEPTABLE_ACCURACY ||
                 (Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001)) {
                 showWeakGpsError(accuracy);
                 return;
@@ -446,10 +448,10 @@ function requestLocation(options) {
             ? window.GpsSampler.fuseCluster(locationReadings, { maxSpreadMeters: 60 })
             : null;
 
-        if (bestEstimate && bestEstimate.clustered && bestEstimate.sampleCount >= 2 && bestEstimate.acc <= GPS_MAX_ACCEPTABLE_ACCURACY) {
+        if (bestEstimate && bestEstimate.consistent && bestEstimate.acc <= GPS_MAX_ACCEPTABLE_ACCURACY) {
             var timeoutLabel = bestEstimate.clustered
                 ? 'Using ' + bestEstimate.sampleCount + '-fix average'
-                : 'Using best available location';
+                : 'Location confirmed (±' + Math.round(bestEstimate.acc) + 'm)';
             acceptBestLocation(bestEstimate.toGeolocationPosition(), timeoutLabel);
             return;
         }
@@ -495,7 +497,7 @@ async function submitAttendance(payload, signal) {
         Math.abs(freshPosition.coords.longitude) > 180 ||
         (Math.abs(freshPosition.coords.latitude) < 0.0001 && Math.abs(freshPosition.coords.longitude) < 0.0001) ||
         !Number.isFinite(freshPosition.coords.accuracy) ||
-        freshPosition.coords.accuracy <= 0 || freshPosition.coords.accuracy > 50)) {
+        freshPosition.coords.accuracy <= 0 || freshPosition.coords.accuracy > GPS_MAX_ACCEPTABLE_ACCURACY)) {
         if (isFace) resetFaceSubmission();
         showWeakGpsError(freshPosition?.coords?.accuracy);
         return;
@@ -614,7 +616,7 @@ async function submitAttendance(payload, signal) {
 
         if (response.error_type === 'location_uncertain') {
             if (isFace) resetFaceSubmission();
-            showLocationUncertainError(response.distance, accuracy);
+            showLocationUncertainError(response.distance, response.accuracy || accuracy, null, response.message);
             return;
         }
 

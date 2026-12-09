@@ -41,11 +41,12 @@ class PeerVouchPolicy
             ->latest('id')->first();
 
         $radius = $session->getAllowedRadius();
+        $maxAccuracy = LocationIntegrityService::maxAcceptableAccuracyForRadius($radius);
         $accuracyOk = $presence !== null && (
             $presence->last_accuracy === null
             || (
                 $presence->last_accuracy > 0
-                && $presence->last_accuracy <= LocationIntegrityService::MAX_ACCEPTABLE_ACCURACY_METERS
+                && $presence->last_accuracy <= $maxAccuracy
                 && ($presence->last_distance_meters + $presence->last_accuracy) <= $radius
             )
         );
