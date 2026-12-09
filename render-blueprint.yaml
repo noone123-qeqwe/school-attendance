@@ -51,6 +51,18 @@ services:
         value: database
       - key: QUEUE_CONNECTION
         value: database
+      - key: DB_PERSISTENT
+        value: "true"
+      - key: PHP_FPM_MAX_CHILDREN
+        value: "8"
+      - key: PHP_FPM_START_SERVERS
+        value: "3"
+      - key: PHP_FPM_MIN_SPARE_SERVERS
+        value: "2"
+      - key: PHP_FPM_MAX_SPARE_SERVERS
+        value: "5"
+      - key: LOGIN_IP_RATE_LIMIT
+        value: "60"
       - key: PRIVATE_UPLOADS_DISK
         value: s3
       - key: AWS_ACCESS_KEY_ID

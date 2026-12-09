@@ -1839,6 +1839,7 @@ class AdminController extends Controller
         $user->tokens()->delete();
         AdminTwoFactor::clear($request);
         $request->session()->regenerate();
+        $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password), $request);
 
         activity('security')
             ->performedOn($user)

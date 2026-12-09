@@ -180,6 +180,47 @@ class User extends Authenticatable
         return false;
     }
 
+    public const SHARED_STARTER_PASSWORDS = ['password', 'student123', 'teacher123', 'parent123'];
+
+    /** Return whether a plaintext password matches one of the shared starter passwords. */
+    public static function isSharedStarterPlaintext(string $plaintext): bool
+    {
+        return in_array($plaintext, self::SHARED_STARTER_PASSWORDS, true)
+            || in_array(trim($plaintext), self::SHARED_STARTER_PASSWORDS, true);
+    }
+
+    /** Cache key storing whether this user's current password hash is a shared starter password. */
+    private function starterPasswordCacheKey(string $passwordHash): string
+    {
+        return 'password-rotation-required:' . $this->getKey() . ':' . hash('sha256', $passwordHash);
+    }
+
+    /**
+     * Record an already-known starter-password verdict into cache and session so
+     * subsequent middleware checks never re-run expensive bcrypt checks against
+     * every starter password candidate.
+     */
+    public function rememberStarterPasswordStatus(bool $isStarter, ?\Illuminate\Http\Request $request = null): void
+    {
+        $passwordHash = (string) $this->getAuthPassword();
+        if ($passwordHash === '') {
+            return;
+        }
+
+        try {
+            Cache::forever($this->starterPasswordCacheKey($passwordHash), $isStarter);
+        } catch (\Throwable) {
+            // Cache store may be unavailable during early bootstrap or tests.
+        }
+
+        if (!$isStarter) {
+            $req = $request ?? (app()->bound('request') ? request() : null);
+            if ($req && $req->hasSession()) {
+                $req->session()->put('pw_checked_hash', hash('sha256', $this->getKey() . ':' . $passwordHash));
+            }
+        }
+    }
+
     /** Return whether the stored credential matches a known shared starter password. */
     public function usesSharedStarterPassword(): bool
     {
@@ -192,9 +233,9 @@ class User extends Authenticatable
             return false;
         }
 
-        $cacheKey = 'password-rotation-required:' . $this->getKey() . ':' . hash('sha256', $passwordHash);
+        $cacheKey = $this->starterPasswordCacheKey($passwordHash);
         $mustChange = Cache::rememberForever($cacheKey, static function () use ($passwordHash): bool {
-            foreach (['password', 'student123', 'teacher123', 'parent123'] as $starterPassword) {
+            foreach (self::SHARED_STARTER_PASSWORDS as $starterPassword) {
                 if (Hash::check($starterPassword, $passwordHash)) {
                     return true;
                 }
@@ -271,6 +312,29 @@ class User extends Authenticatable
      * - Database primary key ID (if numeric)
      * - Normalized alphanumeric formats (stripping hyphens and spaces)
      */
+    /**
+     * Request-scoped memoized wrapper around findByIdentifier() so login throttling,
+     * lockout checks, and credential verification share a single DB lookup per request.
+     */
+    public static function findByIdentifierForRequest(\Illuminate\Http\Request $request, ?string $identifier, bool $withTrashed = false): ?self
+    {
+        $clean = strtolower(trim((string) $identifier));
+        if ($clean === '') {
+            return null;
+        }
+
+        $attrKey = '_user_id_lookup:' . ($withTrashed ? '1' : '0') . ':' . $clean;
+        if ($request->attributes->has($attrKey)) {
+            $cached = $request->attributes->get($attrKey);
+            return $cached instanceof self ? $cached : null;
+        }
+
+        $user = static::findByIdentifier($identifier, $withTrashed);
+        $request->attributes->set($attrKey, $user ?? false);
+
+        return $user;
+    }
+
     public static function findByIdentifier(?string $identifier, bool $withTrashed = true): ?self
     {
         $raw = trim((string) $identifier);
@@ -278,7 +342,8 @@ class User extends Authenticatable
             return null;
         }
 
-        $phoneVariants = static::getPhoneVariants($raw);
+        // Email addresses cannot match phone numbers; skip generating digit variants for them.
+        $phoneVariants = str_contains($raw, '@') ? [] : static::getPhoneVariants($raw);
 
         // Strip common prefixes (e.g. "ID:", "ID#", "Student ID:", "Student #", "SN:", "LRN:")
         $normalizedRaw = preg_replace('/^(?:student[\s_-]*(?:id|number|no|#)?|id[\s:#_-]*|sn[\s:#_-]*|lrn[\s:#_-]*)\s*/i', '', $raw);

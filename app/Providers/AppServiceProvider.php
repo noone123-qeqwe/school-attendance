@@ -151,18 +151,10 @@ class AppServiceProvider extends ServiceProvider
             URL::forceRootUrl($scheme . '://' . $_SERVER['HTTP_HOST']);
         }
 
-        // ── High-Concurrency SQLite Database Optimization ─────────────────────
-        if (config('database.default') === 'sqlite') {
-            try {
-                \Illuminate\Support\Facades\DB::statement('PRAGMA journal_mode=WAL;');
-                \Illuminate\Support\Facades\DB::statement('PRAGMA synchronous=NORMAL;');
-                \Illuminate\Support\Facades\DB::statement('PRAGMA busy_timeout=10000;');
-                \Illuminate\Support\Facades\DB::statement('PRAGMA mmap_size=268435456;');
-                \Illuminate\Support\Facades\DB::statement('PRAGMA cache_size=-20000;');
-            } catch (\Throwable $e) {
-                // Ignore pragma setup failures during early bootstrapping/migrations
-            }
-        }
+        // SQLite WAL, synchronous=NORMAL, and busy_timeout=10000 are configured
+        // once per connection in config/database.php; avoid re-running PRAGMA
+        // journal_mode=WAL on every HTTP request (which forces an extra DB open
+        // and write-lock check under concurrency).
 
         // ── Write-Time Activity Log Secret & PII Redaction ───────────────────
         \Spatie\Activitylog\Models\Activity::saving(static function (\Spatie\Activitylog\Models\Activity $activity): void {
@@ -191,16 +183,19 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($this->rateLimitKey('profile_photo', $identity));
         });
         
-        // 1. Login: Multi-tier protection (5 attempts/min per canonical account+IP, 10 attempts/min per IP)
+        // 1. Login: Multi-tier protection (5 attempts/min per canonical account+IP;
+        // shared-NAT-safe IP ceiling so an entire classroom on school Wi-Fi can sign in,
+        // while AccountLockoutService enforces strict per-account and failed-attempt IP lockouts).
         RateLimiter::for('login', function (Request $request) {
             $fields = $request->is('api/*')
                 ? ['identifier', 'student_id', 'student_number', 'studentId', 'email', 'username', 'employee_id', 'employeeId', 'id', 'login', 'user', 'user_id', 'userId']
                 : ['identifier', 'phone', 'phone_number', 'mobile', 'student_id', 'student_number', 'studentId', 'email', 'username', 'employee_id', 'employeeId', 'id', 'login', 'user', 'user_id', 'userId'];
             $identifier = $this->requestIdentifier($request, $fields);
-            $canonicalIdentity = $this->canonicalAccountRateLimitIdentity($identifier);
+            $canonicalIdentity = $this->canonicalAccountRateLimitIdentity($identifier, $request);
             $ip = $request->ip() ?: 'unknown';
             $accountIpKey = $this->rateLimitKey('login_id', ($canonicalIdentity ?: 'missing') . '|' . $ip);
             $ipKey = $this->rateLimitKey('login_ip', $ip);
+            $ipPerMinute = max(10, min(300, (int) config('security.login_ip_rate_limit', 60)));
 
             return [
                 Limit::perMinute(5)->by($accountIpKey)->response(function (Request $request, array $headers) use ($identifier, $ip) {
@@ -214,7 +209,7 @@ class AppServiceProvider extends ServiceProvider
                         'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                     ], 429, $headers);
                 }),
-                Limit::perMinute(10)->by($ipKey)->response(function (Request $request, array $headers) use ($identifier, $ip) {
+                Limit::perMinute($ipPerMinute)->by($ipKey)->response(function (Request $request, array $headers) use ($identifier, $ip) {
                     $lockout = app(\App\Services\AccountLockoutService::class);
                     $isLocked = $lockout->isLocked($identifier, $ip);
                     return response()->json([
@@ -228,11 +223,11 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        // 1b. WebAuthn Options: Pre-flight check limiter (30/min per IP) to avoid choking on credential lookups
+        // 1b. WebAuthn Options: Shared-NAT-safe pre-flight limiter (120/min per IP)
         RateLimiter::for('webauthn.options', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
             return [
-                Limit::perMinute(30)->by($this->rateLimitKey('webauthn_opt', $ip))->response(function (Request $request, array $headers) {
+                Limit::perMinute(120)->by($this->rateLimitKey('webauthn_opt', $ip))->response(function (Request $request, array $headers) {
                     return response()->json([
                         'status' => 'error',
                         'success' => false,
@@ -408,7 +403,7 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(10)->by($userKey)->response(function (Request $request, array $headers) {
                     return $this->format429Response($request, 'Too many device binding requests. Please wait ' . ($headers['Retry-After'] ?? 60) . ' seconds.', $headers);
                 }),
-                Limit::perMinute(30)->by($ipKey)->response(function (Request $request, array $headers) {
+                Limit::perMinute(120)->by($ipKey)->response(function (Request $request, array $headers) {
                     return $this->format429Response($request, 'Too many device management requests from this network.', $headers);
                 }),
             ];
@@ -436,15 +431,17 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        // 6. Global API Rate Limiter: 60 requests/min per IP / authenticated user
+        // 6. Global API Rate Limiter: 60/min per authenticated user (with a shared-NAT-safe
+        // IP ceiling of 600/min so campus Wi-Fi users don't starve each other), and 60/min per IP for guests.
         RateLimiter::for('api', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
             $userKey = $request->user()?->id
                 ? 'user:' . $request->user()->id
                 : ($request->bearerToken() ? 'token:' . $request->bearerToken() : null);
 
+            $ipLimitPerMin = $userKey ? 600 : 60;
             $limits = [
-                Limit::perMinute(60)->by($this->rateLimitKey('api_ip', $ip))->response(function (Request $request, array $headers) {
+                Limit::perMinute($ipLimitPerMin)->by($this->rateLimitKey('api_ip', $ip))->response(function (Request $request, array $headers) {
                     return response()->json([
                         'status' => 'error',
                         'error' => 'API_RATE_LIMITED',
@@ -474,7 +471,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /** Resolve an account identifier to its canonical uid when it matches a user, preventing alias rate-limit bypass. */
-    private function canonicalAccountRateLimitIdentity(string $identifier): string
+    private function canonicalAccountRateLimitIdentity(string $identifier, ?Request $request = null): string
     {
         $clean = strtolower(trim($identifier));
         if ($clean === '') {
@@ -482,7 +479,9 @@ class AppServiceProvider extends ServiceProvider
         }
 
         try {
-            $user = \App\Models\User::findByIdentifier($clean, false);
+            $user = $request !== null
+                ? \App\Models\User::findByIdentifierForRequest($request, $clean, false)
+                : \App\Models\User::findByIdentifier($clean, false);
             if ($user) {
                 return 'uid:' . $user->id;
             }

@@ -523,6 +523,7 @@ class OtpApiController extends Controller
             'must_change_password' => false,
             'remember_token' => \Illuminate\Support\Str::random(60),
         ])->save();
+        $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password));
         $user->tokens()->delete();
         if (config('session.driver') === 'database') {
             \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))

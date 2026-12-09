@@ -92,6 +92,7 @@ class PTController extends Controller
         // 4. Log them in and redirect based on role
         Auth::login($user, true);
         $request->session()->regenerate();
+        $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password), $request);
         
         if ($user->isStudent()) {
             // Binding a device does not grant access while the registration is
@@ -141,7 +142,7 @@ class PTController extends Controller
         $lockoutService = app(\App\Services\AccountLockoutService::class);
 
         // 1. Check account lockout (both raw identifier and canonical resolved user ID)
-        $candidateUser = $identifier !== '' ? User::findByIdentifier($identifier, false) : null;
+        $candidateUser = $identifier !== '' ? User::findByIdentifierForRequest($request, $identifier, false) : null;
         if ($lockoutService->isAccountLocked($identifier)
             || ($candidateUser && $lockoutService->isUserLocked($candidateUser))) {
             $remaining = max(
@@ -169,7 +170,7 @@ class PTController extends Controller
         // we defer blocking so that legitimate users with correct passwords can still log in.
         $isIpLocked = $lockoutService->isLocked($identifier, $request->ip());
 
-        $resolution = app(ResolveAuthenticatedUserAction::class)->execute($identifier, $password);
+        $resolution = app(ResolveAuthenticatedUserAction::class)->execute($identifier, $password, $candidateUser);
         $user = $resolution['user'];
 
         if ($resolution['status'] === 'inactive') {
@@ -218,6 +219,7 @@ class PTController extends Controller
             ]);
 
             $request->session()->regenerate();
+            $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext($password), $request);
             $request->session()->put('user_role', $user->role);
             $request->session()->put('login_timestamp', now()->toString());
 

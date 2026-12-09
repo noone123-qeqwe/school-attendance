@@ -12,6 +12,9 @@ return [
     'turnstile_site_key' => trim((string) env('TURNSTILE_SITE_KEY', '')),
     'turnstile_secret_key' => trim((string) env('TURNSTILE_SECRET_KEY', '')),
 
+    // Shared-NAT-safe per-IP login attempt limit per minute (per-account 5/min and lockout remain strict).
+    'login_ip_rate_limit' => max(10, min(300, (int) env('LOGIN_IP_RATE_LIMIT', 60))),
+
     // Optional external webhook / Slack channel for critical security & backup alerts.
     'alert_slack_webhook' => trim((string) env('LOG_SLACK_WEBHOOK_URL', '')),
 ];

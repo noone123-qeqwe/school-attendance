@@ -60,7 +60,7 @@ class AuthController extends Controller
         $ip = $request->ip() ?: 'unknown';
 
         // 1. Check account lockout FIRST (both raw identifier and canonical resolved user ID)
-        $candidateUser = $identifier !== '' ? User::findByIdentifier($identifier, false) : null;
+        $candidateUser = $identifier !== '' ? User::findByIdentifierForRequest($request, $identifier, false) : null;
         if ($this->lockoutService->isAccountLocked($identifier)
             || ($candidateUser && $this->lockoutService->isUserLocked($candidateUser))) {
             $remaining = max(
@@ -107,7 +107,7 @@ class AuthController extends Controller
         }
 
         // 3. Resolve and authenticate user across identifier variants
-        $resolution = app(ResolveAuthenticatedUserAction::class)->execute($identifier, $password);
+        $resolution = app(ResolveAuthenticatedUserAction::class)->execute($identifier, $password, $candidateUser);
         $user = $resolution['user'];
 
         if ($resolution['status'] === 'inactive') {

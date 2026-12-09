@@ -316,4 +316,103 @@ class AuthOtpAndRbacHardeningTest extends TestCase
         $this->assertStringContainsString('no-store', $cacheControl);
         $this->assertNull($response->headers->get('X-RateLimit-Limit'));
     }
+
+    public function test_login_and_password_change_prime_starter_password_cache_without_re_hashing(): void
+    {
+        Cache::flush();
+
+        $strongUser = $this->createUser([
+            'email' => 'strong.perf@gmail.com',
+            'student_number' => '2026-8801',
+            'password' => Hash::make('StrongPass#2026!'),
+        ]);
+        $starterUser = $this->createUser([
+            'email' => 'starter.perf@gmail.com',
+            'student_number' => '2026-8802',
+            'password' => Hash::make('student123'),
+        ]);
+
+        // Simulate production/staging environment where starter-password enforcement is active.
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'production';
+        try {
+            $action = app(\App\Actions\Auth\ResolveAuthenticatedUserAction::class);
+
+            $strongRes = $action->execute($strongUser->email, 'StrongPass#2026!', $strongUser);
+            $this->assertSame('ok', $strongRes['status']);
+            $strongCacheKey = 'password-rotation-required:' . $strongUser->id . ':' . hash('sha256', (string) $strongUser->password);
+            $this->assertTrue(Cache::has($strongCacheKey));
+            $this->assertFalse((bool) Cache::get($strongCacheKey));
+
+            $starterRes = $action->execute($starterUser->email, 'student123', $starterUser);
+            $this->assertSame('starter_password', $starterRes['status']);
+            $starterCacheKey = 'password-rotation-required:' . $starterUser->id . ':' . hash('sha256', (string) $starterUser->password);
+            $this->assertTrue(Cache::has($starterCacheKey));
+            $this->assertTrue((bool) Cache::get($starterCacheKey));
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+
+        // Password change also primes the cache & session hash immediately for the new password.
+        $resp = $this->actingAs($strongUser)->post(route('password.change.submit'), [
+            'current_password' => 'StrongPass#2026!',
+            'password' => 'RotatedPass#2026!',
+            'password_confirmation' => 'RotatedPass#2026!',
+        ]);
+        $resp->assertRedirect(route('home'));
+
+        $refreshed = $strongUser->fresh();
+        $rotatedCacheKey = 'password-rotation-required:' . $refreshed->id . ':' . hash('sha256', (string) $refreshed->password);
+        $this->assertTrue(Cache::has($rotatedCacheKey));
+        $this->assertFalse((bool) Cache::get($rotatedCacheKey));
+        $this->assertSame(
+            hash('sha256', $refreshed->id . ':' . (string) $refreshed->password),
+            session('pw_checked_hash')
+        );
+    }
+
+    public function test_shared_campus_wifi_allows_classroom_logins_while_preserving_per_account_throttle(): void
+    {
+        Cache::flush();
+
+        // 15 distinct students logging in from the SAME shared campus Wi-Fi IP all succeed.
+        for ($i = 1; $i <= 15; $i++) {
+            $student = $this->createUser([
+                'email' => "campus.student{$i}@gmail.com",
+                'student_number' => sprintf('2026-71%02d', $i),
+                'password' => Hash::make('StrongPass#12345'),
+            ]);
+
+            $this->flushSession();
+            $resp = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.77'])
+                ->post(route('login.submit'), [
+                    'identifier' => $student->email,
+                    'password' => 'StrongPass#12345',
+                ]);
+            $resp->assertRedirect(route('home'));
+            $this->assertAuthenticatedAs($student);
+            auth()->logout();
+        }
+
+        // Single-account brute-force protection (5 attempts/min per account+IP) remains strictly enforced.
+        $target = $this->createUser([
+            'email' => 'campus.target@gmail.com',
+            'student_number' => '2026-7199',
+            'password' => Hash::make('StrongPass#12345'),
+        ]);
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.88'])
+                ->postJson('/api/login', [
+                    'identifier' => $target->email,
+                    'password' => 'WrongPassword#999',
+                ]);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.88'])
+            ->postJson('/api/login', [
+                'identifier' => $target->email,
+                'password' => 'WrongPassword#999',
+            ])->assertStatus(429);
+    }
 }

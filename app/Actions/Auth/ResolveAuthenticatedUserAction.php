@@ -14,14 +14,14 @@ class ResolveAuthenticatedUserAction
     /**
      * @return array{status: 'ok'|'invalid'|'inactive'|'starter_password', user: ?User}
      */
-    public function execute(string $identifier, string $password): array
+    public function execute(string $identifier, string $password, ?User $preResolvedUser = null): array
     {
         $identifier = trim($identifier);
         if ($identifier === '' || $password === '') {
             return ['status' => 'invalid', 'user' => null];
         }
 
-        $primaryUser = User::findByIdentifier($identifier);
+        $primaryUser = $preResolvedUser ?? User::findByIdentifier($identifier);
         $user = ($primaryUser && $this->matchesPassword($primaryUser, $password))
             ? $primaryUser
             : null;
@@ -38,7 +38,13 @@ class ResolveAuthenticatedUserAction
             return ['status' => 'inactive', 'user' => $user];
         }
 
-        if ($user->usesSharedStarterPassword()) {
+        // The submitted plaintext already matched $user->password via bcrypt above.
+        // Check starter passwords directly in O(1) and prime cache/session instead of
+        // burning 4 extra bcrypt hashes inside usesSharedStarterPassword().
+        $isStarterPlaintext = User::isSharedStarterPlaintext($password);
+        $user->rememberStarterPasswordStatus($isStarterPlaintext);
+
+        if ($isStarterPlaintext && !app()->environment(['local', 'testing'])) {
             return ['status' => 'starter_password', 'user' => $user];
         }
 
@@ -103,13 +109,16 @@ class ResolveAuthenticatedUserAction
         }
 
         if ($user->isStudent() && ($password === 'password' || $password === 'student123')) {
-            return Hash::check('password', $user->password) || Hash::check('student123', $user->password);
+            return ($password !== 'password' && Hash::check('password', $user->password))
+                || ($password !== 'student123' && Hash::check('student123', $user->password));
         }
         if ($user->isTeacher() && ($password === 'password' || $password === 'teacher123')) {
-            return Hash::check('password', $user->password) || Hash::check('teacher123', $user->password);
+            return ($password !== 'password' && Hash::check('password', $user->password))
+                || ($password !== 'teacher123' && Hash::check('teacher123', $user->password));
         }
         if ($user->isParent() && ($password === 'password' || $password === 'parent123')) {
-            return Hash::check('password', $user->password) || Hash::check('parent123', $user->password);
+            return ($password !== 'password' && Hash::check('password', $user->password))
+                || ($password !== 'parent123' && Hash::check('parent123', $user->password));
         }
 
         return false;

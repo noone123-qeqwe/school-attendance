@@ -782,6 +782,7 @@ class OtpController extends Controller
             'must_change_password' => false,
             'remember_token' => \Illuminate\Support\Str::random(60),
         ])->save();
+        $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password));
         $user->tokens()->delete();
         if (config('session.driver') === 'database') {
             \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
@@ -1019,6 +1020,7 @@ class OtpController extends Controller
             \App\Http\Middleware\AdminTwoFactor::clear($request);
         }
         $request->session()->regenerate();
+        $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password), $request);
 
         return redirect()->route($this->roleRedirect())->with('success', 'Password changed successfully!');
     }
@@ -1071,6 +1073,7 @@ class OtpController extends Controller
             \App\Http\Middleware\AdminTwoFactor::clear($request);
         }
         $request->session()->regenerate();
+        $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password), $request);
 
         return redirect()->route('teacher.profile')->with('success', 'Password changed successfully!');
     }

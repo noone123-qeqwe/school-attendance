@@ -54,6 +54,7 @@ class HomeController extends Controller
             \App\Http\Middleware\AdminTwoFactor::clear($request);
         }
         $request->session()->regenerate();
+        $user->rememberStarterPasswordStatus(\App\Models\User::isSharedStarterPlaintext((string) $request->password), $request);
 
         // Redirect to the appropriate dashboard based on role
         if ($user->isAdmin()) {
