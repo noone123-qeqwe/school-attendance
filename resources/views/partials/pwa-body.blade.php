@@ -210,8 +210,8 @@
     <span class="pwa-pill-btn">Update</span>
 </div>
 
-<!-- Real-time Connectivity Toast -->
-<div class="pwa-network-toast" id="pwaNetworkToast"></div>
+<!-- Real-time Connectivity & Install Toast -->
+<div class="pwa-network-toast" id="pwaNetworkToast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 @php
     $pwaRuntimeConfig = [

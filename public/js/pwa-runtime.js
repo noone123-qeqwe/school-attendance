@@ -2017,16 +2017,16 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                     hideInstallBanner(30);
                     const isAndroidDevice = /android/.test(ua);
                     if (isAndroidDevice) {
-                        showNetworkToast('✓ Installed! Swipe UP to open App Drawer, then long-press app & tap "Add to Home".', 'online');
+                        showNetworkToast('Smart Attendance installed', 'online', 'Swipe up to open your App Drawer, then long-press to add it to Home.', 5500);
                     } else if (!isIos) {
-                        showNetworkToast('✓ Installed! Find it in Windows Start Menu or open chrome://apps for a Desktop shortcut.', 'online');
+                        showNetworkToast('Smart Attendance installed', 'online', 'Find it in Windows Start Menu or chrome://apps for a desktop shortcut.', 5500);
                     } else {
-                        showNetworkToast('✓ Smart Attendance installed successfully!', 'online');
+                        showNetworkToast('Smart Attendance installed', 'online', 'Launch it anytime from your Home screen.', 4800);
                     }
                     syncPwaInstallVisibility();
                     return;
                 } else {
-                    showNetworkToast('Installation postponed. You can install anytime from the menu.', 'offline');
+                    showNetworkToast('Installation postponed', 'offline', 'You can install Smart Attendance anytime from the menu.', 4000);
                     return;
                 }
             } catch(err) {
@@ -2068,11 +2068,11 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                         if (choice && choice.outcome === 'accepted') {
                             localStorage.setItem('pwa_app_installed', 'true');
                             hideInstallBanner(30);
-                            showNetworkToast('✓ Smart Attendance installed! Check your App Drawer (swipe up) or Home screen.', 'online');
+                            showNetworkToast('Smart Attendance installed', 'online', 'Check your App Drawer (swipe up) or Home screen.', 5500);
                             syncPwaInstallVisibility();
                             return;
                         } else {
-                            showNetworkToast('Installation postponed.', 'offline');
+                            showNetworkToast('Installation postponed', 'offline', 'You can install anytime from the browser menu.', 4000);
                             return;
                         }
                     } catch(e) {}
@@ -2213,30 +2213,86 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         });
         const currentUa = (window.navigator.userAgent || '').toLowerCase();
         if (/android/.test(currentUa)) {
-            showNetworkToast('✓ Smart Attendance installed! Check your App Drawer (swipe up) to add it to Home.', 'online');
+            showNetworkToast('Smart Attendance installed', 'online', 'Check your App Drawer (swipe up) to add it to Home.', 5500);
         } else if (!/iphone|ipad|ipod/.test(currentUa)) {
-            showNetworkToast('✓ Smart Attendance installed! Find it in Windows Start Menu or open chrome://apps for Desktop shortcut.', 'online');
+            showNetworkToast('Smart Attendance installed', 'online', 'Find it in Windows Start Menu or chrome://apps for a desktop shortcut.', 5500);
         }
     });
 
-    // ── 7. Real-time Network Connectivity Notifications ──
-    const networkToast = document.getElementById('pwaNetworkToast');
-    function showNetworkToast(message, type) {
+    // ── 7. Real-time Network Connectivity & Install Notifications ──
+    let networkToastTimer = null;
+    function hideNetworkToast() {
+        const toast = document.getElementById('pwaNetworkToast');
+        if (networkToastTimer) {
+            clearTimeout(networkToastTimer);
+            networkToastTimer = null;
+        }
+        if (toast) {
+            toast.classList.remove('show');
+        }
+    }
+
+    function showNetworkToast(message, type, subtitle, durationMs) {
         const toast = document.getElementById('pwaNetworkToast');
         if (!toast) return;
-        toast.textContent = message;
-        toast.className = `pwa-network-toast show ${type}`;
-        setTimeout(() => {
-            toast.classList.remove('show');
-        }, 3500);
+        const tone = type === 'offline' ? 'offline' : 'online';
+        const cleanTitle = String(message || '').replace(/^[✓⚡]\s*/, '').trim();
+        const cleanSub = typeof subtitle === 'string' ? subtitle.trim() : '';
+        const duration = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : (cleanSub ? 5000 : 3800);
+
+        if (networkToastTimer) {
+            clearTimeout(networkToastTimer);
+            networkToastTimer = null;
+        }
+
+        toast.replaceChildren();
+
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'pwa-nt-icon';
+        iconWrap.setAttribute('aria-hidden', 'true');
+        iconWrap.innerHTML = tone === 'offline'
+            ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>'
+            : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+        const body = document.createElement('div');
+        body.className = 'pwa-nt-body';
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'pwa-nt-title';
+        titleEl.textContent = cleanTitle;
+        body.appendChild(titleEl);
+
+        if (cleanSub) {
+            const descEl = document.createElement('div');
+            descEl.className = 'pwa-nt-desc';
+            descEl.textContent = cleanSub;
+            body.appendChild(descEl);
+        }
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'pwa-nt-close';
+        closeBtn.setAttribute('aria-label', 'Dismiss notification');
+        closeBtn.textContent = '\u00D7';
+        closeBtn.addEventListener('click', hideNetworkToast);
+
+        const progress = document.createElement('span');
+        progress.className = 'pwa-nt-progress';
+        progress.setAttribute('aria-hidden', 'true');
+        progress.style.animation = `pwaToastProgress ${duration}ms linear forwards`;
+
+        toast.append(iconWrap, body, closeBtn, progress);
+        toast.className = `pwa-network-toast show ${tone}`;
+
+        networkToastTimer = setTimeout(hideNetworkToast, duration);
     }
 
     window.addEventListener('offline', () => {
-        showNetworkToast('⚡ You are currently offline. Offline mode active.', 'offline');
+        showNetworkToast('You are offline', 'offline', 'Offline mode is active. Changes will sync when reconnected.', 4500);
     });
 
     window.addEventListener('online', () => {
-        showNetworkToast('✓ Connection restored! Back online.', 'online');
+        showNetworkToast('Back online', 'online', 'Connection restored.', 3500);
     });
 
     // Discard profile data left behind by the retired offline page.
