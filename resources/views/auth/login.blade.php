@@ -2885,9 +2885,11 @@ if (forgotLinkElem) {
     forgotLinkElem.addEventListener('touchstart', updateForgotHref);
 }
 
-// ── Viewport Height Lock – prevents status bar / notification shade from shifting layout ──
+// ── Viewport Height Lock – keeps installed PWA layout steady while allowing dynamic mobile browser bars ──
 (function() {
     var docEl = document.documentElement;
+    var isStandalonePwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+        || window.navigator.standalone === true;
     var lockedHeight = window.innerHeight || docEl.clientHeight;
     var lockedWidth  = window.innerWidth  || docEl.clientWidth;
     var lastOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
@@ -2913,8 +2915,13 @@ if (forgotLinkElem) {
     }
 
     function applyLock() {
-        docEl.style.setProperty('--app-height', lockedHeight + 'px');
-        docEl.style.setProperty('--app-width',  lockedWidth  + 'px');
+        if (isStandalonePwa) {
+            docEl.style.setProperty('--app-height', lockedHeight + 'px');
+            docEl.style.setProperty('--app-width',  lockedWidth  + 'px');
+        } else {
+            docEl.style.removeProperty('--app-height');
+            docEl.style.removeProperty('--app-width');
+        }
         lockSafeAreas();
     }
 
