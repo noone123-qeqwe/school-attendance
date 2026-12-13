@@ -375,11 +375,10 @@ if (document.readyState === 'loading') {
                 <p class="fp-row-hint" id="passkeyAvailability" role="status" hidden></p>
                 <div id="passkeyControls">
                     <div class="glass-divider">OR</div>
-                    <button type="button" class="fp-row" id="fpRowBtn" aria-labelledby="fpLabel" aria-describedby="fpHint" aria-haspopup="dialog" aria-controls="biometricModal">
+                    <button type="button" class="fp-row" id="fpRowBtn" aria-labelledby="fpLabel" aria-haspopup="dialog" aria-controls="biometricModal">
                         <i class="bi bi-fingerprint" id="fpIcon" aria-hidden="true"></i>
                         <span class="fp-row-label" id="fpLabel">Sign in with Biometrics</span>
                     </button>
-                    <span class="visually-hidden" id="fpHint">Use fingerprint, face verification, or your password</span>
                 </div>
             </div>
             <div class="login-recovery-row">
@@ -715,20 +714,7 @@ function renderSavedAccounts() {
 }
 
 function updateBiometricHint() {
-    if (typeof isBioPending !== 'undefined' && isBioPending) return;
-    var curVal = idInput ? idInput.value.trim() : '';
-    if (typeof fpHint !== 'undefined' && fpHint) {
-        if (curVal) {
-            var accounts = getSavedAccounts();
-            var match = accounts.find(function(a) { return a.identifier.toLowerCase() === curVal.toLowerCase(); });
-            var displayName = match ? (match.name || match.identifier) : curVal;
-            fpHint.textContent = 'Sign in with biometrics for ' + displayName;
-        } else if (typeof getDeviceAwareBiometricHint === 'function') {
-            fpHint.textContent = getDeviceAwareBiometricHint();
-        } else {
-            fpHint.textContent = 'Use a device passkey or your password';
-        }
-    }
+    // Web login keeps the biometric button clean without an extra hint line below it.
 }
 
 function updateAccountBanner() {
@@ -1007,24 +993,6 @@ function refreshCameraCapability(forceRefresh) {
         cameraSignInCheck = null;
     });
     return cameraSignInCheck;
-}
-
-function getDeviceAwareBiometricHint() {
-    var copy = getActiveDeviceCopy(cachedPasskeyCapability);
-    var hasPasskey = Boolean(cachedPasskeyCapability && cachedPasskeyCapability.available);
-    var serverMethods = getPreloadedServerMethods();
-    var hasFace = canRequestFaceSignIn(serverMethods, cachedCameraCapability);
-
-    if (hasPasskey && hasFace) {
-        return 'Use ' + copy.passkeyShort + ', face verification, or your password';
-    }
-    if (hasPasskey) {
-        return 'Use ' + copy.passkeyShort + ' or your password';
-    }
-    if (hasFace) {
-        return 'Use live camera face verification or your password';
-    }
-    return 'Use your device sign-in options or password';
 }
 
 function syncBiometricRowButton() {
