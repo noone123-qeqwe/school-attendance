@@ -723,6 +723,8 @@ function updateBiometricHint() {
             var match = accounts.find(function(a) { return a.identifier.toLowerCase() === curVal.toLowerCase(); });
             var displayName = match ? (match.name || match.identifier) : curVal;
             fpHint.textContent = 'Sign in with biometrics for ' + displayName;
+        } else if (typeof getDeviceAwareBiometricHint === 'function') {
+            fpHint.textContent = getDeviceAwareBiometricHint();
         } else {
             fpHint.textContent = 'Use a device passkey or your password';
         }
@@ -914,10 +916,148 @@ var isBioPending = false;
 var biometricRedirectStarted = false;
 var passkeySignInCheck = null;
 var cachedPasskeyCapability = null;
+var cameraSignInCheck = null;
+var cachedCameraCapability = null;
+var cameraDeviceChangeBound = false;
 var cachedServerMethods = null;
 var bioFaceStream = null;
 var bioFaceDetector = null;
 var bioFaceLighting = null;
+
+function getActiveDeviceCopy(capability) {
+    var cap = capability || cachedPasskeyCapability || null;
+    if (cap && cap.signInCopy) return cap.signInCopy;
+    if (window.DevicePasskeys && typeof window.DevicePasskeys.getDeviceSignInCopy === 'function') {
+        return window.DevicePasskeys.getDeviceSignInCopy(cap);
+    }
+    return {
+        os: 'unknown',
+        osLabel: 'This Device',
+        isDesktop: false,
+        passkeyName: 'Device passkey',
+        passkeyShort: 'device passkey',
+        passkeyDesc: 'Use your device’s built-in biometric sensor, facial recognition, or screen lock/PIN (WebAuthn passkey).',
+        passkeyIcon: 'bi-shield-lock',
+        passkeyBtnLabel: 'Scan fingerprint',
+        passkeyUseBtn: 'Use device passkey',
+        passkeyRetryName: 'Try device verification again',
+        passkeyPromptTitle: 'Device passkey verification',
+        passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this device.',
+        passkeyPromptBtn: 'Verify passkey',
+        passkeyNoCredTitle: 'No device passkey registered',
+        passkeyLinkTitle: 'Link this device',
+        passkeyIncompleteTitle: 'Device verification incomplete',
+        passkeyUnavailableTitle: 'Device verification unavailable',
+        passkeyRegisterDesc: 'Verify your password once and confirm on this device to enable passkey sign-in.',
+        passkeyVerifyTitle: 'Verify on this device',
+        passkeyVerifyMessage: 'Follow your device unlock prompt to finish signing in.',
+        faceDesc: 'Capture a live camera face scan to verify liveness and sign in.'
+    };
+}
+
+function buildFaceSignInOption(capability) {
+    var copy = getActiveDeviceCopy(capability);
+    return {
+        id: 'face',
+        name: 'Face verification',
+        desc: copy.faceDesc || 'Capture a live camera face scan to verify liveness and sign in.',
+        icon: 'bi-person-bounding-box',
+        accentClass: 'bio-method-icon-box--face'
+    };
+}
+
+function refreshCameraCapability(forceRefresh) {
+    if (!forceRefresh && cameraSignInCheck) return cameraSignInCheck;
+    if (!forceRefresh && cachedCameraCapability) return Promise.resolve(cachedCameraCapability);
+
+    if (!cameraDeviceChangeBound
+        && typeof navigator !== 'undefined'
+        && navigator.mediaDevices
+        && typeof navigator.mediaDevices.addEventListener === 'function') {
+        cameraDeviceChangeBound = true;
+        navigator.mediaDevices.addEventListener('devicechange', function() {
+            cachedCameraCapability = null;
+            refreshCameraCapability(true);
+        });
+    }
+
+    var probe = (window.DevicePasskeys && typeof window.DevicePasskeys.checkCamera === 'function')
+        ? window.DevicePasskeys.checkCamera()
+        : Promise.resolve({
+            available: Boolean(
+                window.isSecureContext
+                && typeof navigator !== 'undefined'
+                && navigator.mediaDevices
+                && typeof navigator.mediaDevices.getUserMedia === 'function'
+            ),
+            verified: false,
+            cameraCount: null,
+            reason: null
+        });
+
+    cameraSignInCheck = Promise.resolve(probe).then(function(result) {
+        cachedCameraCapability = result || { available: false, verified: false, reason: 'unknown' };
+        syncBiometricRowButton();
+        return cachedCameraCapability;
+    }).catch(function() {
+        cachedCameraCapability = { available: false, verified: false, reason: 'unknown' };
+        syncBiometricRowButton();
+        return cachedCameraCapability;
+    }).finally(function() {
+        cameraSignInCheck = null;
+    });
+    return cameraSignInCheck;
+}
+
+function getDeviceAwareBiometricHint() {
+    var copy = getActiveDeviceCopy(cachedPasskeyCapability);
+    var hasPasskey = Boolean(cachedPasskeyCapability && cachedPasskeyCapability.available);
+    var serverMethods = getPreloadedServerMethods();
+    var hasFace = canRequestFaceSignIn(serverMethods, cachedCameraCapability);
+
+    if (hasPasskey && hasFace) {
+        return 'Use ' + copy.passkeyShort + ', face verification, or your password';
+    }
+    if (hasPasskey) {
+        return 'Use ' + copy.passkeyShort + ' or your password';
+    }
+    if (hasFace) {
+        return 'Use live camera face verification or your password';
+    }
+    return 'Use your device sign-in options or password';
+}
+
+function syncBiometricRowButton() {
+    if (isBioPending || biometricRedirectStarted) return;
+    var copy = getActiveDeviceCopy(cachedPasskeyCapability);
+    var hasPasskey = Boolean(cachedPasskeyCapability && cachedPasskeyCapability.available);
+    var serverMethods = getPreloadedServerMethods();
+    var hasFace = canRequestFaceSignIn(serverMethods, cachedCameraCapability);
+
+    if (fpLabel) {
+        if (hasPasskey && hasFace) {
+            fpLabel.textContent = 'Sign in with Biometrics';
+        } else if (hasPasskey) {
+            fpLabel.textContent = 'Sign in with ' + copy.passkeyName;
+        } else if (hasFace) {
+            fpLabel.textContent = 'Sign in with Face Verification';
+        } else {
+            fpLabel.textContent = 'Sign in with Biometrics';
+        }
+    }
+    if (fpIcon) {
+        if (!hasPasskey && hasFace) {
+            fpIcon.className = 'bi bi-person-bounding-box';
+        } else if (hasPasskey) {
+            fpIcon.className = 'bi ' + (copy.passkeyIcon || 'bi-shield-lock');
+        } else {
+            fpIcon.className = 'bi bi-shield-lock';
+        }
+    }
+    if (typeof updateBiometricHint === 'function') {
+        updateBiometricHint();
+    }
+}
 
 function getBioFaceLightControl() {
     if (!bioFaceLighting && typeof window.CameraLighting?.mount === 'function') {
@@ -1126,7 +1266,9 @@ function refreshPasskeySignIn() {
     var controls = document.getElementById('passkeyControls');
     if (controls) controls.hidden = false;
     if (fpRowBtn) fpRowBtn.disabled = isBioPending;
-    passkeySignInCheck = checkPasskeyAvailability('get').then(function(result) {
+    var cameraPromise = refreshCameraCapability(false);
+    passkeySignInCheck = Promise.all([checkPasskeyAvailability('get'), cameraPromise]).then(function(results) {
+        var result = results[0];
         cachedPasskeyCapability = result;
         if (status) {
             status.hidden = true;
@@ -1134,6 +1276,7 @@ function refreshPasskeySignIn() {
         }
         if (controls) controls.hidden = false;
         if (fpRowBtn) fpRowBtn.disabled = isBioPending;
+        syncBiometricRowButton();
         return result;
     }).finally(function() {
         passkeySignInCheck = null;
@@ -1180,9 +1323,7 @@ function resetBiometricButton() {
     fpRowBtn.style.opacity = '1';
     fpRowBtn.style.cursor = 'pointer';
     fpRowBtn.removeAttribute('title');
-    if (fpLabel) fpLabel.textContent = 'Sign in with Biometrics';
-    updateBiometricHint();
-    if (fpIcon) fpIcon.className = 'bi bi-fingerprint';
+    syncBiometricRowButton();
 }
 
 function biometricText(copy) {
@@ -1803,8 +1944,10 @@ async function handleBiometricLogin() {
     return openBiometricSignInChoices(idInput ? idInput.value.trim() : '');
 }
 
-function canRequestFaceSignIn(serverOpts) {
+function canRequestFaceSignIn(serverOpts, cameraCap) {
     if (serverOpts && serverOpts.face_login_enabled === false) return false;
+    var resolvedCamera = cameraCap !== undefined ? cameraCap : cachedCameraCapability;
+    if (resolvedCamera && resolvedCamera.available === false) return false;
     return Boolean(
         window.isSecureContext
         && typeof navigator !== 'undefined'
@@ -1812,14 +1955,6 @@ function canRequestFaceSignIn(serverOpts) {
         && typeof navigator.mediaDevices.getUserMedia === 'function'
     );
 }
-
-var faceSignInOption = {
-    id: 'face',
-    name: 'Face verification',
-    desc: 'Capture a live camera face scan to verify liveness and sign in.',
-    icon: 'bi-person-bounding-box',
-    accentClass: 'bio-method-icon-box--face'
-};
 
 function updateFaceCaptureStatus(message, statusText) {
     var pillText = document.getElementById('bioFaceStatusText');
@@ -1867,11 +2002,12 @@ function promptFaceIdentifier(prefill, errorMessage) {
 }
 
 function promptFingerprintIdentifier(prefill, errorMessage) {
+    var copy = getActiveDeviceCopy();
     promptModalIdentifier({
-        title: 'Fingerprint verification',
-        headerIcon: 'bi-fingerprint',
-        message: 'Enter your Student ID, Email, or Mobile Number to check your registered fingerprint passkey on this device.',
-        primaryBtnText: 'Verify fingerprint',
+        title: copy.passkeyPromptTitle,
+        headerIcon: copy.passkeyIcon,
+        message: copy.passkeyPromptMessage,
+        primaryBtnText: copy.passkeyPromptBtn,
         onSubmit: startFingerprintWithIdentifier
     }, prefill, errorMessage);
 }
@@ -1937,8 +2073,9 @@ async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = fa
         return;
     }
 
+    var copy = getActiveDeviceCopy();
     var attemptObj = startNewBiometricAttempt();
-    showBiometricProgress('Checking account passkeys', 'Checking registered fingerprint credentials for your account.', resolvedIdentifier, 'Checking account…', { icon: 'bi-fingerprint' });
+    showBiometricProgress('Checking account passkeys', 'Checking registered passkey credentials for your account.', resolvedIdentifier, 'Checking account…', { icon: copy.passkeyIcon });
     try {
         var optFetch = await fetchFingerprintLoginOptions(resolvedIdentifier, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
@@ -1949,11 +2086,11 @@ async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = fa
             var fallbackMethods = [{
                 id: 'setup_device',
                 name: 'Register this device',
-                desc: 'Verify your password once and scan your fingerprint to enable sign-in on this device.',
-                icon: 'bi-fingerprint',
+                desc: copy.passkeyRegisterDesc,
+                icon: copy.passkeyIcon,
                 accentClass: 'bio-method-icon-box--fingerprint'
             }];
-            if (canRequestFaceSignIn(opts)) fallbackMethods.push(faceSignInOption);
+            if (canRequestFaceSignIn(opts)) fallbackMethods.push(buildFaceSignInOption());
             fallbackMethods.push({
                 id: 'password',
                 name: 'Enter password',
@@ -1961,12 +2098,15 @@ async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = fa
                 icon: 'bi-lock-fill',
                 accentClass: 'bio-method-icon-box--password'
             });
+            var noCredFallbackText = canRequestFaceSignIn(opts)
+                ? 'No passkey was found for those sign-in details. Register this device, use Face verification, or sign in with your password.'
+                : 'No passkey was found for those sign-in details. Register this device or sign in with your password.';
             openBiometricModal({
-                title: 'No fingerprint passkey registered',
-                headerIcon: 'bi-fingerprint',
+                title: copy.passkeyNoCredTitle,
+                headerIcon: copy.passkeyIcon,
                 identifier: resolvedIdentifier,
                 badgeType: 'warning',
-                message: (opts && opts.message) || 'No passkey was found for those sign-in details. Register this device, use Face verification, or sign in with your password.',
+                message: (opts && opts.message) || noCredFallbackText,
                 methods: fallbackMethods,
                 hidePrimaryBtn: true,
                 secondaryBtnText: false,
@@ -1991,10 +2131,11 @@ async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = fa
         if (window.DevicePasskeys.needsTap('get', opts, allowSavedPasskey)) {
             var readyAt = performance.now();
             openBiometricModal({
-                title: 'Verify with fingerprint',
+                title: copy.passkeyVerifyTitle,
+                headerIcon: copy.passkeyIcon,
                 identifier: resolvedIdentifier,
-                message: 'Open the device prompt to finish signing in.',
-                primaryBtnText: 'Scan fingerprint',
+                message: copy.passkeyVerifyMessage,
+                primaryBtnText: copy.passkeyBtnLabel,
                 secondaryBtnText: 'Enter password',
                 showCancelBtn: true,
                 onPrimaryClick: function() {
@@ -2019,17 +2160,25 @@ async function startFaceVerificationLogin(identifier) {
         return;
     }
 
-    if (!window.isSecureContext || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+    if (!window.isSecureContext || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function'
+        || (cachedCameraCapability && cachedCameraCapability.available === false)) {
+        var copy = getActiveDeviceCopy();
+        var hasDevicePasskeys = cachedPasskeyCapability ? Boolean(cachedPasskeyCapability.available) : true;
         openBiometricModal({
             title: 'Camera unavailable',
             headerIcon: 'bi-camera-video-off',
             identifier: resolvedIdentifier,
             badgeType: 'warning',
-            message: 'This browser cannot access the camera here. Sign in with fingerprint or your password.',
-            primaryBtnText: 'Use fingerprint',
-            secondaryBtnText: 'Enter password',
+            message: hasDevicePasskeys
+                ? 'No accessible camera was detected on this device. Sign in with ' + copy.passkeyShort + ' or your password.'
+                : 'No accessible camera was detected on this device. Sign in with your password.',
+            primaryBtnText: hasDevicePasskeys ? copy.passkeyUseBtn : 'Enter password',
+            secondaryBtnText: hasDevicePasskeys ? 'Enter password' : false,
             showCancelBtn: true,
-            onPrimaryClick: function() { startFingerprintWithIdentifier(resolvedIdentifier); },
+            onPrimaryClick: function() {
+                if (hasDevicePasskeys) startFingerprintWithIdentifier(resolvedIdentifier);
+                else closeBiometricModalAndFocusPassword();
+            },
             onSecondaryClick: closeBiometricModalAndFocusPassword
         });
         return;
@@ -2219,18 +2368,26 @@ async function startFaceVerificationLogin(identifier) {
             || err?.status === 429
             || err?.status === 503;
 
+        var copy = getActiveDeviceCopy();
+        var canUsePasskey = cachedPasskeyCapability ? Boolean(cachedPasskeyCapability.available) : true;
         openBiometricModal({
             title: cannotRetry ? 'Face verification unavailable' : 'Face verification incomplete',
             headerIcon: 'bi-person-bounding-box',
             identifier: resolvedIdentifier,
             badgeType: 'warning',
             message: message,
-            primaryBtnText: cannotRetry ? 'Use fingerprint' : 'Try face again',
-            secondaryBtnText: 'Enter password',
+            primaryBtnText: cannotRetry
+                ? (canUsePasskey ? copy.passkeyUseBtn : 'Enter password')
+                : 'Try face again',
+            secondaryBtnText: (cannotRetry && !canUsePasskey) ? false : 'Enter password',
             showCancelBtn: true,
             onPrimaryClick: function() {
-                if (cannotRetry) startFingerprintWithIdentifier(resolvedIdentifier);
-                else startFaceVerificationLogin(resolvedIdentifier);
+                if (cannotRetry) {
+                    if (canUsePasskey) startFingerprintWithIdentifier(resolvedIdentifier);
+                    else closeBiometricModalAndFocusPassword();
+                } else {
+                    startFaceVerificationLogin(resolvedIdentifier);
+                }
             },
             onSecondaryClick: closeBiometricModalAndFocusPassword
         });
@@ -2267,33 +2424,57 @@ async function openBiometricSignInChoices(identifier) {
         });
     }
 
-    function renderResolvedChoices(capability, serverMethods) {
+    function renderResolvedChoices(capability, cameraCapability, serverMethods) {
+        var copy = getActiveDeviceCopy(capability);
         var hasDevicePasskeys = Boolean(capability && capability.available);
-        var cameraFaceSupported = canRequestFaceSignIn(serverMethods);
+        var cameraFaceSupported = canRequestFaceSignIn(serverMethods, cameraCapability);
+        var osLabel = (capability && capability.platform && capability.platform.osLabel) || copy.osLabel || 'this device';
+        var hasKnownDevice = Boolean(capability && capability.platform && capability.platform.os && capability.platform.os !== 'unknown');
 
         if (!hasDevicePasskeys && !cameraFaceSupported) {
-            showChoices(passkeyAvailabilityMessage(capability, 'get'), []);
+            var noMethodsMessage = (cameraCapability && cameraCapability.reason === 'no-camera' && hasKnownDevice)
+                ? 'No built-in biometric sensor or camera was detected on your ' + osLabel + '. Sign in with your password.'
+                : passkeyAvailabilityMessage(capability, 'get');
+            showChoices(noMethodsMessage, []);
             return;
         }
 
-        var fingerprintOption = {
+        var devicePasskeyOption = {
             id: 'fingerprint',
-            name: 'Fingerprint verification',
-            desc: capability.supportsFingerprintSpecificUi
-                ? 'Use your device’s native fingerprint or biometric prompt to verify and sign in.'
-                : 'Use your device’s built-in biometric sensor, facial recognition, or screen lock/PIN (WebAuthn passkey).',
-            icon: capability.supportsFingerprintSpecificUi ? 'bi-fingerprint' : 'bi-shield-lock',
+            name: copy.passkeyName,
+            desc: copy.passkeyDesc,
+            icon: copy.passkeyIcon,
             accentClass: 'bio-method-icon-box--fingerprint'
         };
         var methods = [];
         if (hasDevicePasskeys) {
-            methods.push(fingerprintOption);
+            methods.push(devicePasskeyOption);
         }
         if (cameraFaceSupported) {
-            methods.push(faceSignInOption);
+            methods.push(buildFaceSignInOption(capability));
         }
 
-        var choiceMessage = hasDevicePasskeys ? 'Choose how to verify your identity.' : passkeyAvailabilityMessage(capability, 'get');
+        var choiceMessage;
+        if (hasDevicePasskeys && cameraFaceSupported) {
+            choiceMessage = hasKnownDevice
+                ? 'Available sign-in options for your ' + osLabel + '.'
+                : 'Choose how to verify your identity.';
+        } else if (hasDevicePasskeys) {
+            if (serverMethods && serverMethods.face_login_enabled !== false && cameraCapability && cameraCapability.reason === 'no-camera') {
+                choiceMessage = hasKnownDevice
+                    ? 'Showing options supported by your ' + osLabel + ' (no camera detected).'
+                    : 'Showing options supported by this device (no camera detected).';
+            } else {
+                choiceMessage = hasKnownDevice
+                    ? 'Available sign-in options for your ' + osLabel + '.'
+                    : 'Choose how to verify your identity.';
+            }
+        } else {
+            choiceMessage = hasKnownDevice
+                ? 'No built-in passkey unlock was detected on your ' + osLabel + '. Use Face verification or your password.'
+                : passkeyAvailabilityMessage(capability, 'get');
+        }
+
         showChoices(choiceMessage, methods, function(method) {
             if (method.id === 'fingerprint') {
                 startFingerprintWithIdentifier(identifier);
@@ -2302,19 +2483,23 @@ async function openBiometricSignInChoices(identifier) {
     }
 
     var preloadedServerMethods = getPreloadedServerMethods();
-    if (cachedPasskeyCapability && preloadedServerMethods) {
-        renderResolvedChoices(cachedPasskeyCapability, preloadedServerMethods);
+    if (cachedPasskeyCapability && cachedCameraCapability && preloadedServerMethods) {
+        renderResolvedChoices(cachedPasskeyCapability, cachedCameraCapability, preloadedServerMethods);
         return;
     }
 
     try {
         var results = await Promise.all([
-            cachedPasskeyCapability ? Promise.resolve(cachedPasskeyCapability) : refreshPasskeySignIn(),
+            cachedPasskeyCapability ? Promise.resolve(cachedPasskeyCapability) : checkPasskeyAvailability('get').then(function(res) {
+                cachedPasskeyCapability = res;
+                return res;
+            }),
+            cachedCameraCapability ? Promise.resolve(cachedCameraCapability) : refreshCameraCapability(false),
             preloadedServerMethods ? Promise.resolve(preloadedServerMethods) : fetchAvailableBiometricMethods(attemptObj)
         ]);
         if (isStaleBiometricAttempt(attemptObj)) return;
-
-        renderResolvedChoices(results[0], results[1]);
+        syncBiometricRowButton();
+        renderResolvedChoices(results[0], results[1], results[2]);
     } catch (err) {
         if (!isStaleBiometricAttempt(attemptObj)) handleBiometricSignInError(err, identifier, null);
     }
@@ -2322,11 +2507,12 @@ async function openBiometricSignInChoices(identifier) {
 
 async function performBiometricLogin(studentNumber, opts, allowSavedPasskey) {
     if (biometricRedirectStarted || isBioPending) return;
+    var copy = getActiveDeviceCopy();
     var attemptObj = startNewBiometricAttempt();
     isBioPending = true;
 
     try {
-        showBiometricProgress('Verify with fingerprint', 'Use your fingerprint sensor or follow the device unlock prompt.', studentNumber, 'Waiting for your device…', { icon: 'bi-fingerprint' });
+        showBiometricProgress(copy.passkeyVerifyTitle, copy.passkeyVerifyMessage, studentNumber, 'Waiting for your device…', { icon: copy.passkeyIcon });
         const assertionData = await runWithCredentialWatchdog(
             () => window.DevicePasskeys.verifyFingerprint(opts, attemptObj.signal, allowSavedPasskey), opts.timeout, attemptObj
         );
@@ -2458,14 +2644,15 @@ function handleBiometricSignInError(err, studentNumber, opts) {
             return;
         }
 
+        var copy = getActiveDeviceCopy();
         if (err.name === 'NotAllowedError' || err.name === 'NotFoundError') {
             var fallbackMethods = [];
             if (hasAccountCredentials && err.name !== 'NotFoundError') {
                 fallbackMethods.push({
                     id: 'retry_local',
-                    name: 'Try fingerprint again',
-                    desc: 'Open the fingerprint verification prompt again.',
-                    icon: 'bi-fingerprint',
+                    name: copy.passkeyRetryName,
+                    desc: 'Open the ' + copy.passkeyShort + ' verification prompt again.',
+                    icon: copy.passkeyIcon,
                     accentClass: 'bio-method-icon-box--fingerprint'
                 });
             }
@@ -2473,8 +2660,8 @@ function handleBiometricSignInError(err, studentNumber, opts) {
                 fallbackMethods.push({
                     id: 'setup_device',
                     name: 'Register this device',
-                    desc: 'Verify your password once and scan your fingerprint to link this device.',
-                    icon: 'bi-fingerprint',
+                    desc: copy.passkeyRegisterDesc,
+                    icon: copy.passkeyIcon,
                     accentClass: 'bio-method-icon-box--fingerprint'
                 });
             }
@@ -2486,7 +2673,7 @@ function handleBiometricSignInError(err, studentNumber, opts) {
                 });
             }
             if (canRequestFaceSignIn(opts)) {
-                fallbackMethods.push(faceSignInOption);
+                fallbackMethods.push(buildFaceSignInOption());
             }
             fallbackMethods.push({
                 id: 'password',
@@ -2497,14 +2684,14 @@ function handleBiometricSignInError(err, studentNumber, opts) {
             });
 
             var noLocalTitle = err.name === 'NotFoundError'
-                ? 'Link this device’s fingerprint'
-                : 'Fingerprint verification incomplete';
+                ? copy.passkeyLinkTitle
+                : copy.passkeyIncompleteTitle;
             var noLocalMsg = err.name === 'NotFoundError'
-                ? 'We couldn’t find a fingerprint registration for this account on this device. Register this device or choose another sign-in option.'
-                : 'Fingerprint verification was cancelled or timed out. Try again, register this device, use Face verification, or sign in with your password.';
+                ? 'We couldn’t find a ' + copy.passkeyShort + ' registration for this account on this device. Register this device or choose another sign-in option.'
+                : copy.passkeyName + ' was cancelled or timed out. Try again, register this device' + (canRequestFaceSignIn(opts) ? ', use Face verification,' : '') + ' or sign in with your password.';
             openBiometricModal({
                 title: noLocalTitle,
-                headerIcon: 'bi-fingerprint',
+                headerIcon: copy.passkeyIcon,
                 identifier: studentNumber,
                 message: noLocalMsg,
                 badgeType: 'warning',
@@ -2535,14 +2722,14 @@ function handleBiometricSignInError(err, studentNumber, opts) {
         } else if (err.name === 'SecurityError') {
             friendlyMsg = 'This domain or HTTPS configuration blocked biometric sign-in (' + window.location.hostname + ').';
         } else if (err.name === 'NotSupportedError' || err.name === 'InvalidStateError') {
-            friendlyMsg = 'This browser or device could not find or use a local fingerprint passkey. Sign in with your password and register this device in Settings.';
+            friendlyMsg = 'This browser or device could not find or use a local passkey. Sign in with your password and register this device in Settings.';
         } else {
             friendlyMsg = err.message || 'Device sign-in could not be completed.';
         }
 
         openBiometricModal({
-            title: 'Fingerprint verification unavailable',
-            headerIcon: 'bi-fingerprint',
+            title: copy.passkeyUnavailableTitle,
+            headerIcon: copy.passkeyIcon,
             identifier: studentNumber,
             message: friendlyMsg,
             badgeType: 'warning',

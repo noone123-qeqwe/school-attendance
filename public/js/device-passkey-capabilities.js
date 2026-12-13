@@ -405,6 +405,249 @@
         };
     }
 
+    function getDeviceSignInCopy(capability) {
+        var platform = (capability && capability.platform) || detectPlatform();
+        var isNativeAndroid = Boolean(capability && capability.androidBridge === true);
+        var os = isNativeAndroid ? 'android' : (platform.os || 'unknown');
+        var osLabel = platform.osLabel || 'This Device';
+
+        if (isNativeAndroid) {
+            return {
+                os: 'android',
+                osLabel: osLabel,
+                isDesktop: false,
+                passkeyName: 'Fingerprint verification',
+                passkeyShort: 'fingerprint',
+                passkeyDesc: 'Use your device’s native fingerprint or biometric prompt to verify and sign in.',
+                passkeyIcon: 'bi-fingerprint',
+                passkeyBtnLabel: 'Scan fingerprint',
+                passkeyUseBtn: 'Use fingerprint',
+                passkeyRetryName: 'Try fingerprint again',
+                passkeyPromptTitle: 'Fingerprint verification',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered fingerprint passkey on this device.',
+                passkeyPromptBtn: 'Verify fingerprint',
+                passkeyNoCredTitle: 'No fingerprint passkey registered',
+                passkeyLinkTitle: 'Link this device’s fingerprint',
+                passkeyIncompleteTitle: 'Fingerprint verification incomplete',
+                passkeyUnavailableTitle: 'Fingerprint verification unavailable',
+                passkeyRegisterDesc: 'Verify your password once and scan your fingerprint to enable sign-in on this device.',
+                passkeyVerifyTitle: 'Verify with fingerprint',
+                passkeyVerifyMessage: 'Use your fingerprint sensor or follow the device unlock prompt.',
+                faceDesc: 'Use your phone’s camera for a live face scan to verify liveness and sign in.'
+            };
+        }
+
+        if (os === 'android') {
+            return {
+                os: 'android',
+                osLabel: osLabel,
+                isDesktop: false,
+                passkeyName: 'Fingerprint / Screen lock',
+                passkeyShort: 'fingerprint or screen lock',
+                passkeyDesc: 'Use your Android fingerprint sensor, face unlock, or screen lock to sign in.',
+                passkeyIcon: 'bi-fingerprint',
+                passkeyBtnLabel: 'Verify with Android',
+                passkeyUseBtn: 'Use Android biometrics',
+                passkeyRetryName: 'Try Android biometrics again',
+                passkeyPromptTitle: 'Android biometric verification',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this Android device.',
+                passkeyPromptBtn: 'Verify on Android',
+                passkeyNoCredTitle: 'No Android passkey registered',
+                passkeyLinkTitle: 'Link this Android device',
+                passkeyIncompleteTitle: 'Biometric verification incomplete',
+                passkeyUnavailableTitle: 'Biometric verification unavailable',
+                passkeyRegisterDesc: 'Verify your password once and confirm with your Android fingerprint or screen lock.',
+                passkeyVerifyTitle: 'Verify on your Android device',
+                passkeyVerifyMessage: 'Use your fingerprint sensor, face unlock, or screen lock to continue.',
+                faceDesc: 'Use your Android camera for a live face scan to verify liveness and sign in.'
+            };
+        }
+
+        if (os === 'ios') {
+            return {
+                os: 'ios',
+                osLabel: osLabel,
+                isDesktop: false,
+                passkeyName: 'Face ID / Touch ID',
+                passkeyShort: 'Face ID or Touch ID',
+                passkeyDesc: 'Use Face ID, Touch ID, or your ' + osLabel + ' passcode to verify and sign in.',
+                passkeyIcon: 'bi-shield-lock',
+                passkeyBtnLabel: 'Verify with Face ID / Touch ID',
+                passkeyUseBtn: 'Use Face ID / Touch ID',
+                passkeyRetryName: 'Try Face ID / Touch ID again',
+                passkeyPromptTitle: 'Face ID / Touch ID',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this ' + osLabel + '.',
+                passkeyPromptBtn: 'Continue with ' + osLabel,
+                passkeyNoCredTitle: 'No ' + osLabel + ' passkey registered',
+                passkeyLinkTitle: 'Link this ' + osLabel,
+                passkeyIncompleteTitle: 'Face ID / Touch ID incomplete',
+                passkeyUnavailableTitle: 'Face ID / Touch ID unavailable',
+                passkeyRegisterDesc: 'Verify your password once and confirm with Face ID, Touch ID, or your ' + osLabel + ' passcode.',
+                passkeyVerifyTitle: 'Verify with Face ID / Touch ID',
+                passkeyVerifyMessage: 'Confirm with Face ID, Touch ID, or your ' + osLabel + ' passcode.',
+                faceDesc: 'Use your ' + osLabel + ' front camera for a live face scan to verify liveness and sign in.'
+            };
+        }
+
+        if (os === 'macos') {
+            return {
+                os: 'macos',
+                osLabel: osLabel,
+                isDesktop: true,
+                passkeyName: 'Touch ID / Mac Passkey',
+                passkeyShort: 'Touch ID or Mac Passkey',
+                passkeyDesc: 'Use Touch ID or your Mac password (passkey) to verify and sign in.',
+                passkeyIcon: 'bi-fingerprint',
+                passkeyBtnLabel: 'Verify with Touch ID',
+                passkeyUseBtn: 'Use Touch ID / Passkey',
+                passkeyRetryName: 'Try Touch ID again',
+                passkeyPromptTitle: 'Touch ID / Mac Passkey',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this Mac.',
+                passkeyPromptBtn: 'Verify with Mac',
+                passkeyNoCredTitle: 'No Mac passkey registered',
+                passkeyLinkTitle: 'Link this Mac',
+                passkeyIncompleteTitle: 'Touch ID verification incomplete',
+                passkeyUnavailableTitle: 'Touch ID unavailable',
+                passkeyRegisterDesc: 'Verify your password once and confirm with Touch ID or your Mac login password.',
+                passkeyVerifyTitle: 'Verify with Touch ID',
+                passkeyVerifyMessage: 'Confirm with Touch ID or your Mac password prompt to continue.',
+                faceDesc: 'Use your Mac camera for a live face scan to verify liveness and sign in.'
+            };
+        }
+
+        if (os === 'windows') {
+            return {
+                os: 'windows',
+                osLabel: osLabel,
+                isDesktop: true,
+                passkeyName: 'Windows Hello / Passkey',
+                passkeyShort: 'Windows Hello',
+                passkeyDesc: 'Use Windows Hello (PIN, fingerprint, or facial recognition) on this PC to sign in.',
+                passkeyIcon: 'bi-shield-lock',
+                passkeyBtnLabel: 'Verify with Windows Hello',
+                passkeyUseBtn: 'Use Windows Hello',
+                passkeyRetryName: 'Try Windows Hello again',
+                passkeyPromptTitle: 'Windows Hello / Passkey',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered Windows Hello passkey on this PC.',
+                passkeyPromptBtn: 'Continue with Windows Hello',
+                passkeyNoCredTitle: 'No Windows Hello passkey registered',
+                passkeyLinkTitle: 'Link this Windows PC',
+                passkeyIncompleteTitle: 'Windows Hello verification incomplete',
+                passkeyUnavailableTitle: 'Windows Hello unavailable',
+                passkeyRegisterDesc: 'Verify your password once and confirm with Windows Hello (PIN, fingerprint, or face) on this PC.',
+                passkeyVerifyTitle: 'Verify with Windows Hello',
+                passkeyVerifyMessage: 'Complete the Windows Hello prompt on your PC to continue.',
+                faceDesc: 'Use your PC webcam for a live face scan to verify liveness and sign in.'
+            };
+        }
+
+        if (os === 'chromeos') {
+            return {
+                os: 'chromeos',
+                osLabel: osLabel,
+                isDesktop: true,
+                passkeyName: 'Chromebook PIN / Fingerprint',
+                passkeyShort: 'Chromebook unlock',
+                passkeyDesc: 'Use your Chromebook PIN or built-in fingerprint sensor to sign in.',
+                passkeyIcon: 'bi-shield-lock',
+                passkeyBtnLabel: 'Verify on Chromebook',
+                passkeyUseBtn: 'Use Chromebook unlock',
+                passkeyRetryName: 'Try Chromebook unlock again',
+                passkeyPromptTitle: 'Chromebook verification',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this Chromebook.',
+                passkeyPromptBtn: 'Continue on Chromebook',
+                passkeyNoCredTitle: 'No Chromebook passkey registered',
+                passkeyLinkTitle: 'Link this Chromebook',
+                passkeyIncompleteTitle: 'Chromebook verification incomplete',
+                passkeyUnavailableTitle: 'Chromebook verification unavailable',
+                passkeyRegisterDesc: 'Verify your password once and confirm with your Chromebook PIN or fingerprint sensor.',
+                passkeyVerifyTitle: 'Verify on Chromebook',
+                passkeyVerifyMessage: 'Confirm with your Chromebook PIN or fingerprint sensor to continue.',
+                faceDesc: 'Use your Chromebook camera for a live face scan to verify liveness and sign in.'
+            };
+        }
+
+        if (os === 'linux') {
+            return {
+                os: 'linux',
+                osLabel: osLabel,
+                isDesktop: true,
+                passkeyName: 'Device passkey',
+                passkeyShort: 'device passkey',
+                passkeyDesc: 'Use your Linux device’s built-in platform authenticator or screen lock to sign in.',
+                passkeyIcon: 'bi-shield-lock',
+                passkeyBtnLabel: 'Verify with device passkey',
+                passkeyUseBtn: 'Use device passkey',
+                passkeyRetryName: 'Try device passkey again',
+                passkeyPromptTitle: 'Device passkey verification',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this device.',
+                passkeyPromptBtn: 'Verify passkey',
+                passkeyNoCredTitle: 'No device passkey registered',
+                passkeyLinkTitle: 'Link this device',
+                passkeyIncompleteTitle: 'Device verification incomplete',
+                passkeyUnavailableTitle: 'Device passkey unavailable',
+                passkeyRegisterDesc: 'Verify your password once and confirm with your device’s platform authenticator.',
+                passkeyVerifyTitle: 'Verify with device passkey',
+                passkeyVerifyMessage: 'Follow your device authentication prompt to continue.',
+                faceDesc: 'Use your camera for a live face scan to verify liveness and sign in.'
+            };
+        }
+
+        return {
+            os: 'unknown',
+            osLabel: osLabel,
+            isDesktop: false,
+            passkeyName: 'Device passkey',
+            passkeyShort: 'device passkey',
+            passkeyDesc: 'Use your device’s built-in biometric sensor, facial recognition, or screen lock/PIN (WebAuthn passkey).',
+            passkeyIcon: 'bi-shield-lock',
+            passkeyBtnLabel: 'Scan fingerprint',
+            passkeyUseBtn: 'Use device passkey',
+            passkeyRetryName: 'Try device verification again',
+            passkeyPromptTitle: 'Device passkey verification',
+            passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this device.',
+            passkeyPromptBtn: 'Verify passkey',
+            passkeyNoCredTitle: 'No device passkey registered',
+            passkeyLinkTitle: 'Link this device',
+            passkeyIncompleteTitle: 'Device verification incomplete',
+            passkeyUnavailableTitle: 'Device verification unavailable',
+            passkeyRegisterDesc: 'Verify your password once and confirm on this device to enable passkey sign-in.',
+            passkeyVerifyTitle: 'Verify on this device',
+            passkeyVerifyMessage: 'Follow your device unlock prompt to finish signing in.',
+            faceDesc: 'Capture a live camera face scan to verify liveness and sign in.'
+        };
+    }
+
+    async function checkCamera() {
+        if (!window.isSecureContext) {
+            return { available: false, verified: true, cameraCount: 0, reason: 'insecure' };
+        }
+        if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+            return { available: false, verified: true, cameraCount: 0, reason: 'unsupported' };
+        }
+        var native = window.AndroidDeviceBridge;
+        if (native && typeof native.hasCamera === 'function' && native.hasCamera() === false) {
+            return { available: false, verified: true, cameraCount: 0, reason: 'no-camera' };
+        }
+        if (typeof navigator.mediaDevices.enumerateDevices === 'function') {
+            try {
+                var devices = await navigator.mediaDevices.enumerateDevices();
+                if (Array.isArray(devices)) {
+                    var cameras = devices.filter(function (device) {
+                        return device && device.kind === 'videoinput';
+                    });
+                    if (cameras.length === 0) {
+                        return { available: false, verified: true, cameraCount: 0, reason: 'no-camera' };
+                    }
+                    return { available: true, verified: true, cameraCount: cameras.length, reason: null };
+                }
+            } catch (_) {
+                return { available: true, verified: false, cameraCount: null, reason: null };
+            }
+        }
+        return { available: true, verified: false, cameraCount: null, reason: null };
+    }
+
     function buildCapabilityDetail(base) {
         var platform = detectPlatform();
         var supportsFingerprintSpecificUi = Boolean(base.androidBridge === true);
@@ -421,7 +664,7 @@
             ? 'Handled securely by Android’s native biometric prompt. Biometric data never leaves this device.'
             : 'Your operating system chooses the available unlock method on this device (such as fingerprint, facial recognition, or screen lock/PIN). Only a cryptographic public key is stored.';
 
-        return Object.assign({}, base, {
+        var detail = Object.assign({}, base, {
             platform: platform,
             supportsFingerprintSpecificUi: supportsFingerprintSpecificUi,
             authenticatorLabel: authenticatorLabel,
@@ -430,6 +673,8 @@
             defaultDeviceName: platform.defaultDeviceName,
             disclaimer: disclaimer
         });
+        detail.signInCopy = getDeviceSignInCopy(detail);
+        return detail;
     }
 
     async function check(operation) {
@@ -691,7 +936,9 @@
     window.DevicePasskeys = {
         STATES: STATES,
         detectPlatform: detectPlatform,
+        getDeviceSignInCopy: getDeviceSignInCopy,
         check: check,
+        checkCamera: checkCamera,
         message: message,
         classifyError: classifyError,
         confirmOnClick: confirmOnClick,

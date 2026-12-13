@@ -23,7 +23,7 @@ function loadPasskeys(PublicKeyCredential, {
     if (native) window.AttendancePasskey = { postMessage() {}, addEventListener() {} };
     vm.runInNewContext(script, {
         window,
-        navigator: { credentials, userAgent, onLine: true },
+        navigator: { credentials, userAgent, onLine: true, mediaDevices: arguments[1]?.mediaDevices },
         DOMException,
         atob,
         btoa,
@@ -220,4 +220,60 @@ test('QR verification requires explicit user click (never auto-invokes biometric
     assert.equal(signed.id, 'AQI');
     assert.equal(signed.rawId, 'AQI');
     assert.equal(signed.response.signature, 'CQo');
+});
+
+test('checkCamera detects hardware camera presence, no-camera desktops, Android bridge, and probe fallback', async () => {
+    const withCam = loadPasskeys(platform(true), {
+        mediaDevices: {
+            getUserMedia: async () => {},
+            enumerateDevices: async () => [{ kind: 'audioinput' }, { kind: 'videoinput' }]
+        }
+    });
+    assert.deepEqual({ ...(await withCam.checkCamera()) }, { available: true, verified: true, cameraCount: 1, reason: null });
+
+    const noCam = loadPasskeys(platform(true), {
+        mediaDevices: {
+            getUserMedia: async () => {},
+            enumerateDevices: async () => [{ kind: 'audioinput' }, { kind: 'audiooutput' }]
+        }
+    });
+    assert.deepEqual({ ...(await noCam.checkCamera()) }, { available: false, verified: true, cameraCount: 0, reason: 'no-camera' });
+
+    const probeError = loadPasskeys(platform(true), {
+        mediaDevices: {
+            getUserMedia: async () => {},
+            enumerateDevices: async () => { throw new Error('blocked'); }
+        }
+    });
+    assert.equal((await probeError.checkCamera()).available, true);
+
+    const insecure = loadPasskeys(platform(true), {
+        secure: false,
+        mediaDevices: { getUserMedia: async () => {}, enumerateDevices: async () => [{ kind: 'videoinput' }] }
+    });
+    assert.equal((await insecure.checkCamera()).reason, 'insecure');
+});
+
+test('getDeviceSignInCopy tailors option labels and icons to Windows, macOS, iOS, and Android devices', async () => {
+    const winCap = await loadPasskeys(platform(true), {
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0'
+    }).check('get');
+    assert.equal(winCap.signInCopy.passkeyName, 'Windows Hello / Passkey');
+    assert.match(winCap.signInCopy.faceDesc, /webcam/i);
+
+    const iosCap = await loadPasskeys(platform(true), {
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1'
+    }).check('get');
+    assert.equal(iosCap.signInCopy.passkeyName, 'Face ID / Touch ID');
+    assert.match(iosCap.signInCopy.passkeyDesc, /iPhone/);
+
+    const macCap = await loadPasskeys(platform(true), {
+        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Safari/605.1.15'
+    }).check('get');
+    assert.equal(macCap.signInCopy.passkeyName, 'Touch ID / Mac Passkey');
+
+    const androidWebCap = await loadPasskeys(platform(true), {
+        userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36'
+    }).check('get');
+    assert.equal(androidWebCap.signInCopy.passkeyName, 'Fingerprint / Screen lock');
 });

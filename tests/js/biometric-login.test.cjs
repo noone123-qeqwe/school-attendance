@@ -29,6 +29,9 @@ function createLogin({
     account = identifier,
     remembered = !native,
     androidBridgeExtra = null,
+    userAgent = '',
+    platformAuthenticatorAvailable = true,
+    mediaDevicesList = null,
     setupReply = [401, { success: false, message: 'Incorrect password' }],
     availableMethodsReply = [200, { success: true, discoverable: true, available_methods: ['fingerprint', 'face'], face_login_enabled: true }],
     loginOptionsReply = null,
@@ -57,7 +60,12 @@ function createLogin({
         console: { error() {} },
         isSecureContext: true,
         localStorage: { getItem(key) { return key === 'attendance_browser_passkeys' && remembered ? JSON.stringify([credentialId]) : null; } },
-        PublicKeyCredential: function PublicKeyCredential() {},
+        PublicKeyCredential: Object.assign(
+            function PublicKeyCredential() {},
+            platformAuthenticatorAvailable === null
+                ? {}
+                : { isUserVerifyingPlatformAuthenticatorAvailable: async () => platformAuthenticatorAvailable }
+        ),
         AttendancePasskey: native ? bridge : undefined,
         AndroidDeviceBridge: androidBridgeExtra || undefined,
         document: {
@@ -74,12 +82,13 @@ function createLogin({
         location: { hostname: 'attendance.example.test', replace: url => redirects.push(url) },
         getOrCreateDeviceKey: () => 'test-device',
         navigator: {
-            mediaDevices: {
+            userAgent,
+            mediaDevices: Object.assign({
                 async getUserMedia(constraints) {
                     cameraRequests.push(constraints);
                     throw new DOMException('Camera unavailable in unit stub', 'NotFoundError');
                 }
-            },
+            }, Array.isArray(mediaDevicesList) ? { enumerateDevices: async () => mediaDevicesList } : {}),
             credentials: {
                 async get(options) {
                     browserRequests.push(options);
@@ -561,4 +570,84 @@ test('clicking Sign in with Biometrics never flashes a Checking biometric option
         Array.from(modalStates[0].methods, method => method.id),
         ['fingerprint', 'face', 'password']
     );
+});
+
+test('sign-in choices adapt to user device hardware (Windows PC with/without camera, no-passkey PC, iPhone, Mac, Android browser)', async () => {
+    // 1. Windows PC with Windows Hello and a webcam
+    const winWithCam = createLogin({
+        native: false,
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
+        platformAuthenticatorAvailable: true,
+        mediaDevicesList: [{ kind: 'videoinput' }]
+    });
+    await winWithCam.context.handleBiometricLogin();
+    assert.deepEqual(Array.from(winWithCam.modal.methods, m => m.id), ['fingerprint', 'face', 'password']);
+    assert.equal(winWithCam.modal.methods[0].name, 'Windows Hello / Passkey');
+    assert.match(winWithCam.modal.methods[1].desc, /webcam/i);
+    assert.match(winWithCam.modal.message, /Windows PC/);
+
+    // 2. Windows PC with Windows Hello and NO webcam -> hides Face verification
+    const winNoCam = createLogin({
+        native: false,
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
+        platformAuthenticatorAvailable: true,
+        mediaDevicesList: [{ kind: 'audioinput' }]
+    });
+    await winNoCam.context.handleBiometricLogin();
+    assert.deepEqual(Array.from(winNoCam.modal.methods, m => m.id), ['fingerprint', 'password']);
+    assert.equal(winNoCam.modal.methods[0].name, 'Windows Hello / Passkey');
+    assert.match(winNoCam.modal.message, /no camera detected/i);
+
+    // 3. Desktop PC with webcam but NO Windows Hello / platform authenticator -> hides passkey option
+    const pcFaceOnly = createLogin({
+        native: false,
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
+        platformAuthenticatorAvailable: false,
+        mediaDevicesList: [{ kind: 'videoinput' }]
+    });
+    await pcFaceOnly.context.handleBiometricLogin();
+    assert.deepEqual(Array.from(pcFaceOnly.modal.methods, m => m.id), ['face', 'password']);
+
+    // 4. Desktop PC with NO platform authenticator AND NO camera -> password only
+    const pcPasswordOnly = createLogin({
+        native: false,
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
+        platformAuthenticatorAvailable: false,
+        mediaDevicesList: []
+    });
+    await pcPasswordOnly.context.handleBiometricLogin();
+    assert.deepEqual(Array.from(pcPasswordOnly.modal.methods, m => m.id), ['password']);
+    assert.match(pcPasswordOnly.modal.message, /no built-in biometric sensor or camera/i);
+
+    // 5. iPhone Safari with Face ID / Touch ID + camera
+    const iphone = createLogin({
+        native: false,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1',
+        platformAuthenticatorAvailable: true,
+        mediaDevicesList: [{ kind: 'videoinput' }]
+    });
+    await iphone.context.handleBiometricLogin();
+    assert.deepEqual(Array.from(iphone.modal.methods, m => m.id), ['fingerprint', 'face', 'password']);
+    assert.equal(iphone.modal.methods[0].name, 'Face ID / Touch ID');
+    assert.match(iphone.modal.methods[1].desc, /iPhone front camera/i);
+
+    // 6. Mac Safari with Touch ID + camera
+    const mac = createLogin({
+        native: false,
+        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Safari/605.1.15',
+        platformAuthenticatorAvailable: true,
+        mediaDevicesList: [{ kind: 'videoinput' }]
+    });
+    await mac.context.handleBiometricLogin();
+    assert.equal(mac.modal.methods[0].name, 'Touch ID / Mac Passkey');
+
+    // 7. Android mobile browser with fingerprint/screen lock + camera
+    const androidWeb = createLogin({
+        native: false,
+        userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36',
+        platformAuthenticatorAvailable: true,
+        mediaDevicesList: [{ kind: 'videoinput' }]
+    });
+    await androidWeb.context.handleBiometricLogin();
+    assert.equal(androidWeb.modal.methods[0].name, 'Fingerprint / Screen lock');
 });
