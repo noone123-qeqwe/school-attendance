@@ -1,0 +1,843 @@
+/* ==========================================================================
+   Osmeña Colleges 1948 — Account Recovery & OTP Flow (Option A: Dark Oxblood)
+   Matches Student, Teacher, Parent & Admin dashboard palette 1:1 via --oc-*
+   ========================================================================== */
+
+body.guest-recovery-body,
+body:has(.otp-wrapper) {
+    background: var(--oc-bg, #0E0709) !important;
+    color: var(--oc-text, #F3F0EC) !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    --ux-focus: rgba(216, 190, 196, 0.72);
+}
+
+/* ── Polished Guest Topbar (Matches Dashboard Topbar) ── */
+.top-header.guest {
+    left: 0 !important;
+    height: 64px !important;
+    padding: 0 20px !important;
+    background: var(--oc-topbar, rgba(14, 7, 9, 0.92)) !important;
+    backdrop-filter: blur(18px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+    border-bottom: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11)) !important;
+    box-shadow: 0 4px 20px rgba(6, 1, 3, 0.45) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+}
+
+.guest-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    max-width: 1120px !important;
+    margin: 0 auto !important;
+    gap: 12px !important;
+}
+
+.guest-brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    text-decoration: none !important;
+    color: var(--oc-text, #F3F0EC) !important;
+    min-width: 0;
+}
+
+.guest-brand-crest {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid var(--oc-border-accent, rgba(216, 190, 196, 0.30));
+    box-shadow: 0 4px 12px rgba(6, 1, 3, 0.5);
+    flex-shrink: 0;
+}
+
+.guest-brand-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.guest-header-text {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--oc-text, #F3F0EC);
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.guest-header-sub {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--oc-text-muted, #A39698);
+    line-height: 1.2;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.guest-signin-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    color: var(--oc-text, #F3F0EC) !important;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.guest-signin-pill:hover {
+    background: var(--oc-brand-hover, #5F2231);
+    border-color: rgba(216, 190, 196, 0.48);
+    color: #FFFFFF !important;
+    transform: translateY(-1px);
+}
+
+/* ── Main Recovery Canvas ── */
+.otp-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100dvh - 64px);
+    padding: 32px 16px 40px;
+    background:
+        radial-gradient(680px circle at 50% -8%, rgba(119, 72, 82, 0.24), transparent 62%),
+        radial-gradient(540px circle at 92% 96%, rgba(78, 28, 40, 0.24), transparent 58%),
+        var(--oc-bg, #0E0709);
+    position: relative;
+    overflow-x: hidden;
+    box-sizing: border-box;
+}
+
+.otp-wrapper::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(216, 190, 196, 0.04) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+    mask-image: radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.7), transparent 78%);
+    -webkit-mask-image: radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.7), transparent 78%);
+}
+
+/* ── Recovery Surface Card (Matches Dashboard Surface Card) ── */
+.otp-card {
+    max-width: 452px;
+    width: 100%;
+    border-radius: 22px;
+    padding: 32px 28px 26px;
+    background: var(--oc-surface-card, linear-gradient(180deg, rgba(28, 14, 19, 0.96) 0%, rgba(21, 10, 14, 0.98) 100%));
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.20));
+    box-shadow:
+        inset 0 1px 0 rgba(243, 240, 236, 0.09),
+        0 26px 68px rgba(6, 1, 3, 0.68),
+        0 0 0 1px rgba(78, 28, 40, 0.25);
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+}
+
+.otp-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 28px;
+    right: 28px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(216, 190, 196, 0.36), transparent);
+    pointer-events: none;
+}
+
+/* ── 3-Step Recovery Progress Stepper ── */
+.recovery-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 24px;
+    padding: 6px;
+    border-radius: 14px;
+    background: rgba(14, 7, 9, 0.65);
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+}
+
+.recovery-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 6px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--oc-text-muted, #A39698);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.recovery-step-num {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: rgba(219, 207, 207, 0.09);
+    color: var(--oc-text-muted, #A39698);
+    flex-shrink: 0;
+}
+
+.recovery-step.is-active {
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.50));
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    color: var(--oc-text, #F3F0EC);
+}
+
+.recovery-step.is-active .recovery-step-num {
+    background: var(--oc-cta-bg, #F3F0EC);
+    color: var(--oc-cta-text, #180C10);
+}
+
+.recovery-step.is-done {
+    color: var(--oc-emerald, #45C997);
+}
+
+.recovery-step.is-done .recovery-step-num {
+    background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.16));
+    border: 1px solid var(--oc-emerald-border, rgba(69, 201, 151, 0.34));
+    color: var(--oc-emerald, #45C997);
+}
+
+/* ── Hero Icon Medallion & Typography ── */
+.step-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    color: var(--oc-accent, #D8BEC4);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 14px;
+}
+
+.step-badge.is-success {
+    background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    border-color: var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
+    color: var(--oc-emerald, #45C997);
+}
+
+.otp-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    background: linear-gradient(145deg, rgba(95, 34, 49, 0.72) 0%, rgba(52, 15, 23, 0.92) 100%);
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.30));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+    color: var(--oc-text, #F3F0EC);
+    box-shadow: 0 12px 28px rgba(6, 1, 3, 0.48), inset 0 1px 0 rgba(243, 240, 236, 0.14);
+}
+
+.otp-icon.is-success {
+    background: linear-gradient(145deg, rgba(69, 201, 151, 0.20) 0%, rgba(24, 46, 38, 0.75) 100%);
+    border-color: var(--oc-emerald-border, rgba(69, 201, 151, 0.36));
+    color: var(--oc-emerald, #45C997);
+}
+
+.otp-icon i {
+    font-size: 1.55rem;
+    line-height: 1;
+}
+
+.reset-title {
+    font-size: 1.48rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--oc-text, #F3F0EC);
+    margin: 0 0 6px;
+    line-height: 1.2;
+}
+
+.reset-subtitle {
+    font-size: 0.875rem;
+    color: var(--oc-text-secondary, #B8AEAE);
+    line-height: 1.5;
+    margin: 0;
+}
+
+/* ── Account Found Summary Card ── */
+.account-summary-card {
+    background: var(--oc-surface-2, #211116);
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.16));
+    border-radius: 16px;
+    padding: 18px 18px;
+    margin-top: 20px;
+    text-align: center;
+}
+
+.account-summary-name {
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--oc-text, #F3F0EC);
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+}
+
+.account-id-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.45));
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    color: var(--oc-accent, #D8BEC4);
+    margin-bottom: 14px;
+}
+
+.account-id-pill strong {
+    color: var(--oc-text, #F3F0EC);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-weight: 600;
+}
+
+.account-email-note {
+    font-size: 0.84rem;
+    color: var(--oc-text-secondary, #B8AEAE);
+    line-height: 1.55;
+}
+
+.account-email-value {
+    display: block;
+    margin-top: 3px;
+    color: var(--oc-text, #F3F0EC);
+    font-size: 0.98rem;
+    font-weight: 700;
+    word-break: break-all;
+}
+
+/* ── Delivery Notice Banner (OTP Sent) ── */
+.otp-sent-box {
+    background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.11));
+    border: 1px solid var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
+    border-radius: 14px;
+    padding: 13px 16px;
+    margin-bottom: 16px;
+    text-align: center;
+}
+
+.otp-sent-heading {
+    color: var(--oc-emerald, #45C997);
+    font-weight: 700;
+    font-size: 0.88rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.otp-sent-target {
+    color: var(--oc-text-soft, #DBD5D3);
+    font-size: 0.83rem;
+    line-height: 1.45;
+}
+
+.otp-sent-target strong {
+    color: var(--oc-text, #F3F0EC);
+    font-size: 0.95rem;
+    word-break: break-all;
+}
+
+.otp-spam-hint {
+    margin-top: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--oc-amber-bg, rgba(234, 179, 84, 0.12));
+    border: 1px solid var(--oc-amber-border, rgba(234, 179, 84, 0.28));
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 0.76rem;
+    color: var(--oc-amber-text, #EAB354);
+    line-height: 1.4;
+    text-align: left;
+}
+
+/* ── Form Inputs (Zero Icon Overlap Guaranteed) ── */
+.field-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--oc-text-soft, #DBD5D3);
+    letter-spacing: 0.01em;
+    display: block;
+    margin-bottom: 7px;
+}
+
+.field-input-group {
+    position: relative;
+    margin-bottom: 18px;
+}
+
+.field-input-wrap,
+.pw-wrap {
+    position: relative;
+    display: block;
+}
+
+.pw-wrap {
+    margin-bottom: 16px;
+}
+
+.field-icon {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--oc-text-muted, #A39698);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.otp-wrapper .otp-card input.field-input:not([type="checkbox"]):not([type="radio"]) {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 15px !important;
+    border-radius: 13px !important;
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.22)) !important;
+    font-size: 0.93rem !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    background: var(--oc-input-bg, #13090C) !important;
+    color: var(--oc-text, #F3F0EC) !important;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    outline: none !important;
+    box-sizing: border-box !important;
+}
+
+.otp-wrapper .otp-card input.field-input.has-leading-icon:not([type="checkbox"]):not([type="radio"]) {
+    padding-left: 46px !important;
+}
+
+.otp-wrapper .otp-card input.field-input.has-trailing-action:not([type="checkbox"]):not([type="radio"]) {
+    padding-right: 46px !important;
+}
+
+.otp-wrapper .otp-card input.field-input::placeholder {
+    color: var(--oc-text-muted, #A39698);
+    opacity: 0.82;
+}
+
+.otp-wrapper .otp-card input.field-input:not([type="checkbox"]):not([type="radio"]):hover {
+    border-color: rgba(216, 190, 196, 0.34) !important;
+}
+
+.otp-wrapper .otp-card input.field-input:not([type="checkbox"]):not([type="radio"]):focus,
+.otp-wrapper .otp-card input.field-input:not([type="checkbox"]):not([type="radio"]):focus-visible {
+    outline: none !important;
+    border-color: var(--oc-accent, #D8BEC4) !important;
+    background: rgba(24, 12, 16, 0.98) !important;
+    box-shadow: 0 0 0 3px rgba(119, 72, 82, 0.38) !important;
+}
+
+.otp-wrapper .otp-card :is(a, button):focus-visible,
+.top-header.guest :is(a, button):focus-visible {
+    outline: 2px solid rgba(216, 190, 196, 0.76) !important;
+    outline-offset: 2px !important;
+}
+
+.eye-btn {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--oc-text-muted, #A39698);
+    font-size: 1rem;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    padding: 0;
+    transition: color 0.18s ease, background-color 0.18s ease;
+    line-height: 1;
+}
+
+.eye-btn:hover {
+    color: var(--oc-text, #F3F0EC);
+    background: rgba(243, 240, 236, 0.08);
+}
+
+/* ── 6-Digit OTP Input Row ── */
+.otp-inputs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    max-width: 364px;
+    margin: 20px auto 16px;
+    box-sizing: border-box;
+    cursor: text;
+    user-select: none;
+}
+
+.otp-wrapper .otp-card input.otp-digit:not([type="checkbox"]):not([type="radio"]) {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 50px;
+    height: 56px;
+    padding: 0 !important;
+    border-radius: 13px !important;
+    border: 1.5px solid var(--oc-border-strong, rgba(219, 207, 207, 0.22)) !important;
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 1.45rem !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    color: var(--oc-text, #F3F0EC) !important;
+    background: var(--oc-input-bg, #13090C) !important;
+    outline: none !important;
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.16s ease;
+    box-sizing: border-box !important;
+    caret-color: var(--oc-accent, #D8BEC4);
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.otp-wrapper .otp-card input.otp-digit:not([type="checkbox"]):not([type="radio"]):hover {
+    border-color: rgba(216, 190, 196, 0.42) !important;
+    background: var(--oc-surface, #180C10) !important;
+}
+
+.otp-wrapper .otp-card input.otp-digit:not([type="checkbox"]):not([type="radio"]):focus,
+.otp-wrapper .otp-card input.otp-digit:not([type="checkbox"]):not([type="radio"]):focus-visible,
+.otp-wrapper .otp-card input.otp-digit:not([type="checkbox"]):not([type="radio"]).active {
+    outline: none !important;
+    border-color: var(--oc-accent, #D8BEC4) !important;
+    background: rgba(78, 28, 40, 0.24) !important;
+    box-shadow: 0 0 0 3px rgba(119, 72, 82, 0.36) !important;
+    transform: translateY(-2px);
+}
+
+.otp-wrapper .otp-card input.otp-digit:not([type="checkbox"]):not([type="radio"]).filled {
+    border-color: rgba(216, 190, 196, 0.48) !important;
+    background: rgba(78, 28, 40, 0.20) !important;
+}
+
+.otp-digit.is-invalid {
+    border-color: var(--oc-danger, #F07184) !important;
+    background: var(--oc-danger-bg, rgba(240, 113, 132, 0.14)) !important;
+}
+
+.otp-expiry-row {
+    text-align: center;
+    margin-bottom: 16px;
+    font-size: 0.83rem;
+    color: var(--oc-text-secondary, #B8AEAE);
+}
+
+.otp-expiry-timer {
+    color: var(--oc-accent, #D8BEC4);
+    font-weight: 700;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Primary & Secondary Buttons (Carved Alabaster CTA + Matte Claret Ghost) ── */
+.submit-btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 18px;
+    background: var(--oc-cta-bg, #F3F0EC);
+    color: var(--oc-cta-text, #180C10);
+    font-weight: 700;
+    font-size: 0.93rem;
+    border: 1px solid var(--oc-cta-bg, #F3F0EC);
+    border-radius: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+    box-shadow: 0 6px 20px rgba(6, 1, 3, 0.42);
+    margin-top: 6px;
+    letter-spacing: -0.01em;
+}
+
+.submit-btn:hover:not([disabled]) {
+    background: var(--oc-cta-hover, #FFFFFF);
+    border-color: #FFFFFF;
+    color: #180C10;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px rgba(6, 1, 3, 0.52);
+}
+
+.submit-btn:active:not([disabled]) {
+    transform: translateY(0);
+}
+
+.submit-btn[disabled] {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+.recovery-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 20px;
+    border-radius: 11px;
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.36));
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.26));
+    color: var(--oc-text, #F3F0EC);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+
+.recovery-btn-ghost:hover:not([disabled]) {
+    background: var(--oc-brand-hover, #5F2231);
+    border-color: rgba(216, 190, 196, 0.44);
+    color: #FFFFFF;
+}
+
+.recovery-btn-ghost[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* ── Alerts ── */
+.alert-err {
+    background: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    border: 1px solid var(--oc-danger-border, rgba(240, 113, 132, 0.34));
+    color: #FFD7DD;
+    border-radius: 13px;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+    text-align: left;
+    line-height: 1.45;
+}
+
+.alert-err-title {
+    font-weight: 700;
+    font-size: 0.88rem;
+    margin-bottom: 3px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--oc-danger, #F07184);
+}
+
+.alert-info {
+    background: var(--oc-sky-bg, rgba(108, 182, 232, 0.13));
+    border: 1px solid var(--oc-sky-border, rgba(108, 182, 232, 0.30));
+    color: #D7ECFA;
+    border-radius: 13px;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+    text-align: left;
+    line-height: 1.45;
+}
+
+.alert-success-inline {
+    background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    border: 1px solid var(--oc-emerald-border, rgba(69, 201, 151, 0.32));
+    color: #B8F3DC;
+    border-radius: 13px;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+    text-align: left;
+    line-height: 1.45;
+}
+
+/* ── Footer Links & Resend Block ── */
+.recovery-divider-block {
+    text-align: center;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+}
+
+.recovery-muted-note {
+    font-size: 0.82rem;
+    color: var(--oc-text-secondary, #B8AEAE);
+    margin: 0 0 10px;
+}
+
+.recovery-cooldown {
+    font-size: 0.8rem;
+    color: var(--oc-accent, #D8BEC4);
+    margin-top: 8px;
+    font-weight: 500;
+}
+
+.back-link,
+.resend-link {
+    display: block;
+    text-align: center;
+    margin-top: 18px;
+    font-size: 0.85rem;
+    color: var(--oc-text-secondary, #B8AEAE);
+}
+
+.back-link a,
+.resend-link a,
+.recovery-alt-link {
+    color: var(--oc-accent, #D8BEC4);
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.16s ease;
+}
+
+.back-link a:hover,
+.resend-link a:hover,
+.recovery-alt-link:hover {
+    color: #FFFFFF;
+    text-decoration: underline;
+}
+
+.recovery-legal-footer {
+    text-align: center;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.10));
+    font-size: 0.78rem;
+    color: var(--oc-text-muted, #A39698);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+.recovery-legal-footer a {
+    color: var(--oc-text-muted, #A39698);
+    text-decoration: none;
+    transition: color 0.16s ease;
+}
+
+.recovery-legal-footer a:hover {
+    color: var(--oc-text, #F3F0EC);
+    text-decoration: underline;
+}
+
+.recovery-legal-sep {
+    opacity: 0.35;
+}
+
+.field-error-text {
+    color: var(--oc-danger, #F07184);
+    font-size: 0.8rem;
+    margin: 6px 0 0;
+}
+
+.pw-hint-row {
+    font-size: 0.76rem;
+    color: var(--oc-text-muted, #A39698);
+    margin: -8px 0 16px;
+    line-height: 1.45;
+}
+
+/* ── Mobile Polish ── */
+@media (max-width: 480px) {
+    .top-header.guest {
+        padding: 0 14px !important;
+        height: 58px !important;
+    }
+    .guest-brand-crest {
+        width: 30px;
+        height: 30px;
+    }
+    .guest-header-text {
+        font-size: 0.84rem;
+    }
+    .guest-header-sub {
+        font-size: 0.68rem;
+    }
+    .guest-signin-pill {
+        padding: 6px 11px;
+        font-size: 0.75rem;
+    }
+    .otp-wrapper {
+        min-height: calc(100dvh - 58px);
+        padding: 20px 14px 28px;
+    }
+    .otp-card {
+        padding: 24px 18px 20px;
+        border-radius: 20px;
+    }
+    .recovery-step {
+        font-size: 0.68rem;
+        padding: 6px 4px;
+        gap: 4px;
+    }
+    .recovery-step-num {
+        width: 16px;
+        height: 16px;
+        font-size: 0.64rem;
+    }
+    .reset-title {
+        font-size: 1.32rem;
+    }
+    .otp-inputs {
+        gap: 6px;
+    }
+    .otp-digit {
+        height: 50px;
+        font-size: 1.3rem;
+        border-radius: 11px;
+    }
+}
+
+@media (max-width: 350px) {
+    .otp-card {
+        padding: 20px 14px 18px;
+        border-radius: 16px;
+    }
+    .otp-inputs {
+        gap: 4px;
+    }
+    .otp-digit {
+        height: 44px;
+        font-size: 1.15rem;
+        border-radius: 9px;
+    }
+}

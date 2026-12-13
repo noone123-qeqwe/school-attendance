@@ -40,6 +40,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
 
+    <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/design-tokens.css') }}?v={{ filemtime(public_path('css/design-tokens.css')) }}">
     @php
         $isStudentUser = (bool) Auth::user()?->isStudent();
@@ -393,8 +394,18 @@
                 </div>
             @else
                 <div class="guest-header">
-                    <div class="guest-header-icon-wrap"><i class="bi bi-laptop"></i></div>
-                    <span class="guest-header-text">{{ config('app.name') }}</span>
+                    <a href="{{ route('login') }}" class="guest-brand-link">
+                        <img src="{{ asset('images/logo.png') }}" alt="Osme&ntilde;a Colleges" class="guest-brand-crest">
+                        <span class="guest-brand-copy">
+                            <span class="guest-header-text">{{ config('app.name') }}</span>
+                            <span class="guest-header-sub">Osme&ntilde;a Colleges &middot; Est. 1948</span>
+                        </span>
+                    </a>
+                    @unless(request()->routeIs('login'))
+                        <a href="{{ route('login') }}" class="guest-signin-pill">
+                            <span>Sign in</span>
+                        </a>
+                    @endunless
                 </div>
             @endauth
         </header>

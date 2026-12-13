@@ -9,27 +9,27 @@
         overscroll-behavior-x: none !important;
     }
 
-    /* PWA Install Banners & Overlays */
+    /* PWA Install Banners & Overlays — Option A Dark Oxblood */
     .pwa-install-banner {
         position: fixed;
-        bottom: calc(88px + env(safe-area-inset-bottom, 16px));
-        left: 16px;
-        right: 16px;
+        bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        left: 14px;
+        right: 14px;
         max-width: 440px;
         margin: 0 auto;
-        background: rgba(26, 17, 16, 0.96);
-        color: #F3E7CD;
-        border: 1px solid rgba(207, 164, 111, 0.35);
-        border-radius: 20px;
-        padding: 16px 20px;
-        padding-inline-end: 3.5rem;
-        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 25px rgba(207, 164, 111, 0.2);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
+        background: rgba(24, 12, 16, 0.96);
+        color: #F3F0EC;
+        border: 1px solid rgba(216, 190, 196, 0.28);
+        border-radius: 18px;
+        padding: 14px 16px;
+        padding-inline-end: 3.25rem;
+        box-shadow: 0 18px 44px rgba(6, 1, 3, 0.68), inset 0 1px 0 rgba(243, 240, 236, 0.08);
+        backdrop-filter: blur(20px) saturate(150%);
+        -webkit-backdrop-filter: blur(20px) saturate(150%);
         z-index: 1950;
         display: none;
         align-items: center;
-        gap: 16px;
+        gap: 14px;
         animation: pwaSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -39,11 +39,11 @@
     }
 
     .pwa-banner-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        background: #141010;
-        border: 1px solid rgba(207, 164, 111, 0.3);
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        background: #13090C;
+        border: 1px solid rgba(216, 190, 196, 0.26);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -52,8 +52,8 @@
     }
 
     .pwa-banner-icon img {
-        width: 36px;
-        height: 36px;
+        width: 32px;
+        height: 32px;
         object-fit: contain;
     }
 
@@ -63,9 +63,9 @@
     }
 
     .pwa-banner-title {
-        font-size: 0.95rem;
+        font-size: 0.9rem;
         font-weight: 700;
-        color: #F3E7CD;
+        color: #F3F0EC;
         margin-bottom: 2px;
         white-space: nowrap;
         overflow: hidden;
@@ -73,8 +73,8 @@
     }
 
     .pwa-banner-subtitle {
-        font-size: 0.8rem;
-        color: #B39B82;
+        font-size: 0.77rem;
+        color: #B8AEAE;
         line-height: 1.35;
     }
 
@@ -85,21 +85,21 @@
     }
 
     .pwa-btn-install {
-        background: linear-gradient(135deg, #CFA46F 0%, #8F6E4A 100%);
-        color: #141010;
-        border: none;
+        background: #F3F0EC;
+        color: #180C10;
+        border: 1px solid #F3F0EC;
         border-radius: 10px;
-        padding: 9px 18px;
-        font-size: 0.85rem;
+        padding: 8px 16px;
+        font-size: 0.82rem;
         font-weight: 700;
         cursor: pointer;
         transition: background-color 160ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
         white-space: nowrap;
-        box-shadow: 0 4px 14px rgba(207, 164, 111, 0.35);
+        box-shadow: 0 4px 14px rgba(6, 1, 3, 0.45);
     }
 
     .pwa-btn-install:hover {
-        background: linear-gradient(135deg, #DFB783 0%, #9E7B54 100%);
+        background: #FFFFFF;
         transform: translateY(-1px);
     }
 

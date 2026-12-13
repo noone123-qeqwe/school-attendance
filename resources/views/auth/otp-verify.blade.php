@@ -1,216 +1,73 @@
 @extends('layouts.app')
+@section('portal-title', 'Verify Code')
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/auth-recovery.css') }}?v={{ filemtime(public_path('css/auth-recovery.css')) }}">
+@endpush
 
 @section('content')
-<style>
-    body { background: #100608; color: #f8e7d3; }
-    .otp-wrapper {
-        display: flex; align-items: center; justify-content: center;
-        min-height: calc(100vh - 64px);
-        padding: 40px 16px;
-        background: radial-gradient(circle at top left, rgba(216,179,92,0.08), transparent 28%),
-                    linear-gradient(135deg, #150a07 0%, #2a1112 40%, #17080a 100%);
-        position: relative; overflow: hidden;
-        box-sizing: border-box;
-    }
-    .otp-wrapper::before {
-        content: '';
-        position: absolute;
-        width: 420px; height: 420px;
-        background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 72%);
-        top: -120px; left: -100px;
-        border-radius: 50%; pointer-events: none;
-    }
-    .otp-card {
-        max-width: 440px; width: 100%; border-radius: 28px;
-        padding: 40px 28px;
-        background: rgba(255,255,255,0.06);
-        border: 1px solid rgba(255,255,255,0.14);
-        box-shadow: 0 28px 80px rgba(0,0,0,0.45);
-        position: relative; z-index: 1;
-        box-sizing: border-box;
-        transition: transform .3s, box-shadow .3s;
-    }
-    .otp-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 36px 90px rgba(0,0,0,0.5);
-    }
-    .otp-icon {
-        width: 68px; height: 68px; border-radius: 50%;
-        background: rgba(216,179,92,0.18);
-        display: flex; align-items: center; justify-content: center;
-        margin: 0 auto 18px;
-        box-shadow: 0 12px 32px rgba(216,179,92,0.22);
-    }
-    .otp-icon i { color: #f8e7d3; font-size: 1.8rem; }
-    .field-label {
-        font-size: .72rem; font-weight: 700;
-        color: rgba(248,231,211,0.75);
-        text-transform: uppercase; letter-spacing: .5px;
-        display: block; margin-bottom: 8px;
-    }
-    .field-input {
-        width: 100%; padding: 13px 14px;
-        border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.14);
-        font-size: .95rem; font-family: 'Inter', sans-serif;
-        background: rgba(255,255,255,0.06); color: #f8e7d3;
-        transition: all .2s; outline: none; box-sizing: border-box;
-    }
-    .field-input:hover { border-color: rgba(255,255,255,0.22); }
-    .field-input:focus {
-        border-color: rgba(216,179,92,0.6);
-        background: rgba(255,255,255,0.12);
-        box-shadow: 0 0 0 3px rgba(216,179,92,0.12);
-    }
-    
-    /* ── Responsive 6-Digit OTP Container ── */
-    .otp-inputs {
-        display: flex;
-        gap: 8px;
-        justify-content: center;
-        align-items: center;
-        width: 100%;
-        max-width: 360px;
-        margin: 22px auto 18px auto;
-        box-sizing: border-box;
-        cursor: text;
-        user-select: none;
-    }
-    .otp-digit {
-        flex: 1 1 0;
-        min-width: 0;
-        max-width: 48px;
-        height: 58px;
-        border-radius: 14px;
-        border: 1.5px solid rgba(255,255,255,0.16);
-        font-size: 1.5rem;
-        font-weight: 800;
-        text-align: center;
-        color: #ffffff;
-        background: rgba(255,255,255,0.06);
-        outline: none;
-        transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s, transform 0.2s;
-        box-sizing: border-box;
-        caret-color: #d8b35c;
-        -webkit-user-select: text;
-        user-select: text;
-    }
-    .otp-digit:hover {
-        border-color: rgba(216,179,92,0.4);
-        background: rgba(255,255,255,0.09);
-    }
-    .otp-digit:focus,
-    .otp-digit.active {
-        border-color: #d8b35c;
-        background: rgba(216,179,92,0.14);
-        box-shadow: 0 0 0 3px rgba(216,179,92,0.22), 0 0 16px rgba(216,179,92,0.12);
-        transform: translateY(-2px);
-    }
-    .otp-digit.filled {
-        border-color: rgba(216,179,92,0.65);
-        background: rgba(216,179,92,0.09);
-    }
-    .otp-digit.is-invalid {
-        border-color: rgba(239, 68, 68, 0.8) !important;
-        background: rgba(239, 68, 68, 0.1) !important;
-    }
-
-    @media (max-width: 480px) {
-        .otp-wrapper { padding: 24px 12px; }
-        .otp-card { padding: 32px 18px; border-radius: 22px; }
-        .otp-inputs { gap: 6px; }
-        .otp-digit { height: 50px; font-size: 1.3rem; border-radius: 12px; }
-    }
-    @media (max-width: 350px) {
-        .otp-card { padding: 26px 12px; border-radius: 18px; }
-        .otp-inputs { gap: 4px; }
-        .otp-digit { height: 44px; font-size: 1.15rem; border-radius: 10px; }
-    }
-
-    .submit-btn {
-        width: 100%; padding: 14px;
-        background: linear-gradient(135deg, #d8b35c, #b8974d);
-        color: #2b0507; font-weight: 800; font-size: .95rem;
-        border: none; border-radius: 14px; cursor: pointer;
-        transition: all .25s; box-shadow: 0 8px 24px rgba(216,179,92,.25);
-        margin-top: 8px; letter-spacing: 0.5px;
-    }
-    .submit-btn:hover:not([disabled]) {
-        background: linear-gradient(135deg, #c9a551, #a7843f);
-        transform: translateY(-2px);
-        box-shadow: 0 10px 28px rgba(216,179,92,.3);
-    }
-    .submit-btn:active:not([disabled]) { transform: translateY(0); }
-    .submit-btn[disabled] {
-        opacity: 0.7;
-        cursor: not-allowed;
-        transform: none !important;
-    }
-
-    .alert-err {
-        background: rgba(220,38,38,0.18);
-        border: 1px solid rgba(220,38,38,0.35);
-        color: #f8c6c6; border-radius: 14px;
-        padding: 12px 14px; font-size: .88rem;
-        margin-bottom: 16px; text-align: left; line-height: 1.4;
-    }
-    .alert-info {
-        background: rgba(59,130,246,0.12);
-        border: 1px solid rgba(59,130,246,0.28);
-        color: #bfdbfe; border-radius: 14px;
-        padding: 12px 14px; font-size: .88rem;
-        margin-bottom: 16px; text-align: left; line-height: 1.4;
-    }
-    .resend-link {
-        text-align: center; margin-top: 16px;
-        font-size: .85rem; color: rgba(248,231,211,0.7);
-    }
-    .resend-link a {
-        color: #d8b35c; font-weight: 700; text-decoration: none;
-    }
-    .resend-link a:hover { text-decoration: underline; }
-</style>
-
 <div class="otp-wrapper">
     <div class="otp-card">
-        <div class="otp-icon"><i class="bi bi-shield-check"></i></div>
+        @if($purpose === 'forgot_password')
+        <div class="recovery-stepper" aria-label="Account recovery progress">
+            <div class="recovery-step is-done">
+                <span class="recovery-step-num">&#10003;</span>
+                <span>Account</span>
+            </div>
+            <div class="recovery-step is-active" aria-current="step">
+                <span class="recovery-step-num">2</span>
+                <span>Verify</span>
+            </div>
+            <div class="recovery-step">
+                <span class="recovery-step-num">3</span>
+                <span>Reset</span>
+            </div>
+        </div>
+        @endif
+
         <div class="text-center mb-3">
             @php
                 $effectiveIdentifier = $identifier ?? session('otp_identifier') ?? old('identifier', old('email', ''));
                 $displayEmail = $maskedEmail ?? session('otp_masked_email') ?? '';
             @endphp
 
+            <div class="otp-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+
             @if($purpose === 'forgot_password')
-            <div style="background:rgba(34,197,94,0.14); border:1px solid rgba(34,197,94,0.36); border-radius:16px; padding:14px 18px; margin-bottom:16px; text-align:center;">
-                <div style="color:#86efac; font-weight:800; font-size:1.05rem; display:flex; align-items:center; justify-content:center; gap:6px; margin-bottom:4px;">
-                    <i class="bi bi-patch-check-fill" style="font-size:1.25rem;"></i> Verification Code Sent
+            <div class="otp-sent-box">
+                <div class="otp-sent-heading">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>Verification Code Sent</span>
                 </div>
-                <div style="color:rgba(248,231,211,0.95); font-size:0.92rem;">
-                    We sent a verification code to:<br>
-                    <strong style="color:#ffffff; font-size:1.1rem; letter-spacing:0.5px;">{{ $displayEmail ?: $effectiveIdentifier }}</strong>
+                <div class="otp-sent-target">
+                    Sent to <strong>{{ $displayEmail ?: $effectiveIdentifier }}</strong>
                 </div>
             </div>
-            <h2 class="reset-title" style="font-size:1.4rem; font-weight:800; letter-spacing:0.5px; margin-bottom:6px;">Enter Verification Code</h2>
-            <p class="reset-subtitle" style="font-size:0.9rem; color:rgba(248,231,211,0.8); margin:0;">
-                Enter the code sent to your registered email.
-            </p>
+            <h1 class="reset-title">Enter Verification Code</h1>
+            <p class="reset-subtitle">Enter the 6-digit code sent to your registered email.</p>
             @else
-            <h2 class="reset-title" style="font-size:1.4rem; font-weight:800; letter-spacing:0.5px; margin-bottom:8px;">VERIFY YOUR EMAIL</h2>
-            <p class="reset-subtitle" style="font-size:0.92rem; color:rgba(248,231,211,0.8); line-height:1.5; margin:0;">
-                We sent a verification code to:
+            <h1 class="reset-title">Verify Your Email</h1>
+            <p class="reset-subtitle">
+                We sent a 6-digit verification code to
                 @if(!empty($displayEmail))
-                <br><strong style="color:#ffffff; font-size:1.05rem; word-break:break-all;">{{ $displayEmail }}</strong>
+                    <strong style="color:var(--oc-text); word-break:break-all;">{{ $displayEmail }}</strong>
                 @elseif(!empty($effectiveIdentifier))
-                <br><strong style="color:#ffffff; font-size:1.05rem; word-break:break-all;">{{ $effectiveIdentifier }}</strong>
+                    <strong style="color:var(--oc-text); word-break:break-all;">{{ $effectiveIdentifier }}</strong>
+                @else
+                    your email address
                 @endif
             </p>
             @endif
-            <div style="margin-top:10px; display:inline-flex; align-items:center; gap:6px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); border-radius:10px; padding:6px 12px; font-size:0.8rem; color:#fde68a;">
-                <span>⚠️ Check your <strong>Spam / Junk folder</strong> if the email does not appear in your inbox.</span>
+            <div class="otp-spam-hint">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span>Check your <strong>Spam / Junk</strong> folder if the email doesn’t appear in your inbox.</span>
             </div>
         </div>
 
         <div id="verify-alert" class="alert-err" style="display:none;"></div>
-        <div id="verify-success" class="alert-info" style="display:none; background:rgba(34,197,94,0.18); border-color:rgba(34,197,94,0.4); color:#86efac;"></div>
+        <div id="verify-success" class="alert-success-inline" style="display:none;"></div>
 
         @if(session('info'))
         <div class="alert-info"><i class="bi bi-info-circle me-2"></i>{{ session('info') }}</div>
@@ -226,9 +83,14 @@
             <input type="hidden" name="otp" id="otpHidden" value="{{ old('otp', '') }}">
 
             @if(empty($effectiveIdentifier))
-            <div style="margin-bottom:16px;">
-                <label class="field-label">Email Address</label>
-                <input type="email" class="field-input" id="identifierVisible" placeholder="Enter your email address" value="{{ old('email', old('identifier')) }}" autocomplete="email" required>
+            <div class="field-input-group">
+                <label class="field-label" for="identifierVisible">Email Address</label>
+                <div class="field-input-wrap">
+                    <span class="field-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    </span>
+                    <input type="email" class="field-input has-leading-icon" id="identifierVisible" placeholder="Enter your email address" value="{{ old('email', old('identifier')) }}" autocomplete="email" required>
+                </div>
             </div>
             @endif
 
@@ -252,33 +114,35 @@
                 @endfor
             </div>
 
-            <div class="text-center mb-3" style="font-size:0.85rem; color:rgba(248,231,211,0.75);">
-                Code expires in <span id="expiry-timer" style="color:#d8b35c; font-weight:700; font-variant-numeric: tabular-nums;">10:00</span>
+            <div class="otp-expiry-row">
+                Code expires in <span id="expiry-timer" class="otp-expiry-timer">10:00</span>
             </div>
 
             <button type="submit" class="submit-btn" id="verifyBtn">
-                <i class="bi bi-check2-circle me-2"></i>VERIFY
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Verify Code</span>
             </button>
         </form>
 
-        <div class="text-center mt-4 pt-3" style="border-top: 1px solid rgba(255,255,255,0.08);">
-            <p style="font-size: 0.85rem; color: rgba(248,231,211,0.7); margin-bottom: 8px;">Didn't receive the code?</p>
-            <button type="button" class="submit-btn d-inline-flex align-items-center justify-content-center" id="btn-resend-forgot" style="background:rgba(255,255,255,0.08); color:#f8e7d3; border:1px solid rgba(255,255,255,0.18); width:auto; padding:10px 24px; font-size:0.88rem; box-shadow:none; margin:0 auto; cursor:pointer;">
-                <i class="bi bi-arrow-clockwise me-1"></i> RESEND OTP
+        <div class="recovery-divider-block">
+            <p class="recovery-muted-note">Didn’t receive the code?</p>
+            <button type="button" class="recovery-btn-ghost" id="btn-resend-forgot">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                <span>Resend Code</span>
             </button>
-            <div id="resend-cooldown-text" style="font-size:0.82rem; color:#d8b35c; margin-top:8px; display:none; font-weight:500;">
+            <div id="resend-cooldown-text" class="recovery-cooldown" style="display:none;">
                 Resend available in <span id="resend-seconds" style="font-weight:700;">30</span> seconds
             </div>
         </div>
 
-        <div class="resend-link mt-3">
-            <a href="{{ route('login') }}" style="color:rgba(248,231,211,0.6); font-size:0.85rem;"><i class="bi bi-arrow-left me-1"></i>Back to Sign In</a>
+        <div class="resend-link">
+            <a href="{{ route('login') }}">&larr; Back to Sign In</a>
         </div>
 
-        <div class="text-center mt-3 pt-3" style="border-top:1px solid rgba(255,255,255,0.06); font-size:0.8rem; color:rgba(248,231,211,0.6);">
-            <a href="{{ route('privacy') }}" target="_blank" style="color:rgba(248,231,211,0.6); text-decoration:none;" onmouseover="this.style.color='#d8b35c'" onmouseout="this.style.color='rgba(248,231,211,0.6)'">Privacy Policy</a>
-            <span class="mx-2" style="opacity:0.3;">|</span>
-            <a href="{{ route('terms') }}" target="_blank" style="color:rgba(248,231,211,0.6); text-decoration:none;" onmouseover="this.style.color='#d8b35c'" onmouseout="this.style.color='rgba(248,231,211,0.6)'">Terms & Conditions</a>
+        <div class="recovery-legal-footer">
+            <a href="{{ route('privacy') }}" target="_blank">Privacy Policy</a>
+            <span class="recovery-legal-sep" aria-hidden="true">&middot;</span>
+            <a href="{{ route('terms') }}" target="_blank">Terms &amp; Conditions</a>
         </div>
     </div>
 </div>
@@ -602,7 +466,7 @@
         let time = duration;
         const display = document.getElementById('expiry-timer');
         if (!display) return;
-        display.style.color = '#d8b35c';
+        display.style.color = '#D8BEC4';
         const update = () => {
             const m = Math.floor(time / 60);
             const s = time % 60;
@@ -614,7 +478,7 @@
             if (time < 0) {
                 clearInterval(expiryInterval);
                 display.textContent = 'Expired';
-                display.style.color = '#ef4444';
+                display.style.color = '#F07184';
             } else {
                 update();
             }
