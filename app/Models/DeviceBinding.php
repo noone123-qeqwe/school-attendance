@@ -52,7 +52,7 @@ class DeviceBinding extends Model
         }
 
         if (is_string($this->locked_by_role) && $this->locked_by_role !== '') {
-            return $this->locked_by_role !== 'student';
+            return in_array(strtolower($this->locked_by_role), ['admin', 'super_admin'], true);
         }
 
         $reason = strtolower(trim((string) ($this->locked_reason ?? '')));
@@ -71,7 +71,7 @@ class DeviceBinding extends Model
     {
         $payload = [
             'is_locked'     => true,
-            'locked_reason' => $reason !== null ? mb_substr(trim($reason), 0, 255) : 'manual',
+            'locked_reason' => $reason !== null ? mb_substr(trim($reason), 0, 128) : 'manual',
         ];
         if ($lockedByRole !== null) {
             $payload['locked_by_role'] = $lockedByRole;

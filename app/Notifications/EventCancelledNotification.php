@@ -29,7 +29,17 @@ class EventCancelledNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $payload = $this->toArray($notifiable);
+
+        return (new MailMessage)
+            ->subject($payload['title'])
+            ->line($payload['message'])
+            ->action('View Calendar', $payload['link']);
     }
 
     /**
@@ -39,10 +49,11 @@ class EventCancelledNotification extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
-        $type = str_replace('_', ' ', $this->event->type);
+        $type = str_replace('_', ' ', (string) $this->event->type);
+        $dateLabel = $this->event->date ? $this->event->date->format('M j') : 'TBD';
         return [
             'title' => "Event Cancelled: {$this->event->name}",
-            'message' => "The {$type} scheduled for {$this->event->date->format('M j')} has been cancelled.",
+            'message' => "The {$type} scheduled for {$dateLabel} has been cancelled.",
             'icon' => 'bi-calendar-x',
             'link' => route('student.calendar')
         ];

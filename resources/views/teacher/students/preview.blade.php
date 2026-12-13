@@ -44,7 +44,7 @@
             @endif
             @if($filters['semester'] ?? false)
             <span style="background:#fffbeb;color:#d97706;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #fed7aa;">
-                Semester: {{ $filters['semester'] }}{{ (int)$filters['semester'] === 1 ? 'st' : 'nd' }}
+                Semester: {{ match(strtolower(trim((string) $filters['semester']))) { '1', '1st', '1st semester' => '1st Semester', '2', '2nd', '2nd semester' => '2nd Semester', '3', 'summer' => 'Summer', default => (string) $filters['semester'] } }}
             </span>
             @endif
         </div>

@@ -18,7 +18,7 @@ class DepartmentController extends Controller
         $query = Department::withCount('courses');
         if (($search = trim($filters['search'] ?? '')) !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
-            $query->where(fn ($q) => $q->where('code', 'like', "%{$escaped}%")->orWhere('name', 'like', "%{$escaped}%"));
+            $query->where(fn ($q) => $q->whereLike('code', "%{$escaped}%", caseSensitive: false)->orWhereLike('name', "%{$escaped}%", caseSensitive: false));
         }
         ($filters['sort'] ?? 'newest') === 'name' ? $query->orderBy('name') : $query->latest();
         $departments = $query->paginate(10)->withQueryString();

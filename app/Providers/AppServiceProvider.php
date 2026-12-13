@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -14,12 +15,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Event;
 use App\Models\AttendanceSession;
 use App\Policies\AttendanceSessionPolicy;
-use App\Events\AttendanceQrChanged;
-use App\Events\AttendanceSessionChanged;
-use App\Events\TeacherAttendanceUpdated;
-use App\Listeners\QueueTeacherQrNotification;
-use App\Listeners\AuditAttendanceSessionChange;
-use App\Listeners\QueueTeacherAttendanceNotification;
 use App\Http\Middleware\SecurityHeaders;
 use App\Services\VersionService;
 use App\View\Composers\SidebarComposer;
@@ -37,9 +32,24 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
         Gate::policy(AttendanceSession::class, AttendanceSessionPolicy::class);
-        Event::listen(AttendanceQrChanged::class, QueueTeacherQrNotification::class);
-        Event::listen(AttendanceSessionChanged::class, AuditAttendanceSessionChange::class);
-        Event::listen(TeacherAttendanceUpdated::class, QueueTeacherAttendanceNotification::class);
+
+        // Configure trusted proxies after configuration/env is loaded (works with both .env and config:cache)
+        $rawTrustedProxies = trim((string) config('app.trusted_proxies', ''));
+        if ($rawTrustedProxies !== '') {
+            \Illuminate\Http\Middleware\TrustProxies::at(
+                $rawTrustedProxies === '*'
+                    ? '*'
+                    : array_values(array_filter(array_map('trim', explode(',', $rawTrustedProxies))))
+            );
+            \Illuminate\Http\Middleware\TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_PROTO);
+        }
+
+        // Event listeners in app/Listeners are auto-discovered by Laravel; do not double-register them.
+        Event::listen(\Illuminate\Auth\Events\Login::class, static function (\Illuminate\Auth\Events\Login $event): void {
+            if ($event->guard === 'web' && app()->bound('request') && request()->hasSession()) {
+                request()->session()->put('auth_session_established_at', microtime(true));
+            }
+        });
         // ── Centralized Application Version Directives & Global View Sharing ───
         Blade::directive('appVersion', function () {
             return '<?php echo e(app(\App\Services\VersionService::class)->getVersion()); ?>';
@@ -192,13 +202,24 @@ class AppServiceProvider extends ServiceProvider
                 : ['identifier', 'phone', 'phone_number', 'mobile', 'student_id', 'student_number', 'studentId', 'email', 'username', 'employee_id', 'employeeId', 'id', 'login', 'user', 'user_id', 'userId'];
             $identifier = $this->requestIdentifier($request, $fields);
             $canonicalIdentity = $this->canonicalAccountRateLimitIdentity($identifier, $request);
+            if ($canonicalIdentity === '' && $request->hasSession()) {
+                $sessionUid = $request->session()->get('webauthn.setup_user_id')
+                    ?? $request->session()->get('webauthn.login.user_id');
+                if (is_numeric($sessionUid) && (int) $sessionUid > 0) {
+                    $canonicalIdentity = 'uid:' . (int) $sessionUid;
+                }
+            }
             $ip = $request->ip() ?: 'unknown';
-            $accountIpKey = $this->rateLimitKey('login_id', ($canonicalIdentity ?: 'missing') . '|' . $ip);
             $ipKey = $this->rateLimitKey('login_ip', $ip);
             $ipPerMinute = max(10, min(300, (int) config('security.login_ip_rate_limit', 60)));
 
-            return [
-                Limit::perMinute(5)->by($accountIpKey)->response(function (Request $request, array $headers) use ($identifier, $ip) {
+            $limits = [];
+            // For identifier-less discoverable passkey logins (no identifier and no session uid),
+            // avoid collapsing all shared campus Wi-Fi users into one 5/min 'missing|<ip>' bucket.
+            $isDiscoverableWebAuthn = $canonicalIdentity === '' && $request->routeIs('webauthn.login', 'webauthn.setup.register');
+            if (!$isDiscoverableWebAuthn) {
+                $accountIpKey = $this->rateLimitKey('login_id', ($canonicalIdentity ?: 'missing') . '|' . $ip);
+                $limits[] = Limit::perMinute(5)->by($accountIpKey)->response(function (Request $request, array $headers) use ($identifier, $ip) {
                     $lockout = app(\App\Services\AccountLockoutService::class);
                     $isLocked = $lockout->isLocked($identifier, $ip);
                     return response()->json([
@@ -208,19 +229,22 @@ class AppServiceProvider extends ServiceProvider
                         'locked' => $isLocked ?: true,
                         'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                     ], 429, $headers);
-                }),
-                Limit::perMinute($ipPerMinute)->by($ipKey)->response(function (Request $request, array $headers) use ($identifier, $ip) {
-                    $lockout = app(\App\Services\AccountLockoutService::class);
-                    $isLocked = $lockout->isLocked($identifier, $ip);
-                    return response()->json([
-                        'status' => 'error',
-                        'success' => false,
-                        'message' => 'Too many login attempts from this IP address. Please try again in ' . ($headers['Retry-After'] ?? 60) . ' seconds.',
-                        'locked' => $isLocked ?: true,
-                        'retry_after' => (int) ($headers['Retry-After'] ?? 60),
-                    ], 429, $headers);
-                }),
-            ];
+                });
+            }
+
+            $limits[] = Limit::perMinute($ipPerMinute)->by($ipKey)->response(function (Request $request, array $headers) use ($identifier, $ip) {
+                $lockout = app(\App\Services\AccountLockoutService::class);
+                $isLocked = $lockout->isLocked($identifier, $ip);
+                return response()->json([
+                    'status' => 'error',
+                    'success' => false,
+                    'message' => 'Too many login attempts from this IP address. Please try again in ' . ($headers['Retry-After'] ?? 60) . ' seconds.',
+                    'locked' => $isLocked ?: true,
+                    'retry_after' => (int) ($headers['Retry-After'] ?? 60),
+                ], 429, $headers);
+            });
+
+            return $limits;
         });
 
         // 1b. WebAuthn Options: Shared-NAT-safe pre-flight limiter (120/min per IP)
@@ -255,12 +279,18 @@ class AppServiceProvider extends ServiceProvider
         });
         // 2. OTP send: Enforce a 30s per-account pace, with a 10/min ceiling for shared IPs.
         RateLimiter::for('otp.send', function (Request $request) {
-            $authUserId = $request->user()?->getAuthIdentifier();
-            $identity = $authUserId !== null
-                ? 'uid:' . $authUserId
-                : $this->requestIdentifier($request, ['email', 'identifier', 'username', 'phone', 'phone_number', 'mobile', 'account_id', 'gmail', 'student_id', 'student_number', 'employee_id']);
+            $authUserId = $request->user()?->getAuthIdentifier()
+                ?? ($request->is('api/*') && $request->bearerToken() ? Auth::guard('sanctum')->id() : null);
+            if ($authUserId !== null) {
+                $identity = 'uid:' . $authUserId;
+            } elseif ($request->routeIs('otp.forgot.resend') && $request->hasSession() && $request->session()->get('otp_user_id')) {
+                $identity = 'uid:' . (int) $request->session()->get('otp_user_id');
+            } else {
+                $rawIdentity = $this->requestIdentifier($request, ['email', 'identifier', 'username', 'phone', 'phone_number', 'mobile', 'account_id', 'gmail', 'student_id', 'student_number', 'employee_id']);
+                $identity = $this->canonicalAccountRateLimitIdentity($rawIdentity, $request);
+            }
             $ip = $request->ip() ?: 'unknown';
-            $accountKey = $this->rateLimitKey('otp_send_id', $identity ?: 'missing|' . $ip);
+            $accountKey = $this->rateLimitKey('otp_send_id', $identity !== '' ? $identity : 'missing|' . $ip);
             $ipKey = $this->rateLimitKey('otp_send_ip', $ip);
             $hourlyIpKey = $this->rateLimitKey('otp_send_ip_hr', $ip);
 
@@ -284,12 +314,18 @@ class AppServiceProvider extends ServiceProvider
 
         // 3. OTP verify: Max 5 attempts/min to prevent code brute-forcing
         RateLimiter::for('otp.verify', function (Request $request) {
-            $authUserId = $request->user()?->getAuthIdentifier();
-            $identity = $authUserId !== null
-                ? 'uid:' . $authUserId
-                : $this->requestIdentifier($request, ['email', 'identifier', 'username', 'phone', 'phone_number', 'mobile', 'account_id', 'gmail', 'student_id', 'student_number', 'employee_id']);
+            $authUserId = $request->user()?->getAuthIdentifier()
+                ?? ($request->is('api/*') && $request->bearerToken() ? Auth::guard('sanctum')->id() : null);
+            if ($authUserId !== null) {
+                $identity = 'uid:' . $authUserId;
+            } elseif ($request->hasSession() && $request->session()->get('otp_user_id')) {
+                $identity = 'uid:' . (int) $request->session()->get('otp_user_id');
+            } else {
+                $rawIdentity = $this->requestIdentifier($request, ['email', 'identifier', 'username', 'phone', 'phone_number', 'mobile', 'account_id', 'gmail', 'student_id', 'student_number', 'employee_id']);
+                $identity = $this->canonicalAccountRateLimitIdentity($rawIdentity, $request);
+            }
             $ip = $request->ip() ?: 'unknown';
-            $accountKey = $this->rateLimitKey('otp_verify_id', $identity ?: 'missing|' . $ip);
+            $accountKey = $this->rateLimitKey('otp_verify_id', $identity !== '' ? $identity : 'missing|' . $ip);
             $ipKey = $this->rateLimitKey('otp_verify_ip', $ip);
 
             return [
@@ -332,8 +368,11 @@ class AppServiceProvider extends ServiceProvider
         // 4. Password change & reset: 2 attempts/min per canonical account and 10 per IP.
         RateLimiter::for('password.reset', function (Request $request) {
             // Sync field precedence with OtpController::sendForgotOtp & OtpApiController::requestPasswordReset
-            $identifier = $this->requestIdentifier($request, ['account_id', 'student_id', 'email', 'gmail', 'identifier', 'student_number', 'employee_id', 'username']);
-            $canonicalIdentity = $this->canonicalAccountRateLimitIdentity($identifier);
+            $fields = $request->is('api/*')
+                ? ['account_id', 'student_id', 'email', 'gmail', 'identifier', 'student_number', 'employee_id', 'username']
+                : ['identifier', 'account_id', 'student_id', 'email', 'gmail', 'student_number', 'employee_id', 'username'];
+            $identifier = $this->requestIdentifier($request, $fields);
+            $canonicalIdentity = $this->canonicalAccountRateLimitIdentity($identifier, $request);
             $ip = $request->ip() ?: 'unknown';
             $accountKey = $this->rateLimitKey('pw_reset_id', ($canonicalIdentity ?: 'missing') . '|' . $ip);
             $ipKey = $this->rateLimitKey('pw_reset_ip', $ip);
@@ -411,8 +450,9 @@ class AppServiceProvider extends ServiceProvider
 
         // 5. Email verification & resend protection
         RateLimiter::for('email.verify', function (Request $request) {
+            $authUser = $request->user('sanctum') ?? $request->user();
             $email = $this->requestIdentifier($request, ['email', 'identifier', 'gmail']);
-            $email = $email ?: strtolower(trim((string) ($request->user()->email ?? '')));
+            $email = $email ?: strtolower(trim((string) ($authUser?->email ?? '')));
             $ip = $request->ip() ?: 'unknown';
             $accountKey = $this->rateLimitKey('email_verify_id', $email ?: 'missing|' . $ip);
             $ipKey = $this->rateLimitKey('email_verify_ip', $ip);
@@ -435,9 +475,10 @@ class AppServiceProvider extends ServiceProvider
         // IP ceiling of 600/min so campus Wi-Fi users don't starve each other), and 60/min per IP for guests.
         RateLimiter::for('api', function (Request $request) {
             $ip = $request->ip() ?: 'unknown';
-            $userKey = $request->user()?->id
-                ? 'user:' . $request->user()->id
-                : ($request->bearerToken() ? 'token:' . $request->bearerToken() : null);
+            // Verify Sanctum bearer tokens instead of trusting arbitrary spoofed Authorization headers.
+            $verifiedUser = $request->user()
+                ?? ($request->bearerToken() ? \Illuminate\Support\Facades\Auth::guard('sanctum')->user() : null);
+            $userKey = $verifiedUser?->id ? 'user:' . $verifiedUser->id : null;
 
             $ipLimitPerMin = $userKey ? 600 : 60;
             $limits = [

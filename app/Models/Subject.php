@@ -138,11 +138,15 @@ class Subject extends Model
     /** @return EloquentCollection<int, User> */
     public function getAllStudents(): EloquentCollection
     {
-        $explicit = $this->enrolledStudents()->where('student_registration_pending', false)->get();
+        $explicit = $this->enrolledStudents()
+            ->where('student_registration_pending', false)
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+            ->get();
 
         $query = User::where('role', 'student')
             ->where('student_registration_pending', false)
-            ->where('year_level', $this->year_level)
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+            ->where('year_level', (string) $this->year_level)
             ->whereIn('semester', self::semesterUserValues($this->semester));
 
         if (!empty($this->course)) {

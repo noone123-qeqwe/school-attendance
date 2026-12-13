@@ -270,11 +270,11 @@ class WebAuthnController extends Controller
             ], 401)->header('Cache-Control', 'private, no-store');
         }
 
-        if ($user->isAdmin() && !\App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $user)) {
+        if ($user->isAdmin()) {
             return response()->json([
                 'success' => false,
-                'code' => 'IP_NOT_ALLOWED',
-                'message' => 'Unauthorized IP address.',
+                'code' => 'ADMIN_2FA_REQUIRED',
+                'message' => 'Administrators must sign in with 2FA and enroll passkeys from Account Settings.',
             ], 403)->header('Cache-Control', 'private, no-store');
         }
 
@@ -341,13 +341,13 @@ class WebAuthnController extends Controller
             ], 401)->header('Cache-Control', 'private, no-store');
         }
 
-        if ($user->isAdmin() && !\App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $user)) {
+        if ($user->isAdmin()) {
             session()->forget(['webauthn.setup_user_id', 'webauthn.register_challenge']);
 
             return response()->json([
                 'success' => false,
-                'code' => 'IP_NOT_ALLOWED',
-                'message' => 'Unauthorized IP address.',
+                'code' => 'ADMIN_2FA_REQUIRED',
+                'message' => 'Administrators must sign in with 2FA and enroll passkeys from Account Settings.',
             ], 403)->header('Cache-Control', 'private, no-store');
         }
 
@@ -434,9 +434,11 @@ class WebAuthnController extends Controller
 
         $ip = $request->ip() ?: 'unknown';
         $rawIdentifier = $this->resolveRequestIdentifier($request);
-        $lockoutKey = $rawIdentifier !== '' ? $rawIdentifier : 'webauthn:' . $ip;
+        $lockoutKey = $rawIdentifier !== '' ? $rawIdentifier : null;
 
-        if ($lockout->isLocked($lockoutKey, $ip)) {
+        // Only check account-scoped lockout up front when an identifier was submitted;
+        // identifier-less discoverable passkeys must never collapse campus Wi-Fi users into a 5-attempt IP bucket.
+        if ($lockoutKey !== null && $lockout->isLocked($lockoutKey, $ip)) {
             $request->session()->forget('webauthn.login');
 
             return $this->lockedAccountResponse($lockout->getRemainingSeconds($lockoutKey, $ip));
@@ -607,6 +609,11 @@ class WebAuthnController extends Controller
         }
 
         $user = $this->findUserByIdentifier($identifier);
+        if ($user && $lockout->isUserLocked($user)) {
+            return $this->lockedAccountResponse(
+                $lockout->getRemainingSeconds($lockout->canonicalIdentifierForUser($user), $ip)
+            );
+        }
         if (!$user || !$this->canUseFaceLogin($user)) {
             return response()->json([
                 'success' => false,
@@ -715,7 +722,7 @@ class WebAuthnController extends Controller
             if (!$poses || count($frames) !== FaceAttendanceChallenge::FRAME_COUNT) {
                 $audit->record($user, $request, 0, false, 'login_invalid_challenge_or_capture');
                 $limiter->recordFailure($user, 0);
-                $attempt = $lockout->recordFailedAttempt($identifier, $ip);
+                $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
                 if ($attempt['locked']) {
                     return $this->lockedAccountResponse($attempt['lockout_seconds']);
                 }
@@ -733,7 +740,7 @@ class WebAuthnController extends Controller
                 $audit->record($user, $request, 0, false, 'login_' . strtolower($code));
                 if ($code !== 'MATCHER_UNAVAILABLE') {
                     $limiter->recordFailure($user, 0);
-                    $attempt = $lockout->recordFailedAttempt($identifier, $ip);
+                    $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
                     if ($attempt['locked']) {
                         return $this->lockedAccountResponse($attempt['lockout_seconds']);
                     }
@@ -928,7 +935,7 @@ class WebAuthnController extends Controller
 
     private function recordFailedWebauthnLogin(
         AccountLockoutService $lockout,
-        string $lockoutKey,
+        ?string $lockoutKey,
         string $ip,
         string $code,
         string $message
@@ -986,7 +993,15 @@ class WebAuthnController extends Controller
 
     private function resolveRequestIdentifier(Request $request): string
     {
-        return trim((string) ($request->input('student_number') ?? $request->input('identifier') ?? $request->input('email') ?? ''));
+        // Keep field precedence aligned with AppServiceProvider's login rate limiter.
+        foreach (['identifier', 'student_number', 'email'] as $field) {
+            $value = $request->input($field);
+            if (is_scalar($value) && trim((string) $value) !== '') {
+                return trim((string) $value);
+            }
+        }
+
+        return '';
     }
 
     private function availableMethodNames(): array

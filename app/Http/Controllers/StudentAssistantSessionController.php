@@ -25,7 +25,7 @@ class StudentAssistantSessionController extends Controller
         $sessions = AttendanceSession::with('subject.schedules')
             ->whereIn('subject_code', $assignments->pluck('subject.code')->filter())
             ->where('active', true)->where('session_ends_at', '>', now())
-            ->whereDate('created_at', now('Asia/Manila')->toDateString())
+            ->where('created_at', '>=', now('Asia/Manila')->subHours(18))
             ->orderByDesc('id')->get()
             ->filter(fn ($session) => $request->user()->can('viewAssistantQr', $session));
 

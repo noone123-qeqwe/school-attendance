@@ -16,7 +16,7 @@ class ConfirmPeerBiometricAttendanceRequest extends FormRequest
         return [
             'verification_id' => ['required', 'uuid'],
             'nonce' => ['required', 'regex:/^[a-f0-9]{64}$/'],
-            'frames' => ['required', 'array', 'size:5'],
+            'frames' => ['required', 'array', 'list', 'size:5'],
             'frames.*' => ['required', 'file', 'image', 'mimetypes:image/jpeg', 'max:350'],
             'student_id' => ['prohibited'],
             'voucher_student_id' => ['prohibited'],

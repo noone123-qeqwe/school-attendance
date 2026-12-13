@@ -44,12 +44,20 @@ class StoreSubjectRequest extends FormRequest
      */
     public function rules(): array
     {
+        $allowedCourses = \App\Models\Course::query()
+            ->pluck('code')
+            ->merge(['BSCS', 'BSIT', 'BSIS'])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         return [
             'code'       => 'required|string|max:50|unique:subjects,code',
             'name'       => 'required|string|max:255',
-            'year_level' => 'required|integer|between:1,4',
+            'year_level' => 'required|integer|between:1,5',
             'semester'   => 'required|integer|in:1,2,3',
-            'course'     => 'nullable|in:BSCS,BSIT,BSIS', // for Admin
+            'course'     => ['nullable', 'string', 'max:50', Rule::in($allowedCourses)], // for Admin
             'units'      => 'nullable|integer|min:1|max:6',
             'days'       => 'nullable|string|max:30',
             'start_time' => 'nullable|date_format:H:i',

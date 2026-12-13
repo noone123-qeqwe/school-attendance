@@ -19,6 +19,7 @@ class PeerAttendanceVerified implements ShouldBroadcastNow
         public int $attendanceId,
         public ?string $previousStatus = null,
         public ?int $instructorId = null,
+        public string $status = 'Present',
     ) {}
 
     public function broadcastOn(): array
@@ -40,7 +41,7 @@ class PeerAttendanceVerified implements ShouldBroadcastNow
             'student_name' => $this->studentName,
             'voucher_student_name' => $this->voucherName,
             'attendance_id' => $this->attendanceId,
-            'status' => 'Present',
+            'status' => $this->status,
             'previous_status' => $this->previousStatus,
             'verification_channel' => 'peer_biometric',
             'timestamp' => now()->toIso8601String(),

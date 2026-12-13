@@ -30,7 +30,7 @@
                     <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Year Level</label>
                     <select name="year_level" class="adm-input" required style="width:100%;">
                         <option value="">Select</option>
-                        @foreach([1,2,3,4] as $y)<option value="{{ $y }}" {{ old('year_level')==$y?'selected':'' }}>Year {{ $y }}</option>@endforeach
+                        @foreach([1,2,3,4,5] as $y)<option value="{{ $y }}" {{ old('year_level')==$y?'selected':'' }}>Year {{ $y }}</option>@endforeach
                     </select>
                 </div>
                 <div class="col-md-4">
@@ -39,13 +39,14 @@
                         <option value="">Select</option>
                         <option value="1" {{ old('semester')=='1'?'selected':'' }}>1st Semester</option>
                         <option value="2" {{ old('semester')=='2'?'selected':'' }}>2nd Semester</option>
+                        <option value="3" {{ old('semester')=='3'?'selected':'' }}>Summer</option>
                     </select>
                 </div>
                 <div class="col-md-4">
                     <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Course</label>
                     <select name="course" class="adm-input" required style="width:100%;">
                         <option value="">Select Course</option>
-                        @foreach(['BSCS','BSIT','BSIS'] as $c)
+                        @foreach(($courses ?? collect(['BSCS','BSIT','BSIS'])) as $c)
                         <option value="{{ $c }}" {{ old('course')==$c?'selected':'' }}>{{ $c }}</option>
                         @endforeach
                     </select>

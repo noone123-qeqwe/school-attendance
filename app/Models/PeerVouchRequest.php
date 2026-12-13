@@ -19,7 +19,15 @@ class PeerVouchRequest extends Model
         'decision_mac',
     ];
 
-    protected $casts = ['expires_at' => 'datetime', 'consumed_at' => 'datetime'];
+    protected $casts = [
+        'session_id' => 'integer',
+        'subject_student_id' => 'integer',
+        'voucher_student_id' => 'integer',
+        'attendance_id' => 'integer',
+        'attempt_number' => 'integer',
+        'expires_at' => 'datetime',
+        'consumed_at' => 'datetime',
+    ];
 
     /** @return BelongsTo<AttendanceSession, $this> */
     public function session(): BelongsTo
@@ -45,8 +53,8 @@ class PeerVouchRequest extends Model
             return false;
         }
         $attendance = Attendance::withTrashed()->find($this->attendance_id);
-        if (!$attendance || $attendance->user_id !== $this->subject_student_id
-            || $attendance->session_id !== $this->session_id
+        if (!$attendance || (int) $attendance->user_id !== (int) $this->subject_student_id
+            || (int) $attendance->session_id !== (int) $this->session_id
             || $attendance->verification_channel !== 'peer_biometric') return false;
 
         return hash_equals($this->decision_mac, self::decisionMac(

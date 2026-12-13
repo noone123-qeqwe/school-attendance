@@ -78,6 +78,7 @@ class RegisterUserRequest extends FormRequest
                 },
             ],
             'password'       => ['required', strong_password_rule(), 'confirmed'],
+            'phone'          => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{7,20}$/', 'unique:users,phone'],
         ];
 
         // Strict role validation based on the route

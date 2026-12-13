@@ -150,21 +150,30 @@ class Event extends Model
 
     public function scopeEditableBy($query, $user)
     {
-        return $query->where(function($q) use ($user) {
-            if ($user->isAdmin()) {
+        return $query->where(function ($q) use ($user) {
+            if ($user->canMutateAsAdmin()) {
                 return;
             }
-            
+
             if ($user->isTeacher()) {
-                $q->where(function($sq) use ($user) {
+                $q->where(function ($sq) use ($user) {
                     $sq->where('type', 'meeting')
                        ->where('organizer_id', $user->id);
                 })
-                ->orWhere(function($sq) use ($user) {
+                ->orWhere(function ($sq) use ($user) {
                     $sq->whereIn('type', ['class', 'exam'])
                        ->whereIn('class_id', $user->subjects()->pluck('id'));
                 });
+                return;
             }
+
+            if ($user->isStudent()) {
+                $q->where('type', 'meeting')
+                  ->where('organizer_id', $user->id);
+                return;
+            }
+
+            $q->whereRaw('1 = 0');
         });
     }
 }

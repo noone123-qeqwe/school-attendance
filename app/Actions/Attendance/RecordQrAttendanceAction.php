@@ -28,24 +28,33 @@ class RecordQrAttendanceAction
     ) {}
 
     /**
-     * Resolve whether check-in is Present or Late based on today's subject schedule.
+     * Resolve whether check-in is Present or Late based on the session's anchored subject schedule.
      */
-    public function resolveStatus(Subject $subject, Carbon $now, bool $matchWindowSlot = false): string
+    public function resolveStatus(Subject $subject, Carbon $now, bool $matchWindowSlot = false, ?AttendanceSession $session = null): string
     {
-        $todayDate = $now->toDateString();
-        $todayName = $now->format('l');
+        $tz = $now->getTimezone();
+        $anchor = $now->copy();
+        if ($session && $session->created_at) {
+            $sessionStart = $session->created_at->copy()->timezone($tz);
+            $hoursElapsed = $sessionStart->diffInHours($now, false);
+            if ($sessionStart->toDateString() !== $now->toDateString() && $hoursElapsed >= 0 && $hoursElapsed <= 18) {
+                $anchor = $sessionStart;
+            }
+        }
+
+        $anchorDate = $anchor->toDateString();
+        $anchorDay = $anchor->format('l');
         $startTime = null;
 
         $matchingSchedules = $subject->schedules->filter(
-            fn ($sched) => strcasecmp(trim((string) ($sched->day ?? '')), $todayName) === 0
+            fn ($sched) => strcasecmp(trim((string) ($sched->day ?? '')), $anchorDay) === 0
         );
 
         if ($matchingSchedules->isNotEmpty()) {
-            $tz = $now->getTimezone();
             $todaySchedule = $matchWindowSlot
-                ? ($matchingSchedules->first(function ($sched) use ($now, $todayDate, $tz) {
-                    $slotStart = Carbon::parse($todayDate . ' ' . $sched->start_time, $tz);
-                    $slotEnd = Carbon::parse($todayDate . ' ' . $sched->end_time, $tz);
+                ? ($matchingSchedules->first(function ($sched) use ($now, $anchorDate, $tz) {
+                    $slotStart = Carbon::parse($anchorDate . ' ' . $sched->start_time, $tz);
+                    $slotEnd = Carbon::parse($anchorDate . ' ' . $sched->end_time, $tz);
                     if ($slotEnd->lte($slotStart)) {
                         $slotEnd->addDay();
                     }
@@ -54,14 +63,11 @@ class RecordQrAttendanceAction
                 : $matchingSchedules->first();
 
             if (!empty($todaySchedule->start_time)) {
-                $startTime = Carbon::parse($todayDate . ' ' . $todaySchedule->start_time, $tz);
+                $startTime = Carbon::parse($anchorDate . ' ' . $todaySchedule->start_time, $tz);
             }
         }
 
-        if (!$startTime && $subject->start_time) {
-            $startTime = Carbon::parse($todayDate . ' ' . $subject->start_time, $now->getTimezone());
-        }
-
+        // Ad-hoc/makeup sessions on unscheduled days do not borrow an unrelated weekday's start_time.
         if (!$startTime) {
             return 'Present';
         }
@@ -90,7 +96,8 @@ class RecordQrAttendanceAction
         ?string $signedToken = null,
         bool $allowOverwritePresent = false,
         ?Closure $beforeWrite = null,
-        bool $allowChallengeGrace = false
+        bool $allowChallengeGrace = false,
+        ?Closure $afterWrite = null
     ): array {
         $todayDate = $now->toDateString();
         if ($session->created_at) {
@@ -137,6 +144,7 @@ class RecordQrAttendanceAction
             $recordedMethod,
             $allowOverwritePresent,
             $beforeWrite,
+            $afterWrite,
             $allowChallengeGrace,
             &$alreadyRecorded
         ) {
@@ -237,7 +245,7 @@ class RecordQrAttendanceAction
                 'academic_year_id'          => $academicYearId,
             ];
 
-            return $this->tokenService->recordWhileValid(
+            $savedAttendance = $this->tokenService->recordWhileValid(
                 $signedToken,
                 $lockedSession,
                 function () use ($user, $subject, $lockedSession, $todayDate, $attendanceData, $allowOverwritePresent, &$alreadyRecorded) {
@@ -280,6 +288,12 @@ class RecordQrAttendanceAction
                 },
                 $allowChallengeGrace
             );
+
+            if (!$alreadyRecorded && $afterWrite !== null) {
+                $afterWrite($savedAttendance);
+            }
+
+            return $savedAttendance;
         });
 
         return [

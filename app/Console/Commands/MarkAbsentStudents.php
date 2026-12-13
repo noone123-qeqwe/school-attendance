@@ -3,6 +3,10 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use App\Models\AcademicYear;
+use App\Models\ClassSchedule;
+use App\Models\Event;
 use App\Models\User;
 use App\Models\Subject;
 use App\Models\Attendance;
@@ -10,6 +14,7 @@ use App\Models\Warning;
 use App\Models\Notification;
 use App\Models\Holiday;
 use App\Events\NotificationSent;
+use App\View\Composers\SidebarComposer;
 use Carbon\Carbon;
 
 class MarkAbsentStudents extends Command
@@ -22,103 +27,249 @@ class MarkAbsentStudents extends Command
         // For testing/backfill, allow date parameter; date-only past dates evaluate the full day (23:59:59)
         $rawDateArg = $this->argument('date');
         $nowManila = now('Asia/Manila');
+        $candidateDates = [];
+
         if ($rawDateArg) {
-            $today = Carbon::parse($rawDateArg, 'Asia/Manila')->timezone('Asia/Manila');
+            $targetDate = Carbon::parse($rawDateArg, 'Asia/Manila')->timezone('Asia/Manila');
             $hasExplicitTime = str_contains((string) $rawDateArg, ':');
-            if (!$hasExplicitTime) {
-                $currentTime = $today->toDateString() < $nowManila->toDateString()
-                    ? '23:59:59'
-                    : $nowManila->format('H:i:s');
-            } else {
-                $currentTime = $today->format('H:i:s');
-            }
+            $evalMoment = $hasExplicitTime ? $targetDate->copy() : $nowManila->copy();
+            $candidateDates[] = [$targetDate->copy()->startOfDay(), $evalMoment, false];
         } else {
-            $today = $nowManila;
-            $currentTime = $today->format('H:i:s');
-        }
-        $dayName = $today->format('l'); // e.g. "Monday"
-
-        // Check if today is a holiday (if auto holiday is enabled)
-        if (\App\Models\Setting::get('auto_holiday', 1) && Holiday::isHoliday($today->toDateString())) {
-            $holiday = Holiday::getHoliday($today->toDateString());
-            $this->info("Today is a holiday: {$holiday->name}");
-            $this->info("No students will be marked absent due to auto holiday exemption.");
-            return;
+            $evalMoment = $nowManila->copy();
+            // Live sweep checks today AND yesterday's overnight / late-night slots ending recently
+            $candidateDates[] = [$nowManila->copy()->subDay()->startOfDay(), $evalMoment, true];
+            $candidateDates[] = [$nowManila->copy()->startOfDay(), $evalMoment, false];
         }
 
-        // Get subjects scheduled for today whose end_time has passed
-        $schedules = \App\Models\Schedule::with('subject')
-            ->where('day', $dayName)
-            ->where('end_time', '<', $currentTime)
-            ->get();
+        $autoHolidayEnabled = (bool) \App\Models\Setting::get('auto_holiday', 1);
+        $academicYearId = AcademicYear::currentId();
+        $hasEnrollmentsTable = \Illuminate\Support\Facades\Schema::hasTable('enrollments');
+        $subjectDistinctSectionCounts = ClassSchedule::query()
+            ->selectRaw('subject_id, COUNT(DISTINCT section_id) as cnt')
+            ->whereNotNull('section_id')
+            ->groupBy('subject_id')
+            ->pluck('cnt', 'subject_id')
+            ->map(static fn ($cnt): int => (int) $cnt);
 
         $absentCount = 0;
         $osasWarningsCount = 0;
         $notificationsSentCount = 0;
 
-        foreach ($schedules as $schedule) {
-            $subject = $schedule->subject;
-            if (!$subject) continue;
+        foreach ($candidateDates as [$slotDate, $evalMoment, $overnightOrLateOnly]) {
+            $slotDateStr = $slotDate->toDateString();
+            $dayName = $slotDate->format('l');
 
-            $scheduleStart = Carbon::parse($today->toDateString() . ' ' . $schedule->start_time, 'Asia/Manila');
-            $students = $subject->getAllStudents();
+            // Skip holidays (both Holidays table and non-cancelled holiday Events)
+            if ($autoHolidayEnabled && $this->isHolidayDate($slotDateStr)) {
+                if (!$overnightOrLateOnly) {
+                    $holiday = Holiday::getHoliday($slotDateStr);
+                    $holidayName = $holiday?->name ?? 'School Holiday';
+                    $this->info("Today is a holiday: {$holidayName}");
+                    $this->info("No students will be marked absent due to auto holiday exemption.");
+                }
+                continue;
+            }
 
-            foreach ($students as $student) {
-                if (!$student->isActive() || $student->student_registration_pending) {
-                    continue;
+            $slots = $this->resolveEndedSlotsForDate($slotDate, $dayName, $evalMoment, $overnightOrLateOnly);
+
+            foreach ($slots as $slot) {
+                /** @var Subject $subject */
+                $subject = $slot['subject'];
+                /** @var Carbon $scheduleStart */
+                $scheduleStart = $slot['start'];
+                /** @var ClassSchedule|null $classSchedule */
+                $classSchedule = $slot['class_schedule'];
+
+                $students = $subject->getAllStudents();
+                $enrollmentsByUserId = ($hasEnrollmentsTable && $students->isNotEmpty())
+                    ? DB::table('enrollments')
+                        ->where('subject_id', $subject->id)
+                        ->whereIn('user_id', $students->modelKeys())
+                        ->pluck('created_at', 'user_id')
+                    : collect();
+
+                if ($classSchedule !== null) {
+                    $subjectDistinctSectionCount = $subjectDistinctSectionCounts->get((int) $subject->id, 0);
+                    $students = $students->filter(function (User $student) use ($classSchedule, $enrollmentsByUserId, $subjectDistinctSectionCount): bool {
+                        if ($this->belongsToSlotSection($classSchedule, $student)) {
+                            return true;
+                        }
+
+                        // Include explicitly enrolled irregular/cross-section students when the subject has a single section schedule
+                        return $subjectDistinctSectionCount === 1 && $enrollmentsByUserId->has($student->id);
+                    })->values();
                 }
 
-                // If student account was created after this class session started, skip marking absent
-                if ($student->created_at) {
-                    $studentCreated = Carbon::parse($student->created_at)->timezone('Asia/Manila');
-                    if ($studentCreated->greaterThan($scheduleStart)) {
+                $sectionLabel = $classSchedule?->section?->name ?: ($subject->section ?: null);
+
+                foreach ($students as $student) {
+                    if (!$student->isActive() || $student->student_registration_pending) {
                         continue;
                     }
-                }
 
-                // If explicitly enrolled via enrollments table, ensure enrolled before session started
-                if (\Illuminate\Support\Facades\Schema::hasTable('enrollments')) {
-                    $enrollment = \Illuminate\Support\Facades\DB::table('enrollments')
-                        ->where('user_id', $student->id)
-                        ->where('subject_id', $subject->id)
-                        ->first();
-                    if ($enrollment && !empty($enrollment->created_at)) {
-                        $enrolledAt = Carbon::parse($enrollment->created_at)->timezone('Asia/Manila');
+                    // If student account was created after this class session started, skip marking absent
+                    if ($student->created_at) {
+                        $studentCreated = Carbon::parse($student->created_at)->timezone('Asia/Manila');
+                        if ($studentCreated->greaterThan($scheduleStart)) {
+                            continue;
+                        }
+                    }
+
+                    // If explicitly enrolled via enrollments table, ensure enrolled before session started
+                    $enrolledAtRaw = $enrollmentsByUserId->get($student->id);
+                    if (!empty($enrolledAtRaw)) {
+                        $enrolledAt = Carbon::parse($enrolledAtRaw)->timezone('Asia/Manila');
                         if ($enrolledAt->greaterThan($scheduleStart)) {
                             continue;
                         }
                     }
-                }
 
-                $result = Attendance::createAbsentIfMissing([
-                    'user_id' => $student->id,
-                    'subject_id' => $subject->id,
-                    'subject_code' => $subject->code,
-                    'date' => $today->toDateString(),
-                ]);
+                    $result = Attendance::createAbsentIfMissing([
+                        'user_id' => $student->id,
+                        'subject_id' => $subject->id,
+                        'subject_code' => $subject->code,
+                        'date' => $slotDateStr,
+                    ], [
+                        'academic_year_id' => $academicYearId,
+                        'subject_name' => $subject->name,
+                        'class' => $sectionLabel ?? $student->section ?? 'Regular',
+                    ]);
 
-                if (!$result['created']) {
-                    continue;
-                }
+                    if (!$result['created']) {
+                        continue;
+                    }
 
-                $absentCount++;
+                    $absentCount++;
 
-                // Send individual absence notification
-                $this->sendAbsenceNotification($student, $subject, $today);
-                $notificationsSentCount++;
+                    // Send individual absence notification
+                    $this->sendAbsenceNotification($student, $subject, $slotDate);
+                    $notificationsSentCount++;
 
-                // Check for 3 consecutive absences and send OSAS warning
-                if ($this->checkConsecutiveAbsences($student->id, $subject->code)) {
-                    $osasWarningsCount++;
-                    $this->info("OSAS warning sent to {$student->name} for {$subject->code}");
+                    // Check for 3 consecutive absences and send OSAS warning
+                    if ($this->checkConsecutiveAbsences($student->id, $subject->code)) {
+                        $osasWarningsCount++;
+                        $this->info("OSAS warning sent to {$student->name} for {$subject->code}");
+                    }
                 }
             }
         }
 
-        $this->info("Absent marking completed for {$today->toDateString()}");
+        $displayDate = $rawDateArg
+            ? Carbon::parse($rawDateArg, 'Asia/Manila')->timezone('Asia/Manila')->toDateString()
+            : $nowManila->toDateString();
+
+        $this->info("Absent marking completed for {$displayDate}");
         $this->info("Total absences marked: {$absentCount}");
         $this->info("Absence notifications sent: {$notificationsSentCount}");
         $this->info("OSAS warnings sent: {$osasWarningsCount}");
+    }
+
+    private function isHolidayDate(string $dateStr): bool
+    {
+        if (Holiday::isHoliday($dateStr)) {
+            return true;
+        }
+
+        return Event::where('type', 'holiday')
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'cancelled'))
+            ->whereDate('date', $dateStr)
+            ->exists();
+    }
+
+    /**
+     * Resolve schedule slots for a given calendar date whose real end timestamp has passed.
+     * Prefers section-aware ClassSchedule rows for any subject that defines them, falling back
+     * to legacy Schedule rows otherwise. Correctly handles overnight slots where end_time <= start_time.
+     *
+     * @return array<int, array{subject: Subject, start: Carbon, end: Carbon, class_schedule: ?ClassSchedule}>
+     */
+    private function resolveEndedSlotsForDate(Carbon $slotDate, string $dayName, Carbon $evalMoment, bool $overnightOrLateOnly): array
+    {
+        $slotDateStr = $slotDate->toDateString();
+        $lateNightCutoff = $slotDate->copy()->setTime(23, 29, 0);
+        $slots = [];
+
+        $subjectsWithClassSchedules = ClassSchedule::query()
+            ->select('subject_id')
+            ->distinct()
+            ->pluck('subject_id')
+            ->map(fn ($id) => (int) $id)
+            ->flip();
+
+        $classSchedules = ClassSchedule::with(['subject', 'section.course'])
+            ->where('day_of_week', $dayName)
+            ->get();
+
+        foreach ($classSchedules as $cs) {
+            if (!$cs->subject || empty($cs->start_time) || empty($cs->end_time)) {
+                continue;
+            }
+            $start = Carbon::parse($slotDateStr . ' ' . $cs->start_time, 'Asia/Manila');
+            $end = Carbon::parse($slotDateStr . ' ' . $cs->end_time, 'Asia/Manila');
+            $isOvernight = $end->lte($start);
+            if ($isOvernight) {
+                $end->addDay();
+            }
+            if ($overnightOrLateOnly && !$isOvernight && $end->lt($lateNightCutoff)) {
+                continue;
+            }
+            if ($end->lt($evalMoment)) {
+                $slots[] = [
+                    'subject' => $cs->subject,
+                    'start' => $start,
+                    'end' => $end,
+                    'class_schedule' => $cs,
+                ];
+            }
+        }
+
+        $legacySchedules = \App\Models\Schedule::with('subject')
+            ->where('day', $dayName)
+            ->get();
+
+        foreach ($legacySchedules as $schedule) {
+            $subject = $schedule->subject;
+            if (!$subject || $subjectsWithClassSchedules->has((int) $subject->id)) {
+                continue;
+            }
+            if (empty($schedule->start_time) || empty($schedule->end_time)) {
+                continue;
+            }
+            $start = Carbon::parse($slotDateStr . ' ' . $schedule->start_time, 'Asia/Manila');
+            $end = Carbon::parse($slotDateStr . ' ' . $schedule->end_time, 'Asia/Manila');
+            $isOvernight = $end->lte($start);
+            if ($isOvernight) {
+                $end->addDay();
+            }
+            if ($overnightOrLateOnly && !$isOvernight && $end->lt($lateNightCutoff)) {
+                continue;
+            }
+            if ($end->lt($evalMoment)) {
+                $slots[] = [
+                    'subject' => $subject,
+                    'start' => $start,
+                    'end' => $end,
+                    'class_schedule' => null,
+                ];
+            }
+        }
+
+        return $slots;
+    }
+
+    private function belongsToSlotSection(ClassSchedule $slot, User $student): bool
+    {
+        $section = $slot->section;
+        $studentSection = trim((string) $student->section);
+        $sectionCourse = trim((string) $section?->course?->code);
+        $studentCourse = trim((string) ($student->course ?: 'BSCS'));
+
+        return $studentSection !== ''
+            && $section !== null
+            && strcasecmp(trim((string) $section->name), $studentSection) === 0
+            && (string) $section->year_level === (string) $student->year_level
+            && $sectionCourse !== ''
+            && strcasecmp($sectionCourse, $studentCourse) === 0;
     }
 
     private function sendAbsenceNotification($student, $subject, $date)
@@ -194,10 +345,22 @@ class MarkAbsentStudents extends Command
 
         $message = "🚨 URGENT: You have been absent for 3 CONSECUTIVE sessions in {$subjectName}. YOU HAVE TO GO TO THE OSAS TO GET THE READMISSION TO ENTER MY CLASS.";
 
-        // Save warning record (sent by system - use admin ID or null)
+        // Save warning record atomically (sent by system - use admin ID or null)
         $adminUser = User::where('role', 'admin')->first();
 
-        try {
+        $created = DB::transaction(function () use ($studentId, $subjectCode, $message, $adminUser): bool {
+            User::whereKey($studentId)->lockForUpdate()->first();
+
+            $exists = Warning::where('user_id', $studentId)
+                ->where('subject_code', $subjectCode)
+                ->where('type', 'warning_consecutive_3')
+                ->lockForUpdate()
+                ->exists();
+
+            if ($exists) {
+                return false;
+            }
+
             Warning::create([
                 'user_id' => $studentId,
                 'subject_code' => $subjectCode,
@@ -205,11 +368,15 @@ class MarkAbsentStudents extends Command
                 'message' => $message,
                 'sent_by' => $adminUser ? $adminUser->id : null,
             ]);
-        } catch (\Illuminate\Database\QueryException) {
+
+            return true;
+        }, 3);
+
+        if (!$created) {
             return false;
         }
 
-        // Create notification
+        // Create notification for student
         Notification::create([
             'user_id' => $studentId,
             'sent_by' => $adminUser ? $adminUser->id : null,
@@ -218,6 +385,24 @@ class MarkAbsentStudents extends Command
             'message' => $message,
             'is_read' => false,
         ]);
+        SidebarComposer::forgetStudentCache((int) $studentId);
+
+        // Notify active linked parents honoring in-app preferences
+        foreach ($student->parents()->get() as $parent) {
+            if (!$parent->isActive() || !\App\Support\ParentNavigation::allowsInAppNotifications($parent)) {
+                continue;
+            }
+            Notification::create([
+                'user_id' => $parent->id,
+                'related_user_id' => $studentId,
+                'sent_by' => $adminUser ? $adminUser->id : null,
+                'type' => 'warning_consecutive_3',
+                'subject_code' => $subjectCode,
+                'message' => "OSAS Warning for {$student->name} ({$subjectName}): {$message}",
+                'is_read' => false,
+            ]);
+            SidebarComposer::forgetParentCache((int) $parent->id);
+        }
 
         try {
             broadcast(new NotificationSent(

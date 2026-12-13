@@ -16,7 +16,8 @@ class AuditAttendanceQrScan
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        $input = (string) ($request->route('token') ?: $request->input('token', ''));
+        $rawToken = $request->route('token') ?: $request->input('token', '');
+        $input = is_scalar($rawToken) ? (string) $rawToken : '';
         if (!preg_match('/aqr\.\d+\.\d+\.[a-f0-9]{64}\.\d+\.\d+\.[a-f0-9]{64}/', $input, $match)) {
             return $response;
         }
@@ -63,24 +64,27 @@ class AuditAttendanceQrScan
 
             $suspicious = in_array($reason, ['proxy_device_detected', 'location_jump_review', 'device_mismatch'], true);
             if ($record && $suspicious) {
-                $anomaly = activity('attendance-qr')->performedOn($record->session)
+                $anomaly = activity('attendance-qr')
                     ->withProperties([
                         'attendance_session_id' => $record->attendance_session_id,
                         'qr_token_id' => $record->id,
                         'student_id' => $request->user()?->id,
                         'reason' => $reason,
                     ]);
+                if ($record->session) {
+                    $anomaly->performedOn($record->session);
+                }
                 if ($request->user()) $anomaly->causedBy($request->user());
                 $anomaly->log('anomaly_detected');
 
             }
-            if ($record && ($suspicious || $reason === 'duplicate')) {
-                $teacherId = (int) ($record->session?->subject?->instructor_id ?: $record->session?->created_by);
+            if ($record && $record->session && ($suspicious || $reason === 'duplicate')) {
+                $teacherId = (int) ($record->session->subject?->instructor_id ?: $record->session->created_by);
                 if ($teacherId) {
                     if ($suspicious) {
                         SendTeacherScanAlert::dispatch(
                             $teacherId, $record->attendance_session_id,
-                            $record->session->subject_code, $reason, $request->user()?->id
+                            (string) $record->session->subject_code, $reason, $request->user()?->id
                         );
                     }
                     AttendanceScanAlert::dispatch($teacherId, $record->attendance_session_id, $reason);

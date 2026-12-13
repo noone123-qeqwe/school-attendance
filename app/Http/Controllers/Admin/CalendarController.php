@@ -335,8 +335,8 @@ class CalendarController extends Controller
                     EventRescheduleLog::create([
                         'event_id' => $locked->id,
                         'changed_by' => Auth::id(),
-                        'old_start' => $locked->start_time,
-                        'old_end' => $locked->end_time,
+                        'old_start' => $existingStart,
+                        'old_end' => $existingEnd,
                         'new_start' => $newStart,
                         'new_end' => $newEnd,
                         'old_location' => $locked->location,
@@ -345,8 +345,8 @@ class CalendarController extends Controller
                     ]);
 
                     if ($locked->status !== 'rescheduled') {
-                        $locked->original_start = $locked->start_time;
-                        $locked->original_end = $locked->end_time;
+                        $locked->original_start = $existingStart;
+                        $locked->original_end = $existingEnd;
                         $locked->original_location = $locked->location;
                     }
 

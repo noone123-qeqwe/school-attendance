@@ -1296,6 +1296,7 @@ class GpsGeofencingHardeningTest extends TestCase
                 'session_ends_at' => now()->addMinutes(30),
                 'active' => true,
             ]);
+            $this->withoutHeader('X-Device-Key');
             $this->flushSession();
             $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
                 'token' => '{"code":"123456"}',

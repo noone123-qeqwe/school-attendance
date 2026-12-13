@@ -38,16 +38,16 @@ class ClassScheduleController extends Controller
         if (($search = trim($filters['search'] ?? '')) !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('room', 'like', "%{$escaped}%")
+                $q->whereLike('room', "%{$escaped}%", caseSensitive: false)
                     ->orWhereHas('subject', function ($sq) use ($escaped) {
-                        $sq->where('code', 'like', "%{$escaped}%")
-                            ->orWhere('name', 'like', "%{$escaped}%");
+                        $sq->whereLike('code', "%{$escaped}%", caseSensitive: false)
+                            ->orWhereLike('name', "%{$escaped}%", caseSensitive: false);
                     })
                     ->orWhereHas('teacher', function ($tq) use ($escaped) {
-                        $tq->where('name', 'like', "%{$escaped}%");
+                        $tq->whereLike('name', "%{$escaped}%", caseSensitive: false);
                     })
                     ->orWhereHas('section', function ($secq) use ($escaped) {
-                        $secq->where('name', 'like', "%{$escaped}%");
+                        $secq->whereLike('name', "%{$escaped}%", caseSensitive: false);
                     });
             });
         }

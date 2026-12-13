@@ -144,7 +144,12 @@ class OfflineAttendanceController extends Controller
                 }
 
                 $outcome = DB::transaction(function () use ($userId, $subjectModel, $date, $overwritableMethods, $updateData) {
-                    $existing = Attendance::withTrashed()
+                    $isProtected = static fn (Attendance $row): bool => (bool) $row->excused
+                        || $row->status === 'Escaped'
+                        || $row->status === 'Excused'
+                        || !in_array((string) $row->method, $overwritableMethods, true);
+
+                    $findLocked = static fn (): ?Attendance => Attendance::withTrashed()
                         ->where('user_id', $userId)
                         ->where(function ($q) use ($subjectModel) {
                             $q->where('subject_id', $subjectModel->id)
@@ -154,34 +159,57 @@ class OfflineAttendanceController extends Controller
                         ->lockForUpdate()
                         ->first();
 
-                    if ($existing && (
-                        (bool) $existing->excused
-                        || $existing->status === 'Escaped'
-                        || $existing->status === 'Excused'
-                        || !in_array((string) $existing->method, $overwritableMethods, true)
-                    )) {
-                        return [
-                            'skipped' => true,
-                            'reason' => 'Record already exists (created via ' . ($existing->method ?: $existing->status) . ').',
-                            'existing_status' => $existing->status,
-                        ];
+                    $existing = $findLocked();
+                    if ($existing) {
+                        if ($isProtected($existing)) {
+                            return [
+                                'skipped' => true,
+                                'reason' => 'Record already exists (created via ' . ($existing->method ?: $existing->status) . ').',
+                                'existing_status' => $existing->status,
+                            ];
+                        }
+                        if ($existing->trashed()) {
+                            $existing->restore();
+                        }
+                        $existing->fill(array_merge([
+                            'subject_id' => $subjectModel->id,
+                            'subject_code' => $subjectModel->code,
+                        ], $updateData))->save();
+                        return ['skipped' => false, 'attendance' => $existing];
                     }
 
-                    if ($existing && $existing->trashed()) {
-                        $existing->restore();
-                    }
-
-                    $attendance = Attendance::updateOrCreateRecord(
-                        [
+                    // Insert inside a nested savepoint so a concurrent QR/biometric check-in hitting the unique key
+                    // is never overwritten; instead we re-lock and re-apply the verified-method guard.
+                    try {
+                        $attendance = DB::transaction(static fn () => Attendance::create(array_merge([
                             'user_id'      => $userId,
                             'subject_id'   => $subjectModel->id,
                             'subject_code' => $subjectModel->code,
                             'date'         => $date,
-                        ],
-                        $updateData
-                    );
-
-                    return ['skipped' => false, 'attendance' => $attendance];
+                        ], $updateData)));
+                        return ['skipped' => false, 'attendance' => $attendance];
+                    } catch (\Illuminate\Database\QueryException $e) {
+                        $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+                        if (!in_array($sqlState, ['23000', '23505'], true)) {
+                            throw $e;
+                        }
+                        $raced = $findLocked();
+                        if ($raced && $isProtected($raced)) {
+                            return [
+                                'skipped' => true,
+                                'reason' => 'Record already exists (created via ' . ($raced->method ?: $raced->status) . ').',
+                                'existing_status' => $raced->status,
+                            ];
+                        }
+                        if ($raced) {
+                            if ($raced->trashed()) {
+                                $raced->restore();
+                            }
+                            $raced->fill($updateData)->save();
+                            return ['skipped' => false, 'attendance' => $raced];
+                        }
+                        throw $e;
+                    }
                 }, 3);
 
                 if (!empty($outcome['skipped'])) {

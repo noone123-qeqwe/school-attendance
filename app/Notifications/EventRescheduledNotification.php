@@ -31,7 +31,17 @@ class EventRescheduledNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $payload = $this->toArray($notifiable);
+
+        return (new MailMessage)
+            ->subject($payload['title'])
+            ->line($payload['message'])
+            ->action('View Calendar', $payload['link']);
     }
 
     /**
@@ -41,10 +51,12 @@ class EventRescheduledNotification extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
-        $type = str_replace('_', ' ', $this->event->type);
+        $type = str_replace('_', ' ', (string) $this->event->type);
+        $dateLabel = $this->event->date ? $this->event->date->format('M j') : 'TBD';
+        $timeLabel = $this->event->start_time ? ' at ' . $this->event->start_time->format('h:i A') : '';
         return [
             'title' => "Event Rescheduled: {$this->event->name}",
-            'message' => "A {$type} you are attending has been rescheduled to {$this->event->date->format('M j')} at {$this->event->start_time->format('h:i A')}. Reason: {$this->reason}.",
+            'message' => "A {$type} you are attending has been rescheduled to {$dateLabel}{$timeLabel}. Reason: {$this->reason}.",
             'icon' => 'bi-calendar-range',
             'link' => route('student.calendar') // Fallback link
         ];

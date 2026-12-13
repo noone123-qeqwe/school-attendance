@@ -36,9 +36,10 @@ class AttendanceAutoCloseService
         $closedCount = 0;
 
         foreach ($expiredSessions as $session) {
-            // Atomically claim session closure so concurrent scheduler workers never double-process it
+            // Atomically claim session closure only while still active AND expired (guards against concurrent extend())
             $claimed = AttendanceSession::whereKey($session->id)
                 ->where('active', true)
+                ->where('session_ends_at', '<=', $now)
                 ->update(['active' => false, 'webauthn_challenge' => null]);
 
             if ($claimed !== 1) {
@@ -110,9 +111,14 @@ class AttendanceAutoCloseService
                 ->flip()
             : collect();
 
+        $academicYearId = \App\Models\AcademicYear::currentId();
         $absentCount = 0;
 
         foreach ($enrolledStudents as $student) {
+            if (!$student->isActive() || $student->student_registration_pending) {
+                continue;
+            }
+
             // Skip students who already have an attendance record for this session date
             if ($existingAttendanceUserIds->has($student->id)) {
                 continue;
@@ -141,6 +147,10 @@ class AttendanceAutoCloseService
                 'subject_code' => $session->subject_code,
                 'date' => $today,
             ], [
+                'session_id' => $session->id,
+                'academic_year_id' => $academicYearId,
+                'subject_name' => $subject->name,
+                'class' => $subject->section ?? $student->section ?? 'Regular',
                 'time_in' => null,
                 'latitude' => null,
                 'longitude' => null,
@@ -229,7 +239,19 @@ class AttendanceAutoCloseService
 
         $message = "🚨 URGENT: You have been absent for 3 CONSECUTIVE sessions in {$subjectName}. YOU HAVE TO GO TO THE OSAS TO GET THE READMISSION TO ENTER MY CLASS.";
 
-        try {
+        $created = DB::transaction(function () use ($studentId, $subjectCode, $message, $adminUserId): bool {
+            User::whereKey($studentId)->lockForUpdate()->first();
+
+            $exists = Warning::where('user_id', $studentId)
+                ->where('subject_code', $subjectCode)
+                ->where('type', 'warning_consecutive_3')
+                ->lockForUpdate()
+                ->exists();
+
+            if ($exists) {
+                return false;
+            }
+
             Warning::create([
                 'user_id' => $studentId,
                 'subject_code' => $subjectCode,
@@ -237,11 +259,15 @@ class AttendanceAutoCloseService
                 'message' => $message,
                 'sent_by' => $adminUserId,
             ]);
-        } catch (\Illuminate\Database\QueryException) {
+
+            return true;
+        }, 3);
+
+        if (!$created) {
             return;
         }
 
-        // Create notification
+        // Create notification for student
         Notification::create([
             'user_id' => $studentId,
             'sent_by' => $adminUserId,
@@ -250,6 +276,24 @@ class AttendanceAutoCloseService
             'message' => $message,
             'is_read' => false,
         ]);
+        \App\View\Composers\SidebarComposer::forgetStudentCache((int) $studentId);
+
+        // Notify active linked parents honoring in-app notification preferences
+        foreach ($student->parents()->get() as $parent) {
+            if (!$parent->isActive() || !\App\Support\ParentNavigation::allowsInAppNotifications($parent)) {
+                continue;
+            }
+            Notification::create([
+                'user_id' => $parent->id,
+                'related_user_id' => $studentId,
+                'sent_by' => $adminUserId,
+                'type' => 'warning_consecutive_3',
+                'subject_code' => $subjectCode,
+                'message' => "OSAS Warning for {$student->name} ({$subjectName}): {$message}",
+                'is_read' => false,
+            ]);
+            \App\View\Composers\SidebarComposer::forgetParentCache((int) $parent->id);
+        }
 
         try {
             broadcast(new \App\Events\NotificationSent(

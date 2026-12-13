@@ -818,7 +818,8 @@ class ParentController extends Controller
 
         $query = ExcuseSubmission::with(['user', 'attendance.subject', 'reviewer'])
             ->whereIn('user_id', $childIds)
-            ->orderBy('created_at', 'desc');
+            ->orderBy('created_at', 'desc')
+            ->orderByDesc('id');
 
         if ($request->filled('status') && in_array($request->input('status'), ['pending', 'approved', 'rejected'], true)) {
             $query->where('status', $request->input('status'));
@@ -899,39 +900,38 @@ class ParentController extends Controller
         $parent = Auth::user();
         $children = $parent->children()->get();
         $parent->setRelation('children', $children);
-        $childIds = $children->pluck('id');
-        $recipientIds = $childIds->all();
-        $recipientIds[] = $parent->id;
-
-        $privateChildTypes = ['parent_linked', 'parent_unlinked', 'security_alert', 'device_change', 'device_alert', 'device_binding'];
+        $childIds = $children->pluck('id')->map(static fn ($id): int => (int) $id)->values();
+        $childIdArray = $childIds->all();
+        $mirrorChildAlerts = ParentNavigation::allowsInAppNotifications($parent) && $childIdArray !== [];
 
         $query = Notification::with(['user', 'relatedStudent', 'sender', 'subject', 'parentReads' => fn ($q) => $q->where('parent_id', $parent->id)])
             ->active()
-            ->where(function ($q) use ($parent, $childIds, $privateChildTypes) {
+            ->where(function ($q) use ($parent, $childIdArray, $mirrorChildAlerts) {
                 $q->where('user_id', $parent->id);
-                if ($childIds->isNotEmpty()) {
-                    $q->orWhere(function ($childQuery) use ($childIds, $privateChildTypes) {
-                        $childQuery->whereIn('user_id', $childIds)
-                            ->whereNotIn('type', $privateChildTypes);
+                if ($mirrorChildAlerts) {
+                    $q->orWhere(function ($childQuery) use ($parent, $childIdArray) {
+                        ParentNavigation::applyMirroredChildNotificationFilter($childQuery, $parent, $childIdArray);
                     });
                 }
             })
-            ->orderBy('created_at', 'desc');
+            ->orderBy('created_at', 'desc')
+            ->orderByDesc('id');
 
         if ($request->filled('child_id')) {
             $childId = (int) $request->input('child_id');
             if (!$childIds->contains($childId)) {
                 $query->whereRaw('1 = 0');
             } else {
-                $query->where(function ($q) use ($childId, $parent, $privateChildTypes) {
-                    $q->where(function ($childNotif) use ($childId, $privateChildTypes) {
-                        $childNotif->where('user_id', $childId)
-                            ->whereNotIn('type', $privateChildTypes);
-                    })
-                        ->orWhere(function ($parentAlert) use ($childId, $parent) {
-                            $parentAlert->where('user_id', $parent->id)
-                                ->where('related_user_id', $childId);
+                $query->where(function ($q) use ($childId, $parent, $mirrorChildAlerts) {
+                    $q->where(function ($parentAlert) use ($childId, $parent) {
+                        $parentAlert->where('user_id', $parent->id)
+                            ->where('related_user_id', $childId);
+                    });
+                    if ($mirrorChildAlerts) {
+                        $q->orWhere(function ($childNotif) use ($childId, $parent) {
+                            ParentNavigation::applyMirroredChildNotificationFilter($childNotif, $parent, [$childId]);
                         });
+                    }
                 });
             }
         }
@@ -941,7 +941,7 @@ class ParentController extends Controller
             if ($cleanType === 'absence') {
                 $query->whereIn('type', ['absence', 'absence_alert', 'absent_alert']);
             } elseif ($cleanType === 'warning') {
-                $query->where('type', 'like', 'warning%');
+                $query->whereLike('type', 'warning%', caseSensitive: false);
             } else {
                 $query->where('type', $cleanType);
             }
@@ -968,9 +968,9 @@ class ParentController extends Controller
             ->where('is_read', false)
             ->update(['is_read' => true]);
 
-        $childIds = $parent->children()->pluck('users.id');
-        if ($childIds->isNotEmpty()) {
-            $childNotificationIds = Notification::whereIn('user_id', $childIds)
+        $childIds = $parent->children()->pluck('users.id')->map(static fn ($id): int => (int) $id)->all();
+        if ($childIds !== [] && ParentNavigation::allowsInAppNotifications($parent)) {
+            $childNotificationQuery = Notification::query()
                 ->active()
                 ->where('is_read', false)
                 ->whereNotExists(function ($sub) use ($parent) {
@@ -978,8 +978,9 @@ class ParentController extends Controller
                         ->from('parent_notification_reads')
                         ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
                         ->where('parent_notification_reads.parent_id', $parent->id);
-                })
-                ->pluck('id');
+                });
+            ParentNavigation::applyMirroredChildNotificationFilter($childNotificationQuery, $parent, $childIds);
+            $childNotificationIds = $childNotificationQuery->pluck('id');
             if ($childNotificationIds->isNotEmpty()) {
                 $now = now();
                 \App\Models\ParentNotificationRead::upsert(

@@ -156,38 +156,46 @@ class AttendanceController extends Controller
     }
 
     // Anti-proxy device check (mirrors QrAttendanceController::checkAntiProxyDeviceUsage)
-    if (filter_var(\App\Models\Setting::get('anti_proxy_device_check', 1), FILTER_VALIDATE_BOOLEAN)) {
-        $bindingService = app(\App\Services\DeviceBindingService::class);
-        $deviceHashes = array_values(array_unique(array_filter([
-            $user->deviceBinding?->device_hash,
-            $bindingService->getDeviceHashFromRequest($request),
-        ])));
-        $hwFingerprints = array_values(array_unique(array_filter([
-            $user->deviceBinding?->hardware_fingerprint,
-            $bindingService->getHardwareFingerprintFromRequest($request),
-        ])));
+    $antiProxyEnabled = filter_var(\App\Models\Setting::get('anti_proxy_device_check', 1), FILTER_VALIDATE_BOOLEAN);
+    $bindingService = app(\App\Services\DeviceBindingService::class);
+    $antiProxyDeviceHashes = array_values(array_unique(array_filter([
+        $user->deviceBinding?->device_hash,
+        $bindingService->getDeviceHashFromRequest($request),
+    ])));
+    $antiProxyHwFingerprints = array_values(array_unique(array_filter([
+        $user->deviceBinding?->hardware_fingerprint,
+        $bindingService->getHardwareFingerprintFromRequest($request),
+    ])));
+    if ($antiProxyEnabled && (!empty($antiProxyDeviceHashes) || !empty($antiProxyHwFingerprints))) {
+        $boundPeerIds = \App\Models\DeviceBinding::where(function ($q) use ($antiProxyDeviceHashes, $antiProxyHwFingerprints) {
+            if (!empty($antiProxyDeviceHashes)) {
+                $q->orWhereIn('device_hash', $antiProxyDeviceHashes);
+            }
+            if (!empty($antiProxyHwFingerprints)) {
+                $q->orWhereIn('hardware_fingerprint', $antiProxyHwFingerprints);
+            }
+        })
+            ->where('user_id', '!=', $user->id)
+            ->pluck('user_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
 
-        if (!empty($deviceHashes) || !empty($hwFingerprints)) {
-            $otherUserIds = \App\Models\DeviceBinding::where(function ($q) use ($deviceHashes, $hwFingerprints) {
-                if (!empty($deviceHashes)) {
-                    $q->orWhereIn('device_hash', $deviceHashes);
-                }
-                if (!empty($hwFingerprints)) {
-                    $q->orWhereIn('hardware_fingerprint', $hwFingerprints);
-                }
-            })
-                ->where('user_id', '!=', $user->id)
-                ->pluck('user_id');
+        $cachedPeerIds = $bindingService->getSessionDevicePeerIds(
+            (int) $activeSession->id,
+            $antiProxyDeviceHashes,
+            $antiProxyHwFingerprints,
+            (int) $user->id
+        );
+        $otherUserIds = array_values(array_unique(array_merge($boundPeerIds, $cachedPeerIds)));
 
-            if ($otherUserIds->isNotEmpty()) {
-                $peerExists = Attendance::where('session_id', $activeSession->id)
-                    ->whereIn('user_id', $otherUserIds)
-                    ->whereIn('status', ['Present', 'Late'])
-                    ->exists();
+        if ($otherUserIds !== []) {
+            $peerExists = Attendance::where('session_id', $activeSession->id)
+                ->whereIn('user_id', $otherUserIds)
+                ->whereIn('status', ['Present', 'Late'])
+                ->exists();
 
-                if ($peerExists) {
-                    return $respondError('Proxy attendance detected. This device was already used by another student to clock in for this session. Each student must use their own personal device.');
-                }
+            if ($peerExists) {
+                return $respondError('Proxy attendance detected. This device was already used by another student to clock in for this session. Each student must use their own personal device.');
             }
         }
     }
@@ -317,20 +325,61 @@ class AttendanceController extends Controller
     $lateThreshold = $startTime->copy()->addMinutes($lateMinutes);
     $status = $now->lte($lateThreshold) ? 'Present' : 'Late';
 
-    // 4. SAVE RECORD (Atomic transaction, guarding against closed sessions, geofence TOCTOU, races, and overwriting finalized/Escaped rows)
+    // 4. SAVE RECORD (Atomic transaction, guarding against closed sessions, anti-proxy races, geofence TOCTOU, and overwriting finalized/Escaped rows)
     $alreadyFinalized = null;
     $sessionClosed = false;
     $geofenceChanged = false;
+    $proxyDetectedInTx = false;
     $clampedAccuracy = ($accuracy !== null && $accuracy > 0)
         ? \App\Services\LocationIntegrityService::clampMetricMeters($accuracy)
         : null;
 
     try {
-        $attendance = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $subject, $activeSession, $todayDate, $status, $now, $studentLat, $studentLng, $clampedAccuracy, &$alreadyFinalized, &$sessionClosed, &$geofenceChanged) {
+        $attendance = \Illuminate\Support\Facades\DB::transaction(function () use (
+            $user, $subject, $activeSession, $todayDate, $status, $now,
+            $studentLat, $studentLng, $clampedAccuracy,
+            $antiProxyEnabled, $antiProxyDeviceHashes, $antiProxyHwFingerprints, $bindingService,
+            &$alreadyFinalized, &$sessionClosed, &$geofenceChanged, &$proxyDetectedInTx
+        ) {
             $lockedSession = \App\Models\AttendanceSession::whereKey($activeSession->id)->lockForUpdate()->first();
             if (!$lockedSession || !$lockedSession->isSessionActive()) {
                 $sessionClosed = true;
                 return null;
+            }
+
+            // Re-verify anti-proxy check while holding the session lock to prevent concurrent check-ins from a shared device.
+            if ($antiProxyEnabled && (!empty($antiProxyDeviceHashes) || !empty($antiProxyHwFingerprints))) {
+                $boundPeerIds = \App\Models\DeviceBinding::where(function ($q) use ($antiProxyDeviceHashes, $antiProxyHwFingerprints) {
+                    if (!empty($antiProxyDeviceHashes)) {
+                        $q->orWhereIn('device_hash', $antiProxyDeviceHashes);
+                    }
+                    if (!empty($antiProxyHwFingerprints)) {
+                        $q->orWhereIn('hardware_fingerprint', $antiProxyHwFingerprints);
+                    }
+                })
+                    ->where('user_id', '!=', $user->id)
+                    ->pluck('user_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+
+                $cachedPeerIds = $bindingService->getSessionDevicePeerIds(
+                    (int) $lockedSession->id,
+                    $antiProxyDeviceHashes,
+                    $antiProxyHwFingerprints,
+                    (int) $user->id
+                );
+                $otherUserIds = array_values(array_unique(array_merge($boundPeerIds, $cachedPeerIds)));
+
+                if ($otherUserIds !== []) {
+                    $peerExists = Attendance::where('session_id', $lockedSession->id)
+                        ->whereIn('user_id', $otherUserIds)
+                        ->whereIn('status', ['Present', 'Late'])
+                        ->exists();
+                    if ($peerExists) {
+                        $proxyDetectedInTx = true;
+                        return null;
+                    }
+                }
             }
 
             $gpsNowEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
@@ -426,7 +475,15 @@ class AttendanceController extends Controller
                 $record = Attendance::create($payload);
             }
 
-            event(new \App\Events\AttendanceMarked($record));
+            if (!empty($antiProxyDeviceHashes) || !empty($antiProxyHwFingerprints)) {
+                $bindingService->recordSessionDeviceUsage(
+                    (int) $lockedSession->id,
+                    (int) $user->id,
+                    $antiProxyDeviceHashes,
+                    $antiProxyHwFingerprints
+                );
+            }
+
             return $record;
         }, 3);
     } catch (\Illuminate\Database\QueryException $e) {
@@ -436,12 +493,20 @@ class AttendanceController extends Controller
         throw $e;
     }
 
+    if ($proxyDetectedInTx) {
+        return $respondError('Proxy attendance detected. This device was already used by another student to clock in for this session. Each student must use their own personal device.');
+    }
+
     if ($geofenceChanged) {
         return $respondError('Classroom location or geofence changed during verification. Please retry with a fresh GPS fix.', 422);
     }
 
     if ($sessionClosed || !$attendance) {
         return $respondError('This attendance session has already ended.', 422);
+    }
+
+    if (!$alreadyFinalized) {
+        event(new \App\Events\AttendanceMarked($attendance));
     }
 
     if ($alreadyFinalized !== null) {

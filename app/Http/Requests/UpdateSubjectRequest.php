@@ -39,14 +39,23 @@ class UpdateSubjectRequest extends FormRequest
 
     public function rules(): array
     {
-        $subjectId = $this->route('subject') ? $this->route('subject')->id : null;
+        $subject = $this->route('subject');
+        $subjectId = $subject ? $subject->id : null;
+        $allowedCourses = \App\Models\Course::query()
+            ->pluck('code')
+            ->merge(['BSCS', 'BSIT', 'BSIS'])
+            ->when($subject && filled($subject->course), fn ($c) => $c->push($subject->course))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
         return [
             'code'       => 'required|string|max:50|unique:subjects,code,' . $subjectId,
             'name'       => 'required|string|max:255',
-            'year_level' => 'required|integer|between:1,4',
+            'year_level' => 'required|integer|between:1,5',
             'semester'   => 'required|integer|in:1,2,3',
-            'course'     => 'nullable|in:BSCS,BSIT,BSIS',
+            'course'     => ['nullable', 'string', 'max:50', Rule::in($allowedCourses)],
             'units'      => 'nullable|integer|min:1|max:6',
             'days'       => 'nullable|string|max:30',
             'start_time' => 'nullable|date_format:H:i',

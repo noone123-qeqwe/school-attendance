@@ -84,6 +84,10 @@
             background-color: #fef3c7;
             color: #92400e;
         }
+        .status-excused {
+            background-color: #e0f2fe;
+            color: #075985;
+        }
         .footer {
             text-align: center;
             margin-top: 40px;
@@ -124,8 +128,14 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="status-badge status-{{ strtolower($attendance->status) }}">
-                                        {{ $attendance->status }}
+                                    @php
+                                        $effectiveStatus = ($attendance->excused || strcasecmp((string) $attendance->status, 'Excused') === 0)
+                                            ? 'Excused'
+                                            : (string) $attendance->status;
+                                        $badgeKey = strtolower($effectiveStatus) === 'escaped' ? 'absent' : strtolower($effectiveStatus);
+                                    @endphp
+                                    <span class="status-badge status-{{ $badgeKey }}">
+                                        {{ $effectiveStatus }}
                                     </span>
                                 </td>
                             </tr>

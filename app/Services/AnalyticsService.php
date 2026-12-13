@@ -93,7 +93,7 @@ class AnalyticsService
                 ->whereNull('users.deleted_at')
                 ->whereNull('attendances.deleted_at')
                 ->whereBetween('attendances.date', [$sevenDaysAgo, $today])
-                ->whereIn('attendances.status', ['Present', 'Late', 'Absent', 'Excused'])
+                ->whereIn('attendances.status', ['Present', 'Late', 'Absent', 'Escaped', 'Excused'])
                 ->selectRaw("users.year_level, COUNT(*) as total, SUM(CASE WHEN attendances.status IN ('Present', 'Late', 'Excused') OR attendances.excused = TRUE THEN 1 ELSE 0 END) as attended")
                 ->groupBy('users.year_level')
                 ->get()
@@ -243,8 +243,8 @@ class AnalyticsService
             ->where('users.role', 'student')
             ->whereNull('users.deleted_at')
             ->whereBetween('attendances.date', [$start->toDateString(), $today->toDateString()])
-            ->whereIn('attendances.status', ['Present', 'Late', 'Absent', 'Excused'])
-            ->selectRaw("attendances.date, CASE WHEN attendances.status = 'Excused' OR attendances.excused = TRUE THEN 'Excused' ELSE attendances.status END as effective_status, COUNT(*) as total")
+            ->whereIn('attendances.status', ['Present', 'Late', 'Absent', 'Escaped', 'Excused'])
+            ->selectRaw("attendances.date, CASE WHEN attendances.status = 'Excused' OR attendances.excused = TRUE THEN 'Excused' WHEN attendances.status = 'Escaped' THEN 'Absent' ELSE attendances.status END as effective_status, COUNT(*) as total")
             ->groupBy('attendances.date', 'effective_status')
             ->toBase()->get()->groupBy(static fn ($r) => substr((string) $r->date, 0, 10));
 
@@ -552,7 +552,7 @@ class AnalyticsService
             $totalStudents = count($rosterStudentIds);
 
             $totalPresent = ($todayStatusCounts['Present'] ?? 0) + ($todayStatusCounts['Late'] ?? 0);
-            $totalAbsent  = $todayStatusCounts['Absent'] ?? 0;
+            $totalAbsent  = ($todayStatusCounts['Absent'] ?? 0) + ($todayStatusCounts['Escaped'] ?? 0);
             $totalLate    = $todayStatusCounts['Late'] ?? 0;
 
             $weeklyLabels = [];
@@ -567,7 +567,7 @@ class AnalyticsService
                 $dayCounts = $weeklyBuckets[$dayKey] ?? [];
                 $weeklyPresent[] = $dayCounts['Present'] ?? 0;
                 $weeklyLate[] = $dayCounts['Late'] ?? 0;
-                $weeklyAbsent[] = $dayCounts['Absent'] ?? 0;
+                $weeklyAbsent[] = ($dayCounts['Absent'] ?? 0) + ($dayCounts['Escaped'] ?? 0);
             }
 
             // Recent attendance records (for teacher's subjects only - constrained columns, excluding teacher's own rows)

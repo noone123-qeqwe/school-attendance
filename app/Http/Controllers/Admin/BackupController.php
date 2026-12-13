@@ -103,6 +103,7 @@ class BackupController extends Controller
             }
 
             $this->executeSqlFile($filepath);
+            $this->revokeRestoredSessionsAndTokens(request());
             $this->flushPostRestoreCaches();
 
             activity('system')
@@ -157,6 +158,7 @@ class BackupController extends Controller
 
             $this->executeSqlFile($stagingPath);
             $restored = true;
+            $this->revokeRestoredSessionsAndTokens($request);
             $this->flushPostRestoreCaches();
 
             $encrypt = (bool) config('services.backup.encrypt', true);
@@ -208,14 +210,6 @@ class BackupController extends Controller
         } finally {
             $lock->release();
         }
-    }
-
-    /**
-     * Validate SQL dump content before executing against any database engine.
-     */
-    private function assertSafeSqlFile(string $filepath): void
-    {
-        app(DatabaseBackupService::class)->assertSafeSqlFile($filepath, DB::connection()->getDriverName());
     }
 
     private function executeSqlFile(string $filepath): void
@@ -276,9 +270,11 @@ class BackupController extends Controller
                 $inSingleQuote = false;
                 $inDoubleQuote = false;
                 $inBacktick = false;
+                $inBracketIdent = false;
                 $inBlockComment = false;
                 $inLineComment = false;
                 $escapeNext = false;
+                $isSqlite = ($driver === 'sqlite');
 
                 $executeStatement = static function (string $statement) use ($pdo, $driver): void {
                     $stmt = trim($statement);
@@ -308,7 +304,7 @@ class BackupController extends Controller
                     $data = $pending . $chunk;
                     $pending = '';
                     $len = strlen($data);
-                    $limit = $eof ? $len : max(0, $len - 4);
+                    $limit = $eof ? $len : max(0, $len - 64);
 
                     for ($i = 0; $i < $limit; $i++) {
                         $ch = $data[$i];
@@ -348,7 +344,11 @@ class BackupController extends Controller
 
                         if ($inDoubleQuote) {
                             $buffer .= $ch;
-                            if ($ch === '"') {
+                            if ($escapeNext) {
+                                $escapeNext = false;
+                            } elseif ($ch === '\\' && $isMysql) {
+                                $escapeNext = true;
+                            } elseif ($ch === '"') {
                                 if ($next === '"') {
                                     $buffer .= $next;
                                     $i++;
@@ -372,8 +372,29 @@ class BackupController extends Controller
                             continue;
                         }
 
+                        if ($inBracketIdent) {
+                            $buffer .= $ch;
+                            if ($ch === ']') {
+                                $inBracketIdent = false;
+                            }
+                            continue;
+                        }
+
                         // Outside quotes and comments
-                        if (($ch === '-' && $next === '-') || ($isMysql && $ch === '#')) {
+                        $next2 = ($i + 2 < $len) ? $data[$i + 2] : '';
+                        if ($isMysql && trim($buffer) === '' && $ch === '/' && $next === '*' && ($next2 === '!' || $next2 === 'M')) {
+                            $slice = substr($data, $i, 42);
+                            if (str_starts_with($slice, '/*!999999\\- enable the sandbox mode */')) {
+                                $i += strlen('/*!999999\\- enable the sandbox mode */') - 1;
+                                continue;
+                            }
+                            if (str_starts_with($slice, '/*M!999999\\- enable the sandbox mode */')) {
+                                $i += strlen('/*M!999999\\- enable the sandbox mode */') - 1;
+                                continue;
+                            }
+                        }
+                        $isDashComment = ($ch === '-' && $next === '-') && (!$isMysql || $next2 === '' || ord($next2) <= 0x20 || ord($next2) === 0x7F);
+                        if ($isDashComment || ($isMysql && $ch === '#')) {
                             $inLineComment = true;
                             if ($ch === '-') {
                                 $i++;
@@ -381,8 +402,8 @@ class BackupController extends Controller
                             continue;
                         }
                         if ($ch === '/' && $next === '*') {
-                            $next2 = ($i + 2 < $len) ? $data[$i + 2] : '';
-                            if (!($isMysql && $next2 === '!')) {
+                            $next3 = ($i + 3 < $len) ? $data[$i + 3] : '';
+                            if (!($isMysql && ($next2 === '!' || ($next2 === 'M' && $next3 === '!')))) {
                                 $inBlockComment = true;
                                 $i++;
                                 continue;
@@ -401,6 +422,11 @@ class BackupController extends Controller
                         }
                         if ($ch === '`') {
                             $inBacktick = true;
+                            $buffer .= $ch;
+                            continue;
+                        }
+                        if ($isSqlite && $ch === '[') {
+                            $inBracketIdent = true;
                             $buffer .= $ch;
                             continue;
                         }
@@ -424,7 +450,7 @@ class BackupController extends Controller
                     }
                 }
 
-                if ($inSingleQuote || $inDoubleQuote || $inBacktick || $inBlockComment) {
+                if ($inSingleQuote || $inDoubleQuote || $inBacktick || $inBracketIdent || $inBlockComment) {
                     throw new \RuntimeException('Backup SQL contains an unterminated quoted literal or comment.');
                 }
 
@@ -518,6 +544,55 @@ class BackupController extends Controller
             return back()->with('success', 'Backup deleted successfully!');
         } finally {
             $lock->release();
+        }
+    }
+
+    /**
+     * Revoke any restored Sanctum API tokens and stale sessions from the snapshot
+     * so previously revoked/compromised credentials never regain access after restore.
+     */
+    private function revokeRestoredSessionsAndTokens(Request $request): void
+    {
+        $nowTs = microtime(true);
+
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('personal_access_tokens')) {
+                DB::table('personal_access_tokens')->delete();
+            }
+        } catch (\Throwable) {
+        }
+
+        try {
+            // Invalidate restored remember-me cookies for all other accounts so pre-revocation tokens cannot log back in
+            if (\Illuminate\Support\Facades\Schema::hasTable('users')) {
+                $actorId = Auth::id();
+                $query = DB::table('users');
+                if ($actorId !== null) {
+                    $query->where('id', '!=', (int) $actorId);
+                }
+                $query->update(['remember_token' => null]);
+            }
+        } catch (\Throwable) {
+        }
+
+        try {
+            // Cross-driver global session invalidation (enforced in CheckAccountStatus for file/cookie/redis/database drivers)
+            \Illuminate\Support\Facades\Cache::put('global_session_invalidated_at', $nowTs, now()->addDays(7));
+
+            $sessionTable = (string) config('session.table', 'sessions');
+            if (\Illuminate\Support\Facades\Schema::hasTable($sessionTable)) {
+                $currentSessionId = $request->hasSession() ? $request->session()->getId() : null;
+                $query = DB::table($sessionTable);
+                if (is_string($currentSessionId) && $currentSessionId !== '') {
+                    $query->where('id', '!=', $currentSessionId);
+                }
+                $query->delete();
+            }
+            if ($request->hasSession()) {
+                $request->session()->regenerate();
+                $request->session()->put('auth_session_established_at', $nowTs + 0.001);
+            }
+        } catch (\Throwable) {
         }
     }
 

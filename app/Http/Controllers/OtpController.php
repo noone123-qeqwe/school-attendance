@@ -36,11 +36,12 @@ class OtpController extends Controller
     // ─────────────────────────────────────────
     public function sendRegisterOtp(Request $request)
     {
-        $rawEmail = trim((string) $request->input('email', ''));
+        $rawEmail = is_scalar($request->input('email')) ? trim((string) $request->input('email')) : '';
         $emailClean = strtolower($rawEmail);
-        $scope = $request->input('scope', 'register');
+        $scope = is_scalar($request->input('scope')) ? (string) $request->input('scope') : 'register';
         $sessionPrefix = $scope === 'admin_student' ? 'admin_reg' : 'reg';
-        $requestId = $request->header('X-Request-Id') ?: $request->input('request_id');
+        $rawRequestId = $request->header('X-Request-Id') ?: $request->input('request_id');
+        $requestId = is_scalar($rawRequestId) ? (string) $rawRequestId : null;
 
         if ($emailClean === '') {
             return response()->json([
@@ -63,8 +64,8 @@ class OtpController extends Controller
             ], 422);
         }
 
-        // 2. Check already-registered (already_registered category)
-        if (User::where('email', $emailClean)->exists()) {
+        // 2. Check already-registered (including soft-deleted rows that hold the DB unique email constraint)
+        if (User::withTrashed()->where('email', $emailClean)->exists()) {
             return response()->json([
                 'success'  => false,
                 'status'   => 'error',
@@ -120,9 +121,9 @@ class OtpController extends Controller
 
     public function verifyRegisterOtp(Request $request)
     {
-        $rawEmail = trim((string) $request->input('email', ''));
+        $rawEmail = is_scalar($request->input('email')) ? trim((string) $request->input('email')) : '';
         $emailClean = strtolower($rawEmail);
-        $otpClean   = trim((string) $request->input('otp', ''));
+        $otpClean   = is_scalar($request->input('otp')) ? trim((string) $request->input('otp')) : '';
 
         if ($emailClean === '' || !OtpService::isValidGmailFormat($emailClean)) {
             return response()->json([
@@ -175,38 +176,16 @@ class OtpController extends Controller
     // ─────────────────────────────────────────
     public function forgotForm(Request $request)
     {
+        // Never perform unauthenticated account lookups or disclose user names/existence on GET.
         $accountUser = null;
         $maskedEmail = null;
         $accountIdentifierType = null;
-        $accountIdentifierValue = null;
-        $errorMessage = null;
-
-        $rawIdentifier = trim((string) $request->input('identifier', $request->input('account_id', '')));
-
-        if ($rawIdentifier !== '') {
-            if (str_contains($rawIdentifier, '@') && !OtpService::isValidGmailFormat(strtolower($rawIdentifier))) {
-                $errorMessage = 'Please enter a valid Gmail address (e.g., username@gmail.com).';
-            } else {
-                $user = User::findByRecoveryIdentifier($rawIdentifier);
-                $registeredEmail = strtolower(trim((string) ($user ? $user->email : '')));
-                $hasValidEmail = ($registeredEmail !== '' && filter_var($registeredEmail, FILTER_VALIDATE_EMAIL));
-
-                if ($user && $user->isActive() && $hasValidEmail) {
-                    $accountUser = $user;
-                    $maskedEmail = OtpService::maskEmail($registeredEmail);
-                    if (str_contains($rawIdentifier, '@')) {
-                        $accountIdentifierType = 'Email';
-                    } elseif (!empty($user->employee_id) && ($rawIdentifier === $user->employee_id || $user->isTeacher() || $user->isAdmin() || empty($user->student_number))) {
-                        $accountIdentifierType = 'Employee ID';
-                    } else {
-                        $accountIdentifierType = 'Student ID';
-                    }
-                    $accountIdentifierValue = $rawIdentifier;
-                } else {
-                    $errorMessage = 'Unable to verify the account. Please check your Student ID or email address.';
-                }
-            }
+        $rawIdentifier = $request->input('identifier', $request->input('account_id', ''));
+        $accountIdentifierValue = is_scalar($rawIdentifier) ? trim((string) $rawIdentifier) : null;
+        if ($accountIdentifierValue === '') {
+            $accountIdentifierValue = null;
         }
+        $errorMessage = null;
 
         return response()->view('auth.forgot-password', compact(
             'accountUser',
@@ -219,7 +198,8 @@ class OtpController extends Controller
 
     public function sendForgotOtp(Request $request)
     {
-        $requestId = $request->header('X-Request-Id') ?: $request->input('request_id');
+        $rawRequestId = $request->header('X-Request-Id') ?: $request->input('request_id');
+        $requestId = is_scalar($rawRequestId) ? (string) $rawRequestId : null;
         $ip        = $request->ip() ?: 'unknown';
 
         // 1. Handle in-session OTP resend from the verification screen
@@ -265,6 +245,9 @@ class OtpController extends Controller
                     ], $status);
                 }
 
+                // Reset session verification attempt counter for the fresh OTP
+                session(['otp_attempts' => 0]);
+
                 return response()->json([
                     'success'      => true,
                     'status'       => 'success',
@@ -276,9 +259,12 @@ class OtpController extends Controller
             }
         }
 
-        $rawAccountId  = trim((string) $request->input('account_id', $request->input('student_id', '')));
-        $rawEmail      = trim((string) $request->input('email', $request->input('gmail', '')));
-        $rawIdentifier = trim((string) $request->input('identifier', ''));
+        $rawAccountIdInput  = $request->input('account_id', $request->input('student_id', ''));
+        $rawEmailInput      = $request->input('email', $request->input('gmail', ''));
+        $rawIdentifierInput = $request->input('identifier', '');
+        $rawAccountId       = is_scalar($rawAccountIdInput) ? trim((string) $rawAccountIdInput) : '';
+        $rawEmail           = is_scalar($rawEmailInput) ? trim((string) $rawEmailInput) : '';
+        $rawIdentifier      = is_scalar($rawIdentifierInput) ? trim((string) $rawIdentifierInput) : '';
 
         // Determine if dual-verification mode (both Account ID and Email submitted, and no single identifier)
         $isDualVerification = ($rawAccountId !== '' && $rawEmail !== '' && $rawIdentifier === '');
@@ -602,14 +588,15 @@ class OtpController extends Controller
         if (empty($request->otp) && $request->has('otp_digits')) {
             $digitsInput = $request->input('otp_digits');
             if (is_array($digitsInput)) {
-                $request->merge(['otp' => implode('', $digitsInput)]);
+                $flatDigits = array_map(static fn ($d): string => is_scalar($d) ? (string) $d : '', $digitsInput);
+                $request->merge(['otp' => implode('', $flatDigits)]);
             } elseif (is_string($digitsInput)) {
                 $request->merge(['otp' => $digitsInput]);
             }
         }
 
-        $purpose  = $request->input('purpose', session('otp_purpose', 'forgot_password'));
-        $otpClean = trim((string) $request->otp);
+        $rawPurpose = $request->input('purpose', session('otp_purpose', 'forgot_password'));
+        $purpose = is_scalar($rawPurpose) ? (string) $rawPurpose : 'forgot_password';
 
         $request->validate([
             'otp'     => 'required|digits:6',
@@ -618,6 +605,9 @@ class OtpController extends Controller
             'otp.required' => 'The verification code is required.',
             'otp.digits'   => 'The verification code must be exactly 6 digits.',
         ]);
+
+        $rawOtpInput = $request->input('otp', '');
+        $otpClean = is_scalar($rawOtpInput) ? trim((string) $rawOtpInput) : '';
 
         $userId        = session('otp_user_id');
         $verifiedEmail = session('otp_email');
@@ -753,7 +743,8 @@ class OtpController extends Controller
         }
 
         // Enforce strict token binding against the single-use reset session
-        $submittedToken = (string) $request->input('reset_token', '');
+        $rawResetToken = $request->input('reset_token', '');
+        $submittedToken = is_scalar($rawResetToken) ? (string) $rawResetToken : '';
         if ($submittedToken === '' || !hash_equals($sessionToken, $submittedToken)) {
             session()->forget(['password_reset_token', 'password_reset_user_id', 'password_reset_expires', 'otp_verified_user', 'otp_purpose']);
             return redirect()->route('otp.forgot.form')
@@ -784,10 +775,14 @@ class OtpController extends Controller
         ])->save();
         $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password));
         $user->tokens()->delete();
-        if (config('session.driver') === 'database') {
-            \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
-                ->where('user_id', $user->id)
-                ->delete();
+        try {
+            \Illuminate\Support\Facades\Cache::put("user_session_invalidated_at:{$user->id}", microtime(true), now()->addDays(7));
+            if (config('session.driver') === 'database') {
+                \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->delete();
+            }
+        } catch (\Throwable) {
         }
         app(\App\Services\AccountLockoutService::class)->clearForUser($user);
 
@@ -823,7 +818,7 @@ class OtpController extends Controller
         // Allow sending OTP directly to any new email address specified by the user, or current email
         $targetEmail = $user->email;
         if ($request->filled('new_email')) {
-            $rawNew = strtolower(trim((string) $request->new_email));
+            $rawNew = is_scalar($request->input('new_email')) ? strtolower(trim((string) $request->input('new_email'))) : '';
             if (!OtpService::isValidGmailFormat($rawNew)) {
                 return response()->json([
                     'success'  => false,
@@ -833,7 +828,7 @@ class OtpController extends Controller
                 ], 422);
             }
 
-            if (User::where('email', $rawNew)->where('id', '!=', $user->id)->exists()) {
+            if (User::withTrashed()->where('email', $rawNew)->where('id', '!=', $user->id)->exists()) {
                 return response()->json([
                     'success'  => false,
                     'status'   => 'error',
@@ -878,14 +873,81 @@ class OtpController extends Controller
         }
     }
 
+    /**
+     * In-session forgot-password OTP resend from /verify-otp (session already passed step-1 Turnstile).
+     */
+    public function resendForgotOtp(Request $request)
+    {
+        if (!session('otp_verified_account') || !session('otp_user_id')) {
+            return response()->json([
+                'success' => false,
+                'status'  => 'error',
+                'message' => 'Your password reset session has expired. Please start again.',
+            ], 422);
+        }
+
+        $user = User::find((int) session('otp_user_id'));
+        if (!$user || !$user->isActive() || empty($user->email)) {
+            return response()->json([
+                'success' => false,
+                'status'  => 'error',
+                'message' => 'Unable to resend verification code for this account.',
+            ], 422);
+        }
+
+        $registeredEmail = strtolower(trim((string) $user->email));
+        $cooldown = Otp::getCooldownRemaining($registeredEmail, 'forgot_password');
+        if ($cooldown > 0) {
+            return response()->json([
+                'success'     => false,
+                'status'      => 'error',
+                'error'       => 'OTP_RATE_LIMITED',
+                'message'     => "Please wait {$cooldown} seconds before requesting another code.",
+                'cooldown'    => $cooldown,
+                'retryAfter'  => $cooldown,
+                'retry_after' => $cooldown,
+            ], 429);
+        }
+
+        $requestId = $request->header('X-Request-Id') ?: $request->input('request_id');
+        try {
+            $this->otpService->sendOtp($registeredEmail, 'forgot_password', $user->id, $user->name, is_string($requestId) ? $requestId : null);
+        } catch (\Exception $e) {
+            Log::error("Failed to resend forgot password OTP for user [ID: {$user->id}]: " . $e->getMessage());
+            $status = $e->getCode() === 429 ? 429 : 500;
+            $cooldownRem = $status === 429 ? Otp::getCooldownRemaining($registeredEmail, 'forgot_password') : 0;
+            return response()->json([
+                'success'    => false,
+                'status'     => 'error',
+                'error'      => $status === 429 ? 'OTP_RATE_LIMITED' : 'OTP_SEND_FAILED',
+                'message'    => $status === 429
+                    ? "Please wait {$cooldownRem} seconds before requesting another code."
+                    : 'Unable to send the verification code right now. Please try again later.',
+                'cooldown'   => $cooldownRem,
+                'retryAfter' => $cooldownRem,
+            ], $status);
+        }
+
+        session(['otp_attempts' => 0]);
+
+        return response()->json([
+            'success'      => true,
+            'status'       => 'success',
+            'message'      => 'A new verification code has been sent.',
+            'masked_email' => session('otp_masked_email'),
+            'cooldown'     => Otp::COOLDOWN_SECONDS,
+            'retryAfter'   => Otp::COOLDOWN_SECONDS,
+        ]);
+    }
+
     // ─────────────────────────────────────────
     // CHANGE EMAIL — Verify OTP + save new email
     // ─────────────────────────────────────────
     public function changeEmail(Request $request)
     {
-        $newEmail = strtolower(trim((string) $request->new_email));
-        $otpClean = trim((string) $request->otp);
-        $currentPassword = (string) $request->input('current_password', '');
+        $newEmail = is_scalar($request->input('new_email')) ? strtolower(trim((string) $request->input('new_email'))) : '';
+        $otpClean = is_scalar($request->input('otp')) ? trim((string) $request->input('otp')) : '';
+        $currentPassword = is_scalar($request->input('current_password')) ? (string) $request->input('current_password') : '';
 
         if ($currentPassword === '') {
             return back()->withErrors(['current_password' => 'Please enter your current password to confirm the email change.'])->withInput($request->except('current_password'));
@@ -900,7 +962,7 @@ class OtpController extends Controller
             return back()->withErrors(['new_email' => 'Please enter a valid Gmail address (e.g., username@gmail.com).'])->withInput($request->except('current_password'));
         }
 
-        if (User::where('email', $newEmail)->where('id', '!=', $user->id)->exists()) {
+        if (User::withTrashed()->where('email', $newEmail)->where('id', '!=', $user->id)->exists()) {
             return back()->withErrors(['new_email' => 'This Gmail address is already registered. Please sign in or use another email.'])->withInput($request->except('current_password'));
         }
 
@@ -911,11 +973,20 @@ class OtpController extends Controller
         $pendingTarget = session('pending_email_otp_target');
         $pendingNewEmail = session('pending_new_email');
 
-        // Bind OTP verification strictly to the address that actually received the OTP.
+        // Fail closed: require an active email-change OTP session initiated in this browser session
+        // and strictly bind verification to the exact recipient address that received the OTP.
+        if (!in_array($pendingTarget, ['current', 'new'], true)) {
+            return back()->withErrors(['otp' => 'Please request a verification code first before confirming your email change.'])->withInput($request->except('current_password'));
+        }
+
         if ($pendingTarget === 'current') {
-            $result = $this->otpService->verifyOtp(strtolower(trim((string) $user->email)), $otpClean, 'change_email', $user->id);
+            $currentEmail = strtolower(trim((string) $user->email));
+            if ($currentEmail === '') {
+                return back()->withErrors(['otp' => 'No current email address is configured. Request a code for your new email address instead.'])->withInput($request->except('current_password'));
+            }
+            $result = $this->otpService->verifyOtp($currentEmail, $otpClean, 'change_email', $user->id);
         } else {
-            if (is_string($pendingNewEmail) && $pendingNewEmail !== '' && !hash_equals($pendingNewEmail, $newEmail)) {
+            if (!is_string($pendingNewEmail) || $pendingNewEmail === '' || !hash_equals($pendingNewEmail, $newEmail)) {
                 return back()->withErrors(['new_email' => 'The submitted email does not match the email address that received the verification code.'])->withInput($request->except('current_password'));
             }
             $result = $this->otpService->verifyOtp($newEmail, $otpClean, 'change_email', $user->id);
@@ -927,10 +998,19 @@ class OtpController extends Controller
 
         $oldEmail = strtolower(trim((string) $user->email));
         $oldMasked = OtpService::maskEmail($oldEmail);
-        $user->forceFill([
-            'email' => $newEmail,
-            'email_verified_at' => $pendingTarget === 'current' ? null : now(),
-        ])->save();
+        try {
+            $user->forceFill([
+                'email' => $newEmail,
+                'email_verified_at' => $pendingTarget === 'current' ? null : now(),
+                'remember_token' => \Illuminate\Support\Str::random(60),
+            ])->save();
+        } catch (\Illuminate\Database\QueryException $e) {
+            $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+            if (in_array($sqlState, ['23000', '23505'], true)) {
+                return back()->withErrors(['new_email' => 'This Gmail address is already registered. Please sign in or use another email.'])->withInput($request->except('current_password'));
+            }
+            throw $e;
+        }
 
         if ($user->isParent() && $oldEmail !== '') {
             $childIds = $user->children()->pluck('users.id');
@@ -941,11 +1021,24 @@ class OtpController extends Controller
             }
         }
         $user->tokens()->delete();
+        $revokedAt = microtime(true);
+        try {
+            \Illuminate\Support\Facades\Cache::put("user_session_invalidated_at:{$user->id}", $revokedAt, now()->addDays(7));
+            if (config('session.driver') === 'database') {
+                $currentSessionId = $request->session()->getId();
+                \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $currentSessionId)
+                    ->delete();
+            }
+        } catch (\Throwable) {
+        }
         session()->forget(['pending_new_email', 'pending_email_otp_target']);
         if ($user->isAdmin()) {
             \App\Http\Middleware\AdminTwoFactor::clear($request);
         }
         $request->session()->regenerate();
+        $request->session()->put('auth_session_established_at', $revokedAt + 0.001);
 
         Log::info('User email address updated', [
             'user_id' => $user->id,
@@ -1020,6 +1113,18 @@ class OtpController extends Controller
             \App\Http\Middleware\AdminTwoFactor::clear($request);
         }
         $request->session()->regenerate();
+        $revokedAt = microtime(true);
+        try {
+            \Illuminate\Support\Facades\Cache::put("user_session_invalidated_at:{$user->id}", $revokedAt, now()->addDays(7));
+            if (config('session.driver') === 'database') {
+                \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $request->session()->getId())
+                    ->delete();
+            }
+        } catch (\Throwable) {
+        }
+        $request->session()->put('auth_session_established_at', $revokedAt + 0.001);
         $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password), $request);
 
         return redirect()->route($this->roleRedirect())->with('success', 'Password changed successfully!');
@@ -1073,6 +1178,18 @@ class OtpController extends Controller
             \App\Http\Middleware\AdminTwoFactor::clear($request);
         }
         $request->session()->regenerate();
+        $revokedAt = microtime(true);
+        try {
+            \Illuminate\Support\Facades\Cache::put("user_session_invalidated_at:{$user->id}", $revokedAt, now()->addDays(7));
+            if (config('session.driver') === 'database') {
+                \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $request->session()->getId())
+                    ->delete();
+            }
+        } catch (\Throwable) {
+        }
+        $request->session()->put('auth_session_established_at', $revokedAt + 0.001);
         $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password), $request);
 
         return redirect()->route('teacher.profile')->with('success', 'Password changed successfully!');

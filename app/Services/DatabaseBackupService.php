@@ -148,6 +148,18 @@ class DatabaseBackupService
                         fwrite($handle, "\n");
                     }
                 }
+                // Preserve standalone SQLite indexes and UNIQUE constraints (stored as type='index' in sqlite_master)
+                $indexes = DB::select("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY tbl_name, name");
+                if (!empty($indexes)) {
+                    fwrite($handle, "-- Standalone indexes and unique constraints\n\n");
+                    foreach ($indexes as $index) {
+                        $indexSql = trim((string) $index->sql);
+                        if ($indexSql !== '') {
+                            fwrite($handle, "{$indexSql};\n");
+                        }
+                    }
+                    fwrite($handle, "\n");
+                }
                 fwrite($handle, "COMMIT;\nPRAGMA foreign_keys = ON;\n");
             } else {
                 fwrite($handle, "/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
@@ -389,22 +401,33 @@ class DatabaseBackupService
         }
 
         $isMysql = in_array($driver, ['mysql', 'mariadb'], true);
-        $isPgsql = ($driver === 'pgsql');
+        $isPgsql = ($driver === 'pgsql' || $driver === null);
         $allowMysqlConditional = $isMysql || $driver === null;
-        $allowNestedBlockComments = $isPgsql || $driver === null;
+        $allowNestedBlockComments = $isPgsql;
+        $allowBacktick = in_array($driver, ['mysql', 'mariadb', 'sqlite'], true);
+        $isSqlite = ($driver === 'sqlite' || $driver === null);
 
         $inSingleQuote = false;
         $singleQuoteEscapeAllowed = false;
+        $lastTokenWasPgEscapeString = false;
+        $newlineSinceLastPgEscapeString = false;
+        $inPgIdentifier = false;
         $inDoubleQuote = false;
+        $doubleQuoteEscapeAllowed = false;
         $inBacktick = false;
+        $inBracketIdent = false;
         $inLineComment = false;
         $blockCommentDepth = 0;
         $inMysqlConditionalComment = false;
-        $dollarTag = null;
+        $expectStatementSemicolon = false;
         $escapeNext = false;
+        $expectCopyNewline = false;
         $inCopyStdin = false;
         $copyLineBuffer = '';
+        $atLineStart = true;
         $statement = '';
+        $rawPrefix = '';
+        $rawPrefixTruncated = false;
         $pending = '';
 
         try {
@@ -419,12 +442,31 @@ class DatabaseBackupService
                     break;
                 }
 
-                // Keep a tiny lookahead tail unless at EOF so multi-char tokens (/*!, --, $tag$) never split across chunks.
-                $limit = $eof ? $len : max(0, $len - 64);
+                // Keep a 128-byte lookahead tail unless at EOF so multi-char tokens (/*!, /*M!, --, \restrict <key>) never split across chunks.
+                $limit = $eof ? $len : max(0, $len - 128);
 
                 for ($i = 0; $i < $limit; $i++) {
                     $ch = $data[$i];
                     $next = ($i + 1 < $len) ? $data[$i + 1] : '';
+                    $next2 = ($i + 2 < $len) ? $data[$i + 2] : '';
+
+                    if ($ch === "\0") {
+                        throw new RuntimeException('Backup file contains disallowed binary NUL bytes.');
+                    }
+
+                    if ($expectCopyNewline) {
+                        if ($ch === "\n") {
+                            $expectCopyNewline = false;
+                            $inCopyStdin = true;
+                            $copyLineBuffer = '';
+                            $atLineStart = true;
+                            continue;
+                        }
+                        if ($ch === ' ' || $ch === "\t" || $ch === "\r") {
+                            continue;
+                        }
+                        throw new RuntimeException('Backup file contains disallowed trailing content after COPY ... FROM stdin;.');
+                    }
 
                     if ($inCopyStdin) {
                         if ($ch === "\n") {
@@ -432,55 +474,104 @@ class DatabaseBackupService
                                 $inCopyStdin = false;
                             }
                             $copyLineBuffer = '';
+                            $atLineStart = true;
                         } else {
                             if (strlen($copyLineBuffer) < 16) {
                                 $copyLineBuffer .= $ch;
+                            }
+                            $atLineStart = false;
+                        }
+                        continue;
+                    }
+
+                    if ($expectStatementSemicolon) {
+                        if ($ch === ';') {
+                            $expectStatementSemicolon = false;
+                            $this->inspectNormalizedStatement($statement, $driver, $rawPrefix, $rawPrefixTruncated);
+                            $statement = '';
+                            $rawPrefix = '';
+                            $rawPrefixTruncated = false;
+                            $inPgIdentifier = false;
+                            $atLineStart = false;
+                            continue;
+                        }
+                        if ($ch === ' ' || $ch === "\t" || $ch === "\r" || $ch === "\n") {
+                            if ($ch === "\n") {
+                                $atLineStart = true;
+                            }
+                            continue;
+                        }
+                        throw new RuntimeException('Backup file contains disallowed trailing SQL after conditional comment.');
+                    }
+
+                    if ($inLineComment) {
+                        if ($ch === "\n" || ($isPgsql && $ch === "\r")) {
+                            $inLineComment = false;
+                            if ($ch === "\n") {
+                                $atLineStart = true;
+                            }
+                            if ($lastTokenWasPgEscapeString) {
+                                $newlineSinceLastPgEscapeString = true;
+                            }
+                            $statement .= ' ';
+                            if ($rawPrefix !== '' && strlen($rawPrefix) < 256) {
+                                $rawPrefix .= ' ';
                             }
                         }
                         continue;
                     }
 
-                    if ($inLineComment) {
-                        if ($ch === "\n") {
-                            $inLineComment = false;
-                            $statement .= ' ';
-                        }
-                        continue;
-                    }
-
                     if ($blockCommentDepth > 0) {
-                        if ($allowNestedBlockComments && $ch === '/' && $next === '*') {
+                        if ($ch === "\n") {
+                            $atLineStart = true;
+                        } elseif ($allowNestedBlockComments && $ch === '/' && $next === '*') {
                             $blockCommentDepth++;
                             $i++;
                         } elseif ($ch === '*' && $next === '/') {
                             $blockCommentDepth--;
                             if ($blockCommentDepth === 0) {
                                 $statement .= ' ';
+                                if ($rawPrefix !== '' && strlen($rawPrefix) < 256) {
+                                    $rawPrefix .= ' ';
+                                }
                             }
                             $i++;
                         }
                         continue;
                     }
 
-                    if ($dollarTag !== null) {
-                        $tagLen = strlen($dollarTag);
-                        if ($ch === '$' && substr($data, $i, $tagLen) === $dollarTag) {
-                            $dollarTag = null;
-                            $i += $tagLen - 1;
-                        }
-                        continue;
-                    }
-
                     if ($inSingleQuote) {
+                        if ($inMysqlConditionalComment && $ch === '*' && $next === '/') {
+                            throw new RuntimeException('Backup file contains disallowed comment terminator inside quoted conditional SQL block.');
+                        }
+                        if ($ch === "\n") {
+                            $atLineStart = true;
+                        } else {
+                            $atLineStart = false;
+                        }
+                        if (strlen($rawPrefix) < 256) {
+                            $rawPrefix .= $ch;
+                        } else {
+                            $rawPrefixTruncated = true;
+                        }
                         if ($escapeNext) {
                             $escapeNext = false;
                         } elseif ($ch === '\\' && $singleQuoteEscapeAllowed) {
                             $escapeNext = true;
                         } elseif ($ch === "'") {
                             if ($next === "'") {
+                                if (strlen($rawPrefix) < 256) {
+                                    $rawPrefix .= $next;
+                                } else {
+                                    $rawPrefixTruncated = true;
+                                }
                                 $i++;
                             } else {
                                 $inSingleQuote = false;
+                                if ($isPgsql && $singleQuoteEscapeAllowed) {
+                                    $lastTokenWasPgEscapeString = true;
+                                    $newlineSinceLastPgEscapeString = false;
+                                }
                                 $singleQuoteEscapeAllowed = false;
                             }
                         }
@@ -488,126 +579,288 @@ class DatabaseBackupService
                     }
 
                     if ($inDoubleQuote) {
-                        if ($ch === '"') {
+                        if ($inMysqlConditionalComment && $ch === '*' && $next === '/') {
+                            throw new RuntimeException('Backup file contains disallowed comment terminator inside quoted conditional SQL block.');
+                        }
+                        $atLineStart = ($ch === "\n");
+                        if ($escapeNext) {
+                            $escapeNext = false;
+                            $statement .= '_';
+                        } elseif ($ch === '\\' && $doubleQuoteEscapeAllowed) {
+                            $escapeNext = true;
+                        } elseif ($ch === '"') {
                             if ($next === '"') {
                                 $i++;
                             } else {
                                 $inDoubleQuote = false;
+                                $doubleQuoteEscapeAllowed = false;
+                                $statement .= ' ';
                             }
+                        } else {
+                            // Preserve identifier characters so quoted dangerous functions ("pg_read_file", "load_extension") cannot bypass inspection
+                            $statement .= (ctype_alnum($ch) || $ch === '_') ? $ch : '_';
                         }
                         continue;
                     }
 
                     if ($inBacktick) {
+                        if ($inMysqlConditionalComment && $ch === '*' && $next === '/') {
+                            throw new RuntimeException('Backup file contains disallowed comment terminator inside quoted conditional SQL block.');
+                        }
+                        $atLineStart = ($ch === "\n");
                         if ($ch === '`') {
                             if ($next === '`') {
                                 $i++;
                             } else {
                                 $inBacktick = false;
+                                $statement .= ' ';
                             }
+                        } else {
+                            $statement .= (ctype_alnum($ch) || $ch === '_') ? $ch : '_';
                         }
                         continue;
                     }
 
-                    // Outside strings and comments: close MySQL conditional comment cleanly
+                    if ($inBracketIdent) {
+                        if ($inMysqlConditionalComment && $ch === '*' && $next === '/') {
+                            throw new RuntimeException('Backup file contains disallowed comment terminator inside quoted conditional SQL block.');
+                        }
+                        $atLineStart = ($ch === "\n");
+                        if ($ch === ']') {
+                            $inBracketIdent = false;
+                            $statement .= ' ';
+                        } else {
+                            $statement .= (ctype_alnum($ch) || $ch === '_') ? $ch : '_';
+                        }
+                        continue;
+                    }
+
+                    // Outside strings and comments: close MySQL/MariaDB conditional comment cleanly
                     if ($inMysqlConditionalComment && $ch === '*' && $next === '/') {
                         $inMysqlConditionalComment = false;
+                        $expectStatementSemicolon = true;
                         $statement .= ' ';
+                        if ($rawPrefix !== '' && strlen($rawPrefix) < 256) {
+                            $rawPrefix .= ' ';
+                        }
+                        $inPgIdentifier = false;
+                        $atLineStart = false;
                         $i++;
                         continue;
                     }
 
-                    // Line comments: "--" (all drivers) or "#" (MySQL/MariaDB only)
-                    if (($ch === '-' && $next === '-') || ($isMysql && $ch === '#')) {
+                    // Skip leading UTF-8 BOM outside strings/comments so it cannot defeat anchored statement checks
+                    if ($ch === "\xEF" && $next === "\xBB" && $next2 === "\xBF") {
+                        $inPgIdentifier = false;
+                        $i += 2;
+                        continue;
+                    }
+
+                    // Allow modern mariadb-dump line-1 sandbox directive (CVE-2024-21096) strictly as an exact standalone literal at statement start
+                    if ($allowMysqlConditional && trim($statement) === '' && $ch === '/' && $next === '*' && ($next2 === '!' || $next2 === 'M')) {
+                        $slice = substr($data, $i, 42);
+                        if (str_starts_with($slice, '/*!999999\\- enable the sandbox mode */')) {
+                            $i += strlen('/*!999999\\- enable the sandbox mode */') - 1;
+                            $statement .= ' ';
+                            $inPgIdentifier = false;
+                            $atLineStart = false;
+                            continue;
+                        }
+                        if (str_starts_with($slice, '/*M!999999\\- enable the sandbox mode */')) {
+                            $i += strlen('/*M!999999\\- enable the sandbox mode */') - 1;
+                            $statement .= ' ';
+                            $inPgIdentifier = false;
+                            $atLineStart = false;
+                            continue;
+                        }
+                    }
+
+                    // Line comments: "--" (MySQL/MariaDB require following whitespace/control/DEL/EOF) or "#" (MySQL/MariaDB only)
+                    $isDashComment = ($ch === '-' && $next === '-') && (!$isMysql || $next2 === '' || ord($next2) <= 0x20 || ord($next2) === 0x7F);
+                    if ($isDashComment || ($isMysql && $ch === '#')) {
+                        if ($inMysqlConditionalComment) {
+                            throw new RuntimeException('Backup file contains disallowed line comment inside conditional SQL block.');
+                        }
                         $inLineComment = true;
+                        $inPgIdentifier = false;
+                        $atLineStart = false;
                         if ($ch === '-') {
                             $i++;
                         }
                         continue;
                     }
 
-                    // Block comments: "/* ... */", unwrapping MySQL conditional "/*!NNNNN ... */"
+                    // Block comments: "/* ... */", unwrapping whole-statement MySQL/MariaDB conditional "/*!NNNNN ... */" & "/*M!NNNNN ... */"
                     if ($ch === '/' && $next === '*') {
-                        $next2 = ($i + 2 < $len) ? $data[$i + 2] : '';
-                        if ($allowMysqlConditional && $next2 === '!') {
+                        if ($inMysqlConditionalComment) {
+                            throw new RuntimeException('Backup file contains disallowed nested comment inside conditional SQL block.');
+                        }
+                        $next3 = ($i + 3 < $len) ? $data[$i + 3] : '';
+                        if ($allowMysqlConditional && ($next2 === '!' || ($next2 === 'M' && $next3 === '!'))) {
+                            if (trim($statement) !== '') {
+                                throw new RuntimeException('Backup file contains disallowed mid-statement conditional SQL comment.');
+                            }
                             $inMysqlConditionalComment = true;
-                            $i += 2;
-                            // Skip optional 5-digit version prefix after "/*!"
+                            $i += ($next2 === 'M') ? 3 : 2;
+                            // Skip optional version prefix digits after "/*!" or "/*M!"
                             while ($i + 1 < $len && ctype_digit($data[$i + 1])) {
                                 $i++;
                             }
                             $statement .= ' ';
+                            if ($rawPrefix !== '' && strlen($rawPrefix) < 256) {
+                                $rawPrefix .= ' ';
+                            }
                         } else {
+                            // In PostgreSQL, /* ... */ terminates E'...' quotecontinue (unlike -- comments)
+                            $lastTokenWasPgEscapeString = false;
+                            $newlineSinceLastPgEscapeString = false;
                             $blockCommentDepth = 1;
                             $i++;
+                        }
+                        $inPgIdentifier = false;
+                        $atLineStart = false;
+                        continue;
+                    }
+
+                    // Any bare backslash outside quotes/comments/COPY-stdin is a psql meta-command.
+                    // Allow ONLY modern pg_dump (PG 13.22+/17.6+/18+) standalone \restrict / \unrestrict <alnum-key> lines.
+                    if ($ch === '\\') {
+                        if ($isPgsql && $atLineStart && trim($statement) === '') {
+                            $rest = substr($data, $i, 128);
+                            if (preg_match('/\A\\\\(?:restrict|unrestrict)\s+[A-Za-z0-9]{1,96}\r?(?:\n|\z)/', $rest, $m)) {
+                                $matchedLen = strlen($m[0]);
+                                $endsLine = str_ends_with($m[0], "\n") || ($eof && ($i + $matchedLen === $len));
+                                if ($endsLine) {
+                                    $i += $matchedLen - 1;
+                                    $inPgIdentifier = false;
+                                    $atLineStart = str_ends_with($m[0], "\n");
+                                    continue;
+                                }
+                            }
+                        }
+                        throw new RuntimeException('Backup file contains disallowed shell/meta commands.');
+                    }
+
+                    // Track whitespace/newlines for PostgreSQL E'...' multi-line quotecontinue parity and line-start detection
+                    if ($ch === ' ' || $ch === "\t" || $ch === "\r" || $ch === "\n" || $ch === "\f" || $ch === "\v") {
+                        $inPgIdentifier = false;
+                        if ($ch === "\n" || $ch === "\r") {
+                            if ($ch === "\n") {
+                                $atLineStart = true;
+                            }
+                            if ($lastTokenWasPgEscapeString) {
+                                $newlineSinceLastPgEscapeString = true;
+                            }
+                        }
+                        $statement .= $ch;
+                        if (strlen($rawPrefix) < 256) {
+                            $rawPrefix .= $ch;
+                        } else {
+                            $rawPrefixTruncated = true;
                         }
                         continue;
                     }
 
-                    // Any bare backslash outside quotes/comments/COPY-stdin is a psql meta-command
-                    if ($ch === '\\') {
-                        throw new RuntimeException('Backup file contains disallowed shell/meta commands.');
+                    // PostgreSQL escape string literal E'...' / e'...' (only when NOT continuing an identifier, matching psqlscan.l)
+                    if ($isPgsql && !$inPgIdentifier && ($ch === 'E' || $ch === 'e') && $next === "'") {
+                        $inSingleQuote = true;
+                        $singleQuoteEscapeAllowed = true;
+                        $lastTokenWasPgEscapeString = false;
+                        $newlineSinceLastPgEscapeString = false;
+                        $inPgIdentifier = false;
+                        $atLineStart = false;
+                        $statement .= " '' ";
+                        $i++;
+                        continue;
                     }
 
-                    // PostgreSQL escape string literal E'...' / e'...'
-                    if ($isPgsql && ($ch === 'E' || $ch === 'e') && $next === "'") {
-                        $prevChar = $statement !== '' ? substr($statement, -1) : '';
-                        if ($prevChar === '' || !ctype_alnum($prevChar) && $prevChar !== '_') {
-                            $inSingleQuote = true;
-                            $singleQuoteEscapeAllowed = true;
-                            $statement .= " '' ";
-                            $i++;
-                            continue;
-                        }
+                    // Reject PostgreSQL Unicode-escaped identifiers/strings (U&"..." / U&'...') so escape sequences
+                    // like U&"\0073et_config" or U&"\0070g_read_file" cannot bypass identifier/function inspection.
+                    if ($isPgsql && !$inPgIdentifier && ($ch === 'U' || $ch === 'u') && $next === '&' && ($next2 === '"' || $next2 === "'")) {
+                        throw new RuntimeException('Backup file contains disallowed Unicode-escaped SQL literals or identifiers.');
                     }
 
                     // Single-quoted literal -> replace contents with placeholder ''
                     if ($ch === "'") {
                         $inSingleQuote = true;
-                        $singleQuoteEscapeAllowed = $isMysql;
+                        $singleQuoteEscapeAllowed = $isMysql || ($isPgsql && $lastTokenWasPgEscapeString && $newlineSinceLastPgEscapeString);
+                        $lastTokenWasPgEscapeString = false;
+                        $newlineSinceLastPgEscapeString = false;
+                        $inPgIdentifier = false;
+                        $atLineStart = false;
                         $statement .= " '' ";
+                        if (strlen($rawPrefix) < 256) {
+                            $rawPrefix .= "'";
+                        } else {
+                            $rawPrefixTruncated = true;
+                        }
                         continue;
                     }
 
-                    // Double-quoted identifier
+                    $lastTokenWasPgEscapeString = false;
+                    $newlineSinceLastPgEscapeString = false;
+                    $atLineStart = false;
+
+                    // Double-quoted identifier (or MySQL double-quoted string when ANSI_QUOTES is off)
                     if ($ch === '"') {
                         $inDoubleQuote = true;
-                        $statement .= ' "" ';
+                        $doubleQuoteEscapeAllowed = $isMysql;
+                        $inPgIdentifier = false;
+                        $statement .= ' ';
                         continue;
                     }
 
-                    // Backtick-quoted identifier
-                    if ($ch === '`') {
+                    // Backtick-quoted identifier (MySQL/MariaDB/SQLite ONLY — PostgreSQL treats ` as an operator)
+                    if ($allowBacktick && $ch === '`') {
                         $inBacktick = true;
-                        $statement .= ' `` ';
+                        $inPgIdentifier = false;
+                        $statement .= ' ';
                         continue;
                     }
 
-                    // PostgreSQL dollar-quoted literal ($tag$...$tag$ or $$...$$) ONLY for pgsql
-                    if ($isPgsql && $ch === '$') {
-                        $slice = substr($data, $i, 40);
-                        if (preg_match('/\A\$([A-Za-z_][A-Za-z0-9_]*)?\$/', $slice, $m)) {
-                            $dollarTag = $m[0];
-                            $statement .= " '' ";
-                            $i += strlen($dollarTag) - 1;
-                            continue;
-                        }
+                    // SQLite bracket-quoted identifier [...]
+                    if ($isSqlite && $ch === '[') {
+                        $inBracketIdent = true;
+                        $inPgIdentifier = false;
+                        $statement .= ' ';
+                        continue;
+                    }
+
+                    // Reject PostgreSQL dollar-quoted tags ($tag$ / $$) including arbitrary-length or UTF-8 tags
+                    // so lexer desync cannot hide psql meta-commands (\!) or procedural blocks (DO $$).
+                    if ($isPgsql && $ch === '$' && $next !== '' && ($next === '$' || ctype_alpha($next) || $next === '_' || ord($next) >= 0x80)) {
+                        throw new RuntimeException('Backup file contains disallowed dollar-quoted SQL blocks.');
                     }
 
                     if ($ch === ';') {
-                        $normalized = $this->inspectNormalizedStatement($statement, $driver);
+                        $normalized = $this->inspectNormalizedStatement($statement, $driver, $rawPrefix, $rawPrefixTruncated);
                         $statement = '';
+                        $rawPrefix = '';
+                        $rawPrefixTruncated = false;
+                        $inPgIdentifier = false;
                         if ($normalized !== '' && preg_match('/\ACOPY\b.+\bFROM\s+stdin\z/i', $normalized)) {
                             if ($driver !== null && $driver !== 'pgsql') {
                                 throw new RuntimeException('Backup file contains PostgreSQL COPY stdin blocks incompatible with this engine.');
                             }
-                            $inCopyStdin = true;
+                            $expectCopyNewline = true;
                             $copyLineBuffer = '';
                         }
                         continue;
                     }
 
+                    // Maintain exact PostgreSQL identifier-token state (ident_start=[A-Za-z_\x80-\xFF], ident_cont=ident_start|[0-9$])
+                    if ($inPgIdentifier) {
+                        $inPgIdentifier = ctype_alnum($ch) || $ch === '_' || $ch === '$' || ord($ch) >= 0x80;
+                    } else {
+                        $inPgIdentifier = ctype_alpha($ch) || $ch === '_' || ord($ch) >= 0x80;
+                    }
+
                     $statement .= $ch;
+                    if (strlen($rawPrefix) < 256) {
+                        $rawPrefix .= $ch;
+                    } else {
+                        $rawPrefixTruncated = true;
+                    }
                 }
 
                 if ($i < $len) {
@@ -623,11 +876,11 @@ class DatabaseBackupService
                 $inCopyStdin = false;
             }
 
-            if ($inSingleQuote || $inDoubleQuote || $inBacktick || $blockCommentDepth > 0 || $dollarTag !== null || $inCopyStdin) {
+            if ($inSingleQuote || $inDoubleQuote || $inBacktick || $inBracketIdent || $blockCommentDepth > 0 || $inMysqlConditionalComment || $expectCopyNewline || $inCopyStdin) {
                 throw new RuntimeException('Backup SQL contains an unterminated literal, comment, or COPY block.');
             }
 
-            $this->inspectNormalizedStatement($statement, $driver);
+            $this->inspectNormalizedStatement($statement, $driver, $rawPrefix, $rawPrefixTruncated);
         } finally {
             fclose($handle);
         }
@@ -636,26 +889,87 @@ class DatabaseBackupService
     /**
      * Validate a single comment-stripped, quote-masked SQL statement.
      */
-    private function inspectNormalizedStatement(string $rawStatement, ?string $driver): string
+    private function inspectNormalizedStatement(string $rawStatement, ?string $driver, string $rawPrefix = '', bool $rawPrefixTruncated = false): string
     {
-        $normalized = trim((string) preg_replace('/\s+/', ' ', $rawStatement));
+        $cleanStatement = str_replace("\xEF\xBB\xBF", '', $rawStatement);
+        $normalized = trim((string) preg_replace('/\s+/', ' ', $cleanStatement));
         if ($normalized === '') {
             return '';
         }
 
+        $normalizedRaw = trim((string) preg_replace('/\s+/', ' ', str_replace("\xEF\xBB\xBF", '', $rawPrefix)));
+
+        // Strict PRAGMA allowlist: only PRAGMA foreign_keys = ON|OFF|0|1 is permitted in dumps.
+        if (preg_match('/\bPRAGMA\b/i', $normalized)
+            && !preg_match('/\APRAGMA\s+foreign_keys\s*=\s*(?:ON|OFF|0|1)\z/i', $normalized)) {
+            throw new RuntimeException('Backup file contains disallowed SQL directives.');
+        }
+
+        // Prevent parser-mode shifts (standard_conforming_strings=off, sql_mode, backslash_quote, arbitrary set_config)
+        // that could cause quote-escape lexer desync between validation and execution.
+        if (preg_match('/\bstandard_conforming_strings\b/i', $normalized)
+            && !preg_match('/\ASET\s+(?:SESSION\s+)?standard_conforming_strings\s*=\s*on\z/i', $normalized)) {
+            throw new RuntimeException('Backup file contains disallowed SQL parser-mode directives.');
+        }
+        if (preg_match('/\bset_config\s*\(/i', $normalized)) {
+            if (
+                $rawPrefixTruncated
+                || !preg_match('/\ASELECT\s+pg_catalog\.set_config\(\s*\'\'\s*,\s*\'\'\s*,\s*false\s*\)\z/i', $normalized)
+                || !preg_match('/\ASELECT\s+pg_catalog\.set_config\(\s*\'search_path\'\s*,\s*\'\'\s*,\s*false\s*\)\z/i', $normalizedRaw)
+            ) {
+                throw new RuntimeException('Backup file contains disallowed SQL parser-mode directives.');
+            }
+        }
+        if (preg_match('/\bsql_mode\b/i', $normalized)) {
+            $safeSqlMode = !$rawPrefixTruncated && (
+                preg_match('/\ASET\s+@OLD_SQL_MODE\s*=\s*@@SQL_MODE\s*,\s*SQL_MODE\s*=\s*\'(?:NO_AUTO_VALUE_ON_ZERO)?\'\z/i', $normalizedRaw)
+                || preg_match('/\ASET\s+SQL_MODE\s*=\s*@OLD_SQL_MODE\z/i', $normalizedRaw)
+            );
+            if (!$safeSqlMode) {
+                throw new RuntimeException('Backup file contains disallowed SQL parser-mode directives.');
+            }
+        }
+
+        // Restrict client character-set / encoding directives strictly to ASCII-safe encodings
+        // so multibyte 0x5C trail bytes (SJIS/GBK/BIG5/GB18030) cannot desync quote escaping.
+        if (preg_match('/\bclient_encoding\b/i', $normalized)) {
+            if ($rawPrefixTruncated || !preg_match('/\ASET\s+(?:SESSION\s+)?client_encoding\s*(?:=|TO)\s*\'?(?:UTF8|UTF-8|LATIN1|ASCII|SQL_ASCII)\'?\z/i', $normalizedRaw)) {
+                throw new RuntimeException('Backup file contains disallowed client encoding directives.');
+            }
+        }
+        if (preg_match('/\b(?:SET\s+(?:NAMES|CHARACTER\s+SET)|character_set_client)\b/i', $normalized)) {
+            $safeCharset = !$rawPrefixTruncated && (
+                preg_match('/\ASET\s+NAMES\s+\'?(?:utf8mb4|utf8mb3|utf8|latin1|ascii)\'?(?:\s+COLLATE\s+\'?[A-Za-z0-9_]+\'?)?\z/i', $normalizedRaw)
+                || preg_match('/\ASET\s+CHARACTER\s+SET\s+\'?(?:utf8mb4|utf8mb3|utf8|latin1|ascii)\'?\z/i', $normalizedRaw)
+                || preg_match('/\ASET\s+@(?:OLD_CHARACTER_SET_CLIENT|saved_cs_client)\s*=\s*@@character_set_client\z/i', $normalizedRaw)
+                || preg_match('/\ASET\s+character_set_client\s*=\s*@(?:OLD_CHARACTER_SET_CLIENT|saved_cs_client)\z/i', $normalizedRaw)
+                || preg_match('/\ASET\s+(?:SESSION\s+)?character_set_client\s*=\s*\'?(?:utf8mb4|utf8mb3|utf8|latin1|ascii)\'?\z/i', $normalizedRaw)
+            );
+            if (!$safeCharset) {
+                throw new RuntimeException('Backup file contains disallowed client encoding directives.');
+            }
+        }
+
         $disallowedPatterns = [
+            '/\bbackslash_quote\b/i',
+            '/\bDEFINER\s*=/i',
             '/\bINTO\s+(?:OUTFILE|DUMPFILE)\b/i',
             '/\bLOAD_FILE\s*\(/i',
             '/\bLOAD\s+(?:DATA|XML)\b/i',
-            '/\bATTACH\s+DATABASE\b/i',
+            '/\ALOAD\s+\'\'/i',
+            '/\bINSTALL\s+(?:PLUGIN|COMPONENT)\b/i',
+            '/\b(?:ATTACH|DETACH)\b/i',
             '/\bLOAD_EXTENSION\s*\(/i',
             '/\bCOPY\b.*\b(?:FROM|TO)\s+PROGRAM\b/i',
             '/\bCOPY\b.*\b(?:FROM|TO)\s+\'\'/i',
-            '/\bLANGUAGE\s+(?:c|internal|plpython\w*|plperl\w*|plsh|plruby|pltcl\w*)\b/i',
-            '/\b(?:pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|lo_import|lo_export|pg_execute_server_program)\s*\(/i',
-            '/\bPRAGMA\s+(?:writable_schema|trusted_schema|temp_store_directory)\b/i',
-            '/\bSET\s+(?:GLOBAL|PERSIST|PERSIST_ONLY)\b/i',
-            '/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:FUNCTION|PROCEDURE|TRIGGER|EVENT)\b/i',
+            '/\ADO\b/i',
+            '/\A(?:PREPARE|EXECUTE|DEALLOCATE)\b/i',
+            '/\bALTER\s+SYSTEM\b/i',
+            '/\bLANGUAGE\s+(?:c|internal|plpgsql|plpython\w*|plperl\w*|plsh|plruby|pltcl\w*)\b/i',
+            '/\b(?:pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|lo_import|lo_export|pg_execute_server_program|dblink|dblink_exec)\s*\(/i',
+            '/\ASET\b.*\b(?:GLOBAL|PERSIST|PERSIST_ONLY)\b/i',
+            '/@@(?:GLOBAL|PERSIST|PERSIST_ONLY)\b/i',
+            '/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:TEMP|TEMPORARY|CONSTRAINT|AGGREGATE|TRUSTED|PROCEDURAL|ALGORITHM\s*=\s*\w+|SQL\s+SECURITY\s+\w+)\s+)*(?:FUNCTION|PROCEDURE|TRIGGER|EVENT|RULE|EXTENSION|LANGUAGE)\b/i',
             '/\b(?:GRANT|REVOKE|CREATE\s+USER|ALTER\s+USER|CREATE\s+ROLE|ALTER\s+ROLE)\b/i',
         ];
 

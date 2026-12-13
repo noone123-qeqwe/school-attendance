@@ -3,11 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceQrToken;
+use App\Models\AttendanceSession;
+use App\Models\ClassStudentAssistant;
+use App\Models\Subject;
 use App\Models\User;
 use App\Services\AnalyticsService;
+use App\Services\StudentAssistantAssignmentService;
 use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -32,10 +38,10 @@ class RoleController extends Controller
             $escaped = addcslashes(trim($validated['search']), '%_\\');
             $like = "%{$escaped}%";
             $query->where(function ($q) use ($like) {
-                $q->where('name', 'like', $like)
-                  ->orWhere('email', 'like', $like)
-                  ->orWhere('student_number', 'like', $like)
-                  ->orWhere('employee_id', 'like', $like);
+                $q->whereLike('name', $like, caseSensitive: false)
+                  ->orWhereLike('email', $like, caseSensitive: false)
+                  ->orWhereLike('student_number', $like, caseSensitive: false)
+                  ->orWhereLike('employee_id', $like, caseSensitive: false);
             });
         }
 
@@ -67,19 +73,32 @@ class RoleController extends Controller
 
         $oldRole = $user->role;
         $oldSubRole = $user->admin_sub_role;
-        $roleChanged = ($newRole !== $oldRole) || ($newSubRole !== $oldSubRole);
+        $roleChanged = false;
 
-        $blockedLastSuperAdmin = DB::transaction(function () use ($user, $newRole, $newSubRole): bool {
-            $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+        $blockedLastSuperAdmin = DB::transaction(function () use ($user, $newRole, $newSubRole, &$oldRole, &$oldSubRole, &$roleChanged): bool {
+            // Single deterministic ORDER BY id lock prevents AB-BA deadlocks across concurrent role changes
+            $lockedUsers = User::where(function ($q) use ($user) {
+                    $q->whereKey($user->id)
+                        ->orWhere(function ($sq) {
+                            $sq->where('role', 'admin')
+                                ->where('admin_sub_role', 'super_admin')
+                                ->where(fn ($a) => $a->where('is_active', true)->orWhereNull('is_active'));
+                        });
+                })
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            /** @var User|null $lockedUser */
+            $lockedUser = $lockedUsers->firstWhere('id', $user->id);
+            abort_if(!$lockedUser, 404);
+
+            $oldRole = $lockedUser->role;
+            $oldSubRole = $lockedUser->admin_sub_role;
+            $roleChanged = ($newRole !== $oldRole) || ($newSubRole !== $oldSubRole);
 
             if ($lockedUser->isSuperAdmin() && $lockedUser->isActive() && ($newRole !== 'admin' || $newSubRole !== 'super_admin')) {
-                $activeSuperAdmins = User::where('role', 'admin')
-                    ->where('admin_sub_role', 'super_admin')
-                    ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get(['id'])
-                    ->count();
+                $activeSuperAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->isSuperAdmin() && $candidate->isActive())->count();
                 if ($activeSuperAdmins <= 1) {
                     return true;
                 }
@@ -92,7 +111,7 @@ class RoleController extends Controller
             ])->save();
 
             return false;
-        });
+        }, 3);
 
         if ($blockedLastSuperAdmin) {
             return redirect()->route('admin.roles.index')
@@ -100,9 +119,113 @@ class RoleController extends Controller
         }
 
         if ($roleChanged) {
-            // Revoke API tokens & active database sessions so old privileges do not persist
+            // Close orphaned teacher attendance sessions / QR tokens when demoting a teacher
+            if ($oldRole === 'teacher' && $newRole !== 'teacher') {
+                $subjectCodes = Subject::where('instructor_id', $user->id)->pluck('code')->all();
+                DB::transaction(function () use ($user, $subjectCodes): void {
+                    $sessions = AttendanceSession::where('active', true)
+                        ->where(function ($q) use ($user, $subjectCodes) {
+                            $q->where('created_by', $user->id);
+                            if ($subjectCodes !== []) {
+                                $q->orWhereIn('subject_code', $subjectCodes);
+                            }
+                        })
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get();
+
+                    foreach ($sessions as $session) {
+                        $session->forceFill([
+                            'active' => false,
+                            'webauthn_challenge' => null,
+                        ])->save();
+
+                        AttendanceQrToken::where('attendance_session_id', $session->id)
+                            ->whereNull('invalidated_at')
+                            ->update([
+                                'active_session_id' => null,
+                                'invalidated_at' => now(),
+                            ]);
+                    }
+                });
+            }
+
+            // Detach parent-student links and reconcile guardian_email when transitioning a parent out of parent role
+            if ($oldRole === 'parent' && $newRole !== 'parent') {
+                $affectedChildIds = DB::table('parent_student')
+                    ->where('parent_id', $user->id)
+                    ->pluck('student_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+
+                if ($affectedChildIds !== []) {
+                    sort($affectedChildIds);
+                    DB::transaction(function () use ($user, $affectedChildIds): void {
+                        DB::table('parent_student')->where('parent_id', $user->id)->delete();
+
+                        foreach ($affectedChildIds as $childId) {
+                            $child = User::whereKey($childId)->lockForUpdate()->first();
+                            if (!$child || !$child->isStudent()) {
+                                continue;
+                            }
+                            if (!empty($user->email) && strcasecmp((string) $child->guardian_email, (string) $user->email) === 0) {
+                                $replacementEmail = $child->parents()
+                                    ->where('users.role', 'parent')
+                                    ->where(fn ($q) => $q->where('users.is_active', true)->orWhereNull('users.is_active'))
+                                    ->orderBy('users.id')
+                                    ->value('users.email');
+
+                                $child->forceFill(['guardian_email' => $replacementEmail])->save();
+                            }
+                        }
+                    }, 3);
+
+                    foreach ($affectedChildIds as $childId) {
+                        SidebarComposer::forgetStudentCache($childId);
+                    }
+                }
+            }
+
+            // Revoke active student-assistant slots and parent links when transitioning a student out of student role
+            if ($oldRole === 'student' && $newRole !== 'student') {
+                $actor = Auth::user();
+                $assignments = ClassStudentAssistant::with('subject')
+                    ->where('student_id', $user->id)
+                    ->whereNotNull('active_slot')
+                    ->whereNull('revoked_at')
+                    ->get();
+                if ($actor instanceof User && $assignments->isNotEmpty()) {
+                    $service = app(StudentAssistantAssignmentService::class);
+                    foreach ($assignments as $assignment) {
+                        if ($assignment->subject instanceof Subject) {
+                            $service->revokeForStudentLifecycle($assignment->subject, $actor, $assignment, 'role_changed');
+                        }
+                    }
+                }
+                Cache::forget("student:assistant_codes:{$user->id}");
+
+                $affectedParentIds = DB::table('parent_student')
+                    ->where('student_id', $user->id)
+                    ->pluck('parent_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+
+                if ($affectedParentIds !== [] || $user->guardian_email !== null) {
+                    DB::transaction(function () use ($user): void {
+                        DB::table('parent_student')->where('student_id', $user->id)->delete();
+                        User::whereKey($user->id)->update(['guardian_email' => null]);
+                    });
+
+                    foreach ($affectedParentIds as $parentId) {
+                        SidebarComposer::forgetParentCache($parentId);
+                    }
+                }
+            }
+
+            // Revoke API tokens & active sessions across all session drivers so old privileges do not persist
             $user->tokens()->delete();
             try {
+                Cache::put("user_session_invalidated_at:{$user->id}", microtime(true), now()->addDays(7));
                 if (config('session.driver') === 'database') {
                     DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
                 }

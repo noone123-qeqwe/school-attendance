@@ -136,7 +136,7 @@ class PeerBiometricAttendanceService
     {
         $claim = DB::transaction(function () use ($host, $verificationId, $nonce) {
             $attempt = PeerVouchRequest::where('verification_id', $verificationId)->lockForUpdate()->first();
-            if (!$attempt || $attempt->voucher_student_id !== $host->id) {
+            if (!$attempt || (int) $attempt->voucher_student_id !== (int) $host->id) {
                 Log::warning('peer_snap.confirm_denied', ['verification_id' => $verificationId, 'voucher_student_id' => $host->id, 'reason' => 'not_found']);
                 abort(404, 'Verification request not found.');
             }
@@ -231,7 +231,7 @@ class PeerBiometricAttendanceService
                 $previousStatus = $attendance?->status;
                 $session->subject->loadMissing('schedules');
                 $resolvedStatus = app(\App\Actions\Attendance\RecordQrAttendanceAction::class)
-                    ->resolveStatus($session->subject, $nowManila, true);
+                    ->resolveStatus($session->subject, $nowManila, true, $session);
                 $data = [
                     'user_id' => $subject->id, 'subject_id' => $session->subject->id,
                     'subject_code' => $session->subject_code, 'subject_name' => $session->subject->name,
@@ -273,6 +273,16 @@ class PeerBiometricAttendanceService
         if (isset($result['error'])) abort($result['error'], $result['message']);
 
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $result['subject']->id);
+        \App\Services\AnalyticsService::forgetTeacherDashboardCache(
+            (int) ($result['session']->subject?->instructor_id ?: $result['session']->created_by),
+            $result['attendance']->date?->toDateString()
+        );
+
+        try {
+            event(new \App\Events\AttendanceMarked($result['attendance']));
+        } catch (Throwable $e) {
+            Log::warning('peer_snap.attendance_marked_failed', ['verification_id' => $verificationId, 'error_class' => get_class($e)]);
+        }
 
         try {
             event(new PeerAttendanceVerified(
@@ -280,6 +290,7 @@ class PeerBiometricAttendanceService
                 $result['session']->subject_code, $result['subject']->name,
                 $host->name, (int) $result['attendance']->id,
                 $result['previous_status'], $result['session']->subject?->instructor_id,
+                (string) $result['attendance']->status,
             ));
         } catch (Throwable $e) {
             Log::warning('peer_snap.broadcast_failed', ['verification_id' => $verificationId, 'error_class' => get_class($e)]);

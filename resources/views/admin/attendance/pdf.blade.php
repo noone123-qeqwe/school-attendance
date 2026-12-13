@@ -34,7 +34,7 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
                 <div class="filter-tag"><strong>Year:</strong> {{ $filters['year_level'] }}</div>
             @endif
             @if(!empty($filters['semester']))
-                <div class="filter-tag"><strong>Semester:</strong> {{ match((string) $filters['semester']) { '1' => '1st', '2' => '2nd', '3', 'Summer' => 'Summer', default => (string) $filters['semester'] } }}</div>
+                <div class="filter-tag"><strong>Semester:</strong> {{ match(strtolower(trim((string) $filters['semester']))) { '1', '1st', '1st semester' => '1st', '2', '2nd', '2nd semester' => '2nd', '3', 'summer', 'midyear', 'summer term' => 'Summer', default => (string) $filters['semester'] } }}</div>
             @endif
             @if(!empty($filters['subject']))
                 <div class="filter-tag"><strong>Subject:</strong> {{ $filters['subject'] }}</div>
@@ -50,7 +50,7 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
         $excusedCount = $logs->filter(fn ($l) => (bool) $l->excused || $l->status === 'Excused')->count();
         $presentCount = $logs->filter(fn ($l) => !(bool) $l->excused && $l->status === 'Present')->count();
         $lateCount = $logs->filter(fn ($l) => !(bool) $l->excused && $l->status === 'Late')->count();
-        $absentCount = $logs->filter(fn ($l) => !(bool) $l->excused && $l->status === 'Absent')->count();
+        $absentCount = $logs->filter(fn ($l) => !(bool) $l->excused && in_array($l->status, ['Absent', 'Escaped'], true))->count();
     @endphp
     
     <div class="stats-grid">
@@ -111,6 +111,8 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
                         <span class="badge badge-present">Present</span>
                     @elseif($log->status === 'Late')
                         <span class="badge badge-late">Late</span>
+                    @elseif($log->status === 'Escaped')
+                        <span class="badge badge-absent">Escaped</span>
                     @else
                         <span class="badge badge-absent">Absent</span>
                     @endif
@@ -123,7 +125,7 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
                     @endif
                 </td>
                 <td>
-                    @if($log->excused)
+                    @if($log->excused || $log->status === 'Excused')
                         <span class="badge badge-present" style="font-size: 8px;">Excused</span>
                         @if($log->excuse_note)
                             <div class="text-muted" style="font-size: 8px; margin-top: 2px;">{{ Str::limit($log->excuse_note, 30) }}</div>

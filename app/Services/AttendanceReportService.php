@@ -100,19 +100,54 @@ class AttendanceReportService
         foreach (['course', 'year_level', 'semester'] as $filter) {
             if (isset($filters[$filter]) && is_scalar($filters[$filter]) && trim((string) $filters[$filter]) !== '') {
                 $val = trim((string) $filters[$filter]);
-                $query->whereHas('user', fn (Builder $student) => $student->where($filter, $val));
+                if ($filter === 'semester') {
+                    $semValues = Subject::semesterUserValues($val);
+                    $query->whereHas('user', fn (Builder $student) => $student->whereIn('semester', $semValues));
+                } elseif ($filter === 'year_level') {
+                    $yearValues = self::normalizeYearLevelValues($val);
+                    $query->whereHas('user', fn (Builder $student) => $student->whereIn('year_level', $yearValues));
+                } else {
+                    $query->whereHas('user', fn (Builder $student) => $student->where($filter, $val));
+                }
             }
         }
         $search = $filters['search'] ?? $filters['student_name'] ?? null;
         if (is_string($search) && trim($search) !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr(trim($search), 0, 100));
             $query->whereHas('user', function (Builder $student) use ($escaped) {
-                $student->where('name', 'like', "%{$escaped}%")
-                    ->orWhere('student_number', 'like', "%{$escaped}%");
+                $student->whereLike('name', "%{$escaped}%", caseSensitive: false)
+                    ->orWhereLike('student_number', "%{$escaped}%", caseSensitive: false);
             });
         }
 
         return $query;
+    }
+
+    /**
+     * Expand canonical/ordinal year-level filter inputs (e.g. '1' or '1st Year') so queries match both formats.
+     *
+     * @return list<string>
+     */
+    public static function normalizeYearLevelValues(string $raw): array
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return [];
+        }
+
+        if (preg_match('/^([1-5])(?:st|nd|rd|th)?(?:\s+year)?$/i', $trimmed, $m)) {
+            $digit = $m[1];
+            $ordinal = match ($digit) {
+                '1' => '1st Year',
+                '2' => '2nd Year',
+                '3' => '3rd Year',
+                '4' => '4th Year',
+                '5' => '5th Year',
+            };
+            return array_values(array_unique([$digit, $ordinal, $trimmed]));
+        }
+
+        return [$trimmed];
     }
 
     /**
@@ -194,7 +229,7 @@ class AttendanceReportService
         }
 
         if ($yearParam !== null) {
-            $baseQuery->whereHas('user', fn ($q) => $q->where('year_level', $yearParam));
+            $baseQuery->whereHas('user', fn ($q) => $q->whereIn('year_level', self::normalizeYearLevelValues($yearParam)));
         }
 
         if ($sectionParam !== null) {
@@ -304,7 +339,7 @@ class AttendanceReportService
                     ->join('users', 'attendances.user_id', '=', 'users.id')
                     ->selectRaw("
                         COALESCE(users.course, 'Unassigned') as course,
-                        COALESCE(users.year_level, 0) as year_level,
+                        COALESCE(users.year_level, '0') as year_level,
                         COALESCE(users.section, 'General') as section,
                         COUNT(attendances.id) as total_records,
                         SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status = 'Present' THEN 1 ELSE 0 END) as present_count,
@@ -312,7 +347,11 @@ class AttendanceReportService
                         SUM(CASE WHEN (attendances.excused IS NULL OR attendances.excused = FALSE) AND attendances.status IN ('Absent', 'Escaped') THEN 1 ELSE 0 END) as absent_count,
                         SUM(CASE WHEN attendances.excused = TRUE OR attendances.status = 'Excused' THEN 1 ELSE 0 END) as excused_count
                     ")
-                    ->groupBy('course', 'year_level', 'section')
+                    ->groupBy(
+                        \Illuminate\Support\Facades\DB::raw("COALESCE(users.course, 'Unassigned')"),
+                        \Illuminate\Support\Facades\DB::raw("COALESCE(users.year_level, '0')"),
+                        \Illuminate\Support\Facades\DB::raw("COALESCE(users.section, 'General')")
+                    )
                     ->orderBy('course')
                     ->orderBy('year_level')
                     ->orderBy('section')
@@ -363,13 +402,14 @@ class AttendanceReportService
                 $type = 'percentage';
                 $title = 'Student Attendance Ranking & Percentages';
                 $studentQuery = User::where('role', 'student')
-                    ->where('student_registration_pending', false);
+                    ->where('student_registration_pending', false)
+                    ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'));
 
                 if ($courseParam !== null) {
                     $studentQuery->where('course', $courseParam);
                 }
                 if ($yearParam !== null) {
-                    $studentQuery->where('year_level', $yearParam);
+                    $studentQuery->whereIn('year_level', self::normalizeYearLevelValues($yearParam));
                 }
                 if ($sectionParam !== null) {
                     $studentQuery->where('section', $sectionParam);
@@ -391,7 +431,7 @@ class AttendanceReportService
                 }
 
                 $students = $hasEmptyScope ? collect() : $studentQuery->limit(5000)->get();
-                $studentIds = $students->modelKeys();
+                $studentIds = $students->pluck('id')->all();
 
                 // Aggregate student attendance stats in SQL instead of hydrating all Attendance models
                 $statsByStudentId = !empty($studentIds)
@@ -455,7 +495,7 @@ class AttendanceReportService
             $excusedCount = $records->filter(fn ($r) => (bool) $r->excused || $r->status === 'Excused')->count();
             $presentCount = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Present')->count();
             $lateCount = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count();
-            $absentCount = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Absent')->count();
+            $absentCount = $records->filter(fn ($r) => !(bool) $r->excused && in_array($r->status, ['Absent', 'Escaped'], true))->count();
         }
         $overallRate = $totalRecords > 0 ? round((($presentCount + $lateCount) / $totalRecords) * 100, 1) : 0;
 

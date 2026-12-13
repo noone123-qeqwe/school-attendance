@@ -29,7 +29,17 @@ class MeetingInviteNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['database']; // and mail if SMTP was configured
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $payload = $this->toArray($notifiable);
+
+        return (new MailMessage)
+            ->subject($payload['title'])
+            ->line($payload['message'])
+            ->action('View Calendar', $payload['link']);
     }
 
     /**
@@ -39,9 +49,12 @@ class MeetingInviteNotification extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
+        $dateLabel = $this->event->date ? $this->event->date->format('M j, Y') : 'TBD';
+        $timeLabel = $this->event->start_time ? ' at ' . $this->event->start_time->format('h:i A') : '';
+        $organizerName = $this->event->organizer?->name ?? 'an organizer';
         return [
             'title' => "New Meeting Invitation: {$this->event->name}",
-            'message' => "You have been invited to a meeting on {$this->event->date->format('M j, Y')} at {$this->event->start_time->format('h:i A')} by {$this->event->organizer->name}.",
+            'message' => "You have been invited to a meeting on {$dateLabel}{$timeLabel} by {$organizerName}.",
             'icon' => 'bi-envelope-paper-heart',
             'link' => route('student.calendar')
         ];

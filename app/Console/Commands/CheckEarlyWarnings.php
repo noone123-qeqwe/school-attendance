@@ -3,9 +3,11 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use App\Models\Attendance;
 use App\Models\Warning;
 use App\Models\User;
+use App\View\Composers\SidebarComposer;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -52,42 +54,54 @@ class CheckEarlyWarnings extends Command
         $count = 0;
 
         foreach ($flaggedRecords as $record) {
-            // Check if a warning already exists for this user/subject in the last 30 days
-            $recentWarning = Warning::where('user_id', $record->user_id)
-                ->where('subject_code', $record->subject_code)
-                ->where('created_at', '>=', $thirtyDaysAgo)
-                ->first();
-
-            if (!$recentWarning) {
-                $user = User::find($record->user_id);
-                if (!$user || !$user->isStudent() || !$user->isActive()) {
-                    continue;
-                }
-
-                try {
-                    Warning::create([
-                        'user_id' => $record->user_id,
-                        'subject_code' => $record->subject_code,
-                        'type' => 'chronic_absenteeism',
-                        'message' => "Chronic absenteeism detected: {$record->infractions} unexcused absences/lates in the last 30 days.",
-                        'sent_by' => null,
-                    ]);
-                } catch (\Illuminate\Database\QueryException) {
-                    continue;
-                }
-
-                // Log the activity using Spatie Activitylog
-                activity()
-                    ->performedOn($user)
-                    ->withProperties([
-                        'subject_code' => $record->subject_code,
-                        'infractions' => $record->infractions,
-                        'type' => 'early_warning_flag',
-                    ])
-                    ->log("Flagged for chronic absenteeism in {$record->subject_code}");
-
-                $count++;
+            $user = User::find($record->user_id);
+            if (!$user || !$user->isStudent() || !$user->isActive() || $user->student_registration_pending) {
+                continue;
             }
+
+            $created = DB::transaction(function () use ($record, $thirtyDaysAgo): bool {
+                User::whereKey($record->user_id)->lockForUpdate()->first();
+
+                // Check if a chronic absenteeism warning already exists for this user/subject in the last 30 days
+                $recentWarning = Warning::where('user_id', $record->user_id)
+                    ->where('subject_code', $record->subject_code)
+                    ->where('type', 'chronic_absenteeism')
+                    ->where('created_at', '>=', $thirtyDaysAgo)
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ($recentWarning) {
+                    return false;
+                }
+
+                Warning::create([
+                    'user_id' => $record->user_id,
+                    'subject_code' => $record->subject_code,
+                    'type' => 'chronic_absenteeism',
+                    'message' => "Chronic absenteeism detected: {$record->infractions} unexcused absences/lates in the last 30 days.",
+                    'sent_by' => null,
+                ]);
+
+                return true;
+            }, 3);
+
+            if (!$created) {
+                continue;
+            }
+
+            SidebarComposer::forgetStudentCache((int) $user->id);
+
+            // Log the activity using Spatie Activitylog
+            activity()
+                ->performedOn($user)
+                ->withProperties([
+                    'subject_code' => $record->subject_code,
+                    'infractions' => $record->infractions,
+                    'type' => 'early_warning_flag',
+                ])
+                ->log("Flagged for chronic absenteeism in {$record->subject_code}");
+
+            $count++;
         }
 
         $this->info("Completed. Generated {$count} new early warnings.");

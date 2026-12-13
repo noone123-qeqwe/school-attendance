@@ -239,6 +239,7 @@ class SidebarComposer
                                       SELECT 1 FROM users
                                       WHERE users.id = excuse_submissions.user_id
                                         AND users.role = 'student'
+                                        AND users.deleted_at IS NULL
                                   )
                                   AND EXISTS (
                                       SELECT 1 FROM attendances
@@ -384,7 +385,7 @@ class SidebarComposer
                         (SELECT COUNT(*) FROM excuse_submissions WHERE user_id = ? AND status = ?) AS pending_excuses_count,
                         (SELECT COUNT(*) FROM notifications WHERE user_id = ? AND archived_at IS NULL AND is_read = FALSE) AS unread_notifications_count,
                         ' . ($assistantFeatureEnabled
-                            ? '(SELECT EXISTS(SELECT 1 FROM class_student_assistants WHERE student_id = ? AND active_slot IS NOT NULL AND revoked_at IS NULL AND starts_at <= ? AND expires_at >= ?)) AS has_assistant'
+                            ? '(SELECT EXISTS(SELECT 1 FROM class_student_assistants WHERE student_id = ? AND active_slot IS NOT NULL AND revoked_at IS NULL AND starts_at <= ? AND expires_at >= ? AND EXISTS (SELECT 1 FROM subjects s WHERE s.id = class_student_assistants.subject_id AND s.deleted_at IS NULL))) AS has_assistant'
                             : '0 AS has_assistant'),
                     $assistantFeatureEnabled
                         ? [$student->id, $student->id, $student->id, 'pending', $student->id, $student->id, $nowStr, $nowStr]
@@ -627,8 +628,8 @@ class SidebarComposer
             try {
                 $row = DB::selectOne(
                     "SELECT
-                        (SELECT COUNT(*) FROM announcements) AS announcements_count,
-                        (SELECT COUNT(*) FROM users u WHERE u.role = 'parent' AND u.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM parent_student ps WHERE ps.parent_id = u.id)) AS unlinked_parents_count,
+                        (SELECT COUNT(*) FROM announcements WHERE deleted_at IS NULL) AS announcements_count,
+                        (SELECT COUNT(*) FROM users u WHERE u.role = 'parent' AND u.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM parent_student ps INNER JOIN users s ON s.id = ps.student_id AND s.deleted_at IS NULL WHERE ps.parent_id = u.id)) AS unlinked_parents_count,
                         (SELECT COUNT(*) FROM excuse_submissions WHERE status = 'pending') AS pending_excuses_count,
                         (SELECT COUNT(*) FROM notifications WHERE user_id = ? AND archived_at IS NULL AND is_read = FALSE) AS unread_notifications_count",
                     [$admin->id]

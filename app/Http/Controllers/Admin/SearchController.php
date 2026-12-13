@@ -28,10 +28,10 @@ class SearchController extends Controller
             $userQuery = User::query()
                 ->where(fn ($active) => $active->where('is_active', true)->orWhereNull('is_active'))
                 ->where(function ($sub) use ($like) {
-                    $sub->where('name', 'like', $like)
-                        ->orWhere('email', 'like', $like)
-                        ->orWhere('student_number', 'like', $like)
-                        ->orWhere('employee_id', 'like', $like);
+                    $sub->whereLike('name', $like, caseSensitive: false)
+                        ->orWhereLike('email', $like, caseSensitive: false)
+                        ->orWhereLike('student_number', $like, caseSensitive: false)
+                        ->orWhereLike('employee_id', $like, caseSensitive: false);
                 });
 
             if (!$isSuperAdmin) {
@@ -44,16 +44,16 @@ class SearchController extends Controller
 
             $subjects = Subject::query()
                 ->where(function ($sub) use ($like) {
-                    $sub->where('name', 'like', $like)
-                        ->orWhere('code', 'like', $like);
+                    $sub->whereLike('name', $like, caseSensitive: false)
+                        ->orWhereLike('code', $like, caseSensitive: false);
                 })
                 ->limit(15)
                 ->get(['id', 'name', 'code', 'year_level', 'semester']);
 
             $announcements = Announcement::query()
                 ->where(function ($sub) use ($like) {
-                    $sub->where('title', 'like', $like)
-                        ->orWhere('content', 'like', $like);
+                    $sub->whereLike('title', $like, caseSensitive: false)
+                        ->orWhereLike('content', $like, caseSensitive: false);
                 })
                 ->limit(10)
                 ->get(['id', 'title', 'target_audience', 'created_at']);

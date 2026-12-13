@@ -101,27 +101,82 @@ class DeviceBindingService
         $metadata = $this->extractClientMetadata($request);
         $trustScore = $this->calculateTrustScore($request, $metadata);
 
-        // Update only the recognized device or an explicitly authorized rebind.
-        $newBinding = DeviceBinding::firstOrNew(['user_id' => $user->id]);
-        $newBinding->forceFill([
-            'device_hash'           => $deviceHash,
-            'hardware_fingerprint'  => $hwFpHash,
-            // The raw key is a bearer secret. Only its HMAC belongs in the DB.
-            'device_uuid'           => null,
-            'device_name'           => $friendlyDeviceName,
-            'session_id'            => $sessionId,
-            'user_agent'            => substr((string) $request->userAgent(), 0, 500),
-            'client_metadata'       => !empty($metadata) ? $metadata : ($oldBinding->client_metadata ?? null),
-            'ip_address'            => $request->ip(),
-            'change_count'          => $changeCount,
-            'trust_score'           => $trustScore,
-            'is_locked'             => false,
-            'locked_reason'         => null,
-            'locked_by_role'        => null,
-            'last_seen_at'          => now(),
-            'last_verified_at'      => now(),
-        ])->save();
+        // Atomically persist only the recognized device or an explicitly authorized rebind,
+        // preventing concurrent first-login unique-key 500s and admin-lock overwrite TOCTOU.
+        try {
+            $txResult = \Illuminate\Support\Facades\DB::transaction(function () use (
+                $user,
+                $allowRebind,
+                $deviceHash,
+                $hwFpHash,
+                $friendlyDeviceName,
+                $sessionId,
+                $request,
+                $metadata,
+                $trustScore
+            ): array {
+                $lockedBinding = DeviceBinding::where('user_id', $user->id)->lockForUpdate()->first();
+                if ($lockedBinding) {
+                    if ($lockedBinding->isLocked()) {
+                        return ['binding' => $lockedBinding, 'updated' => false, 'changed' => false, 'old_name' => $lockedBinding->device_name];
+                    }
+                    if (!$allowRebind && !hash_equals((string) $lockedBinding->device_hash, $deviceHash)) {
+                        return ['binding' => $lockedBinding, 'updated' => false, 'changed' => false, 'old_name' => $lockedBinding->device_name];
+                    }
+                }
+
+                $changed = $lockedBinding !== null && !hash_equals((string) $lockedBinding->device_hash, $deviceHash);
+                $nextChangeCount = $lockedBinding
+                    ? ((int) ($lockedBinding->change_count ?? 0) + ($changed ? 1 : 0))
+                    : 0;
+                $resolvedHwFp = $hwFpHash ?? (($lockedBinding && hash_equals((string) $lockedBinding->device_hash, $deviceHash)) ? $lockedBinding->hardware_fingerprint : null);
+
+                $target = $lockedBinding ?? new DeviceBinding(['user_id' => $user->id]);
+                $target->forceFill([
+                    'user_id'               => $user->id,
+                    'device_hash'           => $deviceHash,
+                    'hardware_fingerprint'  => $resolvedHwFp,
+                    // The raw key is a bearer secret. Only its HMAC belongs in the DB.
+                    'device_uuid'           => null,
+                    'device_name'           => $friendlyDeviceName,
+                    'session_id'            => $sessionId,
+                    'user_agent'            => substr((string) $request->userAgent(), 0, 500),
+                    'client_metadata'       => !empty($metadata) ? $metadata : ($lockedBinding->client_metadata ?? null),
+                    'ip_address'            => $request->ip(),
+                    'change_count'          => $nextChangeCount,
+                    'trust_score'           => $trustScore,
+                    'is_locked'             => false,
+                    'locked_reason'         => null,
+                    'locked_by_role'        => null,
+                    'last_seen_at'          => now(),
+                    'last_verified_at'      => now(),
+                ])->save();
+
+                return [
+                    'binding' => $target,
+                    'updated' => true,
+                    'changed' => $changed,
+                    'old_name' => $lockedBinding?->device_name ?? 'Unknown',
+                ];
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+            if (!in_array($sqlState, ['23000', '23505'], true)) {
+                throw $e;
+            }
+            // Concurrent first-login insert won the race: return the winning binding cleanly.
+            $existing = DeviceBinding::where('user_id', $user->id)->first();
+            $user->setRelation('deviceBinding', $existing);
+            return $existing;
+        }
+
+        $newBinding = $txResult['binding'];
         $user->setRelation('deviceBinding', $newBinding);
+        if (!$txResult['updated']) {
+            return $newBinding;
+        }
+        $isDeviceChange = $txResult['changed'];
+        $oldDeviceName = $txResult['old_name'];
 
         // Store session verification flags so middleware & requests can verify it
         if ($request->hasSession()) {
@@ -133,7 +188,7 @@ class DeviceBindingService
 
         // Alert admins only on real device changes
         if ($isDeviceChange) {
-            $this->alertAdmins($user, $request, $friendlyDeviceName, $oldBinding->device_name ?? 'Unknown');
+            $this->alertAdmins($user, $request, $friendlyDeviceName, $oldDeviceName ?? 'Unknown');
         }
 
         return $newBinding;
@@ -513,18 +568,21 @@ class DeviceBindingService
      */
     public function lockBinding(User $user, string $reason = 'manual', ?string $lockedByRole = null): bool
     {
-        $binding = $user->deviceBinding ?: DeviceBinding::where('user_id', $user->id)->first();
-        if ($binding) {
-            $binding->lock($reason, $lockedByRole);
-            Log::info('Device binding locked', [
-                'user_id' => $user->id,
-                'student_number' => $user->student_number,
-                'reason' => $reason,
-                'locked_by_role' => $lockedByRole,
-            ]);
-            return true;
-        }
-        return false;
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($user, $reason, $lockedByRole): bool {
+            $binding = DeviceBinding::where('user_id', $user->id)->lockForUpdate()->first();
+            if ($binding) {
+                $binding->lock($reason, $lockedByRole);
+                $user->setRelation('deviceBinding', $binding);
+                Log::info('Device binding locked', [
+                    'user_id' => $user->id,
+                    'student_number' => $user->student_number,
+                    'reason' => $reason,
+                    'locked_by_role' => $lockedByRole,
+                ]);
+                return true;
+            }
+            return false;
+        });
     }
 
     /**
@@ -532,16 +590,19 @@ class DeviceBindingService
      */
     public function unlockBinding(User $user): bool
     {
-        $binding = $user->deviceBinding ?: DeviceBinding::where('user_id', $user->id)->first();
-        if ($binding) {
-            $binding->unlock();
-            Log::info('Device binding unlocked', [
-                'user_id' => $user->id,
-                'student_number' => $user->student_number,
-            ]);
-            return true;
-        }
-        return false;
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($user): bool {
+            $binding = DeviceBinding::where('user_id', $user->id)->lockForUpdate()->first();
+            if ($binding) {
+                $binding->unlock();
+                $user->setRelation('deviceBinding', $binding);
+                Log::info('Device binding unlocked', [
+                    'user_id' => $user->id,
+                    'student_number' => $user->student_number,
+                ]);
+                return true;
+            }
+            return false;
+        });
     }
 
     /**
@@ -550,6 +611,69 @@ class DeviceBindingService
     public function verifyStepUpPassword(User $user, string $password): bool
     {
         return \Illuminate\Support\Facades\Hash::check($password, $user->password);
+    }
+
+    /**
+     * Collect other user IDs that already checked in to this session using any of the given device keys/fingerprints.
+     *
+     * @param  array<int, string>  $deviceHashes
+     * @param  array<int, string>  $hwFingerprints
+     * @return array<int, int>
+     */
+    public function getSessionDevicePeerIds(int $sessionId, array $deviceHashes, array $hwFingerprints, int $excludeUserId): array
+    {
+        $peerIds = [];
+        try {
+            $keys = [];
+            foreach ($deviceHashes as $hash) {
+                $keys[] = "session_device_used:{$sessionId}:d:{$hash}";
+            }
+            foreach ($hwFingerprints as $fp) {
+                $keys[] = "session_device_used:{$sessionId}:h:{$fp}";
+            }
+            foreach ($keys as $cacheKey) {
+                $cached = \Illuminate\Support\Facades\Cache::get($cacheKey);
+                $ids = is_array($cached) ? $cached : (is_numeric($cached) ? [(int) $cached] : []);
+                foreach ($ids as $id) {
+                    if (is_numeric($id) && (int) $id > 0 && (int) $id !== $excludeUserId) {
+                        $peerIds[] = (int) $id;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return array_values(array_unique($peerIds));
+    }
+
+    /**
+     * Record a student's physical device keys/fingerprints against a session while holding the session lock.
+     *
+     * @param  array<int, string>  $deviceHashes
+     * @param  array<int, string>  $hwFingerprints
+     */
+    public function recordSessionDeviceUsage(int $sessionId, int $userId, array $deviceHashes, array $hwFingerprints): void
+    {
+        try {
+            $ttl = now()->addHours(12);
+            $keys = [];
+            foreach ($deviceHashes as $hash) {
+                $keys[] = "session_device_used:{$sessionId}:d:{$hash}";
+            }
+            foreach ($hwFingerprints as $fp) {
+                $keys[] = "session_device_used:{$sessionId}:h:{$fp}";
+            }
+            foreach ($keys as $cacheKey) {
+                $existing = \Illuminate\Support\Facades\Cache::get($cacheKey);
+                $ids = is_array($existing) ? $existing : (is_numeric($existing) ? [(int) $existing] : []);
+                $ids = array_values(array_unique(array_filter(
+                    array_map('intval', array_merge($ids, [$userId])),
+                    static fn (int $id): bool => $id > 0
+                )));
+                \Illuminate\Support\Facades\Cache::put($cacheKey, $ids, $ttl);
+            }
+        } catch (\Throwable) {
+        }
     }
 
     /**

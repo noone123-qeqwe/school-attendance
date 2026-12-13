@@ -211,6 +211,15 @@
         <form method="POST" action="{{ route('otp.forgot.send') }}" class="mt-4">
             @csrf
 
+            @php
+                $oldIdentifier = old('identifier');
+                $oldAccountId = old('account_id');
+                $resolvedIdentifierInput = is_scalar($oldIdentifier) && (string) $oldIdentifier !== ''
+                    ? (string) $oldIdentifier
+                    : (is_scalar($oldAccountId) && (string) $oldAccountId !== ''
+                        ? (string) $oldAccountId
+                        : (is_scalar($accountIdentifierValue ?? null) ? (string) $accountIdentifierValue : ''));
+            @endphp
             <!-- Student ID, Email, or Mobile Number -->
             <div class="field-input-group">
                 <label class="field-label" for="identifier">Student ID, Email, or Mobile Number</label>
@@ -221,7 +230,7 @@
                            id="identifier"
                            class="field-input"
                            placeholder="e.g. 20260001, user@gmail.com, or 09248901234"
-                           value="{{ old('identifier', old('account_id', request('identifier', ''))) }}"
+                           value="{{ $resolvedIdentifierInput }}"
                            required
                            autocomplete="username"
                            autofocus>

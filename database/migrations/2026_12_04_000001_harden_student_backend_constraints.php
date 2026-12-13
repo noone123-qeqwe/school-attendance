@@ -76,22 +76,6 @@ return new class extends Migration
 
     private function indexExists(string $table, string $indexName): bool
     {
-        $driver = DB::getDriverName();
-        if ($driver === 'sqlite') {
-            $rows = DB::select("PRAGMA index_list('{$table}')");
-            foreach ($rows as $row) {
-                if (($row->name ?? '') === $indexName) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        if (in_array($driver, ['mysql', 'mariadb'], true)) {
-            $rows = DB::select('SHOW INDEX FROM `' . $table . '` WHERE Key_name = ?', [$indexName]);
-            return !empty($rows);
-        }
-
-        return false;
+        return Schema::hasIndex($table, $indexName);
     }
 };

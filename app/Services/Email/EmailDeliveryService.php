@@ -31,17 +31,11 @@ class EmailDeliveryService
     }
 
     /**
-     * Determine whether the active mailer is capable of real outbound delivery.
+     * Determine whether Laravel's configured mail transport (SMTP/SES/etc.) is capable of real outbound delivery.
      */
-    public function isOutboundDeliveryConfigured(): bool
+    public function isLaravelMailerConfigured(): bool
     {
-        // Unit tests using Mail::fake() or array transport are always permitted
         if (app()->runningUnitTests() || app()->environment('testing')) {
-            return true;
-        }
-
-        // Outbound HTTP API keys (Resend / Brevo) work on any cloud environment without SMTP restrictions
-        if (!empty(config('services.resend.key')) || !empty(config('services.brevo.key'))) {
             return true;
         }
 
@@ -49,7 +43,7 @@ class EmailDeliveryService
         $mailerConfig = config("mail.mailers.{$defaultMailer}", []);
         $transport = $mailerConfig['transport'] ?? $defaultMailer;
 
-        // Disallow log and array drivers for real OTP verification flows
+        // Disallow log, array, and null drivers for real OTP delivery (prevents plaintext OTP logging & false success)
         if (in_array($transport, ['log', 'array', 'null'], true)) {
             return false;
         }
@@ -69,6 +63,22 @@ class EmailDeliveryService
     }
 
     /**
+     * Determine whether any real outbound delivery channel (HTTP API or Laravel mailer) is configured.
+     */
+    public function isOutboundDeliveryConfigured(): bool
+    {
+        if (app()->runningUnitTests() || app()->environment('testing')) {
+            return true;
+        }
+
+        if (!empty(config('services.resend.key')) || !empty(config('services.brevo.key'))) {
+            return true;
+        }
+
+        return $this->isLaravelMailerConfigured();
+    }
+
+    /**
      * Deliver an OTP verification email through the configured email provider.
      */
     public function sendOtp(
@@ -83,6 +93,8 @@ class EmailDeliveryService
         // Log the recipient for transparency — ensures no silent redirection
         Log::info("EmailDeliveryService: Sending OTP [purpose: {$purpose}, recipient: {$recipientEmail}, provider: {$providerName}]");
 
+        $lastHttpFailure = null;
+
         // 1. Check HTTP API providers first (works over HTTPS port 443; never blocked on cloud/Render free tier)
         // Try Brevo first: It has an authenticated, verified sender that reliably delivers to any email domain
         $brevoKey = config('services.brevo.key');
@@ -91,6 +103,7 @@ class EmailDeliveryService
             if ($httpRes->success) {
                 return $httpRes;
             }
+            $lastHttpFailure = $httpRes;
             Log::warning("Brevo HTTP delivery failed, falling back to next provider: {$httpRes->error}");
         }
 
@@ -101,11 +114,16 @@ class EmailDeliveryService
             if ($httpRes->success) {
                 return $httpRes;
             }
+            $lastHttpFailure = $httpRes;
             Log::warning("Resend HTTP delivery failed, falling back to standard mailer: {$httpRes->error}");
         }
 
-        // 2. Guard against unconfigured or dummy email drivers (prevents false success)
-        if (!$this->isOutboundDeliveryConfigured()) {
+        // 2. Guard against unconfigured or dummy Laravel mailers (e.g. log/array/null) so failed
+        // HTTP providers never fall through to log plaintext OTPs or return false success.
+        if (!$this->isLaravelMailerConfigured()) {
+            if ($lastHttpFailure !== null) {
+                return $lastHttpFailure;
+            }
             $errorMsg = 'Outbound email delivery is not configured. Please configure valid SMTP or API credentials in your environment.';
             Log::error("Email delivery aborted [provider: {$providerName}]: {$errorMsg}");
             return EmailDeliveryResult::rejected($providerName, $errorMsg, 500);
@@ -206,25 +224,90 @@ class EmailDeliveryService
     public function sendDiagnosticTestEmail(string $recipientEmail): EmailDeliveryResult
     {
         $providerName = $this->getActiveProviderName();
+        $appName = config('app.name', 'Smart Classroom Attendance System');
+        $timestamp = now()->toIso8601String();
+        $subject = "{$appName} - Diagnostic Delivery Test (" . date('H:i:s') . ")";
+        $plainBody = "Hello,\n\nThis is an automated diagnostic test email from {$appName}.\n\n" .
+            "Diagnostic Details:\n" .
+            "- Sent: {$timestamp}\n" .
+            "- Active Provider: {$providerName}\n" .
+            "- Server Time: " . now()->format('Y-m-d H:i:s T') . "\n\n" .
+            "If you are reading this in Gmail, your email delivery pipeline is working correctly.\n";
+        $htmlBody = nl2br(e($plainBody));
+        $lastHttpFailure = null;
+
+        // 1. Follow the exact same Brevo -> Resend -> Laravel Mailer priority pipeline as sendOtp()
+        $brevoKey = config('services.brevo.key');
+        if (!empty($brevoKey) && !app()->runningUnitTests()) {
+            try {
+                $fromAddress = config('mail.from.address', 'osmenacolleges.attendance@gmail.com');
+                $response = Http::withHeaders([
+                    'api-key' => $brevoKey,
+                    'Content-Type' => 'application/json',
+                ])->timeout(10)->post('https://api.brevo.com/v3/smtp/email', [
+                    'sender' => ['name' => $appName, 'email' => $fromAddress],
+                    'to' => [['email' => $recipientEmail, 'name' => 'Administrator']],
+                    'subject' => $subject,
+                    'htmlContent' => $htmlBody,
+                ]);
+                if ($response->successful()) {
+                    $json = $response->json();
+                    return EmailDeliveryResult::accepted(
+                        provider: 'brevo (http api, port 443)',
+                        messageId: $json['messageId'] ?? ('diagnostic_brevo_' . time()),
+                        response: 'HTTP 201 Created',
+                        diagnostics: ['transport' => 'brevo_http', 'recipient' => $recipientEmail, 'timestamp' => $timestamp]
+                    );
+                }
+                $lastHttpFailure = EmailDeliveryResult::rejected('brevo (http api, port 443)', $response->body() ?: 'Brevo API returned an error', $response->status());
+            } catch (Throwable $e) {
+                $lastHttpFailure = EmailDeliveryResult::rejected('brevo (http api, port 443)', $this->sanitizeErrorMessage($e->getMessage()), 500);
+            }
+        }
+
+        $resendKey = config('services.resend.key');
+        if (!empty($resendKey) && !app()->runningUnitTests()) {
+            try {
+                $fromAddress = config('services.resend.from', 'onboarding@resend.dev');
+                $response = Http::withToken($resendKey)->timeout(10)->post('https://api.resend.com/emails', [
+                    'from' => "{$appName} <{$fromAddress}>",
+                    'to' => [$recipientEmail],
+                    'subject' => $subject,
+                    'html' => $htmlBody,
+                ]);
+                if ($response->successful()) {
+                    $json = $response->json();
+                    return EmailDeliveryResult::accepted(
+                        provider: 'resend (http api, port 443)',
+                        messageId: $json['id'] ?? ('diagnostic_resend_' . time()),
+                        response: 'HTTP 200 OK',
+                        diagnostics: ['transport' => 'resend_http', 'recipient' => $recipientEmail, 'timestamp' => $timestamp]
+                    );
+                }
+                $lastHttpFailure = EmailDeliveryResult::rejected('resend (http api, port 443)', $response->body() ?: 'Resend API returned an error', $response->status());
+            } catch (Throwable $e) {
+                $lastHttpFailure = EmailDeliveryResult::rejected('resend (http api, port 443)', $this->sanitizeErrorMessage($e->getMessage()), 500);
+            }
+        }
+
+        // 2. Reject dummy/log/array/null mailers outside unit tests so diagnostics never report false positives
+        if (!$this->isLaravelMailerConfigured()) {
+            if ($lastHttpFailure !== null) {
+                return $lastHttpFailure;
+            }
+            return EmailDeliveryResult::rejected(
+                provider: $providerName,
+                error: 'Outbound email delivery is not configured (active mailer is a non-delivering driver). Configure BREVO_API_KEY, RESEND_API_KEY, or SMTP credentials.',
+                statusCode: 500
+            );
+        }
 
         try {
-            $appName = config('app.name', 'Smart Classroom Attendance System');
-            $timestamp = now()->toIso8601String();
-
-            $sendCallback = function ($message) use ($recipientEmail, $appName) {
-                $message->to($recipientEmail)
-                    ->subject("{$appName} - Diagnostic Delivery Test (" . date('H:i:s') . ")");
+            $sendCallback = function ($message) use ($recipientEmail, $subject) {
+                $message->to($recipientEmail)->subject($subject);
             };
 
-            Mail::raw(
-                "Hello,\n\nThis is an automated diagnostic test email from {$appName}.\n\n" .
-                "Diagnostic Details:\n" .
-                "- Sent: {$timestamp}\n" .
-                "- Active Provider: {$providerName}\n" .
-                "- Server Time: " . now()->format('Y-m-d H:i:s T') . "\n\n" .
-                "If you are reading this in Gmail, your email delivery pipeline is working correctly.\n",
-                $sendCallback
-            );
+            Mail::raw($plainBody, $sendCallback);
 
             $messageId = 'diagnostic_' . time();
             $debugResponse = 'SENT';
@@ -242,10 +325,8 @@ class EmailDeliveryService
         } catch (Throwable $e) {
             if (config('mail.default') === 'smtp' && !app()->runningUnitTests()) {
                 try {
-                    $appName = config('app.name', 'Smart Classroom Attendance System');
-                    $sendCallback = function ($message) use ($recipientEmail, $appName) {
-                        $message->to($recipientEmail)
-                            ->subject("{$appName} - Diagnostic Delivery Test (" . date('H:i:s') . ")");
+                    $sendCallback = function ($message) use ($recipientEmail, $subject) {
+                        $message->to($recipientEmail)->subject($subject);
                     };
                     Mail::mailer('smtp_ssl')->raw(
                         "Hello,\n\nThis is an automated diagnostic test email from {$appName} (via SSL fallback on port 465).\n\n" .

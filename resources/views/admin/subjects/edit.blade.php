@@ -8,7 +8,7 @@
     <div class="adm-card-head">
         <div class="adm-card-title">
             <div class="adm-card-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-pencil-fill"></i></div>
-            Edit â€” {{ $subject->code }}
+            Edit — {{ $subject->code }}
         </div>
     </div>
     <div style="padding:24px;">
@@ -31,7 +31,7 @@
                 $schedules   = $subject->schedules;
                 $firstSched  = $schedules->first();
                 
-                // Build days string from schedule day names e.g. "Monday,Thursday" â†’ "MTH"
+                // Build days string from schedule day names e.g. "Monday,Thursday" -> "MTH"
                 $dayCodeMap  = ['Monday'=>'M','Tuesday'=>'T','Wednesday'=>'W','Thursday'=>'TH','Friday'=>'F','Saturday'=>'S','Sunday'=>'U'];
                 $existingDays = $schedules->map(fn($s) => $dayCodeMap[$s->day] ?? '')->filter()->implode('');
                 $existingStart = $firstSched ? \Carbon\Carbon::parse($firstSched->start_time)->format('H:i') : '';
@@ -56,7 +56,7 @@
                 <div class="col-md-4">
                     <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Year Level</label>
                     <select name="year_level" class="adm-input" required style="width:100%;">
-                        @foreach([1,2,3,4] as $y)
+                        @foreach([1,2,3,4,5] as $y)
                             <option value="{{ $y }}" {{ old('year_level', $subject->year_level) == $y ? 'selected' : '' }}>Year {{ $y }}</option>
                         @endforeach
                     </select>
@@ -67,6 +67,7 @@
                     <select name="semester" class="adm-input" required style="width:100%;">
                         <option value="1" {{ old('semester', $subject->semester) == '1' ? 'selected' : '' }}>1st Semester</option>
                         <option value="2" {{ old('semester', $subject->semester) == '2' ? 'selected' : '' }}>2nd Semester</option>
+                        <option value="3" {{ old('semester', $subject->semester) == '3' ? 'selected' : '' }}>Summer</option>
                     </select>
                 </div>
 
@@ -74,7 +75,7 @@
                     <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Course</label>
                     <select name="course" class="adm-input" required style="width:100%;">
                         <option value="">Select Course</option>
-                        @foreach(['BSCS','BSIT','BSIS'] as $c)
+                        @foreach(($courses ?? collect(['BSCS','BSIT','BSIS'])) as $c)
                         <option value="{{ $c }}" {{ old('course', $subject->course) == $c ? 'selected' : '' }}>{{ $c }}</option>
                         @endforeach
                     </select>

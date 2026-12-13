@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use App\Models\User;
 use App\Models\Attendance;
 use App\Models\Warning;
@@ -33,25 +34,32 @@ class CheckAttendanceRate extends Command
                         continue;
                     }
 
+                    // Credit approved excused records alongside Present and Late attendance
                     $present = Attendance::where('user_id', $student->id)
-                        ->whereIn('status', ['Present', 'Late'])
-                        ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
+                        ->where(function ($q) {
+                            $q->where('excused', true)
+                              ->orWhereIn('status', ['Present', 'Late', 'Excused']);
+                        })
                         ->count();
 
                     $rate = (int) round(($present / $total) * 100);
 
                     if ($rate < $threshold) {
-                        // Avoid spamming: skip if a rate warning was sent in the last 7 days
-                        $recent = Warning::where('user_id', $student->id)
-                            ->where('type', 'Low Attendance Rate')
-                            ->where('created_at', '>=', Carbon::now()->subDays(7))
-                            ->exists();
+                        $created = DB::transaction(function () use ($student, $rate, $threshold): bool {
+                            User::whereKey($student->id)->lockForUpdate()->first();
 
-                        if ($recent) {
-                            continue;
-                        }
+                            // Avoid spamming: skip if a rate warning was sent in the last 7 days
+                            $recent = Warning::where('user_id', $student->id)
+                                ->where('subject_code', 'General')
+                                ->where('type', 'Low Attendance Rate')
+                                ->where('created_at', '>=', Carbon::now()->subDays(7))
+                                ->lockForUpdate()
+                                ->exists();
 
-                        try {
+                            if ($recent) {
+                                return false;
+                            }
+
                             Warning::create([
                                 'user_id'      => $student->id,
                                 'subject_code' => 'General',
@@ -59,7 +67,11 @@ class CheckAttendanceRate extends Command
                                 'message'      => "Your overall attendance rate is {$rate}%, which is below the required {$threshold}%. Please attend your classes regularly.",
                                 'sent_by'      => null,
                             ]);
-                        } catch (\Illuminate\Database\QueryException) {
+
+                            return true;
+                        }, 3);
+
+                        if (!$created) {
                             continue;
                         }
 
@@ -73,6 +85,22 @@ class CheckAttendanceRate extends Command
                         ]);
 
                         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
+
+                        foreach ($student->parents()->get() as $parent) {
+                            if (!$parent->isActive() || !\App\Support\ParentNavigation::allowsInAppNotifications($parent)) {
+                                continue;
+                            }
+                            Notification::create([
+                                'user_id'         => $parent->id,
+                                'related_user_id' => $student->id,
+                                'sent_by'         => null,
+                                'subject_code'    => 'General',
+                                'message'         => "Low Attendance Rate Alert for {$student->name}: Overall attendance rate ({$rate}%) is below the required {$threshold}% threshold.",
+                                'type'            => 'warning',
+                                'is_read'         => false,
+                            ]);
+                            \App\View\Composers\SidebarComposer::forgetParentCache((int) $parent->id);
+                        }
 
                         activity()
                             ->performedOn($student)

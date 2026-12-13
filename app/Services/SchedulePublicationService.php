@@ -91,7 +91,7 @@ final class SchedulePublicationService
         $notifiedTeachers = [];
         foreach ($recipientModels as $recipient) {
             $prefs = is_array($recipient->notification_preferences) ? $recipient->notification_preferences : [];
-            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
                 continue;
             }
 

@@ -4,12 +4,24 @@ namespace App\Support;
 
 use App\Models\Notification;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ParentNavigation
 {
+    /** Child notification types hidden from parents so badges, lists, and read markers stay consistent. */
+    public const PRIVATE_CHILD_NOTIFICATION_TYPES = [
+        'parent_linked',
+        'parent_unlinked',
+        'security_alert',
+        'device_change',
+        'device_alert',
+        'device_binding',
+    ];
+
     /** @return array<int, array{string, string, string, array<int, string>, string, string}> */
     public static function items(): array
     {
@@ -88,6 +100,54 @@ class ParentNavigation
         }, self::items());
     }
 
+    public static function allowsInAppNotifications(User $parent): bool
+    {
+        $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
+
+        return ($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) !== false;
+    }
+
+    /**
+     * Restrict mirrored child notifications to non-private alerts that do not already
+     * have a dedicated parent-addressed copy for the same child/event window.
+     *
+     * @param  Builder<Notification>  $childQuery
+     * @param  array<int, int>  $childIds
+     */
+    public static function applyMirroredChildNotificationFilter(Builder $childQuery, User $parent, array $childIds): void
+    {
+        $driver = DB::connection()->getDriverName();
+
+        $childQuery->whereIn('notifications.user_id', $childIds)
+            ->whereNotIn('notifications.type', self::PRIVATE_CHILD_NOTIFICATION_TYPES)
+            ->whereNotExists(function ($dup) use ($parent, $driver) {
+                $dup->selectRaw('1')
+                    ->from('notifications as parent_copy')
+                    ->where('parent_copy.user_id', $parent->id)
+                    ->whereColumn('parent_copy.related_user_id', 'notifications.user_id')
+                    ->whereNotNull('parent_copy.subject_code')
+                    ->where('parent_copy.subject_code', '!=', '')
+                    ->whereColumn('parent_copy.subject_code', 'notifications.subject_code')
+                    ->where(function ($typeMatch) {
+                        $typeMatch->whereColumn('parent_copy.type', 'notifications.type')
+                            ->orWhere(function ($absenceFamily) {
+                                $absenceFamily->whereIn('parent_copy.type', ['absence', 'absence_alert', 'absent_alert'])
+                                    ->whereIn('notifications.type', ['absence', 'absence_alert', 'absent_alert']);
+                            });
+                    })
+                    ->whereNotNull('parent_copy.created_at')
+                    ->whereNotNull('notifications.created_at');
+
+                if ($driver === 'pgsql') {
+                    $dup->whereRaw('ABS(EXTRACT(EPOCH FROM (parent_copy.created_at - notifications.created_at))) <= 300');
+                } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
+                    $dup->whereRaw('ABS(TIMESTAMPDIFF(SECOND, parent_copy.created_at, notifications.created_at)) <= 300');
+                } else {
+                    $dup->whereRaw("ABS(strftime('%s', parent_copy.created_at) - strftime('%s', notifications.created_at)) <= 300");
+                }
+            });
+    }
+
     public static function unreadCount(User $parent, ?Collection $childIds = null): int
     {
         $resolvedChildIds = ($childIds ?? $parent->cachedChildren()->pluck('id'))
@@ -96,7 +156,7 @@ class ParentNavigation
             ->unique()
             ->values();
 
-        if ($resolvedChildIds->isEmpty()) {
+        if ($resolvedChildIds->isEmpty() || !self::allowsInAppNotifications($parent)) {
             return Notification::query()
                 ->where('user_id', $parent->id)
                 ->active()
@@ -104,20 +164,24 @@ class ParentNavigation
                 ->count();
         }
 
-        $allUserIds = $resolvedChildIds->all();
+        $childIdArray = $resolvedChildIds->all();
+        $allUserIds = $childIdArray;
         $allUserIds[] = (int) $parent->id;
 
         return Notification::query()
             ->whereIn('user_id', $allUserIds)
             ->active()
             ->where('is_read', false)
-            ->where(function ($query) use ($parent) {
+            ->where(function ($query) use ($parent, $childIdArray) {
                 $query->where('user_id', $parent->id)
-                    ->orWhereNotExists(function ($sub) use ($parent) {
-                        $sub->selectRaw('1')
-                            ->from('parent_notification_reads')
-                            ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
-                            ->where('parent_notification_reads.parent_id', $parent->id);
+                    ->orWhere(function ($childQuery) use ($parent, $childIdArray) {
+                        self::applyMirroredChildNotificationFilter($childQuery, $parent, $childIdArray);
+                        $childQuery->whereNotExists(function ($sub) use ($parent) {
+                            $sub->selectRaw('1')
+                                ->from('parent_notification_reads')
+                                ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
+                                ->where('parent_notification_reads.parent_id', $parent->id);
+                        });
                     });
             })
             ->count();

@@ -80,8 +80,8 @@ class PeerFaceVerifier
         $request = Http::withToken($token)->acceptJson()->timeout(12)
             ->withOptions(['allow_redirects' => false])
             ->withHeaders(['X-Peer-Verification-Id' => $attempt->verification_id]);
-        foreach ($frames as $index => $frame) {
-            $request = $request->attach('frames['.$index.']', $frame->get(), 'frame-'.$index.'.jpg', ['Content-Type' => 'image/jpeg']);
+        foreach (array_values($frames) as $i => $frame) {
+            $request = $request->attach('frames['.$i.']', $frame->get(), 'frame-'.$i.'.jpg', ['Content-Type' => 'image/jpeg']);
         }
 
         $response = $request->post($url, [
@@ -164,8 +164,8 @@ class PeerFaceVerifier
             @chmod($manifestPath, 0600);
 
             $framePaths = [];
-            foreach ($frames as $index => $frame) {
-                $path = $dir . '/live-' . $index . '.jpg';
+            foreach (array_values($frames) as $i => $frame) {
+                $path = $dir . '/live-' . $i . '.jpg';
                 file_put_contents($path, $frame->get());
                 @chmod($path, 0600);
                 $framePaths[] = $path;

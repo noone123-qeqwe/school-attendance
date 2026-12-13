@@ -26,10 +26,11 @@ class CheckAbsences extends Command
     public function handle()
     {
         $this->info('Checking absences for today...');
-        $today = now()->toDateString();
-        
-        // Get all absences that occurred today
-        $todaysAbsences = \App\Models\Attendance::where('status', 'Absent')
+        $today = now('Asia/Manila')->toDateString();
+
+        // Get all unexcused absences/escapes that occurred today
+        $todaysAbsences = \App\Models\Attendance::whereIn('status', ['Absent', 'Escaped'])
+            ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
             ->whereDate('date', $today)
             ->with(['user', 'subject'])
             ->get();
@@ -40,22 +41,50 @@ class CheckAbsences extends Command
             $student = $absence->user;
             $subject = $absence->subject;
 
-            if (!$student || !$subject) continue;
+            if (
+                !$student
+                || !$subject
+                || !$student->isStudent()
+                || !$student->isActive()
+                || $student->student_registration_pending
+                || empty($student->email)
+            ) {
+                continue;
+            }
 
-            // Count total absences for this student in this subject
+            $prefs = is_array($student->notification_preferences) ? $student->notification_preferences : [];
+            if (($prefs['email_notifications'] ?? $prefs['email'] ?? true) === false) {
+                continue;
+            }
+
+            // Count total unexcused absences/escapes for this student in this subject
             $totalAbsences = \App\Models\Attendance::where('user_id', $student->id)
                 ->where('subject_code', $subject->code)
-                ->where('status', 'Absent')
+                ->whereIn('status', ['Absent', 'Escaped'])
+                ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
                 ->count();
 
             // Thresholds: Warning at 3, Critical at 5
             if ($totalAbsences === 3 || $totalAbsences === 5) {
-                // Dispatch email
-                \Illuminate\Support\Facades\Mail::to($student->email)
-                    ->send(new \App\Mail\AbsenceWarning($student, $subject, $totalAbsences));
-                
-                $this->line("Sent warning to {$student->email} for {$subject->code} ({$totalAbsences} absences).");
-                $emailsSent++;
+                $dedupeKey = "absence_threshold_email:{$student->id}:{$subject->code}:{$totalAbsences}";
+                if (!\Illuminate\Support\Facades\Cache::add($dedupeKey, true, now()->addDays(30))) {
+                    continue;
+                }
+
+                try {
+                    \Illuminate\Support\Facades\Mail::to($student->email)
+                        ->send(new \App\Mail\AbsenceWarning($student, $subject, $totalAbsences));
+
+                    $this->line("Sent warning to {$student->email} for {$subject->code} ({$totalAbsences} absences).");
+                    $emailsSent++;
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Cache::forget($dedupeKey);
+                    \Illuminate\Support\Facades\Log::warning('CheckAbsences email dispatch failed', [
+                        'student_id' => $student->id,
+                        'subject_code' => $subject->code,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
             }
         }
 

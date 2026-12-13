@@ -114,13 +114,18 @@ class OtpService
         $ip = request()->ip() ?: 'unknown';
 
         // Resolve client-supplied unique request ID for idempotency (if provided)
-        $resolvedRequestId = $requestId 
-            ?: request()->header('X-Request-Id') 
+        $rawRequestId = $requestId
+            ?: request()->header('X-Request-Id')
             ?: request()->input('request_id');
+        $resolvedRequestId = is_scalar($rawRequestId) && trim((string) $rawRequestId) !== ''
+            ? substr(trim((string) $rawRequestId), 0, 128)
+            : null;
         $logRequestId = $resolvedRequestId ?: ('srv_' . substr(sha1(uniqid('', true)), 0, 8));
 
-        // 1. Idempotency Check: return existing result if exact client request ID was already processed
-        $idempotencyKey = $resolvedRequestId ? ('otp_idemp:' . sha1($resolvedRequestId)) : null;
+        // 1. Idempotency Check: scope strictly by email + purpose + actor + client request ID
+        $idempotencyKey = $resolvedRequestId
+            ? ('otp_idemp:' . sha1($cleanEmail . '|' . $purpose . '|' . ($userId ?? 'guest') . '|' . $resolvedRequestId))
+            : null;
         if ($idempotencyKey && ($cached = Cache::get($idempotencyKey))) {
             Log::info("OTP REQUEST (DUPLICATE IDEMPOTENT)\nRequest ID: {$resolvedRequestId}\nEmail: {$maskedEmail}\nResult: RETURNING_CACHED_RESULT");
             return $cached;
@@ -313,19 +318,31 @@ class OtpService
             ];
         }
 
-        // Look for matching active OTP record (matched by clean identifier, registered email, or user ID)
-        $otpRecord = Otp::where('purpose', $purpose)
-            ->whereCode($cleanCode, $purpose, $userId, $cleanIdentifier, $registeredEmail)
-            ->where('used', false)
-            ->where(function ($query) use ($cleanIdentifier, $userId, $registeredEmail) {
+        $isStrictEmailBound = strtolower(trim($purpose)) === 'change_email';
+        $scopeQuery = static function ($query) use ($isStrictEmailBound, $cleanIdentifier, $userId, $registeredEmail) {
+            if ($isStrictEmailBound) {
+                // Email-change OTPs MUST match the exact recipient email AND user_id so an OTP sent
+                // to the user's old address (or another address) can never verify an unowned new email.
                 $query->where('email', $cleanIdentifier);
-                if ($registeredEmail && $registeredEmail !== $cleanIdentifier) {
-                    $query->orWhere('email', $registeredEmail);
-                }
                 if ($userId) {
-                    $query->orWhere('user_id', $userId);
+                    $query->where('user_id', $userId);
                 }
-            })
+                return;
+            }
+            $query->where('email', $cleanIdentifier);
+            if ($registeredEmail && $registeredEmail !== $cleanIdentifier) {
+                $query->orWhere('email', $registeredEmail);
+            }
+            if ($userId) {
+                $query->orWhere('user_id', $userId);
+            }
+        };
+
+        // Look for matching active OTP record
+        $otpRecord = Otp::where('purpose', $purpose)
+            ->whereCode($cleanCode, $purpose, $userId, $cleanIdentifier, $isStrictEmailBound ? null : $registeredEmail)
+            ->where('used', false)
+            ->where($scopeQuery)
             ->latest()
             ->first();
 
@@ -333,17 +350,9 @@ class OtpService
         if (!$otpRecord) {
             // Check if there was an expired code with this value
             $expired = Otp::where('purpose', $purpose)
-                ->whereCode($cleanCode, $purpose, $userId, $cleanIdentifier, $registeredEmail)
+                ->whereCode($cleanCode, $purpose, $userId, $cleanIdentifier, $isStrictEmailBound ? null : $registeredEmail)
                 ->where('expires_at', '<=', now())
-                ->where(function ($query) use ($cleanIdentifier, $userId, $registeredEmail) {
-                    $query->where('email', $cleanIdentifier);
-                    if ($registeredEmail && $registeredEmail !== $cleanIdentifier) {
-                        $query->orWhere('email', $registeredEmail);
-                    }
-                    if ($userId) {
-                        $query->orWhere('user_id', $userId);
-                    }
-                })
+                ->where($scopeQuery)
                 ->latest()
                 ->first();
 
@@ -503,7 +512,7 @@ class OtpService
             ];
         }
 
-        $query = User::where('email', $clean);
+        $query = User::withTrashed()->where('email', $clean);
         if ($ignoreUserId) {
             $query->where('id', '!=', $ignoreUserId);
         }

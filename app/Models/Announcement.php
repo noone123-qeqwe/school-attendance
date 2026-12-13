@@ -54,7 +54,7 @@ class Announcement extends Model
         }
 
         $courseNames = [];
-        $sectionNames = [];
+        $sectionContexts = [];
         $departmentNames = [];
         $subjectIds = [];
         $roleAudiences = ['All'];
@@ -62,7 +62,13 @@ class Announcement extends Model
         if ($user->isStudent()) {
             $roleAudiences[] = 'Student';
             if (!empty($user->course)) $courseNames[] = (string) $user->course;
-            if (!empty($user->section)) $sectionNames[] = (string) $user->section;
+            if (!empty($user->section)) {
+                $sectionContexts[] = [
+                    'section' => (string) $user->section,
+                    'course' => (string) ($user->course ?? ''),
+                    'year_level' => (string) ($user->year_level ?? ''),
+                ];
+            }
             if (!empty($user->department)) $departmentNames[] = (string) $user->department;
             $subjectIds = $user->getAllSubjects()->pluck('id')->map(fn ($id) => (int) $id)->all();
         } elseif ($user->isParent()) {
@@ -71,7 +77,13 @@ class Announcement extends Model
             $scheduleService = app(\App\Services\StudentScheduleService::class);
             foreach ($children as $child) {
                 if (!empty($child->course)) $courseNames[] = (string) $child->course;
-                if (!empty($child->section)) $sectionNames[] = (string) $child->section;
+                if (!empty($child->section)) {
+                    $sectionContexts[] = [
+                        'section' => (string) $child->section,
+                        'course' => (string) ($child->course ?? ''),
+                        'year_level' => (string) ($child->year_level ?? ''),
+                    ];
+                }
                 if (!empty($child->department)) $departmentNames[] = (string) $child->department;
                 foreach ($scheduleService->subjectsFor($child) as $subj) {
                     $subjectIds[] = (int) $subj->id;
@@ -84,7 +96,7 @@ class Announcement extends Model
         }
 
         $courseIds = $this->resolveCourseTargetIds($courseNames);
-        $sectionIds = $this->resolveSectionTargetIds($sectionNames);
+        $sectionIds = $this->resolveSectionTargetIds($sectionContexts);
         $departmentIds = $this->resolveDepartmentTargetIds($departmentNames);
         $subjectIds = array_values(array_unique(array_filter($subjectIds)));
 
@@ -133,22 +145,64 @@ class Announcement extends Model
             : \Illuminate\Support\Facades\Cache::remember('announce_course_ids:' . md5(implode('|', $clean)), now()->addMinutes(5), $resolver);
     }
 
-    /** @param string[] $names @return int[] */
-    private function resolveSectionTargetIds(array $names): array
+    /**
+     * Resolve Section IDs scoped to each student/child's (course, year_level, section) cohort
+     * so identically named sections across different courses/years never cross-leak announcements.
+     *
+     * @param array<int, array{section: string, course: string, year_level: string}> $contexts
+     * @return int[]
+     */
+    private function resolveSectionTargetIds(array $contexts): array
     {
-        $clean = array_values(array_unique(array_filter(array_map('trim', $names))));
-        if ($clean === []) {
+        $normalized = [];
+        foreach ($contexts as $ctx) {
+            $section = mb_strtolower(trim((string) ($ctx['section'] ?? '')));
+            if ($section === '') {
+                continue;
+            }
+            $course = mb_strtolower(trim((string) ($ctx['course'] ?? '')));
+            $year = trim((string) ($ctx['year_level'] ?? ''));
+            $normalized["{$course}|{$year}|{$section}"] = [
+                'section' => $section,
+                'course' => $course,
+                'year_level' => $year,
+            ];
+        }
+
+        if ($normalized === []) {
             return [];
         }
 
-        $resolver = static fn (): array => Section::whereIn('name', $clean)
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        $resolver = static function () use ($normalized): array {
+            $ids = [];
+            foreach ($normalized as $ctx) {
+                $query = Section::query()
+                    ->whereRaw('LOWER(TRIM(name)) = ?', [$ctx['section']]);
+
+                if ($ctx['year_level'] !== '') {
+                    if (!ctype_digit($ctx['year_level'])) {
+                        continue;
+                    }
+                    $query->where('year_level', (int) $ctx['year_level']);
+                }
+                if ($ctx['course'] !== '') {
+                    $query->whereHas('course', function ($q) use ($ctx) {
+                        $q->whereRaw('LOWER(TRIM(code)) = ?', [$ctx['course']])
+                          ->orWhereRaw('LOWER(TRIM(name)) = ?', [$ctx['course']]);
+                    });
+                }
+
+                foreach ($query->pluck('id') as $id) {
+                    $ids[] = (int) $id;
+                }
+            }
+
+            return array_values(array_unique($ids));
+        };
 
         return app()->runningUnitTests()
             ? $resolver()
-            : \Illuminate\Support\Facades\Cache::remember('announce_section_ids:' . md5(implode('|', $clean)), now()->addMinutes(5), $resolver);
+            : \Illuminate\Support\Facades\Cache::remember('announce_section_ids_v2:' . md5(implode(';', array_keys($normalized))), now()->addMinutes(5), $resolver);
     }
 
     /** @param string[] $names @return int[] */

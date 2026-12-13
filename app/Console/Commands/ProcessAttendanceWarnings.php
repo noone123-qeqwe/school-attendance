@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use App\Models\User;
 use App\Models\Setting;
 use App\Models\Warning;
@@ -32,25 +33,33 @@ class ProcessAttendanceWarnings extends Command
                         ->count();
 
                     if ($absences >= $threshold) {
-                        // Check if warning already sent recently (within 30 days to avoid spamming)
-                        $recentWarning = Warning::where('user_id', $student->id)
-                            ->where('type', 'system_absence_threshold')
-                            ->where('created_at', '>=', Carbon::now()->subDays(30))
-                            ->exists();
+                        $created = DB::transaction(function () use ($student, $absences): bool {
+                            User::whereKey($student->id)->lockForUpdate()->first();
 
-                        if (!$recentWarning) {
-                            try {
-                                Warning::create([
-                                    'user_id' => $student->id,
-                                    'subject_code' => 'General',
-                                    'type' => 'system_absence_threshold',
-                                    'message' => "Automated System Warning: You have reached {$absences} unexcused absences. Please contact the counselor.",
-                                    'sent_by' => null,
-                                ]);
-                            } catch (\Illuminate\Database\QueryException) {
-                                continue;
+                            // Check if warning already sent recently (within 30 days to avoid spamming)
+                            $recentWarning = Warning::where('user_id', $student->id)
+                                ->where('subject_code', 'General')
+                                ->where('type', 'system_absence_threshold')
+                                ->where('created_at', '>=', Carbon::now()->subDays(30))
+                                ->lockForUpdate()
+                                ->exists();
+
+                            if ($recentWarning) {
+                                return false;
                             }
 
+                            Warning::create([
+                                'user_id' => $student->id,
+                                'subject_code' => 'General',
+                                'type' => 'system_absence_threshold',
+                                'message' => "Automated System Warning: You have reached {$absences} unexcused absences. Please contact the counselor.",
+                                'sent_by' => null,
+                            ]);
+
+                            return true;
+                        }, 3);
+
+                        if ($created) {
                             Notification::create([
                                 'user_id' => $student->id,
                                 'sent_by' => null,
@@ -67,7 +76,7 @@ class ProcessAttendanceWarnings extends Command
                                     continue;
                                 }
                                 $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
-                                if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+                                if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
                                     continue;
                                 }
                                 Notification::create([

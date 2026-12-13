@@ -75,7 +75,7 @@ class CalendarController extends Controller
             ->where('student_registration_pending', false)
             ->where('id', '!=', Auth::id())
             ->whereIn('role', ['student', 'parent', 'teacher'])
-            ->where('name', 'like', "%{$escaped}%");
+            ->whereLike('name', "%{$escaped}%", caseSensitive: false);
 
         if ($role === 'Student') {
             $query->where('role', 'student');
@@ -204,31 +204,6 @@ class CalendarController extends Controller
             }
 
             DB::commit();
-
-            // Batch-insert MeetingInviteNotifications for all invitees
-            $authId = Auth::id();
-            $now = now();
-            $inviteMessage = "You have been invited to a meeting: {$event->name} on {$event->date->format('M d, Y')} at {$event->start_time->format('h:i A')}.";
-            $notificationsToInsert = [];
-            foreach ($userIdsToInvite as $uid) {
-                if ((int) $uid !== (int) $authId) {
-                    $notificationsToInsert[] = [
-                        'user_id' => $uid,
-                        'sent_by' => $authId,
-                        'type' => 'calendar_invite',
-                        'message' => $inviteMessage,
-                        'is_read' => false,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
-                }
-            }
-            if ($notificationsToInsert !== []) {
-                \App\Models\Notification::insert($notificationsToInsert);
-            }
-
-            return response()->json(['success' => true, 'event' => $event])
-                ->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Teacher meeting creation failed.', [
@@ -241,6 +216,50 @@ class CalendarController extends Controller
                 'message' => 'Failed to schedule meeting. Please try again.',
             ], 500);
         }
+
+        // Non-blocking post-commit notifications (never roll back or return 500 after event creation)
+        try {
+            $authId = Auth::id();
+            $now = now();
+            $inviteMessage = "You have been invited to a meeting: {$event->name} on {$event->date->format('M d, Y')} at {$event->start_time->format('h:i A')}.";
+            $activeInvitees = User::whereIn('id', $userIdsToInvite)
+                ->where('id', '!=', $authId)
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+                ->get(['id', 'role', 'notification_preferences']);
+            $notificationsToInsert = [];
+            foreach ($activeInvitees as $invitee) {
+                $prefs = is_array($invitee->notification_preferences) ? $invitee->notification_preferences : [];
+                if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
+                    continue;
+                }
+                $notificationsToInsert[] = [
+                    'user_id' => $invitee->id,
+                    'sent_by' => $authId,
+                    'type' => 'calendar_invite',
+                    'message' => $inviteMessage,
+                    'is_read' => false,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            if ($notificationsToInsert !== []) {
+                \App\Models\Notification::insert($notificationsToInsert);
+            }
+            foreach ($activeInvitees as $invitee) {
+                if ($invitee->role === 'student') {
+                    \App\View\Composers\SidebarComposer::forgetStudentCache((int) $invitee->id);
+                } elseif ($invitee->role === 'teacher') {
+                    \App\View\Composers\SidebarComposer::forgetTeacherCache((int) $invitee->id);
+                } elseif ($invitee->role === 'parent') {
+                    \App\View\Composers\SidebarComposer::forgetParentCache((int) $invitee->id);
+                }
+            }
+        } catch (\Throwable $notifyErr) {
+            Log::warning('Teacher meeting invite notifications failed.', ['event_id' => $event->id, 'error' => $notifyErr->getMessage()]);
+        }
+
+        return response()->json(['success' => true, 'event' => $event])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     /**
@@ -251,7 +270,7 @@ class CalendarController extends Controller
         $this->authorize('update', $event);
 
         $request->validate([
-            'date' => 'required_with:start_time|date',
+            'date' => 'nullable|required_with:start_time|date',
             'start_time' => 'nullable|date_format:H:i',
             'end_time' => 'nullable|date_format:H:i',
             'location' => 'nullable|string|max:255',
@@ -263,18 +282,10 @@ class CalendarController extends Controller
                 ->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
-        $newDate = $request->date ? Carbon::parse($request->date)->format('Y-m-d') : $event->date->format('Y-m-d');
-        $newStart = $request->filled('start_time')
-            ? Carbon::createFromFormat('H:i', (string) $request->start_time)->format('H:i:s')
-            : $event->start_time->format('H:i:s');
-        $newEnd = $request->filled('end_time')
-            ? Carbon::createFromFormat('H:i', (string) $request->end_time)->format('H:i:s')
-            : $event->end_time->format('H:i:s');
-        $newLocation = $request->has('location') ? $request->location : $event->location;
-
-        if ($newEnd <= $newStart) {
-            return response()->json(['message' => 'End time must be after start time.'], 422);
-        }
+        $newDate = null;
+        $newStart = null;
+        $newEnd = null;
+        $newLocation = null;
 
         DB::beginTransaction();
         try {
@@ -285,9 +296,28 @@ class CalendarController extends Controller
                     ->header('Cache-Control', 'private, no-store, max-age=0');
             }
 
-            $timeChanged = ($newDate !== $lockedEvent->date->format('Y-m-d')) ||
-                           ($newStart !== $lockedEvent->start_time->format('H:i:s')) ||
-                           ($newEnd !== $lockedEvent->end_time->format('H:i:s'));
+            // Compute fallback values from the locked row to eliminate concurrent TOCTOU lost updates.
+            $existingDate = $lockedEvent->date->format('Y-m-d');
+            $existingStart = $lockedEvent->start_time?->format('H:i:s');
+            $existingEnd = $lockedEvent->end_time?->format('H:i:s');
+
+            $newDate = $request->date ? Carbon::parse($request->date)->format('Y-m-d') : $existingDate;
+            $newStart = $request->filled('start_time')
+                ? Carbon::createFromFormat('H:i', (string) $request->start_time)->format('H:i:s')
+                : $existingStart;
+            $newEnd = $request->filled('end_time')
+                ? Carbon::createFromFormat('H:i', (string) $request->end_time)->format('H:i:s')
+                : $existingEnd;
+            $newLocation = $request->has('location') ? $request->location : $lockedEvent->location;
+
+            if ($newStart !== null && $newEnd !== null && $newEnd <= $newStart) {
+                DB::rollBack();
+                return response()->json(['message' => 'End time must be after start time.'], 422);
+            }
+
+            $timeChanged = ($newDate !== $existingDate) ||
+                           ($newStart !== $existingStart) ||
+                           ($newEnd !== $existingEnd);
             $locationChanged = $newLocation !== $lockedEvent->location;
 
             if (!$timeChanged && !$locationChanged) {
@@ -295,12 +325,12 @@ class CalendarController extends Controller
                 return response()->json(['message' => 'No changes provided for reschedule.'], 422);
             }
 
-            // Log the reschedule
+            // Log the reschedule using strict H:i:s TIME strings (never full Carbon datetimes).
             EventRescheduleLog::create([
                 'event_id' => $lockedEvent->id,
                 'changed_by' => Auth::id(),
-                'old_start' => $lockedEvent->start_time,
-                'old_end' => $lockedEvent->end_time,
+                'old_start' => $existingStart,
+                'old_end' => $existingEnd,
                 'new_start' => $newStart,
                 'new_end' => $newEnd,
                 'old_location' => $lockedEvent->location,
@@ -308,10 +338,10 @@ class CalendarController extends Controller
                 'reason' => $request->reschedule_reason
             ]);
 
-            // If it's the first reschedule, save original fields
+            // If it's the first reschedule, save original fields as H:i:s TIME strings
             if ($lockedEvent->status !== 'rescheduled') {
-                $lockedEvent->original_start = $lockedEvent->start_time;
-                $lockedEvent->original_end = $lockedEvent->end_time;
+                $lockedEvent->original_start = $existingStart;
+                $lockedEvent->original_end = $existingEnd;
                 $lockedEvent->original_location = $lockedEvent->location;
             }
 
@@ -328,36 +358,6 @@ class CalendarController extends Controller
             $event = $lockedEvent;
 
             DB::commit();
-
-            // Batch-insert EventRescheduledNotifications for all attendees
-            $attendees = $event->attendees()->pluck('users.id');
-            $formattedDate = Carbon::parse($newDate)->format('M d, Y');
-            $formattedTime = $newStart
-                ? Carbon::parse((string) $newStart)->format('h:i A')
-                : 'All Day';
-            $authId = Auth::id();
-            $now = now();
-            $rescheduleMessage = "The event '{$event->name}' has been rescheduled to {$formattedDate} at {$formattedTime}. Reason: {$request->reschedule_reason}";
-            $rescheduleNotifications = [];
-            foreach ($attendees as $uid) {
-                if ((int) $uid !== (int) $authId) {
-                    $rescheduleNotifications[] = [
-                        'user_id' => $uid,
-                        'sent_by' => $authId,
-                        'type' => 'calendar_reschedule',
-                        'message' => $rescheduleMessage,
-                        'is_read' => false,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
-                }
-            }
-            if ($rescheduleNotifications !== []) {
-                \App\Models\Notification::insert($rescheduleNotifications);
-            }
-
-            return response()->json(['success' => true, 'event' => $event])
-                ->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Teacher calendar reschedule failed.', [
@@ -371,5 +371,53 @@ class CalendarController extends Controller
                 'message' => 'Failed to reschedule event. Please try again.',
             ], 500);
         }
+
+        // Non-blocking post-commit notifications respecting active status & preferences
+        try {
+            $authId = Auth::id();
+            $activeAttendees = $event->attendees()
+                ->where('users.id', '!=', $authId)
+                ->where(fn ($q) => $q->where('users.is_active', true)->orWhereNull('users.is_active'))
+                ->get(['users.id', 'users.role', 'users.notification_preferences']);
+            $formattedDate = Carbon::parse((string) $newDate)->format('M d, Y');
+            $formattedTime = $newStart
+                ? Carbon::parse((string) $newStart)->format('h:i A')
+                : 'All Day';
+            $now = now();
+            $rescheduleMessage = "The event '{$event->name}' has been rescheduled to {$formattedDate} at {$formattedTime}. Reason: {$request->reschedule_reason}";
+            $rescheduleNotifications = [];
+            foreach ($activeAttendees as $attendee) {
+                $prefs = is_array($attendee->notification_preferences) ? $attendee->notification_preferences : [];
+                if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
+                    continue;
+                }
+                $rescheduleNotifications[] = [
+                    'user_id' => $attendee->id,
+                    'sent_by' => $authId,
+                    'type' => 'calendar_reschedule',
+                    'message' => $rescheduleMessage,
+                    'is_read' => false,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            if ($rescheduleNotifications !== []) {
+                \App\Models\Notification::insert($rescheduleNotifications);
+            }
+            foreach ($activeAttendees as $attendee) {
+                if ($attendee->role === 'student') {
+                    \App\View\Composers\SidebarComposer::forgetStudentCache((int) $attendee->id);
+                } elseif ($attendee->role === 'teacher') {
+                    \App\View\Composers\SidebarComposer::forgetTeacherCache((int) $attendee->id);
+                } elseif ($attendee->role === 'parent') {
+                    \App\View\Composers\SidebarComposer::forgetParentCache((int) $attendee->id);
+                }
+            }
+        } catch (\Throwable $notifyErr) {
+            Log::warning('Teacher reschedule notifications failed.', ['event_id' => $event->id, 'error' => $notifyErr->getMessage()]);
+        }
+
+        return response()->json(['success' => true, 'event' => $event])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }

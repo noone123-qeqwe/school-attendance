@@ -14,6 +14,7 @@ use App\Models\Warning;
 use App\Http\Requests\RegisterUserRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -116,7 +117,7 @@ class AdminController extends Controller
             ->where('users.role', 'student')
             ->whereNull('users.deleted_at')
             ->whereBetween('attendances.date', [$startStr, $endStr])
-            ->selectRaw("attendances.date, CASE WHEN attendances.status = 'Excused' OR attendances.excused = TRUE THEN 'Excused' ELSE attendances.status END as effective_status, COUNT(*) as total")
+            ->selectRaw("attendances.date, CASE WHEN attendances.status = 'Excused' OR attendances.excused = TRUE THEN 'Excused' WHEN attendances.status = 'Escaped' THEN 'Absent' ELSE attendances.status END as effective_status, COUNT(*) as total")
             ->groupBy('attendances.date', 'effective_status')
             ->toBase()
             ->get();
@@ -229,7 +230,7 @@ class AdminController extends Controller
         $query = User::query()
             ->where('role', 'student')
             ->with('deviceBinding')
-            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
+            ->withCount(['attendances as absent_count' => fn ($q) => $q->whereIn('status', ['Absent', 'Escaped'])->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
 
         if ($status === 'active') {
             $query->whereNull('deleted_at')->where(function($q) {
@@ -247,15 +248,15 @@ class AdminController extends Controller
             $query->withTrashed();
         }
 
-        if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
-        if ($request->filled('semester'))   $query->where('semester', $request->semester);
-        if ($request->filled('course'))     $query->where('course', $request->course);
+        if (is_scalar($request->input('year_level')) && trim((string) $request->input('year_level')) !== '') $query->where('year_level', trim((string) $request->input('year_level')));
+        if (is_scalar($request->input('semester')) && trim((string) $request->input('semester')) !== '')     $query->where('semester', trim((string) $request->input('semester')));
+        if (is_scalar($request->input('course')) && trim((string) $request->input('course')) !== '')         $query->where('course', trim((string) $request->input('course')));
         if ($request->filled('search') && is_string($request->search)) {
             $q = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q2) => $q2
-                ->where('name', 'like', "%{$q}%")
-                ->orWhere('student_number', 'like', "%{$q}%")
-                ->orWhere('email', 'like', "%{$q}%")
+                ->whereLike('name', "%{$q}%", caseSensitive: false)
+                ->orWhereLike('student_number', "%{$q}%", caseSensitive: false)
+                ->orWhereLike('email', "%{$q}%", caseSensitive: false)
             );
         }
 
@@ -268,7 +269,7 @@ class AdminController extends Controller
          $nextStudentId = User::previewNextStudentNumber();
          $sections = Section::query()
              ->with('course')
-             ->whereHas('course', fn ($query) => $query->where('code', 'BSCS'))
+             ->whereHas('course', fn ($query) => $query->whereRaw('LOWER(TRIM(code)) = ?', ['bscs']))
              ->orderBy('year_level')
              ->orderBy('name')
              ->get();
@@ -337,7 +338,7 @@ class AdminController extends Controller
     {
         $query = User::where('role', 'student')
             ->with('deviceBinding')
-            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
+            ->withCount(['attendances as absent_count' => fn ($q) => $q->whereIn('status', ['Absent', 'Escaped'])->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
 
         $status = $request->input('status', 'active');
         if ($status === 'pending') {
@@ -356,15 +357,15 @@ class AdminController extends Controller
             })->where('student_registration_pending', false);
         }
 
-        if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
-        if ($request->filled('semester'))   $query->where('semester', $request->semester);
-        if ($request->filled('course'))     $query->where('course', $request->course);
+        if (is_scalar($request->input('year_level')) && trim((string) $request->input('year_level')) !== '') $query->where('year_level', trim((string) $request->input('year_level')));
+        if (is_scalar($request->input('semester')) && trim((string) $request->input('semester')) !== '')     $query->where('semester', trim((string) $request->input('semester')));
+        if (is_scalar($request->input('course')) && trim((string) $request->input('course')) !== '')         $query->where('course', trim((string) $request->input('course')));
         if ($request->filled('search') && is_string($request->search)) {
             $q = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q2) => $q2
-                ->where('name', 'like', "%{$q}%")
-                ->orWhere('student_number', 'like', "%{$q}%")
-                ->orWhere('email', 'like', "%{$q}%")
+                ->whereLike('name', "%{$q}%", caseSensitive: false)
+                ->orWhereLike('student_number', "%{$q}%", caseSensitive: false)
+                ->orWhereLike('email', "%{$q}%", caseSensitive: false)
             );
         }
 
@@ -419,21 +420,31 @@ class AdminController extends Controller
         $query = User::where('role', 'student')
             ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
             ->where('student_registration_pending', false)
-            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
+            ->withCount(['attendances as absent_count' => fn ($q) => $q->whereIn('status', ['Absent', 'Escaped'])->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
 
-        if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
-        if ($request->filled('semester'))   $query->where('semester', $request->semester);
-        if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('search') && is_string($request->search)) {
-            $escaped = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
+        $yearFilter = is_scalar($request->input('year_level')) ? trim((string) $request->input('year_level')) : '';
+        $semFilter = is_scalar($request->input('semester')) ? trim((string) $request->input('semester')) : '';
+        $courseFilter = is_scalar($request->input('course')) ? trim((string) $request->input('course')) : '';
+        $searchFilter = is_string($request->input('search')) ? mb_substr(trim($request->input('search')), 0, 100) : '';
+
+        if ($yearFilter !== '')   $query->where('year_level', $yearFilter);
+        if ($semFilter !== '')    $query->where('semester', $semFilter);
+        if ($courseFilter !== '') $query->where('course', $courseFilter);
+        if ($searchFilter !== '') {
+            $escaped = addcslashes($searchFilter, '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', "%{$escaped}%")
-                ->orWhere('student_number', 'like', "%{$escaped}%")
+                ->whereLike('name', "%{$escaped}%", caseSensitive: false)
+                ->orWhereLike('student_number', "%{$escaped}%", caseSensitive: false)
             );
         }
 
         $students = $query->orderBy('year_level')->orderBy('name')->limit(500)->get();
-        $filters = $request->only(['year_level', 'semester', 'course', 'search']);
+        $filters = [
+            'year_level' => $yearFilter !== '' ? $yearFilter : null,
+            'semester'   => $semFilter !== '' ? $semFilter : null,
+            'course'     => $courseFilter !== '' ? $courseFilter : null,
+            'search'     => $searchFilter !== '' ? $searchFilter : null,
+        ];
 
         return response()
             ->view('admin.students.preview', compact('students', 'filters'))
@@ -445,21 +456,31 @@ class AdminController extends Controller
         $query = User::where('role', 'student')
             ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
             ->where('student_registration_pending', false)
-            ->withCount(['attendances as absent_count' => fn ($q) => $q->where('status', 'Absent')->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
+            ->withCount(['attendances as absent_count' => fn ($q) => $q->whereIn('status', ['Absent', 'Escaped'])->where(fn ($s) => $s->where('excused', false)->orWhereNull('excused'))]);
 
-        if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
-        if ($request->filled('semester'))   $query->where('semester', $request->semester);
-        if ($request->filled('course'))     $query->where('course', $request->course);
-        if ($request->filled('search') && is_string($request->search)) {
-            $escaped = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
+        $yearFilter = is_scalar($request->input('year_level')) ? trim((string) $request->input('year_level')) : '';
+        $semFilter = is_scalar($request->input('semester')) ? trim((string) $request->input('semester')) : '';
+        $courseFilter = is_scalar($request->input('course')) ? trim((string) $request->input('course')) : '';
+        $searchFilter = is_string($request->input('search')) ? mb_substr(trim($request->input('search')), 0, 100) : '';
+
+        if ($yearFilter !== '')   $query->where('year_level', $yearFilter);
+        if ($semFilter !== '')    $query->where('semester', $semFilter);
+        if ($courseFilter !== '') $query->where('course', $courseFilter);
+        if ($searchFilter !== '') {
+            $escaped = addcslashes($searchFilter, '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', "%{$escaped}%")
-                ->orWhere('student_number', 'like', "%{$escaped}%")
+                ->whereLike('name', "%{$escaped}%", caseSensitive: false)
+                ->orWhereLike('student_number', "%{$escaped}%", caseSensitive: false)
             );
         }
 
         $students = $query->orderBy('year_level')->orderBy('name')->limit(2000)->get();
-        $filters = $request->only(['year_level', 'semester', 'course', 'search']);
+        $filters = [
+            'year_level' => $yearFilter !== '' ? $yearFilter : null,
+            'semester'   => $semFilter !== '' ? $semFilter : null,
+            'course'     => $courseFilter !== '' ? $courseFilter : null,
+            'search'     => $searchFilter !== '' ? $searchFilter : null,
+        ];
 
         $pdf = Pdf::loadView('admin.students.pdf', compact('students', 'filters'))
             ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
@@ -474,14 +495,14 @@ class AdminController extends Controller
             ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
             ->where('student_registration_pending', false);
 
-        if ($request->filled('year_level')) $query->where('year_level', $request->year_level);
-        if ($request->filled('semester'))   $query->where('semester', $request->semester);
-        if ($request->filled('course'))     $query->where('course', $request->course);
+        if (is_scalar($request->input('year_level')) && trim((string) $request->input('year_level')) !== '') $query->where('year_level', trim((string) $request->input('year_level')));
+        if (is_scalar($request->input('semester')) && trim((string) $request->input('semester')) !== '')     $query->where('semester', trim((string) $request->input('semester')));
+        if (is_scalar($request->input('course')) && trim((string) $request->input('course')) !== '')         $query->where('course', trim((string) $request->input('course')));
         if ($request->filled('search') && is_string($request->search)) {
             $escaped = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', "%{$escaped}%")
-                ->orWhere('student_number', 'like', "%{$escaped}%")
+                ->whereLike('name', "%{$escaped}%", caseSensitive: false)
+                ->orWhereLike('student_number', "%{$escaped}%", caseSensitive: false)
             );
         }
 
@@ -632,7 +653,7 @@ class AdminController extends Controller
                         $skipped++;
                         continue;
                     }
-                    $course        = ($courseIdx !== null && isset($row[$courseIdx]) && trim((string) $row[$courseIdx]) !== '') ? mb_substr(trim((string) $row[$courseIdx]), 0, 50) : 'BSCS';
+                    $course        = ($courseIdx !== null && isset($row[$courseIdx]) && trim((string) $row[$courseIdx]) !== '') ? mb_substr(trim((string) $row[$courseIdx]), 0, 50) : null;
                     $rawYear       = ($yearIdx !== null && isset($row[$yearIdx])) ? trim((string) $row[$yearIdx]) : '';
                     $yearLevel     = ($rawYear !== '' && ctype_digit($rawYear) && (int) $rawYear >= 1 && (int) $rawYear <= 4) ? (int) $rawYear : null;
                     $rawSem        = ($semIdx !== null && isset($row[$semIdx])) ? trim((string) $row[$semIdx]) : '';
@@ -673,7 +694,7 @@ class AdminController extends Controller
                                     'name'              => $name,
                                     'email'             => $email,
                                     'student_number'    => $studentNumber ?: $existing->student_number,
-                                    'course'            => $course,
+                                    'course'            => $course ?? $existing->course,
                                     'year_level'        => $yearLevel ?? $existing->year_level,
                                     'semester'          => $semester ?? $existing->semester,
                                     'section'           => $sectionInput !== '' ? $sectionInput : $existing->section,
@@ -719,7 +740,7 @@ class AdminController extends Controller
                                     'name'                 => $name,
                                     'email'                => $email,
                                     'student_number'       => $studentNumber,
-                                    'course'               => $course,
+                                    'course'               => $course ?? 'BSCS',
                                     'year_level'           => $yearLevel,
                                     'semester'             => $semester,
                                     'section'              => $sectionInput !== '' ? $sectionInput : null,
@@ -775,7 +796,7 @@ class AdminController extends Controller
         $totalExcused = $records->filter(fn ($a) => (bool) $a->excused || $a->status === 'Excused')->count();
         $totalPresent = $records->filter(fn ($a) => !$a->excused && $a->status === 'Present')->count();
         $totalLate    = $records->filter(fn ($a) => !$a->excused && $a->status === 'Late')->count();
-        $totalAbsent  = $records->filter(fn ($a) => !$a->excused && $a->status === 'Absent')->count();
+        $totalAbsent  = $records->filter(fn ($a) => !$a->excused && in_array($a->status, ['Absent', 'Escaped'], true))->count();
         $total        = $records->count();
         $rate         = $total > 0 ? round((($totalPresent + $totalLate + $totalExcused) / $total) * 100) : 0;
 
@@ -924,23 +945,46 @@ class AdminController extends Controller
 
         $messageText = $messages[$request->type];
 
-        try {
-            $created = DB::transaction(function () use ($student, $request, $messageText, $admin): bool {
-                $exists = Warning::where('user_id', $student->id)
-                    ->where('subject_code', $request->subject_code)
-                    ->lockForUpdate()
-                    ->exists();
-                if ($exists) {
-                    return false;
-                }
+        $severityRank = [
+            'custom' => 1,
+            'warning_2' => 2,
+            'warning_3' => 3,
+            'warning_consecutive_3' => 4,
+        ];
 
-                Warning::create([
-                    'user_id' => $student->id,
-                    'subject_code' => $request->subject_code,
-                    'type' => $request->type,
-                    'message' => $messageText,
-                    'sent_by' => $admin->id,
-                ]);
+        try {
+            $created = DB::transaction(function () use ($student, $request, $messageText, $admin, $severityRank): bool {
+                // Serialize all warning mutations for this student across Postgres/MySQL/SQLite
+                User::whereKey($student->id)->lockForUpdate()->first();
+
+                $existingRows = Warning::where('user_id', $student->id)
+                    ->where('subject_code', $request->subject_code)
+                    ->whereIn('type', array_keys($severityRank))
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($existingRows->isNotEmpty()) {
+                    $highestExisting = $existingRows->sortByDesc(fn (Warning $w) => $severityRank[$w->type] ?? 0)->first();
+                    $maxOldRank = $severityRank[$highestExisting->type] ?? 0;
+                    $newRank = $severityRank[$request->type] ?? 0;
+                    if ($newRank <= $maxOldRank) {
+                        return false;
+                    }
+                    $highestExisting->update([
+                        'type' => $request->type,
+                        'message' => $messageText,
+                        'sent_by' => $admin->id,
+                    ]);
+                } else {
+                    Warning::create([
+                        'user_id' => $student->id,
+                        'subject_code' => $request->subject_code,
+                        'type' => $request->type,
+                        'message' => $messageText,
+                        'sent_by' => $admin->id,
+                    ]);
+                }
 
                 Notification::create([
                     'user_id' => $student->id,
@@ -951,7 +995,7 @@ class AdminController extends Controller
                 ]);
 
                 return true;
-            });
+            }, 3);
         } catch (\Illuminate\Database\QueryException $e) {
             return back()->with('error', 'This student is already warned for this subject.');
         }
@@ -964,11 +1008,7 @@ class AdminController extends Controller
 
         // Also notify active linked parents (respecting in-app preferences)
         foreach ($student->parents()->get() as $parent) {
-            if (!$parent->isActive()) {
-                continue;
-            }
-            $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
-            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+            if (!$parent->isActive() || !\App\Support\ParentNavigation::allowsInAppNotifications($parent)) {
                 continue;
             }
             Notification::create([
@@ -1001,9 +1041,10 @@ class AdminController extends Controller
     public function editStudent(User $student)
     {
         abort_unless($student->role === 'student', 404);
+        $studentCourse = mb_strtolower(trim((string) ($student->course ?: 'BSCS')));
         $sections = Section::query()
             ->with('course')
-            ->whereHas('course', fn ($query) => $query->where('code', $student->course ?: 'BSCS'))
+            ->whereHas('course', fn ($query) => $query->whereRaw('LOWER(TRIM(code)) = ?', [$studentCourse]))
             ->orderBy('year_level')
             ->orderBy('name')
             ->get();
@@ -1110,10 +1151,10 @@ class AdminController extends Controller
         if ($request->filled('search') && is_string($request->input('search'))) {
             $searchEscaped = addcslashes(mb_substr(trim($request->input('search')), 0, 100), '%_\\');
             $query->where(fn ($q) => $q
-                ->where('name', 'like', '%' . $searchEscaped . '%')
-                ->orWhere('code', 'like', '%' . $searchEscaped . '%')
+                ->whereLike('name', '%' . $searchEscaped . '%', caseSensitive: false)
+                ->orWhereLike('code', '%' . $searchEscaped . '%', caseSensitive: false)
                 ->orWhereHas('instructorUser', function ($sub) use ($searchEscaped) {
-                    $sub->where('name', 'like', '%' . $searchEscaped . '%');
+                    $sub->whereLike('name', '%' . $searchEscaped . '%', caseSensitive: false);
                 })
             );
         }
@@ -1141,10 +1182,10 @@ class AdminController extends Controller
         if ($request->filled('search') && is_string($request->input('search'))) {
             $searchEscaped = addcslashes(mb_substr(trim($request->input('search')), 0, 100), '%_\\');
             $query->where(fn ($q) => $q
-                ->where('name', 'like', '%' . $searchEscaped . '%')
-                ->orWhere('code', 'like', '%' . $searchEscaped . '%')
+                ->whereLike('name', '%' . $searchEscaped . '%', caseSensitive: false)
+                ->orWhereLike('code', '%' . $searchEscaped . '%', caseSensitive: false)
                 ->orWhereHas('instructorUser', function ($sub) use ($searchEscaped) {
-                    $sub->where('name', 'like', '%' . $searchEscaped . '%');
+                    $sub->whereLike('name', '%' . $searchEscaped . '%', caseSensitive: false);
                 })
             );
         }
@@ -1169,7 +1210,13 @@ class AdminController extends Controller
         $teachers = User::where('role', 'teacher')
             ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
             ->orderBy('name')->get();
-        return view('admin.subjects.create', compact('teachers'));
+        $courses = \App\Models\Course::orderBy('code')->pluck('code')
+            ->merge(['BSCS', 'BSIT', 'BSIS'])
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+        return view('admin.subjects.create', compact('teachers', 'courses'));
     }
 
     public function storeSubject(\App\Http\Requests\StoreSubjectRequest $request)
@@ -1216,7 +1263,14 @@ class AdminController extends Controller
         $teachers = User::where('role', 'teacher')
             ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
             ->orderBy('name')->get();
-        return view('admin.subjects.edit', compact('subject', 'teachers', 'hasClassSchedules'));
+        $courses = \App\Models\Course::orderBy('code')->pluck('code')
+            ->merge(['BSCS', 'BSIT', 'BSIS'])
+            ->when(filled($subject->course), fn ($c) => $c->push($subject->course))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+        return view('admin.subjects.edit', compact('subject', 'teachers', 'hasClassSchedules', 'courses'));
     }
 
 
@@ -1246,17 +1300,25 @@ class AdminController extends Controller
                 }
             }
 
-            if (($data['code'] ?? $subject->code) !== $subject->code
-                && Attendance::where(function ($query) use ($subject) {
+            if (($data['code'] ?? $subject->code) !== $subject->code) {
+                $hasLinkedHistory = Attendance::withTrashed()->where(function ($query) use ($subject) {
                     $query->where('subject_id', $subject->id)->orWhere('subject_code', $subject->code);
-                })->exists()) {
-                throw ValidationException::withMessages(['code' => 'A subject with attendance records cannot change its code.']);
+                })->exists()
+                    || \App\Models\AttendanceSession::where('subject_code', $subject->code)->exists()
+                    || Warning::where('subject_code', $subject->code)->exists()
+                    || Notification::where('subject_code', $subject->code)->exists();
+
+                if ($hasLinkedHistory) {
+                    throw ValidationException::withMessages(['code' => 'A subject with existing attendance, session, warning, or notification history cannot change its code.']);
+                }
             }
 
-            if (!empty($data['instructor_id'])) {
-                $data['instructor'] = User::where('role', 'teacher')->findOrFail((int) $data['instructor_id'])->name;
-            } else {
-                $data['instructor'] = null;
+            if (!$hasClassSchedules && array_key_exists('instructor_id', $data)) {
+                if (!empty($data['instructor_id'])) {
+                    $data['instructor'] = User::where('role', 'teacher')->findOrFail((int) $data['instructor_id'])->name;
+                } else {
+                    $data['instructor'] = null;
+                }
             }
 
             $subject->update($data);
@@ -1277,15 +1339,28 @@ class AdminController extends Controller
 
     public function destroySubject(Subject $subject)
     {
-        $blockedReason = DB::transaction(function () use ($subject): ?string {
+        $revokedAssistantUserIds = [];
+        $blockedReason = DB::transaction(function () use ($subject, &$revokedAssistantUserIds): ?string {
             ClassScheduleLock::acquire();
             $locked = Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
 
             if (ClassSchedule::where('subject_id', $locked->id)->exists()) {
                 return 'Remove all class schedules assigned to this subject before deleting it.';
             }
-            if (\App\Models\AttendanceSession::where('subject_id', $locked->id)->where('active', true)->exists()) {
+            if (\App\Models\AttendanceSession::where('subject_code', $locked->code)->where('active', true)->exists()) {
                 return 'Close active attendance sessions for this subject before deleting it.';
+            }
+
+            $activeAssistants = $locked->studentAssistantAssignments()
+                ->whereNull('revoked_at')
+                ->whereNotNull('active_slot')
+                ->get();
+            foreach ($activeAssistants as $assignment) {
+                $assignment->forceFill([
+                    'active_slot' => null,
+                    'revoked_at' => now(),
+                ])->save();
+                $revokedAssistantUserIds[] = (int) $assignment->student_id;
             }
 
             $locked->delete();
@@ -1294,6 +1369,11 @@ class AdminController extends Controller
 
         if ($blockedReason !== null) {
             return redirect()->route('admin.subjects')->with('error', $blockedReason);
+        }
+
+        foreach (array_unique($revokedAssistantUserIds) as $sid) {
+            Cache::forget("student:assistant_codes:{$sid}");
+            SidebarComposer::forgetStudentCache($sid);
         }
 
         if ($subject->instructor_id) {
@@ -1499,12 +1579,51 @@ class AdminController extends Controller
         return back()->with('success', "Attendance record updated to {$newStatus}.");
     }
 
+    /**
+     * Sanitize admin attendance export/preview filter query params into safe scalar strings.
+     *
+     * @return array<string, string|null>
+     */
+    private function sanitizeAttendanceExportFilters(Request $request): array
+    {
+        $keys = ['date', 'date_from', 'date_to', 'status', 'year_level', 'semester', 'course', 'subject'];
+        $filters = [];
+
+        foreach ($keys as $key) {
+            $raw = $request->query($key);
+            if (!is_scalar($raw)) {
+                $filters[$key] = null;
+                continue;
+            }
+            $trimmed = trim((string) $raw);
+            if ($trimmed === '') {
+                $filters[$key] = null;
+                continue;
+            }
+            if (in_array($key, ['date', 'date_from', 'date_to'], true)) {
+                try {
+                    $filters[$key] = Carbon::parse($trimmed)->toDateString();
+                } catch (\Throwable) {
+                    $filters[$key] = null;
+                }
+                continue;
+            }
+            $filters[$key] = mb_substr($trimmed, 0, 120);
+        }
+
+        $rawStudentName = $request->query('search', $request->query('student_name'));
+        $filters['student_name'] = is_scalar($rawStudentName) && trim((string) $rawStudentName) !== ''
+            ? mb_substr(trim((string) $rawStudentName), 0, 120)
+            : null;
+
+        return $filters;
+    }
+
     public function exportAttendancePdf(Request $request, \App\Services\AttendanceReportService $reportService)
     {
-        $query = $reportService->recordsQuery($request->query());
+        $filters = $this->sanitizeAttendanceExportFilters($request);
+        $query = $reportService->recordsQuery($filters);
         $logs = $query->limit(2000)->get();
-        $filters = $request->only(['date', 'date_from', 'date_to', 'status', 'year_level', 'semester', 'course', 'subject']);
-        $filters['student_name'] = $request->query('search', $request->query('student_name'));
 
         $pdf = Pdf::loadView('admin.attendance.pdf', compact('logs', 'filters'))
             ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
@@ -1515,10 +1634,9 @@ class AdminController extends Controller
 
     public function previewAttendancePdf(Request $request, \App\Services\AttendanceReportService $reportService)
     {
-        $query = $reportService->recordsQuery($request->query());
+        $filters = $this->sanitizeAttendanceExportFilters($request);
+        $query = $reportService->recordsQuery($filters);
         $logs = $query->limit(500)->get();
-        $filters = $request->only(['date', 'date_from', 'date_to', 'status', 'year_level', 'semester', 'course', 'subject']);
-        $filters['student_name'] = $request->query('search', $request->query('student_name'));
 
         return response()
             ->view('admin.attendance.preview', compact('logs', 'filters'))
@@ -1539,7 +1657,7 @@ class AdminController extends Controller
     public function exportAttendanceExcel(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $response = $reportService->downloadRecordsExcel(
-            $reportService->recordsQuery($request->query())->limit(5000)->lazy()
+            $reportService->recordsQuery($request->query())->lazy(1000)->take(5000)
         );
         $response->headers->set('Cache-Control', 'private, no-store');
 
@@ -1562,6 +1680,17 @@ class AdminController extends Controller
         return back()->with('success', 'All notifications marked as read.');
     }
 
+    private function forgetNotificationActorAndTargetCaches(int $actorId, int $targetUserId): void
+    {
+        SidebarComposer::forgetAdminCache($actorId);
+        if ($targetUserId !== $actorId && $targetUserId > 0) {
+            SidebarComposer::forgetAdminCache($targetUserId);
+            SidebarComposer::forgetTeacherCache($targetUserId);
+            SidebarComposer::forgetStudentCache($targetUserId);
+            SidebarComposer::forgetParentCache($targetUserId);
+        }
+    }
+
     public function markNotificationRead(Notification $notification)
     {
         $actor = auth()->user();
@@ -1569,7 +1698,7 @@ class AdminController extends Controller
         abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403, 'You may only update your own notifications.');
 
         $notification->update(['is_read' => true]);
-        SidebarComposer::forgetAdminCache((int) $actor->id);
+        $this->forgetNotificationActorAndTargetCaches((int) $actor->id, (int) $notification->user_id);
         return back()->with('success', 'Notification marked as read.');
     }
 
@@ -1619,7 +1748,7 @@ class AdminController extends Controller
         abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403);
 
         $notification->archive();
-        SidebarComposer::forgetAdminCache((int) $actor->id);
+        $this->forgetNotificationActorAndTargetCaches((int) $actor->id, (int) $notification->user_id);
         return response()->json(['success' => true]);
     }
 
@@ -1630,7 +1759,7 @@ class AdminController extends Controller
         abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403);
 
         $notification->unarchive();
-        SidebarComposer::forgetAdminCache((int) $actor->id);
+        $this->forgetNotificationActorAndTargetCaches((int) $actor->id, (int) $notification->user_id);
         return response()->json(['success' => true]);
     }
 
@@ -1642,12 +1771,7 @@ class AdminController extends Controller
 
         $targetUserId = (int) $notification->user_id;
         $notification->delete();
-        SidebarComposer::forgetAdminCache((int) $actor->id);
-        if ($targetUserId !== (int) $actor->id) {
-            SidebarComposer::forgetStudentCache($targetUserId);
-            SidebarComposer::forgetTeacherCache($targetUserId);
-            SidebarComposer::forgetParentCache($targetUserId);
-        }
+        $this->forgetNotificationActorAndTargetCaches((int) $actor->id, $targetUserId);
 
         activity('system')
             ->causedBy($actor)
@@ -1839,6 +1963,18 @@ class AdminController extends Controller
         $user->tokens()->delete();
         AdminTwoFactor::clear($request);
         $request->session()->regenerate();
+        $revokedAt = microtime(true);
+        try {
+            Cache::put("user_session_invalidated_at:{$user->id}", $revokedAt, now()->addDays(7));
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $request->session()->getId())
+                    ->delete();
+            }
+        } catch (\Throwable) {
+        }
+        $request->session()->put('auth_session_established_at', $revokedAt + 0.001);
         $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password), $request);
 
         activity('security')
@@ -1867,6 +2003,7 @@ class AdminController extends Controller
         ])->save();
         $user->tokens()->delete();
         try {
+            Cache::put("user_session_invalidated_at:{$user->id}", microtime(true), now()->addDays(7));
             if (config('session.driver') === 'database') {
                 DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
             }
@@ -2063,15 +2200,15 @@ class AdminController extends Controller
         if ($request->filled('search') && is_string($request->search)) {
             $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('employee_id', 'like', "%{$search}%")
+                ->whereLike('name', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('email', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('employee_id', "%{$search}%", caseSensitive: false)
             );
         }
 
         if ($request->filled('department') && is_string($request->department)) {
             $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
-            $query->where('department', 'like', "%{$dept}%");
+            $query->whereLike('department', "%{$dept}%", caseSensitive: false);
         }
 
         $admins = $query->orderBy('name')->paginate(50)->withQueryString();
@@ -2205,15 +2342,24 @@ class AdminController extends Controller
         }
 
         $blockedLastSuperAdmin = DB::transaction(function () use ($admin): bool {
-            $locked = User::whereKey($admin->id)->lockForUpdate()->firstOrFail();
+            $lockedUsers = User::where(function ($q) use ($admin) {
+                    $q->whereKey($admin->id)
+                        ->orWhere(function ($sq) {
+                            $sq->where('role', 'admin')
+                                ->where('admin_sub_role', 'super_admin')
+                                ->where(fn ($a) => $a->where('is_active', true)->orWhereNull('is_active'));
+                        });
+                })
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            /** @var User|null $locked */
+            $locked = $lockedUsers->firstWhere('id', $admin->id);
+            abort_if(!$locked, 404);
+
             if ($locked->isSuperAdmin() && $locked->isActive()) {
-                $activeSuperAdmins = User::where('role', 'admin')
-                    ->where('admin_sub_role', 'super_admin')
-                    ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get(['id'])
-                    ->count();
+                $activeSuperAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->isSuperAdmin() && $candidate->isActive())->count();
                 if ($activeSuperAdmins <= 1) {
                     return true;
                 }
@@ -2226,7 +2372,7 @@ class AdminController extends Controller
             $locked->tokens()->delete();
             $locked->delete();
             return false;
-        });
+        }, 3);
 
         if ($blockedLastSuperAdmin) {
             return redirect()->route('admin.admins')->with('error', 'Cannot delete the last active Super Admin account.');
@@ -2246,15 +2392,24 @@ class AdminController extends Controller
         abort_if((int) $admin->id === (int) Auth::id(), 400, 'You cannot deactivate your own account.');
 
         $blockedLastSuperAdmin = DB::transaction(function () use ($admin): bool {
-            $locked = User::whereKey($admin->id)->lockForUpdate()->firstOrFail();
+            $lockedUsers = User::where(function ($q) use ($admin) {
+                    $q->whereKey($admin->id)
+                        ->orWhere(function ($sq) {
+                            $sq->where('role', 'admin')
+                                ->where('admin_sub_role', 'super_admin')
+                                ->where(fn ($a) => $a->where('is_active', true)->orWhereNull('is_active'));
+                        });
+                })
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            /** @var User|null $locked */
+            $locked = $lockedUsers->firstWhere('id', $admin->id);
+            abort_if(!$locked, 404);
+
             if ($locked->isSuperAdmin() && $locked->isActive()) {
-                $activeSuperAdmins = User::where('role', 'admin')
-                    ->where('admin_sub_role', 'super_admin')
-                    ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get(['id'])
-                    ->count();
+                $activeSuperAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->isSuperAdmin() && $candidate->isActive())->count();
                 if ($activeSuperAdmins <= 1) {
                     return true;
                 }
@@ -2266,7 +2421,7 @@ class AdminController extends Controller
             ])->save();
             $locked->tokens()->delete();
             return false;
-        });
+        }, 3);
 
         if ($blockedLastSuperAdmin) {
             return back()->with('error', 'Cannot deactivate the last active Super Admin account.');
@@ -2317,15 +2472,15 @@ class AdminController extends Controller
         if ($request->filled('search') && is_string($request->search)) {
             $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('employee_id', 'like', "%{$search}%")
+                ->whereLike('name', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('email', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('employee_id', "%{$search}%", caseSensitive: false)
             );
         }
 
         if ($request->filled('department') && is_string($request->department)) {
             $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
-            $query->where('department', 'like', "%{$dept}%");
+            $query->whereLike('department', "%{$dept}%", caseSensitive: false);
         }
 
         $teachers = $query->orderBy('name')->paginate(50)->withQueryString();
@@ -2348,15 +2503,15 @@ class AdminController extends Controller
         if ($request->filled('search') && is_string($request->search)) {
             $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('employee_id', 'like', "%{$search}%")
+                ->whereLike('name', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('email', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('employee_id', "%{$search}%", caseSensitive: false)
             );
         }
 
         if ($request->filled('department') && is_string($request->department)) {
             $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
-            $query->where('department', 'like', "%{$dept}%");
+            $query->whereLike('department', "%{$dept}%", caseSensitive: false);
         }
 
         $teachers = $query->orderBy('name')->paginate(50)->withQueryString();
@@ -2446,7 +2601,7 @@ class AdminController extends Controller
                         continue;
                     }
                     $department     = ($deptIdx !== null && isset($row[$deptIdx]) && trim((string) $row[$deptIdx]) !== '') ? mb_substr(trim((string) $row[$deptIdx]), 0, 100) : null;
-                    $position       = ($posIdx !== null && isset($row[$posIdx]) && trim((string) $row[$posIdx]) !== '') ? mb_substr(trim((string) $row[$posIdx]), 0, 100) : 'Instructor';
+                    $position       = ($posIdx !== null && isset($row[$posIdx]) && trim((string) $row[$posIdx]) !== '') ? mb_substr(trim((string) $row[$posIdx]), 0, 100) : null;
                     $specialization = ($specIdx !== null && isset($row[$specIdx]) && trim((string) $row[$specIdx]) !== '') ? mb_substr(trim((string) $row[$specIdx]), 0, 150) : null;
                     $plainPassword  = ($passIdx !== null && isset($row[$passIdx]) && trim((string) $row[$passIdx]) !== '') ? trim((string) $row[$passIdx]) : null;
 
@@ -2483,7 +2638,7 @@ class AdminController extends Controller
                                     'email'             => $email,
                                     'employee_id'       => $employeeId ?: $existing->employee_id,
                                     'department'        => $department ?? $existing->department,
-                                    'position'          => $position ?: ($existing->position ?? 'Instructor'),
+                                    'position'          => $position ?? ($existing->position ?? 'Instructor'),
                                     'specialization'    => $specialization ?? $existing->specialization,
                                     'email_verified_at' => $existing->email_verified_at ?? now(),
                                 ];
@@ -2525,7 +2680,7 @@ class AdminController extends Controller
                                     'email'                => $email,
                                     'employee_id'          => $employeeId,
                                     'department'           => $department,
-                                    'position'             => $position,
+                                    'position'             => $position ?? 'Instructor',
                                     'specialization'       => $specialization,
                                     'role'                 => 'teacher',
                                     'is_active'            => true,
@@ -2568,15 +2723,15 @@ class AdminController extends Controller
         if ($request->filled('search') && is_string($request->search)) {
             $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('employee_id', 'like', "%{$search}%")
+                ->whereLike('name', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('email', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('employee_id', "%{$search}%", caseSensitive: false)
             );
         }
 
         if ($request->filled('department') && is_string($request->department)) {
             $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
-            $query->where('department', 'like', "%{$dept}%");
+            $query->whereLike('department', "%{$dept}%", caseSensitive: false);
         }
 
         $headers = [
@@ -2614,15 +2769,15 @@ class AdminController extends Controller
         if ($request->filled('search') && is_string($request->search)) {
             $search = addcslashes(mb_substr(trim($request->search), 0, 100), '%_\\');
             $query->where(fn($q) => $q
-                ->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('employee_id', 'like', "%{$search}%")
+                ->whereLike('name', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('email', "%{$search}%", caseSensitive: false)
+                ->orWhereLike('employee_id', "%{$search}%", caseSensitive: false)
             );
         }
 
         if ($request->filled('department') && is_string($request->department)) {
             $dept = addcslashes(mb_substr(trim($request->department), 0, 100), '%_\\');
-            $query->where('department', 'like', "%{$dept}%");
+            $query->whereLike('department', "%{$dept}%", caseSensitive: false);
         }
 
         $teachers = $query->orderBy('name')->limit(2000)->get();
@@ -2934,7 +3089,7 @@ class AdminController extends Controller
         if ($processed->isNotEmpty()) {
             activity('system')
                 ->causedBy($actor)
-                ->withProperties(['count' => $processed->count(), 'ids' => $processed->modelKeys()])
+                ->withProperties(['count' => $processed->count(), 'ids' => $processed->pluck('id')->all()])
                 ->log('Bulk approved attendance corrections');
         }
 
@@ -3287,6 +3442,7 @@ class AdminController extends Controller
         $user->tokens()->delete();
 
         try {
+            Cache::put("user_session_invalidated_at:{$user->id}", microtime(true), now()->addDays(7));
             if (config('session.driver') === 'database') {
                 DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
             }

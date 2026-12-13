@@ -45,12 +45,16 @@ class Otp extends Model
         return is_string($value) && str_starts_with($value, self::HASH_PREFIX) && strlen($value) === 66;
     }
 
-    public static function normalizeSubjectKey(?int $userId = null, ?string $email = null): ?string
+    public static function normalizeSubjectKey(?int $userId = null, ?string $email = null, ?string $purpose = null): ?string
     {
+        $cleanPurpose = strtolower(trim((string) $purpose));
+        $cleanEmail = strtolower(trim((string) $email));
+        if ($cleanPurpose === 'change_email' && $userId !== null && $userId > 0 && $cleanEmail !== '') {
+            return 'ue:' . $userId . ':' . $cleanEmail;
+        }
         if ($userId !== null && $userId > 0) {
             return 'u:' . $userId;
         }
-        $cleanEmail = strtolower(trim((string) $email));
         if ($cleanEmail !== '') {
             return 'e:' . $cleanEmail;
         }
@@ -63,8 +67,9 @@ class Otp extends Model
         $rawUserId = $this->attributes['user_id'] ?? null;
         $userId = is_numeric($rawUserId) && (int) $rawUserId > 0 ? (int) $rawUserId : null;
         $email = isset($this->attributes['email']) ? (string) $this->attributes['email'] : null;
+        $purpose = isset($this->attributes['purpose']) ? (string) $this->attributes['purpose'] : null;
 
-        return self::normalizeSubjectKey($userId, $email);
+        return self::normalizeSubjectKey($userId, $email, $purpose);
     }
 
     private static function deriveHmacKey(): string
@@ -135,16 +140,25 @@ class Otp extends Model
         $candidates = [];
 
         if ($purpose !== null && trim($purpose) !== '') {
-            if ($userId !== null && $userId > 0) {
-                $candidates[] = self::hashCode($clean, $purpose, 'u:' . $userId);
-            }
+            $cleanPurpose = strtolower(trim($purpose));
             $cleanEmail = strtolower(trim((string) $email));
-            if ($cleanEmail !== '') {
-                $candidates[] = self::hashCode($clean, $purpose, 'e:' . $cleanEmail);
-            }
-            $cleanSecondary = strtolower(trim((string) $secondaryEmail));
-            if ($cleanSecondary !== '' && $cleanSecondary !== $cleanEmail) {
-                $candidates[] = self::hashCode($clean, $purpose, 'e:' . $cleanSecondary);
+            if ($cleanPurpose === 'change_email') {
+                if ($userId !== null && $userId > 0 && $cleanEmail !== '') {
+                    $candidates[] = self::hashCode($clean, $purpose, 'ue:' . $userId . ':' . $cleanEmail);
+                } elseif ($cleanEmail !== '') {
+                    $candidates[] = self::hashCode($clean, $purpose, 'e:' . $cleanEmail);
+                }
+            } else {
+                if ($userId !== null && $userId > 0) {
+                    $candidates[] = self::hashCode($clean, $purpose, 'u:' . $userId);
+                }
+                if ($cleanEmail !== '') {
+                    $candidates[] = self::hashCode($clean, $purpose, 'e:' . $cleanEmail);
+                }
+                $cleanSecondary = strtolower(trim((string) $secondaryEmail));
+                if ($cleanSecondary !== '' && $cleanSecondary !== $cleanEmail) {
+                    $candidates[] = self::hashCode($clean, $purpose, 'e:' . $cleanSecondary);
+                }
             }
             if ($candidates === []) {
                 $candidates[] = self::hashCode($clean, $purpose, null);
@@ -250,9 +264,10 @@ class Otp extends Model
             ->where('purpose', $purpose)
             ->where('used', false)
             ->where(function ($query) use ($clean, $identifier) {
-                $query->where('email', $clean);
-                if (is_numeric($identifier)) {
-                    $query->orWhere('user_id', (int) $identifier);
+                if (is_int($identifier)) {
+                    $query->where('user_id', $identifier);
+                } else {
+                    $query->where('email', $clean);
                 }
             })
             ->update(['used' => true]);
@@ -267,12 +282,21 @@ class Otp extends Model
         static::clearFailedVerify($userId, $purpose);
         static::setCooldown($userId, $purpose);
 
-        return static::create([
+        $attributes = [
             'user_id'    => $userId,
             'code'       => str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT),
             'purpose'    => $purpose,
             'expires_at' => Carbon::now()->addMinutes(10),
-        ]);
+        ];
+
+        if (strtolower(trim($purpose)) === 'change_email') {
+            $userEmail = strtolower(trim((string) User::whereKey($userId)->value('email')));
+            if ($userEmail !== '') {
+                $attributes['email'] = $userEmail;
+            }
+        }
+
+        return static::create($attributes);
     }
 
     /**

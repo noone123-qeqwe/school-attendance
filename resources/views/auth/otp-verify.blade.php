@@ -536,7 +536,7 @@
             resendBtn.disabled = true;
             resendBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Sending...';
 
-            fetch('{{ route("otp.forgot.send") }}', {
+            fetch('{{ route("otp.forgot.resend") }}', {
                 method: 'POST',
                 headers: {
                     'X-CSRF-TOKEN': '{{ csrf_token() }}',

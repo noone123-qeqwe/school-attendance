@@ -35,7 +35,14 @@
         <div class="info-title">Applied Filters</div>
         <div class="filter-tags">
             @if(!empty($filters['date']))
-                <div class="filter-tag"><strong>Date:</strong> {{ \Carbon\Carbon::parse($filters['date'])->format('M d, Y') }}</div>
+                @php
+                    try {
+                        $formattedFilterDate = \Carbon\Carbon::parse($filters['date'])->format('M d, Y');
+                    } catch (\Throwable) {
+                        $formattedFilterDate = (string) $filters['date'];
+                    }
+                @endphp
+                <div class="filter-tag"><strong>Date:</strong> {{ $formattedFilterDate }}</div>
             @endif
             @if(!empty($filters['student_name']))
                 <div class="filter-tag"><strong>Student Name:</strong> {{ $filters['student_name'] }}</div>
@@ -57,10 +64,10 @@
     <!-- Statistics -->
     @php
         $totalRecords = $attendanceRecords->count();
-        $excusedCount = $attendanceRecords->filter(fn ($r) => (bool) $r->excused)->count();
+        $excusedCount = $attendanceRecords->filter(fn ($r) => (bool) $r->excused || $r->status === 'Excused')->count();
         $presentCount = $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Present')->count();
         $lateCount = $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count();
-        $absentCount = $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Absent')->count();
+        $absentCount = $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && in_array($r->status, ['Absent', 'Escaped'], true))->count();
     @endphp
     
     <div class="stats-grid">
@@ -116,12 +123,14 @@
                     <div style="font-size: 10px;">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
                 </td>
                 <td class="text-center">
-                    @if($record->excused)
+                    @if($record->excused || $record->status === 'Excused')
                         <span class="badge" style="background: linear-gradient(135deg, #d1ecf1 0%, #bee5eb 100%); color: #0c5460; border: 1px solid #7dd3fc;">Excused</span>
                     @elseif($record->status === 'Present')
                         <span class="badge badge-present">Present</span>
                     @elseif($record->status === 'Late')
                         <span class="badge badge-late">Late</span>
+                    @elseif($record->status === 'Escaped')
+                        <span class="badge badge-absent">Escaped</span>
                     @else
                         <span class="badge badge-absent">Absent</span>
                     @endif
@@ -134,7 +143,7 @@
                     @endif
                 </td>
                 <td class="text-center">
-                    @if($record->excused)
+                    @if($record->excused || $record->status === 'Excused')
                         <span class="badge" style="background: linear-gradient(135deg, #d1ecf1 0%, #bee5eb 100%); color: #0c5460; border: 1px solid #7dd3fc;">✓ Excused</span>
                         @if($record->excuse_note)
                             <div class="text-muted" style="font-size: 8px; margin-top: 2px;">{{ Str::limit($record->excuse_note, 30) }}</div>

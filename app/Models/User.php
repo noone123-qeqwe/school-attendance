@@ -62,18 +62,18 @@ class User extends Authenticatable
      */
     protected function name(): Attribute
     {
+        $formatName = static function (?string $value): ?string {
+            if ($value === null || $value === '') {
+                return null;
+            }
+            $titleCased = mb_convert_case($value, MB_CASE_TITLE, 'UTF-8');
+            // Add a period only to standalone single-letter initials (surrounded by whitespace/boundaries, never inside O'Brien or Peña)
+            return preg_replace('/(?<!\S)([A-Z])(?!\S|\.)/u', '$1.', $titleCased);
+        };
+
         return Attribute::make(
-            get: function (?string $value) {
-                if (!$value) return null;
-                $titleCased = ucwords(strtolower($value));
-                // Add a period to any single uppercase letter that acts as an initial (bounded by spaces)
-                return preg_replace('/\b([A-Z])\b(?!\.)/u', '$1.', $titleCased);
-            },
-            set: function (?string $value) {
-                if (!$value) return null;
-                $titleCased = ucwords(strtolower($value));
-                return preg_replace('/\b([A-Z])\b(?!\.)/u', '$1.', $titleCased);
-            },
+            get: $formatName,
+            set: $formatName,
         );
     }
 
@@ -789,7 +789,8 @@ class User extends Authenticatable
     /** @return BelongsToMany<User, $this> */
     public function children(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'parent_student', 'parent_id', 'student_id');
+        return $this->belongsToMany(User::class, 'parent_student', 'parent_id', 'student_id')
+            ->where('users.role', 'student');
     }
 
     /**
@@ -847,7 +848,8 @@ class User extends Authenticatable
     /** @return BelongsToMany<User, $this> */
     public function parents(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'parent_student', 'student_id', 'parent_id');
+        return $this->belongsToMany(User::class, 'parent_student', 'student_id', 'parent_id')
+            ->where('users.role', 'parent');
     }
 
     /**
@@ -873,6 +875,7 @@ class User extends Authenticatable
             'notification_preferences' => 'array',
             'is_active' => 'boolean',
             'student_registration_pending' => 'boolean',
+            'must_change_password' => 'boolean',
         ];
     }
 

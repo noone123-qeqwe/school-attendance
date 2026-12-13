@@ -41,10 +41,14 @@ class LiveAttendanceController extends Controller
         $teacher = $request->user();
         abort_unless(
             $teacher
-                && ($teacher->isAdmin() || (int) $subject->instructor_id === (int) $teacher->id)
+                && ($teacher->canMutateAsAdmin() || (int) $subject->instructor_id === (int) $teacher->id)
                 && strcasecmp((string) $session->subject_code, (string) $subject->code) === 0,
             403
         );
+
+        if (!$session->isSessionActive()) {
+            return back()->with('error', 'This attendance session is no longer active.');
+        }
 
         $request->validate([
             'student_id' => 'required|exists:users,id',
@@ -59,6 +63,7 @@ class LiveAttendanceController extends Controller
 
         $normalizedStatus = ucfirst(strtolower($request->status));
         $nowManila = now('Asia/Manila');
+        $sessionDate = ($session->created_at ? $session->created_at->copy()->timezone('Asia/Manila') : $nowManila)->toDateString();
 
         // Update or create the attendance record safely
         Attendance::updateOrCreateRecord(
@@ -66,7 +71,7 @@ class LiveAttendanceController extends Controller
                 'user_id' => $student->id,
                 'subject_id' => $subject->id,
                 'subject_code' => $subject->code,
-                'date' => $session->created_at->copy()->timezone('Asia/Manila')->toDateString(),
+                'date' => $sessionDate,
             ],
             [
                 'session_id' => $session->id,
@@ -78,11 +83,15 @@ class LiveAttendanceController extends Controller
                 'excuse_note' => null,
                 'time_in' => in_array($normalizedStatus, ['Present', 'Late'], true) ? $nowManila->format('H:i:s') : null,
                 'method' => 'manual',
+                'monitoring_status' => in_array($normalizedStatus, ['Present', 'Late'], true) ? 'manual_verified' : 'inactive',
+                'escaped_at' => null,
+                'outside_since' => null,
+                'consecutive_outside_count' => 0,
             ]
         );
 
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
-        \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) ($subject->instructor_id ?: $teacher->id));
+        \App\Services\AnalyticsService::forgetTeacherDashboardCache((int) ($subject->instructor_id ?: $teacher->id), $sessionDate);
 
         return back()->with('success', 'Attendance status overridden manually.');
     }

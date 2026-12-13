@@ -29,12 +29,15 @@ class ParentApiController extends Controller
             ->select([
                 'users.id',
                 'users.name',
+                'users.role',
                 'users.student_number',
                 'users.course',
                 'users.year_level',
                 'users.semester',
                 'users.section',
                 'users.profile_image',
+                'users.created_at',
+                'users.student_registration_pending',
             ])
             ->with([
                 'attendances' => function ($q) {

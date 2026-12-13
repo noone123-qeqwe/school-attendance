@@ -28,46 +28,53 @@
     </div>
     <div class="tc-stat-chip">
         <span class="tc-stat-label">1st Year</span>
-        <span class="tc-stat-value tf-mono">{{ $students->where('year_level', '1st Year')->count() }}</span>
+        <span class="tc-stat-value tf-mono">{{ $students->filter(fn ($s) => in_array((string) $s->year_level, ['1', '1st Year'], true))->count() }}</span>
     </div>
     <div class="tc-stat-chip">
         <span class="tc-stat-label">4th Year</span>
-        <span class="tc-stat-value tf-mono">{{ $students->where('year_level', '4th Year')->count() }}</span>
+        <span class="tc-stat-value tf-mono">{{ $students->filter(fn ($s) => in_array((string) $s->year_level, ['4', '4th Year'], true))->count() }}</span>
     </div>
 </div>
 
 <div class="tf-card mb-3">
     <div class="tf-card-body">
+        @php
+            $filterSearch = is_scalar(request('search')) ? trim((string) request('search')) : '';
+            $filterCourse = is_scalar(request('course')) ? trim((string) request('course')) : '';
+            $filterYearLevel = is_scalar(request('year_level')) ? trim((string) request('year_level')) : '';
+            $filterSemester = is_scalar(request('semester')) ? trim((string) request('semester')) : '';
+        @endphp
         <form method="GET" class="row g-2 align-items-end" data-live-search>
             <div class="col-md-3">
                 <label class="tf-label" for="studentSearchInput">Search</label>
-                <input type="text" id="studentSearchInput" name="search" value="{{ request('search') }}" placeholder="Search name or ID..." class="tf-input" autocomplete="off">
+                <input type="text" id="studentSearchInput" name="search" value="{{ $filterSearch }}" placeholder="Search name or ID..." class="tf-input" autocomplete="off">
             </div>
             <div class="col-md-2">
                 <label class="tf-label" for="studentCourseFilter">Course</label>
                 <select name="course" id="studentCourseFilter" class="tf-select">
                     <option value="">All Courses</option>
-                    <option value="BSIT" {{ request('course') == 'BSIT' ? 'selected' : '' }}>BSIT</option>
-                    <option value="BSCS" {{ request('course') == 'BSCS' ? 'selected' : '' }}>BSCS</option>
-                    <option value="BSIS" {{ request('course') == 'BSIS' ? 'selected' : '' }}>BSIS</option>
+                    <option value="BSIT" {{ $filterCourse === 'BSIT' ? 'selected' : '' }}>BSIT</option>
+                    <option value="BSCS" {{ $filterCourse === 'BSCS' ? 'selected' : '' }}>BSCS</option>
+                    <option value="BSIS" {{ $filterCourse === 'BSIS' ? 'selected' : '' }}>BSIS</option>
                 </select>
             </div>
             <div class="col-md-2">
                 <label class="tf-label" for="studentYearFilter">Year</label>
                 <select name="year_level" id="studentYearFilter" class="tf-select">
                     <option value="">All Years</option>
-                    <option value="1st Year" {{ request('year_level') == '1st Year' ? 'selected' : '' }}>1st Year</option>
-                    <option value="2nd Year" {{ request('year_level') == '2nd Year' ? 'selected' : '' }}>2nd Year</option>
-                    <option value="3rd Year" {{ request('year_level') == '3rd Year' ? 'selected' : '' }}>3rd Year</option>
-                    <option value="4th Year" {{ request('year_level') == '4th Year' ? 'selected' : '' }}>4th Year</option>
+                    <option value="1" {{ in_array($filterYearLevel, ['1', '1st Year'], true) ? 'selected' : '' }}>1st Year</option>
+                    <option value="2" {{ in_array($filterYearLevel, ['2', '2nd Year'], true) ? 'selected' : '' }}>2nd Year</option>
+                    <option value="3" {{ in_array($filterYearLevel, ['3', '3rd Year'], true) ? 'selected' : '' }}>3rd Year</option>
+                    <option value="4" {{ in_array($filterYearLevel, ['4', '4th Year'], true) ? 'selected' : '' }}>4th Year</option>
                 </select>
             </div>
             <div class="col-md-2">
                 <label class="tf-label" for="studentSemFilter">Semester</label>
                 <select name="semester" id="studentSemFilter" class="tf-select">
                     <option value="">All Semesters</option>
-                    <option value="1st Semester" {{ request('semester') == '1st Semester' ? 'selected' : '' }}>1st Semester</option>
-                    <option value="2nd Semester" {{ request('semester') == '2nd Semester' ? 'selected' : '' }}>2nd Semester</option>
+                    <option value="1" {{ in_array($filterSemester, ['1', '1st', '1st Semester'], true) ? 'selected' : '' }}>1st Semester</option>
+                    <option value="2" {{ in_array($filterSemester, ['2', '2nd', '2nd Semester'], true) ? 'selected' : '' }}>2nd Semester</option>
+                    <option value="Summer" {{ in_array(strtolower($filterSemester), ['3', 'summer'], true) ? 'selected' : '' }}>Summer</option>
                 </select>
             </div>
             <div class="col-md-3 d-flex gap-2">
@@ -103,7 +110,7 @@
                         $rateColor = $rate >= 90 ? 'var(--tf-emerald)' : ($rate >= 75 ? 'var(--tf-amber-text)' : 'var(--tf-danger)');
                         $semesterValue = $student->semester;
                         if (is_numeric($semesterValue)) {
-                            $semesterLabel = $semesterValue == 1 ? '1st' : ($semesterValue == 2 ? '2nd' : ($semesterValue == 3 ? '3rd' : $semesterValue . 'th'));
+                            $semesterLabel = (int) $semesterValue === 1 ? '1st' : ((int) $semesterValue === 2 ? '2nd' : ((int) $semesterValue === 3 ? 'Summer' : $semesterValue . 'th'));
                         } else {
                             $semesterLabel = $semesterValue ?: '—';
                         }

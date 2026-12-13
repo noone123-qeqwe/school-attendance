@@ -58,6 +58,12 @@ if (canConnectReverb) {
                             if (typeof window.showToast === 'function') {
                                 window.showToast(event.message, event.type || 'custom');
                             }
+                        })
+                        .listen('.LiveNotification', (event) => {
+                            window.refreshNotificationBell?.();
+                            if (typeof window.showToast === 'function') {
+                                window.showToast(event.message || event.title || 'New notification', event.type || 'info');
+                            }
                         });
                 } catch (error) {
                     console.warn('Live notifications could not be initialized.', error);

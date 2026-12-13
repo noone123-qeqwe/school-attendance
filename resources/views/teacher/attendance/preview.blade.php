@@ -7,6 +7,14 @@
         ? route('teacher.classroom.show', array_merge(['subjectCode' => $scopedSubject->code, 'tab' => 'records'], request()->only(['date', 'date_from', 'date_to', 'status', 'student_id', 'student_name', 'session_id'])))
         : route('teacher.classroom.index', ['task' => 'records']);
     $backLabel = !empty($scopedSubject) ? 'Back to ' . $scopedSubject->code . ' Records' : 'Back to Class Records';
+    $previewSummary = $summary ?? [
+        'total' => $attendanceRecords->count(),
+        'present' => $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Present')->count(),
+        'late' => $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count(),
+        'absent' => $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && in_array($r->status, ['Absent', 'Escaped'], true))->count(),
+        'excused' => $attendanceRecords->filter(fn ($r) => (bool) $r->excused || $r->status === 'Excused')->count(),
+    ];
+    $totalPreviewCount = (int) ($previewSummary['total'] ?? $attendanceRecords->count());
 @endphp
 <x-back-link :href="$backHref" :label="$backLabel" variant="teacher-ghost" style="margin-bottom:20px;" />
 
@@ -34,8 +42,15 @@
         <div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Applied Filters:</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
             @if($filters['date'] ?? false)
+            @php
+                try {
+                    $formattedPreviewDate = \Carbon\Carbon::parse($filters['date'])->format('M d, Y');
+                } catch (\Throwable) {
+                    $formattedPreviewDate = (string) $filters['date'];
+                }
+            @endphp
             <span style="background:#eff6ff;color:#2563eb;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #bfdbfe;">
-                Date: {{ \Carbon\Carbon::parse($filters['date'])->format('M d, Y') }}
+                Date: {{ $formattedPreviewDate }}
             </span>
             @endif
             @if($filters['status'] ?? false)
@@ -82,23 +97,23 @@
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;">
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Total Records</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#800000;">{{ $attendanceRecords->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#800000;">{{ $totalPreviewCount }}</div>
                     </div>
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Present</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#16a34a;">{{ $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Present')->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#16a34a;">{{ (int) ($previewSummary['present'] ?? 0) }}</div>
                     </div>
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Late</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#d97706;">{{ $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#d97706;">{{ (int) ($previewSummary['late'] ?? 0) }}</div>
                     </div>
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Absent</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#dc2626;">{{ $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Absent')->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#dc2626;">{{ (int) ($previewSummary['absent'] ?? 0) }}</div>
                     </div>
                     <div>
                         <div style="font-size:.72rem;color:#64748b;">Excused</div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#0284c7;">{{ $attendanceRecords->filter(fn ($r) => (bool) $r->excused)->count() }}</div>
+                        <div style="font-size:1.1rem;font-weight:700;color:#0284c7;">{{ (int) ($previewSummary['excused'] ?? 0) }}</div>
                     </div>
                 </div>
             </div>
@@ -129,12 +144,14 @@
                             <td style="padding:8px;color:#374151;">{{ $record->subject->name ?? $record->subject_code }}</td>
                             <td style="padding:8px;color:#374151;">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</td>
                             <td style="padding:8px;">
-                                @if($record->excused)
+                                @if($record->excused || $record->status === 'Excused')
                                 <span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Excused</span>
                                 @elseif($record->status === 'Present')
                                 <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Present</span>
                                 @elseif($record->status === 'Late')
                                 <span style="background:#fffbeb;color:#d97706;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Late</span>
+                                @elseif($record->status === 'Escaped')
+                                <span style="background:#fef2f2;color:#dc2626;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Escaped</span>
                                 @else
                                 <span style="background:#fef2f2;color:#dc2626;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Absent</span>
                                 @endif
@@ -147,10 +164,10 @@
                         </tr>
                         @endforelse
                         
-                        @if($attendanceRecords->count() > 10)
+                        @if($totalPreviewCount > 10)
                         <tr>
                             <td colspan="6" style="padding:12px;text-align:center;background:#f9fafb;color:#6b7280;font-style:italic;">
-                                ... and {{ $attendanceRecords->count() - 10 }} more records (showing first 10 in preview)
+                                ... and {{ $totalPreviewCount - 10 }} more records (showing first 10 in preview)
                             </td>
                         </tr>
                         @endif
@@ -161,7 +178,7 @@
             <!-- PDF Footer Preview -->
             <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e2e8f0;text-align:center;">
                 <p style="font-size:.72rem;color:#9ca3af;margin:0;">
-                    This document contains {{ $attendanceRecords->count() }} attendance record{{ $attendanceRecords->count() !== 1 ? 's' : '' }} &bull; 
+                    This document contains {{ $totalPreviewCount }} attendance record{{ $totalPreviewCount !== 1 ? 's' : '' }} &bull; 
                     Generated by {{ $teacher->name }} &bull; 
                     {{ now()->format('Y-m-d H:i:s') }}
                 </p>
@@ -171,7 +188,7 @@
 
     <!-- Preview Note -->
     <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:.8rem;color:#64748b;">
-        Preview shows the first 10 records. The complete PDF will contain all {{ $attendanceRecords->count() }} attendance records.
+        Preview shows the first 10 records. The complete PDF will contain up to 2,000 matching attendance records ({{ $totalPreviewCount }} matched).
     </div>
 </div>
 @endsection

@@ -72,7 +72,20 @@ class PrivatizeExcuseAttachments extends Command
                                 throw new \RuntimeException('Remote attachment could not be downloaded within the size limit.');
                             }
 
-                            $privatePath = 'excuses/' . Str::uuid() . $asset['extension'];
+                            $extension = $asset['extension'];
+                            if ($extension === '') {
+                                $contentType = strtolower(trim(explode(';', (string) $remote->header('Content-Type'))[0]));
+                                $extension = match ($contentType) {
+                                    'image/jpeg', 'image/jpg' => '.jpg',
+                                    'image/png' => '.png',
+                                    'image/webp' => '.webp',
+                                    'image/gif' => '.gif',
+                                    'application/pdf' => '.pdf',
+                                    default => '',
+                                };
+                            }
+
+                            $privatePath = 'excuses/' . Str::uuid() . $extension;
                             if (!$privateDisk->put($privatePath, $body)) {
                                 throw new \RuntimeException('Private storage rejected the attachment.');
                             }
@@ -233,11 +246,9 @@ class PrivatizeExcuseAttachments extends Command
             throw new \RuntimeException('Cloudinary URL does not contain an asset ID.');
         }
 
-        $extension = '';
-        if ($resourceType === 'raw') {
-            $fileExtension = pathinfo($filename, PATHINFO_EXTENSION);
-            $extension = $fileExtension !== '' ? '.' . $fileExtension : '';
-        } else {
+        $fileExtension = strtolower((string) pathinfo($filename, PATHINFO_EXTENSION));
+        $extension = $fileExtension !== '' ? '.' . $fileExtension : '';
+        if ($resourceType !== 'raw') {
             $filename = pathinfo($filename, PATHINFO_FILENAME);
         }
         if ($filename === '') {

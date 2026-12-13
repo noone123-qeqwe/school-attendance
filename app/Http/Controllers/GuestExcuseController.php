@@ -94,7 +94,7 @@ class GuestExcuseController extends Controller
         $parentName = trim((string) $request->input('parent_name'));
         $parentPhone = trim((string) $request->input('parent_phone'));
 
-        $fullReason = $category ? "[{$category}] " . Str::limit($rawReason, 200) : Str::limit($rawReason, 250);
+        $fullReason = Str::limit($category ? "[{$category}] {$rawReason}" : $rawReason, 252, '...');
 
         $descParts = [];
         if (!empty($parentName)) {
@@ -146,15 +146,21 @@ class GuestExcuseController extends Controller
 
                 return ['created' => true, 'ineligible' => false, 'excuse' => $excuse];
             });
-        } catch (QueryException) {
+        } catch (QueryException $e) {
             $cleanupFile($filePath);
-            $existing = ExcuseSubmission::where('attendance_id', $attendance->id)->first();
-            return response()->view('parent.guest-excuse-result', [
-                'status' => 'info',
-                'attendance' => $attendance,
-                'excuse' => $existing,
-                'message' => 'An excuse letter has already been submitted for this attendance record.'
-            ])->header('Cache-Control', 'private, no-store, max-age=0');
+            $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+            $existing = in_array($sqlState, ['23000', '23505'], true)
+                ? ExcuseSubmission::where('attendance_id', $attendance->id)->first()
+                : null;
+            if ($existing) {
+                return response()->view('parent.guest-excuse-result', [
+                    'status' => 'info',
+                    'attendance' => $attendance,
+                    'excuse' => $existing,
+                    'message' => 'An excuse letter has already been submitted for this attendance record.'
+                ])->header('Cache-Control', 'private, no-store, max-age=0');
+            }
+            throw $e;
         } catch (\Throwable $e) {
             $cleanupFile($filePath);
             throw $e;

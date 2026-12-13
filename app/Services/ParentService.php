@@ -44,15 +44,27 @@ class ParentService
             throw new DomainException("This student ({$student->name}) is already linked to your account.");
         }
 
-        // Generate OTP for the student (silent no-op if student itself is on cooldown so another parent cannot enumerate)
-        if (Otp::getCooldownRemaining($student->id, 'parent_link') > 0) {
+        // Generate OTP for the student (silent no-op if student lacks an email or is on cooldown so another parent cannot enumerate)
+        if (empty($student->email) || Otp::getCooldownRemaining($student->id, 'parent_link') > 0) {
             return;
         }
         $otp = Otp::generate($student->id, 'parent_link');
+        // Bind this OTP to the requesting parent so other parent accounts cannot hijack or brute-force it
+        \Illuminate\Support\Facades\Cache::put("parent_link_otp_owner:{$student->id}:{$otp->id}", (int) $parent->id, now()->addMinutes(12));
+        Otp::clearFailedVerify('parent:' . $parent->id . ':' . $student->id, 'parent_link');
+        Otp::clearFailedVerify('student:' . $student->id, 'parent_link');
         Otp::setCooldown($student->id, 'parent_link');
 
-        // Send OTP to student email
-        app(\App\Services\Email\EmailDeliveryService::class)->sendOtp($student->email, $otp->code, 'parent_link', $student->name);
+        // Send OTP to student email; invalidate if delivery fails so undelivered codes cannot linger
+        $delivery = app(\App\Services\Email\EmailDeliveryService::class)->sendOtp($student->email, $otp->code, 'parent_link', $student->name);
+        if (!$delivery->success) {
+            $otp->forceFill(['used' => true])->save();
+            Log::warning('Parent linking OTP email delivery failed', [
+                'parent_id' => $parent->id,
+                'student_id' => $student->id,
+                'provider' => $delivery->provider,
+            ]);
+        }
     }
 
     /**
@@ -81,11 +93,13 @@ class ParentService
         }
 
         $attemptScope = 'parent:' . $parent->id . ':' . $student->id;
-        if (Otp::hasExceededVerifyAttempts($attemptScope, 'parent_link')) {
+        $studentAttemptScope = 'student:' . $student->id;
+        if (Otp::hasExceededVerifyAttempts($attemptScope, 'parent_link')
+            || Otp::hasExceededVerifyAttempts($studentAttemptScope, 'parent_link')) {
             throw new DomainException('Too many failed attempts. Please request a new linking code.');
         }
 
-        $outcome = DB::transaction(function () use ($parent, $student, $cleanOtp, $attemptScope) {
+        $outcome = DB::transaction(function () use ($parent, $student, $cleanOtp, $attemptScope, $studentAttemptScope) {
             $otpRecord = Otp::where('user_id', $student->id)
                 ->whereCode($cleanOtp, 'parent_link', $student->id, $student->email)
                 ->where('purpose', 'parent_link')
@@ -98,6 +112,11 @@ class ParentService
                 return ['status' => 'invalid_code'];
             }
 
+            $ownerParentId = \Illuminate\Support\Facades\Cache::get("parent_link_otp_owner:{$student->id}:{$otpRecord->id}");
+            if ($ownerParentId !== null && (int) $ownerParentId !== (int) $parent->id) {
+                return ['status' => 'invalid_code'];
+            }
+
             if (DB::table('parent_student')
                 ->where('parent_id', $parent->id)
                 ->where('student_id', $student->id)
@@ -106,7 +125,9 @@ class ParentService
             }
 
             $otpRecord->forceFill(['used' => true])->save();
+            \Illuminate\Support\Facades\Cache::forget("parent_link_otp_owner:{$student->id}:{$otpRecord->id}");
             Otp::clearFailedVerify($attemptScope, 'parent_link');
+            Otp::clearFailedVerify($studentAttemptScope, 'parent_link');
 
             DB::table('parent_student')->insertOrIgnore([
                 'parent_id' => $parent->id,
@@ -128,7 +149,11 @@ class ParentService
 
         if ($outcome['status'] === 'invalid_code') {
             $fails = Otp::recordFailedVerify($attemptScope, 'parent_link');
-            if ($fails >= Otp::MAX_VERIFY_ATTEMPTS) {
+            $studentFails = Otp::recordFailedVerify($studentAttemptScope, 'parent_link');
+            if ($studentFails >= Otp::MAX_VERIFY_ATTEMPTS) {
+                Otp::invalidatePrevious((int) $student->id, 'parent_link');
+            }
+            if ($fails >= Otp::MAX_VERIFY_ATTEMPTS || $studentFails >= Otp::MAX_VERIFY_ATTEMPTS) {
                 throw new DomainException('Too many failed attempts. Please request a new linking code.');
             }
             throw new DomainException('Invalid student ID or expired confirmation code.');

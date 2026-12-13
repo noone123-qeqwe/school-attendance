@@ -24,37 +24,27 @@ class StudentIdService
             $hasSequenceTable = Schema::hasTable('student_id_sequences');
 
             if ($hasSequenceTable) {
+                // Ensure the year row exists atomically BEFORE acquiring the row lock so concurrent
+                // first-of-year registrations serialize cleanly instead of hitting duplicate-key errors.
+                DB::table('student_id_sequences')->insertOrIgnore([
+                    'year'          => $year,
+                    'last_sequence' => 0,
+                    'created_at'    => now(),
+                    'updated_at'    => now(),
+                ]);
+
                 // Acquire pessimistic row lock on the sequence record for the given year
                 $sequenceRecord = DB::table('student_id_sequences')
                     ->where('year', $year)
                     ->lockForUpdate()
                     ->first();
 
-                if (!$sequenceRecord) {
-                    // Initialize sequence by scanning users table for maximum existing sequence
-                    $maxExisting = $this->resolveMaxSequenceFromUsers($year);
-                    $nextSeq = $maxExisting + 1;
-                    $candidateId = $this->formatStudentId($year, $nextSeq);
-
-                    // Ensure candidate ID does not collide with any pre-existing or imported accounts
-                    while (User::withTrashed()->where('student_number', $candidateId)->exists()) {
-                        $nextSeq++;
-                        $candidateId = $this->formatStudentId($year, $nextSeq);
-                    }
-
-                    DB::table('student_id_sequences')->insert([
-                        'year'          => $year,
-                        'last_sequence' => $nextSeq,
-                        'created_at'    => now(),
-                        'updated_at'    => now(),
-                    ]);
-
-                    Log::info("Initialized student ID sequence for year {$year} at {$candidateId}");
-                    return $candidateId;
+                $currentSeq = (int) ($sequenceRecord->last_sequence ?? 0);
+                if ($currentSeq === 0) {
+                    $currentSeq = $this->resolveMaxSequenceFromUsers($year);
                 }
 
-                // Row already exists: increment sequence
-                $nextSeq = ((int) $sequenceRecord->last_sequence) + 1;
+                $nextSeq = $currentSeq + 1;
                 $candidateId = $this->formatStudentId($year, $nextSeq);
 
                 // Guarantee absolute uniqueness across all active and trashed records

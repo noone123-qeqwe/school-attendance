@@ -20,6 +20,9 @@ class Notification extends Model
     ];
 
     protected $casts = [
+        'user_id' => 'integer',
+        'related_user_id' => 'integer',
+        'sent_by' => 'integer',
         'archived_at' => 'datetime',
         'is_read' => 'boolean',
     ];

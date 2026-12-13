@@ -38,7 +38,7 @@ Route::post('/email/resend', [OtpApiController::class, 'sendEmailVerification'])
 
 // Authenticated API Routes
 Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
 
     Route::middleware('password.rotate.api')->group(function () {
         Route::get('/user', function (Request $request) {

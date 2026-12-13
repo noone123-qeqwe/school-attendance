@@ -51,7 +51,7 @@ class StudentHomeService
         // Fetch all attendance rows and excuse submissions for this student ONCE (narrowed columns)
         // instead of 10+ separate remote-DB round-trips across dashboard widgets.
         $allAttendances = Attendance::where('user_id', $student->id)
-            ->select(['id', 'user_id', 'subject_id', 'subject_code', 'subject_name', 'date', 'time_in', 'status', 'excused'])
+            ->select(['id', 'user_id', 'session_id', 'subject_id', 'subject_code', 'subject_name', 'date', 'time_in', 'status', 'excused'])
             ->orderByDesc('date')
             ->orderByDesc('time_in')
             ->orderByDesc('id')
@@ -72,7 +72,7 @@ class StudentHomeService
         $allAttendancesById = $allAttendances->keyBy('id');
 
         $todaySchedule = $this->buildTodaySchedule($subjects, $todayHoliday, $todayAttendances, $now, $todayDate);
-        $activeSessions = $this->loadActiveSessions($subjectCodes, $subjectsByCode, $todayAttendances, $todaySchedule, $now);
+        $activeSessions = $this->loadActiveSessions($subjectCodes, $subjectsByCode, $todayAttendances, $allAttendances, $todaySchedule, $now);
         $activeSessionsByCode = $activeSessions->keyBy('subject_code');
 
         // Annotate today's slots with live open session info so rows show real check-in availability.
@@ -100,8 +100,9 @@ class StudentHomeService
             ->get();
 
         $pendingExcusesCount = $allExcuses->where('status', 'pending')->count();
+        // Exclude every attendance that already has an ExcuseSubmission (including rejected),
+        // because excuse_submissions enforces UNIQUE(attendance_id) and cannot be re-submitted.
         $excusedAttendanceIds = $allExcuses
-            ->whereIn('status', ['pending', 'approved'])
             ->pluck('attendance_id')
             ->filter()
             ->flip();
@@ -203,7 +204,7 @@ class StudentHomeService
         $weeklyClassRows = $this->buildWeeklyClassRows($subjects, $subjectLoggedCounts, $now);
         $courseTracker = $this->buildCourseTracker($subjects, $subjectLoggedCounts);
         $courseTrackerOverallPct = $this->computeCourseTrackerOverallPct($courseTracker);
-        $miniCalendar = $this->buildMiniCalendar($subjects, $allAttendances, $holidayWindow['holidays'], $upcomingClass, $now);
+        $miniCalendar = $this->buildMiniCalendar($subjects, $allAttendances, $holidayWindow['holidays']->concat($holidayWindow['events']), $upcomingClass, $now);
         $heroSlot = $this->buildHeroSlot($focusState, $openUncheckedSessions, $currentSlot, $upcomingClass, $alreadyClockedIn, $now);
 
         return compact(
@@ -269,9 +270,15 @@ class StudentHomeService
                 ? Carbon::parse($firstSlot->start_time)->format('g:i A') . ' – ' . Carbon::parse($firstSlot->end_time)->format('g:i A')
                 : 'Schedule TBA';
 
-            $durationMin = ($firstSlot && filled($firstSlot->start_time) && filled($firstSlot->end_time))
-                ? max(15, (int) Carbon::parse($firstSlot->start_time)->diffInMinutes(Carbon::parse($firstSlot->end_time)))
-                : null;
+            $durationMin = null;
+            if ($firstSlot && filled($firstSlot->start_time) && filled($firstSlot->end_time)) {
+                $slotStart = Carbon::parse($firstSlot->start_time);
+                $slotEnd = Carbon::parse($firstSlot->end_time);
+                if ($slotEnd->lte($slotStart)) {
+                    $slotEnd->addDay();
+                }
+                $durationMin = max(15, (int) $slotStart->diffInMinutes($slotEnd));
+            }
 
             $room = trim((string) ($firstSlot?->room ?? ''));
             $cleanRoom = ($room !== '' && strtoupper($room) !== 'TBA') ? $room : 'Room TBA';
@@ -601,7 +608,7 @@ class StudentHomeService
                 $start = Carbon::parse($todayDate . ' ' . $schedule->start_time);
                 $end = Carbon::parse($todayDate . ' ' . $schedule->end_time);
                 if ($end->lte($start)) {
-                    continue;
+                    $end->addDay();
                 }
 
                 $scheduleStatus = 'upcoming';
@@ -640,6 +647,7 @@ class StudentHomeService
         Collection $subjectCodes,
         Collection $subjectsByCode,
         Collection $todayAttendances,
+        Collection $allAttendances,
         Collection $todaySchedule,
         Carbon $now,
     ): Collection {
@@ -662,10 +670,27 @@ class StudentHomeService
             $sessions->loadMissing('creator');
         }
 
+        $attendancesBySessionId = $allAttendances
+            ->filter(fn (Attendance $r) => !empty($r->session_id))
+            ->keyBy(fn (Attendance $r) => (int) $r->session_id);
+        $attendanceDateStr = static fn (Attendance $record): string => $record->date instanceof \DateTimeInterface
+            ? $record->date->format('Y-m-d')
+            : substr((string) $record->date, 0, 10);
+
         return $sessions
-            ->map(function (AttendanceSession $session) use ($subjectsByCode, $todayAttendances, $todaySchedule) {
+            ->map(function (AttendanceSession $session) use ($subjectsByCode, $todayAttendances, $allAttendances, $attendancesBySessionId, $attendanceDateStr, $todaySchedule, $now) {
                 $subject = $subjectsByCode->get($session->subject_code);
-                $attendance = $todayAttendances->get($session->subject_code);
+                $attendance = $attendancesBySessionId->get((int) $session->id)
+                    ?? $todayAttendances->get($session->subject_code);
+                if (!$attendance && $session->created_at) {
+                    $sessionStartDate = $session->created_at->copy()->timezone($now->getTimezone())->toDateString();
+                    if ($sessionStartDate !== $now->toDateString()) {
+                        $attendance = $allAttendances->first(
+                            fn (Attendance $r) => $r->subject_code === $session->subject_code
+                                && $attendanceDateStr($r) === $sessionStartDate
+                        );
+                    }
+                }
                 $matchingSlot = $todaySchedule->first(
                     fn (object $slot) => $slot->subject->code === $session->subject_code && $slot->schedule_status === 'ongoing'
                 ) ?? $todaySchedule->first(
@@ -717,7 +742,10 @@ class StudentHomeService
                     }
                     $start = Carbon::parse($scheduleDate->toDateString() . ' ' . $schedule->start_time);
                     $end = Carbon::parse($scheduleDate->toDateString() . ' ' . $schedule->end_time);
-                    if ($start->lte($now) || $start->gt($upcomingLimit) || $end->lte($start)) {
+                    if ($end->lte($start)) {
+                        $end->addDay();
+                    }
+                    if ($start->lte($now) || $start->gt($upcomingLimit)) {
                         continue;
                     }
                     if ($upcomingClass === null || $start->lt($upcomingClass->start_time)) {

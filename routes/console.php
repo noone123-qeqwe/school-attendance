@@ -14,8 +14,9 @@ Schedule::call(function () {
 // Auto-close expired QR sessions and mark absent students (every minute)
 Schedule::command('attendance:auto-close')->everyMinute()->onOneServer()->withoutOverlapping();
 
-// Mark absent students every 30 minutes for reliable coverage
+// Mark absent students every 30 minutes for reliable coverage, plus a 00:05 Manila sweep for late-night classes
 Schedule::command('attendance:mark-absent')->everyThirtyMinutes()->onOneServer()->withoutOverlapping();
+Schedule::command('attendance:mark-absent')->dailyAt('00:05')->timezone('Asia/Manila')->name('attendance-mark-absent-midnight-sweep')->onOneServer()->withoutOverlapping();
 
 // Flag chronic absence patterns; the separate check-rate command handles low rates.
 Schedule::command('attendance:check-warnings')->dailyAt('19:00')->onOneServer()->withoutOverlapping();

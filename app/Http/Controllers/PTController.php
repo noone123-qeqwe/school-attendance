@@ -59,9 +59,6 @@ class PTController extends Controller
             ]);
         }
         
-        // Clear the session so it cannot be reused
-        session()->forget('reg_email_verified');
-
         // 3. Create user based on role
         $userData = [
             'name'              => $request->name,
@@ -70,12 +67,12 @@ class PTController extends Controller
             'password'          => Hash::make($request->password),
             'role'              => $request->role,
         ];
-        if ($request->filled('phone')) {
-            $userData['phone'] = trim($request->phone);
+        if ($request->filled('phone') && is_scalar($request->input('phone'))) {
+            $userData['phone'] = trim((string) $request->input('phone'));
         }
 
         if ($request->role === 'student') {
-            $userData['student_number'] = trim($request->student_number);
+            $userData['student_number'] = trim((string) $request->student_number);
             $userData['course'] = 'BSCS';
             $userData['year_level'] = $request->year_level;
             $userData['semester'] = $request->semester;
@@ -88,6 +85,9 @@ class PTController extends Controller
         $user = DB::transaction(function () use ($userData) {
             return User::forceCreate($userData);
         });
+
+        // Clear the verified-email session only after user creation succeeds
+        session()->forget('reg_email_verified');
 
         // 4. Log them in and redirect based on role
         Auth::login($user, true);

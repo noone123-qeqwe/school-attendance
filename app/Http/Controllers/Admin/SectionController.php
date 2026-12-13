@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\Section;
+use App\Models\Subject;
 use App\Models\User;
 use App\Services\AnalyticsService;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class SectionController extends Controller
         $query = Section::with('course.department')->withCount('schedules');
         if (($search = trim($filters['search'] ?? '')) !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
-            $query->where('name', 'like', "%{$escaped}%");
+            $query->whereLike('name', "%{$escaped}%", caseSensitive: false);
         }
         if (!empty($filters['course_id'])) {
             $query->where('course_id', (int) $filters['course_id']);
@@ -89,14 +90,33 @@ class SectionController extends Controller
         ]);
 
         $blocked = DB::transaction(function () use ($section, $validated) {
-            $locked = Section::whereKey($section->id)->lockForUpdate()->firstOrFail();
+            $locked = Section::with('course')->whereKey($section->id)->lockForUpdate()->firstOrFail();
 
-            $cohortChanged = (int) $locked->course_id !== (int) $validated['course_id']
-                || (int) $locked->year_level !== (int) $validated['year_level']
-                || strcasecmp(trim((string) $locked->name), trim((string) $validated['name'])) !== 0;
+            $courseOrYearChanged = (int) $locked->course_id !== (int) $validated['course_id']
+                || (int) $locked->year_level !== (int) $validated['year_level'];
+            $nameChanged = strcasecmp(trim((string) $locked->name), trim((string) $validated['name'])) !== 0;
 
-            if ($cohortChanged && $locked->schedules()->exists()) {
+            if (($courseOrYearChanged || $nameChanged) && $locked->schedules()->exists()) {
                 return 'Cannot change the course, year level, or name of a section that already has class schedules assigned.';
+            }
+
+            $oldCourseCode = mb_strtolower(trim((string) ($locked->course?->code ?? '')));
+            $oldSectionName = mb_strtolower(trim((string) $locked->name));
+            $oldYearLevel = (string) $locked->year_level;
+
+            if ($courseOrYearChanged && $oldCourseCode !== '' && $oldSectionName !== '') {
+                $hasStudents = User::where('role', 'student')
+                    ->where('year_level', $oldYearLevel)
+                    ->whereRaw('LOWER(TRIM(course)) = ?', [$oldCourseCode])
+                    ->whereRaw('LOWER(TRIM(section)) = ?', [$oldSectionName])
+                    ->exists();
+                $hasSubjects = Subject::where('year_level', (int) $locked->year_level)
+                    ->whereRaw('LOWER(TRIM(course)) = ?', [$oldCourseCode])
+                    ->whereRaw('LOWER(TRIM(section)) = ?', [$oldSectionName])
+                    ->exists();
+                if ($hasStudents || $hasSubjects) {
+                    return 'Cannot change the course or year level of a section that still has students or subjects assigned.';
+                }
             }
 
             $locked->update([
@@ -104,6 +124,19 @@ class SectionController extends Controller
                 'year_level' => (int) $validated['year_level'],
                 'name' => $validated['name'],
             ]);
+
+            if ($nameChanged && !$courseOrYearChanged && $oldCourseCode !== '' && $oldSectionName !== '') {
+                User::where('role', 'student')
+                    ->where('year_level', $oldYearLevel)
+                    ->whereRaw('LOWER(TRIM(course)) = ?', [$oldCourseCode])
+                    ->whereRaw('LOWER(TRIM(section)) = ?', [$oldSectionName])
+                    ->update(['section' => $validated['name']]);
+
+                Subject::where('year_level', (int) $locked->year_level)
+                    ->whereRaw('LOWER(TRIM(course)) = ?', [$oldCourseCode])
+                    ->whereRaw('LOWER(TRIM(section)) = ?', [$oldSectionName])
+                    ->update(['section' => $validated['name']]);
+            }
 
             activity('academic')
                 ->causedBy(Auth::user())
@@ -141,6 +174,14 @@ class SectionController extends Controller
                     ->exists();
                 if ($hasStudents) {
                     return 'Cannot delete this section because students are still assigned to it.';
+                }
+
+                $hasSubjects = Subject::where('year_level', (int) $locked->year_level)
+                    ->whereRaw('LOWER(TRIM(course)) = ?', [$courseCode])
+                    ->whereRaw('LOWER(TRIM(section)) = ?', [$sectionName])
+                    ->exists();
+                if ($hasSubjects) {
+                    return 'Cannot delete this section because active subjects are still assigned to it.';
                 }
             }
 

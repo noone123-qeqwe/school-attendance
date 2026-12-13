@@ -59,14 +59,34 @@ final class StudentScheduleService
                 ->get()
                 ->groupBy('subject_id');
 
-            $resolved = $subjects->map(function (Subject $subject) use ($student, $sectionSchedules) {
+            $explicitSubjectIds = \Illuminate\Support\Facades\Schema::hasTable('enrollments')
+                ? \Illuminate\Support\Facades\DB::table('enrollments')
+                    ->where('user_id', $student->id)
+                    ->whereIn('subject_id', $subjects->modelKeys())
+                    ->pluck('subject_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->flip()
+                : collect();
+
+            $resolved = $subjects->map(function (Subject $subject) use ($student, $sectionSchedules, $explicitSubjectIds) {
                 $configuredSlots = $sectionSchedules->get($subject->id, collect());
+                $isExplicitlyEnrolled = $explicitSubjectIds->has((int) $subject->id);
 
                 if ($configuredSlots->isNotEmpty()) {
                     // Never expose a section's timetable when the student's section
-                    // is missing or does not match the section assigned to the slot.
-                    $schedules = $configuredSlots
-                        ->filter(fn (ClassSchedule $slot) => $this->belongsToStudentSection($slot, $student))
+                    // is missing or does not match the section assigned to the slot,
+                    // except for irregular/cross-section students explicitly enrolled in a single-section subject.
+                    $matchedSlots = $configuredSlots
+                        ->filter(fn (ClassSchedule $slot) => $this->belongsToStudentSection($slot, $student));
+
+                    if ($matchedSlots->isEmpty() && $isExplicitlyEnrolled) {
+                        $distinctSectionIds = $configuredSlots->pluck('section_id')->filter()->unique();
+                        if ($distinctSectionIds->count() === 1) {
+                            $matchedSlots = $configuredSlots;
+                        }
+                    }
+
+                    $schedules = $matchedSlots
                         ->map(fn (ClassSchedule $slot) => (object) [
                             'id' => $slot->id,
                             'subject_id' => $slot->subject_id,
@@ -79,7 +99,8 @@ final class StudentScheduleService
                 } else {
                     $subjectSection = trim((string) $subject->section);
                     $studentSection = trim((string) $student->section);
-                    $matchesSubjectSection = $subjectSection === ''
+                    $matchesSubjectSection = $isExplicitlyEnrolled
+                        || $subjectSection === ''
                         || ($studentSection !== '' && strcasecmp($subjectSection, $studentSection) === 0);
                     $schedules = $matchesSubjectSection ? $subject->schedules->values() : collect();
                 }

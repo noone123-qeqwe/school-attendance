@@ -7,6 +7,7 @@ use App\Services\DeviceBindingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class DeviceBindingController extends Controller
@@ -126,9 +127,29 @@ class DeviceBindingController extends Controller
                 : back()->with('error', 'Incorrect password.');
         }
 
-        $binding = DeviceBinding::where('user_id', $user->id)->first();
-        $user->setRelation('deviceBinding', $binding);
-        if ($binding && $binding->isLocked()) {
+        $unbindResult = DB::transaction(function () use ($user, $service): array {
+            $binding = DeviceBinding::where('user_id', $user->id)->lockForUpdate()->first();
+            $user->setRelation('deviceBinding', $binding);
+            if ($binding && $binding->isLocked()) {
+                return ['status' => 'locked', 'binding' => $binding];
+            }
+
+            $previousDeviceName = $binding?->device_name ?: 'Registered Device';
+            $previousChangeCount = (int) ($binding?->change_count ?? 0);
+            $wasBound = $binding !== null;
+
+            $service->resetBinding($user);
+
+            return [
+                'status' => 'ok',
+                'was_bound' => $wasBound,
+                'previous_device' => $previousDeviceName,
+                'previous_change_count' => $previousChangeCount,
+            ];
+        });
+
+        if ($unbindResult['status'] === 'locked') {
+            $binding = $unbindResult['binding'];
             $lockedMsg = $binding->isAdminLocked()
                 ? 'This device is locked by an administrator and cannot be unbound. Please contact your school administrator.'
                 : 'Unlock the device before unbinding it.';
@@ -137,11 +158,9 @@ class DeviceBindingController extends Controller
                 : back()->with('error', $lockedMsg);
         }
 
-        $previousDeviceName = $binding?->device_name ?: 'Registered Device';
-        $previousChangeCount = (int) ($binding?->change_count ?? 0);
-        $wasBound = $binding !== null;
-
-        $service->resetBinding($user);
+        $previousDeviceName = $unbindResult['previous_device'];
+        $previousChangeCount = $unbindResult['previous_change_count'];
+        $wasBound = $unbindResult['was_bound'];
 
         if ($wasBound) {
             activity('security')
@@ -193,9 +212,27 @@ class DeviceBindingController extends Controller
     public function lock(Request $request, DeviceBindingService $service): JsonResponse|RedirectResponse
     {
         $user = $request->user();
-        $binding = DeviceBinding::where('user_id', $user->id)->first();
-        $user->setRelation('deviceBinding', $binding);
-        if ($binding && $binding->isAdminLocked() && !$user->isAdmin()) {
+        $request->validate([
+            'reason' => 'nullable|string|max:128',
+        ]);
+
+        $rawReason = $request->input('reason');
+        $reason = is_string($rawReason) ? mb_substr(trim($rawReason), 0, 128) : '';
+        if ($reason === '') {
+            $reason = 'User anti-theft freeze';
+        }
+        // Self-lock records 'self' so teachers/parents are never locked out as admin-locked.
+        $lockedByRole = $user->isStudent() ? 'student' : 'self';
+        $lockOutcome = DB::transaction(function () use ($user, $service, $reason, $lockedByRole): string {
+            $binding = DeviceBinding::where('user_id', $user->id)->lockForUpdate()->first();
+            $user->setRelation('deviceBinding', $binding);
+            if ($binding && $binding->isAdminLocked() && !$user->isAdmin()) {
+                return 'admin_locked';
+            }
+            return $service->lockBinding($user, $reason, $lockedByRole) ? 'ok' : 'missing';
+        });
+
+        if ($lockOutcome === 'admin_locked') {
             $msg = 'This device is already locked by an administrator.';
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => $msg], 403);
@@ -203,11 +240,7 @@ class DeviceBindingController extends Controller
             return back()->with('error', $msg);
         }
 
-        $reason = mb_substr(trim((string) $request->input('reason', 'Student anti-theft freeze')), 0, 255);
-        if ($reason === '') {
-            $reason = 'Student anti-theft freeze';
-        }
-        $success = $service->lockBinding($user, $reason, $user->role);
+        $success = $lockOutcome === 'ok';
 
         if (!$success) {
             $msg = 'No bound device found to lock.';
@@ -247,9 +280,21 @@ class DeviceBindingController extends Controller
             return back()->with('error', 'Incorrect password.');
         }
 
-        $binding = DeviceBinding::where('user_id', $user->id)->first();
-        $user->setRelation('deviceBinding', $binding);
-        if (!$binding) {
+        $outcome = DB::transaction(function () use ($user, $service): string {
+            $binding = DeviceBinding::where('user_id', $user->id)->lockForUpdate()->first();
+            $user->setRelation('deviceBinding', $binding);
+            if (!$binding) {
+                return 'missing';
+            }
+
+            if ($binding->isAdminLocked() && !$user->isAdmin()) {
+                return 'admin_locked';
+            }
+
+            return $service->unlockBinding($user) ? 'unlocked' : 'missing';
+        });
+
+        if ($outcome === 'missing') {
             $msg = 'No bound device found to unlock.';
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => $msg], 404);
@@ -257,20 +302,10 @@ class DeviceBindingController extends Controller
             return back()->with('error', $msg);
         }
 
-        if ($binding->isAdminLocked() && !$user->isAdmin()) {
+        if ($outcome === 'admin_locked') {
             $msg = 'This device was locked by an administrator and cannot be self-unlocked. Please contact your school administrator.';
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => $msg], 403);
-            }
-            return back()->with('error', $msg);
-        }
-
-        $success = $service->unlockBinding($user);
-
-        if (!$success) {
-            $msg = 'No bound device found to unlock.';
-            if ($request->expectsJson() || $request->ajax()) {
-                return response()->json(['success' => false, 'message' => $msg], 404);
             }
             return back()->with('error', $msg);
         }

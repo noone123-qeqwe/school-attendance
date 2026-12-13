@@ -21,7 +21,7 @@ class CourseController extends Controller
         $query = Course::with('department')->withCount('sections');
         if (($search = trim($filters['search'] ?? '')) !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
-            $query->where(fn ($q) => $q->where('code', 'like', "%{$escaped}%")->orWhere('name', 'like', "%{$escaped}%"));
+            $query->where(fn ($q) => $q->whereLike('code', "%{$escaped}%", caseSensitive: false)->orWhereLike('name', "%{$escaped}%", caseSensitive: false));
         }
         if (!empty($filters['department_id'])) {
             $query->where('department_id', (int) $filters['department_id']);

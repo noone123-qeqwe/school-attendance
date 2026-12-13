@@ -30,13 +30,14 @@ final class SubjectRosterService
             ->values()
             ->all();
 
-        // Query 1: Explicit enrollments (ID-only)
+        // Query 1: Explicit enrollments (ID-only, active approved students only)
         $explicitIds = $subjectIds !== []
             ? DB::table('enrollments')
                 ->join('users', 'users.id', '=', 'enrollments.user_id')
                 ->whereIn('enrollments.subject_id', $subjectIds)
                 ->where('users.role', 'student')
                 ->where('users.student_registration_pending', false)
+                ->where(fn ($q) => $q->where('users.is_active', true)->orWhereNull('users.is_active'))
                 ->whereNull('users.deleted_at')
                 ->distinct()
                 ->pluck('users.id')
@@ -60,15 +61,16 @@ final class SubjectRosterService
             ];
         }
 
-        // Query 2: Implicit cohort matches (ID-only)
+        // Query 2: Implicit cohort matches (ID-only, active approved students only; cast year_level to string for PostgreSQL VARCHAR)
         $implicitIds = $cohorts !== []
             ? User::query()
                 ->where('role', 'student')
                 ->where('student_registration_pending', false)
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
                 ->where(function ($outer) use ($cohorts) {
                     foreach ($cohorts as $cohort) {
                         $outer->orWhere(function ($q) use ($cohort) {
-                            $q->where('year_level', $cohort['year_level'])
+                            $q->where('year_level', (string) $cohort['year_level'])
                                 ->whereIn('semester', Subject::semesterUserValues($cohort['semester']));
 
                             if ($cohort['course'] !== null) {

@@ -25,12 +25,12 @@ class VersionController extends Controller
         $webUser = $request->user();
         $isSuperAdmin = false;
 
-        if ($sanctumUser && $sanctumUser->isSuperAdmin()) {
+        if ($sanctumUser && $sanctumUser->isSuperAdmin() && \App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $sanctumUser)) {
             $token = $sanctumUser->currentAccessToken();
             $abilities = $token instanceof \Laravel\Sanctum\PersonalAccessToken ? ($token->abilities ?? []) : [];
             $isSuperAdmin = in_array('admin-2fa-verified', $abilities, true)
                 || ($token instanceof \Laravel\Sanctum\TransientToken && \App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $sanctumUser));
-        } elseif ($webUser && $webUser->isSuperAdmin()) {
+        } elseif ($webUser && $webUser->isSuperAdmin() && \App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $webUser)) {
             $isSuperAdmin = \App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $webUser);
         }
 
@@ -78,7 +78,21 @@ class VersionController extends Controller
             'version' => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
         ]);
 
-        $newInstalled = $this->versionService->installUpdate($validated['version'] ?? null);
+        $currentLatest = $this->versionService->getLatestVersion();
+        $targetVersion = $currentLatest;
+        if (!empty($validated['version'])) {
+            $cleanRequested = $this->versionService->assertValidVersion((string) $validated['version']);
+            if (version_compare($cleanRequested, $currentLatest, '>')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Requested version exceeds the latest deployed release.',
+                ], 422, ['Cache-Control' => 'private, no-store']);
+            }
+            $targetVersion = version_compare($cleanRequested, $currentLatest, '<') ? $currentLatest : $cleanRequested;
+        }
+
+        $newInstalled = $this->versionService->installUpdate($targetVersion);
+        \App\Models\Setting::flushCache();
 
         activity('system')
             ->causedBy($request->user())

@@ -14,18 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // ── Trusted Proxy Configuration ─────────────────────────────────────
-        // Trust only X-Forwarded-Proto, never forwarded client IP or host values.
-        // Render's client IP is resolved from the edge-overwritten CF header below.
-        $trustedProxies = trim((string) env('TRUSTED_PROXIES', ''));
-        if ($trustedProxies !== '') {
-            $middleware->trustProxies(
-                at: $trustedProxies === '*'
-                    ? '*'
-                    : array_values(array_filter(array_map('trim', explode(',', $trustedProxies)))),
-                headers: Request::HEADER_X_FORWARDED_PROTO
-            );
-        }
+        // Trusted proxies are configured in AppServiceProvider::boot() via config('app.trusted_proxies')
+        // so both .env and php artisan config:cache are honored cleanly.
 
         $middleware->encryptCookies(except: [
             'student_device_key',
@@ -57,9 +47,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \Illuminate\Session\Middleware\AuthenticateSession::class,
-            \App\Http\Middleware\CheckPasswordChange::class,
             \App\Http\Middleware\CheckAccountStatus::class,
             \App\Http\Middleware\EnsureStudentRegistrationApproved::class,
+            \App\Http\Middleware\CheckPasswordChange::class,
         ]);
 
         $middleware->api(

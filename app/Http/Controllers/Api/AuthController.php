@@ -152,8 +152,6 @@ class AuthController extends Controller
                 ], 403);
             }
 
-            $this->lockoutService->clearForUser($user, $identifier);
-
             if ($user->isAdmin()) {
                 if (!\App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $user)) {
                     return response()->json([
@@ -164,34 +162,58 @@ class AuthController extends Controller
                 }
 
                 $purpose = 'admin_api_login';
-                $otpInput = trim((string) $request->input('otp', ''));
+                $rawOtp = $request->input('otp', '');
+                $otpInput = is_scalar($rawOtp) ? trim((string) $rawOtp) : '';
 
                 if ($otpInput === '') {
-                    $existing = Otp::where('user_id', $user->id)
-                        ->where('purpose', $purpose)->where('used', false)
-                        ->where('expires_at', '>', now())->latest()->first();
-                    if (!$existing && Otp::getCooldownRemaining($user->id, $purpose) > 0) {
-                        return response()->json(['message' => 'Please wait before requesting another code.'], 429);
-                    }
-                    if (!$existing) {
-                        $otp = Otp::generate($user->id, $purpose);
-                        try {
-                            $delivery = app(EmailDeliveryService::class)
-                                ->sendOtp($user->email, $otp->code, $purpose, $user->name);
-                            if (!$delivery->success) {
-                                $otp->forceFill(['used' => true])->save();
-                                return response()->json(['message' => 'Unable to deliver the admin verification code.'], 503);
-                            }
-                        } catch (\Throwable $e) {
-                            $otp->forceFill(['used' => true])->save();
-                            return response()->json(['message' => 'Unable to deliver the admin verification code.'], 503);
-                        }
+                    if (Otp::hasExceededVerifyAttempts($user->id, $purpose)) {
+                        return response()->json([
+                            'status' => 'error',
+                            'success' => false,
+                            'message' => 'Too many failed verification attempts. Please wait before requesting a new code.',
+                        ], 429, ['Cache-Control' => 'private, no-store']);
                     }
 
-                    return response()->json([
-                        'status' => 'verification_required',
-                        'message' => 'Enter the code sent to your email and submit your credentials again.',
-                    ], 202);
+                    try {
+                        return \Illuminate\Support\Facades\Cache::lock("admin_api_otp:{$user->id}", 25)->block(5, function () use ($user, $purpose) {
+                            $existing = Otp::where('user_id', $user->id)
+                                ->where('purpose', $purpose)->where('used', false)
+                                ->where('expires_at', '>', now())->latest()->first();
+                            if (!$existing && Otp::getCooldownRemaining($user->id, $purpose) > 0) {
+                                return response()->json(['message' => 'Please wait before requesting another code.'], 429)
+                                    ->header('Cache-Control', 'private, no-store');
+                            }
+                            if (!$existing) {
+                                $otp = Otp::generate($user->id, $purpose);
+                                try {
+                                    $delivery = app(EmailDeliveryService::class)
+                                        ->sendOtp($user->email, $otp->code, $purpose, $user->name);
+                                    if (!$delivery->success) {
+                                        $otp->forceFill(['used' => true])->save();
+                                        return response()->json(['message' => 'Unable to deliver the admin verification code.'], 503)
+                                            ->header('Cache-Control', 'private, no-store');
+                                    }
+                                } catch (\Throwable $e) {
+                                    $otp->forceFill(['used' => true])->save();
+                                    return response()->json(['message' => 'Unable to deliver the admin verification code.'], 503)
+                                        ->header('Cache-Control', 'private, no-store');
+                                }
+                                Otp::setCooldown($user->id, $purpose);
+                            }
+
+                            return response()->json([
+                                'status' => 'verification_required',
+                                'message' => 'Enter the code sent to your email and submit your credentials again.',
+                            ], 202)->header('Cache-Control', 'private, no-store');
+                        });
+                    } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+                        return response()->json([
+                            'status' => 'error',
+                            'success' => false,
+                            'error' => 'OTP_RATE_LIMITED',
+                            'message' => 'Please wait a moment before requesting another code.',
+                        ], 429, ['Cache-Control' => 'private, no-store']);
+                    }
                 }
 
                 if (!preg_match('/^\d{6}$/', $otpInput)) {
@@ -232,6 +254,8 @@ class AuthController extends Controller
                 }
                 Otp::clearFailedVerify($user->id, $purpose);
             }
+
+            $this->lockoutService->clearForUser($user, $identifier);
 
             $deviceBound = null;
             if ($user->isStudent()) {

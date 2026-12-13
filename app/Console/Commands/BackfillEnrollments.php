@@ -35,38 +35,36 @@ class BackfillEnrollments extends Command
         
         foreach ($subjects as $subject) {
             $studentsQuery = User::where('role', 'student')
-                ->where('year_level', $subject->year_level)
-                ->where('semester', $subject->semester);
-            
+                ->where('student_registration_pending', false)
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+                ->where('year_level', (string) $subject->year_level)
+                ->whereIn('semester', Subject::semesterUserValues($subject->semester));
+
             if (!empty($subject->course)) {
                 $studentsQuery->where('course', $subject->course);
             }
             if (!empty($subject->section)) {
-                $studentsQuery->where('section', $subject->section);
+                $studentsQuery->whereRaw('LOWER(TRIM(section)) = ?', [mb_strtolower(trim((string) $subject->section))]);
             }
-            
-            $students = $studentsQuery->get();
-            
+
+            $students = $studentsQuery->get(['id']);
+
             $enrolledCount = 0;
+            $now = now();
             foreach ($students as $student) {
-                // Ignore if already enrolled
-                $exists = DB::table('enrollments')
-                    ->where('user_id', $student->id)
-                    ->where('subject_id', $subject->id)
-                    ->exists();
-                    
-                if (!$exists) {
-                    DB::table('enrollments')->insert([
-                        'user_id' => $student->id,
-                        'subject_id' => $subject->id,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
+                $inserted = DB::table('enrollments')->insertOrIgnore([
+                    'user_id' => $student->id,
+                    'subject_id' => $subject->id,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                if ($inserted > 0) {
                     $enrolledCount++;
                     $totalEnrolled++;
                 }
             }
-            
+
             $this->info("Enrolled {$enrolledCount} students in {$subject->code}");
         }
         

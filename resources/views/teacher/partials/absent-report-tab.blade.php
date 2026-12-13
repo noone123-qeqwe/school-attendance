@@ -45,6 +45,10 @@
     </div>
 
     <!-- Filters -->
+    @php
+        $absentFilterYearLevel = is_scalar(request('year_level')) ? trim((string) request('year_level')) : '';
+        $absentFilterSemester = is_scalar(request('semester')) ? trim((string) request('semester')) : '';
+    @endphp
     <div style="padding: 16px 22px; border-bottom: 1px solid rgba(255,255,255,0.08);">
         <form method="GET" action="{{ route('teacher.absent') }}" class="filter-form">
             <div class="tch-filter-grid">
@@ -62,18 +66,19 @@
                     <label for="absentFilterYearLevel" class="tch-filter-label">Year Level</label>
                     <select id="absentFilterYearLevel" name="year_level" class="tch-input" style="width: 100%;">
                         <option value="">All Years</option>
-                        <option value="1st Year" {{ request('year_level') == '1st Year' ? 'selected' : '' }}>1st Year</option>
-                        <option value="2nd Year" {{ request('year_level') == '2nd Year' ? 'selected' : '' }}>2nd Year</option>
-                        <option value="3rd Year" {{ request('year_level') == '3rd Year' ? 'selected' : '' }}>3rd Year</option>
-                        <option value="4th Year" {{ request('year_level') == '4th Year' ? 'selected' : '' }}>4th Year</option>
+                        <option value="1" {{ in_array($absentFilterYearLevel, ['1', '1st Year'], true) ? 'selected' : '' }}>1st Year</option>
+                        <option value="2" {{ in_array($absentFilterYearLevel, ['2', '2nd Year'], true) ? 'selected' : '' }}>2nd Year</option>
+                        <option value="3" {{ in_array($absentFilterYearLevel, ['3', '3rd Year'], true) ? 'selected' : '' }}>3rd Year</option>
+                        <option value="4" {{ in_array($absentFilterYearLevel, ['4', '4th Year'], true) ? 'selected' : '' }}>4th Year</option>
                     </select>
                 </div>
                 <div class="tch-filter-field">
                     <label for="absentFilterSemester" class="tch-filter-label">Semester</label>
                     <select id="absentFilterSemester" name="semester" class="tch-input" style="width: 100%;">
                         <option value="">All Semesters</option>
-                        <option value="1st Semester" {{ request('semester') == '1st Semester' ? 'selected' : '' }}>1st Semester</option>
-                        <option value="2nd Semester" {{ request('semester') == '2nd Semester' ? 'selected' : '' }}>2nd Semester</option>
+                        <option value="1" {{ in_array($absentFilterSemester, ['1', '1st', '1st Semester'], true) ? 'selected' : '' }}>1st Semester</option>
+                        <option value="2" {{ in_array($absentFilterSemester, ['2', '2nd', '2nd Semester'], true) ? 'selected' : '' }}>2nd Semester</option>
+                        <option value="Summer" {{ in_array(strtolower($absentFilterSemester), ['3', 'summer'], true) ? 'selected' : '' }}>Summer</option>
                     </select>
                 </div>
                 <div class="tch-filter-actions">

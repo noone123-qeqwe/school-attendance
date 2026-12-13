@@ -59,13 +59,15 @@ class VersionService
 
         $versionFile = base_path('version.json');
         $mtime = @filemtime($versionFile);
+        $size = @filesize($versionFile);
         if ($mtime === false) {
             return $this->fileData = [];
         }
 
         if (!app()->runningUnitTests()) {
             try {
-                $cached = Cache::remember('version_file_data_v1:' . $mtime, 3600, static function () use ($versionFile): array {
+                $cacheKey = 'version_file_data_v2:' . $mtime . ':' . ($size === false ? 0 : $size);
+                $cached = Cache::remember($cacheKey, 3600, static function () use ($versionFile): array {
                     $raw = @file_get_contents($versionFile);
                     if (!empty($raw)) {
                         $json = @json_decode($raw, true);
@@ -438,6 +440,8 @@ class VersionService
         try {
             $versionFile = base_path('version.json');
             if (File::exists($versionFile)) {
+                $oldMtime = @filemtime($versionFile);
+                $oldSize = @filesize($versionFile);
                 $raw = @file_get_contents($versionFile);
                 $data = !empty($raw) ? @json_decode($raw, true) : [];
                 if (!is_array($data)) {
@@ -447,7 +451,16 @@ class VersionService
                 if (empty($data['version']) || version_compare($clean, (string)$data['version'], '>=')) {
                     $data['version'] = $clean;
                 }
-                File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), true);
+                clearstatcache(true, $versionFile);
+                if ($oldMtime !== false) {
+                    Cache::forget('version_file_data_v2:' . $oldMtime . ':' . ($oldSize === false ? 0 : $oldSize));
+                }
+                $newMtime = @filemtime($versionFile);
+                $newSize = @filesize($versionFile);
+                if ($newMtime !== false) {
+                    Cache::forget('version_file_data_v2:' . $newMtime . ':' . ($newSize === false ? 0 : $newSize));
+                }
             }
         } catch (\Throwable $e) {}
 
@@ -704,8 +717,8 @@ class VersionService
         // 3. Synchronize disk files
         $this->syncVersionToDiskFiles($targetVer, $versionPayload);
 
-        // 4. Bump sw.js Service Worker Cache Version
-        $newSwVersion = $this->bumpSwJs();
+        // 4. Bump sw.js Service Worker Cache Version using explicit target metadata
+        $newSwVersion = $this->bumpSwJs($targetVer, $targetBuild);
 
         // 5. The PWA version response cache key includes the service worker,
         // version manifest, and cached SW version fingerprints. The new values
@@ -751,14 +764,26 @@ class VersionService
         $payload['build'] = $targetBuild;
         $payload['commit'] = $this->getCommit();
 
+        $versionFile = base_path('version.json');
+        $oldMtime = @filemtime($versionFile);
+        $oldSize = @filesize($versionFile);
         try {
-            File::put(base_path('version.json'), json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            File::put($versionFile, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), true);
+            clearstatcache(true, $versionFile);
+            if ($oldMtime !== false) {
+                Cache::forget('version_file_data_v2:' . $oldMtime . ':' . ($oldSize === false ? 0 : $oldSize));
+            }
+            $newMtime = @filemtime($versionFile);
+            $newSize = @filesize($versionFile);
+            if ($newMtime !== false) {
+                Cache::forget('version_file_data_v2:' . $newMtime . ':' . ($newSize === false ? 0 : $newSize));
+            }
         } catch (\Throwable $e) {
             throw new \RuntimeException('Unable to update the release build metadata.', 0, $e);
         }
 
         config(['version.build' => $targetBuild]);
-        $newSwVersion = $this->bumpSwJs();
+        $newSwVersion = $this->bumpSwJs($this->getVersion(), $targetBuild);
         Cache::forever('pwa_sw_version', $newSwVersion);
         $this->refresh();
 
@@ -785,8 +810,19 @@ class VersionService
         // 1. version.json
         try {
             $versionFile = base_path('version.json');
+            $oldMtime = @filemtime($versionFile);
+            $oldSize = @filesize($versionFile);
             $data = $payload ?: array_merge($this->getFileData(), ['version' => $version]);
-            File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), true);
+            clearstatcache(true, $versionFile);
+            if ($oldMtime !== false) {
+                Cache::forget('version_file_data_v2:' . $oldMtime . ':' . ($oldSize === false ? 0 : $oldSize));
+            }
+            $newMtime = @filemtime($versionFile);
+            $newSize = @filesize($versionFile);
+            if ($newMtime !== false) {
+                Cache::forget('version_file_data_v2:' . $newMtime . ':' . ($newSize === false ? 0 : $newSize));
+            }
         } catch (\Throwable $e) {
             Log::warning('VersionService: version.json write notice: ' . $e->getMessage());
         }
@@ -798,7 +834,7 @@ class VersionService
                 $pkg = File::get($packagePath);
                 $pkg = preg_replace_callback('/"version"\s*:\s*"[^"]+"/', static fn () => '"version": "' . $version . '"', $pkg);
                 if (is_string($pkg)) {
-                    File::put($packagePath, $pkg);
+                    File::put($packagePath, $pkg, true);
                 }
             }
         } catch (\Throwable $e) {
@@ -812,7 +848,7 @@ class VersionService
                 $mf = File::get($manifestPath);
                 $mf = preg_replace_callback('/"version"\s*:\s*"[^"]+"/', static fn () => '"version": "' . $version . '"', $mf);
                 if (is_string($mf)) {
-                    File::put($manifestPath, $mf);
+                    File::put($manifestPath, $mf, true);
                 }
             }
         } catch (\Throwable $e) {
@@ -831,7 +867,7 @@ class VersionService
                     $content = preg_replace_callback('/versionCode\s+\d+/', static fn () => 'versionCode ' . $vCode, $content);
                 }
                 if (is_string($content)) {
-                    File::put($agPath, $content);
+                    File::put($agPath, $content, true);
                 }
             }
         } catch (\Throwable $e) {
@@ -841,15 +877,18 @@ class VersionService
     /**
      * Bump Service Worker version in sw.js.
      */
-    protected function bumpSwJs(): string
+    protected function bumpSwJs(?string $targetVersion = null, ?string $targetBuild = null): string
     {
-        $buildDigits = preg_replace('/\D/', '', $this->getBuild());
+        $resolvedBuild = $targetBuild ?? $this->getBuild();
+        $buildDigits = preg_replace('/\D/', '', $resolvedBuild);
         $newSwVersion = 'v' . ($buildDigits ?: '1');
         try {
             if (File::exists(public_path('sw.js'))) {
                 $swPath = public_path('sw.js');
+                $oldMtime = @filemtime($swPath);
+                $oldSize = @filesize($swPath);
                 $swContent = File::get($swPath);
-                $appVersion = $this->assertValidVersion($this->getVersion());
+                $appVersion = $this->assertValidVersion($targetVersion ?? $this->getVersion());
                 $swContent = preg_replace_callback(
                     '/const\s+APP_VERSION\s*=\s*[\'"][^\'"]+[\'"];/',
                     static fn () => "const APP_VERSION = '{$appVersion}';",
@@ -866,7 +905,16 @@ class VersionService
                     $swContent = preg_replace('/\/\*\s*BUMP_TIMESTAMP:.*?\*\/\s*/s', '', $swContent);
                 }
                 if (is_string($swContent)) {
-                    File::put($swPath, $swContent);
+                    File::put($swPath, $swContent, true);
+                    clearstatcache(true, $swPath);
+                    if ($oldMtime !== false) {
+                        Cache::forget('version_sw_ver_v2:' . $oldMtime . ':' . ($oldSize === false ? 0 : $oldSize));
+                    }
+                    $newMtime = @filemtime($swPath);
+                    $newSize = @filesize($swPath);
+                    if ($newMtime !== false) {
+                        Cache::forget('version_sw_ver_v2:' . $newMtime . ':' . ($newSize === false ? 0 : $newSize));
+                    }
                 }
             }
         } catch (\Throwable $e) {
@@ -878,7 +926,7 @@ class VersionService
 
     /**
      * Read the deployed service worker before any persisted cache entry.
-     * Memoized per-request and cached across requests keyed by sw.js mtime.
+     * Memoized per-request and cached across requests keyed by sw.js mtime and size.
      */
     public function getSwVersion(): string
     {
@@ -888,6 +936,7 @@ class VersionService
 
         $swPath = public_path('sw.js');
         $mtime = @filemtime($swPath);
+        $size = @filesize($swPath);
         if ($mtime !== false) {
             $parseSw = static function () use ($swPath): ?string {
                 $content = @file_get_contents($swPath);
@@ -899,7 +948,8 @@ class VersionService
 
             if (!app()->runningUnitTests()) {
                 try {
-                    $cached = Cache::remember('version_sw_ver_v1:' . $mtime, 3600, static fn (): string => $parseSw() ?? '');
+                    $cacheKey = 'version_sw_ver_v2:' . $mtime . ':' . ($size === false ? 0 : $size);
+                    $cached = Cache::remember($cacheKey, 3600, static fn (): string => $parseSw() ?? '');
                     if (is_string($cached) && $cached !== '') {
                         return $this->swVersionCache = $cached;
                     }

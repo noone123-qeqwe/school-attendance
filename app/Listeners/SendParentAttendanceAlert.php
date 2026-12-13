@@ -31,13 +31,16 @@ class SendParentAttendanceAlert
             return;
         }
 
-        // We assume attendance has a related user
+        // We assume attendance has a related active student
         $student = User::with('parents')->find((int) $attendance->user_id);
-        if (!$student) {
+        if (!$student || !$student->isStudent() || !$student->isActive() || $student->student_registration_pending) {
             return;
         }
 
-        $teacherId = auth()->id();
+        $authUser = auth()->user();
+        $teacherId = $attendance->subject?->instructor_id
+            ?? ($attendance->subject_code ? \App\Models\Subject::where('code', $attendance->subject_code)->value('instructor_id') : null)
+            ?? ($authUser && ($authUser->isTeacher() || $authUser->isAdmin()) ? $authUser->id : null);
         $subjectName = $attendance->subject ? $attendance->subject->name : $attendance->subject_code;
 
         $type = $attendance->status === 'Absent' ? 'absence_alert' : 'late_alert';
@@ -45,16 +48,27 @@ class SendParentAttendanceAlert
         $parentMessage = "Your child, {$student->name}, was marked {$attendance->status} in {$subjectName} on {$formattedDate}.";
         $studentMessage = "You were marked {$attendance->status} in {$subjectName} on {$formattedDate}.";
 
-        // Create the notification for the student
-        Notification::create([
-            'user_id' => $student->id,
-            'sent_by' => $teacherId,
-            'type' => $type,
-            'subject_code' => $attendance->subject_code,
-            'message' => $studentMessage,
-            'is_read' => false,
-        ]);
-        SidebarComposer::forgetStudentCache((int) $student->id);
+        $dedupeWindowStart = now()->subMinutes(5);
+
+        // Create the notification for the student (avoid duplicating recent Attendance::saved absence alerts)
+        $studentAlreadyNotified = Notification::where('user_id', $student->id)
+            ->where('type', $type)
+            ->where('subject_code', $attendance->subject_code)
+            ->whereLike('message', "%{$formattedDate}%", caseSensitive: false)
+            ->where('created_at', '>=', $dedupeWindowStart)
+            ->exists();
+
+        if (!$studentAlreadyNotified) {
+            Notification::create([
+                'user_id' => $student->id,
+                'sent_by' => $teacherId,
+                'type' => $type,
+                'subject_code' => $attendance->subject_code,
+                'message' => $studentMessage,
+                'is_read' => false,
+            ]);
+            SidebarComposer::forgetStudentCache((int) $student->id);
+        }
 
         // Create the notification for each active linked parent/guardian
         foreach ($student->parents as $parent) {
@@ -62,7 +76,19 @@ class SendParentAttendanceAlert
                 continue;
             }
             $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
-            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? true) === false) {
+            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
+                continue;
+            }
+
+            $parentAlreadyNotified = Notification::where('user_id', $parent->id)
+                ->where('related_user_id', $student->id)
+                ->where('type', $type)
+                ->where('subject_code', $attendance->subject_code)
+                ->whereLike('message', "%{$formattedDate}%", caseSensitive: false)
+                ->where('created_at', '>=', $dedupeWindowStart)
+                ->exists();
+
+            if ($parentAlreadyNotified) {
                 continue;
             }
 

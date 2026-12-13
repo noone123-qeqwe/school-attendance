@@ -3087,10 +3087,16 @@ class QrAttendanceController extends Controller
         // Determine status and persist atomically via shared QR attendance action
         $subject = $session->subject;
         $recordAction = app(RecordQrAttendanceAction::class);
-        $status = $recordAction->resolveStatus($subject, $now, true);
+        $status = $recordAction->resolveStatus($subject, $now, true, $session);
 
-        $beforeWrite = $isFaceMethod
-            ? function () use ($session, $user) {
+        $beforeWrite = function () use ($request, $user, $session, $isFaceMethod): void {
+            if ($this->checkAntiProxyDeviceUsage($request, $user, $session) !== null) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'proxy_device' => 'Proxy attendance detected. This device was already used by another student to clock in for this session. Each student must use their own personal device.',
+                ]);
+            }
+
+            if ($isFaceMethod) {
                 $lockedSession = AttendanceSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
                 $lockedStudent = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
                 if (!$lockedSession->isSessionActive() || !$lockedStudent->isActive() || !$this->faceAttendanceApproved($lockedStudent)
@@ -3101,10 +3107,13 @@ class QrAttendanceController extends Controller
                     ]);
                 }
             }
-            : null;
+        };
         $allowChallengeGrace = $isFaceMethod || ($admittedId > 0 && $admittedId === (int) $startedSessionId);
 
         $alreadyRecorded = false;
+        $afterWrite = function () use ($request, $user, $session): void {
+            $this->recordAntiProxyDeviceUsage($request, $user, $session);
+        };
         try {
             $persisted = $recordAction->persistCheckIn(
                 $user,
@@ -3120,11 +3129,19 @@ class QrAttendanceController extends Controller
                 $signedQr ? $request->token : null,
                 false,
                 $beforeWrite,
-                $allowChallengeGrace
+                $allowChallengeGrace,
+                $afterWrite
             );
             $attendance = $persisted['attendance'];
             $alreadyRecorded = $persisted['already_recorded'];
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if (isset($e->errors()['proxy_device'][0])) {
+                return response()->json([
+                    'success'    => false,
+                    'error_type' => 'proxy_device_detected',
+                    'message'    => $e->errors()['proxy_device'][0],
+                ], 422, $noStore);
+            }
             $freshSession = AttendanceSession::find($session->id);
             $freshGpsEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
             $freshCoords = ($freshSession && $freshGpsEnabled)
@@ -3134,7 +3151,7 @@ class QrAttendanceController extends Controller
             return response()->json([
                 'success' => false,
                 'error_type' => 'geofence_or_session_changed',
-                'message' => $e->errors()['qr'][0],
+                'message' => $e->errors()['qr'][0] ?? $e->getMessage(),
                 'gps_config' => [
                     'gps_verification_enabled' => $freshGpsEnabled,
                     'classroom_lat' => $freshCoords['schoolLat'],
@@ -3898,10 +3915,20 @@ class QrAttendanceController extends Controller
 
         // 4. Calculate Timing (Present vs Late threshold) & persist via shared action
         $recordAction = app(RecordQrAttendanceAction::class);
-        $status = $recordAction->resolveStatus($subject, $now, true);
+        $status = $recordAction->resolveStatus($subject, $now, true, $session);
 
-        // 5. Record Attendance in Database (never overwrite Present/Late/Escaped/Excused rows)
+        // 5. Record Attendance in Database (never overwrite Present/Late/Escaped/Excused rows; re-check anti-proxy under session lock)
         $alreadyRecorded = false;
+        $antiProxyGuard = function () use ($request, $user, $session): void {
+            if ($this->checkAntiProxyDeviceUsage($request, $user, $session, true) !== null) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'proxy_device' => 'Proxy attendance detected. This device was already used by another student to clock in for this session. Each student must use their own personal device.',
+                ]);
+            }
+        };
+        $afterWrite = function () use ($request, $user, $session): void {
+            $this->recordAntiProxyDeviceUsage($request, $user, $session);
+        };
         try {
             $persisted = $recordAction->persistCheckIn(
                 $user,
@@ -3915,15 +3942,25 @@ class QrAttendanceController extends Controller
                 isset($distance) ? (float) $distance : null,
                 $isCodeMethod ? 'code' : 'qr',
                 $signedQr ? $extractedToken : null,
-                false
+                false,
+                $antiProxyGuard,
+                false,
+                $afterWrite
             );
             $attendance = $persisted['attendance'];
             $alreadyRecorded = (bool) ($persisted['already_recorded'] ?? false);
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if (isset($e->errors()['proxy_device'][0])) {
+                return response()->json([
+                    'success'    => false,
+                    'error_type' => 'proxy_device_detected',
+                    'message'    => $e->errors()['proxy_device'][0],
+                ], 422, $noStore);
+            }
             return response()->json([
                 'success' => false,
                 'error_type' => 'invalid_or_expired',
-                'message' => $e->errors()['qr'][0],
+                'message' => $e->errors()['qr'][0] ?? $e->getMessage(),
             ], 422, $noStore);
         } catch (\Illuminate\Database\QueryException $e) {
             if ((string) $e->getCode() === '23000' || (string) $e->getCode() === '23505') {
@@ -4070,9 +4107,16 @@ class QrAttendanceController extends Controller
             return "Year mismatch: you are year {$student->year_level}, but this class is year {$subject->year_level}.";
         }
 
-        // 4. Check semester (if student has semester specified)
-        if ($student->semester && $subject->semester && (int)$student->semester !== (int)$subject->semester) {
-            return "Semester mismatch: you are semester {$student->semester}, but this class is semester {$subject->semester}.";
+        // 4. Check semester (normalize Summer -> 3, First/1st -> 1, Second/2nd -> 2, matching Subject::matchesStudentProfile)
+        if ($student->semester && $subject->semester) {
+            $studentSem = Subject::normalizeSemesterValue($student->semester);
+            $subjectSem = Subject::normalizeSemesterValue($subject->semester);
+            $semMismatch = ($studentSem !== null && $subjectSem !== null)
+                ? $studentSem !== $subjectSem
+                : strcasecmp(trim((string) $student->semester), trim((string) $subject->semester)) !== 0;
+            if ($semMismatch) {
+                return "Semester mismatch: you are semester {$student->semester}, but this class is semester {$subject->semester}.";
+            }
         }
 
         // 5. Course check (case-insensitive, only if both are non-empty)
@@ -4092,6 +4136,43 @@ class QrAttendanceController extends Controller
      * Block proxy clock-ins when another student already checked in for the session
      * from the same bound device hash or hardware fingerprint.
      */
+    /**
+     * Collect normalized device hashes and hardware fingerprints associated with this request and user.
+     *
+     * @return array{0: array<int, string>, 1: array<int, string>}
+     */
+    private function collectAntiProxyDeviceKeys(Request $request, User $user): array
+    {
+        $deviceService = app(\App\Services\DeviceBindingService::class);
+        $deviceHashes = array_values(array_unique(array_filter([
+            $user->deviceBinding?->device_hash,
+            $deviceService->getDeviceHashFromRequest($request),
+        ])));
+        $hwFingerprints = array_values(array_unique(array_filter([
+            $user->deviceBinding?->hardware_fingerprint,
+            $deviceService->getHardwareFingerprintFromRequest($request),
+        ])));
+
+        return [$deviceHashes, $hwFingerprints];
+    }
+
+    /**
+     * Record physical device keys used by a student to check in to a session while holding the session lock.
+     */
+    private function recordAntiProxyDeviceUsage(Request $request, User $user, AttendanceSession $session): void
+    {
+        [$deviceHashes, $hwFingerprints] = $this->collectAntiProxyDeviceKeys($request, $user);
+        if (empty($deviceHashes) && empty($hwFingerprints)) {
+            return;
+        }
+        app(\App\Services\DeviceBindingService::class)->recordSessionDeviceUsage(
+            (int) $session->id,
+            (int) $user->id,
+            $deviceHashes,
+            $hwFingerprints
+        );
+    }
+
     private function checkAntiProxyDeviceUsage(
         Request $request,
         User $user,
@@ -4102,15 +4183,7 @@ class QrAttendanceController extends Controller
             return null;
         }
 
-        $deviceService = app(\App\Services\DeviceBindingService::class);
-        $deviceHashes = array_values(array_unique(array_filter([
-            $user->deviceBinding?->device_hash,
-            $deviceService->getDeviceHashFromRequest($request),
-        ])));
-        $hwFingerprints = array_values(array_unique(array_filter([
-            $user->deviceBinding?->hardware_fingerprint,
-            $deviceService->getHardwareFingerprintFromRequest($request),
-        ])));
+        [$deviceHashes, $hwFingerprints] = $this->collectAntiProxyDeviceKeys($request, $user);
 
         if (empty($deviceHashes) && empty($hwFingerprints)) {
             return null;
@@ -4125,9 +4198,20 @@ class QrAttendanceController extends Controller
             }
         })
             ->where('user_id', '!=', $user->id)
-            ->pluck('user_id');
+            ->pluck('user_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
 
-        if ($otherUserIdsOnSameDevice->isEmpty()) {
+        $cachedPeerIds = app(\App\Services\DeviceBindingService::class)->getSessionDevicePeerIds(
+            (int) $session->id,
+            $deviceHashes,
+            $hwFingerprints,
+            (int) $user->id
+        );
+
+        $otherUserIdsOnSameDevice = array_values(array_unique(array_merge($otherUserIdsOnSameDevice, $cachedPeerIds)));
+
+        if ($otherUserIdsOnSameDevice === []) {
             return null;
         }
 

@@ -60,6 +60,9 @@ class Attendance extends Model
     ];
 
     protected $casts = [
+        'user_id' => 'integer',
+        'subject_id' => 'integer',
+        'session_id' => 'integer',
         'date' => 'date:Y-m-d',
         'excused' => 'boolean',
         'is_provisional' => 'boolean',
@@ -108,7 +111,7 @@ class Attendance extends Model
             if ($attendance->status === 'Absent' && ($isNewAbsentRecord || $statusChangedToAbsent) && !$attendance->excused) {
                 try {
                     $student = $attendance->user;
-                    if (!$student || !$student->isStudent()) {
+                    if (!$student || !$student->isStudent() || !$student->isActive() || $student->student_registration_pending) {
                         return;
                     }
 
@@ -209,7 +212,7 @@ class Attendance extends Model
     /** @return HasOne<AttendanceCorrection, $this> */
     public function correction(): HasOne
     {
-        return $this->hasOne(AttendanceCorrection::class);
+        return $this->hasOne(AttendanceCorrection::class)->latestOfMany();
     }
 
     /** @return BelongsTo<AcademicYear, $this> */

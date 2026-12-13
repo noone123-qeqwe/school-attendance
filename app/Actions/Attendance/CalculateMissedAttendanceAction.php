@@ -306,15 +306,26 @@ class CalculateMissedAttendanceAction
      */
     private function loadActiveHolidaySet(string $start, string $today, bool $bypassCache): array
     {
-        $resolver = static fn (): array => Holiday::active()
-            ->whereBetween('date', [$start, $today])
-            ->pluck('date')
-            ->map(fn ($d) => $d instanceof \DateTimeInterface ? $d->format('Y-m-d') : Carbon::parse($d)->format('Y-m-d'))
-            ->all();
+        $resolver = static function () use ($start, $today): array {
+            $holidays = Holiday::active()
+                ->whereBetween('date', [$start, $today])
+                ->pluck('date')
+                ->map(fn ($d) => $d instanceof \DateTimeInterface ? $d->format('Y-m-d') : Carbon::parse($d)->format('Y-m-d'))
+                ->all();
+
+            $eventHolidays = \App\Models\Event::where('type', 'holiday')
+                ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'cancelled'))
+                ->whereBetween('date', [$start, $today])
+                ->pluck('date')
+                ->map(fn ($d) => $d instanceof \DateTimeInterface ? $d->format('Y-m-d') : Carbon::parse($d)->format('Y-m-d'))
+                ->all();
+
+            return array_values(array_unique(array_merge($holidays, $eventHolidays)));
+        };
 
         $holidays = $bypassCache
             ? $resolver()
-            : Cache::remember("active_holidays:{$start}:{$today}", 300, $resolver);
+            : Cache::remember("active_holidays_v2:{$start}:{$today}", 300, $resolver);
 
         return array_flip($holidays);
     }
@@ -376,10 +387,19 @@ class CalculateMissedAttendanceAction
                 $cursorDayName = $cursor->format('l');
                 $cursorDateStr = $cursor->toDateString();
 
-                if ($cursorDayName !== 'Sunday' && !isset($holidaySet[$cursorDateStr]) && isset($schedulesByDay[$cursorDayName])) {
+                if (!isset($holidaySet[$cursorDateStr]) && isset($schedulesByDay[$cursorDayName])) {
                     foreach ($schedulesByDay[$cursorDayName] as $sched) {
-                        // If today, only count sessions that have already concluded
-                        if ($cursorDateStr === $todayDate && $sched->end_time >= $currentTime) {
+                        if (empty($sched->start_time) || empty($sched->end_time)) {
+                            continue;
+                        }
+                        $slotStart = Carbon::parse($cursorDateStr . ' ' . $sched->start_time, 'Asia/Manila');
+                        $slotEnd = Carbon::parse($cursorDateStr . ' ' . $sched->end_time, 'Asia/Manila');
+                        if ($slotEnd->lte($slotStart)) {
+                            $slotEnd->addDay();
+                        }
+
+                        // Only count sessions whose real end timestamp has already concluded
+                        if ($slotEnd->gte($now)) {
                             continue;
                         }
                         // If the date is the student's registration date, skip sessions that started before registration!

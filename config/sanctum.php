@@ -24,7 +24,7 @@ return [
     | (defaults to 24 hours / 1440 minutes) instead of infinite validity.
     |
     */
-    'expiration' => max(1, (int) env('SANCTUM_TOKEN_EXPIRATION', 1440)),
+    'expiration' => max(1, (int) env('SANCTUM_TOKEN_EXPIRATION', max(1, (int) env('API_TOKEN_LIFETIME_DAYS', 30)) * 1440)),
 
     'token_prefix' => env('SANCTUM_TOKEN_PREFIX', ''),
 

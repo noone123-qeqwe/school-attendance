@@ -34,7 +34,7 @@ class ActivityLogController extends Controller
             ->selectRaw(
                 "COUNT(*) as total_logs,
                 SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) as today_logs,
-                SUM(CASE WHEN description LIKE '%login%' OR description LIKE '%auth%' OR description LIKE '%password%' OR log_name = 'auth' THEN 1 ELSE 0 END) as auth_logs,
+                SUM(CASE WHEN LOWER(description) LIKE '%login%' OR LOWER(description) LIKE '%auth%' OR LOWER(description) LIKE '%password%' OR log_name = 'auth' THEN 1 ELSE 0 END) as auth_logs,
                 SUM(CASE WHEN description IN ('created', 'updated', 'deleted') THEN 1 ELSE 0 END) as mutation_logs,
                 COUNT(DISTINCT causer_id) as unique_causers",
                 [$todayStart, $tomorrowStart]
@@ -124,12 +124,12 @@ class ActivityLogController extends Controller
             $escaped = addcslashes(mb_substr(trim($rawSearch), 0, 100), '%_\\');
             $like = "%{$escaped}%";
             $query->where(function ($q) use ($like) {
-                $q->where('description', 'like', $like)
-                  ->orWhere('subject_type', 'like', $like)
-                  ->orWhere('log_name', 'like', $like)
+                $q->whereLike('description', $like, caseSensitive: false)
+                  ->orWhereLike('subject_type', $like, caseSensitive: false)
+                  ->orWhereLike('log_name', $like, caseSensitive: false)
                   ->orWhereHas('causer', function ($userQuery) use ($like) {
-                      $userQuery->where('name', 'like', $like)
-                               ->orWhere('email', 'like', $like);
+                      $userQuery->whereLike('name', $like, caseSensitive: false)
+                               ->orWhereLike('email', $like, caseSensitive: false);
                   });
             });
         }
@@ -162,8 +162,8 @@ class ActivityLogController extends Controller
             $action = mb_substr(trim($rawAction), 0, 100);
             if ($action === 'login' || $action === 'auth') {
                 $query->where(function ($q) {
-                    $q->where('description', 'like', '%login%')
-                      ->orWhere('description', 'like', '%auth%')
+                    $q->whereLike('description', '%login%', caseSensitive: false)
+                      ->orWhereLike('description', '%auth%', caseSensitive: false)
                       ->orWhere('log_name', 'auth');
                 });
             } else {

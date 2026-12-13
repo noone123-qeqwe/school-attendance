@@ -46,14 +46,28 @@ class HomeController extends Controller
             ]);
         }
 
-        $user->password = Hash::make($request->password);
-        $user->must_change_password = false;
-        $user->save();
+        $user->forceFill([
+            'password' => Hash::make($request->password),
+            'must_change_password' => false,
+            'remember_token' => \Illuminate\Support\Str::random(60),
+        ])->save();
         $user->tokens()->delete();
+        $revokedAt = microtime(true);
+        try {
+            \Illuminate\Support\Facades\Cache::put("user_session_invalidated_at:{$user->id}", $revokedAt, now()->addDays(7));
+            if (config('session.driver') === 'database') {
+                \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $request->session()->getId())
+                    ->delete();
+            }
+        } catch (\Throwable) {
+        }
         if ($user->isAdmin()) {
             \App\Http\Middleware\AdminTwoFactor::clear($request);
         }
         $request->session()->regenerate();
+        $request->session()->put('auth_session_established_at', $revokedAt + 0.001);
         $user->rememberStarterPasswordStatus(\App\Models\User::isSharedStarterPlaintext((string) $request->password), $request);
 
         // Redirect to the appropriate dashboard based on role
@@ -411,10 +425,10 @@ class HomeController extends Controller
         if (is_string($rawSearch) && trim($rawSearch) !== '') {
             $escapedSearch = addcslashes(mb_substr(trim($rawSearch), 0, 100), '%_\\');
             $query->where(function($q) use ($escapedSearch) {
-                $q->where('message', 'like', "%{$escapedSearch}%")
-                  ->orWhere('subject_code', 'like', "%{$escapedSearch}%")
+                $q->whereLike('message', "%{$escapedSearch}%", caseSensitive: false)
+                  ->orWhereLike('subject_code', "%{$escapedSearch}%", caseSensitive: false)
                   ->orWhereHas('subject', function($sq) use ($escapedSearch) {
-                      $sq->where('name', 'like', "%{$escapedSearch}%");
+                      $sq->whereLike('name', "%{$escapedSearch}%", caseSensitive: false);
                   });
             });
         }
@@ -461,7 +475,7 @@ class HomeController extends Controller
 
     public function markSingleNotificationRead(\App\Models\Notification $notification)
     {
-        if ($notification->user_id !== Auth::id()) {
+        if ((int) $notification->user_id !== (int) Auth::id()) {
             abort(403);
         }
 
@@ -485,7 +499,7 @@ class HomeController extends Controller
 
     public function deleteNotification(\App\Models\Notification $notification)
     {
-        if ($notification->user_id !== Auth::id()) {
+        if ((int) $notification->user_id !== (int) Auth::id()) {
             abort(403);
         }
 
@@ -509,7 +523,7 @@ class HomeController extends Controller
 
     public function archiveNotification(\App\Models\Notification $notification)
     {
-        if ($notification->user_id !== Auth::id()) {
+        if ((int) $notification->user_id !== (int) Auth::id()) {
             abort(403);
         }
 
@@ -533,7 +547,7 @@ class HomeController extends Controller
 
     public function unarchiveNotification(\App\Models\Notification $notification)
     {
-        if ($notification->user_id !== Auth::id()) {
+        if ((int) $notification->user_id !== (int) Auth::id()) {
             abort(403);
         }
 
@@ -567,34 +581,24 @@ class HomeController extends Controller
         }
 
         if ($user->isParent()) {
-            $childIds = $user->children()->pluck('users.id');
-            $privateChildTypes = ['parent_linked', 'parent_unlinked', 'security_alert', 'device_change', 'device_alert', 'device_binding'];
+            $childIds = $user->children()->pluck('users.id')->map(static fn ($id): int => (int) $id)->values();
+            $childIdArray = $childIds->all();
+            $mirrorChildAlerts = \App\Support\ParentNavigation::allowsInAppNotifications($user) && $childIdArray !== [];
 
-            $unreadCount = \App\Models\Notification::where('user_id', $user->id)->active()->where('is_read', false)->count()
-                + ($childIds->isNotEmpty()
-                    ? \App\Models\Notification::whereIn('user_id', $childIds)
-                        ->whereNotIn('type', $privateChildTypes)
-                        ->active()
-                        ->where('is_read', false)
-                        ->whereNotExists(function ($query) use ($user) {
-                            $query->selectRaw('1')->from('parent_notification_reads')
-                                ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
-                                ->where('parent_notification_reads.parent_id', $user->id);
-                        })->count()
-                    : 0);
+            $unreadCount = \App\Support\ParentNavigation::unreadCount($user, $childIds);
 
             $notifications = \App\Models\Notification::with(['user', 'sender', 'subject', 'parentReads' => fn ($q) => $q->where('parent_id', $user->id)])
-                ->where(function ($q) use ($user, $childIds, $privateChildTypes) {
+                ->where(function ($q) use ($user, $childIdArray, $mirrorChildAlerts) {
                     $q->where('user_id', $user->id);
-                    if ($childIds->isNotEmpty()) {
-                        $q->orWhere(function ($childQuery) use ($childIds, $privateChildTypes) {
-                            $childQuery->whereIn('user_id', $childIds)
-                                ->whereNotIn('type', $privateChildTypes);
+                    if ($mirrorChildAlerts) {
+                        $q->orWhere(function ($childQuery) use ($user, $childIdArray) {
+                            \App\Support\ParentNavigation::applyMirroredChildNotificationFilter($childQuery, $user, $childIdArray);
                         });
                     }
                 })
                 ->active()
                 ->orderBy('created_at', 'desc')
+                ->orderByDesc('id')
                 ->take(8)
                 ->get();
         } else {
@@ -603,6 +607,7 @@ class HomeController extends Controller
                 ->where('user_id', $user->id)
                 ->active()
                 ->orderBy('created_at', 'desc')
+                ->orderByDesc('id')
                 ->take(8)
                 ->get();
         }
@@ -832,7 +837,10 @@ class HomeController extends Controller
 
         try {
             if ($request->hasFile('attachments')) {
-                foreach ($request->file('attachments') as $file) {
+                foreach ((array) $request->file('attachments') as $file) {
+                    if (!$file instanceof \Illuminate\Http\UploadedFile || !$file->isValid()) {
+                        continue;
+                    }
                     $path = $attachmentStorage->store($file);
                     $attachmentPaths[] = $path;
                 }
@@ -1016,7 +1024,10 @@ class HomeController extends Controller
         $notifiedInstructorIds = [];
         try {
             if ($request->hasFile('attachments')) {
-                foreach ($request->file('attachments') as $file) {
+                foreach ((array) $request->file('attachments') as $file) {
+                    if (!$file instanceof \Illuminate\Http\UploadedFile || !$file->isValid()) {
+                        continue;
+                    }
                     $path = $attachmentStorage->store($file);
                     $attachmentPaths[] = $path;
                 }

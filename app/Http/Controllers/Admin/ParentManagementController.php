@@ -12,6 +12,7 @@ use App\View\Composers\SidebarComposer;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -35,12 +36,12 @@ class ParentManagementController extends Controller
         if (($search = trim($filters['search'] ?? '')) !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('name', 'like', "%{$escaped}%")
-                    ->orWhere('email', 'like', "%{$escaped}%")
-                    ->orWhere('phone', 'like', "%{$escaped}%")
+                $q->whereLike('name', "%{$escaped}%", caseSensitive: false)
+                    ->orWhereLike('email', "%{$escaped}%", caseSensitive: false)
+                    ->orWhereLike('phone', "%{$escaped}%", caseSensitive: false)
                     ->orWhereHas('children', function ($cq) use ($escaped) {
-                        $cq->where('name', 'like', "%{$escaped}%")
-                            ->orWhere('student_number', 'like', "%{$escaped}%");
+                        $cq->whereLike('name', "%{$escaped}%", caseSensitive: false)
+                            ->orWhereLike('student_number', "%{$escaped}%", caseSensitive: false);
                     });
             });
         }
@@ -540,14 +541,15 @@ class ParentManagementController extends Controller
             return null;
         }
 
+        $unpadded = ltrim($clean, '0');
+
         return User::where('role', 'student')
             ->where('is_active', true)
             ->where('student_registration_pending', false)
-            ->where(function ($q) use ($clean) {
-                $q->where('student_number', $clean)
-                    ->orWhere('student_number', ltrim($clean, '0'));
-                if (ctype_digit($clean)) {
-                    $q->orWhere('id', (int) $clean);
+            ->where(function ($q) use ($clean, $unpadded) {
+                $q->where('student_number', $clean);
+                if ($unpadded !== '' && $unpadded !== $clean) {
+                    $q->orWhere('student_number', $unpadded);
                 }
             })
             ->first();
@@ -557,10 +559,14 @@ class ParentManagementController extends Controller
     {
         $user->tokens()->delete();
 
-        if (config('session.driver') === 'database' && Schema::hasTable(config('session.table', 'sessions'))) {
-            DB::table(config('session.table', 'sessions'))
-                ->where('user_id', $user->id)
-                ->delete();
+        try {
+            Cache::put("user_session_invalidated_at:{$user->id}", microtime(true), now()->addDays(7));
+            if (config('session.driver') === 'database' && Schema::hasTable(config('session.table', 'sessions'))) {
+                DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->delete();
+            }
+        } catch (\Throwable) {
         }
     }
 }

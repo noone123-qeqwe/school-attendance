@@ -14,7 +14,7 @@ Route::post('/webauthn/available-methods', [App\Http\Controllers\WebAuthnControl
 Route::post('/webauthn/login', [App\Http\Controllers\WebAuthnController::class, 'login'])->middleware('throttle:login')->block(10, 10)->name('webauthn.login');
 Route::post('/webauthn/face-login-options', [App\Http\Controllers\WebAuthnController::class, 'faceLoginOptions'])->middleware('throttle:webauthn.options')->block(10, 10)->name('webauthn.face.options');
 Route::post('/webauthn/face-login', [App\Http\Controllers\WebAuthnController::class, 'faceLogin'])->middleware('throttle:login')->block(10, 10)->name('webauthn.face.login');
-Route::post('/webauthn/setup-options', [App\Http\Controllers\WebAuthnController::class, 'setupOptions'])->middleware('throttle:webauthn.options')->block(10, 10)->name('webauthn.setup.options');
+Route::post('/webauthn/setup-options', [App\Http\Controllers\WebAuthnController::class, 'setupOptions'])->middleware(['throttle:login', 'bot.protect:honeypot'])->block(10, 10)->name('webauthn.setup.options');
 Route::post('/webauthn/setup-register', [App\Http\Controllers\WebAuthnController::class, 'setupRegister'])->middleware('throttle:login')->block(10, 10)->name('webauthn.setup.register');
 Route::post('/webauthn/native-biometric-login', [App\Http\Controllers\WebAuthnController::class, 'nativeBiometricLogin'])->middleware('throttle:login')->name('webauthn.native.login');
 
@@ -248,8 +248,14 @@ Route::post('/pwa/update', function (\Illuminate\Http\Request $request, \App\Ser
     $targetVer = $validated['version'] ?? null;
     $clean = $targetVer ? ltrim(trim((string) $targetVer), 'vV ') : $currentLatest;
 
-    if (version_compare($clean, $currentLatest, '<') && !$versionService->isUpToDate()) {
+    // Never permit silent version downgrades or arbitrary versions ahead of the current release.
+    if (version_compare($clean, $currentLatest, '<')) {
         $clean = $currentLatest;
+    } elseif (version_compare($clean, $currentLatest, '>')) {
+        return response()->json([
+            'success' => false,
+            'message' => "Version {$clean} is not available for installation. Current release is {$currentLatest}.",
+        ], 422, ['Cache-Control' => 'no-cache, no-store, must-revalidate']);
     }
 
     $installed = $versionService->installUpdate($clean);
@@ -263,6 +269,11 @@ Route::post('/pwa/update', function (\Illuminate\Http\Request $request, \App\Ser
     try {
         \Illuminate\Support\Facades\Artisan::call('view:clear');
     } catch (\Throwable $e) {}
+
+    activity('system')
+        ->causedBy($request->user())
+        ->withProperties(['installed_version' => $installed, 'ip' => $request->ip()])
+        ->log("Applied system update to Version {$installed}");
 
     return response()->json([
         'success'           => true,
@@ -301,6 +312,7 @@ Route::middleware('guest')->group(function () {
     // Forgot Password (OTP flow)
     Route::get('/forgot-password', [App\Http\Controllers\OtpController::class, 'forgotForm'])->middleware('throttle:30,1,forgot-form')->name('otp.forgot.form');
     Route::post('/forgot-password', [App\Http\Controllers\OtpController::class, 'sendForgotOtp'])->middleware(['throttle:password.reset', 'bot.protect'])->name('otp.forgot.send');
+    Route::post('/forgot-password/resend', [App\Http\Controllers\OtpController::class, 'resendForgotOtp'])->middleware(['throttle:otp.send', 'bot.protect:honeypot'])->name('otp.forgot.resend');
     Route::get('/verify-otp', [App\Http\Controllers\OtpController::class, 'verifyForm'])->name('otp.verify.form');
     Route::post('/verify-otp', [App\Http\Controllers\OtpController::class, 'verifyOtp'])->middleware('throttle:otp.verify')->name('otp.verify');
     Route::get('/reset-password', [App\Http\Controllers\OtpController::class, 'resetForm'])->name('otp.reset.form');
@@ -616,7 +628,7 @@ Route::middleware(['auth', 'parent'])->prefix('parent')->name('parent.')->group(
     // Parent-Child Linking
     Route::get('/link-child', [App\Http\Controllers\ParentController::class, 'linkChildForm'])->name('link.form');
     Route::post('/link-child/send-otp', [App\Http\Controllers\ParentController::class, 'sendLinkOtp'])->middleware('throttle:otp.send')->name('link.send-otp');
-    Route::post('/link-child/verify-otp', [App\Http\Controllers\ParentController::class, 'verifyLinkOtp'])->middleware('throttle:otp.verify')->name('link.verify-otp');
+    Route::post('/link-child/verify-otp', [App\Http\Controllers\ParentController::class, 'verifyLinkOtp'])->middleware('throttle:parent-link-code')->name('link.verify-otp');
     Route::post('/link-child/code', [App\Http\Controllers\ParentController::class, 'linkWithCode'])
         ->middleware('throttle:parent-link-code')->name('link.code');
     Route::post('/link-child/unlink', [App\Http\Controllers\ParentController::class, 'unlinkChild'])->middleware('throttle:20,1')->name('link.unlink');

@@ -111,8 +111,12 @@ class SystemHealthCheckCommand extends Command
             Cache::forget($testKey);
             $cacheLatencyMs = round((microtime(true) - $start) * 1000, 2);
 
+            $cacheHealthy = ($cachedVal === 'ok');
+            if (!$cacheHealthy) {
+                $overallHealthy = false;
+            }
             $checks['cache'] = [
-                'status'     => ($cachedVal === 'ok') ? 'healthy' : 'unhealthy',
+                'status'     => $cacheHealthy ? 'healthy' : 'unhealthy',
                 'latency'    => "{$cacheLatencyMs}ms",
                 'driver'     => config('cache.default'),
             ];

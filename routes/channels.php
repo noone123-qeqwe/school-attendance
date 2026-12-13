@@ -41,17 +41,16 @@ Broadcast::channel('admin-dashboard', function ($user) {
 
 // Private channel — only the active teacher themselves (or active, 2FA-verified, IP-whitelisted admin) can listen
 Broadcast::channel('teacher-dashboard.{teacherId}', function ($user, $teacherId) {
-    if (!$user || !$user->isActive() || (int) $user->id !== (int) $teacherId) {
+    if (!$user || !$user->isActive()) {
         return false;
     }
 
-    if ($user->isTeacher()) {
-        return true;
+    if ($user->isAdmin()) {
+        return AdminTwoFactor::isVerifiedFor(request(), $user)
+            && EnsureAdminIpWhitelisted::allowsAdminRequest(request(), $user);
     }
 
-    return $user->isAdmin()
-        && AdminTwoFactor::isVerifiedFor(request(), $user)
-        && EnsureAdminIpWhitelisted::allowsAdminRequest(request(), $user);
+    return $user->isTeacher() && (int) $user->id === (int) $teacherId;
 });
 
 Broadcast::channel('assistant-session.{sessionId}', function ($user, $sessionId) {
@@ -59,6 +58,10 @@ Broadcast::channel('assistant-session.{sessionId}', function ($user, $sessionId)
         return false;
     }
 
-    $session = \App\Models\AttendanceSession::find($sessionId);
+    if (!ctype_digit((string) $sessionId)) {
+        return false;
+    }
+
+    $session = \App\Models\AttendanceSession::find((int) $sessionId);
     return $session && $user->can('viewAssistantQr', $session);
 });

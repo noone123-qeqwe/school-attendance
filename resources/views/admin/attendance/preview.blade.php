@@ -28,8 +28,15 @@
         <div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Applied Filters:</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
             @if($filters['date'] ?? false)
+            @php
+                try {
+                    $formattedAdminPreviewDate = \Carbon\Carbon::parse($filters['date'])->format('M d, Y');
+                } catch (\Throwable) {
+                    $formattedAdminPreviewDate = (string) $filters['date'];
+                }
+            @endphp
             <span style="background:#eff6ff;color:#2563eb;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #bfdbfe;">
-                Date: {{ \Carbon\Carbon::parse($filters['date'])->format('M d, Y') }}
+                Date: {{ $formattedAdminPreviewDate }}
             </span>
             @endif
             @if($filters['status'] ?? false)
@@ -44,7 +51,7 @@
             @endif
             @if($filters['semester'] ?? false)
             <span style="background:#fffbeb;color:#d97706;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #fed7aa;">
-                Semester: {{ $filters['semester'] }}{{ (int)$filters['semester'] === 1 ? 'st' : 'nd' }}
+                Semester: {{ match((string) $filters['semester']) { '1' => '1st', '2' => '2nd', '3', 'Summer', 'summer' => 'Summer', default => (string) $filters['semester'] } }}
             </span>
             @endif
             @if($filters['subject'] ?? false)
@@ -82,7 +89,7 @@
                     <div style="display:flex;flex-wrap:wrap;gap:8px;">
                         @if($filters['date'] ?? false)
                         <span style="background:white;border:1px solid #e5e7eb;padding:6px 12px;border-radius:20px;font-size:0.75rem;color:#374151;font-weight:500;">
-                            <strong>Date:</strong> {{ \Carbon\Carbon::parse($filters['date'])->format('M d, Y') }}
+                            <strong>Date:</strong> {{ $formattedAdminPreviewDate ?? (string) $filters['date'] }}
                         </span>
                         @endif
                         @if($filters['status'] ?? false)
@@ -97,7 +104,7 @@
                         @endif
                         @if($filters['semester'] ?? false)
                         <span style="background:white;border:1px solid #e5e7eb;padding:6px 12px;border-radius:20px;font-size:0.75rem;color:#374151;font-weight:500;">
-                            <strong>Semester:</strong> {{ $filters['semester'] }}{{ (int)$filters['semester'] === 1 ? 'st' : 'nd' }}
+                            <strong>Semester:</strong> {{ match((string) $filters['semester']) { '1' => '1st', '2' => '2nd', '3', 'Summer', 'summer' => 'Summer', default => (string) $filters['semester'] } }}
                         </span>
                         @endif
                         @if($filters['subject'] ?? false)
@@ -117,10 +124,10 @@
                 <!-- Enhanced Statistics Grid -->
                 @php
                     $totalRecords = $logs->count();
-                    $presentCount = $logs->where('status', 'Present')->where('excused', false)->count();
-                    $lateCount = $logs->where('status', 'Late')->where('excused', false)->count();
-                    $absentCount = $logs->where('status', 'Absent')->where('excused', false)->count();
-                    $excusedCount = $logs->where('excused', true)->count();
+                    $excusedCount = $logs->filter(fn ($l) => (bool) $l->excused || $l->status === 'Excused')->count();
+                    $presentCount = $logs->filter(fn ($l) => !(bool) $l->excused && $l->status === 'Present')->count();
+                    $lateCount = $logs->filter(fn ($l) => !(bool) $l->excused && $l->status === 'Late')->count();
+                    $absentCount = $logs->filter(fn ($l) => !(bool) $l->excused && in_array($l->status, ['Absent', 'Escaped'], true))->count();
                 @endphp
                 
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:20px;margin-bottom:30px;">
@@ -165,30 +172,32 @@
                         <tr style="border-bottom:1px solid #f1f5f9;">
                             <td style="padding:8px;color:#6b7280;">{{ $i + 1 }}</td>
                             <td style="padding:8px;font-weight:600;color:#1f2937;">
-                                {{ $log->user->name ?? 'â€”' }}
-                                @if($log->user->student_number)
+                                {{ $log->user?->name ?? '—' }}
+                                @if($log->user?->student_number)
                                 <br><span style="font-size:.7rem;color:#6b7280;">{{ $log->user->student_number }}</span>
                                 @endif
                             </td>
                             <td style="padding:8px;color:#374151;">{{ $log->subject->name ?? $log->subject_code }}</td>
                             <td style="padding:8px;color:#374151;">{{ \Carbon\Carbon::parse($log->date)->format('M d, Y') }}</td>
                             <td style="padding:8px;">
-                                @if($log->excused)
-                                <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Excused</span>
+                                @if($log->excused || $log->status === 'Excused')
+                                <span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Excused</span>
                                 @elseif($log->status === 'Present')
                                 <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Present</span>
                                 @elseif($log->status === 'Late')
                                 <span style="background:#fffbeb;color:#d97706;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Late</span>
+                                @elseif($log->status === 'Escaped')
+                                <span style="background:#fef2f2;color:#dc2626;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Escaped</span>
                                 @else
                                 <span style="background:#fef2f2;color:#dc2626;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Absent</span>
                                 @endif
                             </td>
-                            <td style="padding:8px;color:#6b7280;">{{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('h:i A') : 'â€”' }}</td>
+                            <td style="padding:8px;color:#6b7280;">{{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('h:i A') : '—' }}</td>
                             <td style="padding:8px;">
-                                @if($log->excused)
-                                <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">âœ“ Yes</span>
+                                @if($log->excused || $log->status === 'Excused')
+                                <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">✓ Yes</span>
                                 @else
-                                <span style="color:#9ca3af;">â€”</span>
+                                <span style="color:#9ca3af;">—</span>
                                 @endif
                             </td>
                         </tr>
@@ -212,8 +221,8 @@
             <!-- PDF Footer Preview -->
             <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e2e8f0;text-align:center;">
                 <p style="font-size:.72rem;color:#9ca3af;margin:0;">
-                    This document contains {{ $logs->count() }} attendance record{{ $logs->count() !== 1 ? 's' : '' }} â€¢ 
-                    Generated by {{ config('app.name') }} â€¢ 
+                    This document contains {{ $logs->count() }} attendance record{{ $logs->count() !== 1 ? 's' : '' }} &bull; 
+                    Generated by {{ config('app.name') }} &bull; 
                     {{ now()->format('Y-m-d H:i:s') }}
                 </p>
             </div>

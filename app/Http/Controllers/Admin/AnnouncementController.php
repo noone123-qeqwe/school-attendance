@@ -25,8 +25,8 @@ class AnnouncementController extends Controller
         if (($search = trim($filters['search'] ?? '')) !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('title', 'like', "%{$escaped}%")
-                    ->orWhere('content', 'like', "%{$escaped}%");
+                $q->whereLike('title', "%{$escaped}%", caseSensitive: false)
+                    ->orWhereLike('content', "%{$escaped}%", caseSensitive: false);
             });
         }
 

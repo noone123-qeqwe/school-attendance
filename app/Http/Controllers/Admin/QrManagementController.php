@@ -31,13 +31,13 @@ class QrManagementController extends Controller
 
         if (($search = trim($filters['search'] ?? '')) !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
-            $query->where(fn ($q) => $q->where('name', 'like', "%{$escaped}%")->orWhere('student_number', 'like', "%{$escaped}%"));
+            $query->where(fn ($q) => $q->whereLike('name', "%{$escaped}%", caseSensitive: false)->orWhereLike('student_number', "%{$escaped}%", caseSensitive: false));
         }
         if (!empty($filters['course'])) {
             $query->where('course', trim($filters['course']));
         }
         if (!empty($filters['year'])) {
-            $query->where('year_level', (int) $filters['year']);
+            $query->where('year_level', (string) $filters['year']);
         }
 
         $students = $query->latest()->paginate(12)->withQueryString();
