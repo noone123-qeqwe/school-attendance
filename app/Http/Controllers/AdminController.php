@@ -266,6 +266,7 @@ class AdminController extends Controller
 
      public function createStudent()
      {
+         abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized action. Auditors have read-only access.');
          $nextStudentId = User::previewNextStudentNumber();
          $sections = Section::query()
              ->with('course')
@@ -282,7 +283,7 @@ class AdminController extends Controller
          // Verify OTP email (scoped for admin_student registration)
          $verifiedEmail = session('admin_reg_email_verified');
          if (!$verifiedEmail || strtolower($verifiedEmail) !== strtolower($request->email)) {
-             return back()->withInput()->withErrors(['email' => 'This email address is unverified. Please verify the student\'s email with the verification code before adding the student.']);
+             return back()->withInput($request->except('password', 'password_confirmation'))->withErrors(['email' => 'This email address is unverified. Please verify the student\'s email with the verification code before adding the student.']);
          }
 
          $section = Section::findOrFail($request->integer('section_id'));
@@ -1040,6 +1041,7 @@ class AdminController extends Controller
 
     public function editStudent(User $student)
     {
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized action. Auditors have read-only access.');
         abort_unless($student->role === 'student', 404);
         $studentCourse = mb_strtolower(trim((string) ($student->course ?: 'BSCS')));
         $sections = Section::query()
@@ -1207,6 +1209,7 @@ class AdminController extends Controller
 
     public function createSubject()
     {
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized action. Auditors have read-only access.');
         $teachers = User::where('role', 'teacher')
             ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
             ->orderBy('name')->get();
@@ -1258,6 +1261,7 @@ class AdminController extends Controller
 
     public function editSubject(Subject $subject)
     {
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized action. Auditors have read-only access.');
         $subject->load('schedules');
         $hasClassSchedules = ClassSchedule::where('subject_id', $subject->id)->exists();
         $teachers = User::where('role', 'teacher')
@@ -2790,6 +2794,7 @@ class AdminController extends Controller
 
     public function createTeacher()
     {
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized action. Auditors have read-only access.');
         return view('admin.teachers.create');
     }
 
@@ -2824,6 +2829,7 @@ class AdminController extends Controller
 
     public function editTeacher(User $teacher)
     {
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized action. Auditors have read-only access.');
         abort_unless($teacher->role === 'teacher', 404);
         return view('admin.teachers.edit', compact('teacher'));
     }

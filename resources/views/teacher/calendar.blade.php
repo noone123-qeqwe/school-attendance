@@ -790,7 +790,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('eventLocationContainer').style.display = 'none';
             }
             
-            new bootstrap.Modal(document.getElementById('eventDetailModal')).show();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('eventDetailModal')).show();
         },
         dayCellClassNames: function(arg) {
             const today = new Date();

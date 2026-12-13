@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $isReadOnlyAuditor = Auth::user()?->admin_sub_role === 'auditor';
+    $isReadOnlyAuditor = !Auth::user()?->canMutateAsAdmin();
     $courseOptions = collect();
     try {
         $courseOptions = \App\Models\Course::orderBy('code')->pluck('code')->filter()->unique()->values();
@@ -23,10 +23,10 @@
         <details class="admin-action-menu">
             <summary><i class="bi bi-arrow-down-up" aria-hidden="true"></i> Import &amp; export <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
             <div class="admin-action-menu-items">
-                <a href="{{ route('admin.students.template') }}" download class="btn btn-outline" title="Download CSV Template">
-                    <i class="bi bi-download"></i> Template
-                </a>
                 @unless($isReadOnlyAuditor)
+                    <a href="{{ route('admin.students.template') }}" download class="btn btn-outline" title="Download CSV Template">
+                        <i class="bi bi-download"></i> Template
+                    </a>
                     <button type="button" class="btn btn-outline" onclick="openImportModal()">
                         <i class="bi bi-file-earmark-arrow-up"></i> Import CSV
                     </button>
@@ -260,8 +260,14 @@
             headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
             signal: ctrl.signal,
         })
-        .then(r => r.json())
+        .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
         .then(data => {
+            if (typeof data.html !== 'string') {
+                throw new Error('Invalid search payload');
+            }
             tableBody.innerHTML = data.html;
             spinner.style.display = 'none';
 

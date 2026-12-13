@@ -274,32 +274,33 @@
                         </td>
                         <td data-label="Student">
                             @php
-                                $exStuParts = preg_split('/\s+/', trim((string) ($excuse->user->name ?? 'ST'))) ?: [];
+                                $exStuName = $excuse->user?->name ?? 'Archived Student';
+                                $exStuParts = preg_split('/\s+/', trim((string) ($exStuName ?: 'ST'))) ?: [];
                                 $exStuInit = mb_strtoupper(mb_substr($exStuParts[0] ?? 'S', 0, 1) . mb_substr($exStuParts[1] ?? ($exStuParts[0] ?? 'T'), 0, 1));
                             @endphp
                             <div class="student-info">
                                 <span class="tf-avatar" style="width:36px;height:36px;border-radius:50%;">
-                                    @if($excuse->user->profile_image)
-                                        <img src="{{ str_starts_with($excuse->user->profile_image, 'http') ? $excuse->user->profile_image : public_storage_url($excuse->user->profile_image) }}" alt="{{ $excuse->user->name }}">
+                                    @if($excuse->user?->profile_image)
+                                        <img src="{{ str_starts_with($excuse->user->profile_image, 'http') ? $excuse->user->profile_image : public_storage_url($excuse->user->profile_image) }}" alt="{{ $exStuName }}">
                                     @else
                                         {{ $exStuInit }}
                                     @endif
                                 </span>
                                 <div class="student-meta">
-                                    <div class="name">{{ $excuse->user->name }}</div>
-                                    <div class="subtext">{{ $excuse->user->student_number }}</div>
+                                    <div class="name">{{ $exStuName }}</div>
+                                    <div class="subtext">{{ $excuse->user?->student_number ?? 'No ID' }}</div>
                                 </div>
                             </div>
                         </td>
                         <td data-label="Subject">
                             <div class="subject-info">
                                 <div class="subject-meta">
-                                    <div class="title">{{ $excuse->attendance->subject_code }}</div>
-                                    <div class="subtext">{{ $excuse->attendance->subject->name ?? 'N/A' }}</div>
+                                    <div class="title">{{ $excuse->attendance?->subject_code ?? '—' }}</div>
+                                    <div class="subtext">{{ $excuse->attendance?->subject?->name ?? 'N/A' }}</div>
                                 </div>
                             </div>
                         </td>
-                        <td data-label="Absent Date">{{ \Carbon\Carbon::parse($excuse->attendance->date)->format('M j, Y') }}</td>
+                        <td data-label="Absent Date">{{ $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M j, Y') : '—' }}</td>
                         <td data-label="Reason">
                             <div class="excuse-summary">
                                 <div class="reason" title="{{ $excuse->reason }}">

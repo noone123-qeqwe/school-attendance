@@ -1,6 +1,11 @@
+@php
+    $canMutate = auth()->user()?->canMutateAsAdmin() ?? false;
+@endphp
 @forelse($teachers as $teacher)
 <tr>
+    @if($canMutate)
     <td style="width:40px;"><input type="checkbox" class="teacher-checkbox" name="selected_teachers[]" value="{{ $teacher->id }}" style="accent-color:var(--gold);"></td>
+    @endif
     <td data-label="Instructor">
         <div class="d-flex align-items-center gap-3">
             <span class="af-avatar" style="width:38px;height:38px;font-size:12px;">
@@ -33,6 +38,7 @@
             <div style="font-size:0.75rem; color:#b39b82;">{{ $teacher->specialization }}</div>
         @endif
     </td>
+    @if($canMutate)
     <td data-label="Actions">
         <div class="d-flex gap-1 align-items-center">
             <a href="{{ route('admin.teacher.edit', $teacher) }}" class="btn btn-sm" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; border: 1px solid var(--af-border-accent); background:var(--af-brand-pill-bg); color: var(--af-rose); border-radius:6px; transition:all 0.2s;" title="Edit Instructor">
@@ -61,10 +67,11 @@
             </form>
         </div>
     </td>
+    @endif
 </tr>
 @empty
 <tr>
-    <td colspan="6" class="text-center" style="padding: 48px 20px;">
+    <td colspan="{{ $canMutate ? 6 : 4 }}" class="text-center" style="padding: 48px 20px;">
         <i class="bi bi-person-workspace" style="font-size:3rem; margin-bottom:16px; display:block; opacity:0.5; color:#b39b82;"></i>
         <div style="font-size:1.1rem; margin-bottom:8px; color:#f3e7cd; font-weight: 600;">No instructors found</div>
         <p style="margin-bottom:20px; color:#b39b82;">There are no instructors matching your criteria.</p>

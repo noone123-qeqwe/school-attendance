@@ -487,12 +487,17 @@ function admCollectOtp() {
 
 function admRequestOtp() {
     const btn = document.getElementById('admSendOtpBtn');
+    const resetBtn = () => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
+    };
     btn.disabled = true;
     btn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Sending...';
     fetch('{{ route("otp.change.send") }}', {
         method: 'POST',
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' }
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json', 'Accept': 'application/json' }
     }).then(r => r.json()).then(data => {
+        resetBtn();
         if (data.success) {
             document.getElementById('admOtpStep1').style.display = 'none';
             document.getElementById('admOtpStep2').style.display = 'block';
@@ -503,18 +508,20 @@ function admRequestOtp() {
             }
             if (admDigits[0]) admDigits[0].focus();
         } else {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
             window.showAfToast?.(data.message || 'Failed to send OTP.', 'error');
         }
     }).catch(() => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
+        resetBtn();
         window.showAfToast?.('Network error while sending OTP. Please try again.', 'error');
     });
 }
 
 function admCancelOtp() {
+    const btn = document.getElementById('admSendOtpBtn');
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
+    }
     document.getElementById('admOtpStep1').style.display = 'block';
     document.getElementById('admOtpStep2').style.display = 'none';
     admDigits.forEach(d => d.value = '');
@@ -545,13 +552,18 @@ function admRequestEmailOtp() {
         return;
     }
     const btn = document.getElementById('admSendEmailOtpBtn');
+    const resetEmailBtn = () => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send Verification OTP';
+    };
     btn.disabled = true;
     btn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Sending...';
     fetch('{{ route("otp.email.send") }}', {
         method: 'POST',
-        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' },
+        headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({ new_email: newEmail })
     }).then(r => r.json()).then(data => {
+        resetEmailBtn();
         if (data.success) {
             document.getElementById('admEmailStep1').style.display = 'none';
             document.getElementById('admEmailStep2').style.display = 'block';
@@ -566,18 +578,20 @@ function admRequestEmailOtp() {
             }
             if (admEmailDigits[0]) admEmailDigits[0].focus();
         } else {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send Verification OTP';
             window.showAfToast?.(data.message || 'Failed to send OTP.', 'error');
         }
     }).catch(() => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send Verification OTP';
+        resetEmailBtn();
         window.showAfToast?.('Network error. Please try again.', 'error');
     });
 }
 
 function admCancelEmailOtp() {
+    const btn = document.getElementById('admSendEmailOtpBtn');
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send Verification OTP';
+    }
     document.getElementById('admEmailStep1').style.display = 'block';
     document.getElementById('admEmailStep2').style.display = 'none';
     admEmailDigits.forEach(d => d.value = '');

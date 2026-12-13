@@ -297,13 +297,13 @@
                         <div style="font-size:0.75rem; color:#cfa46f;"><i class="bi bi-clock me-1"></i>{{ $att->time_in ?? 'No punch time' }}</div>
                     </td>
                     <td>
-                        <div style="font-weight:700; color:#f3e7cd;">{{ $att->user->name ?? 'Unknown' }}</div>
-                        <div style="font-size:0.75rem; color:#b39b82;">{{ $att->user->course ?? '' }} {{ $att->user->section ? '• Sec ' . $att->user->section : '' }}</div>
+                        <div style="font-weight:700; color:#f3e7cd;">{{ $att->user?->name ?? 'Unknown' }}</div>
+                        <div style="font-size:0.75rem; color:#b39b82;">{{ $att->user?->course ?? '' }} {{ $att->user?->section ? '• Sec ' . $att->user->section : '' }}</div>
                     </td>
-                    <td><span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $att->user->student_number ?? 'N/A' }}</span></td>
+                    <td><span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $att->user?->student_number ?? 'N/A' }}</span></td>
                     <td>
                         <span style="font-weight:700; color:#60a5fa;">{{ $att->subject_code }}</span>
-                        <div style="font-size:0.75rem; color:#b39b82;">{{ $att->subject->name ?? '' }}</div>
+                        <div style="font-size:0.75rem; color:#b39b82;">{{ $att->subject?->name ?? '' }}</div>
                     </td>
                     <td>
                         @if($att->excused)

@@ -49,7 +49,7 @@
             <div class="row g-3">
                 <!-- Basic Information -->
                 <div class="col-12">
-                    <h6 style="color:#374151;font-weight:600;margin-bottom:15px;border-bottom:1px solid #e5e7eb;padding-bottom:8px;">
+                    <h6 style="color:var(--af-text);font-weight:600;margin-bottom:15px;border-bottom:1px solid var(--af-border);padding-bottom:8px;">
                         <i class="bi bi-person-fill me-2"></i>Basic Information
                     </h6>
                 </div>
@@ -69,7 +69,7 @@
 
                 <!-- Academic Information -->
                 <div class="col-12" style="margin-top:20px;">
-                    <h6 style="color:#374151;font-weight:600;margin-bottom:15px;border-bottom:1px solid #e5e7eb;padding-bottom:8px;">
+                    <h6 style="color:var(--af-text);font-weight:600;margin-bottom:15px;border-bottom:1px solid var(--af-border);padding-bottom:8px;">
                         <i class="bi bi-mortarboard-fill me-2"></i>Academic Information
                     </h6>
                 </div>
@@ -138,7 +138,7 @@
 
                 <!-- Account Information -->
                 <div class="col-12" style="margin-top:20px;">
-                    <h6 style="color:#374151;font-weight:600;margin-bottom:15px;border-bottom:1px solid #e5e7eb;padding-bottom:8px;">
+                    <h6 style="color:var(--af-text);font-weight:600;margin-bottom:15px;border-bottom:1px solid var(--af-border);padding-bottom:8px;">
                         <i class="bi bi-shield-lock-fill me-2"></i>Account Information
                     </h6>
                 </div>
@@ -154,7 +154,7 @@
                                class="adm-input" 
                                value="{{ old('email') }}" 
                                required 
-                               placeholder="student@example.com"
+                               placeholder="student@gmail.com"
                                style="flex:1;">
                         <button id="sendStudentEmailOtpBtn" 
                                 type="button" 
@@ -315,6 +315,7 @@
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    'Accept': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                 },
                 body: JSON.stringify({ email, scope: 'admin_student' }),
@@ -366,6 +367,7 @@
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    'Accept': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                 },
                 body: JSON.stringify({ email, otp, scope: 'admin_student' }),
@@ -373,7 +375,7 @@
 
             const data = await response.json();
             if (data.success) {
-                setStatus('âœ“ Email verified successfully!', '#16a34a');
+                setStatus('✓ Email verified successfully!', '#16a34a');
                 emailVerifiedInput.value = email;
                 emailOtpVerifySection.style.display = 'none';
                 emailOtpInput.value = '';

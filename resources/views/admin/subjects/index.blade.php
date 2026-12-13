@@ -3,7 +3,9 @@
 @section('title', 'Subjects')
 
 @section('content')
-@php($isReadOnlyAuditor = auth()->user()->admin_sub_role === 'auditor')
+@php
+    $isReadOnlyAuditor = !auth()->user()->canMutateAsAdmin();
+@endphp
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Subjects & enrollment</h1>
@@ -74,7 +76,7 @@
                         <span class="ent-badge ent-badge-info">{{ $subject->course }}</span>
                     </td>
                     <td data-label="Year/Sem">
-                        <span class="ent-badge ent-badge-neutral">Y{{ $subject->year }} - S{{ $subject->semester }}</span>
+                        <span class="ent-badge ent-badge-neutral">Y{{ $subject->year_level }} - S{{ $subject->semester }}</span>
                     </td>
                     <td data-label="Instructor">
                         @if($subject->instructorUser)

@@ -12,7 +12,7 @@ class AdminNavigation
     {
         $academicRoutes = array_merge(...array_map(
             fn (array $tab) => array_merge(...array_column($tab['items'], 3)),
-            self::academicTabs()
+            self::academicTabs($user)
         ));
 
         $groups = [
@@ -49,8 +49,20 @@ class AdminNavigation
     }
 
     /** @return list<array{label: string, items: array}> */
-    public static function academicTabs(): array
+    public static function academicTabs(?User $user = null): array
     {
+        $attendanceItems = [
+            ['Attendance records', 'admin.attendance', 'bi-clipboard-data', ['admin.attendance*']],
+            ['Excuse reviews', 'admin.excuses', 'bi-file-earmark-text', ['admin.excuses*']],
+            ['Correction requests', 'admin.corrections', 'bi-pencil-square', ['admin.corrections*']],
+            ['Early warnings', 'admin.early-warnings', 'bi-exclamation-triangle', ['admin.early-warnings*']],
+            ['Student QR codes', 'admin.qr', 'bi-qr-code', ['admin.qr*'], 'Printable student codes'],
+        ];
+
+        if ($user === null || $user->isSuperAdmin()) {
+            $attendanceItems[] = ['Classroom location', 'admin.gps', 'bi-geo-alt', ['admin.gps*']];
+        }
+
         return [
             ['label' => 'Overview', 'items' => [
                 ['Academic overview', 'admin.academic.overview', 'bi-grid', ['admin.academic.overview']],
@@ -69,21 +81,14 @@ class AdminNavigation
                 ['Departments', 'admin.departments.index', 'bi-building', ['admin.departments*']],
                 ['Courses & programs', 'admin.courses.index', 'bi-book', ['admin.courses*']],
             ]],
-            ['label' => 'Attendance', 'items' => [
-                ['Attendance records', 'admin.attendance', 'bi-clipboard-data', ['admin.attendance*']],
-                ['Excuse reviews', 'admin.excuses', 'bi-file-earmark-text', ['admin.excuses*']],
-                ['Correction requests', 'admin.corrections', 'bi-pencil-square', ['admin.corrections*']],
-                ['Early warnings', 'admin.early-warnings', 'bi-exclamation-triangle', ['admin.early-warnings*']],
-                ['Student QR codes', 'admin.qr', 'bi-qr-code', ['admin.qr*'], 'Printable student codes'],
-                ['Classroom location', 'admin.gps', 'bi-geo-alt', ['admin.gps*']],
-            ]],
+            ['label' => 'Attendance', 'items' => $attendanceItems],
         ];
     }
 
     /** @return array{label: string, items: array, current: array}|null */
-    public static function academicContext(?string $routeName): ?array
+    public static function academicContext(?string $routeName, ?User $user = null): ?array
     {
-        foreach (self::academicTabs() as $tab) {
+        foreach (self::academicTabs($user) as $tab) {
             foreach ($tab['items'] as $item) {
                 if (self::matches($item[3], $routeName)) {
                     return $tab + ['current' => $item];
@@ -105,7 +110,7 @@ class AdminNavigation
     /** @return array{title: string, group: string} */
     public static function context(User $user, ?string $routeName): array
     {
-        if ($academic = self::academicContext($routeName)) {
+        if ($academic = self::academicContext($routeName, $user)) {
             return ['title' => $academic['current'][0], 'group' => 'Academic Management'];
         }
 
@@ -132,7 +137,7 @@ class AdminNavigation
     {
         $items = [];
         $groups = self::groups($user);
-        $tabItems = array_merge(...array_column(self::academicTabs(), 'items'));
+        $tabItems = array_merge(...array_column(self::academicTabs($user), 'items'));
         array_shift($tabItems);
         $groups[] = ['label' => 'Academic Management', 'description' => 'Academic Management', 'items' => $tabItems];
 

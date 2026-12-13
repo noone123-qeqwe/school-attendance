@@ -37,7 +37,7 @@ class PTController extends Controller
                     ]
                 ], 422);
             }
-            return back()->withInput()->withErrors([
+            return back()->withInput($request->except('password', 'password_confirmation'))->withErrors([
                 'email' => 'Please enter a valid Gmail address (e.g., username@gmail.com).'
             ]);
         }
@@ -54,7 +54,7 @@ class PTController extends Controller
                     ]
                 ], 422);
             }
-            return back()->withInput()->withErrors([
+            return back()->withInput($request->except('password', 'password_confirmation'))->withErrors([
                 'email' => 'This email address is unverified. Please verify your email with the verification code before completing registration.'
             ]);
         }

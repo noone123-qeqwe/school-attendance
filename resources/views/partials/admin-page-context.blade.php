@@ -1,6 +1,6 @@
 @php
     $routeName = request()->route()?->getName();
-    $academic = \App\Support\AdminNavigation::academicContext($routeName);
+    $academic = \App\Support\AdminNavigation::academicContext($routeName, auth()->user());
     $adminGroup = $academic ? null : \App\Support\AdminNavigation::currentGroup(auth()->user(), $routeName);
     $crumbLabel = null;
     if ($adminGroup && !request()->routeIs('admin.dashboard')) {
@@ -18,7 +18,7 @@
                 <span>Academic Management</span>
             </a>
             <nav class="academic-tabs" aria-label="Academic Management tabs">
-                @foreach(\App\Support\AdminNavigation::academicTabs() as $tab)
+                @foreach(\App\Support\AdminNavigation::academicTabs(auth()->user()) as $tab)
                     <?php $destination = $tab['items'][0][1]; ?>
                     <a href="{{ route($destination) }}" @if($tab['label'] === $academic['label']) aria-current="{{ $routeName === $destination ? 'page' : 'location' }}" @endif>{{ $tab['label'] }}</a>
                 @endforeach

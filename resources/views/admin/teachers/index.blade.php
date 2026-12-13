@@ -3,22 +3,27 @@
 @section('title', 'Instructors')
 
 @section('content')
+@php
+    $canMutate = auth()->user()->canMutateAsAdmin();
+@endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
         <h1 class="saas-heading saas-heading-lg mb-1">Teachers</h1>
-        <p class="saas-text-muted m-0">Manage teaching faculty and employee records.</p>
+        <p class="saas-text-muted m-0">{{ $canMutate ? 'Manage teaching faculty and employee records.' : 'Read-only directory of teaching faculty and employee records.' }}</p>
     </div>
 
     <div class="d-flex gap-2 flex-wrap directory-page-actions">
         <details class="admin-action-menu">
-            <summary><i class="bi bi-arrow-down-up" aria-hidden="true"></i> Import &amp; export <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+            <summary><i class="bi bi-arrow-down-up" aria-hidden="true"></i> {{ $canMutate ? 'Import & export' : 'Export' }} <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
             <div class="admin-action-menu-items">
+                @if($canMutate)
                 <a href="{{ route('admin.teachers.template') }}" download class="btn btn-outline" title="Download CSV Template">
                     <i class="bi bi-download"></i> Template
                 </a>
                 <button type="button" class="btn btn-outline" onclick="openTeacherImportModal()">
                     <i class="bi bi-file-earmark-arrow-up"></i> Import CSV
                 </button>
+                @endif
                 <a href="{{ route('admin.teachers.csv', request()->query()) }}" download class="btn btn-outline">
                     <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
                 </a>
@@ -28,9 +33,11 @@
 
             </div>
         </details>
+        @if($canMutate)
         <a href="{{ route('admin.teacher.create') }}" class="btn btn-primary">
             <i class="bi bi-plus-lg"></i> Add Instructor
         </a>
+        @endif
     </div>
 </div>
 
@@ -108,12 +115,16 @@
         <table class="adm-table">
             <thead>
                 <tr>
+                    @if($canMutate)
                     <th style="width:40px;"><input type="checkbox" id="selectAllTeachers" style="accent-color:var(--gold);" onclick="document.querySelectorAll('.teacher-checkbox').forEach(c => c.checked = this.checked)"></th>
+                    @endif
                     <th>Instructor</th>
                     <th>Employee ID</th>
                     <th>Department</th>
                     <th>Position / Specialization</th>
+                    @if($canMutate)
                     <th>Actions</th>
+                    @endif
                 </tr>
             </thead>
             <tbody id="teacherTableBody">
@@ -178,8 +189,14 @@
             headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
             signal: ctrl.signal,
         })
-        .then(r => r.json())
+        .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
         .then(data => {
+            if (typeof data.html !== 'string') {
+                throw new Error('Invalid search payload');
+            }
             tableBody.innerHTML = data.html;
             spinner.style.display = 'none';
 
@@ -253,6 +270,7 @@ document.addEventListener('keydown', function(e) {
 });
 </script>
 
+@if($canMutate)
 <!-- Import CSV Modal -->
 <div class="saas-modal-backdrop" id="teacherImportModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); z-index:9999; align-items:center; justify-content:center; padding:16px;">
     <div style="background:#1e1414; border:1px solid rgba(207,164,111,0.35); border-radius:16px; width:100%; max-width:520px; padding:28px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.7); color:#f3e7cd; position:relative;">
@@ -301,4 +319,5 @@ document.addEventListener('keydown', function(e) {
         </form>
     </div>
 </div>
+@endif
 @endsection

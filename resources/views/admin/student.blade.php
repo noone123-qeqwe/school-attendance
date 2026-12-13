@@ -2,6 +2,9 @@
 @section('page-title', $student->name)
 
 @section('content')
+@php
+    $canMutate = auth()->user()->canMutateAsAdmin();
+@endphp
 
 
 <x-back-link :href="route('admin.students')" label="Back to Students" variant="plain" class="student-back-link" />
@@ -32,41 +35,43 @@
         </div>
         <!-- Mini stats -->
         <div style="display:flex;gap:12px;flex-wrap:wrap;">
-            <div style="text-align:center;background:#f8fafc;border:1px solid #f1f5f9;border-radius:12px;padding:12px 18px;">
+            <div style="text-align:center;background:var(--af-surface-2);border:1px solid var(--af-border);border-radius:12px;padding:12px 18px;">
                 <div class="student-stat-value">{{ $total }}</div>
                 <div class="student-stat-label">Total</div>
             </div>
-            <div style="text-align:center;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px 18px;">
-                <div style="font-size:1.4rem;font-weight:800;color:#16a34a;">{{ $totalPresent }}</div>
-                <div style="font-size:.68rem;font-weight:600;color:#16a34a;text-transform:uppercase;">Present</div>
+            <div style="text-align:center;background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.28);border-radius:12px;padding:12px 18px;">
+                <div style="font-size:1.4rem;font-weight:800;color:#34d399;">{{ $totalPresent }}</div>
+                <div style="font-size:.68rem;font-weight:600;color:#6ee7b7;text-transform:uppercase;">Present</div>
             </div>
-            <div style="text-align:center;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 18px;">
-                <div style="font-size:1.4rem;font-weight:800;color:#d97706;">{{ $totalLate }}</div>
-                <div style="font-size:.68rem;font-weight:600;color:#d97706;text-transform:uppercase;">Late</div>
+            <div style="text-align:center;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.28);border-radius:12px;padding:12px 18px;">
+                <div style="font-size:1.4rem;font-weight:800;color:#fbbf24;">{{ $totalLate }}</div>
+                <div style="font-size:.68rem;font-weight:600;color:#fcd34d;text-transform:uppercase;">Late</div>
             </div>
-            <div style="text-align:center;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 18px;">
-                <div style="font-size:1.4rem;font-weight:800;color:#dc2626;">{{ $totalAbsent }}</div>
-                <div style="font-size:.68rem;font-weight:600;color:#dc2626;text-transform:uppercase;">Absent</div>
+            <div style="text-align:center;background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.28);border-radius:12px;padding:12px 18px;">
+                <div style="font-size:1.4rem;font-weight:800;color:#f87171;">{{ $totalAbsent }}</div>
+                <div style="font-size:.68rem;font-weight:600;color:#fca5a5;text-transform:uppercase;">Absent</div>
             </div>
-            <div style="text-align:center;background:#f8fafc;border:1px solid #f1f5f9;border-radius:12px;padding:12px 18px;">
-                <div style="font-size:1.4rem;font-weight:800;color:{{ $rate>=75?'#16a34a':'#dc2626' }};">{{ $rate }}%</div>
-                <div style="font-size:.68rem;font-weight:600;color:#94a3b8;text-transform:uppercase;">Rate</div>
+            <div style="text-align:center;background:var(--af-surface-2);border:1px solid var(--af-border);border-radius:12px;padding:12px 18px;">
+                <div style="font-size:1.4rem;font-weight:800;color:{{ $rate>=75?'#34d399':'#f87171' }};">{{ $rate }}%</div>
+                <div style="font-size:.68rem;font-weight:600;color:var(--af-text-muted);text-transform:uppercase;">Rate</div>
             </div>
         </div>
+        @if($canMutate)
         <!-- Warning Button -->
         <button type="button" onclick="openWarningModal()"
-                class="adm-btn" style="background: #dc2626; color: white; display: flex; align-items: center; gap: 8px;">
+                class="adm-btn" style="background: #b91c1c; color: #fff; display: flex; align-items: center; gap: 8px;">
             <i class="bi bi-exclamation-triangle"></i> Send Warning
         </button>
+        @endif
     </div>
     <!-- Progress bar -->
     <div style="padding:0 24px 20px;">
         <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
-            <span style="font-size:.75rem;font-weight:600;color:#b39b82;">Attendance Rate</span>
-            <span style="font-size:.75rem;font-weight:700;color:{{ $rate>=75?'#16a34a':'#dc2626' }};">{{ $rate }}%</span>
+            <span style="font-size:.75rem;font-weight:600;color:var(--af-text-secondary);">Attendance Rate</span>
+            <span style="font-size:.75rem;font-weight:700;color:{{ $rate>=75?'#34d399':'#f87171' }};">{{ $rate }}%</span>
         </div>
-        <div style="height:8px;background:#f1f5f9;border-radius:99px;overflow:hidden;">
-            <div style="height:100%;width:{{ $rate }}%;background:{{ $rate>=75?'linear-gradient(90deg,#16a34a,#22c55e)':'linear-gradient(90deg,#dc2626,#ef4444)' }};border-radius:99px;transition:width 1s;"></div>
+        <div style="height:8px;background:var(--af-surface-2);border-radius:99px;overflow:hidden;">
+            <div style="height:100%;width:{{ $rate }}%;background:{{ $rate>=75?'linear-gradient(90deg,#16a34a,#34d399)':'linear-gradient(90deg,#dc2626,#f87171)' }};border-radius:99px;transition:width 1s;"></div>
         </div>
     </div>
 </div>
@@ -75,15 +80,15 @@
 <div class="adm-card" style="margin-bottom:24px;">
     <div class="adm-card-head" style="display:flex;justify-content:space-between;align-items:center;">
         <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-shield-lock-fill"></i></div>
+            <div class="adm-card-icon" style="background:rgba(96,165,250,0.14);color:#60a5fa;"><i class="bi bi-shield-lock-fill"></i></div>
             Bound Attendance Device
         </div>
         @if($student->deviceBinding)
-            <span class="badge" style="background:rgba(22,163,74,0.12);color:#16a34a;border:1px solid rgba(22,163,74,0.25);font-size:0.75rem;padding:5px 10px;border-radius:8px;">
-                <i class="bi bi-check-circle me-1"></i>Active & Bound
+            <span class="badge" style="background:rgba(52,211,153,0.14);color:#34d399;border:1px solid rgba(52,211,153,0.3);font-size:0.75rem;padding:5px 10px;border-radius:8px;">
+                <i class="bi bi-check-circle me-1"></i>Active &amp; Bound
             </span>
         @else
-            <span class="badge" style="background:rgba(148,163,184,0.12);color:#64748b;border:1px solid rgba(148,163,184,0.25);font-size:0.75rem;padding:5px 10px;border-radius:8px;">
+            <span class="badge" style="background:rgba(148,163,184,0.12);color:var(--af-text-muted);border:1px solid var(--af-border);font-size:0.75rem;padding:5px 10px;border-radius:8px;">
                 <i class="bi bi-phone me-1"></i>Not Bound
             </span>
         @endif
@@ -92,46 +97,47 @@
         @if($student->deviceBinding)
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
             <div style="display:flex;align-items:center;gap:12px;">
-                <div style="width:44px;height:44px;border-radius:10px;background:{{ $student->deviceBinding->isLocked() ? '#fef2f2' : '#f0fdf4' }};color:{{ $student->deviceBinding->isLocked() ? '#dc2626' : '#16a34a' }};display:flex;align-items:center;justify-content:center;font-size:1.3rem;">
+                <div style="width:44px;height:44px;border-radius:10px;background:{{ $student->deviceBinding->isLocked() ? 'rgba(248,113,113,0.14)' : 'rgba(52,211,153,0.14)' }};color:{{ $student->deviceBinding->isLocked() ? '#f87171' : '#34d399' }};display:flex;align-items:center;justify-content:center;font-size:1.3rem;">
                     <i class="bi {{ $student->deviceBinding->isLocked() ? 'bi-lock-fill' : $student->deviceBinding->getDeviceIcon() }}"></i>
                 </div>
                 <div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <span style="font-weight:700;font-size:0.95rem;color:#1e293b;">{{ $student->deviceBinding->device_name ?: 'Bound Mobile Device' }}</span>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span style="font-weight:700;font-size:0.95rem;color:var(--af-text);">{{ $student->deviceBinding->device_name ?: 'Bound Mobile Device' }}</span>
                         @if($student->deviceBinding->isLocked())
-                            <span class="badge" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;font-size:0.7rem;padding:3px 7px;">Locked</span>
+                            <span class="badge" style="background:rgba(248,113,113,0.16);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.7rem;padding:3px 7px;">Locked</span>
                         @else
-                            <span class="badge" style="background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;font-size:0.7rem;padding:3px 7px;">
+                            <span class="badge" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.3);font-size:0.7rem;padding:3px 7px;">
                                 {{ $student->deviceBinding->getTrustLevel() }} ({{ $student->deviceBinding->trust_score ?? 85 }}/100)
                             </span>
                         @endif
                     </div>
-                    <div style="font-size:0.78rem;color:#64748b;margin-top:2px;">
+                    <div style="font-size:0.78rem;color:var(--af-text-secondary);margin-top:2px;">
                         Bound: {{ $student->deviceBinding->created_at?->format('M d, Y g:i A') ?? 'N/A' }} •
-                        Last Active: <span style="font-weight:600;color:#0f172a;">{{ $student->deviceBinding->last_seen_at?->diffForHumans() ?? 'Never' }}</span>
+                        Last Active: <span style="font-weight:600;color:var(--af-text);">{{ $student->deviceBinding->last_seen_at?->diffForHumans() ?? 'Never' }}</span>
                         @if($student->deviceBinding->getGpuInfo())
-                            • <span style="color:#0284c7;">{{ Str::limit($student->deviceBinding->getGpuInfo(), 30) }}</span>
+                            • <span style="color:#7dd3fc;">{{ Str::limit($student->deviceBinding->getGpuInfo(), 30) }}</span>
                         @endif
                     </div>
                 </div>
             </div>
             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                <div style="text-align:right;font-size:0.78rem;color:#64748b;">
-                    <div>IP: <span style="font-family:monospace;color:#0f172a;">{{ $student->deviceBinding->ip_address ?: 'Unknown' }}</span></div>
-                    <div>Changes: <span style="font-weight:600;color:{{ $student->deviceBinding->change_count > 2 ? '#dc2626' : '#16a34a' }};">{{ $student->deviceBinding->change_count ?? 0 }}</span></div>
+                <div style="text-align:right;font-size:0.78rem;color:var(--af-text-secondary);">
+                    <div>IP: <span style="font-family:monospace;color:var(--af-text);">{{ $student->deviceBinding->ip_address ?: 'Unknown' }}</span></div>
+                    <div>Changes: <span style="font-weight:600;color:{{ $student->deviceBinding->change_count > 2 ? '#f87171' : '#34d399' }};">{{ $student->deviceBinding->change_count ?? 0 }}</span></div>
                 </div>
 
+                @if($canMutate)
                 @if($student->deviceBinding->isLocked())
                 <form action="{{ route('admin.student.unlock_device', $student->id) }}" method="POST" style="margin:0;">
                     @csrf
-                    <button type="submit" class="adm-btn" style="background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;font-size:0.8rem;padding:7px 12px;">
+                    <button type="submit" class="adm-btn" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.32);font-size:0.8rem;padding:7px 12px;">
                         <i class="bi bi-unlock-fill me-1"></i>Unlock Device
                     </button>
                 </form>
                 @else
                 <form action="{{ route('admin.student.lock_device', $student->id) }}" method="POST" data-af-confirm="Freeze attendance for {{ $student->name }}?" data-af-confirm-title="Lock device" data-af-confirm-label="Freeze attendance" data-af-confirm-tone="danger" style="margin:0;">
                     @csrf
-                    <button type="submit" class="adm-btn" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:0.8rem;padding:7px 12px;">
+                    <button type="submit" class="adm-btn" style="background:rgba(245,158,11,0.14);color:#fcd34d;border:1px solid rgba(245,158,11,0.32);font-size:0.8rem;padding:7px 12px;">
                         <i class="bi bi-lock-fill me-1"></i>Lock Device
                     </button>
                 </form>
@@ -139,15 +145,16 @@
 
                 <form action="{{ route('admin.student.reset_device', $student->id) }}" method="POST" data-af-confirm="Reset the device binding for {{ $student->name }}? The student will be prompted to bind their current device upon next sign in." data-af-confirm-title="Reset device binding" data-af-confirm-label="Reset binding" data-af-confirm-tone="primary" style="margin:0;">
                     @csrf
-                    <button type="submit" class="adm-btn" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;font-size:0.8rem;padding:7px 12px;">
+                    <button type="submit" class="adm-btn" style="background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.8rem;padding:7px 12px;">
                         <i class="bi bi-phone-flip me-1"></i>Reset Binding
                     </button>
                 </form>
+                @endif
             </div>
         </div>
         @else
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-            <div style="display:flex;align-items:center;gap:10px;color:#64748b;font-size:0.85rem;">
+            <div style="display:flex;align-items:center;gap:10px;color:var(--af-text-secondary);font-size:0.85rem;">
                 <i class="bi bi-phone" style="font-size:1.3rem;"></i>
                 <span>This student has not yet bound a personal device for attendance clock-ins.</span>
             </div>
@@ -192,54 +199,58 @@
 <div class="adm-card" style="margin-bottom:24px;">
     <div class="adm-card-head" style="display:flex;justify-content:space-between;align-items:center;">
         <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:#fef3c7;color:#b45309;"><i class="bi bi-people-fill"></i></div>
+            <div class="adm-card-icon" style="background:rgba(245,158,11,0.14);color:#fbbf24;"><i class="bi bi-people-fill"></i></div>
             Linked Parents &amp; Guardians
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
             <span class="badge" style="background:rgba(207,164,111,0.15);color:#cfa46f;border:1px solid rgba(207,164,111,0.3);font-size:0.75rem;padding:5px 10px;border-radius:8px;">
                 {{ $student->parents->count() }} Connected
             </span>
+            @if($canMutate)
             <button type="button" onclick="openLinkParentModal()" class="adm-btn adm-btn-primary" style="font-size:0.8rem;padding:6px 14px;background:linear-gradient(135deg, #cfa46f 0%, #a67c43 100%);color:#140703;font-weight:700;border:none;">
                 <i class="bi bi-person-plus-fill me-1"></i> Link Parent Account
             </button>
+            @endif
         </div>
     </div>
     <div style="padding:16px 24px;">
         @if($student->parents->isNotEmpty())
         <div style="display:flex;flex-direction:column;gap:12px;">
             @foreach($student->parents as $parent)
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;gap:12px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--af-surface-2);border:1px solid var(--af-border);border-radius:12px;gap:12px;flex-wrap:wrap;">
                 <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
-                    <img src="{{ $parent->profile_photo_url }}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #e2e8f0;">
+                    <img src="{{ $parent->profile_photo_url }}" alt="{{ $parent->name }}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid var(--af-border);">
                     <div style="min-width:0;flex:1;">
-                        <div style="font-weight:700;color:#1e293b;font-size:0.95rem;">{{ $parent->name }}</div>
-                        <div style="font-size:0.78rem;color:#64748b;display:flex;gap:10px;flex-wrap:wrap;margin-top:2px;">
+                        <div style="font-weight:700;color:var(--af-text);font-size:0.95rem;">{{ $parent->name }}</div>
+                        <div style="font-size:0.78rem;color:var(--af-text-secondary);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px;">
                             <span><i class="bi bi-envelope me-1"></i>{{ $parent->email }}</span>
                             @if($parent->phone)
                                 <span><i class="bi bi-phone me-1"></i>{{ $parent->phone }}</span>
                             @endif
-                            <span class="badge" style="background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;font-size:0.7rem;padding:2px 8px;border-radius:99px;">
+                            <span class="badge" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.3);font-size:0.7rem;padding:2px 8px;border-radius:99px;">
                                 <i class="bi bi-check-circle-fill me-1"></i>Authorized
                             </span>
                         </div>
                     </div>
                 </div>
+                @if($canMutate)
                 <form action="{{ route('admin.student.unlink_parent', [$student, $parent]) }}" method="POST" data-af-confirm="Unlink parent {{ $parent->name }} from this student?" data-af-confirm-title="Unlink parent" data-af-confirm-label="Unlink" data-af-confirm-tone="danger" style="margin:0;">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="adm-btn" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;font-size:0.8rem;padding:6px 12px;">
+                    <button type="submit" class="adm-btn" style="background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.8rem;padding:6px 12px;">
                         <i class="bi bi-link-45deg me-1"></i>Unlink
                     </button>
                 </form>
+                @endif
             </div>
             @endforeach
         </div>
         @else
-        <div style="text-align:center;padding:24px 16px;color:#64748b;font-size:0.88rem;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;">
-            <i class="bi bi-person-x" style="font-size:2rem;color:#94a3b8;display:block;margin-bottom:6px;"></i>
-            <div style="font-weight:700;color:#334155;margin-bottom:4px;">No Parents / Guardians Linked</div>
-            <p style="font-size:0.8rem;color:#64748b;margin-bottom:0;">
-                Click "Link Parent Account" above to associate a registered parent account with this student.
+        <div style="text-align:center;padding:24px 16px;color:var(--af-text-secondary);font-size:0.88rem;background:var(--af-surface-2);border:1px dashed var(--af-border-strong);border-radius:12px;">
+            <i class="bi bi-person-x" style="font-size:2rem;color:var(--af-text-muted);display:block;margin-bottom:6px;"></i>
+            <div style="font-weight:700;color:var(--af-text);margin-bottom:4px;">No Parents / Guardians Linked</div>
+            <p style="font-size:0.8rem;color:var(--af-text-secondary);margin-bottom:0;">
+                {{ $canMutate ? 'Click "Link Parent Account" above to associate a registered parent account with this student.' : 'No registered parent account is currently linked to this student.' }}
             </p>
         </div>
         @endif
@@ -284,7 +295,7 @@
                             <span class="badge-absent">Absent</span>
                         @endif
                     </td>
-                    <td data-label="Time In" class="attendance-time">{{ $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('h:i A') : 'â€”' }}</td>
+                    <td data-label="Time In" class="attendance-time">{{ $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('h:i A') : '—' }}</td>
                 </tr>
                 @empty
                 <tr>
@@ -301,6 +312,7 @@
     </div>
 </div>
 
+@if($canMutate)
 <div class="modal fade" id="warningModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content" style="border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: rgba(26,14,11,0.95); box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
@@ -404,11 +416,11 @@
 
 <script @cspNonce>
 function openWarningModal(studentId, studentName) {
-    new bootstrap.Modal(document.getElementById('warningModal')).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('warningModal')).show();
 }
 
 function openLinkParentModal() {
-    new bootstrap.Modal(document.getElementById('linkParentModal')).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('linkParentModal')).show();
 }
 
 function toggleCustomMessage() {
@@ -417,5 +429,6 @@ function toggleCustomMessage() {
     customDiv.style.display = type === 'custom' ? 'block' : 'none';
 }
 </script>
+@endif
 
 @endsection

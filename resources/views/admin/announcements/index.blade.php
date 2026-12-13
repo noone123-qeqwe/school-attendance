@@ -545,6 +545,9 @@
     }
 </style>
 
+@php
+    $canMutate = auth()->user()->canMutateAsAdmin();
+@endphp
 <!-- Header Section -->
 <div class="ann-header-bar">
     <div>
@@ -552,14 +555,16 @@
             <i class="bi bi-broadcast"></i> Campus Communication Hub
         </div>
         <h1 class="ann-page-title">Announcements & Broadcasts</h1>
-        <p class="ann-page-subtitle">Publish critical alerts, campus notices, and general announcements to students and staff.</p>
+        <p class="ann-page-subtitle">{{ $canMutate ? 'Publish critical alerts, campus notices, and general announcements to students and staff.' : 'Read-only archive of published campus alerts and announcements.' }}</p>
     </div>
     
+    @if($canMutate)
     <div>
         <button type="button" class="ann-btn-primary" onclick="openModal('addAnnouncementModal')">
             <i class="bi bi-megaphone-fill"></i> New Announcement
         </button>
     </div>
+    @endif
 </div>
 
 <!-- Quick Statistics Bar -->
@@ -640,7 +645,9 @@
                     <th style="min-width: 150px;">Target Audience</th>
                     <th style="min-width: 140px;">Date Posted</th>
                     <th style="min-width: 110px;">Status</th>
+                    @if($canMutate)
                     <th style="min-width: 100px; text-align: right;">Actions</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -705,6 +712,7 @@
                             Published
                         </span>
                     </td>
+                    @if($canMutate)
                     <td style="text-align: right;">
                         <div style="display: inline-flex; gap: 8px;">
                             <button type="button"
@@ -727,10 +735,11 @@
                             </form>
                         </div>
                     </td>
+                    @endif
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6">
+                    <td colspan="{{ $canMutate ? 6 : 5 }}">
                         <div class="ann-empty-container">
                             <div class="ann-empty-icon-circle">
                                 <i class="bi bi-megaphone"></i>
@@ -748,9 +757,11 @@
                                     <i class="bi bi-arrow-counterclockwise"></i> Reset Filters
                                 </a>
                             @endif
+                            @if($canMutate)
                             <button type="button" class="ann-btn-primary" onclick="openModal('addAnnouncementModal')">
                                 <i class="bi bi-plus-lg"></i> Create Announcement
                             </button>
+                            @endif
                         </div>
                     </td>
                 </tr>
@@ -771,6 +782,7 @@
     @endif
 </div>
 
+@if($canMutate)
 <!-- Add Announcement Modal -->
 <div id="addAnnouncementModal" class="ann-modal-backdrop" onclick="if(event.target === this) closeModal('addAnnouncementModal')">
     <div class="ann-modal-card">
@@ -861,6 +873,7 @@
         </form>
     </div>
 </div>
+@endif
 
 @endsection
 

@@ -1100,7 +1100,7 @@ class OtpController extends Controller
         $result = $this->otpService->verifyOtp($user->email, $otpClean, 'change_password', $user->id);
 
         if (!$result['success']) {
-            return back()->withErrors(['otp' => $result['message']])->withInput();
+            return back()->withErrors(['otp' => $result['message']])->withInput($request->except('password', 'password_confirmation'));
         }
 
         $user->forceFill([
@@ -1159,13 +1159,13 @@ class OtpController extends Controller
         $user = Auth::user();
 
         if ($user->role !== 'teacher') {
-            return back()->withErrors(['error' => 'Unauthorized.'])->withInput();
+            return back()->withErrors(['error' => 'Unauthorized.'])->withInput($request->except('password', 'password_confirmation'));
         }
 
         $result = $this->otpService->verifyOtp($user->email, $request->otp, 'change_password', $user->id);
 
         if (!$result['success']) {
-            return back()->withErrors(['otp' => $result['message']])->withInput();
+            return back()->withErrors(['otp' => $result['message']])->withInput($request->except('password', 'password_confirmation'));
         }
 
         $user->forceFill([

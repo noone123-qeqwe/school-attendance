@@ -1,3 +1,9 @@
+function escapeSettingsHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
+    })[ch]);
+}
+
 async function checkForAppUpdates() {
     const btn = document.getElementById('checkUpdateBtn');
     const feedback = document.getElementById('updateFeedbackArea');
@@ -56,14 +62,14 @@ async function checkForAppUpdates() {
             feedback.style.background = 'rgba(16, 185, 129, 0.1)';
             feedback.style.border = '1px solid rgba(16, 185, 129, 0.3)';
             feedback.style.color = '#6ee7b7';
-            feedback.innerHTML = '<div style="display:flex; align-items:flex-start; gap:8px;"><i class="bi bi-check-circle-fill me-1" style="font-size:1.1rem; color:#22c55e;"></i><div><strong>You’re up to date ✓</strong><div style="font-size:0.85em; opacity:0.9; margin-top:2px;">Your system is running the deployed version (v' + String((window.__SETTINGS_CONFIG__ || {}).installedVersion || '') + ').</div></div></div>';
+            feedback.innerHTML = '<div style="display:flex; align-items:flex-start; gap:8px;"><i class="bi bi-check-circle-fill me-1" style="font-size:1.1rem; color:#22c55e;"></i><div><strong>You’re up to date ✓</strong><div style="font-size:0.85em; opacity:0.9; margin-top:2px;">Your system is running the deployed version (v' + escapeSettingsHtml((window.__SETTINGS_CONFIG__ || {}).installedVersion || '') + ').</div></div></div>';
         }
         if (statusText) statusText.textContent = 'Last checked: Just now';
     } catch (e) {
         feedback.style.background = 'rgba(239, 68, 68, 0.1)';
         feedback.style.border = '1px solid rgba(239, 68, 68, 0.3)';
         feedback.style.color = '#fca5a5';
-        feedback.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Unable to complete update check: ' + (e.message || 'Network error');
+        feedback.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Unable to complete update check: ' + escapeSettingsHtml(e.message || 'Network error');
     } finally {
         btn.disabled = false;
         btn.innerHTML = '<i class="bi bi-cloud-arrow-down me-1"></i> Check for Updates';
@@ -650,7 +656,7 @@ function updateDeviceBindingUI(data) {
         if (secName) secName.textContent = binding.device_name || 'Registered Device';
         if (secIcon) secIcon.className = 'bi ' + (binding.device_icon || 'bi-phone') + (binding.is_locked ? ' text-danger me-2' : ' text-success me-2');
         if (secHint) {
-            secHint.innerHTML = `Bound device IP: <strong style="color:#f3e7cd;">${binding.ip_address || 'Unknown'}</strong> • Active ${binding.last_seen_human || 'Recently'}.`;
+            secHint.innerHTML = `Bound device IP: <strong style="color:#f3e7cd;">${escapeSettingsHtml(binding.ip_address || 'Unknown')}</strong> • Active ${escapeSettingsHtml(binding.last_seen_human || 'Recently')}.`;
         }
         if (secBindBtnText) secBindBtnText.textContent = isCurrent ? 'Re-verify This Device' : 'Switch / Re-bind to This Device';
         if (secUnbindBtn) secUnbindBtn.style.display = 'inline-flex';
@@ -1260,7 +1266,7 @@ function initSettingsSearch() {
         });
 
         if (currentResults.length === 0) {
-            dropdown.innerHTML = `<div class="search-empty-state"><i class="bi bi-search me-2"></i>No settings found matching "${query}".</div>`;
+            dropdown.innerHTML = `<div class="search-empty-state"><i class="bi bi-search me-2"></i>No settings found matching "${escapeSettingsHtml(query)}".</div>`;
             dropdown.style.display = 'block';
             showSearchUI();
             selectedIndex = -1;
@@ -1270,12 +1276,12 @@ function initSettingsSearch() {
         selectedIndex = 0;
         dropdown.innerHTML = currentResults.map((item, idx) => `
             <div class="search-item-row ${idx === 0 ? 'selected' : ''}" data-idx="${idx}">
-                <div class="search-item-icon"><i class="bi ${item.icon}"></i></div>
+                <div class="search-item-icon"><i class="bi ${escapeSettingsHtml(item.icon)}"></i></div>
                 <div class="search-item-body">
-                    <span class="search-item-title">${item.title}</span>
-                    <span class="search-item-sub">${item.desc}</span>
+                    <span class="search-item-title">${escapeSettingsHtml(item.title)}</span>
+                    <span class="search-item-sub">${escapeSettingsHtml(item.desc)}</span>
                 </div>
-                <span class="search-item-cat">${item.cat}</span>
+                <span class="search-item-cat">${escapeSettingsHtml(item.cat)}</span>
             </div>
         `).join('');
 

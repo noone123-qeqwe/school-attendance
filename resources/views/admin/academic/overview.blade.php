@@ -108,10 +108,10 @@
                         <div class="af-feed-row">
                             <div class="af-feed-main">
                                 <div class="af-feed-title">
-                                    {{ $schedule->subject->name }}
-                                    <span class="af-feed-code">{{ $schedule->subject->code }}</span>
+                                    {{ $schedule->subject?->name ?? 'Archived Subject' }}
+                                    <span class="af-feed-code">{{ $schedule->subject?->code ?? '—' }}</span>
                                 </div>
-                                <div class="af-feed-sub">{{ $schedule->section->name }}</div>
+                                <div class="af-feed-sub">{{ $schedule->section?->name ?? 'Unassigned Section' }}</div>
                             </div>
                             @if($schedule->updated_at)
                                 <div class="af-feed-right">

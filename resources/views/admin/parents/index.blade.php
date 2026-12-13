@@ -531,6 +531,9 @@
 </div>
 @endif
 
+@php
+    $canMutate = auth()->user()->canMutateAsAdmin();
+@endphp
 <!-- Header Section -->
 <div class="par-header-bar">
     <div>
@@ -538,14 +541,16 @@
             <i class="bi bi-people-fill"></i> Parent &amp; Guardian Directory
         </div>
         <h1 class="par-page-title">Parents &amp; Guardians</h1>
-        <p class="par-page-subtitle">Manage registered parent accounts, track verified student guardians, and handle portal linkages.</p>
+        <p class="par-page-subtitle">{{ $canMutate ? 'Manage registered parent accounts, track verified student guardians, and handle portal linkages.' : 'Read-only overview of registered parent accounts and verified student guardians.' }}</p>
     </div>
     
+    @if($canMutate)
     <div>
         <button type="button" class="par-btn-primary" onclick="openModal('addParentModal')">
             <i class="bi bi-person-plus-fill"></i> Register Parent
         </button>
     </div>
+    @endif
 </div>
 
 <!-- Quick Statistics Bar -->
@@ -626,7 +631,9 @@
                     <th style="min-width: 240px;">Connected Students</th>
                     <th style="min-width: 110px;">Status</th>
                     <th style="min-width: 130px;">Joined</th>
+                    @if($canMutate)
                     <th style="min-width: 140px; text-align: right;">Actions</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -660,6 +667,7 @@
                                     <span class="par-child-chip">
                                         <i class="bi bi-mortarboard-fill"></i>
                                         <span>{{ $child->name }}</span>
+                                        @if($canMutate)
                                         <form action="{{ route('admin.parents.unlink_student', ['parent' => $parent->id, 'student' => $child->id]) }}" method="POST" style="display: inline;" data-af-confirm="Unlink {{ $child->name }} from {{ $parent->name }}?" data-af-confirm-title="Unlink student" data-af-confirm-label="Unlink" data-af-confirm-tone="danger">
                                             @csrf
                                             @method('DELETE')
@@ -667,8 +675,10 @@
                                                 <i class="bi bi-x-circle-fill"></i>
                                             </button>
                                         </form>
+                                        @endif
                                     </span>
                                 @endforeach
+                                @if($canMutate)
                                 <button type="button"
                                         data-link-parent="1"
                                         data-parent-id="{{ $parent->id }}"
@@ -678,10 +688,12 @@
                                         title="Link Another Student">
                                     <i class="bi bi-plus"></i> Add
                                 </button>
+                                @endif
                             </div>
                         @else
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <span style="font-size: 0.8rem; color: #A39683; font-style: italic;">No student linked</span>
+                                @if($canMutate)
                                 <button type="button"
                                         data-link-parent="1"
                                         data-parent-id="{{ $parent->id }}"
@@ -690,6 +702,7 @@
                                         style="font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; background: rgba(212,175,55,0.15); color: #D4AF37; border: 1px solid rgba(212,175,55,0.3);">
                                     <i class="bi bi-link-45deg"></i> Link Student
                                 </button>
+                                @endif
                             </div>
                         @endif
                     </td>
@@ -710,6 +723,7 @@
                         <div style="font-weight: 500; font-size: 0.85rem; color: #FCF8F2;">{{ $parent->created_at->format('M d, Y') }}</div>
                         <div style="font-size: 0.72rem; color: #A39683;">{{ $parent->created_at->diffForHumans() }}</div>
                     </td>
+                    @if($canMutate)
                     <td style="text-align: right;">
                         <div style="display: inline-flex; gap: 6px;">
                             <button type="button"
@@ -759,10 +773,11 @@
                             </form>
                         </div>
                     </td>
+                    @endif
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6">
+                    <td colspan="{{ $canMutate ? 6 : 5 }}">
                         <div class="par-empty-container">
                             <div class="par-empty-icon-circle">
                                 <i class="bi bi-people"></i>
@@ -780,9 +795,11 @@
                                     <i class="bi bi-arrow-counterclockwise"></i> Reset Filters
                                 </a>
                             @endif
+                            @if($canMutate)
                             <button type="button" class="par-btn-primary" onclick="openModal('addParentModal')">
                                 <i class="bi bi-plus-lg"></i> Register Parent
                             </button>
+                            @endif
                         </div>
                     </td>
                 </tr>
@@ -803,6 +820,7 @@
     @endif
 </div>
 
+@if($canMutate)
 <!-- Add Parent Modal -->
 <div id="addParentModal" class="par-modal-backdrop" onclick="if(event.target === this) closeModal('addParentModal')">
     <div class="par-modal-card">
@@ -990,6 +1008,7 @@
         </form>
     </div>
 </div>
+@endif
 
 @endsection
 

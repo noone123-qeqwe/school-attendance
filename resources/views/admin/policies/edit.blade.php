@@ -413,7 +413,7 @@ function previewPolicy(type) {
     document.getElementById('previewModalLabel').textContent = title;
     document.getElementById('previewModalBody').innerHTML = sanitizePolicyPreviewHtml(content);
 
-    const modal = new bootstrap.Modal(document.getElementById('previewModal'));
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('previewModal'));
     modal.show();
 }
 

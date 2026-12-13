@@ -12,7 +12,9 @@
     ];
 
     $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
-    $isAuditor = ($adminUser?->admin_sub_role ?? '') === 'auditor';
+    $canMutate = (bool) $adminUser?->canMutateAsAdmin();
+    $canViewAuditLogs = (bool) $adminUser?->canViewAdminAuditLogs();
+    $isAuditor = !$canMutate;
     $isDataEntry = ($adminUser?->admin_sub_role ?? '') === 'data_entry';
     $hasCustomAvatar = !empty($adminUser?->profile_image);
     $avatarUrl = $hasCustomAvatar ? $adminUser->profile_photo_url_with_version : null;
@@ -22,7 +24,7 @@
     $unreadNotifs = (int) ($shell['unreadNotificationsCount'] ?? 0);
 
     $adminContext = $adminUser ? \App\Support\AdminNavigation::context($adminUser, $routeName) : ['title' => 'School Operations', 'group' => 'Workspace'];
-    $isAcademicRoute = \App\Support\AdminNavigation::academicContext($routeName) !== null;
+    $isAcademicRoute = \App\Support\AdminNavigation::academicContext($routeName, $adminUser) !== null;
     $isSettingsMode = request()->routeIs(
         'admin.profile*',
         'admin.settings*',
@@ -304,7 +306,7 @@
                             @endif
                         </a>
 
-                        @if(!$isDataEntry)
+                        @if($canViewAuditLogs)
                             <a href="{{ route('admin.activity.log') }}"
                                data-title="Audit logs"
                                class="af-nav-link {{ request()->routeIs('admin.activity.log*') ? 'active' : '' }}"
@@ -646,6 +648,7 @@
     <script @cspNonce src="{{ asset('js/admin-frontend.js') }}?v={{ filemtime(public_path('js/admin-frontend.js')) }}"></script>
     <script @cspNonce src="{{ asset('js/admin-workspace.js') }}?v={{ filemtime(public_path('js/admin-workspace.js')) }}"></script>
     @include('partials.pwa-body')
+    @yield('scripts')
     @stack('scripts')
 </body>
 </html>

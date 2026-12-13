@@ -22,10 +22,10 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                     <div>
                         <h3 style="font-size: 1rem; font-weight: 700; color: var(--tf-text); margin-bottom: 4px;">
-                            {{ $excuse->attendance->subject->name ?? $excuse->attendance->subject_code }}
+                            {{ $excuse->attendance?->subject?->name ?? $excuse->attendance?->subject_code ?? 'General Excuse' }}
                         </h3>
                         <div style="font-size: 0.82rem; color: var(--tf-text-secondary);">
-                            <span style="color: var(--tf-danger); font-weight: 600;">Absent:</span> {{ \Carbon\Carbon::parse($excuse->attendance->date)->format('M d, Y') }}
+                            <span style="color: var(--tf-danger); font-weight: 600;">Absent:</span> {{ $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M d, Y') : 'Date unavailable' }}
                             <span style="margin: 0 6px; opacity: 0.5;">&middot;</span>
                             Submitted {{ $excuse->created_at->diffForHumans() }}
                         </div>

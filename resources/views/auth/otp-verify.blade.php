@@ -472,7 +472,11 @@
         const srvErr = document.getElementById('server-alert-err');
         if (srvErr) srvErr.style.display = 'none';
         if (!errEl) return;
-        errEl.innerHTML = `<i class="bi bi-exclamation-circle me-2"></i>${msg}`;
+        errEl.replaceChildren();
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-exclamation-circle me-2';
+        errEl.appendChild(icon);
+        errEl.appendChild(document.createTextNode(String(msg ?? '')));
         errEl.style.display = 'block';
     }
 
@@ -483,7 +487,11 @@
         const srvErr = document.getElementById('server-alert-err');
         if (srvErr) srvErr.style.display = 'none';
         if (!succEl) return;
-        succEl.innerHTML = `<i class="bi bi-check-circle me-2"></i>${msg}`;
+        succEl.replaceChildren();
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-check-circle me-2';
+        succEl.appendChild(icon);
+        succEl.appendChild(document.createTextNode(String(msg ?? '')));
         succEl.style.display = 'block';
     }
 

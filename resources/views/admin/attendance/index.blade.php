@@ -84,8 +84,11 @@
     </x-slot>
 
     @if($tab === 'records')
+    @php
+        $canMutate = auth()->user()->canMutateAsAdmin();
+    @endphp
     <!-- INDIVIDUAL RECORDS TABLE -->
-    <x-data-table :headers="['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status', 'Actions']">
+    <x-data-table :headers="$canMutate ? ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status', 'Actions'] : ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status']">
         @forelse($records as $rec)
         <tr>
             <td data-label="Date & Time">
@@ -93,15 +96,15 @@
                 <div style="font-size:0.75rem; color:#cfa46f;"><i class="bi bi-clock me-1"></i>{{ $rec->time_in ?? 'No punch time' }}</div>
             </td>
             <td data-label="Student">
-                <div style="font-weight:700; color:#f3e7cd;">{{ $rec->user->name ?? 'Unknown Student' }}</div>
-                <div style="font-size:0.75rem; color:#b39b82;">{{ $rec->user->course ?? 'Course N/A' }} {{ $rec->user->section ? '• Sec ' . $rec->user->section : '' }}</div>
+                <div style="font-weight:700; color:#f3e7cd;">{{ $rec->user?->name ?? 'Unknown Student' }}</div>
+                <div style="font-size:0.75rem; color:#b39b82;">{{ $rec->user?->course ?? 'Course N/A' }} {{ $rec->user?->section ? '• Sec ' . $rec->user->section : '' }}</div>
             </td>
             <td data-label="Student Number">
-                <span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $rec->user->student_number ?? 'N/A' }}</span>
+                <span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $rec->user?->student_number ?? 'N/A' }}</span>
             </td>
             <td data-label="Subject">
                 <span style="font-weight:700; color:#60a5fa;">{{ $rec->subject_code }}</span>
-                <div style="font-size:0.75rem; color:#b39b82;">{{ $rec->subject->name ?? '' }}</div>
+                <div style="font-size:0.75rem; color:#b39b82;">{{ $rec->subject?->name ?? '' }}</div>
             </td>
             <td data-label="Method">
                 <span class="saas-badge saas-badge-default" style="font-size:0.75rem;">
@@ -133,20 +136,22 @@
                     </div>
                 @endif
             </td>
+            @if($canMutate)
             <td data-label="Actions" style="text-align:right;">
                 <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 10px; font-size:0.75rem;"
                         data-override-btn="1"
                         data-id="{{ $rec->id }}"
-                        data-student-name="{{ $rec->user->name ?? 'Student' }}"
+                        data-student-name="{{ $rec->user?->name ?? 'Student' }}"
                         data-status="{{ $rec->status }}"
                         data-excused="{{ $rec->excused ? '1' : '0' }}">
                     <i class="bi bi-pencil-square me-1"></i> Override
                 </button>
             </td>
+            @endif
         </tr>
         @empty
         <tr>
-            <td colspan="7" class="p-0 border-0">
+            <td colspan="{{ $canMutate ? 7 : 6 }}" class="p-0 border-0">
                 <x-empty-state
                     icon="calendar-x"
                     title="No Student Records Found"
@@ -243,6 +248,7 @@
     @endif
 </x-card>
 
+@if(auth()->user()->canMutateAsAdmin())
 <!-- Admin Attendance Override Modal -->
 <div class="saas-modal-backdrop" id="overrideModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
     <div class="saas-card" style="width:100%; max-width:480px; margin:20px; box-shadow:0 24px 60px rgba(0,0,0,0.6);">
@@ -316,4 +322,5 @@ function closeOverrideModal() {
     if (modal) modal.style.display = 'none';
 }
 </script>
+@endif
 @endsection

@@ -1243,6 +1243,7 @@ async function runFullSystemUpdate() {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                'Accept': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             }
         });
@@ -1276,8 +1277,9 @@ async function runFullSystemUpdate() {
                 if (buildEl) buildEl.textContent = data.build;
             }
 
+            const stepResults = Array.isArray(data.results) ? data.results : [];
             stepsList.style.display = 'flex';
-            stepsList.innerHTML = data.results.map(r => {
+            stepsList.innerHTML = stepResults.map(r => {
                 const status = ['success', 'warning', 'error'].includes(r.status) ? r.status : 'warning';
                 return `
                 <div class="result-step-card result-${status}">
@@ -1290,7 +1292,7 @@ async function runFullSystemUpdate() {
             `;
             }).join('');
 
-            data.results.forEach(r => {
+            stepResults.forEach(r => {
                 appendTerminalLog(`[${r.step}] ${r.message}`, r.status === 'success' ? 'success' : 'warning');
             });
 
@@ -1303,7 +1305,7 @@ async function runFullSystemUpdate() {
             badge.textContent = 'Failed';
             title.textContent = 'System Update Finished with Issues';
             
-            data.results.forEach(r => {
+            (Array.isArray(data.results) ? data.results : []).forEach(r => {
                 appendTerminalLog(`[${r.step}] ${r.message}`, r.status === 'success' ? 'success' : 'error');
             });
             appendTerminalLog('System update encountered errors: ' + (data.message || 'Check logs above'), 'error');
@@ -1346,9 +1348,12 @@ async function checkMigrationsStatus() {
     try {
         const res = await fetch('{{ route("admin.system-update.migrate-status") }}', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
         });
         const data = await res.json();
+        if (!res.ok || data.success === false) {
+            throw new Error(data.message || 'Unable to inspect migrations.');
+        }
         out.style.color = data.is_up_to_date ? '#4ade80' : '#fbbf24';
         
         if (data.is_up_to_date) {
@@ -1357,7 +1362,8 @@ async function checkMigrationsStatus() {
             badge.textContent = 'Up to Date';
             showToast('Database schema is completely up to date.', 'success');
         } else {
-            out.textContent = `⚠️ Found ${data.pending_count} pending migration(s):\n- ` + data.pending_migrations.join('\n- ');
+            const pendingList = Array.isArray(data.pending_migrations) ? data.pending_migrations : [];
+            out.textContent = `⚠️ Found ${data.pending_count ?? pendingList.length} pending migration(s):\n- ` + pendingList.join('\n- ');
             badge.className = 'op-status-badge badge-amber';
             badge.textContent = `${data.pending_count} Pending`;
             showToast(`${data.pending_count} pending database migration(s) found.`, 'warning');
@@ -1385,7 +1391,7 @@ async function runMigrationsOnly() {
     try {
         const res = await fetch('{{ route("admin.system-update.migrate") }}', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
         });
         const data = await res.json();
         out.style.color = data.success ? '#4ade80' : '#f87171';
@@ -1420,7 +1426,7 @@ async function clearCachesOnly() {
     try {
         const res = await fetch('{{ route("admin.system-update.cache-clear") }}', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
         });
         const data = await res.json();
         out.style.color = data.success ? '#4ade80' : '#f87171';
@@ -1459,7 +1465,7 @@ async function bumpPwa() {
     try {
         const res = await fetch('{{ route("admin.system-update.pwa-bump") }}', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
         });
         const data = await res.json();
         if (out) {
@@ -1537,7 +1543,7 @@ async function promptMaintenanceToggle() {
     try {
         const res = await fetch('{{ route("admin.system-update.maintenance-toggle") }}', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
         });
         const data = await res.json();
         if (data.success && data.secret) {
@@ -1574,7 +1580,7 @@ async function triggerHealthScan() {
     try {
         const res = await fetch('{{ route("admin.system-update.health-check") }}', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
         });
         const data = await res.json();
 

@@ -868,7 +868,12 @@
             const successEl = document.getElementById('js-success');
             if (successEl) successEl.style.display = 'none';
             if (!alertEl) return;
-            alertEl.innerHTML = `<i class="bi bi-exclamation-triangle-fill mt-1"></i><div>${msg}</div>`;
+            alertEl.replaceChildren();
+            const icon = document.createElement('i');
+            icon.className = 'bi bi-exclamation-triangle-fill mt-1';
+            const textDiv = document.createElement('div');
+            textDiv.textContent = String(msg ?? '');
+            alertEl.append(icon, textDiv);
             alertEl.style.display = 'flex';
             alertEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -883,7 +888,12 @@
             const successEl = document.getElementById('js-success');
             if (alertEl) alertEl.style.display = 'none';
             if (!successEl) return;
-            successEl.innerHTML = `<i class="bi bi-check-circle-fill mt-1"></i><div>${msg}</div>`;
+            successEl.replaceChildren();
+            const icon = document.createElement('i');
+            icon.className = 'bi bi-check-circle-fill mt-1';
+            const textDiv = document.createElement('div');
+            textDiv.textContent = String(msg ?? '');
+            successEl.append(icon, textDiv);
             successEl.style.display = 'flex';
             successEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -904,14 +914,21 @@
 
             if (feedback) {
                 feedback.className = 'field-feedback';
+                feedback.replaceChildren();
                 if (isValid === false) {
                     feedback.classList.add('error');
-                    feedback.innerHTML = `<i class="bi bi-x-circle-fill"></i> <span>${message || 'Invalid value.'}</span>`;
+                    const icon = document.createElement('i');
+                    icon.className = 'bi bi-x-circle-fill';
+                    const span = document.createElement('span');
+                    span.textContent = String(message || 'Invalid value.');
+                    feedback.append(icon, document.createTextNode(' '), span);
                 } else if (isValid === true) {
                     feedback.classList.add('valid');
-                    feedback.innerHTML = `<i class="bi bi-check-circle-fill"></i> <span>${message || 'Valid'}</span>`;
-                } else {
-                    feedback.innerHTML = '';
+                    const icon = document.createElement('i');
+                    icon.className = 'bi bi-check-circle-fill';
+                    const span = document.createElement('span');
+                    span.textContent = String(message || 'Valid');
+                    feedback.append(icon, document.createTextNode(' '), span);
                 }
             }
         }

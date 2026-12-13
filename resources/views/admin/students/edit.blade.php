@@ -8,7 +8,7 @@
     <div class="adm-card-head">
         <div class="adm-card-title">
             <div class="adm-card-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-pencil-fill"></i></div>
-            Edit â€” {{ $student->name }}
+            Edit — {{ $student->name }}
         </div>
     </div>
     <div style="padding:24px;">
@@ -104,9 +104,9 @@
 </script>
 
 <div class="adm-card" style="max-width:680px; margin-top:24px;">
-    <div class="adm-card-head" style="background-color:#fee2e2;">
-        <div class="adm-card-title" style="color:#b91c1c;">
-            <div class="adm-card-icon" style="background:#fecaca;color:#991b1b;"><i class="bi bi-key-fill"></i></div>
+    <div class="adm-card-head" style="background-color:rgba(248,113,113,0.1);border-bottom:1px solid rgba(248,113,113,0.22);">
+        <div class="adm-card-title" style="color:#fca5a5;">
+            <div class="adm-card-icon" style="background:rgba(248,113,113,0.16);color:#f87171;"><i class="bi bi-key-fill"></i></div>
             Reset Password
         </div>
     </div>

@@ -151,7 +151,7 @@ class FakeElement {
     }
 }
 
-function createHarness() {
+function createHarness(initialLocalStorage = {}) {
     const byId = new Map();
     const register = (tag, id, parent) => {
         const el = new FakeElement(tag, id);
@@ -179,7 +179,7 @@ function createHarness() {
     register('div', 'cmdQuickChipsRow', quickChipsWrap);
     const recentGroup = register('div', 'cmdPaletteRecent', bodyEl);
     register('button', 'cmdClearRecentBtn', recentGroup);
-    register('div', 'cmdPaletteRecentItems', recentGroup);
+    const recentItems = register('div', 'cmdPaletteRecentItems', recentGroup);
     const mainGroup = register('div', 'cmdPaletteMainGroup', bodyEl);
     const groupLabel = register('div', 'cmdPaletteGroupLabel', mainGroup);
     const countBadge = register('span', 'cmdPaletteCountBadge', mainGroup);
@@ -212,7 +212,7 @@ function createHarness() {
 
     const windowListeners = {};
     const docListeners = {};
-    const localStorageMap = new Map();
+    const localStorageMap = new Map(Object.entries(initialLocalStorage));
     const windowObj = {
         visualViewport,
         innerHeight: 844,
@@ -257,6 +257,8 @@ function createHarness() {
         groupLabel,
         countBadge,
         itemsContainer,
+        recentGroup,
+        recentItems,
         quickChipsWrap,
         liveStatus,
         emptyState,
@@ -352,4 +354,28 @@ test('mobile visualViewport adjusts overlay height when software keyboard opens 
     assert.equal(h.documentObj.body.classList.contains('keyboard-open'), false);
     assert.equal(h.documentObj.body.style.overflow, '');
     assert.equal(h.documentObj.documentElement.style.overflow, '');
+});
+
+test('tampered localStorage recent entries cannot inject javascript URLs or attribute XSS', () => {
+    const poisoned = JSON.stringify([
+        {
+            id: 'evil',
+            label: '<img src=x onerror=alert(1)>',
+            hint: '<b>desc</b>',
+            icon: 'bi-x" onclick="alert(1)',
+            color: 'red;background:url(javascript:alert(1))',
+            bg: 'url(evil)',
+            url: 'javascript:alert(document.cookie)',
+        },
+    ]);
+    const h = createHarness({ cmdPaletteRecent_v2: poisoned });
+    h.windowObj.openCommandPalette();
+
+    assert.equal(h.recentItems.children.length, 1);
+    const rendered = h.recentItems.children[0];
+    assert.equal(rendered.href, '#');
+    assert.doesNotMatch(rendered.innerHTML, /javascript:/i);
+    assert.doesNotMatch(rendered.innerHTML, /onclick=/i);
+    assert.doesNotMatch(rendered.innerHTML, /<img/i);
+    assert.match(rendered.innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });

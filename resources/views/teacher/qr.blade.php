@@ -1671,13 +1671,25 @@ function renderClockinsList() {
     }
 
     clockinsList.innerHTML = items.map(clockin => {
+        const safeId = Number.parseInt(clockin.id, 10);
+        const idAttr = Number.isFinite(safeId) ? safeId : 0;
         const justArrivedClass = knownClockedInIds.has(clockin.id) ? 'just-arrived' : '';
-        
+        const rawName = String(clockin.name || 'Student');
+        const safeName = escapeHtml(rawName);
+        const safeInitials = escapeHtml((rawName || 'ST').substring(0, 2).toUpperCase());
+        const safeStudentNumber = escapeHtml(clockin.student_number || '');
+        const safeDistance = clockin.distance ? escapeHtml(clockin.distance) : '';
+        const safeTime = escapeHtml(clockin.time || '');
+        const safeVoucher = escapeHtml(clockin.voucher_student_name || 'classmate');
+        const safeEscapedAt = escapeHtml(clockin.escaped_at || clockin.outside_since || 'Active');
+        const safeOutsideSince = escapeHtml(clockin.outside_since || clockin.last_verified || 'Warning');
+        const safeLastVerified = escapeHtml(clockin.last_verified || '');
+
         let badgeHtml = '';
         if (clockin.status === 'Escaped') {
             badgeHtml = `<span class="status-badge" style="background: rgba(239,68,68,0.22); color: #f87171; border: 1px solid rgba(239,68,68,0.45); font-weight: 700;"><i class="bi bi-person-x-fill me-1"></i>Escaped</span>`;
         } else if (clockin.status === 'Outside Area') {
-            badgeHtml = `<span class="status-badge" style="background: rgba(245,158,11,0.22); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); font-weight: 700;"><i class="bi bi-exclamation-diamond-fill me-1"></i>Outside ${clockin.distance ? '(' + clockin.distance + ')' : ''}</span>`;
+            badgeHtml = `<span class="status-badge" style="background: rgba(245,158,11,0.22); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); font-weight: 700;"><i class="bi bi-exclamation-diamond-fill me-1"></i>Outside ${safeDistance ? '(' + safeDistance + ')' : ''}</span>`;
         } else if (clockin.status === 'Present') {
             badgeHtml = `<span class="status-badge status-present"><i class="bi bi-check-circle-fill me-1"></i>Present</span>`;
         } else if (clockin.status === 'Late') {
@@ -1686,25 +1698,25 @@ function renderClockinsList() {
             badgeHtml = `<span class="status-badge status-missing">Unmarked</span>`;
         }
 
-        let metaHtml = `<div style="font-size: 0.7rem; color: #b39b82; margin-top: 2px;">In: ${clockin.time}</div>`;
+        let metaHtml = `<div style="font-size: 0.7rem; color: #b39b82; margin-top: 2px;">In: ${safeTime}</div>`;
         if (clockin.verification_channel === 'peer_biometric') {
-            metaHtml = `<div style="font-size: 0.68rem; color: #cfa46f; font-weight: 700; margin-top: 2px;">Peer Biometric · Vouched by ${clockin.voucher_student_name || 'classmate'}</div>`;
+            metaHtml = `<div style="font-size: 0.68rem; color: #cfa46f; font-weight: 700; margin-top: 2px;">Peer Biometric · Vouched by ${safeVoucher}</div>`;
         } else if (clockin.status === 'Escaped') {
-            metaHtml = `<div style="font-size: 0.68rem; color: #f87171; font-weight: 600; margin-top: 2px;">Left area: ${clockin.escaped_at || clockin.outside_since || 'Active'}</div>`;
+            metaHtml = `<div style="font-size: 0.68rem; color: #f87171; font-weight: 600; margin-top: 2px;">Left area: ${safeEscapedAt}</div>`;
         } else if (clockin.status === 'Outside Area') {
-            metaHtml = `<div style="font-size: 0.68rem; color: #fbbf24; font-weight: 600; margin-top: 2px;">Outside: ${clockin.outside_since || clockin.last_verified || 'Warning'}</div>`;
+            metaHtml = `<div style="font-size: 0.68rem; color: #fbbf24; font-weight: 600; margin-top: 2px;">Outside: ${safeOutsideSince}</div>`;
         } else if (clockin.last_verified && ['Present', 'Late'].includes(clockin.status)) {
-            metaHtml = `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px;" title="Last presence check">Verified: ${clockin.last_verified} ${clockin.distance ? '(' + clockin.distance + ')' : ''}</div>`;
+            metaHtml = `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px;" title="Last presence check">Verified: ${safeLastVerified} ${safeDistance ? '(' + safeDistance + ')' : ''}</div>`;
         }
 
         return `
-            <div class="clockin-item ${clockin.status === 'Missing' ? 'status-missing' : ''} ${justArrivedClass}" id="clockin-row-${clockin.id}" style="${clockin.status === 'Escaped' ? 'border-left: 3px solid #ef4444;' : (clockin.status === 'Outside Area' ? 'border-left: 3px solid #f59e0b;' : '')}">
+            <div class="clockin-item ${clockin.status === 'Missing' ? 'status-missing' : ''} ${justArrivedClass}" id="clockin-row-${idAttr}" style="${clockin.status === 'Escaped' ? 'border-left: 3px solid #ef4444;' : (clockin.status === 'Outside Area' ? 'border-left: 3px solid #f59e0b;' : '')}">
                 <div class="clockin-avatar">
-                    <div class="avatar-circle">${(clockin.name || 'ST').substring(0, 2).toUpperCase()}</div>
+                    <div class="avatar-circle">${safeInitials}</div>
                 </div>
                 <div class="clockin-info flex-grow-1" style="min-width: 0;">
-                    <div class="fw-bold" style="font-size: 0.88rem; color: #f3e7cd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${clockin.name}</div>
-                    <div style="font-size: 0.74rem; font-family: monospace; color: #b39b82;">${clockin.student_number}</div>
+                    <div class="fw-bold" style="font-size: 0.88rem; color: #f3e7cd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${safeName}</div>
+                    <div style="font-size: 0.74rem; font-family: monospace; color: #b39b82;">${safeStudentNumber}</div>
                 </div>
                 <div class="clockin-status text-end d-flex align-items-center gap-2">
                     <div style="text-align: right; min-width: 80px;">
@@ -1716,10 +1728,10 @@ function renderClockinsList() {
                             <i class="bi bi-three-dots-vertical"></i>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="background: #1a1512; border: 1px solid rgba(212,175,55,0.25); font-size: 0.85rem; padding: 6px; border-radius: 12px;">
-                            <li><a class="dropdown-item fw-bold text-success" href="#" onclick="overrideStatus(${clockin.id}, 'Present', event)" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-check-circle me-2"></i>Mark Present</a></li>
-                            <li><a class="dropdown-item fw-bold text-warning" href="#" onclick="overrideStatus(${clockin.id}, 'Late', event)" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-clock me-2"></i>Mark Late</a></li>
-                            <li><a class="dropdown-item fw-bold" href="#" onclick="overrideStatus(${clockin.id}, 'Escaped', event)" style="border-radius: 8px; padding: 6px 12px; color: #f87171;"><i class="bi bi-person-x me-2"></i>Mark Escaped</a></li>
-                            <li><a class="dropdown-item fw-bold text-danger" href="#" onclick="overrideStatus(${clockin.id}, 'Absent', event)" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-x-circle me-2"></i>Mark Absent</a></li>
+                            <li><a class="dropdown-item fw-bold text-success" href="#" onclick="overrideStatus(${idAttr}, 'Present', event)" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-check-circle me-2"></i>Mark Present</a></li>
+                            <li><a class="dropdown-item fw-bold text-warning" href="#" onclick="overrideStatus(${idAttr}, 'Late', event)" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-clock me-2"></i>Mark Late</a></li>
+                            <li><a class="dropdown-item fw-bold" href="#" onclick="overrideStatus(${idAttr}, 'Escaped', event)" style="border-radius: 8px; padding: 6px 12px; color: #f87171;"><i class="bi bi-person-x me-2"></i>Mark Escaped</a></li>
+                            <li><a class="dropdown-item fw-bold text-danger" href="#" onclick="overrideStatus(${idAttr}, 'Absent', event)" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-x-circle me-2"></i>Mark Absent</a></li>
                         </ul>
                     </div>
                 </div>
@@ -1782,11 +1794,13 @@ function addProjectorTickerItem(item) {
 
     const chip = document.createElement('div');
     chip.className = 'projector-chip';
-    const safeName = escapeHtml(item.student_name || 'Student');
+    const rawName = String(item.student_name || 'Student');
+    const safeInitials = escapeHtml(rawName.substring(0, 2).toUpperCase());
+    const safeName = escapeHtml(rawName);
     const safeTime = escapeHtml(item.time || '');
     const safeStatus = ['Present', 'Late', 'Absent', 'Escaped'].includes(item.status) ? item.status : 'Present';
     chip.innerHTML = `
-        <span class="avatar-circle" style="width:26px;height:26px;font-size:0.7rem;">${safeName.substring(0,2).toUpperCase()}</span>
+        <span class="avatar-circle" style="width:26px;height:26px;font-size:0.7rem;">${safeInitials}</span>
         <span class="chip-name">${safeName}</span>
         <span class="chip-time">${safeTime}</span>
         <span class="status-badge status-${safeStatus.toLowerCase()}">${safeStatus}</span>
@@ -2150,7 +2164,7 @@ function renderLocationHUD(state) {
                             ? `<span><strong>${usingCampusAnchor ? 'Configured campus anchor' : (savedCenter ? 'Saved session center' : 'Device preview')}:</strong> ${center.latitude.toFixed(6)}, ${center.longitude.toFixed(6)}${!usingCampusAnchor && !savedCenter && teacherLocation ? ' (±' + Math.round(teacherLocation.accuracy) + 'm)' : ''} &mdash; ${usingCampusAnchor ? 'Students are checked against the admin-configured campus point.' : (savedCenter ? 'This center stays fixed until you update it.' : 'A new reading is required when starting the session.')}</span>`
                             : (selectedRadius <= 0 
                                 ? `<span>Students anywhere (home/remote/labs) can record attendance without location restrictions.</span>`
-                                : `<span><i class="bi bi-exclamation-triangle text-warning me-1"></i> ${teacherLocationIssue || 'Device location not detected. Allow browser location access or select the configured campus anchor.'}</span>`))}
+                                : `<span><i class="bi bi-exclamation-triangle text-warning me-1"></i> ${escapeHtml(teacherLocationIssue || 'Device location not detected. Allow browser location access or select the configured campus anchor.')}</span>`))}
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <span style="color: #b39b82;">Radius:</span>

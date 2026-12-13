@@ -108,6 +108,27 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // Never intercept or cache private authenticated attachments/endpoints
+    if (url.pathname.startsWith('/excuse-attachments/') ||
+        url.pathname.startsWith('/qr/') ||
+        url.pathname.startsWith('/admin/') ||
+        url.pathname.startsWith('/teacher/') ||
+        url.pathname.startsWith('/parent/') ||
+        url.pathname.startsWith('/student/') ||
+        url.pathname.startsWith('/pwa/')) {
+        return;
+    }
+
+    const isCacheableResponse = (networkResponse) => {
+        if (!networkResponse || networkResponse.type === 'error') return false;
+        if (networkResponse.status !== 200 && networkResponse.status !== 0) return false;
+        const cc = (networkResponse.headers && typeof networkResponse.headers.get === 'function')
+            ? String(networkResponse.headers.get('Cache-Control') || '').toLowerCase()
+            : '';
+        if (cc.includes('no-store') || cc.includes('private')) return false;
+        return true;
+    };
+
     // 2. Static Assets (CSS, JS, Web Fonts) -> Stale-While-Revalidate
     const isStyleOrScript = (
         url.pathname.startsWith('/css/') ||
@@ -132,14 +153,19 @@ self.addEventListener('fetch', (event) => {
                 }
 
                 const fetchPromise = fetch(request).then((networkResponse) => {
-                    if (networkResponse && (networkResponse.status === 200 || networkResponse.status === 0) && networkResponse.type !== 'error') {
+                    if (isCacheableResponse(networkResponse)) {
                         const responseToCache = networkResponse.clone();
                         caches.open(RUNTIME_CACHE_NAME).then((cache) => {
                             return cache.put(request, responseToCache).then(() => trimCache(RUNTIME_CACHE_NAME, MAX_RUNTIME_ITEMS));
                         }).catch(() => {});
                     }
                     return networkResponse;
-                }).catch(() => cachedResponse || null);
+                }).catch(() => {
+                    if (cachedResponse) return cachedResponse;
+                    return typeof Response !== 'undefined' && typeof Response.error === 'function'
+                        ? Response.error()
+                        : new Response('', { status: 503, statusText: 'Offline' });
+                });
 
                 return cachedResponse || fetchPromise;
             })
@@ -160,12 +186,11 @@ self.addEventListener('fetch', (event) => {
                     return cachedResponse;
                 }
                 return fetch(request).then((networkResponse) => {
-                    if (networkResponse && (networkResponse.status === 200 || networkResponse.status === 0) && networkResponse.type !== 'error') {
+                    if (isCacheableResponse(networkResponse)) {
                         const responseToCache = networkResponse.clone();
                         caches.open(RUNTIME_CACHE_NAME).then((cache) => {
-                            cache.put(request, responseToCache);
-                            trimCache(RUNTIME_CACHE_NAME, MAX_RUNTIME_ITEMS);
-                        });
+                            return cache.put(request, responseToCache).then(() => trimCache(RUNTIME_CACHE_NAME, MAX_RUNTIME_ITEMS));
+                        }).catch(() => {});
                     }
                     return networkResponse;
                 }).catch(() => {

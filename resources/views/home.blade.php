@@ -385,7 +385,7 @@
                                 @php
                                     $slotRoom = trim((string) ($slot->schedule->room ?? ''));
                                     $slotRoomClean = ($slotRoom !== '' && strtoupper($slotRoom) !== 'TBA') ? $slotRoom : 'Room TBA';
-                                    $slotInstructor = $slot->subject->instructorUser?->name ?? $slot->subject->instructor ?? 'Instructor TBA';
+                                    $slotInstructor = $slot->subject?->instructorUser?->name ?? $slot->subject?->instructor ?? 'Instructor TBA';
                                     $slotAttendance = $slot->attendance;
                                     $slotStatusText = null;
                                     $slotPillTone = '';
@@ -405,9 +405,9 @@
                                 @endphp
                                 <li class="sf-sched-row {{ $slot->schedule_status === 'ongoing' ? 'is-current' : '' }}">
                                     <div class="sf-sched-left">
-                                        <span class="sf-code-chip is-rose">{{ $slot->subject->code }}</span>
+                                        <span class="sf-code-chip is-rose">{{ $slot->subject?->code ?? 'CLASS' }}</span>
                                         <div class="sf-sched-copy">
-                                            <strong>{{ $slot->subject->name }}</strong>
+                                            <strong>{{ $slot->subject?->name ?? 'Scheduled Class' }}</strong>
                                             <span>{{ $slotRoomClean }} · {{ $slotInstructor }}</span>
                                         </div>
                                     </div>

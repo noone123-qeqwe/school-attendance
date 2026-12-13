@@ -30,7 +30,7 @@ class PolicyService
             'updated_at'     => $this->formatDateSafely($updatedAt, self::DEFAULT_PRIVACY_EFFECTIVE_DATE),
             'raw_effective'  => $effectiveDate,
             'raw_updated'    => $updatedAt,
-            'content'        => $customContent ?: $this->getDefaultPrivacyContent(),
+            'content'        => $customContent ? $this->sanitizePolicyHtml((string) $customContent) : $this->getDefaultPrivacyContent(),
             'is_custom'      => !empty($customContent),
         ];
     }
@@ -52,7 +52,7 @@ class PolicyService
             'updated_at'     => $this->formatDateSafely($updatedAt, self::DEFAULT_TERMS_EFFECTIVE_DATE),
             'raw_effective'  => $effectiveDate,
             'raw_updated'    => $updatedAt,
-            'content'        => $customContent ?: $this->getDefaultTermsContent(),
+            'content'        => $customContent ? $this->sanitizePolicyHtml((string) $customContent) : $this->getDefaultTermsContent(),
             'is_custom'      => !empty($customContent),
         ];
     }

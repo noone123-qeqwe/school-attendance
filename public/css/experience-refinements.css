@@ -218,7 +218,7 @@ table th {
     .mobile-app {
         padding-left: max(16px, env(safe-area-inset-left));
         padding-right: max(16px, env(safe-area-inset-right));
-        padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 28px);
+        padding-bottom: calc(var(--bottom-nav-height, 64px) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 28px);
     }
 
     .mobile-header {

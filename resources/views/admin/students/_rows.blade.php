@@ -1,5 +1,5 @@
 @php
-    $isReadOnlyAuditor = auth()->user()?->admin_sub_role === 'auditor';
+    $isReadOnlyAuditor = !auth()->user()?->canMutateAsAdmin();
 @endphp
 @foreach($students as $student)
 @php

@@ -47,9 +47,9 @@
                         </td>
                         <td data-label="Class / Date">
                             <div class="subject-meta">
-                                <div class="title">{{ $c->attendance->subject->name ?? $c->attendance->subject_code ?? 'Class' }}</div>
+                                <div class="title">{{ $c->attendance?->subject?->name ?? $c->attendance?->subject_code ?? 'Class' }}</div>
                                 <div class="subtext">
-                                    {{ \Carbon\Carbon::parse($c->attendance->date)->format('M d, Y') }} (Marked {{ $c->attendance->status }})
+                                    {{ $c->attendance?->date ? \Carbon\Carbon::parse($c->attendance->date)->format('M d, Y') : 'Date unavailable' }}{{ $c->attendance?->status ? ' (Marked ' . $c->attendance->status . ')' : '' }}
                                 </div>
                             </div>
                         </td>

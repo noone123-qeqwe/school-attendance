@@ -3,6 +3,9 @@
 @section('title', 'Manage Roster - ' . $subject->code)
 
 @section('content')
+@php
+    $canMutate = auth()->user()->canMutateAsAdmin();
+@endphp
 <div class="saas-container">
     <div class="admin-page-heading">
         <div>
@@ -12,6 +15,7 @@
         <x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="entity" />
     </div>
 
+    @if($canMutate)
     <x-card type="section" title="Enroll a Student" class="ent-mb-lg">
         <form action="{{ route('admin.enrollments.store', $subject) }}" method="POST" style="display:flex;gap:15px;align-items:flex-end; flex-wrap:wrap;">
             @csrf
@@ -31,6 +35,7 @@
             </div>
         </form>
     </x-card>
+    @endif
 
     <x-card type="section" title="Enrolled Students ({{ $subject->enrolledStudents->count() }})">
         <div class="ent-scroll-x" style="margin: -20px;">
@@ -40,7 +45,9 @@
                         <th>Student Name</th>
                         <th>Student Number</th>
                         <th>Course</th>
+                        @if($canMutate)
                         <th style="text-align:right;">Actions</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -60,6 +67,7 @@
                         </td>
                         <td data-label="Student Number">{{ $student->student_number ?? '—' }}</td>
                         <td data-label="Course">{{ $student->course ?? '—' }}</td>
+                        @if($canMutate)
                         <td data-label="Actions" style="text-align:right;">
                             <form action="{{ route('admin.enrollments.destroy', [$subject, $student]) }}" method="POST" data-af-confirm="Remove this student from the roster?" data-af-confirm-title="Remove student" data-af-confirm-label="Remove" data-af-confirm-tone="danger">
                                 @csrf
@@ -69,10 +77,11 @@
                                 </button>
                             </form>
                         </td>
+                        @endif
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="4">
+                        <td colspan="{{ $canMutate ? 4 : 3 }}">
                             <div class="ent-empty" style="padding:48px 20px;">
                                 <div class="ent-empty-icon" style="width:64px;height:64px;font-size:2rem; margin-bottom:16px;">
                                     <i class="bi bi-people"></i>

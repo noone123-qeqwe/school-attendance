@@ -5,17 +5,22 @@
 @section('page-sub', 'Manage academic periods, semester terms, and active school year')
 
 @section('content')
+@php
+    $canManageTerms = auth()->user()->isSuperAdmin();
+@endphp
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">School Years & Semesters</h1>
-        <p class="saas-text-muted" style="margin:0;">Configure academic periods, track terms, and switch the current active school year.</p>
+        <p class="saas-text-muted" style="margin:0;">{{ $canManageTerms ? 'Configure academic periods, track terms, and switch the current active school year.' : 'View academic periods, semester terms, and the current active school year.' }}</p>
     </div>
 
+    @if($canManageTerms)
     <div class="admin-page-actions">
         <button class="saas-btn saas-btn-primary" onclick="openModal('addAcademicYearModal')">
             <i class="bi bi-plus-lg"></i> Add Term
         </button>
     </div>
+    @endif
 </div>
 
 @if($currentAcademicYear)
@@ -71,7 +76,9 @@
                     <th>Date Range</th>
                     <th>Attendance Records</th>
                     <th>Status</th>
+                    @if($canManageTerms)
                     <th style="text-align:right;">Actions</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -98,6 +105,7 @@
                             <span class="saas-badge saas-badge-default" style="opacity:0.7;">Inactive</span>
                         @endif
                     </td>
+                    @if($canManageTerms)
                     <td style="text-align:right;">
                         <div style="display:inline-flex; gap:6px; align-items:center;">
                             @if(!$year->is_current)
@@ -124,12 +132,13 @@
                             @endif
                         </div>
                     </td>
+                    @endif
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" style="text-align:center; padding:36px; color:#a38b7d;">
+                    <td colspan="{{ $canManageTerms ? 6 : 5 }}" style="text-align:center; padding:36px; color:#a38b7d;">
                         <i class="bi bi-calendar-x" style="font-size:2rem; display:block; margin-bottom:8px; opacity:0.5;"></i>
-                        No academic year terms defined yet. Click "Add Term" above to create one.
+                        {{ $canManageTerms ? 'No academic year terms defined yet. Click "Add Term" above to create one.' : 'No academic year terms defined yet.' }}
                     </td>
                 </tr>
                 @endforelse
@@ -144,6 +153,7 @@
     @endif
 </div>
 
+@if($canManageTerms)
 <!-- Add Term Modal -->
 <div class="saas-modal-backdrop" id="addAcademicYearModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
     <div class="saas-card" style="width:100%; max-width:500px; margin:20px; box-shadow:0 24px 60px rgba(0,0,0,0.6);">
@@ -272,4 +282,5 @@ function openEditModal(year) {
     openModal('editAcademicYearModal');
 }
 </script>
+@endif
 @endsection

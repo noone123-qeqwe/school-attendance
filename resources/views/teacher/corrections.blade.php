@@ -52,8 +52,8 @@
                             <div class="small text-muted">{{ $c->student->student_number ?? 'No ID' }}</div>
                         </td>
                         <td data-label="Class / Date">
-                            <div style="font-weight: 500;">{{ $c->attendance->subject->name ?? $c->attendance->subject_code ?? 'Class' }}</div>
-                            <div class="small text-muted">{{ \Carbon\Carbon::parse($c->attendance->date)->format('M d, Y') }} (Marked {{ $c->attendance->status }})</div>
+                            <div style="font-weight: 500;">{{ $c->attendance?->subject?->name ?? $c->attendance?->subject_code ?? 'Class' }}</div>
+                            <div class="small text-muted">{{ $c->attendance?->date ? \Carbon\Carbon::parse($c->attendance->date)->format('M d, Y') : 'Date unavailable' }}{{ $c->attendance?->status ? ' (Marked ' . $c->attendance->status . ')' : '' }}</div>
                         </td>
                         <td data-label="Reason" style="max-width: 280px;">
                             <div style="font-size: 0.9rem; color: #e2d1b3;">{{ $c->reason }}</div>

@@ -367,15 +367,36 @@
         document.body.classList.remove('keyboard-open');
     }
 
+    function safePaletteUrl(raw) {
+        var url = String(raw || '').trim();
+        if (!url) return '#';
+        if (url.startsWith('/') && !url.startsWith('//')) return url;
+        if (/^https?:\/\//i.test(url)) return url;
+        return '#';
+    }
+
+    function safeIconClass(raw) {
+        var icon = String(raw || '').trim();
+        return /^bi-[a-z0-9-]+$/i.test(icon) ? icon : 'bi-compass';
+    }
+
+    function safeCssColor(raw, fallback) {
+        var val = String(raw || '').trim();
+        if (val === 'transparent') return 'transparent';
+        if (/^#[0-9a-f]{3,8}$/i.test(val)) return val;
+        if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(val)) return val;
+        return fallback;
+    }
+
     // Populate Quick Action Chips
     function renderQuickChips() {
         if (!quickChipsRow) return;
         quickChipsRow.innerHTML = '';
         quickActionChips.forEach(function(chip) {
             var el = document.createElement('a');
-            el.href = chip.url;
+            el.href = safePaletteUrl(chip.url);
             el.className = 'cmd-quick-chip';
-            el.innerHTML = '<i class="bi ' + chip.icon + '" style="color:#ffd166;"></i><span>' + chip.label + '</span>';
+            el.innerHTML = '<i class="bi ' + safeIconClass(chip.icon) + '" style="color:#ffd166;"></i><span>' + escapeHtml(chip.label) + '</span>';
             el.addEventListener('click', function(e) {
                 if (chip.action === 'openScanner' && typeof window.openStudentScanner === 'function') {
                     e.preventDefault();
@@ -395,19 +416,20 @@
 
         items.forEach(function(item, i) {
             var a = document.createElement('a');
-            a.href = item.url;
+            a.href = safePaletteUrl(item.url);
             a.className = 'cmd-palette-item';
             a.setAttribute('data-index', i);
 
             var labelHtml = query ? highlightMatch(item.label, query) : escapeHtml(item.label);
             var hintHtml = query ? highlightMatch(item.hint, query) : escapeHtml(item.hint);
-            var itemColor = item.color || '#ffd166';
-            var itemBg = item.bg || 'rgba(255, 209, 102, 0.12)';
+            var itemColor = safeCssColor(item.color, '#ffd166');
+            var itemBg = safeCssColor(item.bg, 'rgba(255, 209, 102, 0.12)');
+            var borderColor = /^#[0-9a-f]{6}$/i.test(itemColor) ? (itemColor + '33') : 'rgba(255, 209, 102, 0.2)';
             var itemBadge = item.badge ? '<span class="cmd-palette-item-badge">' + escapeHtml(item.badge) + '</span>' : '';
 
             a.innerHTML = `
-                <div class="cmd-palette-item-icon" style="background:${itemBg}; color:${itemColor}; border-color:${itemColor}33;">
-                    <i class="bi ${item.icon}"></i>
+                <div class="cmd-palette-item-icon" style="background:${itemBg}; color:${itemColor}; border-color:${borderColor};">
+                    <i class="bi ${safeIconClass(item.icon)}"></i>
                 </div>
                 <div class="cmd-palette-item-text">
                     <div class="cmd-palette-item-label-row">
