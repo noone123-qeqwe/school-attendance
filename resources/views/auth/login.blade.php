@@ -339,11 +339,8 @@ if (document.readyState === 'loading') {
                 @enderror
             </div>
 
-            <div class="login-field-group">
-                <div class="login-label-row">
-                    <label class="login-field-label" for="loginPassword">Password</label>
-                    <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
-                </div>
+            <div class="login-field-group login-field-group--password">
+                <label class="login-field-label" for="loginPassword">Password</label>
                 <div class="glass-input-wrap glass-input-wrap--password">
                     <i class="bi bi-lock g-icon" aria-hidden="true"></i>
                     <input type="password" name="password" id="loginPassword"
@@ -358,6 +355,9 @@ if (document.readyState === 'loading') {
                 @error('password')
                     <div class="invalid-feedback-custom" id="passwordError">{{ $message }}</div>
                 @enderror
+                <div class="login-forgot-row">
+                    <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
+                </div>
             </div>
 
             <label class="glass-remember-label" for="rememberMe">
