@@ -5,645 +5,184 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Create Account — {{ config('app.name') }}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
+    <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/auth-register.css') }}?v={{ filemtime(public_path('css/auth-register.css')) }}">
     @include('partials.pwa-tags')
-    <style>
-        :root {
-            --primary: #8a1515;
-            --primary-hover: #a11f1f;
-            --accent: #e8c064;
-            --accent-hover: #fce096;
-            --bg-dark: #141010;
-            --glass-bg: rgba(28, 18, 18, 0.88);
-            --glass-border: rgba(255, 255, 255, 0.1);
-            --text-main: #fcfcfc;
-            --text-muted: #a39b9d;
-            --sat: env(safe-area-inset-top, 0px);
-            --sab: env(safe-area-inset-bottom, 0px);
-            --sal: env(safe-area-inset-left, 0px);
-            --sar: env(safe-area-inset-right, 0px);
-            --app-height: 100dvh;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        html {
-            height: 100%;
-            height: -webkit-fill-available;
-            overscroll-behavior: none;
-            overscroll-behavior-y: none;
-            overscroll-behavior-x: none;
-        }
-        body { 
-            font-family: 'Inter', sans-serif; 
-            min-height: 100vh; 
-            min-height: 100dvh;
-            min-height: var(--app-height, 100dvh);
-            background-color: var(--bg-dark); 
-            color: var(--text-main);
-            overflow-x: hidden;
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-            overscroll-behavior: none;
-            overscroll-behavior-y: none;
-            overscroll-behavior-x: none;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: flex-start;
-            padding-top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 72px);
-            padding-bottom: calc(var(--sab, env(safe-area-inset-bottom, 16px)) + 32px);
-            padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 16px);
-            padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 16px);
-        }
-
-        /* Dynamic Background */
-        .bg-scene {
-            position: fixed; inset: 0;
-            background: url('/images/background.png') center center / cover no-repeat;
-            z-index: 0;
-        }
-        .bg-overlay {
-            position: fixed; inset: 0;
-            background: radial-gradient(circle at top right, rgba(138, 21, 21, 0.15), transparent 40%),
-                        radial-gradient(circle at bottom left, rgba(232, 192, 100, 0.1), transparent 40%),
-                        linear-gradient(135deg, rgba(10,3,5,0.85) 0%, rgba(20,5,10,0.95) 100%);
-            z-index: 1;
-        }
-
-        /* Animated Blobs */
-        .blob {
-            position: fixed; filter: blur(80px); z-index: 2; opacity: 0.5;
-            animation: float 20s infinite alternate ease-in-out;
-        }
-        .blob-1 { top: -10%; left: -10%; width: 50vw; height: 50vw; background: rgba(122, 26, 26, 0.16); }
-        .blob-2 { bottom: -20%; right: -10%; width: 60vw; height: 60vw; background: rgba(212, 175, 55, 0.08); animation-delay: -10s; }
-
-        @keyframes float {
-            0% { transform: translate(0, 0) scale(1); }
-            100% { transform: translate(5%, 10%) scale(1.1); }
-        }
-
-        /* Top Bar */
-        .top-bar {
-            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-            display: flex; align-items: center; justify-content: space-between;
-            padding-top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px);
-            padding-bottom: 12px;
-            padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 24px);
-            padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 24px);
-            background: rgba(10, 3, 5, 0.88);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            transition: background 0.2s ease, border-color 0.2s ease;
-        }
-        .brand-logo {
-            font-family: 'Outfit', sans-serif; font-size: 1.05rem; font-weight: 700; color: white;
-            display: flex; align-items: center; gap: 10px; text-decoration: none;
-            letter-spacing: 0.5px;
-            white-space: nowrap;
-        }
-        .brand-logo i { color: var(--accent); font-size: 1.3rem; }
-
-        /* Main Container */
-        .auth-container {
-            position: relative; z-index: 10;
-            width: 100%; max-width: 760px;
-            padding: 0;
-            margin: auto 0;
-            perspective: 1000px;
-        }
-
-        /* Premium Glass Card */
-        .glass-card {
-            background: var(--glass-bg);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            border-radius: 28px;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 30px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.15);
-            overflow: hidden;
-            transform-style: preserve-3d;
-            animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        @keyframes slideUpFade {
-            0% { opacity: 0; transform: translateY(30px) scale(0.98); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-
-        /* Header */
-        .card-header-premium {
-            padding: 50px 40px 30px;
-            text-align: center;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-            background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 100%);
-        }
-        .card-header-premium h2 {
-            font-family: 'Outfit', sans-serif; font-size: 1.85rem; font-weight: 700;
-            margin-bottom: 8px; color: white; letter-spacing: -0.5px;
-        }
-        .card-header-premium p {
-            font-size: 0.95rem; color: var(--text-muted); margin: 0;
-        }
-
-        /* Step Indicators */
-        .stepper {
-            display: flex; align-items: center; justify-content: center;
-            padding: 30px 40px; gap: 8px;
-        }
-        .step {
-            display: flex; align-items: center; gap: 12px;
-            opacity: 0.4; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .step.active { opacity: 1; }
-        .step.completed { opacity: 0.9; }
-        .step-icon {
-            width: 34px; height: 34px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 0.85rem; font-weight: 700;
-            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);
-            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .step.active .step-icon {
-            background: var(--primary); border-color: var(--primary);
-            box-shadow: 0 0 20px rgba(138,21,21,0.5); color: white; transform: scale(1.1);
-        }
-        .step.completed .step-icon {
-            background: var(--accent); border-color: var(--accent); color: var(--bg-dark);
-        }
-        .step-divider {
-            flex: 1; max-width: 60px; height: 3px; background: rgba(255,255,255,0.06);
-            border-radius: 3px; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-            margin: 0 4px;
-        }
-        .step-divider.active { background: linear-gradient(90deg, var(--primary), var(--accent)); }
-
-        /* Form Body */
-        .card-body-premium {
-            padding: 20px 50px 60px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        /* Form Steps Animation */
-        .form-step {
-            display: none;
-            animation: fadeInRight 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .form-step.active { display: block; }
-
-        @keyframes fadeInRight {
-            0% { opacity: 0; transform: translateX(20px); }
-            100% { opacity: 1; transform: translateX(0); }
-        }
-
-        /* Role Selector Cards */
-        .role-selector {
-            display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px;
-        }
-        .role-radio {
-            position: absolute;
-            opacity: 0;
-            pointer-events: none;
-            width: 0;
-            height: 0;
-            margin: 0;
-        }
-        .role-card {
-            background: rgba(255,255,255,0.02);
-            border: 1px solid rgba(255,255,255,0.06);
-            border-radius: 14px;
-            padding: 18px 10px;
-            text-align: center;
-            cursor: pointer;
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 10px;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        .role-card i {
-            font-size: 1.6rem;
-            color: var(--text-muted);
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .role-card span {
-            font-size: 0.85rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .role-card:hover { 
-            background: rgba(255,255,255,0.05);
-            border-color: rgba(255,255,255,0.2); 
-            transform: translateY(-3px);
-            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-        }
-        /* Single Selected State - Strictly driven by checked radio sibling */
-        .role-radio:checked + .role-card {
-            background: rgba(232, 192, 100, 0.08) !important;
-            border-color: var(--accent) !important;
-            box-shadow: inset 0 0 0 1px var(--accent), 0 10px 20px rgba(232,192,100,0.1) !important;
-            transform: translateY(-2px);
-        }
-        .role-radio:checked + .role-card i,
-        .role-radio:checked + .role-card span {
-            color: var(--accent) !important;
-            transform: scale(1.05);
-        }
-        .role-selector.is-invalid .role-card {
-            border-color: #ef4444 !important;
-            background: rgba(239, 68, 68, 0.05) !important;
-            box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2) !important;
-        }
-
-        /* Floating Label Inputs */
-        .form-floating-custom {
-            position: relative; margin-bottom: 16px;
-        }
-        .form-floating-custom.is-invalid,
-        .form-floating-custom.has-feedback {
-            margin-bottom: 4px !important;
-        }
-        .form-floating-custom input, .form-floating-custom select, .form-floating-custom textarea {
-            width: 100%; padding: 18px; padding-top: 26px; padding-bottom: 6px;
-            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 14px; color: white; font-size: 0.95rem;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .form-floating-custom select { appearance: none; cursor: pointer; }
-        .form-floating-custom select option { background: var(--bg-dark); color: white; }
-        .select-arrow {
-            position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
-            color: var(--text-muted); pointer-events: none;
-        }
-        .form-floating-custom label {
-            position: absolute; left: 16px; top: 18px;
-            color: var(--text-muted); font-size: 0.95rem;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none;
-        }
-        .form-floating-custom input:focus, .form-floating-custom select:focus, .form-floating-custom textarea:focus {
-            outline: none; border-color: var(--accent); background: rgba(0,0,0,0.3);
-            box-shadow: 0 0 0 4px rgba(232, 192, 100, 0.15), inset 0 0 0 1px var(--accent);
-        }
-        .form-floating-custom input:focus ~ label, 
-        .form-floating-custom input:not(:placeholder-shown) ~ label,
-        .form-floating-custom select:focus ~ label,
-        .form-floating-custom select:valid ~ label,
-        .form-floating-custom textarea:focus ~ label,
-        .form-floating-custom textarea:not(:placeholder-shown) ~ label {
-            top: 6px; font-size: 0.7rem; color: var(--accent); font-weight: 600;
-        }
-        .form-floating-custom.is-invalid input,
-        .form-floating-custom.is-invalid select {
-            border-color: #ef4444 !important;
-            background: rgba(239, 68, 68, 0.05) !important;
-            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
-        }
-        .form-floating-custom.is-invalid label {
-            color: #ef4444 !important;
-        }
-        .form-floating-custom.is-valid input,
-        .form-floating-custom.is-valid select {
-            border-color: rgba(34, 197, 94, 0.7) !important;
-            box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.12) !important;
-        }
-        .form-floating-custom.is-valid label {
-            color: #4ade80 !important;
-        }
-        .field-feedback {
-            font-size: 0.8rem;
-            margin-top: 5px;
-            margin-bottom: 10px;
-            padding-left: 6px;
-            display: none;
-            align-items: center;
-            gap: 6px;
-            line-height: 1.3;
-        }
-        .field-feedback.error {
-            display: flex;
-            color: #f87171;
-            animation: fieldFadeIn 0.2s ease-in;
-        }
-        .field-feedback.valid {
-            display: flex;
-            color: #4ade80;
-            animation: fieldFadeIn 0.2s ease-in;
-        }
-        @keyframes fieldFadeIn {
-            from { opacity: 0; transform: translateY(-3px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .form-floating-custom input:disabled {
-            background: rgba(255, 255, 255, 0.02) !important;
-            border-color: rgba(255, 255, 255, 0.05) !important;
-            color: rgba(255, 255, 255, 0.3) !important;
-            cursor: not-allowed !important;
-        }
-        .form-floating-custom input:disabled ~ label {
-            color: rgba(255, 255, 255, 0.35) !important;
-        }
-
-        /* Password Toggle */
-        .eye-btn {
-            position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
-            background: none; border: none; color: var(--text-muted);
-            cursor: pointer; padding: 4px; transition: color 0.2s;
-        }
-        .eye-btn:hover { color: white; }
-
-        /* Premium Buttons */
-        .btn-premium {
-            width: 100%; padding: 18px; border-radius: 14px;
-            font-family: 'Outfit', sans-serif; font-size: 1.05rem; font-weight: 700;
-            border: none; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative; overflow: hidden;
-            display: flex; align-items: center; justify-content: center; gap: 10px;
-            touch-action: manipulation;
-        }
-        .btn-premium.btn-loading {
-            opacity: 0.88;
-            cursor: wait !important;
-            pointer-events: none;
-        }
-        .btn-primary {
-            background: linear-gradient(135deg, var(--primary), var(--primary-hover)); color: white;
-            box-shadow: 0 8px 20px rgba(138, 21, 21, 0.3), inset 0 1px 0 rgba(255,255,255,0.2);
-        }
-        .btn-primary::after {
-            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
-            transform: skewX(-20deg); transition: 0.5s;
-            pointer-events: none;
-        }
-        .btn-primary i { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none; }
-        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(138, 21, 21, 0.5), inset 0 1px 0 rgba(255,255,255,0.2); }
-        .btn-primary:hover::after { left: 150%; }
-        .btn-primary:hover i { transform: translateX(4px); }
-        
-        .btn-secondary {
-            background: rgba(255,255,255,0.03); color: white;
-            border: 1px solid rgba(255,255,255,0.1);
-        }
-        .btn-secondary:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.3); transform: translateY(-2px); }
-
-        .btn-group-row { display: flex; gap: 12px; margin-top: 24px; }
-        .btn-group-row .btn-secondary { flex: 0 0 auto; width: auto; padding: 16px 24px; }
-        .btn-group-row .btn-primary { flex: 1; }
-
-        /* OTP Boxes */
-        .otp-container { display: flex; gap: 10px; justify-content: center; margin: 24px 0; }
-        .otp-box {
-            width: 50px; height: 60px; border-radius: 12px;
-            background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15);
-            color: white; font-size: 1.5rem; font-weight: 700; text-align: center;
-            transition: all 0.3s;
-        }
-        .otp-box:focus {
-            outline: none; border-color: var(--accent); background: rgba(0,0,0,0.5);
-            box-shadow: 0 0 15px rgba(232, 192, 100, 0.2); transform: translateY(-2px);
-        }
-
-        /* Alerts */
-        .alert-modern {
-            background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444;
-            padding: 12px 16px; border-radius: 0 8px 8px 0; color: #fca5a5;
-            font-size: 0.85rem; display: flex; align-items: flex-start; gap: 10px;
-            margin-bottom: 20px; animation: slideIn 0.3s ease;
-        }
-        @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
-
-        /* Links */
-        .auth-links {
-            text-align: center; margin-top: 24px; font-size: 0.9rem; color: var(--text-muted);
-            border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px;
-        }
-        .auth-links a {
-            color: var(--accent); text-decoration: none; font-weight: 600;
-            transition: color 0.2s; position: relative;
-        }
-        .auth-links a::after {
-            content: ''; position: absolute; bottom: -2px; left: 0; width: 0; height: 1px;
-            background: var(--accent); transition: width 0.3s ease;
-        }
-        .auth-links a:hover::after { width: 100%; }
-
-        /* Responsive */
-        @media (max-width: 576px) {
-            body { 
-                padding-top: calc(env(safe-area-inset-top, 0px) + 58px);
-                padding-bottom: calc(env(safe-area-inset-bottom, 12px) + 24px);
-                padding-left: calc(env(safe-area-inset-left, 0px) + 10px);
-                padding-right: calc(env(safe-area-inset-right, 0px) + 10px);
-            }
-            .card-header-premium { 
-                padding: 32px 20px 20px; 
-            }
-            .card-header-premium h2 { 
-                font-size: 1.55rem; 
-            }
-            .card-header-premium p { 
-                font-size: 0.85rem; 
-            }
-            .card-body-premium { 
-                padding: 16px 20px 36px; 
-            }
-            .stepper { 
-                padding: 20px 16px; 
-            }
-            .top-bar { 
-                padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
-                padding-bottom: 10px;
-                padding-left: calc(env(safe-area-inset-left, 0px) + 14px);
-                padding-right: calc(env(safe-area-inset-right, 0px) + 14px);
-                justify-content: center;
-                background: rgba(10, 3, 5, 0.92);
-                backdrop-filter: blur(20px);
-                -webkit-backdrop-filter: blur(20px);
-                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-                box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-            }
-            .brand-logo { 
-                font-size: 0.78rem; 
-                gap: 8px;
-                letter-spacing: 0.3px;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                max-width: 100%;
-                justify-content: center;
-            }
-            .brand-logo i { 
-                font-size: 1.05rem; 
-            }
-            .otp-box { width: 42px; height: 52px; font-size: 1.25rem; gap: 6px; }
-            .role-selector { gap: 8px; }
-            .role-card { padding: 12px 6px; }
-            .role-card i { font-size: 1.2rem; }
-            .role-card span { font-size: 0.75rem; }
-        }
-
-        @media (max-width: 380px) {
-            body { 
-                padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
-                padding-bottom: calc(env(safe-area-inset-bottom, 10px) + 20px);
-                padding-left: calc(env(safe-area-inset-left, 0px) + 8px);
-                padding-right: calc(env(safe-area-inset-right, 0px) + 8px);
-            }
-            .top-bar { 
-                padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
-                padding-bottom: 8px;
-                padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
-                padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
-            }
-            .brand-logo { font-size: 0.71rem; gap: 6px; }
-            .brand-logo i { font-size: 0.95rem; }
-            .card-header-premium h2 { font-size: 1.4rem; }
-        }
-    </style>
 </head>
 <body>
 
-    <div class="bg-scene"></div>
-    <div class="bg-overlay"></div>
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
+    <header class="top-bar">
+        <div class="top-bar-inner">
+            <a href="{{ url('/') }}" class="brand-logo">
+                <img src="{{ asset('images/logo.png') }}" alt="Osmeña Colleges 1948" class="brand-crest">
+                <span class="brand-copy">
+                    <span class="brand-title">Smart Classroom Attendance</span>
+                    <span class="brand-sub">Osmeña Colleges · Est. 1948</span>
+                </span>
+            </a>
+            <a href="{{ route('login') }}" class="topbar-signin-pill">Sign in</a>
+        </div>
+    </header>
 
-    <div class="top-bar">
-        <a href="/" class="brand-logo">
-            <i class="bi bi-shield-check"></i>
-            <span>{{ config('app.name') }}</span>
-        </a>
-    </div>
-
-    <div class="auth-container">
+    <main class="auth-container">
         <div class="glass-card">
-            
             <div class="card-header-premium">
-                <h2>Create Account</h2>
+                <div class="reg-hero-medallion" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                </div>
+                <h1>Create Account</h1>
                 <p id="step-desc">Tell us a bit about yourself</p>
             </div>
 
-            <div class="stepper">
+            <div class="stepper" aria-label="Registration steps">
                 <div class="step active" id="indicator-1">
-                    <div class="step-icon">1</div>
+                    <span class="step-icon">1</span>
+                    <span>Profile</span>
                 </div>
                 <div class="step-divider" id="div-1"></div>
                 <div class="step" id="indicator-2">
-                    <div class="step-icon">2</div>
+                    <span class="step-icon">2</span>
+                    <span>Security</span>
                 </div>
                 <div class="step-divider" id="div-2"></div>
                 <div class="step" id="indicator-3">
-                    <div class="step-icon">3</div>
+                    <span class="step-icon">3</span>
+                    <span>Verify</span>
                 </div>
             </div>
 
             <div class="card-body-premium">
-                
                 @if($errors->any())
                     <div class="alert-modern" id="server-validation-alert" data-field="{{ $errors->keys()[0] ?? '' }}" role="alert">
                         <i class="bi bi-exclamation-triangle-fill mt-1"></i>
                         <div>{{ $errors->first() }}</div>
                     </div>
                 @endif
-                <div id="js-alert" class="alert-modern" style="display:none;"></div>
-                <div id="js-success" class="alert-modern" style="display:none; background:rgba(34,197,94,0.12); border-left:4px solid #22c55e; color:#86efac;"></div>
+                <div id="js-alert" class="alert-modern" style="display:none;" role="alert"></div>
+                <div id="js-success" class="alert-modern is-success" style="display:none;" role="status"></div>
 
                 <form id="regForm" method="POST" action="{{ route('register.submit') }}" novalidate>
                     @csrf
                     <input type="hidden" name="device_key" id="regDeviceKey">
                     <input type="hidden" name="device_fingerprint" id="regDeviceFingerprint">
-                    
-                    <!-- STEP 1: Basic Info -->
+
+                    <!-- STEP 1: Profile & Role -->
                     <div id="step-1" class="form-step active">
                         <input type="hidden" name="name" id="name" value="{{ old('name') }}">
-                        
-                        <div class="form-floating-custom mb-3" id="wrap-first_name">
-                            <input type="text" name="first_name" id="first_name" placeholder=" " value="{{ old('first_name') }}" required autocomplete="given-name">
-                            <label for="first_name">First Name</label>
-                        </div>
-                        <div class="field-feedback" id="feedback-first_name"></div>
 
-                        <div class="form-floating-custom mb-1" id="wrap-middle_name">
-                            <input type="text" name="middle_name" id="middle_name" placeholder=" " value="{{ old('middle_name') }}" autocomplete="additional-name">
-                            <label for="middle_name">Middle Name (Optional)</label>
-                        </div>
-                        <div class="field-feedback" id="feedback-middle_name"></div>
+                        <div class="reg-grid-2">
+                            <div class="reg-field-block">
+                                <div class="form-floating-custom" id="wrap-first_name">
+                                    <label for="first_name" class="reg-field-label">First Name</label>
+                                    <input type="text" name="first_name" id="first_name" placeholder="e.g. Juan" value="{{ old('first_name') }}" required autocomplete="given-name">
+                                </div>
+                                <div class="field-feedback" id="feedback-first_name"></div>
+                            </div>
 
-                        <div class="d-flex align-items-center gap-2 mb-3 mt-1 px-1" style="user-select: none;">
-                            <input type="checkbox" id="no_middle_name" name="no_middle_name" value="1" {{ old('no_middle_name') ? 'checked' : '' }} style="width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; border-radius: 4px;">
-                            <label for="no_middle_name" style="font-size: 0.82rem; color: var(--text-muted); cursor: pointer; margin: 0; font-weight: 500;">
-                                I do not have a middle name
-                            </label>
+                            <div class="reg-field-block">
+                                <div class="form-floating-custom" id="wrap-surname">
+                                    <label for="surname" class="reg-field-label">Surname</label>
+                                    <input type="text" name="surname" id="surname" placeholder="e.g. Dela Cruz" value="{{ old('surname') }}" required autocomplete="family-name">
+                                </div>
+                                <div class="field-feedback" id="feedback-surname"></div>
+                            </div>
                         </div>
 
-                        <div class="form-floating-custom mb-1" id="wrap-surname">
-                            <input type="text" name="surname" id="surname" placeholder=" " value="{{ old('surname') }}" required autocomplete="family-name">
-                            <label for="surname">Surname</label>
+                        <div class="reg-field-block is-compact">
+                            <div class="form-floating-custom" id="wrap-middle_name">
+                                <label for="middle_name" class="reg-field-label">
+                                    <span>Middle Name</span>
+                                    <span class="reg-optional-tag">Optional</span>
+                                </label>
+                                <input type="text" name="middle_name" id="middle_name" placeholder="e.g. Santos" value="{{ old('middle_name') }}" autocomplete="additional-name">
+                            </div>
+                            <div class="field-feedback" id="feedback-middle_name"></div>
                         </div>
-                        <div class="field-feedback" id="feedback-surname"></div>
 
-                        <label style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; margin-top: 14px; display: block; font-weight: 500;">I am registering as a:</label>
+                        <div class="reg-checkbox-row">
+                            <input type="checkbox" id="no_middle_name" name="no_middle_name" value="1" {{ old('no_middle_name') ? 'checked' : '' }}>
+                            <label for="no_middle_name">I do not have a middle name</label>
+                        </div>
+
+                        <span class="role-section-label">I am registering as a</span>
                         <div class="role-selector" id="wrap-role">
                             <input type="radio" name="role" id="role_student" value="student" class="role-radio" {{ old('role') == 'student' ? 'checked' : '' }} required>
                             <label for="role_student" class="role-card" id="role-card-student">
-                                <i class="bi bi-mortarboard"></i>
-                                <span>Student</span>
+                                <div class="role-card-top">
+                                    <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                                    </span>
+                                    <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+                                </div>
+                                <span class="role-card-title">Student</span>
+                                <span class="role-card-sub">Check in &amp; track classes</span>
                             </label>
 
                             <input type="radio" name="role" id="role_parent" value="parent" class="role-radio" {{ old('role') == 'parent' ? 'checked' : '' }}>
                             <label for="role_parent" class="role-card" id="role-card-parent">
-                                <i class="bi bi-people"></i>
-                                <span>Parent</span>
+                                <div class="role-card-top">
+                                    <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                    </span>
+                                    <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+                                </div>
+                                <span class="role-card-title">Parent</span>
+                                <span class="role-card-sub">Monitor child attendance</span>
                             </label>
                         </div>
                         <div class="field-feedback" id="feedback-role"></div>
 
-                        <!-- Dynamic Fields -->
-                        <div id="dynamic-fields" style="{{ (old('role') == 'parent' || old('role', 'student') == 'student') ? 'display:block;' : 'display:none;' }}">
+                        <!-- Dynamic Role Fields -->
+                        <div id="dynamic-fields" style="{{ (old('role') == 'parent' || old('role') == 'student') ? 'display:block;' : 'display:none;' }}">
                             <!-- Student Specific -->
-                            <div id="student-fields" style="{{ old('role', 'student') == 'student' ? 'display:block;' : 'display:none;' }}">
+                            <div id="student-fields" style="{{ old('role') == 'student' ? 'display:block;' : 'display:none;' }}">
                                 <input type="hidden" name="course" id="course" value="BSCS">
                                 <div class="field-feedback" id="feedback-course" style="display:none;"></div>
 
-                                <div class="form-floating-custom mb-1" id="wrap-student_number">
-                                    <input type="text" name="student_number" id="student_number" placeholder=" " value="{{ old('student_number') }}" autocomplete="off" inputmode="numeric" maxlength="7" required>
-                                    <label for="student_number">Student ID / Number (e.g. 2311969)</label>
-                                </div>
-                                <div class="field-feedback" id="feedback-student_number"></div>
-                                <div class="form-text px-1 mb-3" style="font-size: 0.76rem; color: var(--text-muted); opacity: 0.85;">
-                                    <i class="bi bi-info-circle me-1"></i>Enter the official 7-digit Student ID issued by your school. The system will not generate one.
+                                <div class="reg-field-block">
+                                    <div class="form-floating-custom" id="wrap-student_number">
+                                        <label for="student_number" class="reg-field-label">Student ID Number</label>
+                                        <input type="text" name="student_number" id="student_number" placeholder="e.g. 2311969" value="{{ old('student_number') }}" autocomplete="off" inputmode="numeric" maxlength="7" required>
+                                    </div>
+                                    <div class="field-feedback" id="feedback-student_number"></div>
+                                    <div class="reg-helper-text">
+                                        <i class="bi bi-info-circle" style="margin-top:1px;"></i>
+                                        <span>Enter the official 7-digit Student ID issued by your school. The system will not generate one.</span>
+                                    </div>
                                 </div>
 
-                                <div class="row g-2 mb-1">
-                                    <div class="col-6">
-                                        <div class="form-floating-custom mb-0" id="wrap-year_level">
-                                            <select name="year_level" id="year_level">
-                                                @foreach([1,2,3,4] as $y)
-                                                <option value="{{ $y }}" {{ old('year_level', '1')==$y?'selected':'' }}>{{ $y }}{{ $y==1?'st':($y==2?'nd':($y==3?'rd':'th')) }}</option>
-                                                @endforeach
-                                            </select>
-                                            <label for="year_level">Year Level</label>
-                                            <i class="bi bi-chevron-down select-arrow"></i>
+                                <div class="reg-grid-2 keep-2col">
+                                    <div class="reg-field-block">
+                                        <div class="form-floating-custom" id="wrap-year_level">
+                                            <label for="year_level" class="reg-field-label">Year Level</label>
+                                            <div class="reg-input-wrap">
+                                                <select name="year_level" id="year_level">
+                                                    @foreach([1,2,3,4] as $y)
+                                                    <option value="{{ $y }}" {{ old('year_level', '1')==$y?'selected':'' }}>{{ $y }}{{ $y==1?'st':($y==2?'nd':($y==3?'rd':'th')) }} Year</option>
+                                                    @endforeach
+                                                </select>
+                                                <i class="bi bi-chevron-down select-arrow"></i>
+                                            </div>
                                         </div>
                                         <div class="field-feedback" id="feedback-year_level"></div>
                                     </div>
-                                    <div class="col-6">
-                                        <div class="form-floating-custom mb-0" id="wrap-semester">
-                                            <select name="semester" id="semester">
-                                                <option value="1" {{ old('semester', '1')=='1'?'selected':'' }}>1st Semester</option>
-                                                <option value="2" {{ old('semester')=='2'?'selected':'' }}>2nd Semester</option>
-                                                <option value="Summer" {{ old('semester')=='Summer'?'selected':'' }}>Summer</option>
-                                            </select>
-                                            <label for="semester">Semester</label>
-                                            <i class="bi bi-chevron-down select-arrow"></i>
+
+                                    <div class="reg-field-block">
+                                        <div class="form-floating-custom" id="wrap-semester">
+                                            <label for="semester" class="reg-field-label">Semester</label>
+                                            <div class="reg-input-wrap">
+                                                <select name="semester" id="semester">
+                                                    <option value="1" {{ old('semester', '1')=='1'?'selected':'' }}>1st Semester</option>
+                                                    <option value="2" {{ old('semester')=='2'?'selected':'' }}>2nd Semester</option>
+                                                    <option value="Summer" {{ old('semester')=='Summer'?'selected':'' }}>Summer</option>
+                                                </select>
+                                                <i class="bi bi-chevron-down select-arrow"></i>
+                                            </div>
                                         </div>
                                         <div class="field-feedback" id="feedback-semester"></div>
                                     </div>
@@ -652,14 +191,12 @@
 
                             <!-- Parent-specific link guidance -->
                             <div id="parent-fields" style="{{ old('role') == 'parent' ? 'display:block;' : 'display:none;' }}">
-                                <div class="p-3 mb-2" style="background: rgba(212, 175, 55, 0.06); border: 1px dashed rgba(212, 175, 55, 0.35); border-radius: 12px;">
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <i class="bi bi-link-45deg" style="color: var(--accent); font-size: 1.25rem;"></i>
-                                            <span style="font-weight: 600; color: #FCF8F2; font-size: 0.92rem;">Link a Student Securely</span>
-                                        </div>
+                                <div class="parent-callout">
+                                    <div class="parent-callout-head">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                        <span>Link a Student Securely</span>
                                     </div>
-                                    <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.45; margin-bottom: 12px;">
+                                    <div class="parent-callout-body">
                                         After creating your account, open <strong>Link Child</strong> in the parent portal. The student must approve the connection with a verification code.
                                     </div>
                                 </div>
@@ -667,76 +204,97 @@
                         </div>
 
                         <button type="button" class="btn-premium btn-primary mt-3" id="btn-continue-step1" aria-label="Continue to next registration step">
-                            <span class="btn-text">Continue</span> <i class="bi bi-arrow-right ms-1 btn-icon"></i>
+                            <span class="btn-text">Continue</span>
+                            <i class="bi bi-arrow-right btn-icon"></i>
                         </button>
                     </div>
 
                     <!-- STEP 2: Account Details -->
                     <div id="step-2" class="form-step">
-                        <div class="form-floating-custom mb-1" id="wrap-email">
-                            <input type="email" name="email" id="email" placeholder=" " value="{{ old('email') }}" required autocomplete="email">
-                            <label for="email">Email Address</label>
+                        <div class="reg-field-block">
+                            <div class="form-floating-custom" id="wrap-email">
+                                <label for="email" class="reg-field-label">Gmail Address</label>
+                                <input type="email" name="email" id="email" placeholder="username@gmail.com" value="{{ old('email') }}" required autocomplete="email">
+                            </div>
+                            <div class="field-feedback" id="feedback-email"></div>
                         </div>
-                        <div class="field-feedback" id="feedback-email"></div>
-                        
-                        <div class="form-floating-custom mb-1 mt-2" id="wrap-password">
-                            <input type="password" name="password" id="password" placeholder=" " required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="password-help feedback-password">
-                            <label for="password">Password</label>
-                            <button type="button" class="eye-btn" id="btn-toggle-password" data-toggle-password="password" aria-controls="password" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
-                        </div>
-                        <div class="form-text px-1 mb-2" id="password-help" style="font-size: 0.76rem; color: var(--text-muted);">Use 12+ characters with uppercase and lowercase letters, a number, and a symbol.</div>
-                        <div class="field-feedback" id="feedback-password"></div>
 
-                        <div class="form-floating-custom mb-1 mt-2" id="wrap-password_confirmation">
-                            <input type="password" name="password_confirmation" id="password_confirmation" placeholder=" " required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false">
-                            <label for="password_confirmation">Confirm Password</label>
-                            <button type="button" class="eye-btn" id="btn-toggle-password-conf" data-toggle-password="password_confirmation" aria-controls="password_confirmation" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
-
+                        <div class="reg-field-block">
+                            <div class="form-floating-custom" id="wrap-password">
+                                <label for="password" class="reg-field-label">Password</label>
+                                <div class="reg-input-wrap">
+                                    <input type="password" name="password" id="password" class="has-trailing-action" placeholder="Create a strong password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="password-help feedback-password">
+                                    <button type="button" class="eye-btn" id="btn-toggle-password" data-toggle-password="password" aria-controls="password" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
+                                </div>
+                            </div>
+                            <div class="reg-helper-text" id="password-help">
+                                <i class="bi bi-shield-lock" style="margin-top:1px;"></i>
+                                <span>Use 12+ characters with uppercase and lowercase letters, a number, and a symbol.</span>
+                            </div>
+                            <div class="field-feedback" id="feedback-password"></div>
                         </div>
-                        <div class="field-feedback" id="feedback-password_confirmation"></div>
+
+                        <div class="reg-field-block">
+                            <div class="form-floating-custom" id="wrap-password_confirmation">
+                                <label for="password_confirmation" class="reg-field-label">Confirm Password</label>
+                                <div class="reg-input-wrap">
+                                    <input type="password" name="password_confirmation" id="password_confirmation" class="has-trailing-action" placeholder="Re-enter your password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false">
+                                    <button type="button" class="eye-btn" id="btn-toggle-password-conf" data-toggle-password="password_confirmation" aria-controls="password_confirmation" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
+                                </div>
+                            </div>
+                            <div class="field-feedback" id="feedback-password_confirmation"></div>
+                        </div>
 
                         <!-- Terms & Privacy Policy Checkbox (Unchecked by default) -->
-                        <div class="form-check text-start mt-3 mb-3" style="padding-left:1.8rem;">
-                            <input class="form-check-input" type="checkbox" name="terms" id="terms" value="1" {{ old('terms') ? 'checked' : '' }} required style="cursor:pointer; background-color:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.3);">
-                            <label class="form-check-label" for="terms" style="font-size:0.84rem; color:var(--text-muted); line-height:1.45; cursor:pointer;">
-                                I have read and understood the <a href="{{ route('privacy') }}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">Privacy Notice</a> and agree to the <a href="{{ route('terms') }}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">Terms & Conditions</a>.
+                        <div class="reg-checkbox-row is-terms">
+                            <input type="checkbox" name="terms" id="terms" value="1" {{ old('terms') ? 'checked' : '' }} required>
+                            <label for="terms">
+                                I have read and understood the <a href="{{ route('privacy') }}" target="_blank" rel="noopener noreferrer">Privacy Notice</a> and agree to the <a href="{{ route('terms') }}" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.
                             </label>
                         </div>
 
                         <div class="btn-group-row">
                             <button type="button" class="btn-premium btn-secondary" id="btn-back-step2" aria-label="Back to Step 1">
                                 <i class="bi bi-arrow-left"></i>
+                                <span>Back</span>
                             </button>
                             <button type="button" class="btn-premium btn-primary" id="btn-verify" aria-label="Send email verification code">
-                                <span class="btn-text">Verify Email</span> <i class="bi bi-envelope-check ms-1 btn-icon"></i>
+                                <span class="btn-text">Verify Email</span>
+                                <i class="bi bi-envelope-check btn-icon"></i>
                             </button>
                         </div>
                     </div>
 
                     <!-- STEP 3: OTP Verification -->
                     <div id="step-3" class="form-step">
-                        <div class="text-center mb-4">
-                            <div style="display:inline-flex; padding:16px; border-radius:50%; background:rgba(232, 192, 100, 0.15); color:var(--accent); margin-bottom:16px;">
-                                <i class="bi bi-shield-check" style="font-size:2rem; line-height:1;"></i>
+                        <div class="otp-verify-head">
+                            <div class="reg-hero-medallion" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                             </div>
-                            <h4 style="font-family:'Outfit'; font-weight:700; font-size:1.3rem; letter-spacing:0.5px;">VERIFY YOUR EMAIL</h4>
-                            <p style="color:var(--text-muted); font-size:0.92rem; margin:6px 0 0;">We sent a verification code to:<br><b id="display-email" style="color:white; font-size:1.05rem;"></b></p>
-                            <p style="color:rgba(255,255,255,0.65); font-size:0.8rem; margin-top:6px;">⚠️ Check your <strong>Spam / Junk folder</strong> if the email does not appear in your inbox.</p>
+                            <h2 class="otp-verify-title">Verify Your Email</h2>
+                            <p class="otp-verify-sub">
+                                We sent a 6-digit verification code to<br>
+                                <span id="display-email" class="otp-verify-email"></span>
+                            </p>
+                            <div class="otp-spam-pill">
+                                <i class="bi bi-info-circle-fill"></i>
+                                <span>Check your <strong>Spam / Junk folder</strong> if the code does not appear in your inbox.</span>
+                            </div>
                         </div>
 
-                        <div class="otp-container">
+                        <div class="otp-container" aria-label="6-digit verification code">
                             @for($i=1; $i<=6; $i++)
-                                <input type="text" class="otp-box" maxlength="1" inputmode="numeric" id="otp-{{$i}}" autocomplete="off">
+                                <input type="text" class="otp-box" maxlength="1" inputmode="numeric" id="otp-{{$i}}" autocomplete="off" aria-label="Digit {{$i}}">
                             @endfor
                         </div>
                         <input type="hidden" name="email_otp" id="hidden_otp">
 
-                        <div class="text-center mb-4 mt-3" style="font-size:0.85rem; color:var(--text-muted);">
-                            Code expires in <span id="timer" style="color:var(--accent); font-weight:700; font-variant-numeric: tabular-nums;">10:00</span>
+                        <div class="otp-timer-row">
+                            Code expires in <span id="timer" class="otp-timer-val">10:00</span>
                         </div>
 
-                        <p class="text-center mb-3" style="font-size:0.8rem; color:var(--text-muted); line-height:1.4;">
-                            By completing registration, you acknowledge that you have read and understood the <a href="{{ route('privacy') }}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">Privacy Notice</a> and agree to the <a href="{{ route('terms') }}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">Terms & Conditions</a>.
+                        <p class="otp-legal-note">
+                            By completing registration, you acknowledge the <a href="{{ route('privacy') }}" target="_blank" rel="noopener noreferrer">Privacy Notice</a> and agree to the <a href="{{ route('terms') }}" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.
                         </p>
 
                         @include('partials.bot-protection', ['honeypotId' => 'register_website_hp', 'withTurnstile' => true])
@@ -744,18 +302,21 @@
                         <div class="btn-group-row">
                             <button type="button" class="btn-premium btn-secondary" id="btn-back-step3" aria-label="Back to Step 2">
                                 <i class="bi bi-arrow-left"></i>
+                                <span>Back</span>
                             </button>
                             <button type="button" class="btn-premium btn-primary" id="btn-submit" aria-label="Verify OTP and complete registration">
-                                <span class="btn-text">VERIFY</span> <i class="bi bi-check-circle ms-1 btn-icon"></i>
+                                <span class="btn-text">Verify &amp; Create Account</span>
+                                <i class="bi bi-check-circle btn-icon"></i>
                             </button>
                         </div>
-                        
-                        <div class="text-center mt-4 pt-3" style="border-top: 1px solid rgba(255,255,255,0.06);">
-                            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px;">Didn't receive the code?</p>
-                            <button type="button" class="btn-premium btn-secondary py-2 px-4 d-inline-flex align-items-center justify-content-center" id="btn-resend-otp" aria-label="Resend verification code" style="width:auto; font-size:0.9rem; margin:0 auto;">
-                                <i class="bi bi-arrow-clockwise me-1"></i> RESEND OTP
+
+                        <div class="otp-resend-block">
+                            <p class="otp-resend-note">Didn't receive the code?</p>
+                            <button type="button" class="btn-premium btn-secondary otp-resend-btn" id="btn-resend-otp" aria-label="Resend verification code">
+                                <i class="bi bi-arrow-clockwise"></i>
+                                <span>Resend Code</span>
                             </button>
-                            <div id="resend-cooldown-text" style="font-size:0.82rem; color:var(--accent); margin-top:8px; display:none; font-weight:500;">
+                            <div id="resend-cooldown-text" class="otp-cooldown-note">
                                 Resend available in <span id="resend-seconds" style="font-weight:700;">30</span> seconds
                             </div>
                         </div>
@@ -763,29 +324,26 @@
 
                     <!-- SUCCESS STATE -->
                     <div id="step-success" class="form-step text-center py-4">
-                        <div style="display:inline-flex; padding:20px; border-radius:50%; background:rgba(34, 197, 94, 0.15); color:#22c55e; margin-bottom:24px;">
-                            <i class="bi bi-check-lg" style="font-size:3rem; line-height:1;"></i>
+                        <div class="reg-success-badge" aria-hidden="true">
+                            <i class="bi bi-check-lg" style="font-size:2.2rem; line-height:1;"></i>
                         </div>
-                        <h2 style="font-family:'Outfit'; font-weight:700;">Verified Successfully!</h2>
-                        <p style="color:var(--text-muted); margin-top:12px;">Redirecting you momentarily...</p>
+                        <h2 class="otp-verify-title">Verified Successfully!</h2>
+                        <p class="otp-verify-sub mt-2">Redirecting you to your dashboard momentarily…</p>
                     </div>
-
                 </form>
 
                 <div class="auth-links" id="auth-links">
-                    Already have an account? <a href="{{ route('login') }}">Sign In</a>
+                    Already have an account? <a href="{{ route('login') }}">Sign in</a>
                 </div>
 
-                <div class="text-center mt-3 pt-3" style="border-top:1px solid rgba(255,255,255,0.06); font-size:0.8rem; color:var(--text-muted);">
-                    <a href="{{ route('privacy') }}" style="color:var(--text-muted); text-decoration:none;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text-muted)'">Privacy Policy</a>
-                    <span class="mx-2" style="color:rgba(255,255,255,0.2);">|</span>
-                    <a href="{{ route('terms') }}" style="color:var(--text-muted); text-decoration:none;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text-muted)'">Terms & Conditions</a>
+                <div class="reg-legal-footer">
+                    <a href="{{ route('privacy') }}">Privacy Policy</a>
+                    <span class="reg-legal-sep" aria-hidden="true">·</span>
+                    <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
                 </div>
-
-
             </div>
         </div>
-    </div>
+    </main>
 
     <script @cspNonce>
         // CSRF Token Expiration Handler for Mobile WebView
@@ -1340,25 +898,41 @@
         // Stepper Navigation
         function goToStep(step) {
             hideAlert();
+            const ind1 = document.getElementById('indicator-1');
+            const ind2 = document.getElementById('indicator-2');
+            const ind3 = document.getElementById('indicator-3');
+            const div1 = document.getElementById('div-1');
+            const div2 = document.getElementById('div-2');
+            const authLinks = document.getElementById('auth-links');
+
             if (step === 2) {
-                document.getElementById('indicator-1').classList.add('completed');
-                document.getElementById('indicator-1').classList.remove('active');
-                document.getElementById('div-1').classList.add('active');
-                document.getElementById('indicator-2').classList.add('active');
+                ind1?.classList.add('completed');
+                ind1?.classList.remove('active');
+                div1?.classList.add('active');
+                ind2?.classList.remove('completed');
+                ind2?.classList.add('active');
+                div2?.classList.remove('active');
+                ind3?.classList.remove('active', 'completed');
                 document.getElementById('step-desc').textContent = "Secure your account";
+                if (authLinks) authLinks.style.display = '';
             } else if (step === 1) {
-                document.getElementById('indicator-1').classList.remove('completed');
-                document.getElementById('indicator-1').classList.add('active');
-                document.getElementById('div-1').classList.remove('active');
-                document.getElementById('indicator-2').classList.remove('active');
+                ind1?.classList.remove('completed');
+                ind1?.classList.add('active');
+                div1?.classList.remove('active');
+                ind2?.classList.remove('active', 'completed');
+                div2?.classList.remove('active');
+                ind3?.classList.remove('active', 'completed');
                 document.getElementById('step-desc').textContent = "Tell us a bit about yourself";
+                if (authLinks) authLinks.style.display = '';
             } else if (step === 3) {
-                document.getElementById('indicator-2').classList.add('completed');
-                document.getElementById('indicator-2').classList.remove('active');
-                document.getElementById('div-2').classList.add('active');
-                document.getElementById('indicator-3').classList.add('active');
+                ind1?.classList.add('completed');
+                ind1?.classList.remove('active');
+                div1?.classList.add('active');
+                ind2?.classList.add('completed');
+                ind2?.classList.remove('active');
+                div2?.classList.add('active');
+                ind3?.classList.add('active');
                 document.getElementById('step-desc').textContent = "Verify your email";
-                const authLinks = document.getElementById('auth-links');
                 if (authLinks) authLinks.style.display = 'none';
             }
 
@@ -1368,11 +942,8 @@
                 nextStepEl.classList.add('active');
             }
 
-            // Smooth scroll to top of glass card
-            const card = document.querySelector('.glass-card');
-            if (card) {
-                card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
+            // Smooth scroll to top of page so the card header clears the fixed top bar
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         // Password visibility toggle
@@ -1504,7 +1075,7 @@
             let time = duration;
             const display = document.getElementById('timer');
             if (!display) return;
-            display.style.color = 'var(--accent)';
+            display.style.color = 'var(--oc-accent, #D8BEC4)';
             const updateDisplay = () => {
                 const m = Math.floor(time / 60);
                 const s = time % 60;
@@ -1516,7 +1087,7 @@
                 if (time < 0) {
                     clearInterval(timerInterval);
                     display.textContent = 'Expired';
-                    display.style.color = '#ef4444';
+                    display.style.color = 'var(--oc-danger, #F07184)';
                 } else {
                     updateDisplay();
                 }
