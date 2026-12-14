@@ -115,6 +115,36 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+function syncPasswordToggleButton(button, input) {
+    if (!button || !input) return;
+    const isVisible = input.type === 'text';
+    const showSvg = button.querySelector('.eye-svg--show');
+    const hideSvg = button.querySelector('.eye-svg--hide');
+    if (showSvg && hideSvg) {
+        // Eye icon when masked (click to show); Eye-off icon when visible (click to hide).
+        // Use DOM attributes because SVGElement does not inherit HTMLElement.hidden.
+        if (isVisible) {
+            showSvg.setAttribute('hidden', '');
+            hideSvg.removeAttribute('hidden');
+        } else {
+            showSvg.removeAttribute('hidden');
+            hideSvg.setAttribute('hidden', '');
+        }
+    } else {
+        const icon = button.querySelector('i');
+        if (icon) {
+            icon.className = isVisible ? 'bi bi-eye-slash' : 'bi bi-eye';
+        }
+    }
+    const isConf = input.name === 'password_confirmation' || (input.id && (input.id.includes('2') || input.id.includes('conf') || input.id.endsWith('_confirmation')));
+    const label = isVisible
+        ? (isConf ? 'Hide password confirmation' : 'Hide password')
+        : (isConf ? 'Show password confirmation' : 'Show password');
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
+    button.setAttribute('aria-pressed', isVisible ? 'true' : 'false');
+}
+
 function toggleEye(inputId, btn, e) {
     if (e) {
         if (e._pwToggled) return;
@@ -124,17 +154,8 @@ function toggleEye(inputId, btn, e) {
     }
 
     let button = btn;
-    if (!button && e && e.target) {
+    if (!button && e && e.target && e.target.closest) {
         button = e.target.closest('.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]');
-    }
-
-    // Debounce protection per button (300ms) to prevent duplicate triggers (pointerdown + click)
-    const now = Date.now();
-    if (button) {
-        if (button._lastToggleTime && (now - button._lastToggleTime < 300)) {
-            return;
-        }
-        button._lastToggleTime = now;
     }
 
     if (!inputId && button) {
@@ -163,8 +184,9 @@ function toggleEye(inputId, btn, e) {
         }
     }
 
-    // Capture focus state and selection range
+    // Capture focus state, value, and cursor selection range
     const isCurrentlyFocused = (document.activeElement === input);
+    const currentValue = input.value;
     let start = null;
     let end = null;
     try {
@@ -172,27 +194,16 @@ function toggleEye(inputId, btn, e) {
         end = input.selectionEnd;
     } catch (err) {}
 
-    // 4. Dedicated visibility state toggle
-    const isPassword = input.type === 'password';
-    input.type = isPassword ? 'text' : 'password';
-
-    // 8. Synchronize icon and accessibility state
-    if (button) {
-        const icon = button.querySelector('i');
-        if (icon) {
-            // Show a crossed-out eye after revealing the password.
-            icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
-        }
-        const isConf = input.name === 'password_confirmation' || (input.id && (input.id.includes('2') || input.id.includes('conf') || input.id.endsWith('_confirmation')));
-        const label = isPassword 
-            ? (isConf ? 'Hide password confirmation' : 'Hide password')
-            : (isConf ? 'Show password confirmation' : 'Show password');
-        button.setAttribute('aria-label', label);
-        button.setAttribute('title', label);
-        button.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
+    // Toggle between masked password and readable text
+    input.type = (input.type === 'password') ? 'text' : 'password';
+    if (input.value !== currentValue) {
+        input.value = currentValue;
     }
 
-    // 6. Keep input focus and restore cursor without page jump
+    // Synchronize icon and accessibility state
+    syncPasswordToggleButton(button, input);
+
+    // Keep input focus and restore cursor without page jump
     if (isCurrentlyFocused) {
         try {
             input.focus({ preventScroll: true });
@@ -206,72 +217,78 @@ window.toggleEye = toggleEye;
 window.togglePw = toggleEye;
 window.togglePassword = toggleEye;
 
+function resolveToggleTargetInput(btn) {
+    if (!btn) return null;
+    const targetId = btn.getAttribute('data-toggle-password') || btn.getAttribute('aria-controls');
+    let input = targetId ? document.getElementById(targetId) : null;
+    if (!input && btn.parentElement) {
+        input = btn.parentElement.querySelector('input[type="password"], input[type="text"]');
+    }
+    return input;
+}
+
 function setupPasswordToggleListeners() {
-    // 1. Pointerdown (touch and mouse down):
-    // Prevents active input blur and virtual keyboard dismissal on mobile, triggers toggle instantly
+    if (window.__pwToggleBound) return;
+    window.__pwToggleBound = true;
+
+    // 1. Pointerdown (mouse & touch): keeps input focus and mobile keyboard open, toggles immediately
     document.addEventListener('pointerdown', function(e) {
         if (e.button !== undefined && e.button !== 0) return;
-        const btn = e.target.closest('.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]');
+        const btn = e.target && e.target.closest ? e.target.closest('.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]') : null;
         if (!btn) return;
 
-        e.preventDefault(); // Prevents input from losing focus / virtual keyboard from closing
-        const targetId = btn.getAttribute('data-toggle-password') || btn.getAttribute('aria-controls');
-        let input = targetId ? document.getElementById(targetId) : null;
-        if (!input && btn.parentElement) {
-            input = btn.parentElement.querySelector('input[type="password"], input[type="text"]');
-        }
-        toggleEye(input, btn, e);
+        e.preventDefault();
+        btn._suppressNextClick = true;
+        clearTimeout(btn._suppressClickTimer);
+        btn._suppressClickTimer = setTimeout(function() {
+            btn._suppressNextClick = false;
+        }, 1200);
+
+        toggleEye(resolveToggleTargetInput(btn), btn, e);
     });
 
-    // 2. Touchstart fallback for environments without PointerEvent
+    // 2. Touchstart fallback for older browsers without PointerEvent
     if (!window.PointerEvent) {
         document.addEventListener('touchstart', function(e) {
-            const btn = e.target.closest('.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]');
+            const btn = e.target && e.target.closest ? e.target.closest('.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]') : null;
             if (!btn) return;
 
             e.preventDefault();
-            const targetId = btn.getAttribute('data-toggle-password') || btn.getAttribute('aria-controls');
-            let input = targetId ? document.getElementById(targetId) : null;
-            if (!input && btn.parentElement) {
-                input = btn.parentElement.querySelector('input[type="password"], input[type="text"]');
-            }
-            toggleEye(input, btn, e);
+            btn._suppressNextClick = true;
+            clearTimeout(btn._suppressClickTimer);
+            btn._suppressClickTimer = setTimeout(function() {
+                btn._suppressNextClick = false;
+            }, 1200);
+
+            toggleEye(resolveToggleTargetInput(btn), btn, e);
         }, { passive: false });
     }
 
-    // 3. Click handler (standard desktop click / fallback)
+    // 3. Click handler (keyboard Space/Enter activation, screen readers, and synthetic clicks)
     document.addEventListener('click', function(e) {
-        const btn = e.target.closest('.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]');
+        const btn = e.target && e.target.closest ? e.target.closest('.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]') : null;
         if (!btn) return;
 
         e.preventDefault();
         if (e.stopPropagation) e.stopPropagation();
 
-        const targetId = btn.getAttribute('data-toggle-password') || btn.getAttribute('aria-controls');
-        let input = targetId ? document.getElementById(targetId) : null;
-        if (!input && btn.parentElement) {
-            input = btn.parentElement.querySelector('input[type="password"], input[type="text"]');
+        if (btn._suppressNextClick) {
+            btn._suppressNextClick = false;
+            clearTimeout(btn._suppressClickTimer);
+            return;
         }
-        toggleEye(input, btn, e);
+
+        toggleEye(resolveToggleTargetInput(btn), btn, e);
     });
 
-    // 4. Keyboard accessibility (Space and Enter)
-    document.addEventListener('keydown', function(e) {
-        if (e.key === ' ' || e.key === 'Enter' || e.keyCode === 32 || e.keyCode === 13) {
-            const btn = e.target.closest('.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]');
-            if (!btn) return;
-
-            e.preventDefault();
-            if (e.stopPropagation) e.stopPropagation();
-
-            const targetId = btn.getAttribute('data-toggle-password') || btn.getAttribute('aria-controls');
-            let input = targetId ? document.getElementById(targetId) : null;
-            if (!input && btn.parentElement) {
-                input = btn.parentElement.querySelector('input[type="password"], input[type="text"]');
-            }
-            toggleEye(input, btn, e);
-        }
-    });
+    // Ensure initial icon state matches input type on load / bfcache restore
+    function syncAllToggles() {
+        document.querySelectorAll('.eye-toggle, .eye-btn, [data-toggle-password]').forEach(function(btn) {
+            syncPasswordToggleButton(btn, resolveToggleTargetInput(btn));
+        });
+    }
+    syncAllToggles();
+    window.addEventListener('pageshow', syncAllToggles);
 }
 
 if (document.readyState === 'loading') {
@@ -348,8 +365,9 @@ if (document.readyState === 'loading') {
                            placeholder="Enter your password"
                            required autocomplete="current-password"
                            @error('password') aria-invalid="true" aria-describedby="passwordError" @enderror>
-                    <button type="button" class="eye-toggle" data-toggle-password="loginPassword" aria-controls="loginPassword" aria-label="Show password" title="Show password" aria-pressed="false">
-                        <i class="bi bi-eye" aria-hidden="true"></i>
+                    <button type="button" id="toggleLoginPassword" class="eye-toggle" data-toggle-password="loginPassword" aria-controls="loginPassword" aria-label="Show password" title="Show password" aria-pressed="false">
+                        <svg class="eye-svg eye-svg--show" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-svg eye-svg--hide" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
                     </button>
                 </div>
                 @error('password')
@@ -512,7 +530,8 @@ if (document.readyState === 'loading') {
                     <i class="bi bi-lock-fill g-icon"></i>
                     <input type="password" id="bioModalPasswordInput" class="glass-input has-eye" placeholder="Enter your password" autocomplete="current-password">
                     <button type="button" class="eye-toggle" data-toggle-password="bioModalPasswordInput" aria-controls="bioModalPasswordInput" aria-label="Show password" title="Show password" aria-pressed="false">
-                        <i class="bi bi-eye"></i>
+                        <svg class="eye-svg eye-svg--show" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-svg eye-svg--hide" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
                     </button>
                 </div>
             </div>

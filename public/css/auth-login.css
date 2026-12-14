@@ -414,7 +414,11 @@
             color: rgba(255, 255, 255, 0.58);
         }
         .glass-input.has-action, .glass-input.has-eye {
-            padding-right: 44px;
+            padding-right: 48px;
+        }
+        .glass-input::-ms-reveal,
+        .glass-input::-ms-clear {
+            display: none;
         }
         .glass-input:focus {
             outline: none;
@@ -428,32 +432,67 @@
             outline: 2px solid #D8BEC4;
             outline-offset: 2px;
         }
-        .eye-toggle, .field-clear {
-            display: grid;
-            place-items: center;
-            position: absolute;
-            top: 50%;
-            right: 8px;
-            transform: translateY(-50%);
-            width: 34px;
-            height: 34px;
-            padding: 0;
-            border: 0;
-            border-radius: 8px;
-            background: transparent;
-            color: rgba(255, 255, 255, 0.75);
-            cursor: pointer;
-            touch-action: manipulation;
-            transition: color 0.18s ease, background-color 0.18s ease;
+        .glass-input-wrap .eye-toggle,
+        .glass-input-wrap .field-clear,
+        .eye-toggle,
+        .field-clear {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            position: absolute !important;
+            top: 50% !important;
+            right: 6px !important;
+            transform: translateY(-50%) !important;
+            z-index: 5 !important;
+            width: 38px !important;
+            height: 38px !important;
+            min-width: 38px !important;
+            min-height: 38px !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 9px !important;
+            background: transparent !important;
+            color: rgba(255, 255, 255, 0.78) !important;
+            cursor: pointer !important;
+            touch-action: manipulation !important;
+            transition: color 0.18s ease, background-color 0.18s ease !important;
         }
-        .eye-toggle:hover, .field-clear:hover {
-            color: #ffffff;
-            background: rgba(255, 255, 255, 0.10);
+        .glass-input-wrap .eye-toggle:hover,
+        .glass-input-wrap .field-clear:hover,
+        .eye-toggle:hover,
+        .field-clear:hover {
+            color: #ffffff !important;
+            background: rgba(255, 255, 255, 0.10) !important;
         }
-        .field-clear[hidden] { display: none; }
+        .glass-input-wrap .eye-toggle:focus-visible,
+        .eye-toggle:focus-visible {
+            outline: 2px solid #D8BEC4 !important;
+            outline-offset: 2px !important;
+            color: #ffffff !important;
+        }
+        .field-clear[hidden] { display: none !important; }
         .field-clear i { font-size: 13px; }
-        .eye-toggle i { font-size: 15px; }
-        .eye-toggle i, .field-clear i, .fp-row * { pointer-events: none; }
+        .eye-toggle i { font-size: 16px; line-height: 1; }
+        .eye-toggle .eye-svg {
+            width: 18px;
+            height: 18px;
+            display: block;
+            flex-shrink: 0;
+            pointer-events: none;
+        }
+        .eye-toggle .eye-svg--hide {
+            display: none !important;
+        }
+        .eye-toggle[aria-pressed="true"] .eye-svg--show {
+            display: none !important;
+        }
+        .eye-toggle[aria-pressed="true"] .eye-svg--hide {
+            display: block !important;
+        }
+        .eye-toggle .eye-svg[hidden] {
+            display: none !important;
+        }
+        .eye-toggle i, .eye-toggle svg, .field-clear i, .fp-row * { pointer-events: none; }
         .glass-remember-label {
             display: inline-flex;
             align-items: center;
