@@ -288,6 +288,8 @@ class QrAttendanceController extends Controller
                     'expires_at' => $signedToken->expires_at->timestamp,
                     'ttl' => (int) config('student_assistants.qr_token_ttl', 60),
                     'remaining_ttl' => max(1, now()->diffInSeconds($signedToken->expires_at, false)),
+                    'session_started_at' => $activeSession->created_at?->copy()->timezone('Asia/Manila')->format('h:i A'),
+                    'session_started_at_ts' => $activeSession->created_at?->timestamp,
                     'session_end' => $activeSession->session_ends_at->timestamp,
                     'classroom_lat' => $activeSession->classroom_lat,
                     'classroom_lng' => $activeSession->classroom_lng,
@@ -316,6 +318,8 @@ class QrAttendanceController extends Controller
                 'expires_at'     => $activeSession->expires_at ? $activeSession->expires_at->timestamp : now()->timestamp,
                 'ttl'            => self::QR_TTL_SECONDS,
                 'remaining_ttl'  => $remainingTtl,
+                'session_started_at' => $activeSession->created_at?->copy()->timezone('Asia/Manila')->format('h:i A'),
+                'session_started_at_ts' => $activeSession->created_at?->timestamp,
                 'session_end'    => $activeSession->session_ends_at->timestamp,
                 'classroom_lat'  => $activeSession->classroom_lat,
                 'classroom_lng'  => $activeSession->classroom_lng,
@@ -460,6 +464,8 @@ class QrAttendanceController extends Controller
                 'scan_url'             => $this->buildScanUrl($session->token, $session->session_ends_at),
                 'expires_at'           => $session->expires_at->timestamp,
                 'ttl'                  => self::QR_TTL_SECONDS,
+                'session_started_at'   => $session->created_at?->copy()->timezone('Asia/Manila')->format('h:i A'),
+                'session_started_at_ts'=> $session->created_at?->timestamp,
                 'session_end'          => $session->session_ends_at->timestamp,
                 'classroom_lat'        => $session->classroom_lat,
                 'classroom_lng'        => $session->classroom_lng,
@@ -979,7 +985,7 @@ class QrAttendanceController extends Controller
         }
 
         $noStore = ['Cache-Control' => 'private, no-store, max-age=0'];
-        if (!$session) {
+        if (!$session || !$session->subject) {
             return response()->json([
                 'clockins' => [],
                 'stats' => [
@@ -993,11 +999,22 @@ class QrAttendanceController extends Controller
                     'absent'         => 0,
                     'progress'       => 0,
                 ],
+                'session' => null,
             ], 200, $noStore);
         }
+
+        return response()->json($this->buildLiveClockInsPayload($session, true), 200, $noStore);
+    }
+
+    /**
+     * Shared real-time Live Attendance Monitor payload for both Teachers and authorized Student Assistants.
+     */
+    public function buildLiveClockInsPayload(AttendanceSession $session, bool $runStalenessAudit = true): array
+    {
+        $session->loadMissing('subject');
         $subject = $session->subject;
         if (!$subject) {
-            return response()->json([
+            return [
                 'clockins' => [],
                 'stats' => [
                     'total_students' => 0,
@@ -1010,7 +1027,8 @@ class QrAttendanceController extends Controller
                     'absent'         => 0,
                     'progress'       => 0,
                 ],
-            ], 200, $noStore);
+                'session' => null,
+            ];
         }
 
         $students = $subject->getAllStudents();
@@ -1042,7 +1060,7 @@ class QrAttendanceController extends Controller
 
         // Staleness audit: Detect students who closed their tab, killed GPS, or abandoned presence monitoring.
         // Only run on records belonging to THIS active session that are not already completed/exempt.
-        if ($gpsMonitoringActive && $session->active && $now->lte($session->session_ends_at)) {
+        if ($runStalenessAudit && $gpsMonitoringActive && $session->active && $now->lte($session->session_ends_at)) {
             $broadcastTeacherId = (int) ($subject->instructor_id ?: $session->created_by);
             foreach ($todayRecords as $record) {
                 if ((int) $record->session_id !== (int) $session->id) {
@@ -1156,7 +1174,9 @@ class QrAttendanceController extends Controller
                                 'Escaped',
                                 'status_override',
                                 (string) $record->user_id,
-                                $record->id
+                                $record->id,
+                                null,
+                                (int) $session->id
                             ));
                         } catch (\Throwable $e) {}
                     }
@@ -1200,12 +1220,12 @@ class QrAttendanceController extends Controller
 
         $todayRecordsByUserId = $todayRecords->keyBy('user_id');
 
-        $clockins = $students->toBase()->map(function (User $student) use ($todayRecordsByUserId, $peerVouchers, $gpsMonitoringActive): array {
+        $clockins = $students->toBase()->map(function (User $student) use ($session, $todayRecordsByUserId, $peerVouchers, $gpsMonitoringActive): array {
             $record = $todayRecordsByUserId->get($student->id);
             $rawStatus = $record ? $record->status : 'Missing';
             $monitoringStatus = $record ? ($record->monitoring_status ?? 'active') : null;
 
-            // Determine status for teacher display
+            // Determine status for teacher/assistant display
             if ($rawStatus === 'Escaped') {
                 $status = 'Escaped';
             } elseif ($gpsMonitoringActive && $rawStatus !== 'Missing' && $rawStatus !== 'Absent' && $monitoringStatus === 'warning') {
@@ -1224,35 +1244,57 @@ class QrAttendanceController extends Controller
                 $lastVerifiedText = Carbon::parse($record->last_location_check_at)->format('h:i A');
             }
 
+            $profileAvatarUrl = $student->profile_image
+                ? (str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image))
+                : null;
+            $hasCapturedSelfie = (bool) ($record && !empty($record->verification_selfie_path));
+            $selfieUrl = $hasCapturedSelfie
+                ? route('attendance.selfie', ['session' => $session->id, 'attendance' => $record->id])
+                : $profileAvatarUrl;
+            $photoSource = $hasCapturedSelfie ? 'selfie' : ($profileAvatarUrl ? 'profile' : 'initials');
+            $checkedInTs = $record
+                ? ($record->checked_in_at?->timestamp
+                    ?? ($record->time_in ? Carbon::parse(($record->date?->toDateString() ?? now('Asia/Manila')->toDateString()) . ' ' . $record->time_in, 'Asia/Manila')->timestamp : $record->updated_at?->timestamp))
+                : null;
+            $isCheckedIn = in_array($rawStatus, ['Present', 'Late', 'Escaped'], true);
+
             return [
-                'id'                => $student->id,
-                'name'              => $student->name,
-                'student_number'    => $student->student_number ?? '—',
-                'status'            => $status,
-                'raw_status'        => $rawStatus,
-                'monitoring_status' => $monitoringStatus,
-                'time'              => ($record && $record->time_in) ? Carbon::parse($record->time_in)->format('h:i A') : '—',
-                'last_verified'     => $lastVerifiedText,
+                'id'                   => $student->id,
+                'attendance_id'        => $record?->id,
+                'name'                 => $student->name,
+                'student_number'       => $student->student_number ?? '—',
+                'status'               => $status,
+                'raw_status'           => $rawStatus,
+                'monitoring_status'    => $monitoringStatus,
+                'is_checked_in'        => $isCheckedIn,
+                'time'                 => ($record && $record->time_in) ? Carbon::parse($record->time_in)->format('h:i A') : '—',
+                'checked_in_at'        => $checkedInTs,
+                'last_verified'        => $lastVerifiedText,
+                'verification_method'  => $record?->method,
                 'verification_channel' => $record?->verification_channel,
                 'voucher_student_name' => $record?->verification_channel === 'peer_biometric'
                     ? $peerVouchers->get($student->id)?->voucher?->name : null,
-                'distance'          => $distanceText,
-                'outside_since'     => ($record && $record->outside_since) ? Carbon::parse($record->outside_since)->format('h:i A') : null,
-                'escaped_at'        => ($record && $record->escaped_at) ? Carbon::parse($record->escaped_at)->format('h:i A') : null,
-                'avatar'            => $student->profile_image
-                    ? (str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image))
-                    : 'https://ui-avatars.com/api/?name=' . urlencode($student->name) . '&background=7c2d12&color=fff&size=80',
-                'sort_order'        => match($status) {
+                'distance'             => $distanceText,
+                'outside_since'        => ($record && $record->outside_since) ? Carbon::parse($record->outside_since)->format('h:i A') : null,
+                'escaped_at'           => ($record && $record->escaped_at) ? Carbon::parse($record->escaped_at)->format('h:i A') : null,
+                'has_captured_selfie'  => $hasCapturedSelfie,
+                'selfie_url'           => $selfieUrl,
+                'photo_source'         => $photoSource,
+                'avatar'               => $profileAvatarUrl
+                    ?? ('https://ui-avatars.com/api/?name=' . urlencode($student->name) . '&background=7c2d12&color=fff&size=80'),
+                'sort_order'           => match($status) {
                     'Escaped'      => 0,
                     'Outside Area' => 1,
                     'Present'      => 2,
                     'Late'         => 3,
                     default        => 4
-                }
+                },
             ];
         })->sortBy(fn (array $row): string => sprintf(
-            '%d|%s',
+            '%d|%012d|%010d|%s',
             $row['sort_order'],
+            $row['checked_in_at'] ? max(0, 999999999999 - (int) $row['checked_in_at']) : 999999999999,
+            $row['attendance_id'] ? max(0, 9999999999 - (int) $row['attendance_id']) : 9999999999,
             strtolower($row['name'])
         ))->values()->all();
 
@@ -1272,7 +1314,13 @@ class QrAttendanceController extends Controller
         $absent = max(0, $totalStudents - $clockedIn);
         $progress = $totalStudents > 0 ? round(($clockedIn / $totalStudents) * 100) : 0;
 
-        return response()->json([
+        $classParts = array_filter([
+            $subject->course ? trim((string) $subject->course) : null,
+            $subject->year_level ? 'Year ' . trim((string) $subject->year_level) : null,
+            $subject->section ? 'Sec ' . trim((string) $subject->section) : null,
+        ]);
+
+        return [
             'clockins' => $clockins,
             'stats' => [
                 'total_students' => $totalStudents,
@@ -1285,7 +1333,56 @@ class QrAttendanceController extends Controller
                 'inside_radius'  => $present + $late,
                 'progress'       => $progress,
             ],
-        ], 200, $noStore);
+            'session' => [
+                'id'            => $session->id,
+                'active'        => $session->isSessionActive(),
+                'subject_code'  => $subject->code,
+                'subject_name'  => $subject->name,
+                'class_label'   => $classParts !== [] ? implode(' · ', $classParts) : 'Class',
+                'started_at'    => $session->created_at?->copy()->timezone('Asia/Manila')->format('h:i A'),
+                'started_at_ts' => $session->created_at?->timestamp,
+                'ends_at_ts'    => $session->session_ends_at?->timestamp,
+                'radius_meters' => $gpsMonitoringActive ? (int) $session->getAllowedRadius() : 0,
+            ],
+        ];
+    }
+
+    /**
+     * Stream an authorized student's encrypted check-in verification selfie strictly within its session.
+     */
+    public function showAttendanceSelfie(
+        Request $request,
+        AttendanceSession $session,
+        Attendance $attendance,
+        \App\Services\AttendanceSelfieService $selfies
+    ) {
+        $user = $request->user();
+        abort_unless($user && $user->isActive(), 403);
+
+        $session->loadMissing('subject');
+        $isAuthorized = ($user->isAdmin())
+            || $user->can('view', $session)
+            || $user->can('viewAssistantQr', $session)
+            || (int) $user->id === (int) $attendance->user_id;
+
+        abort_unless($isAuthorized, 403);
+
+        $sessionDateManila = $session->created_at
+            ? $session->created_at->copy()->timezone('Asia/Manila')->toDateString()
+            : now('Asia/Manila')->toDateString();
+        $belongsToSession = (int) $attendance->session_id === (int) $session->id
+            || ($attendance->subject_code === $session->subject_code && $attendance->date?->toDateString() === $sessionDateManila);
+
+        abort_unless($belongsToSession, 404);
+
+        $bytes = $selfies->readDecrypted($attendance);
+        abort_if($bytes === null, 404);
+
+        return response($bytes, 200, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'private, max-age=300, no-transform',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     // ─────────────────────────────────────────
@@ -3213,6 +3310,10 @@ class QrAttendanceController extends Controller
         Cache::forget($cacheKey);
         Cache::forget($scanKey);
         if ($isFaceMethod) {
+            $liveFrames = $request->input('live_frames', []);
+            if (is_array($liveFrames) && isset($liveFrames[0]) && is_string($liveFrames[0])) {
+                app(\App\Services\AttendanceSelfieService::class)->storeFromDataUri($attendance, $liveFrames[0]);
+            }
             app(FaceVerificationAttemptLimiter::class)->clear($user, (int) $session->id);
             app(BiometricVerificationAuditService::class)->record($user, $request, (int) $session->id, true, '');
         }
@@ -3220,8 +3321,8 @@ class QrAttendanceController extends Controller
         event(new \App\Events\AttendanceMarked($attendance));
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
 
-        // Broadcast a real-time update to the teacher dashboard / QR session view.
-        $recordAction->broadcastTeacherUpdate($session, $subject, $user, $status, $todayDate);
+        // Broadcast a real-time update to the teacher dashboard / live attendance monitor & assistant session.
+        $recordAction->broadcastTeacherUpdate($session, $subject, $user, $status, $todayDate, (int) $attendance->id);
 
         return response()->json([
             'success'              => true,
@@ -4052,8 +4153,8 @@ class QrAttendanceController extends Controller
         event(new \App\Events\AttendanceMarked($attendance));
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
 
-        // 6. Broadcast Real-Time Update to Teacher using canonical SubjectRosterService
-        $recordAction->broadcastTeacherUpdate($session, $subject, $user, $status, $todayDate);
+        // 6. Broadcast Real-Time Update to Teacher & Assistant Live Monitor using canonical SubjectRosterService
+        $recordAction->broadcastTeacherUpdate($session, $subject, $user, $status, $todayDate, (int) $attendance->id);
 
         return response()->json([
             'success'              => true,

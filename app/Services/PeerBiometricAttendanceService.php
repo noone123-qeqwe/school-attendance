@@ -272,6 +272,10 @@ class PeerBiometricAttendanceService
         }
         if (isset($result['error'])) abort($result['error'], $result['message']);
 
+        if (isset($frames[0])) {
+            app(\App\Services\AttendanceSelfieService::class)->storeFromUploadedFile($result['attendance'], $frames[0]);
+        }
+
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $result['subject']->id);
         \App\Services\AnalyticsService::forgetTeacherDashboardCache(
             (int) ($result['session']->subject?->instructor_id ?: $result['session']->created_by),

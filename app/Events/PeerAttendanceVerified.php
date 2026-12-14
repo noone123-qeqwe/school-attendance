@@ -25,7 +25,12 @@ class PeerAttendanceVerified implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         $ids = array_unique(array_filter([$this->teacherId, $this->instructorId]));
-        return array_map(fn ($id) => new PrivateChannel('teacher-dashboard.'.$id), $ids);
+        $channels = array_map(fn ($id) => new PrivateChannel('teacher-dashboard.' . $id), $ids);
+        if ($this->sessionId > 0) {
+            $channels[] = new PrivateChannel('assistant-session.' . $this->sessionId);
+        }
+
+        return $channels;
     }
 
     public function broadcastAs(): string

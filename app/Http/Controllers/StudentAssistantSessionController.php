@@ -40,6 +40,7 @@ class StudentAssistantSessionController extends Controller
     public function show(Request $request, AttendanceSession $session, StudentAssistantAttendanceService $reports)
     {
         $this->authorize('viewAssistantQr', $session);
+        $session->loadMissing('subject');
 
         $assistant = $request->user();
         $canSubmitAttendance = $assistant->can('submitAssistantAttendance', $session);
@@ -53,6 +54,15 @@ class StudentAssistantSessionController extends Controller
         return view('student-assistant.session', compact(
             'session', 'canSubmitAttendance', 'attendanceReportStudents', 'attendanceReports', 'showSubmissionFeedback'
         ));
+    }
+
+    public function clockIns(Request $request, AttendanceSession $session, QrAttendanceController $qr)
+    {
+        $this->authorize('viewAssistantQr', $session);
+
+        return response()->json($qr->buildLiveClockInsPayload($session, false), 200, [
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
     }
 
     public function submitAttendance(Request $request, AttendanceSession $session, StudentAssistantAttendanceService $reports)

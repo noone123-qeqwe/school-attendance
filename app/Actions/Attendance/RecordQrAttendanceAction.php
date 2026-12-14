@@ -305,7 +305,7 @@ class RecordQrAttendanceAction
     /**
      * Broadcast unified live roster stats to the teacher session view.
      */
-    public function broadcastTeacherUpdate(AttendanceSession $session, Subject $subject, User $student, string $status, string $todayDate): void
+    public function broadcastTeacherUpdate(AttendanceSession $session, Subject $subject, User $student, string $status, string $todayDate, ?int $attendanceId = null): void
     {
         try {
             $counts = Attendance::where('subject_code', $session->subject_code)
@@ -330,9 +330,10 @@ class RecordQrAttendanceAction
                 $session->subject_code,
                 $status,
                 'clock_in',
-                null,
-                null,
-                $stats
+                (string) $student->id,
+                $attendanceId,
+                $stats,
+                (int) $session->id
             ));
         } catch (\Throwable $e) {
             Log::warning('Teacher attendance broadcast failed', [

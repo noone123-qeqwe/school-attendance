@@ -20,15 +20,21 @@ class TeacherAttendanceUpdated implements ShouldBroadcastNow
         public string $type = 'clock_in',
         public ?string $studentId = null,
         public ?int $attendanceId = null,
-        public ?array $stats = null
+        public ?array $stats = null,
+        public ?int $sessionId = null
     ) {}
 
     /**
-     * Broadcast on the teacher's private dashboard channel.
+     * Broadcast on the teacher's private dashboard channel and active student-assistant session channel.
      */
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('teacher-dashboard.' . $this->teacherId)];
+        $channels = [new PrivateChannel('teacher-dashboard.' . $this->teacherId)];
+        if ($this->sessionId !== null && $this->sessionId > 0) {
+            $channels[] = new PrivateChannel('assistant-session.' . $this->sessionId);
+        }
+
+        return $channels;
     }
 
     public function broadcastAs(): string
@@ -39,6 +45,7 @@ class TeacherAttendanceUpdated implements ShouldBroadcastNow
     public function broadcastWith(): array
     {
         return [
+            'session_id'      => $this->sessionId,
             'student_name'    => $this->studentName,
             'subject_code'    => $this->subjectCode,
             'status'          => $this->status,

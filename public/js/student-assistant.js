@@ -18,6 +18,10 @@
     const cancelButton = find('cancel');
     const confirmButton = find('confirm-replace');
     const sessionEnd = document.querySelector('[data-assistant-session-end]');
+    const qrModal = document.getElementById('assistantQrModal');
+    const closeQrModalBtn = document.getElementById('closeAssistantQrModalBtn');
+    const modalCheckedInText = document.getElementById('assistantQrCheckedInText');
+    const monitorRoot = document.getElementById('liveAttendanceMonitor');
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     const timeFormat = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {
         timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit'
@@ -41,6 +45,60 @@
         denied: ['Access ended', 'dismissed', 'Your access to this session has ended. Return to Assigned classes.'],
         signedOut: ['Sign-in required', 'dismissed', 'Sign in again to reopen the attendance session.'],
     };
+
+    function openQrModal() {
+        if (!qrModal) return;
+        qrModal.hidden = false;
+        if (!stopped && !tokenId && navigator.onLine) {
+            refresh();
+        }
+        closeQrModalBtn?.focus();
+    }
+
+    function closeQrModal() {
+        if (!qrModal) return;
+        closeConfirmation();
+        qrModal.hidden = true;
+    }
+
+    closeQrModalBtn?.addEventListener('click', closeQrModal);
+    qrModal?.addEventListener('click', (event) => {
+        if (event.target === qrModal) closeQrModal();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && qrModal && !qrModal.hidden) {
+            if (!confirmation.hidden) {
+                closeConfirmation(true);
+            } else {
+                closeQrModal();
+            }
+        }
+    });
+
+    const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
+        ? new window.LiveAttendanceMonitor(monitorRoot, {
+            pollIntervalMs: 4000,
+            onShowQr: openQrModal,
+            onNewCheckIn: (student) => {
+                if (typeof window.showToast === 'function') {
+                    window.showToast(`${student.name} checked in (${student.status})`, 'success');
+                }
+            },
+            onSessionEnded: () => {
+                if (!stopped) stop('ended');
+            },
+            onDataLoaded: (payload) => {
+                if (!payload || !payload.stats) return;
+                const total = Number(payload.stats.total_students || 0);
+                const clockedIn = payload.stats.clocked_in !== undefined
+                    ? Number(payload.stats.clocked_in)
+                    : Number(payload.stats.present || 0) + Number(payload.stats.late || 0);
+                if (modalCheckedInText) {
+                    modalCheckedInText.textContent = `${clockedIn} / ${total} Present`;
+                }
+            },
+        })
+        : null;
 
     function updateControls() {
         const canReplace = state === 'ready' && Boolean(tokenId);
@@ -91,6 +149,11 @@
         window.clearInterval(tickTimer);
         showError();
         clearQr(next);
+        if (next === 'ended' || next === 'denied' || next === 'signedOut') {
+            closeQrModal();
+            const notice = states[next]?.[2] || 'Attendance session has ended.';
+            liveMonitor?.setEndedState(notice);
+        }
     }
 
     function updateEnd(value) {
@@ -103,7 +166,25 @@
         }
     }
 
+    function updateSessionRemainingDisplay() {
+        if (!liveMonitor || !endsAt) return;
+        const distance = endsAt - Date.now();
+        if (distance <= 0) {
+            liveMonitor.updateRemainingText('00:00');
+            return;
+        }
+        const totalSeconds = Math.floor(distance / 1000);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        const mm = (minutes < 10 ? '0' : '') + minutes;
+        const ss = (seconds < 10 ? '0' : '') + seconds;
+        const formatted = hours > 0 ? ((hours < 10 ? '0' : '') + hours + ':' + mm + ':' + ss) : (mm + ':' + ss);
+        liveMonitor.updateRemainingText(formatted);
+    }
+
     function updateCountdown() {
+        updateSessionRemainingDisplay();
         if (!expiresAt) return;
         const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
         countdown.textContent = `${seconds}s`;
@@ -218,22 +299,44 @@
         showError();
         clearQr('offline');
     });
-    window.addEventListener('online', () => refresh());
+    window.addEventListener('online', () => {
+        refresh();
+        liveMonitor?.fetchNow();
+    });
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
             updateCountdown();
             refresh();
+            liveMonitor?.fetchNow();
         }
     });
 
     function subscribe() {
-        window.Echo?.private(`assistant-session.${panel.dataset.sessionId}`)
+        const echo = window.Echo;
+        if (!echo) return;
+
+        echo.private(`assistant-session.${panel.dataset.sessionId}`)
             .listen('.attendance.qr.changed', () => refresh())
+            .listen('.attendance.updated', () => liveMonitor?.scheduleRefresh())
+            .listen('.attendance.peer.verified', () => liveMonitor?.scheduleRefresh())
             .listen('.attendance.session.changed', (event) => {
                 if (event.change_type === 'closed') stop('ended');
                 if (event.change_type === 'extended') updateEnd(event.session_ends_at);
             });
+
+        const connection = echo.connector?.pusher?.connection;
+        connection?.bind('connected', () => {
+            liveMonitor?.setConnectionState('live', 'Live Stream');
+            liveMonitor?.fetchNow();
+        });
+        connection?.bind('disconnected', () => {
+            liveMonitor?.setConnectionState('reconnecting', 'Reconnecting…');
+        });
+        connection?.bind('unavailable', () => {
+            liveMonitor?.setConnectionState('reconnecting', 'Polling Fallback');
+        });
     }
+
     const submitted = document.getElementById('assistant-submission-feedback');
     if (submitted) {
         const url = new URL(window.location.href);
@@ -252,6 +355,8 @@
         window.addEventListener('load', () => window.requestAnimationFrame(focusFeedback), { once: true });
     }
 
+    liveMonitor?.start({ sessionId: panel.dataset.sessionId });
+    updateSessionRemainingDisplay();
     tickTimer = window.setInterval(updateCountdown, 1000);
     pollTimer = window.setInterval(() => refresh(), 5000);
     if (navigator.onLine) refresh();

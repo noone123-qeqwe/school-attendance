@@ -44,6 +44,7 @@ class Attendance extends Model
         'gps_accuracy',
         'method',
         'verification_channel',
+        'verification_selfie_path',
         'is_provisional',
         'device_id',
         'academic_year_id',

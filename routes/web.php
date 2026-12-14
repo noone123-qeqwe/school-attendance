@@ -358,6 +358,11 @@ Route::middleware('auth')->group(function () {
         Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.delete');
         Route::post('/profile/image/remove', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.remove');
 
+        // Authorized Check-In Selfie Stream (Teacher, Admin, Assigned Student Assistant, or Record Owner)
+        Route::get('/attendance/sessions/{session}/attendances/{attendance}/selfie', [App\Http\Controllers\QrAttendanceController::class, 'showAttendanceSelfie'])
+            ->middleware('throttle:180,1,attendance-selfie')
+            ->name('attendance.selfie');
+
         // Device Binding Management (Authenticated Users)
         Route::get('/device/status', [App\Http\Controllers\DeviceBindingController::class, 'status'])->name('device.status');
         Route::post('/device/bind', [App\Http\Controllers\DeviceBindingController::class, 'bind'])->middleware('throttle:device.manage')->name('device.bind');
@@ -408,6 +413,7 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::post('/peer-snap/confirm', [App\Http\Controllers\PeerBiometricAttendanceController::class, 'confirm'])->middleware(['feature:peer_biometric', 'device.bound', 'throttle:5,1,peer-snap-confirm'])->name('peer-snap.confirm');
     Route::get('/student-assistant/classes', [App\Http\Controllers\StudentAssistantSessionController::class, 'index'])->middleware('feature:student_assistant_qr')->name('student-assistant.classes');
     Route::get('/student-assistant/sessions/{session}', [App\Http\Controllers\StudentAssistantSessionController::class, 'show'])->middleware('feature:student_assistant_qr')->name('student-assistant.sessions.show');
+    Route::get('/student-assistant/sessions/{session}/clockins', [App\Http\Controllers\StudentAssistantSessionController::class, 'clockIns'])->middleware(['feature:student_assistant_qr', 'throttle:120,1,assistant-clockins'])->name('student-assistant.sessions.clockins');
     Route::post('/student-assistant/sessions/{session}/attendance-reports', [App\Http\Controllers\StudentAssistantSessionController::class, 'submitAttendance'])->middleware(['feature:student_assistant_qr', 'throttle:30,1,assistant-report-store'])->name('student-assistant.attendance-reports.store');
     Route::get('/student-assistant/sessions/{session}/qr', [App\Http\Controllers\AttendanceQrTokenController::class, 'status'])->middleware('feature:student_assistant_qr')->name('student-assistant.qr.status');
     Route::post('/student-assistant/sessions/{session}/qr', [App\Http\Controllers\AttendanceQrTokenController::class, 'generate'])->middleware(['feature:student_assistant_qr', 'throttle:12,1,assistant-qr-generate'])->name('student-assistant.qr.generate');

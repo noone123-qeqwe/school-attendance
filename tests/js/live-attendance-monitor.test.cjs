@@ -1,0 +1,176 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const LiveAttendanceMonitor = require('../../public/js/live-attendance-monitor.js');
+
+function createMockRoot() {
+    const createEl = () => {
+        const classes = new Set();
+        const attrs = {};
+        return {
+            hidden: false,
+            textContent: '',
+            innerHTML: '',
+            value: '',
+            style: {},
+            dataset: {},
+            classList: {
+                add: (...cls) => cls.forEach((c) => classes.add(c)),
+                remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+                toggle: (c, force) => (force ? classes.add(c) : classes.delete(c)),
+                contains: (c) => classes.has(c),
+            },
+            setAttribute: (k, v) => { attrs[k] = String(v); },
+            getAttribute: (k) => attrs[k] ?? null,
+            removeAttribute: (k) => { delete attrs[k]; },
+            addEventListener: () => {},
+            querySelectorAll: () => [],
+            focus: () => {},
+        };
+    };
+
+    const map = {
+        '[data-lam-feed]': createEl(),
+        '[data-lam-search]': createEl(),
+        '[data-lam-session-pill]': createEl(),
+        '[data-lam-session-status]': createEl(),
+        '[data-lam-class-label]': createEl(),
+        '[data-lam-subject-label]': createEl(),
+        '[data-lam-started-at]': createEl(),
+        '[data-lam-remaining]': createEl(),
+        '[data-lam-present-count]': createEl(),
+        '[data-lam-total-count]': createEl(),
+        '[data-lam-progress-pct]': createEl(),
+        '[data-lam-bar-present]': createEl(),
+        '[data-lam-bar-late]': createEl(),
+        '[data-lam-conn-pill]': createEl(),
+        '[data-lam-conn-text]': createEl(),
+        '[data-lam-sync-banner]': createEl(),
+        '[data-lam-sync-error-text]': createEl(),
+        '[data-lam-alerts-tab]': createEl(),
+        '[data-lam-lightbox]': createEl(),
+        '[data-lam-lb-img]': createEl(),
+        '[data-lam-lb-name]': createEl(),
+        '[data-lam-lb-id]': createEl(),
+        '[data-lam-lb-time]': createEl(),
+        '[data-lam-lb-status]': createEl(),
+        '[data-lam-lb-close]': createEl(),
+    };
+
+    return {
+        hidden: false,
+        dataset: { role: 'teacher', canOverride: '1', sessionId: '42', clockinsUrl: '/teacher/qr/clockins' },
+        addEventListener: () => {},
+        querySelector: (sel) => map[sel] || null,
+        querySelectorAll: () => [],
+        _map: map,
+    };
+}
+
+// Stub minimal browser globals needed by constructor
+global.document = {
+    hidden: false,
+    addEventListener: () => {},
+};
+global.window = {
+    addEventListener: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+};
+Object.defineProperty(global, 'navigator', {
+    value: { onLine: true },
+    configurable: true,
+});
+
+test('deduplicates student IDs, orders newest check-ins first, and fires onNewCheckIn only for new arrivals', () => {
+    const root = createMockRoot();
+    const arrivals = [];
+    const monitor = new LiveAttendanceMonitor(root, {
+        onNewCheckIn: (student) => arrivals.push(student.id),
+    });
+
+    // Initial sync with Student 1 (should NOT trigger arrival toast/chime)
+    monitor.applyPayload({
+        session: { active: true, started_at: '09:00 AM', class_label: 'BSIT · Year 3 · Sec 3A', subject_name: 'System Integration', subject_code: 'IT305' },
+        stats: { total_students: 3, clocked_in: 1, present: 1, late: 0, outside_area: 0, escaped: 0, absent: 2 },
+        clockins: [
+            { id: 101, attendance_id: 10, name: 'Juan Dela Cruz', student_number: '2023-00125', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '09:10 AM', checked_in_at: 1700000100, has_captured_selfie: true, selfie_url: '/selfie/10' },
+            // Duplicate row for Student 101 must be ignored
+            { id: 101, attendance_id: 10, name: 'Juan Dela Cruz', student_number: '2023-00125', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '09:10 AM', checked_in_at: 1700000100, has_captured_selfie: true, selfie_url: '/selfie/10' },
+            { id: 102, attendance_id: null, name: 'Maria Clara', student_number: '2023-00126', status: 'Missing', raw_status: 'Missing', is_checked_in: false, time: '—', checked_in_at: null },
+        ],
+    });
+
+    assert.equal(arrivals.length, 0);
+    assert.equal(monitor.studentsById.size, 2);
+    assert.equal(root._map['[data-lam-present-count]'].textContent, '1');
+
+    // Second sync: Student 102 checks in later -> must sort ahead of Student 101 AND fire onNewCheckIn once
+    monitor.applyPayload({
+        stats: { total_students: 3, clocked_in: 2, present: 2, late: 0, outside_area: 0, escaped: 0, absent: 1 },
+        clockins: [
+            { id: 101, attendance_id: 10, name: 'Juan Dela Cruz', student_number: '2023-00125', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '09:10 AM', checked_in_at: 1700000100, has_captured_selfie: true, selfie_url: '/selfie/10' },
+            { id: 102, attendance_id: 11, name: 'Maria Clara', student_number: '2023-00126', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '09:12 AM', checked_in_at: 1700000220, has_captured_selfie: true, selfie_url: '/selfie/11' },
+        ],
+    });
+
+    assert.deepEqual(arrivals, [102]);
+    const ordered = monitor.getFilteredStudents();
+    assert.equal(ordered[0].id, 102);
+    assert.equal(ordered[1].id, 101);
+
+    // Third sync with same data -> onNewCheckIn must NOT re-fire
+    monitor.applyPayload({
+        stats: { total_students: 3, clocked_in: 2, present: 2, late: 0, outside_area: 0, escaped: 0, absent: 1 },
+        clockins: [
+            { id: 101, attendance_id: 10, name: 'Juan Dela Cruz', student_number: '2023-00125', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '09:10 AM', checked_in_at: 1700000100, has_captured_selfie: true, selfie_url: '/selfie/10' },
+            { id: 102, attendance_id: 11, name: 'Maria Clara', student_number: '2023-00126', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '09:12 AM', checked_in_at: 1700000220, has_captured_selfie: true, selfie_url: '/selfie/11' },
+        ],
+    });
+    assert.deepEqual(arrivals, [102]);
+});
+
+test('escapes HTML safely without double-escaping and renders initials fallback when no selfie is available', () => {
+    const root = createMockRoot();
+    const monitor = new LiveAttendanceMonitor(root);
+
+    monitor.applyPayload({
+        stats: { total_students: 1, clocked_in: 1, present: 1, late: 0, outside_area: 0, escaped: 0, absent: 0 },
+        clockins: [
+            {
+                id: 500,
+                attendance_id: 99,
+                name: 'O\'Brien & <script>alert(1)</script>',
+                student_number: '2023-00777',
+                status: 'Present',
+                raw_status: 'Present',
+                is_checked_in: true,
+                time: '09:18 AM',
+                checked_in_at: 1700000500,
+                has_captured_selfie: false,
+                selfie_url: null,
+            },
+        ],
+    });
+
+    const html = root._map['[data-lam-feed]'].innerHTML;
+    assert.ok(!html.includes('<script>alert(1)</script>'), 'Raw script tag must be escaped');
+    assert.ok(html.includes('O&#039;Brien &amp; &lt;script&gt;'), 'Must escape exactly once');
+    assert.ok(!html.includes('&amp;amp;'), 'Must not double-escape');
+    assert.ok(html.includes('lam-selfie-fallback'), 'Must render initials fallback when selfie_url is null');
+});
+
+test('setEndedState preserves rendered cards while switching badge to Session Ended', () => {
+    const root = createMockRoot();
+    const monitor = new LiveAttendanceMonitor(root);
+    monitor.isRunning = true;
+    monitor.setEndedState('Attendance session ended.');
+
+    assert.equal(monitor.isRunning, false);
+    assert.equal(root.hidden, false);
+    assert.equal(root._map['[data-lam-session-status]'].textContent, 'Session Ended');
+    assert.equal(root._map['[data-lam-session-pill]'].classList.contains('is-ended'), true);
+});
