@@ -9,7 +9,8 @@ function isConsentSatisfied() {
 
 function syncRegistrationButtonState() {
     const button = document.getElementById('startBioBtn');
-    const status = document.getElementById('devicePasskeyStatus');
+    const status = (!lastCapabilityResult?.available && document.getElementById('deviceUnavailableStatus'))
+        || document.getElementById('devicePasskeyStatus');
     if (!button) return;
 
     const available = Boolean(lastCapabilityResult && lastCapabilityResult.available === true);
@@ -68,14 +69,19 @@ function updateCapabilityPresentation(result) {
     const available = Boolean(result && result.available === true);
     const fpUi = Boolean(result && result.supportsFingerprintSpecificUi === true);
 
-    if (nameInput && !nameInput.value && result?.defaultDeviceName) {
+    const deviceIcon = document.getElementById('bioDeviceIcon');
+    if (deviceIcon) {
+        deviceIcon.className = ['windows', 'macos', 'linux', 'chromeos'].includes(result?.platform?.os)
+            ? 'bi bi-laptop' : 'bi bi-phone';
+    }
+    if (nameInput && !nameInput.value && !nameInput.dataset.edited && result?.defaultDeviceName) {
         nameInput.value = result.defaultDeviceName;
     }
 
     if (available) {
         if (stage) stage.dataset.state = 'ready';
         if (pill) pill.dataset.tone = 'ready';
-        if (pillText) pillText.textContent = 'Compatible device detected';
+        if (pillText) pillText.textContent = 'Device ready';
         if (pad) {
             pad.classList.remove('is-unsupported', 'is-awaiting');
             pad.classList.add('is-ready');
@@ -84,15 +90,18 @@ function updateCapabilityPresentation(result) {
         if (padIcon) padIcon.className = iconClass;
         if (heroIcon) heroIcon.className = fpUi ? 'bi bi-fingerprint' : 'bi bi-shield-lock';
         if (capTitle) capTitle.textContent = result.authenticatorLabel || 'Platform authenticator ready';
-        if (capDesc) capDesc.textContent = result.disclaimer || 'Your operating system will verify you locally and share only a cryptographic public key.';
-        if (btnText) btnText.textContent = fpUi ? 'Register fingerprint / biometrics' : 'Register this device';
+        if (capDesc) capDesc.textContent = stage
+            ? (fpUi ? 'Create a passkey using your fingerprint or another biometric available on this device.'
+                : 'Create a passkey using your device’s unlock prompt. It may ask for a fingerprint, face scan or PIN.')
+            : result.disclaimer || 'Your operating system will verify you locally and share only a cryptographic public key.';
+        if (btnText) btnText.textContent = fpUi ? 'Register fingerprint' : 'Register this device';
         if (btnIcon) btnIcon.className = fpUi ? 'bi bi-fingerprint' : 'bi bi-shield-check';
         if (unsupportedPanel) unsupportedPanel.hidden = true;
         if (controlsWrap) controlsWrap.hidden = false;
     } else {
         if (stage) stage.dataset.state = 'unsupported';
         if (pill) pill.dataset.tone = 'warning';
-        if (pillText) pillText.textContent = 'Unsupported device or browser';
+        if (pillText) pillText.textContent = 'Setup unavailable';
         if (pad) {
             pad.classList.remove('is-ready', 'is-awaiting');
             pad.classList.add('is-unsupported');
@@ -101,10 +110,10 @@ function updateCapabilityPresentation(result) {
         if (capTitle) capTitle.textContent = 'Platform authentication unavailable';
         const reasonMsg = window.DevicePasskeys?.message(result || { reason: 'unsupported' }, 'create')
             || 'This browser cannot create a platform passkey.';
-        if (capDesc) capDesc.textContent = reasonMsg;
+        if (capDesc) capDesc.textContent = stage ? 'You can still sign in with your password or set up face verification for attendance.' : reasonMsg;
         if (unsupportedDetail) unsupportedDetail.textContent = reasonMsg;
         if (unsupportedPanel) unsupportedPanel.hidden = false;
-        if (controlsWrap) controlsWrap.hidden = false;
+        if (controlsWrap) controlsWrap.hidden = true;
     }
 }
 
@@ -129,6 +138,16 @@ function initializeDevicePasskeyRegistration() {
     document.getElementById('doneBioBtn')?.addEventListener('click', cancelBiometricRegistration);
     document.getElementById('backToIdleBtn')?.addEventListener('click', cancelBiometricRegistration);
     document.getElementById('bioConsentCheckbox')?.addEventListener('change', syncRegistrationButtonState);
+    document.getElementById('bioDeviceNameInput')?.addEventListener('input', event => { event.target.dataset.edited = 'true'; });
+    document.getElementById('bioCheckAgain')?.addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            if (await refreshDevicePasskeySupport()) document.getElementById('bioDeviceNameInput')?.focus();
+        } finally {
+            button.disabled = false;
+        }
+    });
 
     window.addEventListener('pagehide', cancelBiometricRegistration);
     window.addEventListener('focus', () => {
@@ -220,17 +239,19 @@ async function loadDevices() {
 
         if (devices.length > 0) {
             if (badge) {
-                badge.textContent = `${devices.length} Active`;
+                badge.textContent = `${devices.length} active`;
                 badge.classList.remove('is-error');
                 badge.classList.add('is-active');
             }
 
-            const activeSummary = document.createElement('div');
-            activeSummary.className = 'bio-device-banner is-active';
-            activeSummary.innerHTML = `
-                <i class="bi bi-check-circle-fill" aria-hidden="true" style="font-size:1.15rem;"></i>
-                <div>WebAuthn device verification is <strong>active</strong> on your account.</div>`;
-            list.appendChild(activeSummary);
+            if (!document.getElementById('bioDeviceSetup')) {
+                const activeSummary = document.createElement('div');
+                activeSummary.className = 'bio-device-banner is-active';
+                activeSummary.innerHTML = `
+                    <i class="bi bi-check-circle-fill" aria-hidden="true" style="font-size:1.15rem;"></i>
+                    <div>WebAuthn device verification is <strong>active</strong> on your account.</div>`;
+                list.appendChild(activeSummary);
+            }
 
             devices.forEach(d => {
                 const div = document.createElement('div');
@@ -275,16 +296,13 @@ async function loadDevices() {
             });
         } else {
             if (badge) {
-                badge.textContent = '0 Registered';
+                badge.textContent = '';
                 badge.classList.remove('is-active', 'is-error');
             }
             const emptyDiv = document.createElement('div');
             emptyDiv.id = 'noDevices';
             emptyDiv.className = 'bio-device-empty';
-            emptyDiv.innerHTML = `
-                <i class="bi bi-shield-lock" aria-hidden="true"></i>
-                <strong>No credentials registered on this account yet</strong>
-                <div style="font-size:.82rem;">Confirm your consent above and register this device to enable passkey sign-in and attendance verification.</div>`;
+            emptyDiv.textContent = 'No devices registered yet.';
             list.appendChild(emptyDiv);
         }
     } catch (e) {
@@ -320,21 +338,21 @@ function requestCredentialRemovalPassword() {
     return new Promise(resolve => {
         const dialog = document.createElement('dialog');
         dialog.setAttribute('aria-labelledby', 'credentialReauthTitle');
-        dialog.style.cssText = 'width:min(92vw,420px);border:1px solid #334155;border-radius:16px;padding:0;background:#111827;color:#f8fafc;box-shadow:0 24px 80px #0009';
+        dialog.style.cssText = 'width:min(92vw,420px);border:1px solid var(--sf-border-strong,#334155);border-radius:18px;padding:0;background:var(--sf-surface-2,#111827);color:var(--sf-text,#f8fafc);box-shadow:0 24px 80px #0009';
         dialog.innerHTML = `
             <form style="padding:22px;display:grid;gap:14px">
                 <div>
                     <h2 id="credentialReauthTitle" style="font-size:1.05rem;margin:0 0 6px">Confirm your password</h2>
-                    <p style="font-size:.9rem;color:#cbd5e1;margin:0">Re-enter your account password to revoke this device credential.</p>
+                    <p style="font-size:.9rem;color:var(--sf-text-secondary,#cbd5e1);margin:0">Enter your password to remove this device from your account.</p>
                 </div>
                 <label style="display:grid;gap:6px;font-size:.88rem" for="credentialReauthPassword">
                     Account password
                     <input id="credentialReauthPassword" type="password" autocomplete="current-password" required
-                        style="width:100%;box-sizing:border-box;border:1px solid #475569;border-radius:10px;padding:11px 12px;background:#0f172a;color:#f8fafc">
+                        style="width:100%;box-sizing:border-box;font-size:16px;border:1px solid var(--sf-border-strong,#475569);border-radius:10px;padding:11px 12px;background:var(--sf-input-bg,#0f172a);color:var(--sf-text,#f8fafc)">
                 </label>
-                <div style="display:flex;justify-content:flex-end;gap:8px">
-                    <button type="button" data-reauth-cancel style="border:1px solid #475569;border-radius:9px;padding:9px 13px;background:transparent;color:#e2e8f0">Cancel</button>
-                    <button type="submit" style="border:0;border-radius:9px;padding:9px 13px;background:#be123c;color:#fff;font-weight:700">Verify and revoke</button>
+                <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px">
+                    <button type="button" data-reauth-cancel style="min-height:44px;cursor:pointer;border:1px solid var(--sf-border-strong,#475569);border-radius:9px;padding:9px 13px;background:transparent;color:inherit">Cancel</button>
+                    <button type="submit" style="min-height:44px;cursor:pointer;border:0;border-radius:9px;padding:9px 13px;background:#be123c;color:#fff;font-weight:700">Verify and revoke</button>
                 </div>
             </form>`;
         const form = dialog.querySelector('form');
@@ -480,9 +498,9 @@ async function beginDevicePasskeyRegistration() {
             return;
         }
 
-        if (activeLabel) activeLabel.textContent = 'Preparing registration challenge…';
-        if (statusTitle) statusTitle.textContent = 'Preparing secure challenge';
-        if (statusText) statusText.textContent = 'Requesting a one-time cryptographic challenge from the server.';
+        if (activeLabel) activeLabel.textContent = 'Connecting…';
+        if (statusTitle) statusTitle.textContent = 'Preparing your passkey';
+        if (statusText) statusText.textContent = 'Your device will ask you to verify your identity.';
         showRegistrationView('bioScanningView');
         setBioRegistrationStage(2);
         focusBiometricHeading(statusTitle);
@@ -507,12 +525,12 @@ async function beginDevicePasskeyRegistration() {
 
         const scan = () => {
             if (confirmButton) confirmButton.hidden = true;
-            if (activeLabel) activeLabel.textContent = 'Awaiting device authentication';
+            if (activeLabel) activeLabel.textContent = 'Waiting for verification';
             if (statusTitle) statusTitle.textContent = 'Complete your device prompt';
             if (statusText) {
                 statusText.textContent = lastCapabilityResult?.supportsFingerprintSpecificUi
                     ? 'Touch your fingerprint sensor or complete Android’s biometric prompt.'
-                    : 'Your operating system is handling verification. Follow the native prompt on this device.';
+                    : 'Use the unlock method shown on your screen to continue.';
             }
             return window.DevicePasskeys.registerCredential(options, controller.signal);
         };
@@ -530,9 +548,9 @@ async function beginDevicePasskeyRegistration() {
         if (controller.signal.aborted || !registration) return;
 
         setBioRegistrationStage(3);
-        if (activeLabel) activeLabel.textContent = 'Verifying cryptographic response…';
-        if (statusTitle) statusTitle.textContent = 'Validating on server';
-        if (statusText) statusText.textContent = 'Confirming your public key and linking it securely to your account.';
+        if (activeLabel) activeLabel.textContent = 'Saving…';
+        if (statusTitle) statusTitle.textContent = 'Linking your device';
+        if (statusText) statusText.textContent = 'Keep this page open while we verify your passkey.';
 
         const chosenName = (deviceNameInput && deviceNameInput.value.trim())
             || lastCapabilityResult?.defaultDeviceName
@@ -568,7 +586,7 @@ async function beginDevicePasskeyRegistration() {
         setBioRegistrationStage(4);
         const successDesc = document.getElementById('bioSuccessDesc');
         if (successDesc && result.device?.device_name) {
-            successDesc.textContent = `"${result.device.device_name}" passed cryptographic verification and is now linked to your account.`;
+            successDesc.textContent = `You can now use ${result.device.device_name} to sign in and check in for class.`;
         }
         showRegistrationView('bioSuccessView');
         focusBiometricHeading(document.getElementById('bioSuccessTitle'));

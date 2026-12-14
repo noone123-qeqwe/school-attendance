@@ -19,6 +19,9 @@
         const guideLabel = guide.querySelector('span');
         const done = document.getElementById('cameraFaceDone');
         const consentCheckbox = document.getElementById('cameraFaceConsentCheckbox');
+        const cameraState = document.getElementById('cameraState');
+        const heading = document.getElementById('faceHeading');
+        const originalHeading = heading.textContent;
         const lighting = window.CameraLighting?.mount(document.getElementById('cameraFaceLight'));
         const poses = [
             ['front', 'Look straight at the camera. Keep your face centered and both eyes visible.', 'Look straight ahead'],
@@ -42,16 +45,23 @@
         let lastStatus = '';
         let captureFeedbackTimer = null;
 
+        function setPhase(phase) {
+            root.dataset.phase = phase;
+            const live = phase === 'capture';
+            cameraState.querySelector('i').className = live ? 'bi bi-camera-video' : 'bi bi-camera-video-off';
+            cameraState.querySelector('span').textContent = live ? 'Camera on' : 'Camera off';
+            heading.textContent = ({
+                capture: 'Follow the guide',
+                review: 'Review your scan',
+                saved: 'Face registered',
+            })[phase] || originalHeading;
+        }
+
         function syncFaceConsentState() {
             if (!consentCheckbox) return;
             const locked = !consentCheckbox.checked;
-            start.disabled = locked;
-            if (locked && !lastStatus) {
-                status.textContent = 'Confirm biometric consent to start your face scan.';
-                status.style.color = 'var(--text-muted)';
-            } else if (!locked && status.textContent === 'Confirm biometric consent to start your face scan.') {
-                status.textContent = '';
-            }
+            start.disabled = locked || start.hasAttribute('aria-busy');
+            save.disabled = locked || saving;
         }
         if (consentCheckbox) {
             consentCheckbox.addEventListener('change', syncFaceConsentState);
@@ -126,6 +136,8 @@
             saving = false;
             front = null;
             lastStatus = '';
+            status.textContent = '';
+            setPhase('idle');
             stage.classList.remove('is-active');
             wrap.style.display = 'none';
             wrap.classList.remove('face-camera-enter', 'face-capture-feedback');
@@ -185,11 +197,12 @@
             }
 
             stopCamera();
+            setPhase('review');
             video.style.display = 'none';
             canvas.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);';
             visible(retake, true);
             visible(save, true);
-            setStatus('Three views captured. Select Register face to check and save them.');
+            setStatus('All three views are ready. Register your face or retake the photos.');
             save.focus({ preventScroll: true });
         }
         async function scanFrame() {
@@ -203,14 +216,14 @@
                 guidance.drawPreview(video, canvas, context);
                 const { detections } = detector.detectForVideo(canvas, performance.now());
                 const index = Object.keys(views).length;
-                const [pose, poseInstruction, poseLabel] = poses[index];
+                const [pose, , poseLabel] = poses[index];
                 const sample = detections.length === 1 ? guidance.inspectFace(canvas, context, detections[0]) : {
                     message: detections.length ? 'Only one person should be in the frame.' : 'Center your face in the oval.',
                 };
                 if (sample.message || !guidance.matchesPose(sample, pose, front)) {
                     resetStability();
                     updateGuide('searching', sample.message ? 'Adjust your position' : poseLabel);
-                    setStatus(sample.message || poseInstruction);
+                    setStatus(sample.message || '');
                     return;
                 }
                 updateGuide('ready', 'Hold still · scanning');
@@ -242,6 +255,8 @@
             start.disabled = true;
             start.setAttribute('aria-busy', 'true');
             start.textContent = 'Opening camera…';
+            root.dataset.phase = 'opening';
+            visible(cancel, true);
             setStatus('Requesting camera access…');
             try {
                 const opened = await navigator.mediaDevices.getUserMedia({
@@ -261,6 +276,8 @@
                 if (attempt !== requestId) return;
                 lighting?.start(opened);
                 stage.classList.add('is-active');
+                setPhase('capture');
+                stage.scrollIntoView({ block: 'nearest' });
                 wrap.style.display = 'block';
                 wrap.classList.add('face-camera-enter');
                 visible(start, false);
@@ -319,6 +336,11 @@
                 if (attempt !== requestId) return;
                 if (!response.ok || !result.success) throw new Error(result.message || 'The captures did not pass the face checks. Please retake them.');
                 reset();
+                setPhase('saved');
+                root.querySelectorAll('[data-face-pose]').forEach(item => {
+                    item.dataset.complete = 'true';
+                    item.removeAttribute('aria-current');
+                });
                 setStatus(result.message || 'Your three face views were registered securely.', '#34d399');
                 if (done) {
                     visible(start, false);

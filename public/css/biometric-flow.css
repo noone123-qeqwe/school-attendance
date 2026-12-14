@@ -1,530 +1,410 @@
-/* ==========================================================================
-   Osmeña Colleges Biometric Studio — Registration & Verification Design System
-   Covers:
-   - Face Registration (/settings/biometrics/face)
-   - Fingerprint Registration (/settings/biometrics/fingerprint)
-   - Login Face & Fingerprint Verification Modal (#biometricModal)
-   Matched to Osmeña Colleges Deep Burgundy & Embossed Pearl-Silver palette
-   with WCAG 2.2 AA contrast, >= 44px touch targets, and reduced-motion support.
-   ========================================================================== */
-
-.biometric-flow-page {
+/* Student enrollment. The login verification dialog below shares the spinner and motion settings. */
+body.biometric-flow-page {
     --bio-canvas: var(--sf-bg, #0E0709);
-    --bio-surface: var(--sf-surface, #180C10);
-    --bio-surface-2: var(--sf-surface-2, #211116);
-    --bio-surface-3: var(--sf-surface-3, #2A161D);
-    --bio-seal-mid: var(--sf-brand, #4E1C28);
-    --bio-seal-bright: var(--sf-brand-strong, #642535);
-    --bio-rose: var(--sf-rose, #D8BEC4);
-    --bio-silver: var(--sf-text, #F3F0EC);
-    --bio-silver-bright: var(--sf-text, #F3F0EC);
-    --bio-cta-grad: var(--sf-cta-bg, #F3F0EC);
-    --bio-cta-ink: var(--sf-cta-text, #180C10);
-    --bio-border: var(--sf-border, rgba(219, 207, 207, 0.11));
-    --bio-border-strong: var(--sf-border-strong, rgba(219, 207, 207, 0.22));
-    --bio-emerald: var(--sf-emerald, #45C997);
-    --bio-amber: var(--sf-amber, #D99B2B);
-    --bio-danger: var(--sf-danger, #F07184);
-    --bio-sky: var(--sf-sky, #6CB6E8);
-
-    /* Legacy token aliases mapped cleanly */
-    --gold-primary: var(--sf-rose, #D8BEC4);
-    --gold-border: var(--sf-border, rgba(219, 207, 207, 0.11));
-    --gold-subtle: var(--sf-brand-soft, rgba(78, 28, 40, 0.28));
-    --surface-card: var(--sf-surface, #180C10);
-    --text-primary: var(--sf-text, #F3F0EC);
-    --text-secondary: var(--sf-text-secondary, #B8AEAE);
-    --text-muted: var(--sf-text-muted, #A39698);
-
-    margin: 0;
-    min-height: 100%;
+    --bio-accent: #f3b9ab;
+    --bio-line: rgba(237, 204, 203, .15);
+    --bio-soft: #c8b9ba;
+    --text-muted: var(--bio-soft);
+    --bio-radius: 26px;
     min-height: var(--oc-stable-h, 100lvh);
-    background: var(--sf-bg, #0E0709);
-    color: var(--sf-text, #F3F0EC);
-    font: 1rem/1.55 var(--sf-font-sans, 'Inter', system-ui, sans-serif);
-    -webkit-font-smoothing: antialiased;
-}
-
-.biometric-flow-page *,
-.biometric-flow-page *::before,
-.biometric-flow-page *::after {
-    box-sizing: border-box;
+    background:
+        radial-gradient(ellipse at 15% 24%, rgba(104, 35, 52, .20), transparent 56%),
+        var(--bio-canvas);
 }
 
 .biometric-flow {
-    max-width: 48rem;
+    width: min(100%, 1136px);
+    min-width: 0;
     margin: 0 auto;
-    padding: max(16px, var(--sat, env(safe-area-inset-top, 0px))) max(16px, var(--sar, env(safe-area-inset-right, 0px))) max(32px, var(--sab, env(safe-area-inset-bottom, 0px))) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
+    padding: max(32px, var(--sat), calc((var(--oc-stable-h, 100lvh) - 728px) / 2)) max(42px, var(--sar)) max(44px, var(--sab)) max(42px, var(--sal));
 }
 
-/* ── Top Bar & Navigation ─────────────────────────────────────────────────── */
-.biometric-flow-topbar {
+.biometric-flow [hidden] { display: none !important; }
+.biometric-flow :where(h1, h2, p, ol, ul) { margin: 0; }
+.biometric-flow :where(ol, ul) { list-style: none; padding: 0; }
+.biometric-flow :where(a, button, input) { -webkit-tap-highlight-color: transparent; }
+.biometric-flow :where(button, a) { touch-action: manipulation; }
+.biometric-flow .sf-flash { margin-bottom: 18px; }
+.biometric-flow-topbar,
+.bio-methods,
+.bio-methods a,
+.bio-back {
     display: flex;
     align-items: center;
+}
+
+.biometric-flow-topbar {
     justify-content: space-between;
     gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 18px;
+    margin-bottom: 22px;
 }
 
-.biometric-flow-brand-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0;
-    border-radius: 0;
-    background: transparent;
-    border: none;
-    color: #ACA099;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+.bio-back {
+    min-height: 44px;
+    gap: 11px;
+    color: var(--bio-soft);
+    font-size: 14px;
+    font-weight: 520;
 }
 
-.biometric-flow-brand-chip i {
-    color: var(--bio-emerald);
+.bio-back i { font-size: 20px; }
+.bio-back:hover { color: white; }
+.bio-methods {
+    padding: 4px;
+    gap: 3px;
+    background: rgba(255, 255, 255, .025);
+    border: 1px solid var(--bio-line);
+    border-radius: 14px;
 }
 
-.biometric-flow-back,
-.biometric-flow .flow-button {
-    display: inline-flex;
-    align-items: center;
+.bio-methods a {
     justify-content: center;
     gap: 8px;
-    min-height: 44px;
-    padding: 10px 16px;
-    border-radius: 12px;
-    border: 1px solid var(--bio-border);
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 0.9rem;
-    font-weight: 700;
-    text-decoration: none;
-    text-align: center;
-    cursor: pointer;
-    touch-action: manipulation;
-    transition: transform 0.15s ease, background-color 0.18s ease, border-color 0.18s ease, filter 0.18s ease;
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 10px;
+    color: var(--bio-soft);
+    font-weight: 580;
+    font-size: 13px;
+    transition: background-color .2s, color .2s;
 }
 
-.biometric-flow-back:hover,
-.biometric-flow .flow-button:hover:not(:disabled) {
-    background: rgba(122, 26, 26, 0.24);
-    border-color: var(--bio-border-strong);
-    color: #ffffff;
-    transform: translateY(-1px);
+.bio-methods a:hover { color: white; background: var(--sf-hover); }
+.bio-methods i { font-size: 17px; }
+.bio-methods [aria-current] {
+    background: #42212b;
+    box-shadow: inset 0 0 0 1px rgba(250, 202, 196, .16), 0 2px 4px #0003;
+    color: #fff1ed;
+}
+.bio-methods [aria-current] i { color: var(--bio-accent); }
+
+/* The visual and the form share one frame. */
+.biometric-flow-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+    min-height: 526px;
+    background: linear-gradient(120deg, #221318, #1b1014 72%);
+    border: 1px solid var(--bio-line);
+    border-radius: var(--bio-radius);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, .26);
 }
 
-.biometric-flow .flow-primary {
-    background: #ffffff;
-    border-color: rgba(255, 255, 255, 0.58);
-    color: #800000;
-    font-weight: 800;
-    box-shadow: none;
+.bio-visual {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    overflow: hidden;
+    border-radius: var(--bio-radius) 0 0 var(--bio-radius);
+    border-right: 1px solid var(--bio-line);
+    background:
+        radial-gradient(ellipse at 52% 46%, #60222f80, transparent 62%),
+        radial-gradient(ellipse at -10% 108%, #8f3e3d77, transparent 58%),
+        radial-gradient(ellipse at 95% -15%, #6622348a, transparent 55%), #180b10;
 }
 
-.biometric-flow .flow-primary:hover:not(:disabled) {
-    background: #f5f5f5;
-    filter: none;
-    color: #561313;
+.bio-visual::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(#ffd6ca26 .75px, transparent 1px) 50% 50% / 17px 17px;
+    mask-image: linear-gradient(to bottom, #0006, #000 50%, transparent 98%);
 }
 
-.biometric-flow .flow-danger {
-    background: rgba(255, 107, 122, 0.1);
-    border-color: rgba(255, 107, 122, 0.34);
-    color: #ffb3bc;
+.face-camera-stage, .bio-sensor-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 350px;
+    overflow: hidden;
 }
 
-.biometric-flow .flow-danger:hover:not(:disabled) {
-    background: rgba(255, 107, 122, 0.22);
-    border-color: rgba(255, 107, 122, 0.55);
-    color: #ffffff;
+.bio-illustration {
+    position: absolute;
+    inset: 14% 10% 5%;
+    mix-blend-mode: screen;
+    pointer-events: none;
 }
 
-.biometric-flow .flow-button:disabled {
-    opacity: 0.52;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
+.bio-illustration img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    user-select: none;
 }
 
-.biometric-flow .flow-primary:disabled {
-    background: #261B1B !important;
-    color: #ACA099 !important;
-    border-color: rgba(255, 255, 255, 0.12) !important;
-    opacity: 1 !important;
+.bio-sensor-pad { inset: 16% 11% 6%; }
+.bio-sensor-pad.is-unsupported { opacity: .55; filter: grayscale(.7); }
+.bio-viewfinder-corner {
+    --tick: linear-gradient(#f4c6b380 0 0);
+    position: absolute;
+    inset: 17% 17% 9%;
+    pointer-events: none;
+    background:
+        var(--tick) left top, var(--tick) left top,
+        var(--tick) right top, var(--tick) right top,
+        var(--tick) left bottom, var(--tick) left bottom,
+        var(--tick) right bottom, var(--tick) right bottom;
+    background-size: 19px 1px, 1px 19px;
+    background-repeat: no-repeat;
 }
 
-.biometric-flow :is(a, button, input):focus-visible {
-    outline: 2px solid var(--bio-silver);
-    outline-offset: 3px;
+.bio-state-pill, .bio-prompt-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #e6d1d0;
+    font-size: 12.5px;
+    font-weight: 540;
 }
 
-.biometric-flow [hidden] {
-    display: none !important;
+.bio-state-pill {
+    position: absolute;
+    top: 24px;
+    left: 26px;
+    z-index: 3;
 }
 
-/* ── Page Heading ─────────────────────────────────────────────────────────── */
-.biometric-flow-heading {
-    margin-bottom: 20px;
+.bio-state-pill i { font-size: 16px; }
+.bio-state-pill[data-tone="ready"]::before, .bio-state-pill[data-tone="warning"]::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sf-emerald);
+    box-shadow: 0 0 0 4px rgba(69, 201, 151, .12);
 }
 
-.biometric-flow-heading h1 {
-    font-size: clamp(1.55rem, 4.2vw, 2.15rem);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    margin: 0 0 8px;
-    color: var(--text-primary);
-    text-wrap: balance;
+.bio-state-pill[data-tone="warning"]::before {
+    background: #f4b977;
+    box-shadow: 0 0 0 4px rgba(244, 185, 119, .1);
 }
 
-.biometric-flow p {
-    color: var(--text-muted);
+.bio-steps {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px clamp(24px, 4vw, 64px) 34px;
+}
+
+.bio-steps li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #bca7aa;
+    font-size: 13px;
+    font-weight: 560;
+}
+
+.bio-steps li:not(:last-child) { flex: auto; }
+.bio-steps li:not(:last-child)::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    margin: 0 14px 0 6px;
+    background: rgba(255, 216, 210, .22);
+}
+
+.bio-steps span {
+    display: grid;
+    place-items: center;
+    width: 25px;
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 214, 211, .28);
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.bio-steps li[aria-current] { color: #fff6f1; }
+.bio-steps [aria-current] span { background: #ffcec1; color: #301319; box-shadow: 0 0 0 4px #f1b3a41c; }
+.bio-steps [data-complete="true"] span {
+    background: var(--sf-emerald);
+    color: #0c221b;
+    font-size: 0;
+}
+.bio-steps [data-complete="true"] span::before {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-1px) rotate(-45deg);
+}
+
+/* Instructions and a single primary action in each phase. */
+.bio-panel {
+    min-width: 0;
+    align-self: center;
+    padding: clamp(32px, 4.1vw, 54px);
     overflow-wrap: anywhere;
 }
 
-.biometric-flow-heading p {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 0.93rem;
-    max-width: 58ch;
+.bio-panel :is(h1, h2) {
+    font-size: clamp(29px, 3vw, 36px);
+    letter-spacing: -.045em;
+    font-weight: 660;
+    line-height: 1.14;
+    text-wrap: balance;
 }
 
-/* ── Studio Cards ─────────────────────────────────────────────────────────── */
-.biometric-flow-card {
-    min-width: 0;
-    margin-bottom: 18px;
-    padding: clamp(16px, 3.5vw, 26px);
-    border: 1px solid var(--bio-border);
-    border-radius: 16px;
-    background: #1E1515;
-    box-shadow: none;
+.bio-intro {
+    font-size: 15px;
+    line-height: 1.58;
+    margin: 12px 0 0;
+    color: var(--bio-soft);
+    text-wrap: pretty;
 }
 
-.biometric-flow-card h2 {
-    margin: 0 0 6px;
-    font-size: 1.18rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--text-primary);
+.bio-tips {
+    display: grid;
+    gap: 10px;
+    margin: 26px 0;
+    color: #eee0de;
+    font-size: 14px;
 }
 
-.biometric-flow-card p {
-    margin: 0 0 14px;
+.bio-tips li, .bio-privacy-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+.bio-tips i { color: var(--bio-accent); font-size: 18px; line-height: 1.2; }
+.biometric-flow-status, .bio-notice {
+    margin: 16px 0;
+    color: var(--bio-soft);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.biometric-flow-status:empty { display: none; }
+.bio-notice { color: #f1c7a3; }
+.bio-notice a { text-decoration: underline; text-underline-offset: 3px; }
+.bio-privacy-note {
+    font-size: 12.5px;
+    color: #b7a4a9;
+    line-height: 1.55;
+    margin-top: 18px;
+    gap: 8px;
+}
+.bio-privacy-note i { font-size: 15px; line-height: 1.3; }
+.bio-privacy-note a, .bio-consent-card a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    margin: -12px 0;
+    text-underline-offset: 3px;
+    text-decoration: underline;
+    color: var(--bio-accent);
 }
 
+.bio-consent-card {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding-top: 20px;
+    margin: 22px 0 18px;
+    border-top: 1px solid var(--bio-line);
+    font-size: 14px;
+    line-height: 1.5;
+    color: #e0d4d5;
+}
+.bio-consent-card input {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    flex: none;
+    margin: 1px 0 0;
+    border-radius: 6px;
+    border: 1.5px solid #ac8c94;
+    cursor: pointer;
+    background: #11090b;
+    display: grid;
+    place-items: center;
+}
+.bio-consent-card input:checked { background: var(--bio-accent); border-color: var(--bio-accent); }
+.bio-consent-card input:checked::before {
+    content: "";
+    width: 10px;
+    height: 6px;
+    border: solid #33121b;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-1px) rotate(-45deg);
+}
+.bio-consent-card label { cursor: pointer; min-height: 44px; }
+.bio-consent-card:has(input:focus-visible) label { color: white; }
 .biometric-flow-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
 }
-
-.biometric-flow-actions > * {
-    flex: 1 1 auto;
+.biometric-flow-actions > * { flex: 1 1 auto; }
+.bio-panel > .flow-button, #bioDeviceSetup .biometric-flow-actions {
+    margin-top: 26px;
 }
-
-.bio-flow-kicker {
+.biometric-flow .flow-button, .biometric-flow .device-remove-btn {
     display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 8px;
-    padding: 0;
-    border-radius: 0;
-    background: transparent;
-    border: 0;
-    color: #D4AF37;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.bio-flow-title-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin-bottom: 18px;
-}
-
-.bio-flow-title-row > div {
-    min-width: 0;
-}
-
-.bio-flow-title-row h2 {
-    margin: 0 0 5px;
-    font-size: clamp(1.15rem, 3.6vw, 1.4rem);
-    line-height: 1.25;
-}
-
-.bio-flow-title-row p {
-    margin: 0;
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-}
-
-.bio-flow-symbol {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
     justify-content: center;
-    width: auto;
-    height: auto;
-    padding-top: 2px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: #D4AF37;
-    font-size: 1.25rem;
-    box-shadow: none;
-}
-
-/* ── Privacy Note & Consent Card ──────────────────────────────────────────── */
-.bio-privacy-note {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 14px 0 !important;
-    padding: 12px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--text-muted);
-    font-size: 0.83rem;
-    line-height: 1.5;
-}
-
-.bio-privacy-note i {
-    flex: none;
-    margin-top: 2px;
-    color: var(--bio-rose);
-    font-size: 0.96rem;
-}
-
-.bio-privacy-note strong {
-    display: block;
-    margin-bottom: 2px;
-    color: var(--text-primary);
-    font-size: 0.86rem;
-}
-
-.bio-consent-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 13px 15px;
-    border-radius: 10px;
-    background: #181212;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    margin: 0 0 14px;
-    cursor: pointer;
-    font-size: 0.85rem;
-    line-height: 1.5;
-    color: var(--text-secondary);
-    transition: border-color 0.16s ease, background 0.16s ease;
-}
-
-.bio-consent-card:hover {
-    border-color: rgba(212, 175, 55, 0.36);
-}
-
-.bio-consent-card input[type="checkbox"] {
-    margin-top: 2px;
-    flex-shrink: 0;
-    cursor: pointer;
-}
-
-.bio-consent-card a {
-    display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    padding: 10px 4px;
-    margin: -10px -4px;
-    color: #f5dfa8;
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}
-
-.bio-trust-list {
-    display: none;
-}
-
-@media (min-width: 960px) {
-    .bio-trust-list {
-        display: grid;
-        gap: 12px;
-        list-style: none;
-        padding: 18px 0 0;
-        margin: 22px 0 0;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .bio-trust-list li {
-        display: flex;
-        align-items: flex-start;
-        gap: 11px;
-        color: var(--text-muted);
-        font-size: 0.83rem;
-        line-height: 1.48;
-    }
-
-    .bio-trust-list li i {
-        flex: none;
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        display: grid;
-        place-items: center;
-        background: rgba(212, 175, 55, 0.1);
-        border: 1px solid rgba(212, 175, 55, 0.22);
-        color: #d4af37;
-        font-size: 0.88rem;
-        margin-top: 1px;
-    }
-
-    .bio-trust-list li strong {
-        display: block;
-        color: var(--text-primary);
-        font-size: 0.85rem;
-        font-weight: 700;
-        margin-bottom: 1px;
-    }
-}
-
-.bio-withdraw-form {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.bio-withdraw-form .flow-button {
-    width: 100%;
-}
-
-/* ── Step Trackers (Face 3-Pose & Fingerprint 3-Step) ─────────────────────── */
-.face-pose-progress,
-.bio-registration-steps {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    list-style: none;
-    padding: 0;
-    margin: 0 0 16px;
-}
-
-.face-pose-progress li,
-.bio-registration-steps li {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-width: 0;
-    min-height: 40px;
-    padding: 8px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 9px;
-    background: #141010;
-    color: var(--text-muted);
-    font-size: 0.82rem;
-    font-weight: 700;
-    box-shadow: none;
-    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.face-pose-progress li > span:first-child,
-.bio-registration-steps li > span:first-child {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
-    font-size: 0.72rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-}
-
-.face-pose-progress li[aria-current="step"],
-.bio-registration-steps li[aria-current="step"] {
-    border-color: rgba(212, 175, 55, 0.38);
-    background: rgba(122, 26, 26, 0.24);
-    color: #ffffff;
-    box-shadow: none;
-}
-
-.face-pose-progress li[aria-current="step"] > span:first-child,
-.bio-registration-steps li[aria-current="step"] > span:first-child {
-    background: #ffffff;
-    color: var(--bio-cta-ink);
-}
-
-.face-pose-progress li[data-complete="true"],
-.bio-registration-steps li[data-complete="true"] {
-    border-color: rgba(52, 211, 153, 0.36);
-    background: rgba(52, 211, 153, 0.12);
-    color: #6ee7b7;
-}
-
-.face-pose-progress li[data-complete="true"] > span:first-child,
-.bio-registration-steps li[data-complete="true"] > span:first-child {
-    background: rgba(52, 211, 153, 0.22);
-    color: #34d399;
-    font-size: 0;
-}
-
-.face-pose-progress li[data-complete="true"] > span:first-child::after,
-.bio-registration-steps li[data-complete="true"] > span:first-child::after {
-    content: "✓";
-    font-size: 0.84rem;
-}
-
-/* ── Face Registration Studio Layout & Optical HUD ────────────────────────── */
-.biometric-flow #cameraFacePoseInstruction {
-    margin: 0 0 12px;
-    padding: 0 2px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--text-primary);
-    font-size: 0.92rem;
+    gap: 9px;
+    min-height: 48px;
+    border-radius: 12px;
+    background: #ffffff07;
+    border: 1px solid var(--sf-border-strong);
+    color: var(--sf-text);
+    padding: 11px 18px;
+    font: inherit;
     font-weight: 600;
-    line-height: 1.45;
+    font-size: 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color .18s, box-shadow .18s;
 }
-
-.biometric-flow #cameraFaceStatus {
-    margin: 0 0 14px;
-    padding: 2px 0 2px 12px;
-    border: 0;
-    border-left: 2px solid rgba(212, 175, 55, 0.48);
-    border-radius: 0;
+.biometric-flow .flow-button i { font-size: 18px; line-height: 1; }
+.biometric-flow .flow-button:hover:not(:disabled) { background: var(--sf-hover); }
+.biometric-flow .flow-primary {
+    background: #fac6b7;
+    border-color: transparent;
+    color: #31131a;
+    min-height: 52px;
+    font-size: 15px;
+    font-weight: 680;
+}
+.biometric-flow .flow-primary:hover:not(:disabled) { background: #ffdbcc; box-shadow: 0 5px 22px #ed987f20; }
+.biometric-flow button:disabled { cursor: not-allowed; }
+.biometric-flow .flow-primary:disabled { background: #805352; color: #f1ddda; }
+.biometric-flow .flow-danger, .biometric-flow .device-remove-btn {
     background: transparent;
-    color: var(--text-secondary);
-    font-size: 0.85rem;
-    line-height: 1.48;
-    min-height: 1.4em;
-    overflow-wrap: anywhere;
+    border-color: transparent;
+    font-size: 13px;
+    color: #ed9eaa;
+}
+.biometric-flow .device-remove-btn:hover:not(:disabled), .biometric-flow .flow-danger:hover:not(:disabled) {
+    background: var(--sf-danger-bg);
 }
 
-.biometric-flow #cameraFaceStatus:empty {
-    display: none;
+/* Face capture and review */
+#cameraFacePoseInstruction,
+#cameraFaceEnrollment:not([data-phase="idle"]) .bio-prep,
+#cameraFaceEnrollment:not([data-phase="idle"]):not([data-phase="review"]) .bio-consent-card,
+#cameraFaceEnrollment:not([data-phase="idle"]) .bio-privacy-note,
+.face-camera-stage.is-active .face-camera-placeholder,
+.face-camera-stage.is-active .bio-viewfinder-corner { display: none; }
+#cameraFaceEnrollment[data-phase="capture"] #cameraFacePoseInstruction { display: block; }
+#cameraFaceEnrollment[data-phase="review"] #cameraFaceSaveBtn { flex-basis: 100%; }
+#cameraFaceEnrollment[data-phase="saved"] .biometric-flow-status { margin: 16px 0 22px; }
+.bio-withdraw-form { text-align: right; margin-top: 14px; }
+.face-camera-stage.is-active .bio-state-pill {
+    top: 14px;
+    left: 14px;
+    padding: 4px 10px;
+    background: #160c10cc;
+    border-radius: 16px;
+    color: white;
 }
-
-.biometric-camera-preview {
-    position: relative;
-    overflow: hidden;
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    max-height: min(56dvh, 34rem);
-    margin: 0 auto 14px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 18px;
-    background: #070305;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
-}
-
+.biometric-camera-preview { position: absolute; inset: 0; overflow: hidden; background: #0c0709; }
 .biometric-camera-preview video {
     display: block;
     width: 100%;
@@ -532,21 +412,13 @@
     object-fit: cover;
     transform: scaleX(-1);
 }
-
-.bio-viewfinder-corner {
-    position: absolute;
-    width: 22px;
-    height: 22px;
-    border-color: rgba(255, 255, 255, 0.72);
-    border-style: solid;
-    pointer-events: none;
-    z-index: 3;
+.bio-panel .camera-light-controls {
+    margin: 14px 0;
+    background: #ffffff05;
+    border-color: var(--bio-line);
 }
-
-.bio-viewfinder-corner.tl { top: 14px; left: 14px; border-width: 2.5px 0 0 2.5px; border-top-left-radius: 8px; }
-.bio-viewfinder-corner.tr { top: 14px; right: 14px; border-width: 2.5px 2.5px 0 0; border-top-right-radius: 8px; }
-.bio-viewfinder-corner.bl { bottom: 14px; left: 14px; border-width: 0 0 2.5px 2.5px; border-bottom-left-radius: 8px; }
-.bio-viewfinder-corner.br { bottom: 14px; right: 14px; border-width: 0 2.5px 2.5px 0; border-bottom-right-radius: 8px; }
+.bio-panel .camera-light-controls input[type="range"] { accent-color: var(--bio-accent); }
+#cameraFaceEnrollment[data-phase="capture"] .biometric-flow-status { min-height: 3.1em; }
 
 .biometric-face-guide {
     position: absolute;
@@ -562,7 +434,8 @@
 }
 
 .biometric-face-guide > span:first-child {
-    margin-top: 72%;
+    position: absolute;
+    bottom: 14%;
     padding: 5px 12px;
     border: 1px solid rgba(255, 255, 255, 0.28);
     border-radius: 999px;
@@ -582,7 +455,7 @@
     right: 9%;
     height: 2px;
     border-radius: 999px;
-    background: #D4AF37;
+    background: var(--bio-accent);
     box-shadow: none;
     opacity: 0;
     pointer-events: none;
@@ -673,605 +546,151 @@
     animation: face-capture-flash 0.34s ease-out both;
 }
 
-.face-registration-page .face-camera-stage {
-    display: grid;
-    place-items: center;
-    min-width: 0;
-}
 
-.face-registration-page .face-camera-stage:not(.is-active) {
-    align-content: center;
-    justify-items: center;
-    gap: 16px;
-    min-height: 290px;
-    padding: 28px 20px;
-    border: 1.5px dashed rgba(255, 255, 255, 0.22);
-    border-radius: 14px;
-    background: #141010;
-}
-
-.face-registration-page .face-camera-placeholder {
-    display: grid;
-    justify-items: center;
-    gap: 6px;
-    text-align: center;
-}
-
-.face-registration-page .face-camera-placeholder-icon {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    margin-bottom: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 14px;
-    background: #261B1B;
-    color: #D4AF37;
-    font-size: 1.55rem;
-    box-shadow: none;
-}
-
-.face-registration-page .face-camera-placeholder strong {
-    font-size: 1.05rem;
-    font-weight: 800;
-    color: var(--text-primary);
-}
-
-.face-registration-page .face-camera-placeholder > span:last-child {
-    color: var(--text-muted);
-    font-size: 0.84rem;
-    max-width: 32ch;
-}
-
-.face-registration-page .face-camera-stage.is-active .face-camera-placeholder {
-    display: none;
-}
-
-.face-registration-page #cameraFaceStartBtn {
-    width: min(100%, 20rem);
-    min-height: 52px;
-}
-
-/* Mobile Face Studio: place required consent visibly above Start face scan */
-@media (max-width: 959.98px) {
-    .face-registration-page .bio-face-studio-grid {
-        display: flex;
-        flex-direction: column-reverse;
-        gap: 14px;
-    }
-
-    .face-registration-page .face-camera-stage:not(.is-active) {
-        min-height: 210px;
-        padding: 18px 16px;
-        gap: 12px;
-    }
-
-    .face-registration-page .bio-privacy-note {
-        margin: 0 0 10px !important;
-        padding: 10px 12px;
-    }
-
-    .face-registration-page .bio-consent-card {
-        margin-bottom: 0;
-        padding: 11px 13px;
-    }
-}
-
-/* Desktop Face Studio 2-Column Split */
-@media (min-width: 960px) {
-    .face-registration-page .biometric-flow {
-        max-width: 1180px;
-    }
-
-    .face-registration-page .bio-face-studio-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.9fr);
-        gap: 24px;
-        align-items: start;
-    }
-
-    .face-registration-page .face-camera-stage:not(.is-active) {
-        min-height: 410px;
-    }
-
-    .face-registration-page #cameraFacePreviewWrap {
-        min-height: 410px;
-        margin-bottom: 0;
-    }
-}
-
-/* ── Device Passkey & Biometric Registration Studio ───────────────────────── */
-.bio-sensor-stage {
+/* Device registration */
+.bio-field-group { margin-top: 26px; }
+.bio-field-group label {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 20px 16px;
-    margin-bottom: 16px;
-    border-radius: 12px;
-    background: #181212;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    transition: border-color 0.2s ease, background-color 0.2s ease;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 580;
 }
-
-.bio-sensor-stage[data-state="ready"] {
-    border-color: rgba(212, 175, 55, 0.22);
-}
-
-.bio-sensor-stage[data-state="unsupported"],
-.bio-sensor-stage[data-state="error"] {
-    border-color: rgba(248, 113, 113, 0.32);
-}
-
-.bio-sensor-stage[data-state="cancelled"] {
-    border-color: rgba(251, 191, 36, 0.34);
-}
-
-.bio-sensor-pad {
-    position: relative;
-    width: auto;
-    height: auto;
-    border-radius: 0;
-    display: inline-grid;
-    place-items: center;
-    margin-bottom: 10px;
-    background: transparent;
-    border: 0;
-    color: #FAF8F5;
-    font-size: 2rem;
-    box-shadow: none;
-}
-
-.bio-sensor-pad.is-ready {
-    border: 0;
-    background: transparent;
-    color: #34d399;
-}
-
-.bio-sensor-pad.is-awaiting {
-    border: 0;
-    background: transparent;
-    color: #D4AF37;
-}
-
-.bio-sensor-pad.is-unsupported {
-    border: 0;
-    background: transparent;
-    color: #fbbf24;
-}
-
-.bio-state-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-    padding: 0;
-    border-radius: 0;
-    font-size: 0.76rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    border: 0;
-    background: transparent;
-    color: var(--text-secondary);
-}
-
-.bio-state-pill[data-tone="ready"] {
-    border: 0;
-    background: transparent;
-    color: #34d399;
-}
-
-.bio-state-pill[data-tone="awaiting"] {
-    border-color: rgba(125, 211, 252, 0.38);
-    background: rgba(125, 211, 252, 0.12);
-    color: #bae6fd;
-}
-
-.bio-state-pill[data-tone="warning"] {
-    border-color: rgba(251, 191, 36, 0.4);
-    background: rgba(251, 191, 36, 0.12);
-    color: #fde68a;
-}
-
-.bio-state-pill[data-tone="error"] {
-    border-color: rgba(255, 107, 122, 0.4);
-    background: rgba(255, 107, 122, 0.12);
-    color: #ffb3bc;
-}
-
-.bio-field-group {
-    margin: 0 0 14px;
-    text-align: left;
-}
-
-.bio-field-label {
-    display: block;
-    margin-bottom: 6px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--text-secondary);
-}
-
+.bio-field-group label span { font-weight: 450; font-size: 12px; color: var(--bio-soft); }
+.bio-input-wrap { position: relative; display: flex; align-items: center; }
+.bio-input-wrap i { position: absolute; left: 15px; font-size: 18px; color: var(--bio-soft); }
 .bio-text-input {
     width: 100%;
-    min-height: 44px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    border: 1px solid var(--bio-border);
-    background: rgba(28, 18, 18, 0.72);
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 0.9rem;
-}
-
-.bio-text-input::placeholder {
-    color: var(--text-muted);
-}
-
-.bio-alt-auth-box {
-    margin-top: 14px;
-    padding: 12px 14px;
-    border-radius: 14px;
-    border: 1px solid rgba(251, 191, 36, 0.28);
-    background: rgba(251, 191, 36, 0.08);
-    color: var(--text-secondary);
-    font-size: 0.84rem;
-    text-align: left;
-}
-
-.bio-alt-auth-box strong {
-    display: block;
-    color: #fde68a;
-    margin-bottom: 4px;
-}
-
-.bio-alt-auth-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-}
-
-.bio-sensor-caption {
-    font-size: 0.96rem;
-    font-weight: 800;
-    color: var(--text-primary);
-    margin: 0 0 4px;
-}
-
-.bio-sensor-sub {
-    font-size: 0.83rem;
-    color: var(--text-muted);
-    margin: 0;
-    max-width: 44ch;
-}
-
-.biometric-flow #startBioBtn {
-    width: 100%;
-    min-height: 52px;
-}
-
-.bio-flow-waiting {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    margin: 8px auto 16px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 14px;
-    background: #261B1B;
-}
-
-.biometric-flow #bioScanningView,
-.biometric-flow #bioSuccessView {
-    text-align: center;
-}
-
-.biometric-flow #bioScanningView .flow-button,
-.biometric-flow #bioSuccessView .flow-button {
-    width: 100%;
-    margin-top: 8px;
-}
-
-.bio-flow-result-icon {
-    display: grid;
-    place-items: center;
-    width: 60px;
-    height: 60px;
-    margin: 4px auto 14px;
-    border: 1.5px solid currentColor;
-    border-radius: 18px;
-    font-size: 1.65rem;
-}
-
-.bio-flow-result-icon.is-success {
-    color: #34d399;
-    background: rgba(52, 211, 153, 0.14);
-}
-
-.bio-flow-result-icon.is-error {
-    color: #ff6b7a;
-    background: rgba(255, 107, 122, 0.14);
-}
-
-.fingerprint-registration-page #bioErrorView {
-    padding: clamp(16px, 3vw, 22px);
-    border: 1px solid rgba(255, 107, 122, 0.38);
-    border-radius: 16px;
-    background: rgba(255, 107, 122, 0.08);
-    text-align: left;
-}
-
-.fingerprint-registration-page .bio-error-heading {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.fingerprint-registration-page #bioErrorView .bio-flow-result-icon {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    margin: 0;
-    border-radius: 12px;
-    font-size: 1.25rem;
-}
-
-.fingerprint-registration-page #bioErrorDesc {
-    margin: 10px 0 16px;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
-}
-
-.fingerprint-registration-page .bio-error-actions {
-    display: flex;
-    justify-content: flex-end;
-}
-
-/* ── Registered Credentials Vault ─────────────────────────────────────────── */
-.bio-section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.bio-section-heading h2 {
-    margin: 0 0 3px;
-}
-
-.bio-section-heading p {
-    margin: 0;
-    font-size: 0.85rem;
-}
-
-.bio-section-heading > i {
-    flex: none;
-    width: auto;
-    height: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0;
-    background: transparent;
-    border: none;
-    color: #D4AF37;
-    font-size: 1.15rem;
-}
-
-.biometric-flow .device-count {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 0 14px;
-    padding: 0;
-    border-radius: 0;
-    background: transparent;
-    border: none;
-    color: #ACA099;
-    font-size: 0.78rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.biometric-flow .device-count.is-active {
-    background: rgba(52, 211, 153, 0.14);
-    border-color: rgba(52, 211, 153, 0.34);
-    color: #6ee7b7;
-}
-
-.biometric-flow .device-count.is-error {
-    background: rgba(255, 107, 122, 0.14);
-    border-color: rgba(255, 107, 122, 0.34);
-    color: #ffb3bc;
-}
-
-.bio-device-loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    min-height: 76px;
-    padding: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 14px;
-    background: rgba(28, 18, 18, 0.45);
-    color: var(--text-muted);
-    font-size: 0.86rem;
-}
-
-.bio-device-banner {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 13px 16px;
-    border-radius: 14px;
-    margin-bottom: 14px;
-    font-size: 0.86rem;
-    font-weight: 600;
-}
-
-.bio-device-banner.is-active {
-    background: rgba(52, 211, 153, 0.12);
-    border: 1px solid rgba(52, 211, 153, 0.3);
-    color: #6ee7b7;
-}
-
-.bio-device-banner.is-warn {
-    background: rgba(251, 191, 36, 0.12);
-    border: 1px solid rgba(251, 191, 36, 0.3);
-    color: #fde68a;
-}
-
-.bio-device-empty {
-    text-align: center;
-    padding: 28px 20px;
-    border-radius: 16px;
-    background: rgba(28, 18, 18, 0.45);
-    border: 1.5px dashed rgba(255, 255, 255, 0.2);
-    color: var(--text-muted);
-}
-
-.bio-device-empty i {
-    font-size: 2.3rem;
-    color: var(--bio-rose);
-    opacity: 0.65;
-    display: block;
-    margin-bottom: 10px;
-}
-
-.bio-device-empty strong {
-    display: block;
-    color: var(--text-primary);
-    font-size: 0.95rem;
-    margin-bottom: 4px;
-}
-
-.bio-device-error {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 18px 16px;
-    text-align: center;
-    border: 1px solid rgba(255, 107, 122, 0.32);
-    border-radius: 14px;
-    background: rgba(255, 107, 122, 0.08);
-    color: var(--text-primary);
-}
-
-.biometric-flow .device-item-card {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 10px;
-    padding: 14px 16px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 14px;
-    background: rgba(28, 18, 18, 0.52);
-    transition: border-color 0.16s ease, background 0.16s ease;
-}
-
-.biometric-flow .device-item-card:hover {
-    border-color: rgba(255, 255, 255, 0.28);
-    background: rgba(39, 14, 23, 0.65);
-}
-
-.biometric-flow .device-item-left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-}
-
-.biometric-flow .device-item-icon {
-    width: 40px;
-    height: 40px;
-    flex: none;
+    min-height: 50px;
     border-radius: 11px;
+    padding: 10px 14px 10px 44px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--sf-text);
+    border: 1px solid var(--sf-border-strong);
+    background: #10090b;
+}
+.bio-text-input:focus { border-color: var(--bio-accent); }
+#startBioBtn { width: 100%; }
+#bioRegistrationControls .bio-consent-card { border-top: none; padding-top: 0; }
+.bio-prompt-label, .bio-result { display: flex; margin-bottom: 20px; }
+.bio-result { font-size: 44px; color: var(--sf-emerald); }
+#bioErrorView .bio-result { color: var(--sf-danger); }
+.bio-panel .biometric-spinner, .bio-state-pill .biometric-spinner { width: 15px; height: 15px; border-width: 2px; }
+.bio-devices { margin: 28px 0 0; padding: 0 4px; }
+.bio-section-heading, .device-item-card, .device-item-left, .device-item-meta,
+.bio-device-loading, .bio-device-error, .bio-device-empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.bio-section-heading > i { font-size: 21px; color: var(--sf-rose); }
+.bio-section-heading h2 { font-size: 18px; font-weight: 620; letter-spacing: -.025em; }
+.device-count { margin-left: auto; font-size: 12px; color: var(--bio-soft); }
+.device-count.is-active, .device-meta-verified i { color: var(--sf-emerald); }
+.device-count.is-error { color: var(--sf-danger); }
+.bio-devices #deviceList { margin-top: 12px; border-top: 1px solid var(--bio-line); }
+.bio-device-loading, .bio-device-error, .bio-device-empty {
+    padding: 18px 0;
+    color: var(--bio-soft);
+    flex-wrap: wrap;
+    font-size: 14px;
+}
+.device-item-card { padding: 16px 0; justify-content: space-between; }
+.device-item-card + .device-item-card { border-top: 1px solid var(--bio-line); }
+.device-item-left, .device-item-info { min-width: 0; overflow-wrap: anywhere; }
+.device-item-name { font-size: 15px; font-weight: 590; }
+.device-item-icon {
+    flex: none;
     display: grid;
     place-items: center;
-    background: rgba(122, 26, 26, 0.24);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    color: #ffffff;
-    font-size: 1.1rem;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--bio-line);
+    background: var(--sf-surface);
+    color: var(--bio-accent);
+    border-radius: 12px;
+    font-size: 20px;
+}
+.device-item-meta { margin-top: 4px; font-size: 12px; line-height: 1.5; gap: 4px 9px; flex-wrap: wrap; color: var(--bio-soft); }
+.device-meta-verified i { margin-right: 6px; }
+.biometric-flow .device-remove-btn { flex: none; padding: 8px 10px; }
+.biometric-flow-page dialog::backdrop { background: rgba(8, 3, 4, .75); backdrop-filter: blur(6px); }
+
+@media (max-width: 970px) {
+    .biometric-flow { padding-inline: max(24px, var(--sal)) max(24px, var(--sar)); }
+    .biometric-flow-card { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+    .bio-panel { padding: 30px 26px; }
+    .bio-viewfinder-corner { inset-inline: 10%; }
+    .bio-steps { padding-inline: 20px; }
+    .bio-steps li { gap: 6px; font-size: 12px; }
+    .bio-steps li:not(:last-child)::after { margin: 0 8px 0 2px; }
+    .bio-illustration { inset-inline: 4%; }
+    .biometric-face-guide { inset: 16% 14%; }
 }
 
-.biometric-flow .device-item-info {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.biometric-flow .device-item-name {
-    font-weight: 700;
-    color: var(--text-primary);
-    font-size: 0.94rem;
-}
-
-.biometric-flow .device-item-meta {
-    color: var(--text-muted);
-    font-size: 0.78rem;
-    margin-top: 2px;
-}
-
-.biometric-flow .device-remove-btn {
-    min-height: 40px;
-    min-width: 44px;
-    padding: 7px 13px;
-    border: 1px solid rgba(255, 107, 122, 0.3);
-    border-radius: 10px;
-    background: rgba(255, 107, 122, 0.08);
-    color: #ffb3bc;
-    font: inherit;
-    font-size: 0.8rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-.biometric-flow .device-remove-btn:hover {
-    background: rgba(255, 107, 122, 0.2);
-    border-color: rgba(255, 107, 122, 0.55);
-    color: #ffffff;
-}
-
-/* Desktop Fingerprint 2-Column Studio */
-@media (min-width: 960px) {
-    .fingerprint-registration-page .biometric-flow {
-        max-width: 1120px;
-        display: grid;
-        grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.75fr);
-        grid-template-rows: auto auto 1fr;
-        column-gap: 32px;
-        row-gap: 16px;
-        align-items: start;
+@media (max-width: 760px) {
+    .biometric-flow {
+        width: min(100%, 570px);
+        padding: max(14px, var(--sat)) max(16px, var(--sar)) max(24px, var(--sab)) max(16px, var(--sal));
+        --bio-radius: 20px;
     }
-
-    .fingerprint-registration-page .biometric-flow-topbar {
-        grid-column: 1 / -1;
-        grid-row: 1;
-        margin-bottom: 4px;
+    .biometric-flow-topbar { margin-bottom: 14px; }
+    .bio-back { justify-content: center; width: 44px; min-height: 44px; border-radius: 12px; background: #ffffff09; border: 1px solid var(--bio-line); }
+    .bio-back span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; white-space: nowrap; overflow: hidden; }
+    .bio-methods a { padding: 0 clamp(10px, 3.5vw, 16px); min-height: 44px; font-size: 13px; gap: 6px; }
+    .biometric-flow-card { grid-template-columns: minmax(0, 1fr); min-height: auto; }
+    .bio-visual {
+        border-radius: var(--bio-radius) var(--bio-radius) 0 0;
+        border: none;
+        border-bottom: 1px solid var(--bio-line);
     }
+    .face-camera-stage, .bio-sensor-stage { min-height: 0; height: clamp(170px, 26svh, 250px); }
+    .face-camera-stage.is-active { height: clamp(250px, 40svh, 390px); }
+    .bio-state-pill { top: 12px; left: 16px; font-size: 11px; gap: 6px; }
+    .bio-state-pill i { font-size: 13px; }
+    .bio-illustration { inset: 11% 12% 0; }
+    .bio-viewfinder-corner { inset: 16% 20% 5%; }
+    .bio-steps { padding: 8px clamp(20px, 8vw, 50px) 18px; }
+    .bio-steps span { width: 22px; font-size: 11px; }
+    .bio-panel { padding: 23px 22px; }
+    .bio-panel :is(h1, h2) { font-size: 26px; }
+    .bio-intro { font-size: 14px; margin-top: 8px; line-height: 1.5; }
+    .bio-tips { font-size: 13px; margin: 17px 0; gap: 9px; }
+    .bio-tips li { gap: 9px; }
+    .bio-tips i { font-size: 16px; }
+    .bio-field-group { margin-top: 18px; }
+    .bio-consent-card { margin: 16px 0; padding-top: 16px; font-size: 13px; gap: 10px; }
+    .bio-privacy-note { margin-top: 14px; font-size: 12px; }
+    .bio-devices { margin-top: 22px; }
+    .bio-section-heading { gap: 8px; }
+    .bio-section-heading h2 { font-size: 16px; }
+    .bio-section-heading > i { font-size: 18px; }
+    .device-item-icon, .device-meta-dot { display: none; }
+    .device-item-meta { display: grid; }
+    .device-item-card { gap: 4px; }
+    .bio-withdraw-form { text-align: center; }
+    .biometric-face-guide { inset: 11% 24%; }
+    #cameraFaceEnrollment[data-phase="capture"] h1 { font-size: 21px; }
+}
 
-    .fingerprint-registration-page .biometric-flow-heading {
-        grid-column: 1;
-        grid-row: 2;
-        margin-bottom: 0;
-    }
+@media (max-width: 370px) {
+    .bio-methods a { padding: 0 9px; font-size: 12px; }
+    .bio-panel { padding: 20px 16px; }
+    .bio-steps { padding-inline: 18px; }
+    .bio-steps li { gap: 4px; }
+    .bio-viewfinder-corner { inset-inline: 15%; }
+}
 
-    .fingerprint-registration-page .biometric-flow > .biometric-flow-card:first-of-type {
-        grid-column: 2;
-        grid-row: 2;
-    }
-
-    .fingerprint-registration-page .biometric-flow > .biometric-flow-card:nth-of-type(2) {
-        grid-column: 2;
-        grid-row: 3;
-    }
+@media (prefers-reduced-motion: no-preference) {
+    .bio-illustration img { animation: bio-reveal .5s ease-out; }
+    .bio-steps span { transition: background-color .2s, box-shadow .2s; }
+}
+@keyframes bio-reveal {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
 }
 
 /* ── Shared Spinner & Animations ──────────────────────────────────────────── */
@@ -1551,15 +970,6 @@
 /* ── Mobile & Reduced Motion Polish ───────────────────────────────────────── */
 @media (max-width: 575px) {
     #biometricModal { align-items: flex-end; }
-    .fingerprint-registration-page .bio-error-actions { justify-content: stretch; }
-    .fingerprint-registration-page #retryBtn { width: 100%; }
-}
-
-@media (max-width: 390px) {
-    .face-pose-progress,
-    .bio-registration-steps { gap: 6px; }
-    .face-pose-progress li,
-    .bio-registration-steps li { padding: 8px 4px; font-size: 0.76rem; gap: 5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -27,20 +27,19 @@
 <body class="sf-body biometric-flow-page @yield('pageClass')">
     <main class="biometric-flow">
         <div class="biometric-flow-topbar">
-            <a class="sf-btn sf-btn-ghost" href="{{ route('settings') }}#tab-biometrics">
+            <a class="bio-back" href="{{ route('settings') }}#tab-biometrics" title="Back to Biometrics">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
                 <span>Back to Biometrics</span>
             </a>
-            <span class="sf-pill is-emerald">
-                <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
-                <span>Biometric Verification</span>
-            </span>
+            <nav class="bio-methods" aria-label="Biometric Verification">
+                <a href="{{ route('settings.biometrics.face') }}" @if(request()->routeIs('settings.biometrics.face')) aria-current="page" @endif>
+                    <i class="bi bi-person-bounding-box" aria-hidden="true"></i> Face
+                </a>
+                <a href="{{ route('settings.biometrics.fingerprint') }}" @if(request()->routeIs('settings.biometrics.fingerprint')) aria-current="page" @endif>
+                    <i class="bi bi-fingerprint" aria-hidden="true"></i> Fingerprint
+                </a>
+            </nav>
         </div>
-        <header class="biometric-flow-heading">
-            <h1>@yield('title')</h1>
-            <p>@yield('description')</p>
-            @yield('aside_notes')
-        </header>
         @if(session('success'))
             <div class="sf-flash is-success" role="status">{{ session('success') }}</div>
         @endif

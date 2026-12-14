@@ -3468,15 +3468,62 @@ a.sf-minical-day:hover {
 /* Settings Biometrics 2-Col */
 .sf-bio-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
 }
 
 .sf-bio-card {
-    padding: 18px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
+    overflow-wrap: anywhere;
+    background: linear-gradient(140deg, var(--sf-surface-2), var(--sf-surface));
+    border-radius: 18px;
+}
+
+.sf-bio-card > div:first-child {
+    position: relative;
+    isolation: isolate;
+    min-height: 140px;
+    margin: -20px -20px 2px;
+    padding: 18px;
+    border-radius: 17px 17px 0 0;
+    border-bottom: 1px solid var(--sf-border);
+    background:
+        radial-gradient(#ffd6ca18 .75px, transparent 1px) 50% 50% / 15px 15px,
+        radial-gradient(ellipse at top left, #54212c, transparent 80%), #190c11;
+}
+
+.sf-bio-card:has(#studentFingerprintRegistrationLink) { --bio-art: url("../images/registration-fingerprint.webp"); }
+.sf-bio-card:has(#studentFaceRegistrationLink) { --bio-art: url("../images/registration-face.webp"); }
+
+@supports selector(:has(*)) {
+    .sf-bio-card .sf-bio-icon {
+        width: min(48%, 116px);
+        height: 110px;
+        background: var(--bio-art) center / contain no-repeat;
+        mix-blend-mode: screen;
+        border: 0;
+    }
+    .sf-bio-card .sf-bio-icon svg { display: none; }
+}
+
+.sf-bio-card .sf-pill { align-self: flex-start; }
+.sf-bio-card .sf-btn {
+    min-height: 44px;
+    border: 1px solid var(--sf-border-accent);
+    background: var(--sf-brand-soft);
+    color: #ffcec1;
+}
+.sf-bio-card .sf-btn:hover, .sf-bio-card .sf-btn:focus-visible {
+    background: #fac6b7;
+    color: #31131a;
+}
+
+@media (max-width: 600px) {
+    .sf-bio-card > div:first-child { min-height: 96px; padding: 12px 18px; }
+    .sf-bio-card .sf-bio-icon { width: 82px; height: 76px; }
 }
 
 .sf-bio-icon {
