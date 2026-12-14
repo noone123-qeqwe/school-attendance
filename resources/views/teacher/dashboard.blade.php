@@ -400,52 +400,82 @@
 
                         <div class="tf-lm-metrics">
                             <div class="tf-lm-counters">
-                                <div class="tf-lm-stat-box">
+                                <div class="tf-lm-stat-box is-emerald">
                                     <span class="tf-lm-stat-num is-emerald tf-mono" id="lmPresentCount">{{ $lmPresent }}</span>
-                                    <span class="tf-lm-stat-lbl is-emerald">Present</span>
+                                    <span class="tf-lm-stat-lbl is-emerald"><span class="tf-lm-dot is-emerald" aria-hidden="true"></span>Present</span>
                                 </div>
-                                <div class="tf-lm-stat-box">
+                                <div class="tf-lm-stat-box is-amber">
                                     <span class="tf-lm-stat-num is-amber tf-mono" id="lmLateCount">{{ $lmLate }}</span>
-                                    <span class="tf-lm-stat-lbl is-amber">Late</span>
+                                    <span class="tf-lm-stat-lbl is-amber"><span class="tf-lm-dot is-amber" aria-hidden="true"></span>Late</span>
                                 </div>
-                                <div class="tf-lm-stat-box">
+                                <div class="tf-lm-stat-box is-neutral">
                                     <span class="tf-lm-stat-num tf-mono" id="lmUnmarkedCount">{{ $lmUnmarked }}</span>
-                                    <span class="tf-lm-stat-lbl">Unmarked</span>
+                                    <span class="tf-lm-stat-lbl"><span class="tf-lm-dot is-neutral" aria-hidden="true"></span>Unmarked</span>
                                 </div>
                             </div>
 
-                            <div class="tf-lm-progress-meta" id="lmCheckedInMeta">
-                                {{ $liveMonitorData['checked_in_pct'] }}% checked in ({{ $liveMonitorData['checked_in_count'] }}/{{ $liveMonitorData['roster_count'] }})
-                            </div>
-                            <div class="tf-lm-progress-bar" aria-hidden="true">
-                                <span class="tf-lm-seg-present" id="lmBarPresent" style="width: {{ $lmPresentPct }}%;"></span>
-                                <span class="tf-lm-seg-late" id="lmBarLate" style="width: {{ $lmLatePct }}%;"></span>
+                            <div class="tf-lm-progress-block">
+                                <div class="tf-lm-progress-head">
+                                    <span class="tf-lm-progress-meta" id="lmCheckedInMeta">
+                                        Checked in ({{ $liveMonitorData['checked_in_count'] }}/{{ $liveMonitorData['roster_count'] }} students)
+                                    </span>
+                                    <span class="tf-lm-progress-pct tf-mono is-emerald" id="lmCheckedInPct">{{ $liveMonitorData['checked_in_pct'] }}%</span>
+                                </div>
+                                <div class="tf-lm-progress-bar" aria-hidden="true">
+                                    <span class="tf-lm-seg-present" id="lmBarPresent" style="width: {{ $lmPresentPct }}%;"></span>
+                                    <span class="tf-lm-seg-late" id="lmBarLate" style="width: {{ $lmLatePct }}%;"></span>
+                                </div>
                             </div>
                         </div>
 
                         <div class="tf-lm-feed">
                             <div class="tf-lm-feed-head">
-                                <span>Recent Check-Ins</span>
+                                <span class="tf-lm-feed-title">Recent Check-Ins</span>
                                 @if($liveMonitorData['gps_verified'])
-                                    <span class="tf-lm-gps-tag">GPS Verified</span>
+                                    <span class="tf-lm-gps-pill">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                        <span>GPS Verified</span>
+                                    </span>
                                 @endif
                             </div>
                             <div class="tf-lm-feed-list" id="lmRecentFeed">
                                 @forelse($liveMonitorData['recent_checkins'] as $ci)
+                                    @php
+                                        $ciInitials = collect(preg_split('/\s+/', trim((string) ($ci['name'] ?? 'S'))))
+                                            ->filter()->take(2)->map(fn ($p) => strtoupper(mb_substr($p, 0, 1)))->implode('') ?: 'ST';
+                                    @endphp
                                     <div class="tf-lm-feed-row">
                                         <div class="tf-lm-feed-user">
+                                            <span class="tf-lm-feed-avatar" aria-hidden="true">{{ $ciInitials }}</span>
                                             <span class="tf-lm-feed-name">{{ $ci['name'] }}</span>
                                             <span class="tf-lm-feed-time tf-mono">&middot; {{ $ci['time'] }}</span>
                                         </div>
                                         <span class="tf-status-tag {{ $ci['status'] === 'Late' ? 'is-amber' : 'is-emerald' }}">{{ $ci['status'] }}</span>
                                     </div>
                                 @empty
-                                    <div class="tf-lm-feed-empty">Waiting for students to scan QR…</div>
+                                    <div class="tf-lm-feed-ready">
+                                        <div class="tf-lm-ready-icon is-emerald" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+                                        </div>
+                                        <div class="tf-lm-ready-copy">
+                                            <div class="tf-lm-ready-title">Listening for student scans&hellip;</div>
+                                            <div class="tf-lm-ready-sub">Verified check-ins stream here live.</div>
+                                        </div>
+                                    </div>
                                 @endforelse
                             </div>
                         </div>
                     </div>
                 @else
+                    @php
+                        $todayOnTimeCount = max(0, (int) ($totalPresent ?? 0) - (int) ($totalLate ?? 0));
+                        $todayLateCount = (int) ($totalLate ?? 0);
+                        $todayAbsentCount = (int) ($totalAbsent ?? 0);
+                        $todayLoggedTotal = $todayOnTimeCount + $todayLateCount + $todayAbsentCount;
+                        $todayOnTimePct = $todayLoggedTotal > 0 ? (int) round(($todayOnTimeCount / $todayLoggedTotal) * 100) : 0;
+                        $todayLatePct = $todayLoggedTotal > 0 ? (int) round(($todayLateCount / $todayLoggedTotal) * 100) : 0;
+                        $todayAttendedPct = $todayLoggedTotal > 0 ? min(100, $todayOnTimePct + $todayLatePct) : 0;
+                    @endphp
                     {{-- Standby Live Monitor when no active QR session is currently open --}}
                     <div class="tf-lm-head">
                         <div class="tf-lm-title-group">
@@ -458,7 +488,7 @@
                             </div>
                             <p class="tf-lm-sub">
                                 @if($standbyRow)
-                                    {{ $standbyRow->subject->name }} &middot; {{ $standbyRow->room }}
+                                    {{ $standbyRow->subject->name }} &middot; {{ $standbyRow->room }}@if(!empty($standbyRow->subject->section)) &middot; Sec {{ $standbyRow->subject->section }}@endif
                                 @else
                                     No live QR attendance session active right now
                                 @endif
@@ -466,7 +496,15 @@
                         </div>
 
                         <div class="tf-lm-head-actions">
-                            <span class="tf-pill tf-pill-muted">Standby</span>
+                            <span class="tf-lm-status-pill">
+                                <span class="tf-lm-status-dot" aria-hidden="true"></span>
+                                Standby
+                            </span>
+                            @if($standbyRow)
+                                <a href="{{ route('teacher.classroom.show', $standbyRow->subject->code) }}" class="tf-btn tf-btn-ghost tf-btn-sm tf-lm-workspace-btn">
+                                    <span>Open Class</span>
+                                </a>
+                            @endif
                             <a href="{{ $takeAttendanceUrl }}" class="tf-btn tf-btn-emerald tf-btn-sm">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
                                 <span>Launch Live QR</span>
@@ -476,55 +514,89 @@
 
                     <div class="tf-lm-body is-standby">
                         <a href="{{ $takeAttendanceUrl }}" class="tf-lm-qr-standby" aria-label="Launch Live QR attendance session">
-                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
-                            <span>Start QR</span>
+                            <span class="tf-lm-vf-corner is-tl" aria-hidden="true"></span>
+                            <span class="tf-lm-vf-corner is-tr" aria-hidden="true"></span>
+                            <span class="tf-lm-vf-corner is-bl" aria-hidden="true"></span>
+                            <span class="tf-lm-vf-corner is-br" aria-hidden="true"></span>
+                            <span class="tf-lm-qr-medallion" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
+                            </span>
+                            <span class="tf-lm-qr-label">Start QR</span>
+                            <span class="tf-lm-qr-hint">Open Studio</span>
                         </a>
 
                         <div class="tf-lm-metrics">
                             <div class="tf-lm-counters">
-                                <div class="tf-lm-stat-box">
-                                    <span class="tf-lm-stat-num is-emerald tf-mono">{{ max(0, (int) ($totalPresent ?? 0) - (int) ($totalLate ?? 0)) }}</span>
-                                    <span class="tf-lm-stat-lbl is-emerald">Present</span>
+                                <div class="tf-lm-stat-box is-emerald">
+                                    <span class="tf-lm-stat-num is-emerald tf-mono">{{ $todayOnTimeCount }}</span>
+                                    <span class="tf-lm-stat-lbl is-emerald"><span class="tf-lm-dot is-emerald" aria-hidden="true"></span>Present</span>
                                 </div>
-                                <div class="tf-lm-stat-box">
-                                    <span class="tf-lm-stat-num is-amber tf-mono">{{ (int) ($totalLate ?? 0) }}</span>
-                                    <span class="tf-lm-stat-lbl is-amber">Late</span>
+                                <div class="tf-lm-stat-box is-amber">
+                                    <span class="tf-lm-stat-num is-amber tf-mono">{{ $todayLateCount }}</span>
+                                    <span class="tf-lm-stat-lbl is-amber"><span class="tf-lm-dot is-amber" aria-hidden="true"></span>Late</span>
                                 </div>
-                                <div class="tf-lm-stat-box">
-                                    <span class="tf-lm-stat-num tf-mono">{{ (int) ($totalAbsent ?? 0) }}</span>
-                                    <span class="tf-lm-stat-lbl">Absent</span>
+                                <div class="tf-lm-stat-box is-neutral">
+                                    <span class="tf-lm-stat-num tf-mono">{{ $todayAbsentCount }}</span>
+                                    <span class="tf-lm-stat-lbl"><span class="tf-lm-dot is-neutral" aria-hidden="true"></span>Absent</span>
                                 </div>
                             </div>
-                            <div class="tf-lm-progress-meta">
-                                Today's activity across {{ $todayCount }} scheduled {{ \Illuminate\Support\Str::plural('session', $todayCount) }}
-                            </div>
-                            <div class="tf-lm-progress-bar" aria-hidden="true">
-                                @php
-                                    $todayRecTot = max(1, (int) ($totalPresent ?? 0) + (int) ($totalAbsent ?? 0));
-                                    $todayOnTimePct = (int) round((max(0, (int) ($totalPresent ?? 0) - (int) ($totalLate ?? 0)) / $todayRecTot) * 100);
-                                    $todayLatePct = (int) round(((int) ($totalLate ?? 0) / $todayRecTot) * 100);
-                                @endphp
-                                <span class="tf-lm-seg-present" style="width: {{ ($totalPresent ?? 0) + ($totalAbsent ?? 0) > 0 ? $todayOnTimePct : 0 }}%;"></span>
-                                <span class="tf-lm-seg-late" style="width: {{ ($totalPresent ?? 0) + ($totalAbsent ?? 0) > 0 ? $todayLatePct : 0 }}%;"></span>
+
+                            <div class="tf-lm-progress-block">
+                                <div class="tf-lm-progress-head">
+                                    <span class="tf-lm-progress-meta">
+                                        Today's activity &middot; {{ $todayCount }} scheduled {{ \Illuminate\Support\Str::plural('session', $todayCount) }}
+                                    </span>
+                                    <span class="tf-lm-progress-pct tf-mono">{{ $todayAttendedPct }}%</span>
+                                </div>
+                                <div class="tf-lm-progress-bar" aria-hidden="true">
+                                    <span class="tf-lm-seg-present" style="width: {{ $todayOnTimePct }}%;"></span>
+                                    <span class="tf-lm-seg-late" style="width: {{ $todayLatePct }}%;"></span>
+                                </div>
                             </div>
                         </div>
 
                         <div class="tf-lm-feed">
                             <div class="tf-lm-feed-head">
-                                <span>Recent Check-Ins</span>
-                                <span class="tf-lm-gps-tag">GPS Verified</span>
+                                <span class="tf-lm-feed-title">Recent Check-Ins</span>
+                                <span class="tf-lm-gps-pill">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                    <span>GPS Verified</span>
+                                </span>
                             </div>
                             <div class="tf-lm-feed-list">
                                 @forelse($standbyRecentCheckins as $ci)
+                                    @php
+                                        $ciInitials = collect(preg_split('/\s+/', trim((string) ($ci['name'] ?? 'S'))))
+                                            ->filter()->take(2)->map(fn ($p) => strtoupper(mb_substr($p, 0, 1)))->implode('') ?: 'ST';
+                                    @endphp
                                     <div class="tf-lm-feed-row">
                                         <div class="tf-lm-feed-user">
+                                            <span class="tf-lm-feed-avatar" aria-hidden="true">{{ $ciInitials }}</span>
                                             <span class="tf-lm-feed-name">{{ $ci['name'] }}</span>
                                             <span class="tf-lm-feed-time tf-mono">&middot; {{ $ci['time'] }}</span>
                                         </div>
                                         <span class="tf-status-tag {{ $ci['status'] === 'Late' ? 'is-amber' : 'is-emerald' }}">{{ $ci['status'] }}</span>
                                     </div>
                                 @empty
-                                    <div class="tf-lm-feed-empty">Launch a live QR session to track real-time check-ins.</div>
+                                    <div class="tf-lm-feed-ready">
+                                        <div class="tf-lm-ready-icon" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+                                        </div>
+                                        <div class="tf-lm-ready-copy">
+                                            <div class="tf-lm-ready-title">Ready for live check-ins</div>
+                                            <div class="tf-lm-ready-sub">Launch a QR session to stream verified scans.</div>
+                                        </div>
+                                    </div>
+                                    <div class="tf-lm-ready-chips" aria-label="Session verification features">
+                                        <span class="tf-lm-chip">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+                                            Campus Geofence
+                                        </span>
+                                        <span class="tf-lm-chip">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                                            Rotating QR
+                                        </span>
+                                    </div>
                                 @endforelse
                             </div>
                         </div>
@@ -945,12 +1017,14 @@
                     const elL = document.getElementById('lmLateCount');
                     const elU = document.getElementById('lmUnmarkedCount');
                     const elMeta = document.getElementById('lmCheckedInMeta');
+                    const elPct = document.getElementById('lmCheckedInPct');
                     const elBarP = document.getElementById('lmBarPresent');
                     const elBarL = document.getElementById('lmBarLate');
                     if (elP) elP.textContent = String(presentCount);
                     if (elL) elL.textContent = String(lateCount);
                     if (elU) elU.textContent = String(unmarked);
-                    if (elMeta) elMeta.textContent = `${pct}% checked in (${checkedIn}/${totalStudents})`;
+                    if (elMeta) elMeta.textContent = `Checked in (${checkedIn}/${totalStudents} students)`;
+                    if (elPct) elPct.textContent = `${pct}%`;
                     if (elBarP && totalStudents > 0) elBarP.style.width = `${Math.min(100, Math.round((presentCount / totalStudents) * 100))}%`;
                     if (elBarL && totalStudents > 0) elBarL.style.width = `${Math.min(100, Math.round((lateCount / totalStudents) * 100))}%`;
 
@@ -962,13 +1036,19 @@
                             row.className = 'tf-lm-feed-row';
                             const userWrap = document.createElement('div');
                             userWrap.className = 'tf-lm-feed-user';
+                            const rawName = String(item.student_name || item.name || 'Student').trim();
+                            const initials = rawName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join('') || 'ST';
+                            const av = document.createElement('span');
+                            av.className = 'tf-lm-feed-avatar';
+                            av.setAttribute('aria-hidden', 'true');
+                            av.textContent = initials;
                             const nameSpan = document.createElement('span');
                             nameSpan.className = 'tf-lm-feed-name';
-                            nameSpan.textContent = item.student_name || item.name || 'Student';
+                            nameSpan.textContent = rawName;
                             const timeSpan = document.createElement('span');
                             timeSpan.className = 'tf-lm-feed-time tf-mono';
                             timeSpan.textContent = ' · ' + (item.time_in || item.time || '');
-                            userWrap.append(nameSpan, timeSpan);
+                            userWrap.append(av, nameSpan, timeSpan);
                             const badge = document.createElement('span');
                             badge.className = 'tf-status-tag ' + (item.status === 'Late' ? 'is-amber' : 'is-emerald');
                             badge.textContent = item.status || 'Present';
