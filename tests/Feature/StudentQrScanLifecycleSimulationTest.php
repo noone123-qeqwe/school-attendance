@@ -360,6 +360,13 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
                 ->assertJsonPath('status', 'Present');
 
             $this->assertSame(2, (int) $alice->webauthnCredentials()->firstOrFail()->sign_count);
+            $this->assertDatabaseHas('authentication_logs', [
+                'user_id' => $alice->id,
+                'credential_id' => $credIdB64Url,
+                'event_type' => 'authentication',
+                'authentication_status' => 'success',
+                'authentication_method' => 'webauthn_attendance',
+            ]);
             $this->assertDatabaseHas('attendances', [
                 'user_id' => $alice->id,
                 'subject_code' => $subject->code,

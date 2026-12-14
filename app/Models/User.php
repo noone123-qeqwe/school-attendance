@@ -1015,6 +1015,12 @@ class User extends Authenticatable
         return $this->hasMany(WebauthnCredential::class);
     }
 
+    /** @return HasMany<BiometricAuthenticationLog, $this> */
+    public function biometricAuthenticationLogs(): HasMany
+    {
+        return $this->hasMany(BiometricAuthenticationLog::class);
+    }
+
     /** @return HasOne<DeviceBinding, $this> */
     public function deviceBinding(): HasOne
     {

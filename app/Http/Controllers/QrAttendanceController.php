@@ -4188,20 +4188,41 @@ class QrAttendanceController extends Controller
     // ─────────────────────────────────────────
     private function verifyQrFingerprintAssertion(User $user, array $credential, ?string $challenge, WebauthnService $webauthn, array $allowedCredentialIds = []): void
     {
-        if (!$challenge) {
-            throw new RuntimeException('The biometric challenge expired. Please scan the QR code again.');
-        }
-
-        if ($allowedCredentialIds !== []) {
-            $presentedId = is_string($credential['id'] ?? null)
-                ? $webauthn->normalizeCredentialId($credential['id'])
-                : '';
-            if ($presentedId === '' || !in_array($presentedId, $allowedCredentialIds, true)) {
-                throw new RuntimeException('The presented credential is not authorized for this verification challenge.');
+        $credentialId = is_string($credential['id'] ?? null) ? $credential['id'] : null;
+        try {
+            if (!$challenge) {
+                throw new RuntimeException('The biometric challenge expired. Please scan the QR code again.');
             }
+
+            if ($allowedCredentialIds !== []) {
+                $presentedId = is_string($credential['id'] ?? null)
+                    ? $webauthn->normalizeCredentialId($credential['id'])
+                    : '';
+                if ($presentedId === '' || !in_array($presentedId, $allowedCredentialIds, true)) {
+                    throw new RuntimeException('The presented credential is not authorized for this verification challenge.');
+                }
+            }
+
+            $webauthn->verifyAssertion($user, $credential, $challenge);
+        } catch (\Throwable $e) {
+            app(\App\Services\BiometricAuthenticationLogService::class)->record(
+                $user,
+                $credentialId,
+                'authentication',
+                'failure',
+                'webauthn_attendance',
+                'VERIFICATION_FAILED'
+            );
+            throw $e;
         }
 
-        $webauthn->verifyAssertion($user, $credential, $challenge);
+        app(\App\Services\BiometricAuthenticationLogService::class)->record(
+            $user,
+            $credentialId,
+            'authentication',
+            'success',
+            'webauthn_attendance'
+        );
     }
 
     private function scheduleMismatchReason(Subject $subject, User $student): ?string

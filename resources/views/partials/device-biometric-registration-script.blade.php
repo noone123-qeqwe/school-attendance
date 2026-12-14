@@ -235,8 +235,9 @@ async function loadDevices() {
             devices.forEach(d => {
                 const div = document.createElement('div');
                 div.className = 'device-item-card';
-                const createdStr = d.created_at
-                    ? new Date(d.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                const registeredAt = d.registered_at || d.created_at;
+                const createdStr = registeredAt
+                    ? new Date(registeredAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
                     : 'Registered';
                 const lastUsedStr = d.last_used_at
                     ? 'Last used ' + new Date(d.last_used_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -315,6 +316,77 @@ async function loadDevices() {
     }
 }
 
+function requestCredentialRemovalPassword() {
+    return new Promise(resolve => {
+        const dialog = document.createElement('dialog');
+        dialog.setAttribute('aria-labelledby', 'credentialReauthTitle');
+        dialog.style.cssText = 'width:min(92vw,420px);border:1px solid #334155;border-radius:16px;padding:0;background:#111827;color:#f8fafc;box-shadow:0 24px 80px #0009';
+        dialog.innerHTML = `
+            <form style="padding:22px;display:grid;gap:14px">
+                <div>
+                    <h2 id="credentialReauthTitle" style="font-size:1.05rem;margin:0 0 6px">Confirm your password</h2>
+                    <p style="font-size:.9rem;color:#cbd5e1;margin:0">Re-enter your account password to revoke this device credential.</p>
+                </div>
+                <label style="display:grid;gap:6px;font-size:.88rem" for="credentialReauthPassword">
+                    Account password
+                    <input id="credentialReauthPassword" type="password" autocomplete="current-password" required
+                        style="width:100%;box-sizing:border-box;border:1px solid #475569;border-radius:10px;padding:11px 12px;background:#0f172a;color:#f8fafc">
+                </label>
+                <div style="display:flex;justify-content:flex-end;gap:8px">
+                    <button type="button" data-reauth-cancel style="border:1px solid #475569;border-radius:9px;padding:9px 13px;background:transparent;color:#e2e8f0">Cancel</button>
+                    <button type="submit" style="border:0;border-radius:9px;padding:9px 13px;background:#be123c;color:#fff;font-weight:700">Verify and revoke</button>
+                </div>
+            </form>`;
+        const form = dialog.querySelector('form');
+        const passwordInput = dialog.querySelector('#credentialReauthPassword');
+        let password = null;
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            dialog.remove();
+            resolve(password);
+        };
+        const closeDialog = value => {
+            if (typeof dialog.close === 'function') {
+                dialog.close(value);
+            } else {
+                finish();
+            }
+        };
+
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            if (!passwordInput.reportValidity()) return;
+            password = passwordInput.value;
+            closeDialog('verified');
+        });
+        dialog.querySelector('[data-reauth-cancel]').addEventListener('click', () => closeDialog('cancel'));
+        dialog.addEventListener('close', finish, { once: true });
+        dialog.addEventListener('cancel', () => { password = null; }, { once: true });
+        dialog.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                password = null;
+                closeDialog('cancel');
+            }
+        });
+        document.body.appendChild(dialog);
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+            passwordInput.focus();
+        } else {
+            dialog.setAttribute('open', '');
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+            dialog.style.position = 'fixed';
+            dialog.style.inset = '50% auto auto 50%';
+            dialog.style.transform = 'translate(-50%, -50%)';
+            passwordInput.focus();
+        }
+    });
+}
+
 async function removeDevice(credentialId, btn) {
     const confirmed = typeof window.sfConfirmAction === 'function'
         ? await window.sfConfirmAction({
@@ -325,6 +397,8 @@ async function removeDevice(credentialId, btn) {
         })
         : window.confirm('Revoke this device credential? It will immediately stop working for sign-in and attendance until re-registered.');
     if (!confirmed) return;
+    let currentPassword = await requestCredentialRemovalPassword();
+    if (!currentPassword) return;
     showDeviceActionStatus('');
     try {
         if (btn) {
@@ -340,8 +414,9 @@ async function removeDevice(credentialId, btn) {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
             },
-            body: JSON.stringify({ credential_id: credentialId, reason: 'user_revoked' })
+            body: JSON.stringify({ credential_id: credentialId, reason: 'user_revoked', current_password: currentPassword })
         });
+        currentPassword = '';
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.success === false) {
             throw new Error(data.message || 'Could not revoke this credential. Please try again.');
@@ -353,6 +428,7 @@ async function removeDevice(credentialId, btn) {
             showToast(data.message || 'Device credential revoked.', 'info');
         }
     } catch (err) {
+        currentPassword = '';
         console.error('Failed to revoke biometric device', err);
         if (btn) {
             btn.disabled = false;

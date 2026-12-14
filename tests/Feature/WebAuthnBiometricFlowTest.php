@@ -140,6 +140,21 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->assertSame(['internal', 'hybrid'], $stored->transports);
         $this->assertSame('Android Device', $stored->device_name);
         $this->assertSame(1, (int) $stored->sign_count);
+        $this->assertSame('active', $stored->status);
+        $this->assertSame(64, strlen((string) $stored->device_identifier));
+        $this->assertNotNull($stored->registered_at);
+        $this->assertDatabaseHas('biometric_credentials', [
+            'id' => $stored->id,
+            'user_id' => $student->id,
+            'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('authentication_logs', [
+            'user_id' => $student->id,
+            'credential_id' => $credIdB64Url,
+            'event_type' => 'registration',
+            'authentication_status' => 'success',
+            'authentication_method' => 'webauthn_registration',
+        ]);
 
         auth()->logout();
         request()->session()->invalidate();
@@ -192,6 +207,13 @@ class WebAuthnBiometricFlowTest extends TestCase
         $stored->refresh();
         $this->assertSame(2, (int) $stored->sign_count);
         $this->assertNotNull($stored->last_used_at);
+        $this->assertDatabaseHas('authentication_logs', [
+            'user_id' => $student->id,
+            'credential_id' => $credIdB64Url,
+            'event_type' => 'authentication',
+            'authentication_status' => 'success',
+            'authentication_method' => 'webauthn_login',
+        ]);
     }
 
     public function test_legacy_credentials_leave_unknown_transports_to_the_browser_and_discoverable_options_include_hints(): void
@@ -305,6 +327,14 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->assertStringNotContainsString('Face ID', (string) $uvRes->json('message'));
         $this->assertStringNotContainsString('Windows Hello', (string) $uvRes->json('message'));
         $this->assertGuest();
+        $this->assertDatabaseHas('authentication_logs', [
+            'user_id' => $student->id,
+            'credential_id' => $credId,
+            'event_type' => 'authentication',
+            'authentication_status' => 'failure',
+            'authentication_method' => 'webauthn_login',
+            'failure_reason' => 'VERIFICATION_FAILED',
+        ]);
 
         // 4. Untrusted origin -> rejected
         $opts = $this->postJson(route('webauthn.login.options'), ['identifier' => $student->email])->assertOk()->json();
@@ -637,12 +667,38 @@ class WebAuthnBiometricFlowTest extends TestCase
         // Owner revokes their credential
         $this->actingAs($owner)->deleteJson(route('webauthn.remove'), [
             'credential_id' => $credId,
+        ])->assertStatus(422)->assertJsonPath('code', 'REAUTHENTICATION_REQUIRED');
+
+        $this->actingAs($owner)->deleteJson(route('webauthn.remove'), [
+            'credential_id' => $credId,
+            'current_password' => 'incorrect password',
+        ])->assertStatus(422)->assertJsonPath('code', 'REAUTHENTICATION_FAILED');
+
+        $this->actingAs($owner)->deleteJson(route('webauthn.remove'), [
+            'credential_id' => $credId,
             'reason' => 'lost_device',
+            'current_password' => 'StrongStudentPass123!',
         ])->assertOk()->assertJsonPath('success', true);
+
+        $this->assertDatabaseHas('authentication_logs', [
+            'user_id' => $owner->id,
+            'credential_id' => $cred->normalizedCredentialId(),
+            'event_type' => 'revocation',
+            'authentication_status' => 'failure',
+            'failure_reason' => 'REAUTHENTICATION_FAILED',
+        ]);
 
         $cred->refresh();
         $this->assertNotNull($cred->revoked_at);
         $this->assertSame('lost_device', $cred->revoked_reason);
+        $this->assertSame('revoked', $cred->status);
+        $this->assertDatabaseHas('authentication_logs', [
+            'user_id' => $owner->id,
+            'credential_id' => $cred->normalizedCredentialId(),
+            'event_type' => 'revocation',
+            'authentication_status' => 'success',
+            'authentication_method' => 'credential_revocation',
+        ]);
 
         // Revoked credential is no longer returned in /webauthn/devices or login options
         $this->actingAs($owner)->getJson(route('webauthn.devices'))
@@ -791,6 +847,8 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->assertStringContainsString('id="bioConsentCheckbox"', $html);
         $this->assertStringContainsString('id="bioDeviceNameInput"', $html);
         $this->assertStringContainsString('id="bioUnsupportedPanel"', $html);
+        $this->assertStringContainsString('requestCredentialRemovalPassword', $html);
+        $this->assertStringContainsString('current_password: currentPassword', $html);
         $this->assertStringNotContainsString('bio-sensor-pad is-scanning', $html);
         $this->assertStringNotContainsString('bio-radar-ring', $html);
     }
