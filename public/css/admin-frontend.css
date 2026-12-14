@@ -1695,7 +1695,7 @@ a.af-kpi-card:hover {
     align-items: center;
 }
 
-html.oc-native-app.oc-vh-locked .af-bottom-nav {
+html.oc-vh-locked .af-bottom-nav {
     top: calc(var(--oc-stable-h, 100lvh) - 68px - var(--sab, env(safe-area-inset-bottom, 0px)));
     bottom: auto;
 }

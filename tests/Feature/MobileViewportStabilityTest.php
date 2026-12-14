@@ -83,5 +83,25 @@ class MobileViewportStabilityTest extends TestCase
             $this->assertIsString($css, "Missing stylesheet {$cssFile}");
             $this->assertStringContainsString('var(--oc-stable-h, 100lvh)', $css, "{$cssFile} must use stable viewport height");
         }
+
+        foreach ([
+            'css/student-frontend.css' => '.sf-bottom-nav',
+            'css/teacher-frontend.css' => '.tf-bottom-nav',
+            'css/admin-frontend.css' => '.af-bottom-nav',
+            'css/parent-frontend.css' => '.pf-bottom-nav',
+        ] as $cssFile => $bottomNavSelector) {
+            $css = file_get_contents(public_path($cssFile));
+            $this->assertIsString($css);
+            $this->assertStringContainsString(
+                "html.oc-vh-locked {$bottomNavSelector} {",
+                $css,
+                "{$cssFile} must anchor mobile navigation to the locked viewport in web and native apps"
+            );
+            $this->assertStringNotContainsString(
+                "html.oc-native-app.oc-vh-locked {$bottomNavSelector} {",
+                $css,
+                "{$cssFile} must not restrict the locked navigation anchor to native apps"
+            );
+        }
     }
 }
