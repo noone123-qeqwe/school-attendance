@@ -380,8 +380,12 @@ class QrAttendanceController extends Controller
             if ($radius > 0 && (!$request->filled('classroom_lat') || !$request->filled('classroom_lng') || !$request->filled('teacher_accuracy'))) {
                 return response()->json(['success' => false, 'message' => 'A fresh, accurate device location is required to start a geofenced session.'], 422);
             }
-            if ($radius > 0 && (float) $request->teacher_accuracy > 50) {
-                return response()->json(['success' => false, 'message' => 'Device GPS accuracy is too poor. Please retry location capture or use the configured campus anchor.'], 422);
+            $maxTeacherAccuracy = LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius($radius);
+            if ($radius > 0 && (float) $request->teacher_accuracy > $maxTeacherAccuracy) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Device GPS accuracy is too poor (±' . round((float) $request->teacher_accuracy) . 'm; max ±' . round($maxTeacherAccuracy) . 'm for ' . $radius . 'm radius). Please retry location capture or use the configured campus anchor.',
+                ], 422);
             }
             if ($radius > 0 && app(LocationIntegrityService::class)->isStaleClientFix(
                 LocationIntegrityService::parseClientTimestampMs($request->input('teacher_location_timestamp_ms'))
@@ -532,7 +536,7 @@ class QrAttendanceController extends Controller
                 if (!$request->filled('classroom_lat') || !$request->filled('classroom_lng') || !$request->filled('teacher_accuracy')) {
                     return response()->json(['success' => false, 'message' => 'Both device coordinates and GPS accuracy are required to update the center.'], 422, $noStore);
                 }
-                if ((float) $request->teacher_accuracy > 50) {
+                if ((float) $request->teacher_accuracy > LocationIntegrityService::MAX_TEACHER_LARGE_RADIUS_ACCURACY_METERS) {
                     return response()->json(['success' => false, 'message' => 'Device GPS accuracy is too poor. Please retry or use the configured campus anchor.'], 422, $noStore);
                 }
                 if (app(LocationIntegrityService::class)->isStaleClientFix(
@@ -551,7 +555,7 @@ class QrAttendanceController extends Controller
             }
         }
 
-        $outcome = DB::transaction(function () use ($request, $user, $hasLocation, $newLat, $newLng, $noStore) {
+        $outcome = DB::transaction(function () use ($request, $user, $hasLocation, $hasCampusAnchor, $newLat, $newLng, $noStore) {
             $session = AttendanceSession::with('subject')->whereKey($request->session_id)->lockForUpdate()->firstOrFail();
             $isTeacher = $session->subject
                 ? (int) $session->subject->instructor_id === (int) $user->id
@@ -567,6 +571,19 @@ class QrAttendanceController extends Controller
 
             $previousRadius = $session->getAllowedRadius();
             $wasDisabled = $previousRadius <= 0;
+            $effectiveRadiusForAccuracy = $request->filled('radius_meters')
+                ? (int) $request->radius_meters
+                : $previousRadius;
+            if ($hasLocation && !$hasCampusAnchor) {
+                $targetRadiusForAcc = $effectiveRadiusForAccuracy > 0 ? $effectiveRadiusForAccuracy : 50;
+                $maxTeacherAcc = LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius($targetRadiusForAcc);
+                if ((float) $request->teacher_accuracy > $maxTeacherAcc) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Device GPS accuracy is too poor (±' . round((float) $request->teacher_accuracy) . 'm; max ±' . round($maxTeacherAcc) . 'm for ' . $targetRadiusForAcc . 'm radius). Please retry or use the configured campus anchor.',
+                    ], 422, $noStore);
+                }
+            }
             $previousLat = $session->classroom_lat !== null ? (float) $session->classroom_lat : null;
             $previousLng = $session->classroom_lng !== null ? (float) $session->classroom_lng : null;
 

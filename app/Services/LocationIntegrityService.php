@@ -9,6 +9,7 @@ class LocationIntegrityService
 {
     public const MAX_ACCEPTABLE_ACCURACY_METERS = 50.0;
     public const MAX_LARGE_RADIUS_ACCURACY_METERS = 100.0;
+    public const MAX_TEACHER_LARGE_RADIUS_ACCURACY_METERS = 250.0;
     public const MAX_CLIENT_FIX_AGE_MS = 20000;
     public const MAX_CLIENT_CLOCK_LEAD_MS = 10000;
     public const MIN_SESSION_RADIUS_METERS = 10;
@@ -30,6 +31,24 @@ class LocationIntegrityService
         return min(
             self::MAX_LARGE_RADIUS_ACCURACY_METERS,
             max(self::MAX_ACCEPTABLE_ACCURACY_METERS, round($radius * 0.65, 1))
+        );
+    }
+
+    /**
+     * Maximum acceptable teacher device GPS uncertainty for a session geofence radius.
+     * Keeps strict 50m precision for <=50m classrooms while allowing auto-calibrated
+     * indoor/laptop Wi-Fi fixes (e.g. ±132m inside an auto-selected 200m radius) up to
+     * 250m and still strictly rejecting coarse IP/city-level readings (>250m).
+     */
+    public static function maxAcceptableTeacherAccuracyForRadius(int $radius): float
+    {
+        if ($radius <= 50) {
+            return self::MAX_ACCEPTABLE_ACCURACY_METERS;
+        }
+
+        return min(
+            self::MAX_TEACHER_LARGE_RADIUS_ACCURACY_METERS,
+            max(self::MAX_ACCEPTABLE_ACCURACY_METERS, round($radius * 0.75, 1))
         );
     }
 

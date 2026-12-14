@@ -1310,4 +1310,92 @@ class GpsGeofencingHardeningTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_automatic_teacher_geofence_scales_indoor_wifi_accuracy_and_removes_manual_controls(): void
+    {
+        Cache::flush();
+        $now = Carbon::today('Asia/Manila')->setTime(10, 0, 0);
+        Carbon::setTestNow($now);
+
+        try {
+            $teacher = $this->createUser('teacher');
+            $subject = $this->createSubjectWithSchedule($teacher, 'AUTO301', $now);
+
+            // 1. Radius-scaled teacher accuracy helper keeps 50m strict and scales up to 250m for wider indoor/Wi-Fi radii
+            $this->assertSame(50.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(20));
+            $this->assertSame(50.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(50));
+            $this->assertSame(75.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(100));
+            $this->assertSame(112.5, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(150));
+            $this->assertSame(150.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(200));
+            $this->assertSame(225.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(300));
+            $this->assertSame(250.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(500));
+            $this->assertSame(250.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(1000));
+
+            // 2. ±132m laptop Wi-Fi accuracy is still strictly rejected for 50m classroom radius
+            $this->actingAs($teacher)->postJson(route('teacher.qr.start'), [
+                'subject_code' => $subject->code,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 132,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+                'radius_meters' => 50,
+            ])->assertStatus(422);
+
+            // 3. ±132m laptop Wi-Fi accuracy succeeds cleanly with auto-calibrated 200m radius (max 150m)
+            $startRes = $this->actingAs($teacher)->postJson(route('teacher.qr.start'), [
+                'subject_code' => $subject->code,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 132,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+                'radius_meters' => 200,
+            ])->assertOk()
+                ->assertJsonPath('success', true)
+                ->assertJsonPath('radius_meters', 200)
+                ->assertJsonPath('location_source', 'device');
+
+            $sessionId = (int) $startRes->json('session_id');
+
+            // 4. Coarse IP-level accuracy (>250m) is still strictly rejected even for 500m radius
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $sessionId,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 300,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+                'radius_meters' => 500,
+            ])->assertStatus(422);
+
+            // 5. Updating active session location scales accuracy ceiling against target radius atomically
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $sessionId,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 132,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+                'radius_meters' => 50,
+            ])->assertStatus(422);
+
+            $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
+                'session_id' => $sessionId,
+                'classroom_lat' => self::CLASSROOM_LAT,
+                'classroom_lng' => self::CLASSROOM_LNG,
+                'teacher_accuracy' => 132,
+                'teacher_location_timestamp_ms' => now()->getTimestampMs(),
+                'radius_meters' => 200,
+            ])->assertOk()->assertJsonPath('radius_meters', 200);
+
+            // 6. Teacher QR page renders automatic geofence badge and omits manual Retry/Disable/Radius controls
+            $qrHtml = $this->actingAs($teacher)->get(route('teacher.qr', $subject->code))
+                ->assertOk()
+                ->getContent();
+            $this->assertStringContainsString('id="headerGeofenceBadge"', $qrHtml);
+            $this->assertStringContainsString('resolveAutomaticGeofence', $qrHtml);
+            $this->assertStringNotContainsString('id="locationStatus"', $qrHtml);
+            $this->assertStringNotContainsString('Retry Device GPS', $qrHtml);
+            $this->assertStringNotContainsString('Disable Geofence', $qrHtml);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

@@ -344,3 +344,63 @@ test('gps-sampler rounds fractional timestamps, accepts Android GNSS +8s clock s
         true
     );
 });
+
+test('teacher automatic geofence capture accepts ±132m indoor Wi-Fi fix, locks ±20m immediately, and rejects ±350m IP fix', async () => {
+    const teacherOptions = {
+        timeoutMs: 400,
+        settleMs: 60,
+        targetAccuracy: 25,
+        singleImmediateAccuracy: 25,
+        maxAcceptableAccuracy: 250,
+        minClusterSamples: 2,
+        allowSingleFallback: true,
+        requireClusterIfDisagreeing: false,
+        maxSamples: 5,
+    };
+
+    // 1. ±132m indoor laptop Wi-Fi fix resolves cleanly via settleTimer
+    const wifiGeo = {
+        watchPosition(onSuccess) {
+            setTimeout(() => onSuccess({
+                coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 132 },
+                timestamp: Date.now(),
+            }), 15);
+            return 1;
+        },
+        clearWatch() {},
+    };
+    const wifiRes = await GpsSampler.capturePosition({ ...teacherOptions, geolocation: wifiGeo });
+    assert.equal(wifiRes.ok, true);
+    assert.equal(wifiRes.fix.acc, 132);
+
+    // 2. ±20m precise GPS fix resolves immediately via singleImmediateAccuracy
+    const gpsGeo = {
+        watchPosition(onSuccess) {
+            onSuccess({
+                coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 20 },
+                timestamp: Date.now(),
+            });
+            return 2;
+        },
+        clearWatch() {},
+    };
+    const gpsRes = await GpsSampler.capturePosition({ ...teacherOptions, geolocation: gpsGeo });
+    assert.equal(gpsRes.ok, true);
+    assert.equal(gpsRes.reason, 'immediate');
+    assert.equal(gpsRes.fix.acc, 20);
+
+    // 3. ±350m coarse IP fix is rejected (> 250m ceiling)
+    const ipGeo = {
+        watchPosition(onSuccess) {
+            setTimeout(() => onSuccess({
+                coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 350 },
+                timestamp: Date.now(),
+            }), 15);
+            return 3;
+        },
+        clearWatch() {},
+    };
+    const ipRes = await GpsSampler.capturePosition({ ...teacherOptions, geolocation: ipGeo });
+    assert.equal(ipRes.ok, false);
+    assert.equal(ipRes.reason, 'low_accuracy');
+});
