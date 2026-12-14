@@ -71,8 +71,9 @@ html[data-student-theme="dark"] {
     --sf-shadow-md: var(--oc-shadow-card, inset 0 1px 0 rgba(243, 240, 236, 0.075), 0 10px 26px rgba(6, 1, 3, 0.36));
     --sf-shadow-modal: var(--oc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.78));
 
-    --sf-sidebar-w: 280px;
-    --sf-sidebar-mini-w: 64px;
+    --sf-sidebar-w: 256px;
+    --sf-sidebar-mini-w: 72px;
+    --sf-sidebar-head-h: 64px;
     --sf-topbar-h: 56px;
     --sf-radius-xl: 16px;
     --sf-radius-lg: 12px;
@@ -215,7 +216,7 @@ body.sf-body ::selection {
 }
 
 .sf-sidebar-head {
-    height: var(--sf-topbar-h);
+    height: var(--sf-sidebar-head-h);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -228,14 +229,14 @@ body.sf-body ::selection {
 .sf-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
     flex: 1;
 }
 
 .sf-brand-logo {
-    width: 30px;
-    height: 30px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
@@ -252,7 +253,7 @@ body.sf-body ::selection {
 }
 
 .sf-brand-title {
-    font-size: 12.5px;
+    font-size: 14.5px;
     font-weight: 700;
     color: var(--sf-text);
     letter-spacing: -0.015em;
@@ -271,6 +272,13 @@ body.sf-body ::selection {
     white-space: nowrap;
 }
 
+@media (max-width: 1360px) and (min-width: 1081px) {
+    :root,
+    html[data-student-theme="dark"] {
+        --sf-sidebar-w: 248px;
+    }
+}
+
 @media (max-width: 1080px) and (min-width: 768px) {
     :root,
     html[data-student-theme="dark"] {
@@ -279,8 +287,8 @@ body.sf-body ::selection {
 }
 
 .sf-sidebar-toggle {
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     border-radius: 8px;
     border: 1px solid transparent;
     background: transparent;
@@ -348,19 +356,19 @@ body.sf-body ::selection {
 .sf-sidebar-nav {
     flex: 1;
     overflow-y: auto;
-    padding: 12px 10px;
+    padding: 14px 12px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
 }
 
 .sf-nav-section {
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--sf-text-muted);
-    padding: 12px 10px 5px;
+    padding: 14px 10px 6px;
 }
 
 .sf-nav-section:first-child {
@@ -374,15 +382,15 @@ body.sf-body ::selection {
 .sf-nav-item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
-    height: 38px;
-    padding: 0 11px;
+    height: 42px;
+    padding: 0 12px;
     border-radius: 10px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--sf-text-secondary);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     cursor: pointer;
     text-align: left;
@@ -392,8 +400,8 @@ body.sf-body ::selection {
 }
 
 .sf-nav-item svg {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     flex-shrink: 0;
     color: var(--sf-text-muted);
     transition: color 140ms ease;
@@ -456,7 +464,7 @@ body.sf-body ::selection {
 .sf-sidebar.collapsed .sf-nav-item {
     justify-content: center;
     padding: 0;
-    height: 38px;
+    height: 42px;
 }
 
 .sf-sidebar.collapsed .sf-nav-label,
@@ -466,7 +474,7 @@ body.sf-body ::selection {
 
 /* Sidebar Footer */
 .sf-sidebar-footer {
-    padding: 10px;
+    padding: 12px;
     border-top: 1px solid var(--sf-border);
     display: flex;
     align-items: center;
@@ -479,8 +487,8 @@ body.sf-body ::selection {
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 6px 8px;
+    gap: 10px;
+    padding: 8px;
     border-radius: 9px;
     border: 1px solid transparent;
     background: transparent;
@@ -555,6 +563,19 @@ body.sf-body ::selection {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.sf-sidebar-footer .sf-avatar {
+    width: 36px;
+    height: 36px;
+}
+
+.sf-sidebar-footer .sf-account-name {
+    font-size: 13.5px;
+}
+
+.sf-sidebar-footer .sf-account-role {
+    font-size: 11.5px;
 }
 
 .sf-account-chevron {

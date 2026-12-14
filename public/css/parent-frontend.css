@@ -2,7 +2,7 @@
    Smart Classroom Attendance — Parent & Guardian Portal Frontend
    Osmeña Colleges 1948 — Nocturne Medallion (Option A) Design System
    Desktop Guardian Workspace + Native Mobile App Shell
-   Equalized Sidebar Geometry (280px / 64px / 56px) across Student, Teacher & Parent
+   Unified Desktop Sidebar Geometry across Student, Teacher & Parent
    ========================================================================== */
 
 :root,
@@ -85,8 +85,9 @@ html[data-parent-theme="dark"] {
     --ent-text-muted: var(--pf-text-muted);
     --text-secondary: var(--pf-text-secondary);
 
-    --pf-sidebar-w: 280px;
-    --pf-sidebar-mini-w: 64px;
+    --pf-sidebar-w: 256px;
+    --pf-sidebar-mini-w: 72px;
+    --pf-sidebar-head-h: 64px;
     --pf-topbar-h: 56px;
     --pf-radius-xl: 16px;
     --pf-radius-lg: 12px;
@@ -203,7 +204,7 @@ body.pf-body ::selection {
     flex-shrink: 0;
 }
 
-/* ── Desktop Shell & Equalized Sidebar (280px / 64px / 56px) ─────────────── */
+/* ── Desktop Shell & Sidebar ─────────────────────────────────────────────── */
 .pf-shell {
     display: flex;
     min-height: 100%;
@@ -235,7 +236,7 @@ body.pf-body ::selection {
 }
 
 .pf-sidebar-head {
-    height: var(--pf-topbar-h);
+    height: var(--pf-sidebar-head-h);
     padding: 0 12px 0 14px;
     border-bottom: 1px solid var(--pf-border);
     display: flex;
@@ -248,15 +249,15 @@ body.pf-body ::selection {
 .pf-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
     flex: 1;
     overflow: hidden;
 }
 
 .pf-brand-logo {
-    width: 30px;
-    height: 30px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     object-fit: cover;
     border: 1px solid var(--pf-brand-pill-border);
@@ -272,7 +273,7 @@ body.pf-body ::selection {
 }
 
 .pf-brand-title {
-    font-size: 12.5px;
+    font-size: 14.5px;
     font-weight: 600;
     letter-spacing: -0.015em;
     color: var(--pf-text);
@@ -292,6 +293,13 @@ body.pf-body ::selection {
     text-overflow: ellipsis;
 }
 
+@media (max-width: 1360px) and (min-width: 1081px) {
+    :root,
+    html[data-parent-theme="dark"] {
+        --pf-sidebar-w: 248px;
+    }
+}
+
 @media (max-width: 1080px) and (min-width: 768px) {
     :root,
     html[data-parent-theme="dark"] {
@@ -300,8 +308,8 @@ body.pf-body ::selection {
 }
 
 .pf-sidebar-toggle {
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     border-radius: 7px;
     border: 1px solid transparent;
     background: transparent;
@@ -340,13 +348,13 @@ body.pf-body ::selection {
 }
 
 .pf-sidebar.collapsed .pf-brand-logo {
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
 }
 
 .pf-sidebar.collapsed .pf-sidebar-toggle {
-    width: 24px;
-    height: 24px;
+    width: 32px;
+    height: 32px;
 }
 
 .pf-sidebar.collapsed .pf-oc-badge:not([hidden]) {
@@ -367,7 +375,7 @@ body.pf-body ::selection {
 .pf-sidebar.collapsed .pf-sidebar-back {
     justify-content: center;
     padding: 0;
-    width: 40px;
+    width: 44px;
     margin-left: auto;
     margin-right: auto;
 }
@@ -381,7 +389,7 @@ body.pf-body ::selection {
 .pf-sidebar.collapsed .pf-account-trigger {
     justify-content: center;
     padding: 4px;
-    width: 40px;
+    width: 44px;
 }
 
 /* ── Sidebar Navigation ──────────────────────────────────────────────────── */
@@ -390,31 +398,31 @@ body.pf-body ::selection {
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 10px 10px 14px;
+    padding: 14px 12px 16px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
 }
 
 .pf-nav-section {
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--pf-text-muted);
-    padding: 10px 10px 5px;
+    padding: 14px 10px 6px;
 }
 .pf-nav-section:first-child { padding-top: 4px; }
 
 .pf-nav-item {
     position: relative;
-    height: 38px;
-    padding: 0 10px;
+    height: 42px;
+    padding: 0 12px;
     border-radius: 9px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 13px;
+    gap: 12px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--pf-text-secondary);
     border: 1px solid transparent;
@@ -426,8 +434,8 @@ body.pf-body ::selection {
 }
 
 .pf-nav-item svg {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     flex-shrink: 0;
     color: var(--pf-text-muted);
     transition: color 140ms ease;
@@ -465,13 +473,13 @@ body.pf-body ::selection {
 }
 
 .pf-sidebar-back {
-    height: 34px;
+    height: 40px;
     padding: 0 10px;
     border-radius: 8px;
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 500;
     color: var(--pf-rose);
     border: 1px solid transparent;
@@ -485,7 +493,7 @@ body.pf-body ::selection {
 /* ── Sidebar Footer & Popover ────────────────────────────────────────────── */
 .pf-sidebar-footer {
     position: relative;
-    padding: 10px 10px;
+    padding: 12px;
     border-top: 1px solid var(--pf-border);
     display: flex;
     align-items: center;
@@ -498,8 +506,8 @@ body.pf-body ::selection {
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 5px 6px;
+    gap: 10px;
+    padding: 8px;
     border-radius: 10px;
     border: 1px solid transparent;
     background: transparent;
@@ -563,6 +571,19 @@ body.pf-body ::selection {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.pf-sidebar-footer .pf-avatar {
+    width: 36px;
+    height: 36px;
+}
+
+.pf-sidebar-footer .pf-account-name {
+    font-size: 13.5px;
+}
+
+.pf-sidebar-footer .pf-account-role {
+    font-size: 11.5px;
 }
 
 .pf-account-chevron {

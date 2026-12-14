@@ -129,7 +129,7 @@
         </main>
     @else
         <div class="af-shell">
-            {{-- ── Desktop Sidebar (248px expanded / 64px mini) ── --}}
+            {{-- ── Desktop Sidebar (256px expanded / 72px mini) ── --}}
             <aside class="af-sidebar" id="sidebar" aria-label="Admin workspace navigation">
                 <div class="af-sidebar-head">
                     <a href="{{ route('admin.dashboard') }}" class="af-brand admin-sidebar-brand">
