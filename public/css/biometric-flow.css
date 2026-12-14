@@ -981,3 +981,497 @@ body.biometric-flow-page {
         scroll-behavior: auto !important;
     }
 }
+
+/* Login authentication: match the face and passkey enrollment visual system. */
+#fingerprintSection .fp-row {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 18px;
+    justify-content: initial;
+    gap: 13px;
+    min-height: 76px;
+    padding: 12px 15px;
+    border: 1px solid rgba(237, 204, 203, .18);
+    border-radius: 16px;
+    background:
+        radial-gradient(ellipse at left, rgba(122, 26, 46, .30), transparent 64%),
+        linear-gradient(130deg, rgba(40, 21, 28, .92), rgba(20, 10, 14, .84));
+    text-align: left;
+}
+
+#fingerprintSection .fp-row:hover {
+    border-color: rgba(243, 185, 171, .54);
+    background:
+        radial-gradient(ellipse at left, rgba(122, 26, 46, .42), transparent 66%),
+        linear-gradient(130deg, rgba(49, 23, 32, .96), rgba(24, 12, 17, .92));
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
+}
+
+#fingerprintSection #fpIcon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border: 1px solid rgba(243, 185, 171, .24);
+    border-radius: 14px;
+    background: rgba(122, 26, 46, .25);
+    color: #f3b9ab;
+    font-size: 21px;
+}
+
+#fingerprintSection .fp-row-copy {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    text-align: left;
+}
+
+#fingerprintSection .fp-row-label {
+    color: #fff6f3;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+#fingerprintSection .fp-row-description {
+    color: #c8b9ba;
+    font-size: 12px;
+    font-weight: 450;
+    line-height: 1.35;
+}
+
+#fingerprintSection .fp-row-arrow {
+    justify-self: end;
+    color: #e8b6aa;
+    font-size: 15px;
+    transition: transform .18s ease;
+}
+
+#fingerprintSection .fp-row:hover .fp-row-arrow { transform: translate(2px, -2px); }
+#fingerprintSection .fp-row:focus-visible { outline: 2px solid #f3b9ab; outline-offset: 3px; }
+
+#biometricModal {
+    --bio-accent: #f3b9ab;
+    --bio-border: rgba(237, 204, 203, .17);
+    --bio-muted: #c8b9ba;
+}
+
+#biometricModal[data-tone="warning"] { --bio-accent: #f1c38b; }
+#biometricModal[data-tone="danger"] { --bio-accent: #ff7c8c; }
+#biometricModal[data-tone="success"] { --bio-accent: #8ed9b0; }
+
+#biometricModal .bio-modal-backdrop {
+    background: rgba(9, 3, 6, .78);
+    backdrop-filter: blur(14px) saturate(115%);
+    -webkit-backdrop-filter: blur(14px) saturate(115%);
+}
+
+#biometricModal .bio-modal-dialog { width: 100%; max-width: min(56rem, 100%); }
+
+#biometricModal .bio-modal-card {
+    position: relative;
+    min-height: 430px;
+    padding: clamp(24px, 3.2vw, 34px) clamp(24px, 3.5vw, 38px) clamp(24px, 3.2vw, 34px) 292px;
+    border-color: rgba(237, 204, 203, .19);
+    border-radius: 24px;
+    background:
+        radial-gradient(ellipse at 85% 0%, rgba(115, 38, 57, .14), transparent 42%),
+        linear-gradient(145deg, #211318, #180d11 74%);
+    box-shadow: 0 32px 96px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .045);
+}
+
+#biometricModal .bio-auth-visual {
+    position: absolute;
+    inset: 24px auto 24px 24px;
+    display: flex;
+    flex-direction: column;
+    width: 236px;
+    min-height: 0;
+    padding: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(237, 204, 203, .14);
+    border-radius: 19px;
+    background:
+        radial-gradient(ellipse at 52% 35%, rgba(112, 41, 57, .30), transparent 58%),
+        radial-gradient(#ffd6ca18 .75px, transparent 1px) 50% 50% / 15px 15px,
+        #180b10;
+}
+
+#biometricModal .bio-auth-visual-stage {
+    position: relative;
+    display: grid;
+    flex: 1 1 auto;
+    place-items: center;
+    min-height: 210px;
+    overflow: hidden;
+    border-radius: 14px;
+    background: radial-gradient(ellipse at center, rgba(115, 47, 61, .15), transparent 69%);
+}
+
+#biometricModal .bio-auth-visual-orbit {
+    position: absolute;
+    width: 74%;
+    aspect-ratio: 1;
+    border: 1px solid rgba(243, 185, 171, .15);
+    border-radius: 50%;
+    box-shadow: 0 0 0 22px rgba(243, 185, 171, .025), 0 0 0 44px rgba(243, 185, 171, .02);
+}
+
+#biometricModal .bio-auth-visual-stage::after {
+    position: absolute;
+    inset: 12%;
+    border: 1px solid rgba(243, 185, 171, .09);
+    border-radius: 50%;
+    content: "";
+}
+
+#biometricModal .bio-auth-visual-stage img {
+    position: absolute;
+    z-index: 1;
+    width: 94%;
+    height: 94%;
+    object-fit: contain;
+    opacity: 0;
+    mix-blend-mode: screen;
+    transform: scale(.96) translateY(5px);
+    transition: opacity .3s ease, transform .4s cubic-bezier(.16, 1, .3, 1);
+}
+
+#biometricModal[data-auth-view="face"] .bio-auth-visual-face,
+#biometricModal[data-auth-view="success"] .bio-auth-visual-face,
+#biometricModal[data-auth-view="device"] .bio-auth-visual-fingerprint {
+    opacity: 1;
+    transform: none;
+}
+
+#biometricModal[data-auth-view="choices"] .bio-auth-visual-face {
+    left: -10%;
+    top: -4%;
+    width: 72%;
+    height: 72%;
+    opacity: .92;
+    transform: none;
+}
+
+#biometricModal[data-auth-view="choices"] .bio-auth-visual-fingerprint {
+    right: -10%;
+    bottom: -8%;
+    width: 72%;
+    height: 72%;
+    opacity: .9;
+    transform: none;
+}
+
+#biometricModal .bio-auth-visual-password { display: none; }
+#biometricModal[data-auth-view="password"] .bio-auth-visual-password {
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 62px;
+    border: 1px solid rgba(243, 185, 171, .24);
+    border-radius: 20px;
+    background: rgba(122, 26, 46, .3);
+    color: #f3b9ab;
+    font-size: 27px;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, .22);
+}
+
+#biometricModal .bio-auth-visual-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 14px;
+    color: #f3b9ab;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .11em;
+    line-height: 1.35;
+    text-transform: uppercase;
+}
+
+#biometricModal .bio-auth-visual-caption {
+    margin: 7px 0 0;
+    color: #c8b9ba;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+#biometricModal .bio-dialog-heading {
+    display: grid;
+    grid-template-columns: 50px minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 13px;
+    min-height: 54px;
+    padding: 0 48px 0 0;
+}
+
+#biometricModal .bio-dialog-icon {
+    grid-row: span 2;
+    width: 50px;
+    height: 50px;
+    margin: 0;
+    border-color: rgba(243, 185, 171, .2);
+    border-radius: 15px;
+    background: rgba(122, 26, 46, .24);
+    color: var(--bio-accent);
+}
+
+#biometricModal .bio-modal-title {
+    align-self: end;
+    margin: 0;
+    font-size: clamp(1.25rem, 2.8vw, 1.55rem);
+    font-weight: 740;
+    letter-spacing: -.035em;
+}
+
+#biometricModal .bio-modal-user-pill {
+    justify-self: start;
+    align-self: start;
+    margin: 3px 0 0;
+    padding: 3px 0 0;
+    border: 0;
+    background: none;
+    color: #c8b9ba;
+    font-size: 11px;
+}
+
+#biometricModal .bio-modal-desc {
+    margin: 14px 0 18px;
+    color: #c8b9ba;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+#biometricModal .bio-modal-title:focus { outline: none; }
+#biometricModal .bio-modal-title:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid rgba(243, 185, 171, .7);
+    outline-offset: 4px;
+}
+
+#biometricModal .bio-modal-close {
+    top: 16px;
+    right: 16px;
+    width: 42px;
+    height: 42px;
+    border-color: rgba(237, 204, 203, .16);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, .045);
+}
+
+#biometricModal .bio-modal-close:hover {
+    border-color: rgba(243, 185, 171, .36);
+    background: rgba(122, 26, 46, .28);
+}
+
+#biometricModal .bio-modal-card #bioModalMethodsWrap,
+#biometricModal .bio-modal-card #bioModalProgress,
+#biometricModal .bio-modal-card #bioModalIdentifierWrap,
+#biometricModal .bio-modal-card #bioModalFaceWrap,
+#biometricModal .bio-modal-card #bioModalPasswordWrap,
+#biometricModal .bio-modal-card #bioModalConsentWrap,
+#biometricModal .bio-modal-card .bio-modal-actions {
+    position: relative;
+}
+
+#biometricModal .bio-method-list { gap: 9px; margin: 0 0 14px; }
+
+#biometricModal .bio-method-card {
+    min-height: 74px;
+    padding: 13px 14px;
+    border-color: rgba(237, 204, 203, .13);
+    border-radius: 15px;
+    background: linear-gradient(110deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .018));
+}
+
+#biometricModal .bio-method-card:hover,
+#biometricModal .bio-method-card:focus-visible {
+    border-color: rgba(243, 185, 171, .46);
+    background: linear-gradient(110deg, rgba(122, 26, 46, .24), rgba(255, 255, 255, .035));
+}
+
+#biometricModal .bio-method-icon-box {
+    width: 44px;
+    height: 44px;
+    border-color: rgba(243, 185, 171, .2);
+    border-radius: 14px;
+    background: rgba(122, 26, 46, .23);
+    color: #f3b9ab;
+}
+
+#biometricModal .bio-method-icon-box--fingerprint,
+#biometricModal .bio-method-icon-box--face {
+    border-color: rgba(243, 185, 171, .22);
+    background: rgba(122, 26, 46, .23);
+    color: #f3b9ab;
+}
+
+#biometricModal .bio-method-icon-box--password {
+    border-color: rgba(237, 204, 203, .16);
+    background: rgba(255, 255, 255, .055);
+    color: #dfc9ca;
+}
+
+#biometricModal .bio-method-name { color: #fff6f3; font-size: 13px; font-weight: 720; }
+#biometricModal .bio-method-desc { color: #c8b9ba; font-size: 11px; line-height: 1.4; }
+#biometricModal .bio-method-arrow { color: #d9a99f; }
+
+#biometricModal .bio-dialog-progress {
+    border-color: rgba(243, 185, 171, .2);
+    border-radius: 13px;
+    background: rgba(122, 26, 46, .2);
+    color: #fff3ef;
+}
+
+#biometricModal .bio-modal-input-label { color: #e6d5d4; font-size: 12px; }
+
+#biometricModal .bio-modal-card .glass-input {
+    min-height: 48px;
+    border-color: rgba(237, 204, 203, .18) !important;
+    border-radius: 13px !important;
+    background: rgba(17, 7, 11, .8) !important;
+}
+
+#biometricModal .bio-modal-card .glass-input:focus {
+    border-color: rgba(243, 185, 171, .68) !important;
+    box-shadow: 0 0 0 3px rgba(243, 185, 171, .13) !important;
+}
+
+#biometricModal .bio-modal-card #bioModalConsentWrap label {
+    border-color: rgba(237, 204, 203, .15) !important;
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, .035) !important;
+    color: #d5c7c7 !important;
+}
+
+#biometricModal #bioModalConsentCheckbox { accent-color: #8f3447; }
+
+#biometricModal .bio-login-progress-wrap { margin: 0 0 14px !important; }
+
+#biometricModal .bio-login-progress-meta {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    color: #d7c6c5;
+    font-size: 11px;
+}
+
+#biometricModal .bio-login-progress-bar {
+    height: 5px;
+    margin-top: 8px;
+    background: rgba(255, 255, 255, .09);
+}
+
+#biometricModal .bio-login-progress-fill {
+    background: linear-gradient(90deg, #8f3447, #f3b9ab);
+}
+
+#biometricModal .bio-face-pose-text {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(237, 204, 203, .12);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .035);
+    color: #f3d8d2;
+    font-size: 13px;
+    font-weight: 620;
+    line-height: 1.45;
+    text-align: left;
+}
+
+#biometricModal .bio-login-camera-box {
+    width: 100%;
+    max-width: 334px;
+    height: auto;
+    aspect-ratio: 1;
+    margin: 0 auto;
+    border-color: rgba(243, 185, 171, .34) !important;
+    border-radius: 18px !important;
+    background:
+        radial-gradient(ellipse at center, rgba(122, 26, 46, .2), transparent 65%),
+        #10080b !important;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, .25), inset 0 0 40px rgba(122, 26, 46, .08);
+}
+
+#biometricModal .bio-login-reticle-corner { border-color: rgba(255, 240, 235, .8) !important; }
+#biometricModal .bio-login-laser-bar { background: #eaa89e !important; box-shadow: 0 0 18px rgba(234, 168, 158, .45) !important; }
+#biometricModal .bio-face-oval-reticle { border-color: rgba(255, 231, 226, .84) !important; }
+
+#biometricModal .bio-login-hud-badge {
+    border: 1px solid rgba(255, 240, 235, .18);
+    border-radius: 999px;
+    background: rgba(17, 7, 11, .78);
+    color: #fff3ef;
+    backdrop-filter: blur(10px);
+}
+
+#biometricModal .bio-face-confirm-text { color: #c7e8d4; font-size: 11px; }
+
+#biometricModal .bio-modal-actions { gap: 9px; margin-top: 16px; }
+
+#biometricModal .bio-modal-actions > button {
+    min-height: 46px;
+    border-color: rgba(237, 204, 203, .17);
+    border-radius: 13px;
+    font-size: 13px;
+    font-weight: 680;
+    letter-spacing: 0;
+}
+
+#biometricModal .bio-modal-actions #bioModalPrimaryBtn {
+    border-color: #f3b9ab !important;
+    background: linear-gradient(125deg, #f5c4b6, #e9a89d) !important;
+    color: #311319 !important;
+    box-shadow: 0 8px 22px rgba(160, 62, 77, .2) !important;
+    text-shadow: none !important;
+}
+
+#biometricModal .bio-modal-actions #bioModalPrimaryBtn:hover:not(:disabled) {
+    background: #ffe0d5 !important;
+    transform: translateY(-1px) !important;
+}
+
+#biometricModal .bio-modal-actions .bio-modal-secondary-btn {
+    background: rgba(255, 255, 255, .035);
+    color: #eadcda;
+}
+
+#biometricModal .bio-modal-actions .bio-modal-secondary-btn:hover {
+    border-color: rgba(243, 185, 171, .3);
+    background: rgba(122, 26, 46, .22);
+}
+
+#biometricModal :is(button, input, a):focus-visible {
+    outline: 2px solid #f3b9ab !important;
+    outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+    #biometricModal .bio-modal-card {
+        min-height: 0;
+        padding: 23px 20px 20px;
+        border-radius: 21px;
+    }
+
+    #biometricModal .bio-auth-visual { display: none; }
+    #biometricModal .bio-dialog-heading { gap: 2px 11px; }
+    #biometricModal .bio-modal-desc { margin: 12px 0 16px; }
+    #biometricModal .bio-login-camera-box { max-width: min(334px, 84vw); }
+}
+
+@media (max-width: 380px) {
+    #fingerprintSection .fp-row { grid-template-columns: 42px minmax(0, 1fr) 16px; gap: 10px; padding-inline: 11px; }
+    #fingerprintSection #fpIcon { width: 42px; height: 42px; }
+    #biometricModal .bio-modal-card { padding: 20px 16px 18px; }
+    #biometricModal .bio-dialog-heading { grid-template-columns: 44px minmax(0, 1fr); gap: 3px 10px; }
+    #biometricModal .bio-dialog-icon { width: 44px; height: 44px; }
+}
+
+@media (max-height: 660px) and (min-width: 761px) {
+    #biometricModal .bio-auth-visual { display: none; }
+    #biometricModal .bio-modal-card { min-height: 0; padding-left: 30px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #biometricModal .bio-auth-visual-stage img,
+    #fingerprintSection .fp-row-arrow { transition: none; }
+}

@@ -393,9 +393,13 @@ if (document.readyState === 'loading') {
                 <p class="fp-row-hint" id="passkeyAvailability" role="status" hidden></p>
                 <div id="passkeyControls">
                     <div class="glass-divider">OR</div>
-                    <button type="button" class="fp-row" id="fpRowBtn" aria-labelledby="fpLabel" aria-haspopup="dialog" aria-controls="biometricModal">
+                    <button type="button" class="fp-row" id="fpRowBtn" aria-labelledby="fpLabel" aria-describedby="fpRowHint" aria-haspopup="dialog" aria-controls="biometricModal">
                         <i class="bi bi-fingerprint" id="fpIcon" aria-hidden="true"></i>
-                        <span class="fp-row-label" id="fpLabel">Sign in with Biometrics</span>
+                        <span class="fp-row-copy">
+                            <span class="fp-row-label" id="fpLabel">Sign in with Biometrics</span>
+                            <span class="fp-row-description" id="fpRowHint">Use this device’s secure sign-in options</span>
+                        </span>
+                        <i class="bi bi-arrow-up-right fp-row-arrow" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
@@ -461,6 +465,17 @@ if (document.readyState === 'loading') {
             <button type="button" class="bio-modal-close" id="bioModalCloseBtn" aria-label="Close">
                 <i class="bi bi-x-lg"></i>
             </button>
+
+            <aside class="bio-auth-visual" aria-hidden="true">
+                <div class="bio-auth-visual-stage">
+                    <span class="bio-auth-visual-orbit"></span>
+                    <img class="bio-auth-visual-face" src="{{ asset('images/registration-face.webp') }}" alt="" width="856" height="856" loading="lazy" decoding="async">
+                    <img class="bio-auth-visual-fingerprint" src="{{ asset('images/registration-fingerprint.webp') }}" alt="" width="856" height="856" loading="lazy" decoding="async">
+                    <i class="bi bi-shield-lock bio-auth-visual-password" aria-hidden="true"></i>
+                </div>
+                <span class="bio-auth-visual-kicker"><i class="bi bi-shield-lock" aria-hidden="true"></i> Secure campus sign-in</span>
+                <p class="bio-auth-visual-caption" id="bioAuthVisualCaption">Verify with the secure sign-in method on your device.</p>
+            </aside>
 
             <header class="bio-dialog-heading">
                 <div class="bio-dialog-icon" aria-hidden="true">
@@ -1393,6 +1408,32 @@ function openBiometricModal(config) {
     }
     hideFpMessage();
     modal.dataset.tone = config.badgeType || 'info';
+    var isFaceView = !!config.showFaceCapture
+        || config.headerIcon === 'bi-person-bounding-box'
+        || /face/i.test(config.title || '');
+    var hasFaceChoice = Array.isArray(config.methods) && config.methods.some(function(method) { return method.id === 'face'; });
+    var hasDeviceChoice = Array.isArray(config.methods) && config.methods.some(function(method) { return method.id === 'fingerprint'; });
+    var hasMethodChoices = Array.isArray(config.methods) && config.methods.length > 0;
+    var authView = config.complete
+        ? 'success'
+        : (isFaceView
+            ? 'face'
+            : (hasFaceChoice && hasDeviceChoice
+                ? 'choices'
+                : (hasFaceChoice ? 'face' : (hasDeviceChoice ? 'device' : (hasMethodChoices ? 'password' : 'device')))));
+    modal.dataset.authView = authView;
+    var visualCaption = document.getElementById('bioAuthVisualCaption');
+    if (visualCaption) {
+        visualCaption.textContent = authView === 'face'
+            ? 'Follow the guide while your camera checks your live face scan.'
+            : (authView === 'choices'
+                ? 'Choose a sign-in method available on this device.'
+                : (authView === 'success'
+                    ? 'Your identity is confirmed. You can continue.'
+                    : (authView === 'password'
+                        ? 'Use your account password to sign in.'
+                        : 'Your device confirms the sign-in. Raw biometric data stays on your device.')));
+    }
     var dismissible = !config.complete && config.dismissible !== false;
     modal.dataset.dismissible = String(dismissible);
     if (titleEl) titleEl.textContent = config.title || 'Sign in with biometrics';
