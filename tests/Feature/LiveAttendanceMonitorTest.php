@@ -238,7 +238,10 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertMatchesRegularExpression('/<div id="idleQrStage"[^>]*\bhidden\b/', $activeHtml);
             $this->assertDoesNotMatchRegularExpression('/<section id="liveAttendanceMonitor"[^>]*\bhidden\b/', $activeHtml);
             $this->assertStringContainsString('Live Attendance Monitor', $activeHtml);
+            $this->assertStringContainsString('data-lam-action="projector"', $activeHtml);
             $this->assertStringContainsString('Show QR Code', $activeHtml);
+            $this->assertStringNotContainsString('data-lam-action="toggle-qr"', $activeHtml);
+            $this->assertStringNotContainsString('<span>Projector</span>', $activeHtml);
             $this->assertStringContainsString('End Session', $activeHtml);
             $this->assertStringContainsString('BSIT · Year 3 · Sec 3A', $activeHtml);
             $this->assertStringContainsString('System Integration and Architecture (IT305)', $activeHtml);
@@ -359,6 +362,7 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertStringContainsString('id="liveAttendanceMonitor"', $assistantHtml);
             $this->assertStringContainsString('data-role="assistant"', $assistantHtml);
             $this->assertStringContainsString('data-can-override="0"', $assistantHtml);
+            $this->assertStringContainsString('data-lam-action="toggle-qr"', $assistantHtml);
             $this->assertStringContainsString('Show QR Code', $assistantHtml);
             $this->assertStringNotContainsString('data-lam-action="end-session"', $assistantHtml);
             $this->assertStringContainsString(route('student-assistant.sessions.clockins', $sessionId), $assistantHtml);

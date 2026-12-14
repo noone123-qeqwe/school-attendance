@@ -78,23 +78,23 @@
         </div>
 
         <div class="lam-controls">
-            <button type="button"
-                    class="lam-btn lam-btn-primary"
-                    data-lam-action="toggle-qr"
-                    data-lam-qr-toggle-btn
-                    aria-expanded="false">
-                <i class="bi bi-qr-code" data-lam-qr-toggle-icon aria-hidden="true"></i>
-                <span data-lam-qr-toggle-text>Show QR Code</span>
-            </button>
-
             @if($monitorCanControl)
-                <button type="button" class="lam-btn" data-lam-action="projector">
-                    <i class="bi bi-display" aria-hidden="true"></i>
-                    <span>Projector</span>
+                <button type="button" class="lam-btn lam-btn-primary" data-lam-action="projector">
+                    <i class="bi bi-qr-code" aria-hidden="true"></i>
+                    <span>Show QR Code</span>
                 </button>
                 <button type="button" class="lam-btn lam-btn-danger" data-lam-action="end-session">
                     <i class="bi bi-square lam-stop-ico" aria-hidden="true"></i>
                     <span>End Session</span>
+                </button>
+            @else
+                <button type="button"
+                        class="lam-btn lam-btn-primary"
+                        data-lam-action="toggle-qr"
+                        data-lam-qr-toggle-btn
+                        aria-expanded="false">
+                    <i class="bi bi-qr-code" data-lam-qr-toggle-icon aria-hidden="true"></i>
+                    <span data-lam-qr-toggle-text>Show QR Code</span>
                 </button>
             @endif
         </div>

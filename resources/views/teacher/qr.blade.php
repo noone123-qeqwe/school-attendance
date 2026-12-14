@@ -265,7 +265,7 @@
             <div id="statusMessages" class="mt-3" style="max-width: 580px; margin-left: auto; margin-right: auto;"></div>
         </div>
 
-        {{-- STATE B: Unified Real-Time Live Attendance Monitor + Non-Blocking QR Side-Dock --}}
+        {{-- STATE B: Unified Real-Time Live Attendance Monitor --}}
         @include('partials.live-attendance-monitor', [
             'role' => 'teacher',
             'subject' => $subject,
@@ -275,7 +275,7 @@
             'canOverrideStatus' => true,
             'initiallyVisible' => $hasActiveSession,
             'initialStartedAt' => $activeSessionPayload['session_started_at'] ?? null,
-            'qrDockPartial' => 'partials.live-monitor-teacher-qr',
+            'qrDockPartial' => null,
             'footerPartial' => 'partials.live-monitor-teacher-footer',
         ])
 
@@ -284,9 +284,9 @@
     </div>
 </div>
 
-{{-- Projector Mode Fullscreen Overlay Modal --}}
+{{-- Fullscreen Live QR Code Modal --}}
 <div id="projectorModal" style="display: none; position: fixed; inset: 0; background: #0c0a09; z-index: 99999; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px; text-align: center; color: white; overflow-y: auto;">
-    <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; max-width: 1100px;">
+    <div style="width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; max-width: 1100px;">
         <div class="text-start">
             <span class="badge" style="background: linear-gradient(135deg, var(--gold), #b88a44); color: #1a1a2e; font-size: 0.85rem; padding: 6px 16px; border-radius: 99px; font-weight: 800;">
                 <i class="bi bi-broadcast me-1" aria-hidden="true"></i> Live Attendance
@@ -294,12 +294,21 @@
             <h3 style="font-size: 1.8rem; font-weight: 800; margin: 6px 0 0; color: #f3e7cd;">{{ $subject->name }}</h3>
             <div style="color: #b39b82; font-size: 0.95rem;">{{ $subject->code }} &bull; Year {{ $subject->year_level }} &bull; Section {{ $subject->section ?? 'Regular' }}</div>
         </div>
-        <div style="display: flex; gap: 10px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;">
+            <button type="button" id="copyLinkBtn" class="btn btn-outline-light rounded-pill px-3" title="Copy attendance scan URL">
+                <i class="bi bi-link-45deg me-1" aria-hidden="true"></i> Copy Link
+            </button>
+            <button type="button" id="refreshBtn" class="btn btn-outline-light rounded-pill px-3" title="Refresh QR and code now">
+                <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Refresh
+            </button>
+            <button type="button" id="emergencyQrBtn" class="btn btn-outline-warning rounded-pill px-3" title="Switch to emergency teacher-operated QR">
+                <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Emergency
+            </button>
             <button type="button" id="projectorSoundBtn" class="btn btn-outline-light rounded-pill px-3" title="Toggle Audio Chime">
                 <i class="bi bi-volume-up-fill me-1" id="projectorSoundIcon" aria-hidden="true"></i> Sound
             </button>
             <button type="button" id="closeProjectorBtn" class="btn btn-outline-light rounded-pill px-3">
-                <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Exit Fullscreen
+                <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Close
             </button>
         </div>
     </div>
@@ -310,8 +319,11 @@
         </div>
 
         <div id="projectorCodeSection" style="background: rgba(255,255,255,0.06); border: 1.5px solid rgba(207,164,111,0.4); border-radius: 22px; padding: 14px 28px; max-width: 480px; margin: 0 auto 16px;">
-            <div style="font-size: 0.82rem; text-transform: uppercase; font-weight: 800; color: #b39b82; letter-spacing: 1.5px; margin-bottom: 2px;">
-                <i class="bi bi-key-fill text-warning me-1" aria-hidden="true"></i> Attendance Code / PIN
+            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.82rem; text-transform: uppercase; font-weight: 800; color: #b39b82; letter-spacing: 1.5px; margin-bottom: 2px;">
+                <span><i class="bi bi-key-fill text-warning me-1" aria-hidden="true"></i> Attendance Code / PIN</span>
+                <button type="button" id="copyCodeBtn" class="btn btn-sm btn-outline-light rounded-pill px-2 py-0" style="font-size: 0.72rem; letter-spacing: 0.02em; text-transform: none;" title="Copy 6-digit attendance code">
+                    <i class="bi bi-copy me-1" aria-hidden="true"></i>Copy
+                </button>
             </div>
             <div id="projectorSessionCode" style="font-size: 3.4rem; font-weight: 900; letter-spacing: 8px; color: #ffd700; font-family: monospace; text-shadow: 0 0 24px rgba(255,215,0,0.5); line-height: 1.1;">
                 ------
@@ -430,11 +442,7 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
     ? new window.LiveAttendanceMonitor(monitorRoot, {
         pollIntervalMs: 4000,
         autoOpenQrOnDesktop: false,
-        onQrDockChange: (isOpen) => {
-            if (isOpen && currentSession && currentSession.scan_url) {
-                renderActiveQrCanvas(currentSession.scan_url);
-            }
-        },
+        onShowQr: () => openProjectorMode(),
         onProjector: () => openProjectorMode(),
         onExtend: () => extendCurrentSession(),
         onEndSession: () => stopCurrentSession({ skipConfirm: false }),
@@ -753,6 +761,7 @@ function updateQrDockControls() {
         refreshBtn.style.display = currentSession?.signed_qr ? 'none' : 'inline-flex';
     }
     const codeSection = document.getElementById('attendanceCodeSection');
+    const projectorCodeSection = document.getElementById('projectorCodeSection');
     const codeBox = document.getElementById('displaySessionCode');
     const pCode = document.getElementById('projectorSessionCode');
     const headerCodePill = document.getElementById('headerCodePill');
@@ -767,9 +776,11 @@ function updateQrDockControls() {
         if (headerCodeVal) headerCodeVal.textContent = spacedCode;
         if (headerCodePill) headerCodePill.hidden = false;
         if (codeSection) codeSection.style.display = 'flex';
+        if (projectorCodeSection) projectorCodeSection.style.display = 'block';
     } else {
         if (headerCodePill) headerCodePill.hidden = true;
         if (codeSection) codeSection.style.display = 'none';
+        if (projectorCodeSection) projectorCodeSection.style.display = 'none';
     }
 }
 
@@ -2000,7 +2011,7 @@ function captureTeacherLocation(targetRadius = selectedRadius) {
     });
 }
 
-// Keyboard shortcuts: 'F' or 'P' for projector mode, 'Q' for QR side-dock, 'Escape' to close fullscreen
+// Keyboard shortcuts: 'Q', 'F', or 'P' to show QR code fullscreen, 'Escape' to close
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         closeProjectorMode();
@@ -2008,12 +2019,9 @@ document.addEventListener('keydown', (e) => {
     }
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
-    if ((e.key === 'f' || e.key === 'F' || e.key === 'p' || e.key === 'P') && currentSession) {
+    if ((e.key === 'q' || e.key === 'Q' || e.key === 'f' || e.key === 'F' || e.key === 'p' || e.key === 'P') && currentSession) {
         e.preventDefault();
         openProjectorMode();
-    } else if ((e.key === 'q' || e.key === 'Q') && currentSession) {
-        e.preventDefault();
-        liveMonitor?.toggleQrDock();
     }
 });
 </script>
