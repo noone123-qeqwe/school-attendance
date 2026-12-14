@@ -1311,7 +1311,7 @@ class GpsGeofencingHardeningTest extends TestCase
         }
     }
 
-    public function test_automatic_teacher_geofence_scales_indoor_wifi_accuracy_and_removes_manual_controls(): void
+    public function test_teacher_geofence_scales_indoor_wifi_accuracy_with_restored_manual_controls(): void
     {
         Cache::flush();
         $now = Carbon::today('Asia/Manila')->setTime(10, 0, 0);
@@ -1341,7 +1341,7 @@ class GpsGeofencingHardeningTest extends TestCase
                 'radius_meters' => 50,
             ])->assertStatus(422);
 
-            // 3. ±132m laptop Wi-Fi accuracy succeeds cleanly with auto-calibrated 200m radius (max 150m)
+            // 3. ±132m laptop Wi-Fi accuracy succeeds cleanly when teacher selects 200m radius (max 150m)
             $startRes = $this->actingAs($teacher)->postJson(route('teacher.qr.start'), [
                 'subject_code' => $subject->code,
                 'classroom_lat' => self::CLASSROOM_LAT,
@@ -1385,15 +1385,18 @@ class GpsGeofencingHardeningTest extends TestCase
                 'radius_meters' => 200,
             ])->assertOk()->assertJsonPath('radius_meters', 200);
 
-            // 6. Teacher QR page renders automatic geofence badge and omits manual Retry/Disable/Radius controls
+            // 6. Teacher QR page omits the 300m Auto top-bar badge and renders restored manual Retry/Disable/Radius controls
             $qrHtml = $this->actingAs($teacher)->get(route('teacher.qr', $subject->code))
                 ->assertOk()
                 ->getContent();
-            $this->assertStringContainsString('id="headerGeofenceBadge"', $qrHtml);
-            $this->assertStringContainsString('resolveAutomaticGeofence', $qrHtml);
-            $this->assertStringNotContainsString('id="locationStatus"', $qrHtml);
-            $this->assertStringNotContainsString('Retry Device GPS', $qrHtml);
-            $this->assertStringNotContainsString('Disable Geofence', $qrHtml);
+            $this->assertStringNotContainsString('id="headerGeofenceBadge"', $qrHtml);
+            $this->assertStringNotContainsString('resolveAutomaticGeofence', $qrHtml);
+            $this->assertStringNotContainsString('computeAutoRadiusForAccuracy', $qrHtml);
+            $this->assertStringContainsString('id="locationStatus"', $qrHtml);
+            $this->assertStringContainsString('renderLocationHUD', $qrHtml);
+            $this->assertStringContainsString('Retry Device GPS', $qrHtml);
+            $this->assertStringContainsString('Disable Geofence', $qrHtml);
+            $this->assertStringContainsString('setSessionRadius', $qrHtml);
         } finally {
             Carbon::setTestNow();
         }

@@ -289,10 +289,11 @@ class TeacherPortalRedesignTest extends TestCase
         $this->assertStringContainsString('9:05 AM', $detailHtml);
         $this->assertStringNotContainsString("confirm('Delete this note?')", $detailHtml);
 
-        // 3. QR Studio loads gps-sampler.js, uses safe global toast (no innerHTML XSS toast), and dynamic geofence badge
+        // 3. QR Studio loads gps-sampler.js, uses safe global toast (no innerHTML XSS toast), and restored manual geofence HUD
         $qrHtml = $this->actingAs($teacher)->get(route('teacher.qr', $subject->code))->assertOk()->getContent();
         $this->assertStringContainsString('js/gps-sampler.js', $qrHtml);
-        $this->assertStringContainsString('id="headerGeofenceBadge"', $qrHtml);
+        $this->assertStringNotContainsString('id="headerGeofenceBadge"', $qrHtml);
+        $this->assertStringContainsString('id="locationStatus"', $qrHtml);
         $this->assertStringNotContainsString('toast.innerHTML = `<span style="font-size:1.1rem;">${icon}</span><span>${message}</span>`', $qrHtml);
         $this->assertStringNotContainsString("confirm('Replace the current QR", $qrHtml);
 
