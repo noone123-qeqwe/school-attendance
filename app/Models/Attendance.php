@@ -91,6 +91,21 @@ class Attendance extends Model
         return $value ? ucfirst(strtolower(trim($value))) : 'Absent';
     }
 
+    public function isPresenceMonitoringExempt(): bool
+    {
+        return in_array($this->verification_channel, ['peer_biometric', 'assistant_review'], true)
+            || in_array($this->method, ['peer_biometric', 'manual', 'offline_sync'], true)
+            || in_array($this->monitoring_status, ['manual_verified', 'peer_verified'], true);
+    }
+
+    public function canReleaseFromPresence(): bool
+    {
+        return in_array($this->status, ['Present', 'Late'], true)
+            && !$this->excused
+            && $this->monitoring_status !== 'completed'
+            && !$this->isPresenceMonitoringExempt();
+    }
+
     protected static function booted()
     {
         static::creating(function (self $attendance) {

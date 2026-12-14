@@ -87,6 +87,10 @@
                     <i class="bi bi-square lam-stop-ico" aria-hidden="true"></i>
                     <span>End Session</span>
                 </button>
+                <button type="button" class="lam-btn" data-lam-action="release-checked-in" hidden>
+                    <i class="bi bi-door-open" aria-hidden="true"></i>
+                    <span>Release Class</span>
+                </button>
             @else
                 <button type="button"
                         class="lam-btn lam-btn-primary"

@@ -535,6 +535,7 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::post('/qr/refresh', [App\Http\Controllers\QrAttendanceController::class, 'refreshTeacherToken'])->middleware('throttle:30,1,teacher-qr-refresh')->name('qr.refresh');
     Route::post('/qr/sessions/{session}/emergency', [App\Http\Controllers\AttendanceQrTokenController::class, 'emergency'])->middleware('throttle:6,1,teacher-qr-emergency')->name('qr.emergency');
     Route::post('/qr/sessions/{session}/extend', [App\Http\Controllers\AttendanceSessionControlController::class, 'extend'])->middleware('throttle:6,1,teacher-qr-extend')->name('qr.extend');
+    Route::post('/qr/sessions/{session}/release', [App\Http\Controllers\AttendanceSessionControlController::class, 'release'])->middleware('throttle:60,1,teacher-qr-release')->name('qr.release');
     Route::get('/qr/sessions/{session}/timeline', [App\Http\Controllers\AttendanceSessionControlController::class, 'timeline'])->name('qr.timeline');
     Route::post('/qr/stop', [App\Http\Controllers\QrAttendanceController::class, 'stopTeacherSession'])->middleware('throttle:20,1,teacher-qr-stop')->name('qr.stop');
     Route::post('/qr/override', [App\Http\Controllers\QrAttendanceController::class, 'overrideStudentStatus'])->middleware('throttle:60,1,teacher-qr-override')->name('qr.override');

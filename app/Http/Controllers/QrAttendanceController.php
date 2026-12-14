@@ -1066,7 +1066,7 @@ class QrAttendanceController extends Controller
                 if ((int) $record->session_id !== (int) $session->id) {
                     continue;
                 }
-                if ($record->monitoring_status === 'completed' || $this->isPresenceMonitoringExempt($record)) {
+                if ($record->monitoring_status === 'completed' || $record->isPresenceMonitoringExempt()) {
                     continue;
                 }
                 if (!in_array($record->status, ['Present', 'Late'], true) || (bool) $record->excused) {
@@ -1081,7 +1081,7 @@ class QrAttendanceController extends Controller
                         if (!$locked
                             || (int) $locked->session_id !== (int) $session->id
                             || $locked->monitoring_status !== 'disabled'
-                            || $this->isPresenceMonitoringExempt($locked)
+                            || $locked->isPresenceMonitoringExempt()
                             || !in_array($locked->status, ['Present', 'Late'], true)
                             || (bool) $locked->excused) {
                             return false;
@@ -1129,7 +1129,7 @@ class QrAttendanceController extends Controller
                             || (int) $locked->session_id !== (int) $session->id
                             || $locked->monitoring_status === 'completed'
                             || $locked->monitoring_status === 'disabled'
-                            || $this->isPresenceMonitoringExempt($locked)
+                            || $locked->isPresenceMonitoringExempt()
                             || !in_array($locked->status, ['Present', 'Late'], true)
                             || (bool) $locked->excused) {
                             return null;
@@ -1189,7 +1189,7 @@ class QrAttendanceController extends Controller
                             || $locked->monitoring_status === 'completed'
                             || $locked->monitoring_status === 'disabled'
                             || $locked->monitoring_status === 'warning'
-                            || $this->isPresenceMonitoringExempt($locked)
+                            || $locked->isPresenceMonitoringExempt()
                             || !in_array($locked->status, ['Present', 'Late'], true)
                             || (bool) $locked->excused) {
                             return false;
@@ -1220,8 +1220,12 @@ class QrAttendanceController extends Controller
 
         $todayRecordsByUserId = $todayRecords->keyBy('user_id');
 
-        $clockins = $students->toBase()->map(function (User $student) use ($session, $todayRecordsByUserId, $peerVouchers, $gpsMonitoringActive): array {
+        $sessionActive = $session->isSessionActive();
+        $canRelease = $sessionActive && $gpsMonitoringActive && Auth::user()?->isTeacher()
+            && (int) $subject->instructor_id === (int) Auth::id();
+        $clockins = $students->toBase()->map(function (User $student) use ($session, $todayRecordsByUserId, $peerVouchers, $gpsMonitoringActive, $sessionActive, $canRelease): array {
             $record = $todayRecordsByUserId->get($student->id);
+            $inSession = $record && (int) $record->session_id === (int) $session->id;
             $rawStatus = $record ? $record->status : 'Missing';
             $monitoringStatus = $record ? ($record->monitoring_status ?? 'active') : null;
 
@@ -1266,6 +1270,8 @@ class QrAttendanceController extends Controller
                 'status'               => $status,
                 'raw_status'           => $rawStatus,
                 'monitoring_status'    => $monitoringStatus,
+                'can_release'          => $canRelease && $inSession && $record->canReleaseFromPresence(),
+                'released'             => $sessionActive && $inSession && $monitoringStatus === 'completed' && in_array($rawStatus, ['Present', 'Late'], true),
                 'is_checked_in'        => $isCheckedIn,
                 'time'                 => ($record && $record->time_in) ? Carbon::parse($record->time_in)->format('h:i A') : '—',
                 'checked_in_at'        => $checkedInTs,
@@ -1299,6 +1305,7 @@ class QrAttendanceController extends Controller
         ))->values()->all();
 
         $totalStudents = $students->count();
+        $released = count(array_filter(array_column($clockins, 'released')));
 
         $escaped = $todayRecords->where('status', 'Escaped')->count();
         $outsideArea = $gpsMonitoringActive
@@ -1330,12 +1337,12 @@ class QrAttendanceController extends Controller
                 'outside_area'   => $outsideArea,
                 'escaped'        => $escaped,
                 'absent'         => $absent,
-                'inside_radius'  => $present + $late,
+                'inside_radius'  => $present + $late - $released,
                 'progress'       => $progress,
             ],
             'session' => [
                 'id'            => $session->id,
-                'active'        => $session->isSessionActive(),
+                'active'        => $sessionActive,
                 'subject_code'  => $subject->code,
                 'subject_name'  => $subject->name,
                 'class_label'   => $classParts !== [] ? implode(' · ', $classParts) : 'Class',
@@ -1624,7 +1631,7 @@ class QrAttendanceController extends Controller
             ], 200, $noStore);
         }
 
-        if ($this->isPresenceMonitoringExempt($attendance)) {
+        if ($attendance->isPresenceMonitoringExempt()) {
             return response()->json([
                 'success'           => true,
                 'status'            => $attendance->status,
@@ -1659,7 +1666,23 @@ class QrAttendanceController extends Controller
         $graceMinutes = $session->getGracePeriodMinutes();
         $broadcastTeacherId = (int) ($session->subject?->instructor_id ?: $session->created_by);
 
-        $lockedGuardResponse = function (?Attendance $locked) use ($noStore): ?\Illuminate\Http\JsonResponse {
+        $completedResponse = static function (Attendance $record, ?AttendanceSession $current) use ($noStore) {
+            $active = $current && $current->isSessionActive();
+            return response()->json([
+                'success'           => true,
+                'session_active'    => $active,
+                'monitoring_status' => 'completed',
+                'status'            => $record->status,
+                'message'           => $active
+                    ? 'Your instructor has approved your departure. Location checks have stopped.'
+                    : 'Attendance session has ended. Presence monitoring finalized.',
+            ], 200, $noStore);
+        };
+        if ($attendance->monitoring_status === 'completed') {
+            return $completedResponse($attendance, $session);
+        }
+
+        $lockedGuardResponse = function (?Attendance $locked, ?AttendanceSession $lockedSession) use ($noStore, $completedResponse): ?\Illuminate\Http\JsonResponse {
             if (!$locked) {
                 return response()->json(['success' => false, 'message' => 'Attendance record not found.'], 404, $noStore);
             }
@@ -1671,7 +1694,7 @@ class QrAttendanceController extends Controller
                     'message'           => 'Attendance was verified via Peer Snap.',
                 ], 200, $noStore);
             }
-            if ($this->isPresenceMonitoringExempt($locked)) {
+            if ($locked->isPresenceMonitoringExempt()) {
                 return response()->json([
                     'success'           => true,
                     'status'            => $locked->status,
@@ -1689,13 +1712,7 @@ class QrAttendanceController extends Controller
                 ], 200, $noStore);
             }
             if ($locked->monitoring_status === 'completed') {
-                return response()->json([
-                    'success'           => true,
-                    'session_active'    => false,
-                    'monitoring_status' => 'completed',
-                    'status'            => $locked->status,
-                    'message'           => 'Attendance session has ended. Presence monitoring finalized.',
-                ], 200, $noStore);
+                return $completedResponse($locked, $lockedSession);
             }
             if (!in_array($locked->status, ['Present', 'Late'], true) || (bool) $locked->excused) {
                 return response()->json([
@@ -1734,7 +1751,7 @@ class QrAttendanceController extends Controller
             ?array $escapeExtraFields = null,
             ?array $escapeResponseExtra = null
         ) use ($lockedGuardResponse, $gpsVerificationEnabled, $now, $noStore, &$broadcastEvent): ?\Illuminate\Http\JsonResponse {
-            if ($guard = $lockedGuardResponse($locked)) {
+            if ($guard = $lockedGuardResponse($locked, $lockedSession)) {
                 return $guard;
             }
 
@@ -2307,7 +2324,7 @@ class QrAttendanceController extends Controller
         $attendance = $candidates->first(function (Attendance $row): bool {
             $isPeer = ($row->verification_channel ?? '') === 'peer_biometric'
                 || ($row->method ?? '') === 'peer_biometric';
-            return $isPeer || !$this->isPresenceMonitoringExempt($row);
+            return $isPeer || !$row->isPresenceMonitoringExempt();
         });
 
         if (!$attendance || !$attendance->session) {
@@ -2380,7 +2397,7 @@ class QrAttendanceController extends Controller
                 if (!$locked
                     || (int) $locked->session_id !== (int) $session->id
                     || $locked->monitoring_status === 'completed'
-                    || $this->isPresenceMonitoringExempt($locked)
+                    || $locked->isPresenceMonitoringExempt()
                     || !in_array($locked->status, ['Present', 'Late'], true)
                     || (bool) $locked->excused) {
                     return $locked;
@@ -2470,22 +2487,6 @@ class QrAttendanceController extends Controller
             'remaining_grace_seconds' => $remainingSeconds,
             'escaped_at'              => $attendance->escaped_at ? $attendance->escaped_at->format('h:i A') : null,
         ], 200, $noStore);
-    }
-
-    /**
-     * Determine whether an attendance row is exempt from automated GPS heartbeat
-     * escape detection (peer biometric vouches, teacher overrides/manual roll calls,
-     * approved student-assistant reports, and offline sync rows).
-     */
-    private function isPresenceMonitoringExempt(Attendance $attendance): bool
-    {
-        $channel = (string) ($attendance->verification_channel ?? '');
-        $method = (string) ($attendance->method ?? '');
-        $monitoring = (string) ($attendance->monitoring_status ?? '');
-
-        return in_array($channel, ['peer_biometric', 'assistant_review'], true)
-            || in_array($method, ['peer_biometric', 'manual', 'offline_sync'], true)
-            || $monitoring === 'manual_verified';
     }
 
     // ─────────────────────────────────────────

@@ -134,6 +134,94 @@ class LiveAttendanceMonitorTest extends TestCase
             ]);
     }
 
+    public function test_approved_departure_survives_gps_timeout_and_only_releases_eligible_check_ins(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 15, 9, 10, 0, 'Asia/Manila'));
+        Event::fake([TeacherAttendanceUpdated::class]);
+        Setting::set('feature.gps_verification', '1');
+        $teacher = $this->makeUser('teacher');
+        $subject = Subject::create([
+            'name' => 'Networking', 'code' => 'IT306', 'instructor_id' => $teacher->id,
+            'course' => 'BSIT', 'year_level' => 3, 'semester' => 1, 'section' => '3A',
+            'schedule_days' => 'Tuesday', 'start_time' => '09:00:00', 'end_time' => '10:30:00',
+        ]);
+        $session = AttendanceSession::create([
+            'subject_code' => $subject->code, 'created_by' => $teacher->id,
+            'token' => bin2hex(random_bytes(16)), 'session_code' => '145623',
+            'classroom_lat' => self::CLASSROOM_LAT, 'classroom_lng' => self::CLASSROOM_LNG,
+            'radius_meters' => 50, 'grace_period_minutes' => 5, 'active' => true,
+            'expires_at' => now()->addMinutes(5), 'session_ends_at' => now()->addHour(),
+        ]);
+        $record = function (array $overrides = []) use ($session, $subject): Attendance {
+            $student = $this->makeUser('student');
+            $subject->enrolledStudents()->attach($student->id);
+
+            return Attendance::create($overrides + [
+                'user_id' => $student->id, 'subject_id' => $subject->id, 'subject_code' => $subject->code,
+                'session_id' => $session->id, 'date' => now('Asia/Manila')->toDateString(),
+                'status' => 'Present', 'method' => 'qr', 'monitoring_status' => 'active',
+                'checked_in_at' => now(), 'time_in' => now('Asia/Manila')->format('H:i:s'),
+                'last_location_check_at' => now(),
+            ]);
+        };
+        $late = $record([
+            'status' => 'Late', 'monitoring_status' => 'warning',
+            'outside_since' => now()->subMinute(), 'consecutive_outside_count' => 2,
+        ]);
+        $unreleased = $record();
+        $releaseUrl = route('teacher.qr.release', ['session' => $session->id]);
+        $this->asActor($teacher)->postJson($releaseUrl, [])->assertUnprocessable();
+        $this->postJson($releaseUrl, ['scope' => 'student'])->assertUnprocessable();
+        $this->postJson($releaseUrl, ['scope' => 'checked_in', 'attendance_id' => $late->id])->assertUnprocessable();
+        $this->postJson($releaseUrl, ['scope' => 'student', 'attendance_id' => $late->id])
+            ->assertOk()->assertJsonPath('success', true)->assertJsonPath('released_count', 1);
+        $late->refresh();
+        $this->assertSame('completed', $late->monitoring_status);
+        $this->assertNull($late->outside_since);
+        $this->assertSame(0, $late->consecutive_outside_count);
+
+        $this->travel(6)->minutes();
+        $this->asActor($late->user)->getJson(route('student.presence.active'))
+            ->assertOk()->assertJsonPath('has_active_session', false);
+        $this->withHeaders(['X-Device-Key' => 'approved-departure-device'])
+            ->postJson(route('student.presence.verify'), ['session_id' => $session->id])
+            ->assertOk()->assertJsonPath('success', true)->assertJsonPath('session_active', true)
+            ->assertJsonPath('monitoring_status', 'completed')->assertJsonPath('status', 'Late');
+        $this->postJson(route('student.presence.verify'), [
+            'session_id' => $session->id, 'latitude' => self::CLASSROOM_LAT + 0.01,
+            'longitude' => self::CLASSROOM_LNG, 'accuracy' => 8, 'location_timestamp_ms' => now()->getTimestampMs(),
+        ])->assertOk()->assertJsonPath('monitoring_status', 'completed');
+        $this->assertNull($late->fresh()->last_latitude);
+        $this->asActor($teacher)->getJson(route('teacher.qr.clockins', ['session_id' => $session->id]))
+            ->assertOk()->assertJsonPath('session.active', true)->assertJsonPath('session.radius_meters', 50)
+            ->assertJsonPath('stats.outside_area', 0)->assertJsonPath('stats.late', 1)
+            ->assertJsonPath('stats.escaped', 1)->assertJsonPath('stats.inside_radius', 0);
+        $this->assertSame('Escaped', $unreleased->fresh()->status);
+        $this->assertNull($late->fresh()->escaped_at);
+
+        $priorSession = $session->replicate();
+        $priorSession->fill(['token' => bin2hex(random_bytes(16)), 'session_code' => '763202', 'active' => false])->save();
+        $prior = $record(['session_id' => $priorSession->id]);
+        $manual = $record(['method' => 'manual', 'monitoring_status' => 'manual_verified']);
+        $peer = $record(['method' => 'peer_biometric', 'monitoring_status' => 'peer_verified']);
+        $absent = $record(['status' => 'Absent', 'monitoring_status' => 'inactive', 'time_in' => null, 'checked_in_at' => null]);
+        $arrival = $record();
+        $this->postJson($releaseUrl, ['scope' => 'student', 'attendance_id' => $prior->id])->assertUnprocessable();
+        $this->postJson($releaseUrl, ['scope' => 'checked_in'])
+            ->assertOk()->assertJsonPath('released_count', 1);
+        $this->assertSame('completed', $arrival->fresh()->monitoring_status);
+        $this->assertSame('active', $prior->fresh()->monitoring_status);
+        $this->assertSame('manual_verified', $manual->fresh()->monitoring_status);
+        $this->assertSame('peer_verified', $peer->fresh()->monitoring_status);
+        $this->assertSame('Absent', $absent->fresh()->status);
+        $this->assertSame('Escaped', $unreleased->fresh()->status);
+        $this->asActor($this->makeUser('admin', ['admin_sub_role' => 'super_admin']))
+            ->post(route('admin.attendance.override', $late), ['status' => 'Present', 'reason' => 'Correct time of arrival'])
+            ->assertRedirect();
+        $this->assertSame('Present', $late->fresh()->status);
+        $this->assertSame('completed', $late->fresh()->monitoring_status);
+    }
+
     public function test_full_real_time_live_attendance_monitor_workflow_for_teacher_and_student_assistant(): void
     {
         Storage::fake('local');
@@ -240,6 +328,7 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertStringContainsString('Live Attendance Monitor', $activeHtml);
             $this->assertStringNotContainsString('Session Activity Log', $activeHtml);
             $this->assertStringContainsString('data-lam-action="projector"', $activeHtml);
+            $this->assertStringContainsString('data-lam-action="release-checked-in"', $activeHtml);
             $this->assertStringContainsString('Show QR Code', $activeHtml);
             $this->assertStringNotContainsString('data-lam-action="toggle-qr"', $activeHtml);
             $this->assertStringNotContainsString('<span>Projector</span>', $activeHtml);
@@ -293,6 +382,7 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertSame('Juan Dela Cruz', $s1Row['name']);
             $this->assertSame('2023-00125', $s1Row['student_number']);
             $this->assertSame('Present', $s1Row['status']);
+            $this->assertTrue($s1Row['can_release']);
             $this->assertTrue($s1Row['has_captured_selfie']);
             $this->assertSame('selfie', $s1Row['photo_source']);
             $this->assertSame(route('attendance.selfie', ['session' => $sessionId, 'attendance' => $attendance1Id]), $s1Row['selfie_url']);
@@ -303,6 +393,16 @@ class LiveAttendanceMonitorTest extends TestCase
                 ->assertOk()
                 ->assertHeader('Content-Type', 'image/jpeg');
             $this->assertTrue(str_starts_with((string) $teacherSelfieRes->getContent(), "\xFF\xD8\xFF"));
+
+            $releaseUrl = route('teacher.qr.release', ['session' => $sessionId]);
+            $this->asActor($otherTeacher)->postJson($releaseUrl, ['scope' => 'checked_in'])->assertForbidden();
+            $this->asActor($assistant)->postJson($releaseUrl, ['scope' => 'checked_in'])->assertForbidden();
+            $this->asActor($teacher)->postJson($releaseUrl, ['scope' => 'checked_in'])
+                ->assertOk()->assertJsonPath('success', true)->assertJsonPath('released_count', 1);
+            $released = $attendance1->fresh();
+            $this->assertSame('completed', $released->monitoring_status);
+            $this->assertSame($attendance1->only(['status', 'time_in', 'method', 'verification_selfie_path']),
+                $released->only(['status', 'time_in', 'method', 'verification_selfie_path']));
 
             // 11. Student 2 checks in 30 seconds later -> appears ABOVE Student 1 (newest first), count updates to 2
             Carbon::setTestNow($manilaNow->copy()->addSeconds(30));
@@ -331,6 +431,10 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertCount(2, $checkedInOnly);
             $this->assertSame($student2->id, $checkedInOnly[0]['id'], 'Newest check-in (Student 2) must appear first');
             $this->assertSame($student1->id, $checkedInOnly[1]['id']);
+            $this->assertTrue($checkedInOnly[0]['can_release']);
+            $this->assertFalse($checkedInOnly[1]['can_release']);
+            $this->assertTrue($checkedInOnly[1]['released']);
+            $this->assertSame('completed', $checkedInOnly[1]['monitoring_status']);
 
             // 12. Duplicate scan by Student 1 -> prevented cleanly, count stays 2, single DB row
             $dupCheck = $this->completeFaceCheckIn($student1, $dev1, $freshQrToken, $this->createSampleFrames(190, 90, 90))
@@ -366,6 +470,7 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertStringContainsString('data-lam-action="toggle-qr"', $assistantHtml);
             $this->assertStringContainsString('Show QR Code', $assistantHtml);
             $this->assertStringNotContainsString('data-lam-action="end-session"', $assistantHtml);
+            $this->assertStringNotContainsString('data-lam-action="release-checked-in"', $assistantHtml);
             $this->assertStringContainsString(route('student-assistant.sessions.clockins', $sessionId), $assistantHtml);
 
             // Assistant fetches live clockins -> receives real verified students + selfies
@@ -375,6 +480,7 @@ class LiveAttendanceMonitorTest extends TestCase
                 ->assertJsonPath('stats.clocked_in', 3)
                 ->assertJsonPath('session.subject_code', 'IT305');
             $assistantS1 = collect($assistantClockins->json('clockins'))->firstWhere('id', $student1->id);
+            $this->assertNotContains(true, array_column($assistantClockins->json('clockins'), 'can_release'));
             $this->assertTrue($assistantS1['has_captured_selfie']);
 
             // Assistant streams Student 1's selfie during active session -> 200 JPEG
@@ -433,6 +539,7 @@ class LiveAttendanceMonitorTest extends TestCase
             ])->assertOk()->assertJsonPath('success', true);
 
             $this->assertFalse((bool) AttendanceSession::findOrFail($sessionId)->active);
+            $this->asActor($teacher)->postJson($releaseUrl, ['scope' => 'checked_in'])->assertUnprocessable();
 
             // Student 4 scan attempt after session ended -> rejected (422)
             $dev4 = 'device-student-4-' . bin2hex(random_bytes(4));

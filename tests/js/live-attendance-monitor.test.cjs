@@ -40,6 +40,7 @@ function createMockRoot() {
         '[data-lam-search]': createEl(),
         '[data-lam-session-pill]': createEl(),
         '[data-lam-session-status]': createEl(),
+        '[data-lam-action="release-checked-in"]': createEl(),
         '[data-lam-class-label]': createEl(),
         '[data-lam-subject-label]': createEl(),
         '[data-lam-started-at]': createEl(),
@@ -174,6 +175,37 @@ test('escapes HTML safely without double-escaping and renders initials fallback 
     assert.ok(html.includes('O&#039;Brien &amp; &lt;script&gt;'), 'Must escape exactly once');
     assert.ok(!html.includes('&amp;amp;'), 'Must not double-escape');
     assert.ok(html.includes('lam-selfie-fallback'), 'Must render initials fallback when selfie_url is null');
+});
+
+test('release actions only target eligible check-ins and a release preserves attendance', () => {
+    const root = createMockRoot();
+    const releases = [];
+    let click;
+    root.addEventListener = (event, listener) => { if (event === 'click') click = listener; };
+    const monitor = new LiveAttendanceMonitor(root, {
+        onRelease: (student) => releases.push(student ? student.attendance_id : 'checked_in'),
+    });
+    const act = (lamAction, studentId) => click({
+        target: { closest: (selector) => selector === '[data-lam-action]' ? { dataset: { lamAction, studentId } } : null },
+    });
+    const row = { id: 23, attendance_id: 98, name: 'Maya', status: 'Outside Area', raw_status: 'Late', can_release: true };
+    monitor.applyPayload({ stats: { outside_area: 1 }, clockins: [row] });
+    assert.equal(monitor.els.releaseBtn.hidden, false);
+    assert.match(monitor.els.feed.innerHTML, /Allow to Leave/);
+    act('release-student', '23');
+    act('release-checked-in');
+    assert.deepEqual(releases, [98, 'checked_in']);
+
+    monitor.applyPayload({
+        stats: { late: 1 },
+        clockins: [{ ...row, status: 'Late', released: true, can_release: false }],
+    });
+    assert.equal(monitor.els.releaseBtn.hidden, true);
+    assert.match(monitor.els.feed.innerHTML, /Released/);
+    assert.match(monitor.els.feed.innerHTML, />Late<\/span>/);
+    assert.doesNotMatch(monitor.els.feed.innerHTML, /Allow to Leave|Outside Area/);
+    act('release-student', '23');
+    assert.deepEqual(releases, [98, 'checked_in']);
 });
 
 test('setEndedState preserves rendered cards while switching badge to Session Ended', () => {

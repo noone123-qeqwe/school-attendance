@@ -15,6 +15,9 @@
     }
 
     function methodLabel(student) {
+        if (student.released) {
+            return student.has_captured_selfie ? 'Released · QR & Selfie' : 'Released · Checks complete';
+        }
         if (student.verification_channel === 'peer_biometric') {
             const voucher = student.voucher_student_name ? ' · ' + student.voucher_student_name : '';
             const dist = student.distance ? ' · ' + student.distance + ' GPS' : '';
@@ -75,6 +78,7 @@
                 onQrDockChange: null,
                 onProjector: null,
                 onExtend: null,
+                onRelease: null,
                 onEndSession: null,
                 onOverrideStatus: null,
                 onNewCheckIn: null,
@@ -123,6 +127,7 @@
                 search: rootEl.querySelector('[data-lam-search]'),
                 sessionPill: rootEl.querySelector('[data-lam-session-pill]'),
                 sessionStatus: rootEl.querySelector('[data-lam-session-status]'),
+                releaseBtn: rootEl.querySelector('[data-lam-action="release-checked-in"]'),
                 classLabel: rootEl.querySelector('[data-lam-class-label]'),
                 subjectLabel: rootEl.querySelector('[data-lam-subject-label]'),
                 startedAt: rootEl.querySelector('[data-lam-started-at]'),
@@ -213,6 +218,13 @@
                     }
                     if (action === 'projector' && typeof self.opts.onProjector === 'function') self.opts.onProjector();
                     if (action === 'extend' && typeof self.opts.onExtend === 'function') self.opts.onExtend();
+                    if (action === 'release-checked-in' && typeof self.opts.onRelease === 'function') {
+                        self.opts.onRelease();
+                    }
+                    if (action === 'release-student' && typeof self.opts.onRelease === 'function') {
+                        const student = self.studentsById.get(Number(actionBtn.dataset.studentId));
+                        if (student && student.can_release) self.opts.onRelease(student);
+                    }
                     if (action === 'end-session' && typeof self.opts.onEndSession === 'function') self.opts.onEndSession();
                     if (action === 'retry-sync') self.fetchNow();
                     return;
@@ -541,6 +553,7 @@
             this.root.hidden = false;
             if (this.els.sessionPill) this.els.sessionPill.classList.remove('is-ended');
             if (this.els.sessionStatus) this.els.sessionStatus.textContent = 'Session Active';
+            if (this.els.releaseBtn) this.els.releaseBtn.hidden = true;
             this.hideSyncBanner();
             this.setConnectionState(navigator.onLine ? 'live' : 'offline', navigator.onLine ? 'Live Sync' : 'Offline');
 
@@ -720,6 +733,8 @@
                     student_number: String(row.student_number || '—'),
                     status: String(row.status || 'Missing'),
                     raw_status: String(row.raw_status || row.status || 'Missing'),
+                    can_release: row.can_release === true && typeof this.opts.onRelease === 'function',
+                    released: row.released === true,
                     is_checked_in: Boolean(row.is_checked_in || ['Present', 'Late', 'Outside Area', 'Escaped'].includes(row.status)),
                     time: String(row.time || '—'),
                     checked_in_at: row.checked_in_at ? Number(row.checked_in_at) : 0,
@@ -748,11 +763,15 @@
             }
 
             this.studentsById = nextMap;
+            if (this.els.releaseBtn) {
+                this.els.releaseBtn.hidden = !Array.from(nextMap.values()).some((student) => student.can_release);
+            }
             this.initialSyncCompleted = true;
             this.isInitialLoading = false;
 
             this.updateStats(payload.stats);
-            this.renderFeed();
+            // A poll must not replace the row while the teacher is using its actions.
+            if (!this.root.querySelector('.lam-dropdown-menu.show')) this.renderFeed();
             if (this.els.manualModal && !this.els.manualModal.hidden) {
                 this.renderManualList();
             }
@@ -975,12 +994,16 @@
                     + '</button>'
                 : '<span class="lam-verify-pill ' + meta.cls + '">' + verifyText + '</span>';
 
+            const releaseItem = student.can_release
+                ? '<li><button type="button" class="dropdown-item lam-dd-item is-present" data-lam-action="release-student" data-student-id="' + student.id + '"><i class="bi bi-door-open me-2" aria-hidden="true"></i>Allow to Leave</button></li>'
+                : '';
             const overrideMenu = this.canOverride
-                ? '<div class="lam-row-actions dropdown">'
+                ? '<div class="lam-row-actions dropdown dropup">'
                     + '<button type="button" class="lam-action-btn" data-bs-toggle="dropdown" aria-label="Change attendance status for ' + safeName + '">'
                     + '<i class="bi bi-three-dots-vertical" aria-hidden="true"></i>'
                     + '</button>'
                     + '<ul class="dropdown-menu dropdown-menu-end lam-dropdown-menu">'
+                    + releaseItem
                     + '<li><a class="dropdown-item lam-dd-item is-present" href="#" data-lam-override="Present" data-student-id="' + student.id + '"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>Mark Present</a></li>'
                     + '<li><a class="dropdown-item lam-dd-item is-late" href="#" data-lam-override="Late" data-student-id="' + student.id + '"><i class="bi bi-clock me-2" aria-hidden="true"></i>Mark Late</a></li>'
                     + '<li><a class="dropdown-item lam-dd-item is-absent" href="#" data-lam-override="Absent" data-student-id="' + student.id + '"><i class="bi bi-x-circle me-2" aria-hidden="true"></i>Mark Absent</a></li>'

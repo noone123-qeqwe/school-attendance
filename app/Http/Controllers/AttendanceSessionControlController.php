@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Events\AttendanceSessionChanged;
 use App\Http\Requests\ExtendAttendanceSessionRequest;
+use App\Models\Attendance;
 use App\Models\AttendanceSession;
+use App\Services\FeatureFlagService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +35,57 @@ class AttendanceSessionControlController extends Controller
             ]);
 
         return response()->json(['events' => $events, 'updated_at' => now()->toIso8601String()])
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    public function release(Request $request, AttendanceSession $session)
+    {
+        $teacher = $request->user();
+        abort_unless($teacher && $teacher->isTeacher() && $teacher->isActive()
+            && (int) $session->subject?->instructor_id === (int) $teacher->id, 403);
+
+        $data = $request->validate([
+            'scope' => 'required|in:student,checked_in',
+            'attendance_id' => 'required_if:scope,student|prohibited_unless:scope,student|integer|min:1',
+        ]);
+
+        $released = DB::transaction(function () use ($teacher, $session, $data) {
+            // Serialize with new check-ins and GPS pings. Only existing check-ins are released.
+            $locked = AttendanceSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
+            if (!$locked->isSessionActive()) {
+                throw ValidationException::withMessages(['session' => 'Attendance session has ended.']);
+            }
+            if ($locked->getAllowedRadius() <= 0 || !app(FeatureFlagService::class)->enabled('feature.gps_verification')) {
+                throw ValidationException::withMessages(['session' => 'Location checks are already off.']);
+            }
+
+            $rows = $locked->attendances()
+                ->when($data['scope'] === 'student', fn ($query) => $query->whereKey($data['attendance_id']))
+                ->whereIn('status', ['Present', 'Late'])
+                ->orderBy('id')->lockForUpdate()->get()
+                ->filter(fn (Attendance $row) => $row->canReleaseFromPresence());
+
+            if ($rows->isEmpty()) {
+                if ($data['scope'] === 'student') {
+                    throw ValidationException::withMessages(['attendance_id' => 'This check-in is no longer being monitored. Refresh the roster.']);
+                }
+                return 0;
+            }
+
+            $count = $locked->attendances()->whereKey($rows->modelKeys())->update([
+                'monitoring_status' => 'completed',
+                'outside_since' => null,
+                'consecutive_outside_count' => 0,
+            ]);
+
+            activity('attendance-session')->causedBy($teacher)->performedOn($locked)
+                ->withProperties(['scope' => $data['scope'], 'attendance_ids' => $rows->modelKeys()])
+                ->log('students_released');
+
+            return $count;
+        }, 3);
+
+        return response()->json(['success' => true, 'released_count' => $released])
             ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 

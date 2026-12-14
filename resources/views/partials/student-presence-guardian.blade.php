@@ -495,8 +495,20 @@
                 this.pulseDot.style.boxShadow = 'none';
                 this.pulseDot.style.animation = 'none';
             }
-            if (this.titleEl) this.titleEl.textContent = 'Attendance Session Concluded';
-            if (this.subTitleEl) this.subTitleEl.textContent = `Final Status: ${data.status || 'Recorded'}`;
+            const released = data.session_active === true && data.monitoring_status === 'completed';
+            if (this.card) this.card.style.borderColor = 'var(--sf-border-accent, rgba(216, 190, 196, 0.30))';
+            if (this.titleEl) {
+                this.titleEl.style.color = 'var(--sf-text, #F8F4F5)';
+                this.titleEl.textContent = released ? 'Departure Approved' : 'Attendance Session Concluded';
+            }
+            if (this.subTitleEl) {
+                this.subTitleEl.style.color = 'var(--sf-text-secondary, #B8AAAE)';
+                this.subTitleEl.textContent = released
+                    ? `Location checks have stopped. Attendance saved as ${data.status}.`
+                    : `Final Status: ${data.status || 'Recorded'}`;
+            }
+            if (this.distanceVal) this.distanceVal.textContent = 'Off';
+            if (this.escapedBanner) this.escapedBanner.style.display = 'none';
             if (this.graceContainer) this.graceContainer.style.display = 'none';
 
             this.endHideTimer = setTimeout(() => {

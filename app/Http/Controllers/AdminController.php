@@ -1555,7 +1555,9 @@ class AdminController extends Controller
                 'escaped_at' => null,
                 'outside_since' => null,
                 'consecutive_outside_count' => 0,
-                'monitoring_status' => in_array($actualStatus, ['Present', 'Late'], true) ? 'verified' : 'cleared',
+                'monitoring_status' => in_array($actualStatus, ['Present', 'Late'], true)
+                    ? ($locked->monitoring_status === 'completed' ? 'completed' : 'verified')
+                    : 'cleared',
             ];
 
             if (in_array($actualStatus, ['Present', 'Late'], true) && empty($locked->time_in)) {
@@ -2985,7 +2987,7 @@ class AdminController extends Controller
                         'escaped_at' => null,
                         'outside_since' => null,
                         'consecutive_outside_count' => 0,
-                        'monitoring_status' => 'verified',
+                        'monitoring_status' => $attendance->monitoring_status === 'completed' ? 'completed' : 'verified',
                         'time_in' => $attendance->time_in ?: now('Asia/Manila')->format('H:i:s'),
                     ]);
                 }
@@ -3078,7 +3080,7 @@ class AdminController extends Controller
                             'escaped_at' => null,
                             'outside_since' => null,
                             'consecutive_outside_count' => 0,
-                            'monitoring_status' => 'verified',
+                            'monitoring_status' => $att->monitoring_status === 'completed' ? 'completed' : 'verified',
                             'time_in' => $att->time_in ?: $nowTime,
                         ]);
                     }

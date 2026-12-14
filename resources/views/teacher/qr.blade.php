@@ -413,6 +413,7 @@ let locationRequestSerial = 0;
 let refreshCountdownSeconds = 15;
 let isRefreshingQr = false;
 let isEndingSession = false;
+let isReleasingStudents = false;
 
 const GPS_VERIFICATION_ENABLED = @json((bool) $gpsVerificationEnabled);
 const DEFAULT_GPS_RADIUS = @json($defaultCampusRadius);
@@ -438,6 +439,7 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
         onShowQr: () => openProjectorMode(),
         onProjector: () => openProjectorMode(),
         onExtend: () => extendCurrentSession(),
+        onRelease: (student) => releaseStudents(student),
         onEndSession: () => stopCurrentSession({ skipConfirm: false }),
         onOverrideStatus: (studentId, newStatus, event) => overrideStatus(studentId, newStatus, event),
         onNewCheckIn: (student) => {
@@ -1146,6 +1148,54 @@ async function extendCurrentSession() {
     }
 }
 
+async function releaseStudents(student = null) {
+    const sessionId = currentSession?.session_id || currentSession?.id;
+    if (!sessionId || isEndingSession || isReleasingStudents) return;
+
+    const message = student
+        ? `Allow ${student.name} to leave now? Location checks will stop for this student. Their ${student.raw_status} mark will be kept.`
+        : 'Location checks will stop for everyone currently marked Present or Late. Their attendance will be kept. Anyone who checks in later will still be monitored.';
+    const releaseBtn = monitorRoot.querySelector('[data-lam-action="release-checked-in"]');
+    isReleasingStudents = true;
+    if (releaseBtn) releaseBtn.disabled = true;
+    try {
+        const confirmed = typeof window.tfConfirm === 'function'
+            ? (await window.tfConfirm({
+                title: student ? 'Allow this student to leave?' : 'Release checked-in students?',
+                message,
+                confirmText: student ? 'Allow to Leave' : 'Release Class',
+                tone: 'approve',
+            })).confirmed
+            : window.confirm(message);
+        if (!confirmed || isEndingSession || sessionId !== (currentSession?.session_id || currentSession?.id)) return;
+
+        const template = @json(route('teacher.qr.release', ['session' => '__SESSION__']));
+        const response = await fetch(template.replace('__SESSION__', encodeURIComponent(sessionId)), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(student
+                ? { scope: 'student', attendance_id: student.attendance_id }
+                : { scope: 'checked_in' }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (sessionId !== (currentSession?.session_id || currentSession?.id)) return;
+        if (!response.ok || !data.success) {
+            showTeacherToast(data.message || 'Unable to release students. Refresh the roster and try again.', 'error');
+        } else {
+            const count = data.released_count;
+            showTeacherToast(count === 0 ? 'No students still need location checks.'
+                : `${count} ${count === 1 ? 'student' : 'students'} released. Attendance saved.`, 'success');
+        }
+        await liveMonitor.fetchNow();
+    } catch (_) {
+        showTeacherToast('Could not confirm the release. Check the roster before students leave.', 'warning');
+    } finally {
+        isReleasingStudents = false;
+        if (releaseBtn) releaseBtn.disabled = false;
+    }
+}
+
 async function stopCurrentSession(options = {}) {
     if (isEndingSession) return;
     const sessionId = currentSession?.session_id || currentSession?.id;
@@ -1218,7 +1268,6 @@ function returnToInactiveState(summaryNotice = null) {
 
     currentSession = null;
     if (idleQrStage) idleQrStage.hidden = false;
-    if (timelineDetails) timelineDetails.open = false;
 
     updateGeneratorChip('');
 
