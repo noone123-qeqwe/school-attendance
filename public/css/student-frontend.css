@@ -104,6 +104,7 @@ html {
 body.sf-body {
     margin: 0;
     padding: 0;
+    min-height: 100svh;
     min-height: 100dvh;
     background: var(--sf-bg);
     color: var(--sf-text);
@@ -112,7 +113,7 @@ body.sf-body {
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
     touch-action: manipulation;
 }
 
@@ -4247,8 +4248,13 @@ body.sf-scanner-mode .presence-guardian-float {
 
     body.sf-scanner-mode .sf-bottom-nav,
     body.sf-scanner-mode .sf-topbar,
-    body.sf-gate-mode .sf-bottom-nav {
+    body.sf-gate-mode .sf-bottom-nav,
+    body.sf-body.keyboard-open .sf-bottom-nav {
         display: none !important;
+    }
+
+    body.sf-body.keyboard-open .sf-main-wrap {
+        padding-bottom: 20px;
     }
 
     /* Prevent iOS Safari auto-zoom on mobile inputs */

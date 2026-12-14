@@ -2885,138 +2885,127 @@ if (forgotLinkElem) {
     forgotLinkElem.addEventListener('touchstart', updateForgotHref);
 }
 
-// ── Viewport Height Lock – keeps installed PWA layout steady while allowing dynamic mobile browser bars ──
+// ── Mobile Viewport, System-Bar & Keyboard Stability Handler ──
+// Never freezes --app-height or --sat/--sab inline; CSS 100dvh + env(safe-area-inset-*)
+// adapt natively in real time when Android status/nav bars or browser toolbars toggle.
 (function() {
     var docEl = document.documentElement;
-    var isStandalonePwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
-        || window.navigator.standalone === true;
-    var lockedHeight = window.innerHeight || docEl.clientHeight;
-    var lockedWidth  = window.innerWidth  || docEl.clientWidth;
+    ['--app-height', '--app-width', '--sat', '--sab', '--sal', '--sar'].forEach(function(prop) {
+        docEl.style.removeProperty(prop);
+    });
+
+    var baselineHeight = window.innerHeight || docEl.clientHeight;
     var lastOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
         (window.screen.orientation.type.includes('landscape') ? 'landscape' : 'portrait') :
         (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait');
 
-    function lockSafeAreas() {
-        try {
-            var probe = document.createElement('div');
-            probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);visibility:hidden;pointer-events:none;z-index:-1;';
-            docEl.appendChild(probe);
-            var cs = window.getComputedStyle(probe);
-            var top = parseFloat(cs.height) || 0;
-            var bottom = parseFloat(cs.paddingBottom) || 0;
-            var left = parseFloat(cs.paddingLeft) || 0;
-            var right = parseFloat(cs.paddingRight) || 0;
-            docEl.removeChild(probe);
-            if (top > 0) docEl.style.setProperty('--sat', top + 'px');
-            if (bottom > 0) docEl.style.setProperty('--sab', bottom + 'px');
-            if (left > 0) docEl.style.setProperty('--sal', left + 'px');
-            if (right > 0) docEl.style.setProperty('--sar', right + 'px');
-        } catch (e) {}
+    function isTextEntryFocused() {
+        var active = document.activeElement;
+        if (!active || !active.matches) return false;
+        return active.matches('textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"])');
     }
 
-    function applyLock() {
-        if (isStandalonePwa) {
-            docEl.style.setProperty('--app-height', lockedHeight + 'px');
-            docEl.style.setProperty('--app-width',  lockedWidth  + 'px');
-        } else {
-            docEl.style.removeProperty('--app-height');
-            docEl.style.removeProperty('--app-width');
+    function ensureFocusedInputVisible(el) {
+        if (!el || !isTextEntryFocused()) return;
+        var vv = window.visualViewport;
+        var visibleH = vv ? vv.height : window.innerHeight;
+        var rect = el.getBoundingClientRect();
+        if (rect.top < 16 || rect.bottom > visibleH - 16) {
+            try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (ex) {}
         }
-        lockSafeAreas();
     }
 
-    // Re-lock only on real physical orientation changes
+    function syncViewportState() {
+        var vv = window.visualViewport;
+        var visibleH = vv ? vv.height : window.innerHeight;
+        var textFocused = isTextEntryFocused();
+
+        // Update baseline when no keyboard is active so bar show/hide stays calibrated
+        if (!textFocused && visibleH > 0) {
+            baselineHeight = Math.max(window.innerHeight || visibleH, visibleH);
+        }
+
+        var isKeyboard = textFocused && (baselineHeight - visibleH > 140);
+        document.body.classList.toggle('keyboard-open', isKeyboard);
+
+        if (isKeyboard && document.activeElement) {
+            setTimeout(function() {
+                ensureFocusedInputVisible(document.activeElement);
+            }, 80);
+        } else if (!textFocused && docEl.scrollHeight <= (window.innerHeight || visibleH) + 2 && window.scrollY > 0) {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        }
+    }
+
     function onOrientationChange() {
         setTimeout(function() {
             var newOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
                 (window.screen.orientation.type.includes('landscape') ? 'landscape' : 'portrait') :
                 (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait');
             if (newOrientation !== lastOrientation) {
-                lastOrientation  = newOrientation;
-                lockedHeight = window.innerHeight || docEl.clientHeight;
-                lockedWidth  = window.innerWidth  || docEl.clientWidth;
-                applyLock();
+                lastOrientation = newOrientation;
+                baselineHeight = window.innerHeight || docEl.clientHeight;
+                syncViewportState();
             }
         }, 250);
     }
 
-    // A system overlay can shrink the visual viewport just like a keyboard.
-    // Only enter keyboard mode when an editable control owns focus so opening
-    // the status bar, notification shade, or system controls leaves the UI intact.
-    function isTextEntryFocused() {
-        var active = document.activeElement;
-        if (!active) return false;
-        return active.matches('textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="reset"])');
-    }
-
-    // Keyboard detection only – never update layout height from resize
-    function onResize() {
-        var vv = window.visualViewport;
-        var rawHeight = vv ? vv.height : window.innerHeight;
-        var isKeyboard = isTextEntryFocused() && rawHeight < (lockedHeight - 150);
-        document.body.classList.toggle('keyboard-open', isKeyboard);
-
-        // When keyboard opens, nudge the active input into the visible viewport
-        if (isKeyboard && document.activeElement) {
-            setTimeout(function() {
-                try { document.activeElement.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(e) {}
-            }, 80);
-        }
-    }
-
-    // Preserve scroll position when notification panel / overlays are opened or dismissed
-    var authScene = document.querySelector('.auth-scene');
-    var savedScrollTop = 0;
+    // Track real document scroll so returning from Android notification shade restores cleanly
+    var savedScrollY = 0;
     function trackScroll() {
-        if (authScene) savedScrollTop = authScene.scrollTop;
+        savedScrollY = window.scrollY || docEl.scrollTop || 0;
     }
-    if (authScene) {
-        authScene.addEventListener('scroll', trackScroll, { passive: true });
+    window.addEventListener('scroll', trackScroll, { passive: true });
+
+    function restoreViewportAfterSystemPanel() {
+        syncViewportState();
+        var visibleH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        if (!isTextEntryFocused() && docEl.scrollHeight <= (window.innerHeight || visibleH) + 2) {
+            if ((window.scrollY || docEl.scrollTop || 0) !== 0) {
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            }
+            savedScrollY = 0;
+        } else if (savedScrollY > 0 && Math.abs((window.scrollY || docEl.scrollTop || 0) - savedScrollY) > 2) {
+            window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+        }
     }
 
-    // Scroll focused input into view when keyboard pops up (works in WebView)
-    function onInputFocus(e) {
-        setTimeout(function() {
-            try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(ex) {}
-        }, 320);
-    }
-    document.querySelectorAll('input, textarea, select').forEach(function(el) {
-        el.addEventListener('focus', onInputFocus, { passive: true });
-    });
-    // Re-apply to any inputs added after DOM ready (e.g. inside modals)
     document.addEventListener('focusin', function(e) {
-        if (e.target && e.target.matches && e.target.matches('input, textarea, select')) {
-            onInputFocus(e);
+        if (e.target && e.target.matches && e.target.matches('textarea, select, input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="reset"])')) {
+            setTimeout(function() {
+                syncViewportState();
+                ensureFocusedInputVisible(e.target);
+            }, 220);
         }
+    }, { passive: true });
+
+    document.addEventListener('focusout', function() {
+        setTimeout(syncViewportState, 140);
     }, { passive: true });
 
     window.addEventListener('orientationchange', onOrientationChange, { passive: true });
     if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', onResize, { passive: true });
+        window.visualViewport.addEventListener('resize', syncViewportState, { passive: true });
     }
-    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('resize', syncViewportState, { passive: true });
 
     document.addEventListener('visibilitychange', function() {
         if (!document.hidden) {
-            if (authScene && savedScrollTop > 0 && Math.abs(authScene.scrollTop - savedScrollTop) > 2) {
-                authScene.scrollTop = savedScrollTop;
-            }
-            onResize();
+            requestAnimationFrame(restoreViewportAfterSystemPanel);
         } else {
             trackScroll();
         }
     }, { passive: true });
 
     window.addEventListener('focus', function() {
-        if (authScene && savedScrollTop > 0 && Math.abs(authScene.scrollTop - savedScrollTop) > 2) {
-            authScene.scrollTop = savedScrollTop;
-        }
+        requestAnimationFrame(restoreViewportAfterSystemPanel);
     }, { passive: true });
 
-    applyLock();
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyLock);
-    }
+    window.addEventListener('pageshow', function() {
+        requestAnimationFrame(restoreViewportAfterSystemPanel);
+    }, { passive: true });
+
+    syncViewportState();
 })();
 
 // ── Real-time Login Version Badge Synchronization ──

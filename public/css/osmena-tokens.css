@@ -8,6 +8,10 @@
 
 :root {
     color-scheme: dark;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
 
     /* Core Surfaces — Wine-Obsidian Canvas & Matte Claret Layers */
     --oc-bg: #0E0709;
@@ -94,4 +98,12 @@
     --oc-shadow-sm: 0 1px 2px rgba(6, 1, 3, 0.40);
     --oc-shadow-card: inset 0 1px 0 rgba(243, 240, 236, 0.075), 0 10px 26px rgba(6, 1, 3, 0.36);
     --oc-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.78);
+}
+
+html {
+    background-color: var(--oc-bg, #0E0709);
+    overflow-x: clip;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }

@@ -14,8 +14,8 @@ body:has(.otp-wrapper) {
 /* ── Polished Guest Topbar (Matches Dashboard Topbar) ── */
 .top-header.guest {
     left: 0 !important;
-    height: 64px !important;
-    padding: 0 20px !important;
+    height: calc(64px + env(safe-area-inset-top, 0px)) !important;
+    padding: env(safe-area-inset-top, 0px) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)) !important;
     background: var(--oc-topbar, rgba(14, 7, 9, 0.92)) !important;
     backdrop-filter: blur(18px) saturate(150%) !important;
     -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
@@ -113,14 +113,14 @@ body:has(.otp-wrapper) {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: calc(100dvh - 64px);
-    padding: 32px 16px 40px;
+    min-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px));
+    padding: 32px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     background:
         radial-gradient(680px circle at 50% -8%, rgba(119, 72, 82, 0.24), transparent 62%),
         radial-gradient(540px circle at 92% 96%, rgba(78, 28, 40, 0.24), transparent 58%),
         var(--oc-bg, #0E0709);
     position: relative;
-    overflow-x: hidden;
+    overflow-x: clip;
     box-sizing: border-box;
 }
 
@@ -779,8 +779,8 @@ body:has(.otp-wrapper) {
 /* ── Mobile Polish ── */
 @media (max-width: 480px) {
     .top-header.guest {
-        padding: 0 14px !important;
-        height: 58px !important;
+        padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)) !important;
+        height: calc(58px + env(safe-area-inset-top, 0px)) !important;
     }
     .guest-brand-crest {
         width: 30px;
@@ -797,8 +797,8 @@ body:has(.otp-wrapper) {
         font-size: 0.75rem;
     }
     .otp-wrapper {
-        min-height: calc(100dvh - 58px);
-        padding: 20px 14px 28px;
+        min-height: calc(100dvh - 58px - env(safe-area-inset-top, 0px));
+        padding: 20px max(14px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
     }
     .otp-card {
         padding: 24px 18px 20px;
