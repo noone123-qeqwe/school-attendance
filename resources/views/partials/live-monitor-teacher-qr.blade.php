@@ -13,7 +13,7 @@
 
     <div class="lam-qr-modal-body">
         <div class="lam-qr-modal-frame">
-            <div id="activeQrCanvas" style="display: flex; align-items: center; justify-content: center; min-width: 210px; min-height: 210px;"></div>
+            <div id="activeQrCanvas" style="display: flex; align-items: center; justify-content: center; min-width: 196px; min-height: 196px;"></div>
         </div>
 
         <p class="mb-0" style="color: var(--tf-text-secondary, #C6BABC); font-size: 12px; line-height: 1.4;">

@@ -8,13 +8,14 @@
 @php $showReports = $canSubmitAttendance || $attendanceReports->isNotEmpty(); @endphp
 
 <div class="lam-page-wrap">
-    {{-- Compact Top Utility Strip (Zero Duplicate Subject Header) --}}
+    {{-- Compact Top Utility Strip (Breadcrumb + Session End + Submissions) --}}
     <nav class="lam-utility-bar" aria-label="Student assistant session utilities">
         <div class="lam-utility-left">
-            <a href="{{ route('student-assistant.classes') }}" class="lam-back-link">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i>
-                <span>Assigned classes</span>
-            </a>
+            <div class="lam-breadcrumb" aria-label="Breadcrumb">
+                <a href="{{ route('student-assistant.classes') }}" class="lam-breadcrumb-link">Assigned classes</a>
+                <span class="lam-breadcrumb-sep" aria-hidden="true">/</span>
+                <span class="lam-breadcrumb-current">{{ $session->subject?->code ?? $session->subject_code }}</span>
+            </div>
             <span class="lam-context-chip is-muted">
                 <i class="bi bi-clock" aria-hidden="true"></i>
                 <span>Ends <time data-assistant-session-end datetime="{{ $session->session_ends_at->toAtomString() }}">{{ $session->session_ends_at->copy()->timezone('Asia/Manila')->format('g:i A') }}</time></span>
@@ -24,7 +25,7 @@
         @if($showReports)
             <div class="lam-utility-right">
                 <a class="lam-util-btn" href="#attendance-reports">
-                    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
                     <span>{{ $canSubmitAttendance ? 'Help a classmate' : 'Your submissions' }}</span>
                 </a>
             </div>

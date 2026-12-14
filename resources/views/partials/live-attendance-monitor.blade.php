@@ -30,8 +30,8 @@
          aria-label="Live Attendance Monitor"
          @if(!$monitorVisible) hidden @endif>
 
-    {{-- 1. Unified Command Header (No Duplicate Subject Title or Stacked Chrome) --}}
-    <header class="lam-header">
+    {{-- 1. Standalone Hero Session Command Card --}}
+    <header class="lam-header-card">
         <div class="lam-header-left">
             <div class="lam-kicker-row">
                 <span class="lam-kicker">LIVE ATTENDANCE MONITOR</span>
@@ -49,15 +49,31 @@
 
             <div class="lam-subtitle-row">
                 <span class="lam-subtitle-item">
-                    <span>Class:</span>
                     <strong data-lam-class-label>{{ $monitorClassLabel }}</strong>
                 </span>
                 <span class="lam-subtitle-sep" aria-hidden="true">•</span>
                 <span class="lam-subtitle-item">
-                    <i class="bi bi-clock" aria-hidden="true"></i>
                     <span>Started:</span>
                     <strong class="lam-mono" data-lam-started-at>{{ $monitorStartedAt }}</strong>
                 </span>
+
+                @if($monitorCanControl)
+                    <button type="button"
+                            class="lam-code-pill"
+                            id="headerCodePill"
+                            data-lam-header-code-pill
+                            title="Copy rotating 6-digit attendance code"
+                            hidden>
+                        <svg class="lam-code-ring" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+                            <circle class="lam-code-ring-bg" cx="10" cy="10" r="7.5" />
+                            <circle class="lam-code-ring-fg" cx="10" cy="10" r="7.5" data-lam-code-ring-fg />
+                        </svg>
+                        <span class="lam-code-label">Code:</span>
+                        <strong class="lam-code-val lam-mono" data-lam-header-code>------</strong>
+                        <span class="lam-code-ttl lam-mono" data-lam-header-code-ttl>(15s)</span>
+                        <i class="bi bi-copy lam-code-copy-ico" aria-hidden="true"></i>
+                    </button>
+                @endif
             </div>
         </div>
 
@@ -77,25 +93,28 @@
                     <span>Projector</span>
                 </button>
                 <button type="button" class="lam-btn lam-btn-danger" data-lam-action="end-session">
-                    <i class="bi bi-stop-circle" aria-hidden="true"></i>
+                    <i class="bi bi-square lam-stop-ico" aria-hidden="true"></i>
                     <span>End Session</span>
                 </button>
             @endif
         </div>
     </header>
 
-    {{-- 2. Dedicated 4-Card Live Telemetry Strip --}}
+    {{-- 2. Dedicated 5-Card Live Telemetry Strip (Includes Absent) --}}
     <div class="lam-kpi-strip" aria-live="polite">
-        <div class="lam-kpi-card">
+        <div class="lam-kpi-card lam-kpi-card--progress" role="button" tabindex="0" data-lam-kpi-filter="checked_in" title="Filter checked-in students">
             <div class="lam-kpi-top">
-                <span class="lam-kpi-label">Students Checked In</span>
-                <span class="lam-kpi-badge lam-mono" data-lam-progress-pct>0%</span>
+                <span class="lam-kpi-label">
+                    <i class="bi bi-people" aria-hidden="true"></i>
+                    <span>Students Checked In</span>
+                </span>
             </div>
             <div class="lam-kpi-value-row">
                 <div class="lam-kpi-value-group">
-                    <span class="lam-kpi-num is-emerald lam-mono" data-lam-present-count>0</span>
-                    <span class="lam-kpi-sub">of <span class="lam-mono" data-lam-total-count>0</span> enrolled</span>
+                    <span class="lam-kpi-num lam-mono" data-lam-present-count>0</span>
+                    <span class="lam-kpi-of">of <span class="lam-mono" data-lam-total-count>0</span> enrolled</span>
                 </div>
+                <span class="lam-kpi-pct lam-mono" data-lam-progress-pct>0%</span>
             </div>
             <div class="lam-progress-track" aria-hidden="true">
                 <span class="lam-progress-present" data-lam-bar-present style="width: 0%;"></span>
@@ -103,39 +122,70 @@
             </div>
         </div>
 
-        <div class="lam-kpi-card">
+        <div class="lam-kpi-card lam-kpi-card--stat" role="button" tabindex="0" data-lam-kpi-filter="present" title="Filter Present students">
             <div class="lam-kpi-top">
-                <span class="lam-kpi-label">Present</span>
+                <span class="lam-kpi-label">
+                    <i class="bi bi-check-circle is-emerald" aria-hidden="true"></i>
+                    <span>Present</span>
+                </span>
             </div>
             <div class="lam-kpi-value-row">
                 <span class="lam-kpi-num is-emerald lam-mono" data-lam-kpi-present>0</span>
-                <span class="lam-kpi-sub">On time</span>
+            </div>
+            <div class="lam-kpi-foot">
+                <span class="lam-kpi-sub is-emerald">On time</span>
             </div>
         </div>
 
-        <div class="lam-kpi-card">
+        <div class="lam-kpi-card lam-kpi-card--stat" role="button" tabindex="0" data-lam-kpi-filter="late" title="Filter Late students">
             <div class="lam-kpi-top">
-                <span class="lam-kpi-label">Late</span>
+                <span class="lam-kpi-label">
+                    <i class="bi bi-clock is-amber" aria-hidden="true"></i>
+                    <span>Late</span>
+                </span>
             </div>
             <div class="lam-kpi-value-row">
                 <span class="lam-kpi-num is-amber lam-mono" data-lam-kpi-late>0</span>
-                <span class="lam-kpi-sub">Past grace</span>
+            </div>
+            <div class="lam-kpi-foot">
+                <span class="lam-kpi-sub is-amber">Past grace</span>
             </div>
         </div>
 
-        <div class="lam-kpi-card">
+        <div class="lam-kpi-card lam-kpi-card--stat" role="button" tabindex="0" data-lam-kpi-filter="absent" title="Filter Absent & not checked-in students">
             <div class="lam-kpi-top">
-                <span class="lam-kpi-label">Time Remaining</span>
+                <span class="lam-kpi-label">
+                    <i class="bi bi-x-circle is-danger" aria-hidden="true"></i>
+                    <span>Absent</span>
+                </span>
+            </div>
+            <div class="lam-kpi-value-row">
+                <span class="lam-kpi-num is-danger lam-mono" data-lam-kpi-absent>0</span>
+            </div>
+            <div class="lam-kpi-foot">
+                <span class="lam-kpi-sub is-danger" data-lam-kpi-absent-sub>Not checked in</span>
+            </div>
+        </div>
+
+        <div class="lam-kpi-card lam-kpi-card--timer">
+            <div class="lam-kpi-top">
+                <span class="lam-kpi-label">
+                    <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                    <span>Time Remaining</span>
+                </span>
+            </div>
+            <div class="lam-kpi-value-row">
+                <span class="lam-kpi-num lam-mono" data-lam-remaining>--:--</span>
+            </div>
+            <div class="lam-kpi-foot">
                 @if($monitorCanControl)
                     <button type="button" class="lam-kpi-extend-btn" data-lam-action="extend" title="Extend session by 10 minutes">
                         <i class="bi bi-plus-circle" aria-hidden="true"></i>
                         <span>+10 min</span>
                     </button>
+                @else
+                    <span class="lam-kpi-sub">Session timer</span>
                 @endif
-            </div>
-            <div class="lam-kpi-value-row">
-                <span class="lam-kpi-num lam-mono" data-lam-remaining>--:--</span>
-                <span class="lam-kpi-sub">Session timer</span>
             </div>
         </div>
     </div>
@@ -152,49 +202,63 @@
         </button>
     </div>
 
-    {{-- 4. Recessed Segmented Filter Bar & Instant Search --}}
-    <div class="lam-toolbar">
-        <div class="lam-segmented" role="tablist" aria-label="Filter attendance entries">
-            <button type="button" class="lam-filter-pill is-active" role="tab" aria-selected="true" data-lam-filter="checked_in">
-                <span>Checked In</span>
-                <span class="lam-filter-count lam-mono" data-lam-count="checked_in">0</span>
-            </button>
-            <button type="button" class="lam-filter-pill" role="tab" aria-selected="false" data-lam-filter="present">
-                <span>Present</span>
-                <span class="lam-filter-count lam-mono" data-lam-count="present">0</span>
-            </button>
-            <button type="button" class="lam-filter-pill" role="tab" aria-selected="false" data-lam-filter="late">
-                <span>Late</span>
-                <span class="lam-filter-count lam-mono" data-lam-count="late">0</span>
-            </button>
-            <button type="button" class="lam-filter-pill is-alert-pill" role="tab" aria-selected="false" data-lam-filter="alerts" data-lam-alerts-tab hidden>
-                <span>Alerts</span>
-                <span class="lam-filter-count lam-mono" data-lam-count="alerts">0</span>
-            </button>
-            <button type="button" class="lam-filter-pill" role="tab" aria-selected="false" data-lam-filter="unmarked">
-                <span>Not Checked In</span>
-                <span class="lam-filter-count lam-mono" data-lam-count="unmarked">0</span>
-            </button>
-            <button type="button" class="lam-filter-pill" role="tab" aria-selected="false" data-lam-filter="all">
-                <span>All</span>
-                <span class="lam-filter-count lam-mono" data-lam-count="all">0</span>
-            </button>
-        </div>
-
-        <div class="lam-search-wrap">
-            <i class="bi bi-search" aria-hidden="true"></i>
-            <input type="search"
-                   class="lam-search-input"
-                   data-lam-search
-                   placeholder="Search student name or ID..."
-                   aria-label="Search student name or ID">
-        </div>
-    </div>
-
-    {{-- 5. Adaptive Stage: Real-Time Student Selfie Feed + Non-Blocking Live QR Side-Dock --}}
+    {{-- 4. Adaptive Stage: Unified Attendance Table Card + Non-Blocking Live QR Side-Dock --}}
     <div class="lam-stage" data-lam-stage>
-        <div class="lam-feed-column">
-            <div class="lam-feed-grid" data-lam-feed aria-live="polite" aria-busy="false">
+        <div class="lam-table-card">
+            <div class="lam-table-header">
+                <div class="lam-tabs" role="tablist" aria-label="Filter attendance entries">
+                    <button type="button" class="lam-tab" role="tab" aria-selected="false" data-lam-filter="all">
+                        <span>All</span>
+                        <span class="lam-tab-count lam-mono" data-lam-count="all">0</span>
+                    </button>
+                    <button type="button" class="lam-tab is-active" role="tab" aria-selected="true" data-lam-filter="checked_in">
+                        <span>Checked In</span>
+                        <span class="lam-tab-count lam-mono" data-lam-count="checked_in">0</span>
+                    </button>
+                    <button type="button" class="lam-tab" role="tab" aria-selected="false" data-lam-filter="present">
+                        <span>Present</span>
+                        <span class="lam-tab-count lam-mono" data-lam-count="present">0</span>
+                    </button>
+                    <button type="button" class="lam-tab" role="tab" aria-selected="false" data-lam-filter="late">
+                        <span>Late</span>
+                        <span class="lam-tab-count lam-mono" data-lam-count="late">0</span>
+                    </button>
+                    <button type="button" class="lam-tab is-absent-tab" role="tab" aria-selected="false" data-lam-filter="absent">
+                        <span>Absent</span>
+                        <span class="lam-tab-count lam-mono" data-lam-count="absent">0</span>
+                    </button>
+                    <button type="button" class="lam-tab" role="tab" aria-selected="false" data-lam-filter="unmarked">
+                        <span>Not Checked In</span>
+                        <span class="lam-tab-count lam-mono" data-lam-count="unmarked">0</span>
+                    </button>
+                    <button type="button" class="lam-tab is-alert-tab" role="tab" aria-selected="false" data-lam-filter="alerts" data-lam-alerts-tab hidden>
+                        <span>Alerts</span>
+                        <span class="lam-tab-count lam-mono" data-lam-count="alerts">0</span>
+                    </button>
+                </div>
+
+                <div class="lam-table-tools">
+                    <div class="lam-search-wrap">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search"
+                               id="{{ $monitorRootId }}Search"
+                               name="lam_roster_search"
+                               class="lam-search-input"
+                               data-lam-search
+                               placeholder="Search student name or ID..."
+                               aria-label="Search student name or ID">
+                    </div>
+
+                    @if($monitorCanOverride)
+                        <button type="button" class="lam-manual-btn" data-lam-action="open-manual-checkin">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            <span>Manual Check-in</span>
+                        </button>
+                    @endif
+                </div>
+            </div>
+
+            <div class="lam-roster-list" data-lam-feed aria-live="polite" aria-busy="false">
                 <div class="lam-empty">
                     <div class="lam-empty-radar" aria-hidden="true">
                         <div class="lam-empty-icon">
@@ -219,14 +283,14 @@
         @endif
     </div>
 
-    {{-- 6. Integrated Optional Footer Slot (e.g., Teacher Session Activity Log) --}}
+    {{-- 5. Integrated Optional Footer Slot (e.g., Teacher Session Activity Log Card) --}}
     @if(!empty($footerPartial))
         <div class="lam-footer-slot">
             @include($footerPartial)
         </div>
     @endif
 
-    {{-- 7. Selfie Verification Lightbox Modal --}}
+    {{-- 6. Selfie Verification Lightbox Modal --}}
     <div class="lam-modal-backdrop" data-lam-lightbox role="dialog" aria-modal="true" aria-labelledby="lamLightboxName" hidden>
         <div class="lam-modal-card">
             <div class="lam-modal-head">
@@ -245,4 +309,40 @@
             </div>
         </div>
     </div>
+
+    {{-- 7. Manual Check-in & Status Update Modal (Teacher Override) --}}
+    @if($monitorCanOverride)
+        <div class="lam-modal-backdrop" data-lam-manual-modal role="dialog" aria-modal="true" aria-labelledby="lamManualTitle" hidden>
+            <div class="lam-modal-card lam-manual-card">
+                <div class="lam-modal-head">
+                    <div>
+                        <h3 class="lam-modal-title" id="lamManualTitle">Manual Check-in &amp; Status</h3>
+                        <p class="lam-manual-subtitle">Quickly mark enrolled students as Present, Late, or Absent.</p>
+                    </div>
+                    <button type="button" class="lam-modal-close" data-lam-manual-close aria-label="Close manual check-in dialog">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <div class="lam-manual-controls">
+                    <div class="lam-search-wrap lam-manual-search-wrap">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search"
+                               id="{{ $monitorRootId }}ManualSearch"
+                               name="lam_manual_search"
+                               class="lam-search-input"
+                               data-lam-manual-search
+                               placeholder="Search student name or ID..."
+                               aria-label="Search enrolled student">
+                    </div>
+                    <div class="lam-manual-scope" role="group" aria-label="Filter roster in manual check-in">
+                        <button type="button" class="lam-manual-scope-btn is-active" data-lam-manual-scope="pending">Absent &amp; Pending <span class="lam-mono" data-lam-manual-count="pending">0</span></button>
+                        <button type="button" class="lam-manual-scope-btn" data-lam-manual-scope="all">All Enrolled <span class="lam-mono" data-lam-manual-count="all">0</span></button>
+                    </div>
+                </div>
+
+                <div class="lam-manual-list" data-lam-manual-list></div>
+            </div>
+        </div>
+    @endif
 </section>

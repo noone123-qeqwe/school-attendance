@@ -202,16 +202,17 @@
     $assistantNames = $studentAssistants->pluck('student.name')->filter()->join(', ');
 @endphp
 
-<div class="container-fluid ent-fade-up px-0 px-sm-2">
+<div class="container-fluid ent-fade-up px-2 px-sm-3">
     <div id="mainSection" class="lam-page-wrap">
-        {{-- 1. Compact Top Utility Strip (Zero Double-Header Nesting) --}}
+        {{-- 1. Compact Top Utility Strip (Breadcrumb + Geofence + Submissions + Chime) --}}
         <nav class="lam-utility-bar" aria-label="Attendance session utilities">
             <div class="lam-utility-left">
-                <a href="{{ route('teacher.subjects') }}" class="lam-back-link">
-                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
-                    <span>Subjects</span>
-                </a>
-                <span id="headerGeofenceBadge" class="lam-context-chip">Geofence: Auto</span>
+                <div class="lam-breadcrumb" aria-label="Breadcrumb">
+                    <a href="{{ route('teacher.subjects') }}" class="lam-breadcrumb-link">Subjects</a>
+                    <span class="lam-breadcrumb-sep" aria-hidden="true">/</span>
+                    <span class="lam-breadcrumb-current">{{ $subject->code }}</span>
+                </div>
+                <span id="headerGeofenceBadge" class="lam-context-chip lam-geo-chip">Geofence: Auto</span>
                 @if($assistantNames !== '')
                     <span class="lam-context-chip is-muted" title="Assigned Student Assistants">
                         <i class="bi bi-person-badge" aria-hidden="true"></i>
@@ -226,13 +227,14 @@
             <div class="lam-utility-right">
                 @if (auth()->user()->isTeacher() && (int) $subject->instructor_id === (int) auth()->id())
                     <a href="{{ route('teacher.classroom.assistant-attendance.index', $subject->code) }}" class="lam-util-btn">
-                        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
-                        <span>Assistant submissions</span>
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                        <span>Assistant Submissions</span>
                     </a>
                 @endif
-                <button type="button" id="soundToggleBtn" class="lam-util-btn" title="Toggle clock-in audio chimes">
+                <button type="button" id="soundToggleBtn" class="lam-util-btn lam-chime-btn is-on" title="Toggle clock-in audio chimes" aria-pressed="true">
                     <i class="bi bi-volume-up-fill" id="soundIcon" aria-hidden="true"></i>
                     <span class="d-none d-sm-inline" id="soundText">Chime On</span>
+                    <span class="lam-chime-dot" id="soundDot" aria-hidden="true"></span>
                 </button>
             </div>
         </nav>
@@ -424,7 +426,7 @@ const monitorRoot = document.getElementById('liveAttendanceMonitor');
 const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
     ? new window.LiveAttendanceMonitor(monitorRoot, {
         pollIntervalMs: 4000,
-        autoOpenQrOnDesktop: true,
+        autoOpenQrOnDesktop: false,
         onQrDockChange: (isOpen) => {
             if (isOpen && currentSession && currentSession.scan_url) {
                 renderActiveQrCanvas(currentSession.scan_url);
@@ -445,6 +447,15 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
                 ? ' via Peer Biometric'
                 : (student.has_captured_selfie ? ' with selfie' : '');
             showTeacherToast(`${student.name} checked in (${student.status})${channelNote}`, 'success');
+            const previewEl = document.getElementById('sessionTimelinePreview');
+            if (previewEl) {
+                const distNote = student.distance ? ` · ${student.distance} GPS verified` : '';
+                const viaNote = student.verification_channel === 'peer_biometric'
+                    ? 'via Peer Biometric'
+                    : (student.has_captured_selfie ? 'via QR & Selfie' : 'via QR scan');
+                previewEl.textContent = `${student.time || 'Just now'} · ${student.name} marked ${student.status} ${viaNote}${distNote}`;
+            }
+            updateSessionTimeline({ forcePreview: true });
         },
         onSessionEnded: () => {
             if (currentSession && currentSession.active !== false) {
@@ -472,6 +483,7 @@ document.getElementById('projectorSoundBtn')?.addEventListener('click', toggleCl
 document.getElementById('closeProjectorBtn')?.addEventListener('click', closeProjectorMode);
 copyLinkBtn?.addEventListener('click', copyScanLink);
 copyCodeBtn?.addEventListener('click', copySessionCode);
+document.getElementById('headerCodePill')?.addEventListener('click', copySessionCode);
 
 function updateGeneratorChip(name) {
     const label = document.getElementById('teacherQrGenerator');
@@ -485,39 +497,63 @@ function updateGeneratorChip(name) {
     }
 }
 
-async function updateSessionTimeline() {
-    if (!timelineDetails?.open || !currentSession) return;
+function formatTimelineLine(event) {
+    const label = String(event.action || 'event').replaceAll('_', ' ');
+    const timeStr = event.at
+        ? new Date(event.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : '';
+    return `${timeStr} · ${label}`
+        + (event.actor ? ` · ${event.actor}` : '')
+        + (event.reason ? ` · ${event.reason}` : '');
+}
+
+async function updateSessionTimeline(options = {}) {
+    const forcePreview = Boolean(options && options.forcePreview);
+    if (!currentSession || (!timelineDetails?.open && !forcePreview)) return;
     const sessionId = currentSession.session_id || currentSession.id;
     const template = @json(route('teacher.qr.timeline', ['session' => '__SESSION__']));
+    const previewEl = document.getElementById('sessionTimelinePreview');
     try {
         const response = await fetch(template.replace('__SESSION__', encodeURIComponent(sessionId)), {
             credentials: 'same-origin', headers: { 'Accept': 'application/json' }
         });
         if (!response.ok) throw new Error('Activity unavailable');
         const data = await response.json().catch(() => ({ events: [] }));
-        timelineList.replaceChildren();
-        if (!data.events.length) {
-            const item = document.createElement('li');
-            item.textContent = 'No activity recorded yet.';
-            timelineList.append(item);
+        const events = Array.isArray(data.events) ? data.events : [];
+        if (previewEl) {
+            previewEl.textContent = events.length > 0
+                ? formatTimelineLine(events[0])
+                : 'Session active · Waiting for check-in activity…';
         }
-        data.events.forEach((event) => {
-            const item = document.createElement('li');
-            item.className = 'border-bottom py-2';
-            item.style.borderColor = 'rgba(216,190,196,.12)';
-            const label = event.action.replaceAll('_', ' ');
-            item.textContent = `${new Date(event.at).toLocaleTimeString()} · ${label}`
-                + (event.actor ? ` · ${event.actor}` : '')
-                + (event.reason ? ` · ${event.reason}` : '');
-            timelineList.append(item);
-        });
-        document.getElementById('sessionTimelineUpdated').textContent =
-            'Last updated ' + new Date(data.updated_at).toLocaleTimeString();
+        if (timelineList) {
+            timelineList.replaceChildren();
+            if (!events.length) {
+                const item = document.createElement('li');
+                item.className = 'lam-activity-empty';
+                item.textContent = 'No activity recorded yet.';
+                timelineList.append(item);
+            }
+            events.forEach((event) => {
+                const item = document.createElement('li');
+                item.className = 'lam-activity-item';
+                item.textContent = formatTimelineLine(event);
+                timelineList.append(item);
+            });
+        }
+        const updatedEl = document.getElementById('sessionTimelineUpdated');
+        if (updatedEl && data.updated_at) {
+            updatedEl.textContent = 'Last updated ' + new Date(data.updated_at).toLocaleTimeString();
+        }
     } catch (_) {
-        document.getElementById('sessionTimelineUpdated').textContent = 'Activity unavailable. Reopen to retry.';
+        const updatedEl = document.getElementById('sessionTimelineUpdated');
+        if (updatedEl && timelineDetails?.open) {
+            updatedEl.textContent = 'Activity unavailable. Reopen to retry.';
+        }
     }
 }
-timelineDetails?.addEventListener('toggle', updateSessionTimeline);
+timelineDetails?.addEventListener('toggle', () => {
+    if (timelineDetails.open) updateSessionTimeline({ forcePreview: true });
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     if (currentSession) {
@@ -691,6 +727,21 @@ function enterActiveMonitorState(sessionData) {
         sessionId: sessionData.session_id || sessionData.id,
         startedAt: sessionData.session_started_at || 'Just now',
     });
+    updateSessionTimeline({ forcePreview: true });
+}
+
+function updateHeaderCodeRing(remainingSecs, totalTtl) {
+    const ttlEl = monitorRoot?.querySelector('[data-lam-header-code-ttl]');
+    const ringFg = monitorRoot?.querySelector('[data-lam-code-ring-fg]');
+    const formatted = formatTtlCountdown(remainingSecs);
+    if (ttlEl) ttlEl.textContent = `(${formatted})`;
+    if (ringFg) {
+        const circumference = 2 * Math.PI * 7.5;
+        const ratio = Math.max(0, Math.min(1, remainingSecs / Math.max(1, totalTtl)));
+        ringFg.style.strokeDasharray = `${circumference}`;
+        ringFg.style.strokeDashoffset = `${circumference * (1 - ratio)}`;
+        ringFg.classList.toggle('is-expiring', remainingSecs <= 3);
+    }
 }
 
 function updateQrDockControls() {
@@ -700,12 +751,20 @@ function updateQrDockControls() {
     const codeSection = document.getElementById('attendanceCodeSection');
     const codeBox = document.getElementById('displaySessionCode');
     const pCode = document.getElementById('projectorSessionCode');
+    const headerCodePill = document.getElementById('headerCodePill');
+    const headerCodeVal = monitorRoot?.querySelector('[data-lam-header-code]');
     if (currentSession && (currentSession.formatted_code || currentSession.session_code)) {
-        const codeText = currentSession.formatted_code || currentSession.session_code;
-        if (codeBox) codeBox.textContent = codeText;
-        if (pCode) pCode.textContent = codeText;
+        const rawCode = String(currentSession.formatted_code || currentSession.session_code);
+        const spacedCode = /^\d{6}$/.test(rawCode.replace(/\s+/g, ''))
+            ? rawCode.replace(/\s+/g, '').replace(/(\d{3})(\d{3})/, '$1 $2')
+            : rawCode;
+        if (codeBox) codeBox.textContent = spacedCode;
+        if (pCode) pCode.textContent = spacedCode;
+        if (headerCodeVal) headerCodeVal.textContent = spacedCode;
+        if (headerCodePill) headerCodePill.hidden = false;
         if (codeSection) codeSection.style.display = 'flex';
     } else {
+        if (headerCodePill) headerCodePill.hidden = true;
         if (codeSection) codeSection.style.display = 'none';
     }
 }
@@ -802,9 +861,15 @@ startBtn.addEventListener('click', async () => {
 // Audio chime handling
 function toggleClockInSound() {
     clockInSoundEnabled = !clockInSoundEnabled;
+    const btn = document.getElementById('soundToggleBtn');
     const icon = document.getElementById('soundIcon');
     const text = document.getElementById('soundText');
     const pIcon = document.getElementById('projectorSoundIcon');
+
+    if (btn) {
+        btn.classList.toggle('is-on', clockInSoundEnabled);
+        btn.setAttribute('aria-pressed', clockInSoundEnabled ? 'true' : 'false');
+    }
 
     if (clockInSoundEnabled) {
         if (icon) icon.className = 'bi bi-volume-up-fill';
@@ -934,6 +999,7 @@ function resetRefreshTimers(initialSecs = null) {
     if (cdText) cdText.textContent = formatted;
     const projCountdown = document.getElementById('projectorCountdown');
     if (projCountdown) projCountdown.textContent = formatted;
+    updateHeaderCodeRing(refreshCountdownSeconds, ttl);
 
     const progressIndicator = document.getElementById('qrProgressIndicator');
     if (progressIndicator) {
@@ -954,6 +1020,7 @@ function resetRefreshTimers(initialSecs = null) {
         if (pCd) pCd.textContent = formattedTick;
         const cdEl = document.getElementById('refreshCountdownText');
         if (cdEl) cdEl.textContent = formattedTick;
+        updateHeaderCodeRing(refreshCountdownSeconds, ttl);
 
         if (progressIndicator) {
             const percentage = Math.max(0, Math.min(100, (refreshCountdownSeconds / ttl) * 100));
@@ -1246,7 +1313,7 @@ function renderActiveQrCanvas(url) {
     if (!qrTarget || typeof QRCode === 'undefined') return;
     qrTarget.replaceChildren();
     const isDesktopDock = window.innerWidth >= 1024;
-    const qrSize = isDesktopDock ? 216 : Math.max(200, Math.min(260, Math.floor(window.innerWidth * 0.60)));
+    const qrSize = isDesktopDock ? 196 : Math.max(196, Math.min(250, Math.floor(window.innerWidth * 0.58)));
     qrTarget.style.minWidth = qrSize + 'px';
     qrTarget.style.minHeight = qrSize + 'px';
     new QRCode(qrTarget, {
@@ -1468,13 +1535,23 @@ async function overrideStatus(studentId, newStatus, event) {
 
         const data = await response.json().catch(() => ({}));
         if (response.ok && data.success) {
+            const st = liveMonitor?.studentsById?.get(Number(studentId));
+            const previewEl = document.getElementById('sessionTimelinePreview');
+            if (previewEl && st) {
+                const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                previewEl.textContent = `${nowTime} · ${st.name} marked ${newStatus} · Manual override`;
+            }
             liveMonitor?.fetchNow();
+            updateSessionTimeline({ forcePreview: true });
             showTeacherToast(`Student marked as ${newStatus}`, 'success');
+            return true;
         } else {
             showTeacherToast(data.message || 'Failed to update status', 'error');
+            return false;
         }
     } catch (_) {
         showTeacherToast('Network error while updating status', 'error');
+        return false;
     }
 }
 
@@ -1503,32 +1580,37 @@ function updateHeaderGeofenceBadge(state) {
     const headerGeofenceBadge = document.getElementById('headerGeofenceBadge');
     if (!headerGeofenceBadge) return;
 
+    headerGeofenceBadge.classList.remove('is-off', 'is-acquiring');
+
     if (!GPS_VERIFICATION_ENABLED) {
+        headerGeofenceBadge.classList.add('is-off');
         headerGeofenceBadge.textContent = 'Geofence: Disabled by Admin';
         return;
     }
     if (state === 'acquiring') {
+        headerGeofenceBadge.classList.add('is-acquiring');
         headerGeofenceBadge.textContent = 'Geofence: Auto-detecting...';
         return;
     }
     if (currentSession) {
         if (selectedRadius <= 0) {
+            headerGeofenceBadge.classList.add('is-off');
             headerGeofenceBadge.textContent = 'Geofence: Auto (Off · No GPS)';
         } else if (selectedLocationSource === 'campus_anchor') {
-            headerGeofenceBadge.textContent = `Geofence: ${selectedRadius}m Auto (Campus)`;
+            headerGeofenceBadge.textContent = `Geofence: ${selectedRadius}m Auto`;
         } else {
-            headerGeofenceBadge.textContent = `Geofence: ${selectedRadius}m Auto (Device)`;
+            headerGeofenceBadge.textContent = `Geofence: ${selectedRadius}m Auto`;
         }
         return;
     }
 
     if (teacherLocation && Number.isFinite(teacherLocation.accuracy) && teacherLocation.accuracy <= TEACHER_PRECISE_ACCURACY_METERS) {
-        headerGeofenceBadge.textContent = `Geofence: Auto (${DEFAULT_GPS_RADIUS}m · Device GPS)`;
+        headerGeofenceBadge.textContent = `Geofence: ${DEFAULT_GPS_RADIUS}m Auto`;
     } else if (CAMPUS_GPS_ANCHOR) {
-        headerGeofenceBadge.textContent = `Geofence: Auto (${DEFAULT_GPS_RADIUS}m · Campus)`;
+        headerGeofenceBadge.textContent = `Geofence: ${DEFAULT_GPS_RADIUS}m Auto`;
     } else if (teacherLocation && Number.isFinite(teacherLocation.accuracy) && teacherLocation.accuracy <= TEACHER_MAX_AUTO_ACCURACY_METERS) {
         const autoR = computeAutoRadiusForAccuracy(teacherLocation.accuracy);
-        headerGeofenceBadge.textContent = `Geofence: Auto (${autoR}m · Wi-Fi)`;
+        headerGeofenceBadge.textContent = `Geofence: ${autoR}m Auto`;
     } else {
         headerGeofenceBadge.textContent = 'Geofence: Auto';
     }

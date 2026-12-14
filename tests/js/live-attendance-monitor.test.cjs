@@ -48,6 +48,8 @@ function createMockRoot() {
         '[data-lam-total-count]': createEl(),
         '[data-lam-kpi-present]': createEl(),
         '[data-lam-kpi-late]': createEl(),
+        '[data-lam-kpi-absent]': createEl(),
+        '[data-lam-kpi-absent-sub]': createEl(),
         '[data-lam-progress-pct]': createEl(),
         '[data-lam-bar-present]': createEl(),
         '[data-lam-bar-late]': createEl(),
@@ -63,6 +65,10 @@ function createMockRoot() {
         '[data-lam-lb-time]': createEl(),
         '[data-lam-lb-status]': createEl(),
         '[data-lam-lb-close]': createEl(),
+        '[data-lam-manual-modal]': createEl(),
+        '[data-lam-manual-close]': createEl(),
+        '[data-lam-manual-search]': createEl(),
+        '[data-lam-manual-list]': createEl(),
     };
 
     return {
@@ -215,4 +221,42 @@ test('non-blocking QR side-dock auto-opens on desktop, stays closed on mobile, a
     } finally {
         global.fetch = prevFetch;
     }
+});
+
+test('tracks Absent KPI, separates explicit Absent vs Not Checked In, and renders Absent badge & manual modal', () => {
+    const root = createMockRoot();
+    const monitor = new LiveAttendanceMonitor(root);
+
+    monitor.applyPayload({
+        stats: { total_students: 4, clocked_in: 2, present: 1, late: 1, outside_area: 0, escaped: 0, absent: 2 },
+        clockins: [
+            { id: 1, attendance_id: 10, name: 'Almar B. Balbuena', student_number: '2024-0241', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '03:08 AM', checked_in_at: 1700000100, distance: '14m', verification_method: 'qr', has_captured_selfie: false, selfie_url: null },
+            { id: 2, attendance_id: 11, name: 'Mark L. Lozano', student_number: '2024-0315', status: 'Late', raw_status: 'Late', is_checked_in: true, time: '03:22 AM', checked_in_at: 1700000200, distance: '22m', verification_method: 'qr', has_captured_selfie: false, selfie_url: null },
+            { id: 3, attendance_id: 12, name: 'Carlo M. Mendoza', student_number: '2024-0401', status: 'Absent', raw_status: 'Absent', is_checked_in: false, time: '—', checked_in_at: null, verification_method: 'manual', has_captured_selfie: false, selfie_url: null },
+            { id: 4, attendance_id: null, name: 'Rhea S. Santos', student_number: '2024-0412', status: 'Missing', raw_status: 'Missing', is_checked_in: false, time: '—', checked_in_at: null, has_captured_selfie: false, selfie_url: null },
+        ],
+    });
+
+    assert.equal(root._map['[data-lam-kpi-absent]'].textContent, '2');
+    assert.equal(root._map['[data-lam-kpi-absent-sub]'].textContent, '1 marked · 1 pending');
+
+    // Absent tab includes both explicitly marked Absent (first) and pending Not Checked In
+    monitor.setFilter('absent');
+    const absentList = monitor.getFilteredStudents();
+    assert.deepEqual(absentList.map((s) => s.id), [3, 4]);
+    const absentHtml = root._map['[data-lam-feed]'].innerHTML;
+    assert.ok(absentHtml.includes('is-absent'), 'Must render Absent status styling');
+    assert.ok(absentHtml.includes('>Absent<'), 'Must render explicit Absent badge text');
+    assert.ok(absentHtml.includes('>Not Checked In<'), 'Must render Not Checked In badge for unmarked students');
+
+    // Not Checked In tab only shows unmarked students (not explicitly marked Absent)
+    monitor.setFilter('unmarked');
+    assert.deepEqual(monitor.getFilteredStudents().map((s) => s.id), [4]);
+
+    // Manual check-in modal renders pending/absent students with Present, Late, Absent buttons
+    monitor.openManualModal();
+    assert.equal(root._map['[data-lam-manual-modal]'].hidden, false);
+    const manualHtml = root._map['[data-lam-manual-list]'].innerHTML;
+    assert.ok(manualHtml.includes('Carlo M. Mendoza'));
+    assert.ok(manualHtml.includes('data-lam-override="Absent"'));
 });

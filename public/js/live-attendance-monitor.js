@@ -16,14 +16,36 @@
 
     function methodLabel(student) {
         if (student.verification_channel === 'peer_biometric') {
-            return 'Peer Biometric' + (student.voucher_student_name ? ' · ' + student.voucher_student_name : '');
+            const voucher = student.voucher_student_name ? ' · ' + student.voucher_student_name : '';
+            const dist = student.distance ? ' · ' + student.distance + ' GPS' : '';
+            return 'Peer Biometric' + voucher + dist;
         }
         const method = String(student.verification_method || '').toLowerCase();
-        if (method.includes('face')) return 'Face Selfie Verified';
-        if (method === 'manual_override' || method === 'manual') return 'Manual Check-In';
-        if (student.has_captured_selfie) return 'Selfie Verified';
-        if (method === 'qr') return 'QR & Device Verified';
-        return student.is_checked_in ? 'Verified Check-In' : 'Awaiting Check-In';
+        if (method === 'manual_override' || method === 'manual') {
+            return student.status === 'Absent' ? 'Manual · Marked Absent' : 'Manual Check-in';
+        }
+        if (student.status === 'Outside Area') {
+            if (student.distance) return 'GPS · ' + student.distance + ' (Outside)';
+            return 'GPS · Outside' + (student.outside_since ? ' since ' + student.outside_since : '');
+        }
+        if (student.status === 'Escaped') {
+            return 'GPS · Left' + (student.escaped_at ? ' at ' + student.escaped_at : '');
+        }
+        if (student.has_captured_selfie) {
+            return student.distance
+                ? 'QR & Selfie · ' + student.distance + ' GPS (Verified)'
+                : 'QR & Selfie (Verified)';
+        }
+        if (student.is_checked_in) {
+            if (student.distance) return 'QR · ' + student.distance + ' GPS (Verified)';
+            if (method.includes('face')) return 'Face Selfie (Verified)';
+            if (method === 'qr') return 'QR (Verified)';
+            return 'Verified Check-in';
+        }
+        if (student.status === 'Absent') {
+            return 'Marked Absent';
+        }
+        return 'Awaiting check-in';
     }
 
     function statusMeta(status) {
@@ -32,6 +54,8 @@
                 return { cls: 'is-present', icon: 'bi-check-circle-fill', label: 'Present' };
             case 'Late':
                 return { cls: 'is-late', icon: 'bi-clock-fill', label: 'Late' };
+            case 'Absent':
+                return { cls: 'is-absent', icon: 'bi-x-circle-fill', label: 'Absent' };
             case 'Outside Area':
                 return { cls: 'is-outside', icon: 'bi-exclamation-diamond-fill', label: 'Outside Area' };
             case 'Escaped':
@@ -64,13 +88,25 @@
             this.clockinsUrl = rootEl.dataset.clockinsUrl || '';
             this.activeFilter = 'checked_in';
             this.searchQuery = '';
+            this.manualSearchQuery = '';
+            this.manualScope = 'pending';
             this.studentsById = new Map();
             this.seenCheckedInKeys = new Set();
             this.newArrivalIds = new Set();
             this.initialSyncCompleted = false;
             this.isInitialLoading = false;
             this.isQrDockOpen = false;
-            this.lastStats = { total: 0, checkedIn: 0, present: 0, late: 0, outside: 0, escaped: 0, unmarked: 0 };
+            this.lastStats = {
+                total: 0,
+                checkedIn: 0,
+                present: 0,
+                late: 0,
+                absent: 0,
+                explicitAbsent: 0,
+                outside: 0,
+                escaped: 0,
+                unmarked: 0,
+            };
             this.consecutiveFailures = 0;
             this.pollTimer = null;
             this.debounceTimer = null;
@@ -95,6 +131,8 @@
                 totalCount: rootEl.querySelector('[data-lam-total-count]'),
                 kpiPresent: rootEl.querySelector('[data-lam-kpi-present]'),
                 kpiLate: rootEl.querySelector('[data-lam-kpi-late]'),
+                kpiAbsent: rootEl.querySelector('[data-lam-kpi-absent]'),
+                kpiAbsentSub: rootEl.querySelector('[data-lam-kpi-absent-sub]'),
                 progressPct: rootEl.querySelector('[data-lam-progress-pct]'),
                 barPresent: rootEl.querySelector('[data-lam-bar-present]'),
                 barLate: rootEl.querySelector('[data-lam-bar-late]'),
@@ -110,6 +148,10 @@
                 lbTime: rootEl.querySelector('[data-lam-lb-time]'),
                 lbStatus: rootEl.querySelector('[data-lam-lb-status]'),
                 lbClose: rootEl.querySelector('[data-lam-lb-close]'),
+                manualModal: rootEl.querySelector('[data-lam-manual-modal]'),
+                manualClose: rootEl.querySelector('[data-lam-manual-close]'),
+                manualSearch: rootEl.querySelector('[data-lam-manual-search]'),
+                manualList: rootEl.querySelector('[data-lam-manual-list]'),
             };
 
             this.bindEvents();
@@ -131,6 +173,26 @@
                     return;
                 }
 
+                // Close Manual Check-in modal on backdrop click or close button
+                if (e.target.closest('[data-lam-manual-close]')) {
+                    self.closeManualModal();
+                    return;
+                }
+                if (self.els.manualModal && e.target === self.els.manualModal) {
+                    self.closeManualModal();
+                    return;
+                }
+
+                const manualScopeBtn = e.target.closest('[data-lam-manual-scope]');
+                if (manualScopeBtn) {
+                    self.manualScope = manualScopeBtn.dataset.lamManualScope || 'pending';
+                    self.root.querySelectorAll('[data-lam-manual-scope]').forEach(function (btn) {
+                        btn.classList.toggle('is-active', btn.dataset.lamManualScope === self.manualScope);
+                    });
+                    self.renderManualList();
+                    return;
+                }
+
                 const actionBtn = e.target.closest('[data-lam-action]');
                 if (actionBtn) {
                     const action = actionBtn.dataset.lamAction;
@@ -146,11 +208,19 @@
                         } else if (typeof self.opts.onShowQr === 'function') {
                             self.opts.onShowQr();
                         }
+                    } else if (action === 'open-manual-checkin') {
+                        self.openManualModal();
                     }
                     if (action === 'projector' && typeof self.opts.onProjector === 'function') self.opts.onProjector();
                     if (action === 'extend' && typeof self.opts.onExtend === 'function') self.opts.onExtend();
                     if (action === 'end-session' && typeof self.opts.onEndSession === 'function') self.opts.onEndSession();
                     if (action === 'retry-sync') self.fetchNow();
+                    return;
+                }
+
+                const kpiFilterCard = e.target.closest('[data-lam-kpi-filter]');
+                if (kpiFilterCard && !e.target.closest('button')) {
+                    self.setFilter(kpiFilterCard.dataset.lamKpiFilter);
                     return;
                 }
 
@@ -166,7 +236,12 @@
                     const sid = Number(overrideBtn.dataset.studentId);
                     const status = overrideBtn.dataset.lamOverride;
                     if (Number.isFinite(sid) && status) {
-                        self.opts.onOverrideStatus(sid, status, e);
+                        const rowWrap = overrideBtn.closest('.lam-manual-row');
+                        const rowButtons = rowWrap ? rowWrap.querySelectorAll('button') : [];
+                        rowButtons.forEach(function (b) { b.disabled = true; });
+                        Promise.resolve(self.opts.onOverrideStatus(sid, status, e)).finally(function () {
+                            rowButtons.forEach(function (b) { b.disabled = false; });
+                        });
                     }
                     return;
                 }
@@ -181,10 +256,26 @@
                 }
             });
 
+            this.root.addEventListener('keydown', function (e) {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                const kpiFilterCard = e.target.closest('[data-lam-kpi-filter]');
+                if (kpiFilterCard && e.target === kpiFilterCard) {
+                    e.preventDefault();
+                    self.setFilter(kpiFilterCard.dataset.lamKpiFilter);
+                }
+            });
+
             if (this.els.search) {
                 this.els.search.addEventListener('input', function () {
                     self.searchQuery = String(self.els.search.value || '').trim().toLowerCase();
                     self.renderFeed();
+                });
+            }
+
+            if (this.els.manualSearch) {
+                this.els.manualSearch.addEventListener('input', function () {
+                    self.manualSearchQuery = String(self.els.manualSearch.value || '').trim().toLowerCase();
+                    self.renderManualList();
                 });
             }
 
@@ -199,6 +290,10 @@
 
             this._onKeyDown = function (e) {
                 if (e.key !== 'Escape') return;
+                if (self.els.manualModal && !self.els.manualModal.hidden) {
+                    self.closeManualModal();
+                    return;
+                }
                 if (self.els.lightbox && !self.els.lightbox.hidden) {
                     self.closeLightbox();
                     return;
@@ -293,12 +388,98 @@
             if (this.els.lbImg) this.els.lbImg.removeAttribute('src');
         }
 
+        openManualModal() {
+            if (!this.els.manualModal || !this.canOverride) return;
+            this.manualSearchQuery = '';
+            if (this.els.manualSearch) this.els.manualSearch.value = '';
+            const hasPending = Array.from(this.studentsById.values()).some(function (s) { return !s.is_checked_in; });
+            this.manualScope = hasPending ? 'pending' : 'all';
+            this.root.querySelectorAll('[data-lam-manual-scope]').forEach((btn) => {
+                btn.classList.toggle('is-active', btn.dataset.lamManualScope === this.manualScope);
+            });
+            this.renderManualList();
+            this.els.manualModal.hidden = false;
+            if (this.els.manualSearch) this.els.manualSearch.focus();
+        }
+
+        closeManualModal() {
+            if (!this.els.manualModal) return;
+            this.els.manualModal.hidden = true;
+        }
+
+        renderManualList() {
+            if (!this.els.manualList) return;
+            const allStudents = Array.from(this.studentsById.values());
+            const pendingCount = allStudents.filter(function (s) { return !s.is_checked_in; }).length;
+            const pendingBadge = this.root.querySelector('[data-lam-manual-count="pending"]');
+            const allBadge = this.root.querySelector('[data-lam-manual-count="all"]');
+            if (pendingBadge) pendingBadge.textContent = String(pendingCount);
+            if (allBadge) allBadge.textContent = String(allStudents.length);
+
+            let list = allStudents;
+            if (this.manualScope === 'pending') {
+                list = list.filter(function (s) { return !s.is_checked_in; });
+            }
+            if (this.manualSearchQuery) {
+                const q = this.manualSearchQuery;
+                list = list.filter(function (s) {
+                    return s.name.toLowerCase().includes(q)
+                        || s.student_number.toLowerCase().includes(q)
+                        || s.status.toLowerCase().includes(q);
+                });
+            }
+
+            list.sort(function (a, b) {
+                if (a.is_checked_in !== b.is_checked_in) return a.is_checked_in ? 1 : -1;
+                return a.name.localeCompare(b.name);
+            });
+
+            if (list.length === 0) {
+                this.els.manualList.innerHTML =
+                    '<div class="lam-manual-empty">'
+                    + (this.manualSearchQuery
+                        ? 'No enrolled students match your search.'
+                        : (this.manualScope === 'pending'
+                            ? 'All enrolled students are already checked in! Switch to "All Enrolled" to adjust a status.'
+                            : 'No enrolled students found for this subject.'))
+                    + '</div>';
+                return;
+            }
+
+            this.els.manualList.innerHTML = list.map(function (student) {
+                const meta = statusMeta(student.status);
+                const initials = getInitials(student.name);
+                const safeName = escapeHtml(student.name);
+                const safeId = escapeHtml(student.student_number);
+                return '<div class="lam-manual-row" data-lam-manual-student="' + student.id + '">'
+                    + '<div class="lam-manual-student">'
+                    + '<span class="lam-manual-avatar ' + meta.cls + '">' + escapeHtml(initials) + '</span>'
+                    + '<div class="lam-manual-info">'
+                    + '<div class="lam-manual-name">' + safeName + '</div>'
+                    + '<div class="lam-manual-meta">'
+                    + '<span class="lam-mono">ID: ' + safeId + '</span>'
+                    + '<span class="lam-status-badge ' + meta.cls + '">' + escapeHtml(meta.label) + '</span>'
+                    + '</div>'
+                    + '</div>'
+                    + '</div>'
+                    + '<div class="lam-manual-actions">'
+                    + '<button type="button" class="lam-manual-act is-present' + (student.status === 'Present' ? ' is-current' : '') + '" data-lam-override="Present" data-student-id="' + student.id + '">Present</button>'
+                    + '<button type="button" class="lam-manual-act is-late' + (student.status === 'Late' ? ' is-current' : '') + '" data-lam-override="Late" data-student-id="' + student.id + '">Late</button>'
+                    + '<button type="button" class="lam-manual-act is-absent' + (student.status === 'Absent' ? ' is-current' : '') + '" data-lam-override="Absent" data-student-id="' + student.id + '">Absent</button>'
+                    + '</div>'
+                    + '</div>';
+            }).join('');
+        }
+
         setFilter(filter) {
             this.activeFilter = filter || 'checked_in';
             this.root.querySelectorAll('[data-lam-filter]').forEach(function (btn) {
                 const active = btn.dataset.lamFilter === filter;
                 btn.classList.toggle('is-active', active);
                 btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            this.root.querySelectorAll('[data-lam-kpi-filter]').forEach(function (card) {
+                card.classList.toggle('is-selected', card.dataset.lamKpiFilter === filter);
             });
             this.renderFeed();
         }
@@ -344,7 +525,17 @@
             this.newArrivalIds.clear();
             this.initialSyncCompleted = false;
             this.isInitialLoading = true;
-            this.lastStats = { total: 0, checkedIn: 0, present: 0, late: 0, outside: 0, escaped: 0, unmarked: 0 };
+            this.lastStats = {
+                total: 0,
+                checkedIn: 0,
+                present: 0,
+                late: 0,
+                absent: 0,
+                explicitAbsent: 0,
+                outside: 0,
+                escaped: 0,
+                unmarked: 0,
+            };
             this.consecutiveFailures = 0;
             this.isRunning = true;
             this.root.hidden = false;
@@ -353,7 +544,7 @@
             this.hideSyncBanner();
             this.setConnectionState(navigator.onLine ? 'live' : 'offline', navigator.onLine ? 'Live Sync' : 'Offline');
 
-            // Auto-open non-blocking QR side-dock on desktop (>= 1024px); stay closed on mobile
+            // Auto-open non-blocking QR side-dock on desktop (>= 1024px) when enabled; stay closed on mobile
             if (this.els.qrDock) {
                 const isDesktop = typeof window !== 'undefined' && Number(window.innerWidth || 0) >= 1024;
                 if (this.opts.autoOpenQrOnDesktop && isDesktop) {
@@ -392,6 +583,7 @@
                 this.inFlight = null;
             }
             this.closeLightbox();
+            this.closeManualModal();
             this.closeQrDock();
             if (!opts.keepVisible) {
                 this.root.hidden = true;
@@ -561,6 +753,9 @@
 
             this.updateStats(payload.stats);
             this.renderFeed();
+            if (this.els.manualModal && !this.els.manualModal.hidden) {
+                this.renderManualList();
+            }
 
             if (arrivals.length > 0 && typeof this.opts.onNewCheckIn === 'function') {
                 arrivals.forEach((st) => this.opts.onNewCheckIn(st));
@@ -584,7 +779,14 @@
             const outside = Number(stats.outside_area || 0);
             const escaped = Number(stats.escaped || 0);
             const clockedIn = stats.clocked_in !== undefined ? Number(stats.clocked_in) : (present + late + outside + escaped);
-            const unmarked = Number(stats.absent !== undefined ? stats.absent : Math.max(0, total - clockedIn));
+            const absentTotal = Number(stats.absent !== undefined ? stats.absent : Math.max(0, total - clockedIn));
+
+            const allStudents = Array.from(this.studentsById.values());
+            const explicitAbsent = allStudents.filter(function (s) { return s.status === 'Absent'; }).length;
+            const pendingUnmarked = allStudents.length > 0
+                ? allStudents.filter(function (s) { return !s.is_checked_in && s.status !== 'Absent'; }).length
+                : absentTotal;
+
             const pct = total > 0 ? Math.min(100, Math.round((clockedIn / total) * 100)) : 0;
             const presentPct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0;
             const latePct = total > 0 ? Math.min(100 - presentPct, Math.round((late / total) * 100)) : 0;
@@ -595,15 +797,27 @@
                 checkedIn: clockedIn,
                 present: present,
                 late: late,
+                absent: absentTotal,
+                explicitAbsent: explicitAbsent,
                 outside: outside,
                 escaped: escaped,
-                unmarked: unmarked,
+                unmarked: pendingUnmarked,
             };
 
             if (this.els.presentCount) this.els.presentCount.textContent = String(clockedIn);
             if (this.els.totalCount) this.els.totalCount.textContent = String(total);
             if (this.els.kpiPresent) this.els.kpiPresent.textContent = String(present);
             if (this.els.kpiLate) this.els.kpiLate.textContent = String(late);
+            if (this.els.kpiAbsent) this.els.kpiAbsent.textContent = String(absentTotal);
+            if (this.els.kpiAbsentSub) {
+                if (explicitAbsent > 0 && pendingUnmarked > 0) {
+                    this.els.kpiAbsentSub.textContent = explicitAbsent + ' marked · ' + pendingUnmarked + ' pending';
+                } else if (explicitAbsent > 0) {
+                    this.els.kpiAbsentSub.textContent = 'Marked absent';
+                } else {
+                    this.els.kpiAbsentSub.textContent = 'Not checked in';
+                }
+            }
             if (this.els.progressPct) this.els.progressPct.textContent = pct + '%';
             if (this.els.barPresent) this.els.barPresent.style.width = presentPct + '%';
             if (this.els.barLate) this.els.barLate.style.width = latePct + '%';
@@ -612,8 +826,9 @@
                 checked_in: clockedIn,
                 present: present,
                 late: late,
+                absent: absentTotal,
                 alerts: alertsCount,
-                unmarked: unmarked,
+                unmarked: pendingUnmarked,
                 all: total,
             };
             this.root.querySelectorAll('[data-lam-count]').forEach(function (el) {
@@ -635,10 +850,12 @@
                 list = all.filter(function (s) { return s.status === 'Present'; });
             } else if (this.activeFilter === 'late') {
                 list = all.filter(function (s) { return s.status === 'Late'; });
+            } else if (this.activeFilter === 'absent') {
+                list = all.filter(function (s) { return !s.is_checked_in; });
             } else if (this.activeFilter === 'alerts') {
                 list = all.filter(function (s) { return s.status === 'Outside Area' || s.status === 'Escaped'; });
             } else if (this.activeFilter === 'unmarked') {
-                list = all.filter(function (s) { return !s.is_checked_in; });
+                list = all.filter(function (s) { return !s.is_checked_in && s.status !== 'Absent'; });
             }
 
             if (this.searchQuery) {
@@ -659,6 +876,10 @@
                     if ((a.attendance_id || 0) !== (b.attendance_id || 0)) {
                         return (b.attendance_id || 0) - (a.attendance_id || 0);
                     }
+                } else {
+                    const aExplicit = a.status === 'Absent' ? 0 : 1;
+                    const bExplicit = b.status === 'Absent' ? 0 : 1;
+                    if (aExplicit !== bExplicit) return aExplicit - bExplicit;
                 }
                 return a.name.localeCompare(b.name);
             });
@@ -688,12 +909,12 @@
                     ? 'Try searching by another full name or Student ID.'
                     : (isWaitingEmpty
                         ? (this.isQrDockOpen
-                            ? 'Students scanning the Live QR panel on the right will appear here automatically with their verified selfie.'
-                            : 'Students appear here automatically with their verified selfie as soon as they scan the QR code or enter the class code.')
+                            ? 'Students scanning the Live QR panel on the right will appear here automatically with their verified check-in.'
+                            : 'Students appear here automatically as soon as they scan the QR code or enter the class attendance code.')
                         : 'Switch filter tabs above to inspect other students in this session.');
 
                 const secondaryAction = (isWaitingEmpty && !this.isQrDockOpen)
-                    ? '<button type="button" class="lam-btn mt-1" data-lam-action="show-qr"><i class="bi bi-qr-code" aria-hidden="true"></i><span>Open QR Panel</span></button>'
+                    ? '<button type="button" class="lam-btn mt-1" data-lam-action="show-qr"><i class="bi bi-qr-code" aria-hidden="true"></i><span>Show QR Code</span></button>'
                     : '';
 
                 const readinessRow = isWaitingEmpty
@@ -715,7 +936,7 @@
                 return;
             }
 
-            const html = list.map((student) => this.renderStudentCard(student)).join('');
+            const html = list.map((student) => this.renderStudentRow(student)).join('');
             this.els.feed.innerHTML = html;
 
             this.els.feed.querySelectorAll('img.lam-selfie-img').forEach(function (img) {
@@ -730,76 +951,70 @@
             });
         }
 
-        renderStudentCard(student) {
+        renderStudentRow(student) {
             const meta = statusMeta(student.status);
             const initials = getInitials(student.name);
             const isNew = this.newArrivalIds.has(student.id);
             const safeName = escapeHtml(student.name);
             const safeId = escapeHtml(student.student_number);
-            const safeTime = escapeHtml(student.time);
-            const methodText = escapeHtml(methodLabel(student));
+            const safeTime = escapeHtml(student.is_checked_in ? student.time : '—');
+            const verifyText = escapeHtml(methodLabel(student));
             const hasPhoto = Boolean(student.selfie_url);
 
-            const photoInner = hasPhoto
+            const avatarInner = hasPhoto
                 ? '<img src="' + escapeHtml(student.selfie_url) + '" alt="' + safeName + ' selfie" class="lam-selfie-img" loading="lazy">'
                     + (student.has_captured_selfie
                         ? '<span class="lam-selfie-badge" title="Verified check-in selfie"><i class="bi bi-camera-fill" aria-hidden="true"></i></span>'
                         : '')
                 : '<span class="lam-selfie-fallback" aria-hidden="true">' + escapeHtml(initials) + '</span>';
 
-            const subMetaBits = [];
-            if (isNew) {
-                subMetaBits.push('<span class="lam-new-pill">Just arrived</span>');
-            }
-            subMetaBits.push('<span class="lam-method-chip ' + (student.has_captured_selfie ? 'is-selfie' : '') + '">' + methodText + '</span>');
-            if (student.distance && student.is_checked_in) {
-                subMetaBits.push('<span class="lam-mono"><i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>' + escapeHtml(student.distance) + '</span>');
-            }
-            if (student.status === 'Outside Area' && student.outside_since) {
-                subMetaBits.push('<span>Outside since ' + escapeHtml(student.outside_since) + '</span>');
-            } else if (student.status === 'Escaped' && student.escaped_at) {
-                subMetaBits.push('<span>Left at ' + escapeHtml(student.escaped_at) + '</span>');
-            }
-
-            const timeLabel = student.is_checked_in
-                ? 'Checked in: ' + safeTime
-                : 'Not yet checked in';
+            const verifyPill = hasPhoto && student.has_captured_selfie
+                ? '<button type="button" class="lam-verify-pill is-clickable is-selfie" data-lam-selfie-preview="' + student.id + '" title="View verified check-in selfie">'
+                    + '<i class="bi bi-camera-fill" aria-hidden="true"></i>'
+                    + '<span>' + verifyText + '</span>'
+                    + '</button>'
+                : '<span class="lam-verify-pill ' + meta.cls + '">' + verifyText + '</span>';
 
             const overrideMenu = this.canOverride
-                ? '<div class="dropdown">'
+                ? '<div class="lam-row-actions dropdown">'
                     + '<button type="button" class="lam-action-btn" data-bs-toggle="dropdown" aria-label="Change attendance status for ' + safeName + '">'
                     + '<i class="bi bi-three-dots-vertical" aria-hidden="true"></i>'
                     + '</button>'
-                    + '<ul class="dropdown-menu dropdown-menu-end shadow-sm" style="background: #1a1014; border: 1px solid rgba(216,190,196,0.24); font-size: 0.84rem; padding: 6px; border-radius: 12px;">'
-                    + '<li><a class="dropdown-item fw-semibold text-success" href="#" data-lam-override="Present" data-student-id="' + student.id + '" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-check-circle me-2"></i>Mark Present</a></li>'
-                    + '<li><a class="dropdown-item fw-semibold text-warning" href="#" data-lam-override="Late" data-student-id="' + student.id + '" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-clock me-2"></i>Mark Late</a></li>'
-                    + '<li><a class="dropdown-item fw-semibold" href="#" data-lam-override="Escaped" data-student-id="' + student.id + '" style="border-radius: 8px; padding: 6px 12px; color: #f87171;"><i class="bi bi-person-x me-2"></i>Mark Escaped</a></li>'
-                    + '<li><a class="dropdown-item fw-semibold text-danger" href="#" data-lam-override="Absent" data-student-id="' + student.id + '" style="border-radius: 8px; padding: 6px 12px;"><i class="bi bi-x-circle me-2"></i>Mark Absent</a></li>'
+                    + '<ul class="dropdown-menu dropdown-menu-end lam-dropdown-menu">'
+                    + '<li><a class="dropdown-item lam-dd-item is-present" href="#" data-lam-override="Present" data-student-id="' + student.id + '"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>Mark Present</a></li>'
+                    + '<li><a class="dropdown-item lam-dd-item is-late" href="#" data-lam-override="Late" data-student-id="' + student.id + '"><i class="bi bi-clock me-2" aria-hidden="true"></i>Mark Late</a></li>'
+                    + '<li><a class="dropdown-item lam-dd-item is-absent" href="#" data-lam-override="Absent" data-student-id="' + student.id + '"><i class="bi bi-x-circle me-2" aria-hidden="true"></i>Mark Absent</a></li>'
+                    + '<li><a class="dropdown-item lam-dd-item is-escaped" href="#" data-lam-override="Escaped" data-student-id="' + student.id + '"><i class="bi bi-person-x me-2" aria-hidden="true"></i>Mark Escaped</a></li>'
                     + '</ul>'
                     + '</div>'
                 : '';
 
-            return '<article class="lam-student-card ' + meta.cls + (isNew ? ' is-new-arrival' : '') + '" data-lam-student-id="' + student.id + '">'
-                + '<button type="button" class="lam-selfie-btn' + (hasPhoto ? '' : ' is-static') + '" '
+            const newBadge = isNew ? '<span class="lam-new-pill">New</span>' : '';
+
+            return '<article class="lam-student-row ' + meta.cls + (isNew ? ' is-new-arrival' : '') + (this.canOverride ? ' has-actions' : '') + '" data-lam-student-id="' + student.id + '">'
+                + '<div class="lam-row-identity">'
+                + '<button type="button" class="lam-selfie-btn lam-row-avatar ' + meta.cls + (hasPhoto ? '' : ' is-static') + '" '
                 + (hasPhoto ? 'data-lam-selfie-preview="' + student.id + '" aria-label="View full selfie of ' + safeName + '"' : 'aria-label="' + safeName + '"')
                 + ' data-fallback-initials="' + escapeHtml(initials) + '">'
-                + photoInner
+                + avatarInner
                 + '</button>'
-                + '<div class="lam-student-body">'
-                + '<div class="lam-student-top-row">'
-                + '<div class="lam-student-name">' + safeName + '</div>'
-                + '<div class="lam-student-top-actions">'
-                + '<span class="lam-status-badge ' + meta.cls + '"><i class="bi ' + meta.icon + '" aria-hidden="true"></i>' + escapeHtml(meta.label) + '</span>'
+                + '<div class="lam-row-name-wrap">'
+                + '<span class="lam-student-name">' + safeName + '</span>'
+                + newBadge
+                + '</div>'
+                + '</div>'
+                + '<div class="lam-row-id lam-mono">ID: ' + safeId + '</div>'
+                + '<div class="lam-row-time lam-mono">' + safeTime + '</div>'
+                + '<div class="lam-row-verify">' + verifyPill + '</div>'
+                + '<div class="lam-row-status">'
+                + '<span class="lam-status-badge ' + meta.cls + '">' + escapeHtml(meta.label) + '</span>'
+                + '</div>'
                 + overrideMenu
-                + '</div>'
-                + '</div>'
-                + '<div class="lam-student-mid-row">'
-                + '<span class="lam-student-id lam-mono">Student ID: ' + safeId + '</span>'
-                + '<span class="lam-checkin-time lam-mono">' + timeLabel + '</span>'
-                + '</div>'
-                + '<div class="lam-student-submeta">' + subMetaBits.join('') + '</div>'
-                + '</div>'
                 + '</article>';
+        }
+
+        renderStudentCard(student) {
+            return this.renderStudentRow(student);
         }
     }
 
