@@ -429,8 +429,8 @@ body.tf-body ::selection {
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 6px 8px;
+    gap: 8px;
+    padding: 6px;
     border-radius: 10px;
     border: 1px solid transparent;
     background: transparent;
@@ -473,7 +473,8 @@ body.tf-body ::selection {
     text-overflow: ellipsis;
 }
 .tf-account-role {
-    font-size: 11px;
+    font-size: 10.5px;
+    letter-spacing: -0.01em;
     color: var(--tf-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -3781,5 +3782,948 @@ body.tf-body.keyboard-open .tf-content {
     }
     .tf-cal-form-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ==========================================================================
+   Executive Teacher Dashboard (Desktop + Responsive Mobile)
+   Option A — Dark Oxblood / Nocturne Medallion Reference Implementation
+   ========================================================================== */
+
+.tf-topbar-date-sub {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--tf-text-muted);
+    line-height: 1.2;
+    margin-top: 1px;
+    white-space: nowrap;
+}
+
+.tf-btn-emerald {
+    background: #3CC68A;
+    border-color: #4AD599;
+    color: #091711;
+    font-weight: 700;
+    box-shadow: 0 2px 10px rgba(60, 198, 138, 0.24);
+}
+.tf-btn-emerald:hover {
+    background: #52D69C;
+    border-color: #6CE0AD;
+    color: #07120D;
+}
+
+.tf-btn-danger-outline {
+    background: rgba(240, 113, 132, 0.10);
+    border-color: rgba(240, 113, 132, 0.36);
+    color: #F5899A;
+}
+.tf-btn-danger-outline:hover {
+    background: rgba(240, 113, 132, 0.20);
+    border-color: rgba(240, 113, 132, 0.56);
+    color: #FFD6DD;
+}
+
+.tf-btn-link {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+}
+
+.tf-content:has(.tf-dash-stack) {
+    max-width: 1680px;
+}
+
+/* ── 1. Clean Greeting Header (Borderless Canvas Bar) ────────────────────── */
+.tf-hero.tf-dash-greeting {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 4px 0 2px;
+    gap: 14px;
+    overflow: visible;
+}
+
+.tf-dash-greeting-copy {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tf-dash-greeting-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    color: var(--tf-text);
+    line-height: 1.2;
+}
+
+.tf-dash-greeting-sub {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    color: var(--tf-text-secondary);
+    line-height: 1.45;
+}
+
+.tf-take-att-btn {
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+/* ── 2. Four-Card Executive KPI Strip ────────────────────────────────────── */
+.tf-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.tf-kpi-card {
+    background: linear-gradient(180deg, rgba(26, 13, 17, 0.96) 0%, rgba(19, 9, 12, 0.98) 100%);
+    border: 1px solid var(--tf-border);
+    border-radius: 14px;
+    padding: 15px 17px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    box-shadow: var(--tf-shadow-card);
+    transition: border-color 160ms ease, background-color 160ms ease, transform 150ms ease;
+}
+
+.tf-kpi-card:hover {
+    border-color: var(--tf-brand-pill-border);
+    transform: translateY(-1px);
+}
+
+.tf-kpi-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 20px;
+}
+
+.tf-kpi-card-label {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--tf-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tf-kpi-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.tf-kpi-badge.is-amber {
+    background: rgba(234, 179, 84, 0.14);
+    border: 1px solid rgba(234, 179, 84, 0.28);
+    color: #EAB354;
+}
+.tf-kpi-badge.is-danger {
+    background: rgba(240, 113, 132, 0.14);
+    border: 1px solid rgba(240, 113, 132, 0.30);
+    color: #F07184;
+}
+.tf-kpi-badge.is-emerald {
+    background: rgba(69, 201, 151, 0.14);
+    border: 1px solid rgba(69, 201, 151, 0.30);
+    color: #45C997;
+}
+.tf-kpi-badge.is-muted {
+    background: var(--tf-surface-2);
+    border: 1px solid var(--tf-border);
+    color: var(--tf-text-muted);
+}
+
+.tf-kpi-card-value {
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    color: var(--tf-text);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.tf-kpi-card-value.is-amber { color: #EAB354; }
+.tf-kpi-card-value.is-danger { color: #F07184; }
+.tf-kpi-card-value.is-emerald { color: #45C997; }
+.tf-kpi-slash {
+    color: var(--tf-text-muted);
+    font-weight: 500;
+}
+
+.tf-kpi-progress-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(219, 207, 207, 0.12);
+    overflow: hidden;
+    margin-top: 2px;
+}
+.tf-kpi-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #E26079 0%, #B44860 100%);
+    transition: width 260ms ease;
+}
+
+.tf-kpi-card-foot {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--tf-text-muted);
+    margin-top: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tf-kpi-trend.is-down { color: #F07184; font-weight: 500; }
+.tf-kpi-trend.is-up { color: #45C997; font-weight: 500; }
+
+/* ── 3. Main Asymmetric Grid (Left ~66% / Right ~34%) ────────────────────── */
+.tf-dash-exec-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 376px);
+    gap: 16px;
+}
+
+.tf-dash-main,
+.tf-dash-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+/* ── 4. Live Session Monitor Card ────────────────────────────────────────── */
+.tf-live-monitor {
+    background: linear-gradient(180deg, rgba(26, 13, 17, 0.97) 0%, rgba(19, 9, 12, 0.98) 100%);
+    border-radius: 15px;
+}
+
+.tf-live-monitor.is-active-session {
+    border-color: rgba(69, 201, 151, 0.24);
+}
+
+.tf-lm-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--tf-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.tf-lm-title-group { min-width: 0; }
+.tf-lm-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.tf-lm-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--tf-text);
+}
+.tf-lm-sub {
+    margin: 3px 0 0;
+    font-size: 11.5px;
+    color: var(--tf-text-muted);
+}
+
+.tf-standby-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tf-rose);
+    opacity: 0.72;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.tf-lm-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.tf-lm-body {
+    padding: 16px 18px;
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1.05fr) minmax(0, 1.1fr);
+    gap: 18px;
+    align-items: center;
+}
+
+.tf-lm-qr-frame {
+    width: 104px;
+    height: 104px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+    flex-shrink: 0;
+    transition: transform 150ms ease;
+}
+.tf-lm-qr-frame:hover {
+    transform: scale(1.02);
+}
+.tf-lm-qr-canvas {
+    width: 92px;
+    height: 92px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.tf-lm-qr-canvas img,
+.tf-lm-qr-canvas canvas {
+    width: 92px !important;
+    height: 92px !important;
+    display: block;
+}
+
+.tf-lm-qr-standby {
+    width: 104px;
+    height: 104px;
+    border-radius: 12px;
+    background: rgba(78, 28, 40, 0.24);
+    border: 1px dashed rgba(216, 190, 196, 0.30);
+    color: var(--tf-rose);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.tf-lm-qr-standby:hover {
+    background: rgba(78, 28, 40, 0.42);
+    border-color: var(--tf-rose);
+    color: var(--tf-text);
+}
+
+.tf-lm-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.tf-lm-counters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.tf-lm-stat-box {
+    background: rgba(14, 7, 9, 0.72);
+    border: 1px solid var(--tf-border);
+    border-radius: 10px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.tf-lm-stat-num {
+    font-size: 18px;
+    font-weight: 750;
+    line-height: 1.1;
+    color: var(--tf-text);
+}
+.tf-lm-stat-num.is-emerald { color: #45C997; }
+.tf-lm-stat-num.is-amber { color: #EAB354; }
+.tf-lm-stat-lbl {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--tf-text-muted);
+}
+.tf-lm-stat-lbl.is-emerald { color: rgba(69, 201, 151, 0.85); }
+.tf-lm-stat-lbl.is-amber { color: rgba(234, 179, 84, 0.85); }
+
+.tf-lm-progress-meta {
+    font-size: 11px;
+    color: var(--tf-text-secondary);
+}
+
+.tf-lm-progress-bar {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(219, 207, 207, 0.10);
+    overflow: hidden;
+    display: flex;
+}
+.tf-lm-seg-present {
+    height: 100%;
+    background: #3CC68A;
+    transition: width 260ms ease;
+}
+.tf-lm-seg-late {
+    height: 100%;
+    background: #EAB354;
+    transition: width 260ms ease;
+}
+
+.tf-lm-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+.tf-lm-feed-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--tf-text-secondary);
+}
+.tf-lm-gps-tag {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--tf-text-muted);
+}
+.tf-lm-feed-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.tf-lm-feed-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+}
+.tf-lm-feed-user {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tf-lm-feed-name {
+    color: var(--tf-text);
+    font-weight: 500;
+}
+.tf-lm-feed-time {
+    font-size: 11px;
+    color: var(--tf-text-muted);
+}
+.tf-lm-feed-empty {
+    font-size: 11.5px;
+    color: var(--tf-text-muted);
+    padding: 8px 0;
+}
+
+.tf-status-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+.tf-status-tag.is-emerald {
+    background: rgba(69, 201, 151, 0.14);
+    border: 1px solid rgba(69, 201, 151, 0.28);
+    color: #45C997;
+}
+.tf-status-tag.is-amber {
+    background: rgba(234, 179, 84, 0.14);
+    border: 1px solid rgba(234, 179, 84, 0.28);
+    color: #EAB354;
+}
+
+/* ── 5. Teaching Schedule Card & Tabs ────────────────────────────────────── */
+.tf-schedule-card {
+    background: linear-gradient(180deg, rgba(26, 13, 17, 0.96) 0%, rgba(19, 9, 12, 0.98) 100%);
+    border-radius: 15px;
+}
+
+.tf-sched-header {
+    padding: 15px 18px 0;
+    border-bottom: 1px solid var(--tf-border);
+}
+
+.tf-sched-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 11px;
+}
+
+.tf-sched-tabs {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.tf-sched-tabs::-webkit-scrollbar { display: none; }
+
+.tf-sched-tab {
+    position: relative;
+    background: transparent;
+    border: 0;
+    padding: 0 2px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--tf-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 150ms ease;
+}
+.tf-sched-tab:hover {
+    color: var(--tf-text-soft);
+}
+.tf-sched-tab.is-active {
+    color: var(--tf-text);
+    font-weight: 650;
+}
+.tf-sched-tab.is-active::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--tf-rose);
+}
+
+.tf-schedule-card .tf-schedule-row {
+    padding: 13px 18px;
+    border-left: 3px solid transparent;
+}
+
+.tf-schedule-card .tf-schedule-row.is-live-row {
+    border-left-color: #3CC68A;
+    background: linear-gradient(90deg, rgba(60, 198, 138, 0.13) 0%, rgba(28, 42, 34, 0.34) 55%, rgba(19, 9, 12, 0.10) 100%);
+}
+.tf-schedule-card .tf-schedule-row.is-live-row:hover {
+    background: linear-gradient(90deg, rgba(60, 198, 138, 0.17) 0%, rgba(28, 42, 34, 0.42) 55%, rgba(24, 12, 16, 0.25) 100%);
+}
+
+.tf-mini-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.tf-mini-badge.is-emerald {
+    background: rgba(69, 201, 151, 0.13);
+    border: 1px solid rgba(69, 201, 151, 0.26);
+    color: #45C997;
+}
+.tf-mini-badge.is-live {
+    background: rgba(69, 201, 151, 0.16);
+    border: 1px solid rgba(69, 201, 151, 0.32);
+    color: #45C997;
+}
+.tf-mini-badge.is-amber {
+    background: rgba(234, 179, 84, 0.14);
+    border: 1px solid rgba(234, 179, 84, 0.28);
+    color: #EAB354;
+}
+.tf-mini-badge.is-danger {
+    background: rgba(240, 113, 132, 0.14);
+    border: 1px solid rgba(240, 113, 132, 0.30);
+    color: #F07184;
+}
+.tf-mini-badge.is-muted {
+    background: rgba(219, 207, 207, 0.06);
+    border: 1px solid rgba(219, 207, 207, 0.10);
+    color: var(--tf-text-muted);
+}
+
+.tf-sched-tab-empty {
+    padding: 32px 18px;
+    text-align: center;
+    color: var(--tf-text-muted);
+    font-size: 12.5px;
+}
+.tf-sched-tab-empty p {
+    margin: 0 0 8px;
+}
+
+/* ── 6. Right Utility Rail Cards ─────────────────────────────────────────── */
+.tf-rail-card {
+    background: linear-gradient(180deg, rgba(26, 13, 17, 0.96) 0%, rgba(19, 9, 12, 0.98) 100%);
+    border-radius: 15px;
+}
+
+.tf-rail-head {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--tf-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tf-rail-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--tf-text);
+}
+
+.tf-rail-pill {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--tf-text-secondary);
+    background: rgba(219, 207, 207, 0.07);
+    border: 1px solid var(--tf-border);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.tf-rail-body {
+    padding: 14px 16px 15px;
+}
+
+.tf-spotlight-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--tf-text);
+    line-height: 1.35;
+}
+
+.tf-spotlight-meta {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--tf-text-muted);
+    line-height: 1.45;
+}
+
+.tf-spotlight-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* Needs Attention List */
+.tf-attention-list {
+    display: flex;
+    flex-direction: column;
+}
+.tf-attention-row {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--tf-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.tf-attention-row:last-child { border-bottom: 0; }
+.tf-attention-info { min-width: 0; flex: 1; }
+.tf-attention-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+.tf-attention-name {
+    font-size: 11.5px;
+    color: var(--tf-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tf-review-link {
+    font-size: 11.5px;
+    flex-shrink: 0;
+}
+
+/* Compact Caught-Up Row (Excuse Submissions / Needs Attention) */
+.tf-excuse-compact-row,
+.tf-rail-caughtup {
+    padding: 13px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.tf-rail-caughtup {
+    justify-content: flex-start;
+}
+.tf-excuse-compact-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.tf-caughtup-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(69, 201, 151, 0.14);
+    border: 1px solid rgba(69, 201, 151, 0.28);
+    color: #45C997;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.tf-caughtup-title {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--tf-text);
+    line-height: 1.25;
+}
+.tf-caughtup-sub {
+    font-size: 11px;
+    color: var(--tf-text-muted);
+    margin-top: 2px;
+}
+
+/* Upcoming on Calendar List */
+.tf-cal-list {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+}
+.tf-cal-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 16px;
+    transition: background-color 140ms ease;
+}
+.tf-cal-row:hover {
+    background: var(--tf-hover);
+}
+.tf-cal-date-box {
+    width: 36px;
+    height: 38px;
+    border-radius: 9px;
+    background: rgba(78, 28, 40, 0.30);
+    border: 1px solid var(--tf-brand-pill-border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1.05;
+}
+.tf-cal-month {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--tf-rose);
+}
+.tf-cal-day {
+    font-size: 13px;
+    font-weight: 750;
+    color: var(--tf-text);
+    margin-top: 1px;
+}
+.tf-cal-copy { min-width: 0; flex: 1; }
+.tf-cal-name {
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--tf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tf-cal-sub {
+    font-size: 11px;
+    color: var(--tf-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+.tf-cal-empty {
+    padding: 16px;
+    font-size: 12px;
+    color: var(--tf-text-muted);
+}
+
+/* ── 7. Responsive Breakpoints (Tablet & Mobile) ─────────────────────────── */
+@media (max-width: 1160px) {
+    .tf-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tf-dash-exec-grid {
+        grid-template-columns: 1fr;
+    }
+    .tf-lm-body {
+        grid-template-columns: 104px minmax(0, 1fr);
+    }
+    .tf-lm-feed {
+        grid-column: 1 / -1;
+        padding-top: 10px;
+        border-top: 1px solid var(--tf-border);
+    }
+}
+
+@media (max-width: 767.98px) {
+    .tf-dash-stack {
+        gap: 12px;
+    }
+
+    /* Keep Greeting + Take Attendance CTA cleanly visible on Mobile */
+    .tf-hero.tf-dash-greeting {
+        min-height: 0;
+        padding: 2px 0 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+    .tf-dash-greeting-copy {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+    .tf-hero.tf-dash-greeting .tf-hero-actions {
+        display: flex;
+        width: 100%;
+    }
+    .tf-hero.tf-dash-greeting .tf-take-att-btn {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+    }
+    .tf-dash-greeting-title {
+        font-size: 20px;
+    }
+    .tf-dash-greeting-sub {
+        font-size: 12px;
+    }
+
+    /* 2x2 KPI Bento on Mobile */
+    .tf-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .tf-kpi-card {
+        padding: 12px 13px;
+        gap: 6px;
+    }
+    .tf-kpi-card-top {
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .tf-kpi-card-value {
+        font-size: 20px;
+    }
+    .tf-kpi-badge {
+        font-size: 9.5px;
+        padding: 2px 6px;
+    }
+
+    /* Compact Mobile Live Session Monitor */
+    .tf-lm-head {
+        padding: 13px 14px;
+        gap: 10px;
+    }
+    .tf-lm-head-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+    .tf-lm-head-actions .tf-btn {
+        flex: 1 1 auto;
+    }
+    .tf-lm-body {
+        padding: 13px 14px;
+        grid-template-columns: 88px minmax(0, 1fr);
+        gap: 12px;
+        align-items: start;
+    }
+    .tf-lm-qr-frame,
+    .tf-lm-qr-standby {
+        width: 88px;
+        height: 88px;
+    }
+    .tf-lm-qr-canvas,
+    .tf-lm-qr-canvas img,
+    .tf-lm-qr-canvas canvas {
+        width: 76px !important;
+        height: 76px !important;
+    }
+    .tf-lm-stat-box {
+        padding: 7px 6px;
+        text-align: center;
+    }
+    .tf-lm-stat-num {
+        font-size: 16px;
+    }
+    .tf-lm-stat-lbl {
+        font-size: 9.5px;
+    }
+
+    /* Mobile Schedule Cards */
+    .tf-sched-header {
+        padding: 13px 14px 0;
+    }
+    .tf-schedule-card .tf-schedule-row {
+        padding: 13px 14px;
+    }
+    .tf-schedule-card .tf-schedule-top {
+        gap: 6px 8px;
+        align-items: flex-start;
+    }
+    .tf-schedule-card .tf-schedule-name {
+        flex: 1 1 180px;
+        min-width: 0;
+        font-size: 13.5px;
+        line-height: 1.3;
+    }
+    .tf-schedule-card .tf-schedule-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .tf-schedule-card .tf-schedule-actions .tf-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* Mobile Right Rail Cards */
+    .tf-spotlight-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tf-spotlight-actions .tf-btn {
+        width: 100%;
+        justify-content: center;
     }
 }

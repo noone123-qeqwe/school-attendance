@@ -263,7 +263,7 @@
                     </span>
                     <span class="tf-account-meta">
                         <span class="tf-account-name">{{ $shell['shortName'] }}</span>
-                        <span class="tf-account-role">{{ $shell['department'] }}</span>
+                        <span class="tf-account-role">{{ $shell['department'] }}@if(!empty($shell['employeeId'])) &middot; {{ $shell['employeeId'] }}@endif</span>
                     </span>
                     <svg class="tf-account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
                 </button>
@@ -286,7 +286,15 @@
                     @endif
                     <div class="tf-topbar-brand-copy">
                         <div class="tf-topbar-title">{{ $resolvedPageTitle }}</div>
-                        <div class="tf-topbar-mobile-sub">Osmeña Colleges Mobo</div>
+                        @if(request()->routeIs('teacher.dashboard'))
+                            <div class="tf-topbar-date-sub">
+                                <span id="teacherDate">{{ now('Asia/Manila')->format('D, M j, Y') }}</span>
+                                <span aria-hidden="true">&middot;</span>
+                                <span id="teacherClock" class="tf-mono" title="Campus Local Time">{{ now('Asia/Manila')->format('g:i A') }}</span>
+                            </div>
+                        @else
+                            <div class="tf-topbar-mobile-sub">Osmeña Colleges Mobo</div>
+                        @endif
                     </div>
                 </div>
 

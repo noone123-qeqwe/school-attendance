@@ -20,6 +20,7 @@
         <img src="{{ asset('images/logo.png') }}" class="tf-brand-logo" alt="School logo">
         <span class="tf-brand-text">
             <span class="tf-brand-title">{{ config('app.name') }}</span>
+            <span class="tf-brand-sub">Teacher Portal</span>
         </span>
     </a>
     <button type="button" class="tf-sidebar-toggle" id="burgerBtn" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">

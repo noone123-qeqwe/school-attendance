@@ -642,9 +642,38 @@ class AnalyticsService
                 $overallAttendedLogs += $att;
                 $subject->overall_rate = $tot > 0 ? (int) round(($att / $tot) * 100) : null;
                 $subject->recorded_students_count = (int) ($st->unique_students ?? 0);
+                $subject->roster_count = count(SubjectRosterService::studentIds(collect([$subject])));
                 return $subject;
             });
             $overallAttendanceRate = $overallTotalLogs > 0 ? round(($overallAttendedLogs / $overallTotalLogs) * 100, 1) : null;
+
+            // Real week-over-week attendance delta (current 7d window vs previous 7d window)
+            $attendanceTrendDelta = null;
+            if ($subjectCodes->isNotEmpty()) {
+                $prevStartStr = $targetDate->copy()->subDays(13)->toDateString();
+                $prevEndStr = $targetDate->copy()->subDays(7)->toDateString();
+                $currRow = Attendance::query()
+                    ->where('user_id', '!=', $teacher->id)
+                    ->whereHas('user', fn ($u) => $u->where('role', 'student'))
+                    ->whereIn('subject_code', $subjectCodes)
+                    ->whereBetween('date', [$sevenDaysAgoStr, $targetDateStr])
+                    ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR excused = TRUE THEN 1 ELSE 0 END) as attended")
+                    ->first();
+                $prevRow = Attendance::query()
+                    ->where('user_id', '!=', $teacher->id)
+                    ->whereHas('user', fn ($u) => $u->where('role', 'student'))
+                    ->whereIn('subject_code', $subjectCodes)
+                    ->whereBetween('date', [$prevStartStr, $prevEndStr])
+                    ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR excused = TRUE THEN 1 ELSE 0 END) as attended")
+                    ->first();
+                $currTot = (int) ($currRow->total ?? 0);
+                $prevTot = (int) ($prevRow->total ?? 0);
+                if ($currTot > 0 && $prevTot > 0) {
+                    $currRate = ((int) ($currRow->attended ?? 0) / $currTot) * 100;
+                    $prevRate = ((int) ($prevRow->attended ?? 0) / $prevTot) * 100;
+                    $attendanceTrendDelta = round($currRate - $prevRate, 1);
+                }
+            }
 
             // "At-Risk" Students logic pushed into SQL (HAVING rate < 80% ORDER BY rate ASC LIMIT 5; excused counts as attended)
             $atRiskStudents = collect();
@@ -679,7 +708,7 @@ class AnalyticsService
                 'totalStudents', 'totalPresent', 'totalAbsent', 'totalLate',
                 'weeklyLabels', 'weeklyPresent', 'weeklyLate', 'weeklyAbsent',
                 'recentAttendance', 'pendingExcuses', 'pendingExcuseItems',
-                'overallAttendanceRate', 'atRiskStudents'
+                'overallAttendanceRate', 'attendanceTrendDelta', 'atRiskStudents'
             );
         };
 

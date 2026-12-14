@@ -4,26 +4,30 @@
 @section('content')
 @php
     $teacherUser = Auth::user();
-    $shell = $teacherShellData ?? [
-        'initials' => 'FC',
-        'department' => $teacherUser?->department ?: 'Faculty',
-        'employeeId' => $teacherUser?->employee_id ?: '',
-    ];
     $todayCollection = collect($todayClasses ?? []);
     $subjectsCollection = collect($teacherSubjects ?? []);
     $pendingExcusesCountVal = (int) ($pendingExcuses ?? 0);
     $pendingItems = collect($pendingExcuseItems ?? []);
+    $recentAttendanceCollection = collect($recentAttendance ?? []);
+    $upcomingCalendarItems = collect($hcalUpcoming ?? [])->take(3)->values();
+    $liveMonitorData = $liveMonitor ?? null;
+    $liveSubjectCode = $liveMonitorData['subject_code'] ?? null;
 
-    $greetHour = now()->hour;
-    $greeting = $greetHour < 12 ? 'Good Morning' : ($greetHour < 17 ? 'Good Afternoon' : 'Good Evening');
-    $hasCustomAvatar = !empty($teacherUser?->profile_image);
-    $avatarUrl = $hasCustomAvatar ? $teacherUser->profile_photo_url_with_version : null;
+    $nowManila = now('Asia/Manila');
+    $greetHour = $nowManila->hour;
+    $greeting = $greetHour < 12 ? 'Good morning' : ($greetHour < 17 ? 'Good afternoon' : 'Good evening');
 
-    $targetCarbon = $targetDate ?? now();
+    // Extract clean first name (ignoring honorifics like Prof. / Dr. / Mr. / Ms.)
+    $rawNameParts = preg_split('/\s+/', trim((string) ($teacherUser?->name ?? 'Faculty')));
+    $honorifics = ['prof.', 'prof', 'dr.', 'dr', 'mr.', 'mr', 'ms.', 'ms', 'mrs.', 'mrs', 'engr.', 'engr'];
+    $firstName = $rawNameParts[0] ?? 'Faculty';
+    if (in_array(strtolower($firstName), $honorifics, true) && isset($rawNameParts[1])) {
+        $firstName = $rawNameParts[1];
+    }
+
+    $targetCarbon = isset($targetDate) ? $targetDate->copy()->timezone('Asia/Manila') : $nowManila;
     $dayName = $targetCarbon->format('l');
     $isViewingToday = $targetCarbon->isToday();
-    $nowTime = now();
-    $recordedTodayCount = $todayCollection->where('has_attendance_today', true)->count();
 
     $dayShortMap = [
         'Monday' => 'Mon',
@@ -34,13 +38,21 @@
         'Saturday' => 'Sat',
         'Sunday' => 'Sun',
     ];
+    $dayOrderMap = [
+        'Monday' => 1,
+        'Tuesday' => 2,
+        'Wednesday' => 3,
+        'Thursday' => 4,
+        'Friday' => 5,
+        'Saturday' => 6,
+        'Sunday' => 7,
+    ];
+    $todayIsoDow = (int) $nowManila->isoWeekday();
 
     $todayLookup = $todayCollection->keyBy('code');
 
-    // Prioritize today's scheduled classes first, then remaining assigned classes
-    $orderedSubjects = $subjectsCollection->sortByDesc(fn ($s) => $todayLookup->has($s->code) ? 1 : 0)->values();
-
-    $scheduleRows = $orderedSubjects->map(function ($cls) use ($todayLookup, $dayName, $isViewingToday, $nowTime, $dayShortMap) {
+    // Build enriched schedule row models across all assigned classes
+    $allScheduleRows = $subjectsCollection->map(function ($cls) use ($todayLookup, $dayName, $isViewingToday, $nowManila, $dayShortMap, $dayOrderMap, $todayIsoDow, $liveSubjectCode) {
         $todayEntry = $todayLookup->get($cls->code);
         $isTodayClass = $todayEntry !== null;
         $daySched = $cls->schedules->firstWhere('day', $dayName) ?? $cls->schedules->first();
@@ -51,141 +63,184 @@
         $daysLabel = !empty($daysList) ? implode('/', $daysList) : 'Schedule TBA';
 
         $hasTimes = !empty($daySched?->start_time) && !empty($daySched?->end_time);
-        $startAt = $hasTimes ? \Carbon\Carbon::parse($daySched->start_time) : null;
-        $endAt = $hasTimes ? \Carbon\Carbon::parse($daySched->end_time) : null;
+        $startAt = $hasTimes ? \Carbon\Carbon::parse($nowManila->toDateString() . ' ' . $daySched->start_time, 'Asia/Manila') : null;
+        $endAt = $hasTimes ? \Carbon\Carbon::parse($nowManila->toDateString() . ' ' . $daySched->end_time, 'Asia/Manila') : null;
         $timeWindow = ($startAt && $endAt)
             ? $startAt->format('g:i A') . ' – ' . $endAt->format('g:i A')
             : 'Flexible';
 
-        $isLive = $isTodayClass && $hasTimes && $isViewingToday && $nowTime->between($startAt, $endAt);
+        $isQrLive = $liveSubjectCode !== null && $liveSubjectCode === $cls->code;
+        $isScheduledNow = $isTodayClass && $hasTimes && $isViewingToday && $nowManila->between($startAt, $endAt);
+        $isLive = $isQrLive || $isScheduledNow;
+        $isEndedToday = $isTodayClass && !$isLive && $hasTimes && $isViewingToday && $nowManila->gt($endAt);
+        $isUpcomingToday = $isTodayClass && !$isLive && $hasTimes && $isViewingToday && $nowManila->lt($startAt);
+
         $hasAttendanceToday = (bool) ($todayEntry->has_attendance_today ?? false);
         $attendanceTodayCount = (int) ($todayEntry->attendance_count_today ?? 0);
-        $classHealth = $hasAttendanceToday
-            ? (int) ($todayEntry->class_health ?? 0)
-            : ($cls->overall_rate ?? null);
+        $rosterCount = (int) ($cls->roster_count ?? 0);
+        $avgRate = $cls->overall_rate !== null
+            ? (int) $cls->overall_rate
+            : ($hasAttendanceToday ? (int) ($todayEntry->class_health ?? 0) : null);
 
-        $firstDayShort = $daysList[0] ?? 'Next';
-        $opensLabel = $startAt ? ('Opens ' . $firstDayShort . ' ' . $startAt->format('g:i A')) : 'Scheduled';
+        // Compute days until next meeting for upcoming sort
+        $minDaysAhead = 8;
+        $nextDayLabel = $daysList[0] ?? 'Scheduled';
+        foreach ($cls->schedules as $sc) {
+            $dIdx = $dayOrderMap[$sc->day] ?? null;
+            if ($dIdx === null) continue;
+            $diff = ($dIdx - $todayIsoDow + 7) % 7;
+            if ($diff === 0 && !$isUpcomingToday && !$isLive) {
+                $diff = 7;
+            }
+            if ($diff < $minDaysAhead) {
+                $minDaysAhead = $diff;
+                $nextDayLabel = $diff === 0 ? 'Today' : ($dayShortMap[$sc->day] ?? $sc->day);
+            }
+        }
+
+        $nextTimeLabel = $startAt ? ($nextDayLabel . ' ' . $startAt->format('g:i A')) : $nextDayLabel;
+        $startSortMinutes = $startAt ? ((int) $startAt->format('H') * 60 + (int) $startAt->format('i')) : 1440;
 
         return (object) [
             'subject' => $cls,
             'isToday' => $isTodayClass,
+            'isQrLive' => $isQrLive,
             'isLive' => $isLive,
+            'isEndedToday' => $isEndedToday,
+            'isUpcomingToday' => $isUpcomingToday,
             'hasAttendanceToday' => $hasAttendanceToday,
             'attendanceTodayCount' => $attendanceTodayCount,
+            'rosterCount' => $rosterCount,
             'room' => $roomDisplay,
             'daysLabel' => $daysLabel,
             'timeWindow' => $timeWindow,
-            'opensLabel' => $opensLabel,
-            'avgRate' => $classHealth,
+            'startFormatted' => $startAt ? $startAt->format('g:i A') : null,
+            'nextTimeLabel' => $nextTimeLabel,
+            'minDaysAhead' => $minDaysAhead,
+            'startSortMinutes' => $startSortMinutes,
+            'avgRate' => $avgRate,
         ];
     });
 
-    $hasLiveSession = $scheduleRows->contains(fn ($r) => $r->isLive);
-    $deptShort = trim((string) ($teacherUser?->department ?: 'Faculty'));
-    $semNumber = (int) ($subjectsCollection->first()?->semester ?? (now()->month >= 1 && now()->month <= 5 ? 2 : 1));
-    $avgRateDisplay = isset($overallAttendanceRate) && $overallAttendanceRate !== null
-        ? $overallAttendanceRate . '%'
-        : '—';
+    // Identify the "Next Up" class (next upcoming class today, else nearest upcoming day)
+    $nextUpRow = $allScheduleRows
+        ->filter(fn ($r) => $r->isToday && $r->isUpcomingToday && !$r->isLive)
+        ->sortBy('startSortMinutes')
+        ->first()
+        ?? $allScheduleRows
+            ->filter(fn ($r) => !$r->isLive)
+            ->sortBy(fn ($r) => ($r->minDaysAhead * 2000) + $r->startSortMinutes)
+            ->first()
+        ?? $allScheduleRows->first();
+
+    $nextUpCode = $nextUpRow?->subject?->code;
+
+    // Sort Today rows chronologically (with live / recorded / upcoming clearly ordered), then Upcoming rows
+    $todayRows = $allScheduleRows
+        ->filter(fn ($r) => $r->isToday)
+        ->sortBy('startSortMinutes')
+        ->values();
+    $upcomingRows = $allScheduleRows
+        ->filter(fn ($r) => !$r->isToday)
+        ->sortBy(fn ($r) => ($r->minDaysAhead * 2000) + $r->startSortMinutes)
+        ->values();
+    $orderedAllRows = $todayRows->concat($upcomingRows)->values();
+
+    $todayCount = $todayRows->count();
+    $upcomingCount = $upcomingRows->count();
+    $totalClassesCount = $orderedAllRows->count();
+    $defaultScheduleTab = $todayCount > 0 ? 'today' : 'all';
+
+    // KPI 1: Today's Sessions
+    $liveNowCount = $allScheduleRows->where('isLive', true)->count();
+    $activeOrCompletedTodayCount = $todayRows->filter(fn ($r) => $r->hasAttendanceToday || $r->isLive)->count();
+    $remainingTodayCount = max(0, $todayCount - $activeOrCompletedTodayCount);
+    $todayProgressPct = $todayCount > 0 ? min(100, (int) round(($activeOrCompletedTodayCount / $todayCount) * 100)) : 0;
+
+    // KPI 2: Overall Attendance + status badge + trend delta
+    $hasOverallRate = isset($overallAttendanceRate) && $overallAttendanceRate !== null;
+    $overallRateVal = $hasOverallRate ? (float) $overallAttendanceRate : null;
+    $overallRateDisplay = $hasOverallRate ? number_format($overallRateVal, 1) . '%' : '—';
+    $overallTone = !$hasOverallRate
+        ? 'muted'
+        : ($overallRateVal >= 80 ? 'emerald' : ($overallRateVal >= 65 ? 'amber' : 'danger'));
+    $overallBadgeLabel = !$hasOverallRate
+        ? 'No data'
+        : ($overallRateVal >= 80 ? 'Healthy' : ($overallRateVal >= 65 ? 'Caution' : 'Low'));
+    $trendDelta = $attendanceTrendDelta ?? null;
+
+    // KPI 3 & Right Rail: Needs Attention classes (<= 65% in watchlist; strictly < 65% for Below 65% KPI)
+    $below65Classes = $subjectsCollection
+        ->filter(fn ($s) => $s->overall_rate !== null && $s->overall_rate < 65)
+        ->sortBy('overall_rate')
+        ->values();
+    $watchlistClasses = $subjectsCollection
+        ->filter(fn ($s) => $s->overall_rate !== null && $s->overall_rate <= 65)
+        ->sortBy('overall_rate')
+        ->take(4)
+        ->values();
+    $below65Count = $below65Classes->count();
+    $worstAttentionClass = $below65Classes->first() ?? $watchlistClasses->first();
+
+    // Greeting status summary line (exact tone of the reference)
+    $liveRow = $allScheduleRows->first(fn ($r) => $r->isLive);
+    $statusSegments = [];
+    if ($liveRow) {
+        $statusSegments[] = $liveRow->subject->code . ' is currently live';
+    } elseif ($todayCount > 0) {
+        $statusSegments[] = $todayCount . ' ' . \Illuminate\Support\Str::plural('class', $todayCount) . ' scheduled today';
+    } else {
+        $statusSegments[] = $totalClassesCount . ' assigned ' . \Illuminate\Support\Str::plural('class', $totalClassesCount);
+    }
+    if ($below65Count > 0 && $worstAttentionClass) {
+        $statusSegments[] = $below65Count . ' ' . \Illuminate\Support\Str::plural('class', $below65Count) . ' (' . $worstAttentionClass->code . ') is below 65% attendance.';
+    } elseif ($pendingExcusesCountVal > 0) {
+        $statusSegments[] = $pendingExcusesCountVal . ' pending ' . \Illuminate\Support\Str::plural('excuse', $pendingExcusesCountVal) . ' awaiting review.';
+    } else {
+        $statusSegments[] = 'All active classes are on track.';
+    }
+    $heroStatusLine = implode(' · ', $statusSegments);
+
+    // Standby Monitor target class when no live QR session is currently open
+    $standbyRow = $liveRow ?? $nextUpRow ?? $orderedAllRows->first();
+    $standbyRecentCheckins = $recentAttendanceCollection
+        ->whereIn('status', ['Present', 'Late'])
+        ->take(3)
+        ->map(function ($att) {
+            $tStr = !empty($att->time_in)
+                ? \Carbon\Carbon::parse($att->time_in)->format('g:i A')
+                : ($att->created_at?->timezone('Asia/Manila')->format('g:i A') ?? 'Recent');
+            return [
+                'name' => $att->user?->name ?? 'Student',
+                'time' => $tStr,
+                'status' => $att->status,
+                'code' => $att->subject_code,
+            ];
+        })
+        ->values();
+
+    $takeAttendanceUrl = $liveMonitorData
+        ? route('teacher.qr', $liveMonitorData['subject_code'])
+        : ($standbyRow ? route('teacher.qr', $standbyRow->subject->code) : route('teacher.classroom.index', ['task' => 'attendance']));
 @endphp
 
-<div class="tf-dash-stack">
-    {{-- ── 1. Hero Identity Command Bar (Desktop) + Compact Masthead (Mobile) ── --}}
-    <header class="tf-hero" aria-label="Faculty overview">
-        {{-- Mobile-only compact header matching FftdjXG1qY0Y --}}
-        <div class="tf-hero-mobile-head">
-            <div style="min-width:0;">
-                <p class="tf-mobile-fac-meta">
-                    {{ $teacherUser->employee_id ? $teacherUser->employee_id . ' · ' : '' }}{{ $deptShort }}
-                </p>
-                <h2 class="tf-mobile-fac-name">{{ $teacherUser->name }}</h2>
-            </div>
-            <span class="tf-mobile-sem-pill">Sem {{ $semNumber }}</span>
-        </div>
-
-        {{-- Desktop full faculty identity bar matching ZDWMnDAY80or --}}
-        <div class="tf-hero-left">
-            <div class="tf-hero-avatar-wrap">
-                <div class="tf-hero-avatar" id="dashAvatar">
-                    @if($hasCustomAvatar)
-                        <img src="{{ $avatarUrl }}" alt="{{ $teacherUser->name }}">
-                    @else
-                        {{ $shell['initials'] }}
-                    @endif
-                </div>
-                <span class="tf-hero-live-dot" title="Active Faculty" aria-hidden="true"></span>
-            </div>
-
-            <div class="tf-hero-copy">
-                <div class="tf-hero-kicker">
-                    <span class="d-inline-flex align-items-center gap-1">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                        <span>{{ $greeting }}</span>
-                    </span>
-                    <span class="sep" aria-hidden="true">&middot;</span>
-                    <span id="teacherDate" class="tf-hero-date">{{ $targetCarbon->format('D, M j, Y') }}</span>
-                    <span id="teacherClock" class="tf-hero-clock tf-mono" title="Campus Local Time">{{ now()->format('g:i A') }}</span>
-                </div>
-
-                <div class="tf-hero-title-row">
-                    <h1 class="tf-hero-name">{{ $teacherUser->name }}</h1>
-                    @if(!empty($teacherUser->employee_id))
-                        <span class="tf-hero-id-pill">{{ $teacherUser->employee_id }}</span>
-                    @endif
-                    <span class="tf-hero-meta">
-                        {{ $deptShort }}
-                        &middot; <span id="kpiClasses">{{ $subjectsCollection->count() }}</span> {{ \Illuminate\Support\Str::plural('Class', $subjectsCollection->count()) }}
-                        &middot; {{ (int) ($totalStudents ?? 0) }} {{ \Illuminate\Support\Str::plural('Student', (int) ($totalStudents ?? 0)) }}
-                        @if($avgRateDisplay !== '—')
-                            &middot; <span class="is-good">{{ $avgRateDisplay }} Avg</span>
-                        @endif
-                    </span>
-                </div>
-            </div>
+<div class="tf-dash-stack" data-teacher-name="{{ $teacherUser->name }}">
+    {{-- ── 1. Clean Greeting & Primary Action Bar ──────────────────────────── --}}
+    <header class="tf-hero tf-dash-greeting" aria-label="Faculty overview">
+        <div class="tf-dash-greeting-copy">
+            <h1 class="tf-dash-greeting-title">{{ $greeting }}, {{ $firstName }}</h1>
+            <p class="tf-dash-greeting-sub">{{ $heroStatusLine }}</p>
         </div>
 
         <div class="tf-hero-actions">
-            <a href="{{ route('teacher.classroom.index', ['task' => 'attendance']) }}" id="dashLaunchQrBtn" class="tf-btn tf-btn-primary">
+            <a href="{{ route('teacher.classroom.index', ['task' => 'attendance']) }}" id="dashLaunchQrBtn" class="tf-btn tf-btn-primary tf-take-att-btn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
                 <span>Take Attendance</span>
-            </a>
-            <a href="{{ route('teacher.reports.pdf') }}" target="_blank" rel="noopener" id="dashExportReportBtn" class="tf-btn tf-btn-ghost">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                <span>Download Report</span>
             </a>
         </div>
     </header>
 
-    {{-- ── 2. Mobile 2x2 Compact KPI Bento Grid (Matches Mobile Reference) ── --}}
-    <div class="tf-mobile-kpi-grid" aria-label="Faculty summary metrics">
-        <a href="{{ route('teacher.classroom.index') }}" class="tf-kpi-tile">
-            <span class="tf-kpi-lbl">My Classes</span>
-            <span class="tf-kpi-val">{{ $subjectsCollection->count() }}</span>
-            <span class="tf-kpi-sub is-emerald">{{ $todayCollection->count() > 0 ? $todayCollection->count() . ' scheduled today' : 'All sections active' }}</span>
-        </a>
-        <a href="{{ route('teacher.students') }}" class="tf-kpi-tile">
-            <span class="tf-kpi-lbl">Enrolled Students</span>
-            <span class="tf-kpi-val">{{ (int) ($totalStudents ?? 0) }}</span>
-            <span class="tf-kpi-sub">Across {{ $subjectsCollection->count() }} {{ \Illuminate\Support\Str::plural('subject', $subjectsCollection->count()) }}</span>
-        </a>
-        <a href="{{ route('teacher.reports') }}" class="tf-kpi-tile">
-            <span class="tf-kpi-lbl">Avg Attendance</span>
-            <span class="tf-kpi-val">{{ $avgRateDisplay }}</span>
-            <span class="tf-kpi-sub is-emerald">{{ $recordedTodayCount }}/{{ $todayCollection->count() }} recorded today</span>
-        </a>
-        <a href="{{ route('teacher.excuse.reviews') }}" id="kpiExcusesBtn" class="tf-kpi-tile">
-            <div class="tf-kpi-tile-top">
-                <span class="tf-kpi-lbl">Pending Excuses</span>
-                @if($pendingExcusesCountVal > 0)
-                    <span class="tf-oc-badge">{{ $pendingExcusesCountVal }}</span>
-                @endif
-            </div>
-            <span class="tf-kpi-val">{{ $pendingExcusesCountVal }}</span>
-            <span class="tf-kpi-sub is-rose">Tap to review</span>
-        </a>
-    </div>
-
-    {{-- ── 3. Contextual Alert Rail (Live Echo Hooks) ────────────────────── --}}
+    {{-- ── 2. Contextual Live Echo Alert Rail ──────────────────────────────── --}}
     <div class="portal-alert-rail" data-alert-group>
         <x-alert-banner id="peerLiveNotice" class="portal-banner is-live" role="status" alert-key="peer-live-attendance"
                         dismiss-label="Dismiss live attendance notification" hidden>
@@ -201,164 +256,588 @@
         @endif
     </div>
 
-    {{-- ── 4. Focused Two-Column Faculty Workspace (8 cols / 4 cols) ─────── --}}
-    <div class="tf-dash-grid">
-        {{-- Left Column: Teaching Schedule & Live Sessions --}}
-        <section class="tf-card" aria-labelledby="teacherTodayHeading">
-            <div class="tf-card-head">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span class="tf-pulse-dot" aria-hidden="true"></span>
-                    <h2 id="teacherTodayHeading" class="tf-card-title">
-                        {{ $hasLiveSession ? 'Class in Progress · Teaching Schedule' : 'Teaching Schedule & Live Sessions' }}
-                    </h2>
-                    @if($todayCollection->isNotEmpty())
-                        <span class="tf-pill tf-pill-muted tf-mono">{{ $recordedTodayCount }}/{{ $todayCollection->count() }} today</span>
+    {{-- ── 3. Four-Card Executive KPI Strip (4-col Desktop / 2x2 Mobile) ──── --}}
+    <section class="tf-kpi-strip" aria-label="Faculty summary metrics">
+        {{-- KPI 1: Today's Sessions --}}
+        <a href="{{ route('teacher.classroom.index') }}" class="tf-kpi-card">
+            <div class="tf-kpi-card-top">
+                <span class="tf-kpi-card-label">Today's Sessions</span>
+            </div>
+            <div class="tf-kpi-card-value tf-mono">
+                <span id="kpiClasses">{{ $activeOrCompletedTodayCount }}</span><span class="tf-kpi-slash"> / </span><span>{{ $todayCount }}</span>
+            </div>
+            <div class="tf-kpi-progress-track" aria-hidden="true">
+                <div class="tf-kpi-progress-fill" style="width: {{ $todayProgressPct }}%;"></div>
+            </div>
+            <div class="tf-kpi-card-foot">
+                @if($todayCount > 0)
+                    <span>{{ $liveNowCount }} live now</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span>{{ $remainingTodayCount }} remaining</span>
+                @else
+                    <span>{{ $totalClassesCount }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCount) }} assigned</span>
+                @endif
+            </div>
+        </a>
+
+        {{-- KPI 2: Overall Attendance --}}
+        <a href="{{ route('teacher.reports') }}" class="tf-kpi-card">
+            <div class="tf-kpi-card-top">
+                <span class="tf-kpi-card-label">Overall Attendance</span>
+                <span class="tf-kpi-badge is-{{ $overallTone }}">{{ $overallBadgeLabel }}</span>
+            </div>
+            <div class="tf-kpi-card-value tf-mono is-{{ $overallTone }}">{{ $overallRateDisplay }}</div>
+            <div class="tf-kpi-card-foot">
+                @if($trendDelta !== null)
+                    <span class="tf-kpi-trend {{ $trendDelta < 0 ? 'is-down' : ($trendDelta > 0 ? 'is-up' : '') }}">
+                        {{ $trendDelta < 0 ? '↓' : ($trendDelta > 0 ? '↑' : '→') }} {{ number_format(abs($trendDelta), 1) }}% vs last week
+                    </span>
+                @else
+                    <span>Across {{ $totalClassesCount }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCount) }}</span>
+                @endif
+            </div>
+        </a>
+
+        {{-- KPI 3: Needs Attention --}}
+        <a href="{{ route('teacher.reports') }}" class="tf-kpi-card">
+            <div class="tf-kpi-card-top">
+                <span class="tf-kpi-card-label">Needs Attention</span>
+                @if($below65Count > 0)
+                    <span class="tf-kpi-badge is-danger">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+                        Below 65%
+                    </span>
+                @else
+                    <span class="tf-kpi-badge is-emerald">On track</span>
+                @endif
+            </div>
+            <div class="tf-kpi-card-value {{ $below65Count > 0 ? 'is-danger' : '' }}">
+                {{ $below65Count }} {{ \Illuminate\Support\Str::plural('Class', $below65Count) }}
+            </div>
+            <div class="tf-kpi-card-foot">
+                @if($worstAttentionClass)
+                    <span class="tf-mono">{{ $worstAttentionClass->code }}</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span>{{ $worstAttentionClass->overall_rate }}% avg</span>
+                @else
+                    <span>All classes ≥ 65% avg</span>
+                @endif
+            </div>
+        </a>
+
+        {{-- KPI 4: Pending Excuses --}}
+        <a href="{{ route('teacher.excuse.reviews') }}" id="kpiExcusesBtn" class="tf-kpi-card">
+            <div class="tf-kpi-card-top">
+                <span class="tf-kpi-card-label">Pending Excuses</span>
+                @if($pendingExcusesCountVal > 0)
+                    <span class="tf-kpi-badge is-amber">{{ $pendingExcusesCountVal }} awaiting</span>
+                @else
+                    <span class="tf-kpi-badge is-emerald">All caught up</span>
+                @endif
+            </div>
+            <div class="tf-kpi-card-value tf-mono">{{ $pendingExcusesCountVal }}</div>
+            <div class="tf-kpi-card-foot">
+                <span>{{ (int) ($totalStudents ?? 0) }} active {{ \Illuminate\Support\Str::plural('student', (int) ($totalStudents ?? 0)) }}</span>
+            </div>
+        </a>
+    </section>
+
+    {{-- ── 4. Asymmetric Two-Column Workspace (Left Main + Right Utility Rail) ── --}}
+    <div class="tf-dash-grid tf-dash-exec-grid">
+        {{-- LEFT MAIN COLUMN: Live Session Monitor + Teaching Schedule --}}
+        <div class="tf-dash-main">
+            {{-- 4A. Live Session Monitor --}}
+            <section class="tf-card tf-live-monitor {{ $liveMonitorData ? 'is-active-session' : 'is-standby-session' }}" aria-labelledby="liveMonitorHeading">
+                @if($liveMonitorData)
+                    @php
+                        $lmPresent = (int) $liveMonitorData['present_count'];
+                        $lmLate = (int) $liveMonitorData['late_count'];
+                        $lmUnmarked = (int) $liveMonitorData['unmarked_count'];
+                        $lmRoster = max(1, (int) $liveMonitorData['roster_count']);
+                        $lmPresentPct = min(100, (int) round(($lmPresent / $lmRoster) * 100));
+                        $lmLatePct = min(100 - $lmPresentPct, (int) round(($lmLate / $lmRoster) * 100));
+                        $lmRem = (int) $liveMonitorData['remaining_seconds'];
+                        $lmTimerStr = sprintf('%02d:%02d', intdiv($lmRem, 60), $lmRem % 60);
+                    @endphp
+                    <div class="tf-lm-head">
+                        <div class="tf-lm-title-group">
+                            <div class="tf-lm-title-row">
+                                <span class="tf-pulse-dot" aria-hidden="true"></span>
+                                <h2 id="liveMonitorHeading" class="tf-lm-title">Live Session Monitor</h2>
+                                <span class="tf-code-pill">{{ $liveMonitorData['subject_code'] }}</span>
+                            </div>
+                            <p class="tf-lm-sub">{{ $liveMonitorData['subject_name'] }} &middot; {{ $liveMonitorData['room'] }}</p>
+                        </div>
+
+                        <div class="tf-lm-head-actions">
+                            <span class="tf-pill tf-pill-live tf-mono" id="lmTimerPill" data-ends-at="{{ $liveMonitorData['session_ends_at'] }}">
+                                <span class="tf-pulse-dot" aria-hidden="true"></span>
+                                QR Active &middot; <span id="lmTimerClock">{{ $lmTimerStr }}</span>
+                            </span>
+                            <a href="{{ route('teacher.qr', $liveMonitorData['subject_code']) }}" class="tf-btn tf-btn-ghost tf-btn-sm">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                                <span>Fullscreen QR</span>
+                            </a>
+                            <button type="button"
+                                    id="lmEndSessionBtn"
+                                    class="tf-btn tf-btn-danger-outline tf-btn-sm"
+                                    data-session-id="{{ $liveMonitorData['session_id'] }}"
+                                    data-subject-code="{{ $liveMonitorData['subject_code'] }}">
+                                End Session
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="tf-lm-body">
+                        <a href="{{ route('teacher.qr', $liveMonitorData['subject_code']) }}"
+                           class="tf-lm-qr-frame"
+                           aria-label="Open fullscreen QR for {{ $liveMonitorData['subject_code'] }}"
+                           title="Click to open QR Studio">
+                            <div id="dashLiveQrCanvas"
+                                 class="tf-lm-qr-canvas"
+                                 data-scan-url="{{ $liveMonitorData['scan_url'] ?? '' }}"></div>
+                        </a>
+
+                        <div class="tf-lm-metrics">
+                            <div class="tf-lm-counters">
+                                <div class="tf-lm-stat-box">
+                                    <span class="tf-lm-stat-num is-emerald tf-mono" id="lmPresentCount">{{ $lmPresent }}</span>
+                                    <span class="tf-lm-stat-lbl is-emerald">Present</span>
+                                </div>
+                                <div class="tf-lm-stat-box">
+                                    <span class="tf-lm-stat-num is-amber tf-mono" id="lmLateCount">{{ $lmLate }}</span>
+                                    <span class="tf-lm-stat-lbl is-amber">Late</span>
+                                </div>
+                                <div class="tf-lm-stat-box">
+                                    <span class="tf-lm-stat-num tf-mono" id="lmUnmarkedCount">{{ $lmUnmarked }}</span>
+                                    <span class="tf-lm-stat-lbl">Unmarked</span>
+                                </div>
+                            </div>
+
+                            <div class="tf-lm-progress-meta" id="lmCheckedInMeta">
+                                {{ $liveMonitorData['checked_in_pct'] }}% checked in ({{ $liveMonitorData['checked_in_count'] }}/{{ $liveMonitorData['roster_count'] }})
+                            </div>
+                            <div class="tf-lm-progress-bar" aria-hidden="true">
+                                <span class="tf-lm-seg-present" id="lmBarPresent" style="width: {{ $lmPresentPct }}%;"></span>
+                                <span class="tf-lm-seg-late" id="lmBarLate" style="width: {{ $lmLatePct }}%;"></span>
+                            </div>
+                        </div>
+
+                        <div class="tf-lm-feed">
+                            <div class="tf-lm-feed-head">
+                                <span>Recent Check-Ins</span>
+                                @if($liveMonitorData['gps_verified'])
+                                    <span class="tf-lm-gps-tag">GPS Verified</span>
+                                @endif
+                            </div>
+                            <div class="tf-lm-feed-list" id="lmRecentFeed">
+                                @forelse($liveMonitorData['recent_checkins'] as $ci)
+                                    <div class="tf-lm-feed-row">
+                                        <div class="tf-lm-feed-user">
+                                            <span class="tf-lm-feed-name">{{ $ci['name'] }}</span>
+                                            <span class="tf-lm-feed-time tf-mono">&middot; {{ $ci['time'] }}</span>
+                                        </div>
+                                        <span class="tf-status-tag {{ $ci['status'] === 'Late' ? 'is-amber' : 'is-emerald' }}">{{ $ci['status'] }}</span>
+                                    </div>
+                                @empty
+                                    <div class="tf-lm-feed-empty">Waiting for students to scan QR…</div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                @else
+                    {{-- Standby Live Monitor when no active QR session is currently open --}}
+                    <div class="tf-lm-head">
+                        <div class="tf-lm-title-group">
+                            <div class="tf-lm-title-row">
+                                <span class="tf-standby-dot" aria-hidden="true"></span>
+                                <h2 id="liveMonitorHeading" class="tf-lm-title">Live Session Monitor</h2>
+                                @if($standbyRow)
+                                    <span class="tf-code-pill">{{ $standbyRow->subject->code }}</span>
+                                @endif
+                            </div>
+                            <p class="tf-lm-sub">
+                                @if($standbyRow)
+                                    {{ $standbyRow->subject->name }} &middot; {{ $standbyRow->room }}
+                                @else
+                                    No live QR attendance session active right now
+                                @endif
+                            </p>
+                        </div>
+
+                        <div class="tf-lm-head-actions">
+                            <span class="tf-pill tf-pill-muted">Standby</span>
+                            <a href="{{ $takeAttendanceUrl }}" class="tf-btn tf-btn-emerald tf-btn-sm">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
+                                <span>Launch Live QR</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="tf-lm-body is-standby">
+                        <a href="{{ $takeAttendanceUrl }}" class="tf-lm-qr-standby" aria-label="Launch Live QR attendance session">
+                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
+                            <span>Start QR</span>
+                        </a>
+
+                        <div class="tf-lm-metrics">
+                            <div class="tf-lm-counters">
+                                <div class="tf-lm-stat-box">
+                                    <span class="tf-lm-stat-num is-emerald tf-mono">{{ max(0, (int) ($totalPresent ?? 0) - (int) ($totalLate ?? 0)) }}</span>
+                                    <span class="tf-lm-stat-lbl is-emerald">Present</span>
+                                </div>
+                                <div class="tf-lm-stat-box">
+                                    <span class="tf-lm-stat-num is-amber tf-mono">{{ (int) ($totalLate ?? 0) }}</span>
+                                    <span class="tf-lm-stat-lbl is-amber">Late</span>
+                                </div>
+                                <div class="tf-lm-stat-box">
+                                    <span class="tf-lm-stat-num tf-mono">{{ (int) ($totalAbsent ?? 0) }}</span>
+                                    <span class="tf-lm-stat-lbl">Absent</span>
+                                </div>
+                            </div>
+                            <div class="tf-lm-progress-meta">
+                                Today's activity across {{ $todayCount }} scheduled {{ \Illuminate\Support\Str::plural('session', $todayCount) }}
+                            </div>
+                            <div class="tf-lm-progress-bar" aria-hidden="true">
+                                @php
+                                    $todayRecTot = max(1, (int) ($totalPresent ?? 0) + (int) ($totalAbsent ?? 0));
+                                    $todayOnTimePct = (int) round((max(0, (int) ($totalPresent ?? 0) - (int) ($totalLate ?? 0)) / $todayRecTot) * 100);
+                                    $todayLatePct = (int) round(((int) ($totalLate ?? 0) / $todayRecTot) * 100);
+                                @endphp
+                                <span class="tf-lm-seg-present" style="width: {{ ($totalPresent ?? 0) + ($totalAbsent ?? 0) > 0 ? $todayOnTimePct : 0 }}%;"></span>
+                                <span class="tf-lm-seg-late" style="width: {{ ($totalPresent ?? 0) + ($totalAbsent ?? 0) > 0 ? $todayLatePct : 0 }}%;"></span>
+                            </div>
+                        </div>
+
+                        <div class="tf-lm-feed">
+                            <div class="tf-lm-feed-head">
+                                <span>Recent Check-Ins</span>
+                                <span class="tf-lm-gps-tag">GPS Verified</span>
+                            </div>
+                            <div class="tf-lm-feed-list">
+                                @forelse($standbyRecentCheckins as $ci)
+                                    <div class="tf-lm-feed-row">
+                                        <div class="tf-lm-feed-user">
+                                            <span class="tf-lm-feed-name">{{ $ci['name'] }}</span>
+                                            <span class="tf-lm-feed-time tf-mono">&middot; {{ $ci['time'] }}</span>
+                                        </div>
+                                        <span class="tf-status-tag {{ $ci['status'] === 'Late' ? 'is-amber' : 'is-emerald' }}">{{ $ci['status'] }}</span>
+                                    </div>
+                                @empty
+                                    <div class="tf-lm-feed-empty">Launch a live QR session to track real-time check-ins.</div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            </section>
+
+            {{-- 4B. Teaching Schedule with Interactive Today / Upcoming / All Tabs --}}
+            <section class="tf-card tf-schedule-card" aria-labelledby="teacherTodayHeading">
+                <div class="tf-sched-header">
+                    <div class="tf-sched-header-top">
+                        <h2 id="teacherTodayHeading" class="tf-card-title">Teaching Schedule</h2>
+                        <a href="{{ route('teacher.classroom.index') }}" class="tf-link-accent">All classes &rarr;</a>
+                    </div>
+
+                    <div class="tf-sched-tabs" role="tablist" aria-label="Schedule filter">
+                        <button type="button"
+                                class="tf-sched-tab {{ $defaultScheduleTab === 'today' ? 'is-active' : '' }}"
+                                role="tab"
+                                aria-selected="{{ $defaultScheduleTab === 'today' ? 'true' : 'false' }}"
+                                data-sched-tab="today">
+                            Today ({{ $todayCount }})
+                        </button>
+                        <button type="button"
+                                class="tf-sched-tab"
+                                role="tab"
+                                aria-selected="false"
+                                data-sched-tab="upcoming">
+                            Upcoming ({{ $upcomingCount }})
+                        </button>
+                        <button type="button"
+                                class="tf-sched-tab {{ $defaultScheduleTab === 'all' ? 'is-active' : '' }}"
+                                role="tab"
+                                aria-selected="{{ $defaultScheduleTab === 'all' ? 'true' : 'false' }}"
+                                data-sched-tab="all">
+                            All ({{ $totalClassesCount }})
+                        </button>
+                    </div>
+                </div>
+
+                @if($orderedAllRows->isNotEmpty())
+                    <div class="tf-schedule-list" id="dashScheduleRows">
+                        @foreach($orderedAllRows as $row)
+                            @php
+                                $cls = $row->subject;
+                                $rowGroup = $row->isToday ? 'today' : 'upcoming';
+                                $hideInitially = ($defaultScheduleTab === 'today' && !$row->isToday);
+                                $isNextUpItem = ($nextUpCode === $cls->code) && $row->isToday && !$row->isLive;
+
+                                $avgTone = $row->avgRate === null
+                                    ? 'muted'
+                                    : ($row->avgRate >= 80 ? 'emerald' : ($row->avgRate >= 65 ? 'amber' : 'danger'));
+                            @endphp
+                            <div class="tf-schedule-row {{ $row->isLive ? 'is-live-row' : '' }}"
+                                 data-sched-group="{{ $rowGroup }}"
+                                 @if($hideInitially) hidden @endif>
+                                <div class="tf-schedule-info">
+                                    <div class="tf-schedule-top">
+                                        <span class="tf-code-pill">{{ $cls->code }}</span>
+                                        <span class="tf-schedule-name">{{ $cls->name }}</span>
+
+                                        @if($row->avgRate !== null)
+                                            <span class="tf-mini-badge is-{{ $avgTone }} tf-mono">{{ $row->avgRate }}% avg</span>
+                                        @else
+                                            <span class="tf-mini-badge is-muted">No data</span>
+                                        @endif
+
+                                        @if($row->isLive)
+                                            <span class="tf-mini-badge is-live">
+                                                <span class="tf-pulse-dot" aria-hidden="true"></span>
+                                                Live Now
+                                            </span>
+                                        @elseif($row->hasAttendanceToday)
+                                            <span class="tf-mini-badge is-muted tf-mono">
+                                                Completed &middot; {{ $row->attendanceTodayCount }}/{{ max($row->attendanceTodayCount, $row->rosterCount) }}
+                                            </span>
+                                        @elseif($isNextUpItem && $row->startFormatted)
+                                            <span class="tf-mini-badge is-muted">Up Next &middot; {{ $row->startFormatted }}</span>
+                                        @elseif($row->isEndedToday)
+                                            <span class="tf-mini-badge is-muted">Ended &middot; No Session</span>
+                                        @elseif($row->isToday && $row->startFormatted)
+                                            <span class="tf-mini-badge is-muted">Today &middot; {{ $row->startFormatted }}</span>
+                                        @else
+                                            <span class="tf-mini-badge is-muted tf-mono">{{ $row->nextTimeLabel }}</span>
+                                        @endif
+                                    </div>
+
+                                    <div class="tf-schedule-meta">
+                                        <span>{{ $row->room }}</span>
+                                        @if(!empty($cls->section))
+                                            <span class="sep" aria-hidden="true">&middot;</span>
+                                            <span>Sec {{ $cls->section }}</span>
+                                        @endif
+                                        <span class="sep" aria-hidden="true">&middot;</span>
+                                        <span class="tf-mono">{{ $row->daysLabel }} &middot; {{ $row->timeWindow }}</span>
+                                    </div>
+                                </div>
+
+                                <div class="tf-schedule-actions">
+                                    <a href="{{ route('teacher.classroom.show', ['subjectCode' => $cls->code, 'tab' => 'records', 'date' => $targetCarbon->toDateString()]) }}"
+                                       class="tf-btn tf-btn-ghost tf-btn-sm">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                                        <span>Records</span>
+                                    </a>
+                                    <a href="{{ route('teacher.qr', $cls->code) }}"
+                                       class="tf-btn {{ $row->isLive ? 'tf-btn-emerald' : 'tf-btn-ghost' }} tf-btn-sm">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
+                                        <span>{{ $row->isLive ? 'View Live QR' : 'Launch QR' }}</span>
+                                    </a>
+                                </div>
+                            </div>
+                        @endforeach
+
+                        <div class="tf-sched-tab-empty" id="dashScheduleEmpty" hidden>
+                            <p>No classes scheduled in this view.</p>
+                            <button type="button" class="tf-link-accent tf-btn-link" data-sched-tab="all">Show all {{ $totalClassesCount }} classes</button>
+                        </div>
+                    </div>
+                @else
+                    <div class="empty-state">
+                        <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
+                        <h3>No classes assigned yet</h3>
+                        <p style="font-size:12.5px;max-width:420px;margin:0 auto 14px;">Create your first assigned class to unlock live QR attendance sessions, class rosters, and attendance analytics.</p>
+                        <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-primary">
+                            <span>+ Add Subject</span>
+                        </a>
+                    </div>
+                @endif
+
+                <div class="tf-stage-foot">
+                    <div class="tf-stage-links">
+                        <a href="{{ route('teacher.subjects.create') }}" class="tf-stage-link">
+                            <i class="bi bi-plus-circle" aria-hidden="true"></i> Add Class
+                        </a>
+                        <a href="{{ route('teacher.classroom.index', ['task' => 'records']) }}" class="tf-stage-link">
+                            <i class="bi bi-clipboard-check" aria-hidden="true"></i> Class Records
+                        </a>
+                        <a href="{{ route('teacher.students') }}" class="tf-stage-link">
+                            <i class="bi bi-people" aria-hidden="true"></i> Student Record
+                        </a>
+                    </div>
+                    <span class="tf-mono" style="color:var(--tf-text-muted);">
+                        {{ $totalClassesCount }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCount) }} total
+                    </span>
+                </div>
+            </section>
+        </div>
+
+        {{-- RIGHT UTILITY RAIL: Next Up Spotlight, Needs Attention, Excuse Submissions, Upcoming on Calendar --}}
+        <aside class="tf-dash-rail" aria-label="Teaching priorities">
+            {{-- 4C. Next Up Spotlight --}}
+            <section class="tf-card tf-rail-card" aria-labelledby="nextUpHeading">
+                <div class="tf-rail-head">
+                    <h2 id="nextUpHeading" class="tf-rail-title">Next Up Spotlight</h2>
+                    @if($nextUpRow)
+                        <span class="tf-rail-pill">Next Up &middot; {{ $nextUpRow->nextTimeLabel }}</span>
                     @endif
                 </div>
-                <div class="d-flex align-items-center gap-3">
-                    <a href="{{ route('teacher.subjects.create') }}" class="tf-link-accent">+ Add Class</a>
-                    <a href="{{ route('teacher.classroom.index') }}" class="tf-link-muted">All classes &rarr;</a>
+                <div class="tf-rail-body">
+                    @if($nextUpRow)
+                        <div class="tf-spotlight-title">{{ $nextUpRow->subject->code }} &middot; {{ $nextUpRow->subject->name }}</div>
+                        <div class="tf-spotlight-meta">
+                            {{ $nextUpRow->room }}@if(!empty($nextUpRow->subject->section)) &middot; Sec {{ $nextUpRow->subject->section }}@endif &middot; {{ $nextUpRow->daysLabel }} &middot; {{ $nextUpRow->timeWindow }}
+                        </div>
+                        <div class="tf-spotlight-actions">
+                            <a href="{{ route('teacher.qr', $nextUpRow->subject->code) }}" class="tf-btn tf-btn-ghost tf-btn-sm">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
+                                <span>Pre-generate QR</span>
+                            </a>
+                            <a href="{{ route('teacher.classroom.show', ['subjectCode' => $nextUpRow->subject->code, 'tab' => 'roster']) }}" class="tf-btn tf-btn-ghost tf-btn-sm">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                <span>Roster</span>
+                            </a>
+                        </div>
+                    @else
+                        <div class="tf-spotlight-meta">No upcoming classes scheduled yet.</div>
+                        <div class="tf-spotlight-actions">
+                            <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-ghost tf-btn-sm">+ Add Subject</a>
+                        </div>
+                    @endif
                 </div>
-            </div>
+            </section>
 
-            @if($scheduleRows->isNotEmpty())
-                <div class="tf-schedule-list" id="dashScheduleRows">
-                    @foreach($scheduleRows as $idx => $row)
-                        @php $cls = $row->subject; @endphp
-                        <div class="tf-schedule-row">
-                            <div class="tf-schedule-info">
-                                <div class="tf-schedule-top">
-                                    <span class="tf-code-pill">{{ $cls->code }}</span>
-                                    <span class="tf-schedule-name">{{ $cls->name }}</span>
-                                    @if($row->isLive)
-                                        <span class="tf-pill tf-pill-live">
-                                            <span class="tf-pulse-dot" aria-hidden="true"></span>
-                                            In Session
-                                        </span>
-                                    @elseif($row->hasAttendanceToday)
-                                        <span class="tf-pill tf-pill-live">
-                                            Recorded &middot; {{ $row->attendanceTodayCount }} in
-                                        </span>
-                                    @elseif($row->isToday)
-                                        <span class="tf-pill tf-pill-amber">Today &middot; {{ $row->timeWindow }}</span>
-                                    @else
-                                        <span class="tf-pill tf-pill-muted tf-mono">{{ $row->opensLabel }}</span>
-                                    @endif
+            {{-- 4D. Needs Attention --}}
+            <section class="tf-card tf-rail-card" aria-labelledby="needsAttentionHeading">
+                <div class="tf-rail-head">
+                    <h2 id="needsAttentionHeading" class="tf-rail-title">Needs Attention</h2>
+                </div>
+                <div class="tf-attention-list">
+                    @forelse($watchlistClasses as $attSub)
+                        @php $isCritical = $attSub->overall_rate < 65; @endphp
+                        <div class="tf-attention-row">
+                            <div class="tf-attention-info">
+                                <div class="tf-attention-badges">
+                                    <span class="tf-code-pill">{{ $attSub->code }}</span>
+                                    <span class="tf-mini-badge {{ $isCritical ? 'is-danger' : 'is-amber' }} tf-mono">{{ $attSub->overall_rate }}% avg</span>
                                 </div>
-                                <div class="tf-schedule-meta">
-                                    <span>{{ $row->room }}</span>
-                                    @if(!empty($cls->section))
-                                        <span class="sep" aria-hidden="true">&middot;</span>
-                                        <span>Sec {{ $cls->section }}</span>
-                                    @endif
-                                    <span class="sep" aria-hidden="true">&middot;</span>
-                                    <span class="tf-mono">{{ $row->daysLabel }} &middot; {{ $row->timeWindow }}</span>
-                                    @if($row->avgRate !== null)
-                                        <span class="avg">{{ $row->avgRate }}% avg</span>
-                                    @endif
+                                <div class="tf-attention-name">
+                                    {{ $attSub->name }}@if(!empty($attSub->section)) &middot; Sec {{ $attSub->section }}@endif
                                 </div>
                             </div>
-
-                            <div class="tf-schedule-actions">
-                                <a href="{{ route('teacher.classroom.show', ['subjectCode' => $cls->code, 'tab' => 'records', 'date' => $targetCarbon->toDateString()]) }}"
-                                   class="tf-btn tf-btn-ghost tf-btn-sm">
-                                    Records
-                                </a>
-                                <a href="{{ route('teacher.qr', $cls->code) }}"
-                                   class="tf-btn {{ ($row->isLive || $row->isToday) ? 'tf-btn-primary' : 'tf-btn-maroon' }} tf-btn-sm">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
-                                    <span>Launch QR</span>
-                                </a>
+                            <a href="{{ route('teacher.classroom.show', ['subjectCode' => $attSub->code, 'tab' => 'records']) }}" class="tf-link-accent tf-review-link">
+                                Review &rarr;
+                            </a>
+                        </div>
+                    @empty
+                        <div class="tf-rail-caughtup">
+                            <span class="tf-caughtup-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                            </span>
+                            <div>
+                                <div class="tf-caughtup-title">All classes on track</div>
+                                <div class="tf-caughtup-sub">No classes below 65% attendance.</div>
                             </div>
                         </div>
-                    @endforeach
+                    @endforelse
                 </div>
-            @else
-                <div class="empty-state">
-                    <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
-                    <h3>No classes assigned yet</h3>
-                    <p style="font-size:12.5px;max-width:420px;margin:0 auto 14px;">Create your first assigned class to unlock live QR attendance sessions, class rosters, and attendance analytics.</p>
-                    <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-primary">
-                        <span>+ Add Subject</span>
-                    </a>
-                </div>
-            @endif
+            </section>
 
-            <div class="tf-stage-foot">
-                <div class="tf-stage-links">
-                    <a href="{{ route('teacher.classroom.index', ['task' => 'records']) }}" class="tf-stage-link">
-                        <i class="bi bi-clipboard-check" aria-hidden="true"></i> Class Records
-                    </a>
-                    <a href="{{ route('teacher.students') }}" class="tf-stage-link">
-                        <i class="bi bi-people" aria-hidden="true"></i> Student Record
-                    </a>
-                    <a href="{{ route('teacher.reports') }}" class="tf-stage-link">
-                        <i class="bi bi-bar-chart-line" aria-hidden="true"></i> Reports
-                    </a>
-                </div>
-                <span class="tf-mono" style="color:var(--tf-text-muted);">
-                    {{ $subjectsCollection->count() }} {{ \Illuminate\Support\Str::plural('class', $subjectsCollection->count()) }} total
-                </span>
-            </div>
-        </section>
+            {{-- 4E. Excuse Submissions (Compact Caught-Up Row OR Inline Approve/Decline Queue) --}}
+            <section class="tf-card tf-rail-card" aria-labelledby="teacherExcuseQueueHeading">
+                @if($pendingItems->isEmpty())
+                    <div class="tf-excuse-compact-row">
+                        <div class="tf-excuse-compact-left">
+                            <span class="tf-caughtup-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                            </span>
+                            <div>
+                                <h2 id="teacherExcuseQueueHeading" class="tf-caughtup-title">Excuse Submissions</h2>
+                                <div class="tf-caughtup-sub">All caught up &middot; <span id="kpiPendingReq">{{ $pendingExcusesCountVal }}</span> pending</div>
+                            </div>
+                        </div>
+                        <a href="{{ route('teacher.excuse.reviews') }}" class="tf-link-accent">View all &rarr;</a>
+                    </div>
+                @else
+                    <div class="tf-rail-head">
+                        <div class="d-flex align-items-center gap-2">
+                            <h2 id="teacherExcuseQueueHeading" class="tf-rail-title">Excuse Submissions</h2>
+                            <span id="kpiPendingReq" class="tf-oc-badge">{{ $pendingExcusesCountVal }}</span>
+                        </div>
+                        <a href="{{ route('teacher.excuse.reviews') }}" class="tf-link-accent">View all &rarr;</a>
+                    </div>
 
-        {{-- Right Column: Pending Excuse Submissions (Inline Approve/Decline) --}}
-        <section class="tf-card" aria-labelledby="teacherExcuseQueueHeading">
-            <div class="tf-card-head">
-                <div class="d-flex align-items-center gap-2">
-                    <h2 id="teacherExcuseQueueHeading" class="tf-card-title">Excuse Submissions</h2>
-                    <span id="kpiPendingReq" class="tf-oc-badge">{{ $pendingExcusesCountVal }}</span>
-                </div>
-                <a href="{{ route('teacher.excuse.reviews') }}" class="tf-link-accent">View all &rarr;</a>
-            </div>
+                    <div class="tf-excuse-queue" id="dashExcuseQueue">
+                        @foreach($pendingItems as $ex)
+                            @php
+                                $exCode = $ex->attendance?->subject_code ?? 'CLASS';
+                                $exSubjectName = $ex->attendance?->subject_name ?? ($subjectsCollection->firstWhere('code', $exCode)?->name ?? $exCode);
+                                $exDate = $ex->attendance?->date ? \Carbon\Carbon::parse($ex->attendance->date)->format('M j, Y') : $ex->created_at?->format('M j, Y');
+                            @endphp
+                            <div class="tf-excuse-item">
+                                <div class="tf-excuse-item-top">
+                                    <span class="tf-excuse-student">{{ $ex->user?->name ?? 'Student' }}</span>
+                                    <span class="tf-code-pill">{{ $exCode }}</span>
+                                </div>
+                                <div class="tf-excuse-meta">
+                                    {{ $exSubjectName }} &middot; {{ $ex->reason }} &middot; {{ $exDate }}
+                                </div>
+                                <div class="tf-excuse-actions">
+                                    <form method="POST" action="{{ route('teacher.excuse.approve', $ex) }}" data-dash-excuse-form="approve" data-student-name="{{ $ex->user?->name ?? 'Student' }}" data-subject-code="{{ $exCode }}">
+                                        @csrf
+                                        <button type="submit" class="tf-btn tf-btn-approve tf-btn-sm">Approve</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('teacher.excuse.reject', $ex) }}" data-dash-excuse-form="decline" data-student-name="{{ $ex->user?->name ?? 'Student' }}" data-subject-code="{{ $exCode }}">
+                                        @csrf
+                                        <input type="hidden" name="admin_notes" value="">
+                                        <button type="submit" class="tf-btn tf-btn-ghost tf-btn-sm">Decline</button>
+                                    </form>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </section>
 
-            @if($pendingItems->isNotEmpty())
-                <div class="tf-excuse-queue" id="dashExcuseQueue">
-                    @foreach($pendingItems as $ex)
+            {{-- 4F. Upcoming on Calendar --}}
+            <section class="tf-card tf-rail-card" aria-labelledby="upcomingCalendarHeading">
+                <div class="tf-rail-head">
+                    <h2 id="upcomingCalendarHeading" class="tf-rail-title">Upcoming on Calendar</h2>
+                    <a href="{{ route('teacher.calendar') }}" class="tf-link-accent">Calendar &rarr;</a>
+                </div>
+                <div class="tf-cal-list">
+                    @forelse($upcomingCalendarItems as $calEvt)
                         @php
-                            $exCode = $ex->attendance?->subject_code ?? 'CLASS';
-                            $exSubjectName = $ex->attendance?->subject_name ?? ($subjectsCollection->firstWhere('code', $exCode)?->name ?? $exCode);
-                            $exDate = $ex->attendance?->date ? \Carbon\Carbon::parse($ex->attendance->date)->format('M j, Y') : $ex->created_at?->format('M j, Y');
+                            $evtCarbon = $calEvt->date instanceof \DateTimeInterface
+                                ? \Carbon\Carbon::instance($calEvt->date)
+                                : \Carbon\Carbon::parse($calEvt->date);
+                            $evtSub = trim((string) ($calEvt->description ?: $calEvt->type_label ?: 'Campus Event'));
                         @endphp
-                        <div class="tf-excuse-item">
-                            <div class="tf-excuse-item-top">
-                                <span class="tf-excuse-student">{{ $ex->user?->name ?? 'Student' }}</span>
-                                <span class="tf-code-pill">{{ $exCode }}</span>
+                        <a href="{{ route('teacher.calendar') }}" class="tf-cal-row">
+                            <div class="tf-cal-date-box" aria-hidden="true">
+                                <span class="tf-cal-month">{{ strtoupper($evtCarbon->format('M')) }}</span>
+                                <span class="tf-cal-day tf-mono">{{ $evtCarbon->format('j') }}</span>
                             </div>
-                            <div class="tf-excuse-subject">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $exSubjectName }}</span>
+                            <div class="tf-cal-copy">
+                                <div class="tf-cal-name">{{ $calEvt->name }}</div>
+                                <div class="tf-cal-sub">{{ \Illuminate\Support\Str::limit($evtSub, 52) }}</div>
                             </div>
-                            <div class="tf-excuse-meta">
-                                {{ $ex->reason }} &middot; {{ $exDate }}
-                            </div>
-                            <div class="tf-excuse-actions">
-                                <form method="POST" action="{{ route('teacher.excuse.approve', $ex) }}" data-dash-excuse-form="approve" data-student-name="{{ $ex->user?->name ?? 'Student' }}" data-subject-code="{{ $exCode }}">
-                                    @csrf
-                                    <button type="submit" class="tf-btn tf-btn-approve tf-btn-sm">Approve</button>
-                                </form>
-                                <form method="POST" action="{{ route('teacher.excuse.reject', $ex) }}" data-dash-excuse-form="decline" data-student-name="{{ $ex->user?->name ?? 'Student' }}" data-subject-code="{{ $exCode }}">
-                                    @csrf
-                                    <input type="hidden" name="admin_notes" value="">
-                                    <button type="submit" class="tf-btn tf-btn-ghost tf-btn-sm">Decline</button>
-                                </form>
-                            </div>
-                        </div>
-                    @endforeach
+                        </a>
+                    @empty
+                        <div class="tf-cal-empty">No upcoming holidays or academic events.</div>
+                    @endforelse
                 </div>
-            @else
-                <div class="empty-state" style="padding:36px 18px;">
-                    <i class="bi bi-check2-circle" style="color:var(--tf-emerald);" aria-hidden="true"></i>
-                    <h3>All caught up</h3>
-                    <p style="font-size:12px;margin:0;">No pending student excuse submissions awaiting review.</p>
-                </div>
-            @endif
-        </section>
+            </section>
+        </aside>
     </div>
 </div>
 @endsection
 
 @section('scripts')
+@if($liveMonitorData)
+<script @cspNonce src="{{ asset('js/qrcode.min.js') }}"></script>
+@endif
 <script @cspNonce>
 // Real-time campus clock (paused when tab is backgrounded)
 (function() {
@@ -375,6 +854,168 @@
     setInterval(tick, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
     tick();
+})();
+
+// Teaching Schedule filter tabs (Today / Upcoming / All)
+(function () {
+    const tabs = document.querySelectorAll('[data-sched-tab]');
+    const rows = document.querySelectorAll('#dashScheduleRows [data-sched-group]');
+    const emptyEl = document.getElementById('dashScheduleEmpty');
+    if (!tabs.length || !rows.length) return;
+
+    function applyTab(target) {
+        tabs.forEach((btn) => {
+            if (btn.getAttribute('role') !== 'tab') return;
+            const active = btn.dataset.schedTab === target;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        let visibleCount = 0;
+        rows.forEach((row) => {
+            const match = target === 'all' || row.dataset.schedGroup === target;
+            row.hidden = !match;
+            if (match) visibleCount++;
+        });
+        if (emptyEl) emptyEl.hidden = visibleCount > 0;
+    }
+
+    tabs.forEach((btn) => {
+        btn.addEventListener('click', () => applyTab(btn.dataset.schedTab));
+    });
+})();
+
+// Live Session Monitor: QR code rendering, countdown timer, live clock-in polling, and End Session
+(function () {
+    const qrHost = document.getElementById('dashLiveQrCanvas');
+    if (qrHost && qrHost.dataset.scanUrl && typeof window.QRCode === 'function') {
+        try {
+            qrHost.replaceChildren();
+            new window.QRCode(qrHost, {
+                text: qrHost.dataset.scanUrl,
+                width: 92,
+                height: 92,
+                colorDark: '#180C10',
+                colorLight: '#FFFFFF',
+                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0,
+            });
+        } catch (e) {}
+    }
+
+    const timerPill = document.getElementById('lmTimerPill');
+    const timerClock = document.getElementById('lmTimerClock');
+    if (timerPill && timerClock && timerPill.dataset.endsAt) {
+        const endsAtSec = Number(timerPill.dataset.endsAt);
+        const updateTimer = () => {
+            if (document.hidden) return;
+            const diff = Math.max(0, Math.floor(endsAtSec - (Date.now() / 1000)));
+            const m = Math.floor(diff / 60);
+            const s = diff % 60;
+            timerClock.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+            if (diff <= 0) clearInterval(timerId);
+        };
+        const timerId = setInterval(updateTimer, 1000);
+        updateTimer();
+    }
+
+    const endBtn = document.getElementById('lmEndSessionBtn');
+    if (endBtn) {
+        const sessionId = endBtn.dataset.sessionId;
+        const subjectCode = endBtn.dataset.subjectCode || '';
+
+        // Poll live clock-ins every 12s while visible
+        if (sessionId) {
+            const pollClockins = async () => {
+                if (document.hidden) return;
+                try {
+                    const res = await fetch(`{{ route('teacher.qr.clockins') }}?session_id=${encodeURIComponent(sessionId)}`, {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    if (!res.ok) return;
+                    const payload = await res.json();
+                    const list = Array.isArray(payload.clockins) ? payload.clockins : [];
+                    const stats = payload.stats || {};
+                    const presentCount = list.filter((c) => c.status === 'Present').length;
+                    const lateCount = list.filter((c) => c.status === 'Late').length;
+                    const totalStudents = Number(stats.total_students || 0);
+                    const checkedIn = presentCount + lateCount;
+                    const unmarked = Math.max(0, totalStudents - checkedIn);
+                    const pct = totalStudents > 0 ? Math.round((checkedIn / totalStudents) * 100) : 0;
+
+                    const elP = document.getElementById('lmPresentCount');
+                    const elL = document.getElementById('lmLateCount');
+                    const elU = document.getElementById('lmUnmarkedCount');
+                    const elMeta = document.getElementById('lmCheckedInMeta');
+                    const elBarP = document.getElementById('lmBarPresent');
+                    const elBarL = document.getElementById('lmBarLate');
+                    if (elP) elP.textContent = String(presentCount);
+                    if (elL) elL.textContent = String(lateCount);
+                    if (elU) elU.textContent = String(unmarked);
+                    if (elMeta) elMeta.textContent = `${pct}% checked in (${checkedIn}/${totalStudents})`;
+                    if (elBarP && totalStudents > 0) elBarP.style.width = `${Math.min(100, Math.round((presentCount / totalStudents) * 100))}%`;
+                    if (elBarL && totalStudents > 0) elBarL.style.width = `${Math.min(100, Math.round((lateCount / totalStudents) * 100))}%`;
+
+                    const feed = document.getElementById('lmRecentFeed');
+                    if (feed && list.length > 0) {
+                        feed.replaceChildren();
+                        list.slice(0, 3).forEach((item) => {
+                            const row = document.createElement('div');
+                            row.className = 'tf-lm-feed-row';
+                            const userWrap = document.createElement('div');
+                            userWrap.className = 'tf-lm-feed-user';
+                            const nameSpan = document.createElement('span');
+                            nameSpan.className = 'tf-lm-feed-name';
+                            nameSpan.textContent = item.student_name || item.name || 'Student';
+                            const timeSpan = document.createElement('span');
+                            timeSpan.className = 'tf-lm-feed-time tf-mono';
+                            timeSpan.textContent = ' · ' + (item.time_in || item.time || '');
+                            userWrap.append(nameSpan, timeSpan);
+                            const badge = document.createElement('span');
+                            badge.className = 'tf-status-tag ' + (item.status === 'Late' ? 'is-amber' : 'is-emerald');
+                            badge.textContent = item.status || 'Present';
+                            row.append(userWrap, badge);
+                            feed.appendChild(row);
+                        });
+                    }
+                } catch (e) {}
+            };
+            setInterval(pollClockins, 12000);
+        }
+
+        endBtn.addEventListener('click', async () => {
+            if (endBtn.disabled) return;
+            if (typeof window.tfConfirm === 'function') {
+                const res = await window.tfConfirm({
+                    title: 'End Live QR Session?',
+                    subtitle: subjectCode,
+                    message: 'Students will no longer be able to scan or enter this session code once ended.',
+                    confirmText: 'End Session',
+                    tone: 'danger',
+                });
+                if (!res.confirmed) return;
+            }
+            endBtn.disabled = true;
+            endBtn.textContent = 'Ending…';
+            try {
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                const res = await fetch('{{ route('teacher.qr.stop') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({ session_id: Number(sessionId), subject_code: subjectCode }),
+                });
+                if (res.ok) {
+                    window.location.reload();
+                    return;
+                }
+            } catch (e) {}
+            endBtn.disabled = false;
+            endBtn.textContent = 'End Session';
+        });
+    }
 })();
 
 // Guard inline Dashboard excuse Approve / Decline forms against accidental taps & double-submits
