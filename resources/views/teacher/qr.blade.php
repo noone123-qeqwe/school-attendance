@@ -278,9 +278,6 @@
             'qrDockPartial' => null,
             'footerPartial' => 'partials.live-monitor-teacher-footer',
         ])
-
-        {{-- Restored Manual Geofence Control HUD (Idle + Active Session) --}}
-        <div id="locationStatus" class="lam-geo-hud" aria-live="polite"></div>
     </div>
 </div>
 
@@ -436,7 +433,6 @@ const openProjectorFromQrBtn = document.getElementById('openProjectorFromQrBtn')
 const timelineDetails = document.getElementById('sessionTimelineDetails');
 const timelineList = document.getElementById('sessionTimelineList');
 const monitorRoot = document.getElementById('liveAttendanceMonitor');
-const locationStatus = document.getElementById('locationStatus');
 
 const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
     ? new window.LiveAttendanceMonitor(monitorRoot, {
@@ -579,8 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 30000);
     }
 
-    renderLocationHUD();
-    if (!currentSession && GPS_VERIFICATION_ENABLED && selectedRadius > 0 && selectedLocationSource === 'device') {
+    if (!currentSession && GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0) {
         captureTeacherLocation();
     }
     subscribeToTeacherAttendanceUpdates();
@@ -738,7 +733,6 @@ function enterActiveMonitorState(sessionData) {
         sessionId: sessionData.session_id || sessionData.id,
         startedAt: sessionData.session_started_at || 'Just now',
     });
-    renderLocationHUD();
     updateSessionTimeline({ forcePreview: true });
 }
 
@@ -784,82 +778,59 @@ function updateQrDockControls() {
     }
 }
 
-// Start session (manual geofence center & radius: 50m / 100m / 200m / Off)
+// Start session (silent automatic geofence resolution capped to 50m / 100m / 200m)
 startBtn.addEventListener('click', async () => {
     try {
         startBtn.disabled = true;
-        startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Starting...';
+        startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Starting session...';
 
-        const effectiveStartRadius = GPS_VERIFICATION_ENABLED ? selectedRadius : 0;
+        const sendStartRequest = async (geoPlan) => {
+            const bodyPayload = {
+                subject_code: '{{ $subject->code }}',
+                classroom_lat: geoPlan.lat,
+                classroom_lng: geoPlan.lng,
+                teacher_accuracy: geoPlan.accuracy,
+                teacher_location_timestamp_ms: geoPlan.timestamp,
+                location_source: geoPlan.source,
+                radius_meters: geoPlan.radius
+            };
 
-        // A device center needs a fresh accurate fix. The configured campus anchor is an explicit alternative.
-        if (effectiveStartRadius > 0 && selectedLocationSource === 'device') {
-            startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Getting accurate location...';
-            teacherLocation = await captureTeacherLocation(effectiveStartRadius);
-        }
+            const response = await fetch('{{ route("teacher.qr.start") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': getQrCsrfToken(),
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify(bodyPayload)
+            });
 
-        if (effectiveStartRadius > 0 && selectedLocationSource === 'campus_anchor' && !CAMPUS_GPS_ANCHOR) {
-            showTeacherToast('A campus GPS anchor is not configured. Ask an administrator to set and verify it first.', 'warning');
-            return;
-        }
-
-        // When using the device as center, require a fresh accurate location.
-        if (effectiveStartRadius > 0 && selectedLocationSource === 'device' && !teacherLocation) {
-            showTeacherToast('A fresh, stable device location is required. Check location services, retry, or choose the campus anchor.', 'warning');
-            renderStatusAlert(
-                'qr-alert-warning',
-                'bi-geo-alt-fill',
-                '#f59e0b',
-                'bi-exclamation-triangle',
-                'Device Location Unavailable',
-                ['Geofencing uses your device as the central reference location. Allow browser location permissions and retry, choose the configured campus anchor, or disable geofencing if your school permits it.']
-            );
-            renderLocationHUD();
-            return;
-        }
-
-        const usingCampusAnchor = effectiveStartRadius > 0 && selectedLocationSource === 'campus_anchor';
-        const lat = effectiveStartRadius > 0 && !usingCampusAnchor ? teacherLocation.latitude : null;
-        const lng = effectiveStartRadius > 0 && !usingCampusAnchor ? teacherLocation.longitude : null;
-
-        const bodyPayload = {
-            subject_code: '{{ $subject->code }}',
-            classroom_lat: lat,
-            classroom_lng: lng,
-            teacher_accuracy: effectiveStartRadius > 0 && !usingCampusAnchor ? teacherLocation.accuracy : null,
-            teacher_location_timestamp_ms: effectiveStartRadius > 0 && !usingCampusAnchor ? teacherLocation.timestamp : null,
-            location_source: usingCampusAnchor ? 'campus_anchor' : 'device',
-            radius_meters: effectiveStartRadius
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok && !data.message) {
+                data.message = response.status === 419
+                    ? 'Your session expired. Refresh the page and try again.'
+                    : (response.status === 429
+                        ? 'Too many requests. Please wait a moment and try again.'
+                        : 'Server error (' + response.status + '). Please try again.');
+            }
+            return { response, data };
         };
 
-        const response = await fetch('{{ route("teacher.qr.start") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': getQrCsrfToken(),
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify(bodyPayload)
-        });
+        let geoPlan = await resolveSessionGeofence({ forceFresh: false });
+        let { response, data } = await sendStartRequest(geoPlan);
 
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok && !data.message) {
-            data.message = response.status === 419
-                ? 'Your session expired. Refresh the page and try again.'
-                : (response.status === 429
-                    ? 'Too many requests. Please wait a moment and try again.'
-                    : 'Server error (' + response.status + '). Please try again.');
+        if (!data.success && response.status === 422 && geoPlan.radius > 0 && geoPlan.source === 'device' && /expired|stale|fresh/i.test(String(data.message || ''))) {
+            startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Refreshing location...';
+            geoPlan = await resolveSessionGeofence({ forceFresh: true });
+            ({ response, data } = await sendStartRequest(geoPlan));
         }
 
         if (data.success) {
             currentSession = data;
-            selectedLocationSource = data.location_source || (usingCampusAnchor ? 'campus_anchor' : 'device');
-            if (data.radius_meters !== undefined && data.radius_meters !== null) {
-                selectedRadius = Number(data.radius_meters);
-            } else {
-                selectedRadius = effectiveStartRadius;
-            }
-            renderLocationHUD();
+            selectedLocationSource = data.location_source || geoPlan.source || 'device';
+            selectedRadius = (data.radius_meters !== undefined && data.radius_meters !== null)
+                ? Number(data.radius_meters)
+                : geoPlan.radius;
 
             const ticker = document.getElementById('projectorRecentChips');
             if (ticker) {
@@ -878,8 +849,10 @@ startBtn.addEventListener('click', async () => {
             const startToastMsg = !GPS_VERIFICATION_ENABLED
                 ? 'Live Attendance Monitor is active.'
                 : (selectedRadius <= 0
-                    ? 'Live Attendance Monitor started with geofencing disabled.'
-                    : 'Live Attendance Monitor started using the ' + (selectedLocationSource === 'campus_anchor' ? 'campus anchor' : 'device location') + ' (' + selectedRadius + 'm).');
+                    ? 'Live Attendance Monitor started (device GPS unavailable — geofence paused).'
+                    : (selectedLocationSource === 'campus_anchor'
+                        ? `Live Attendance Monitor active (${selectedRadius}m campus geofence).`
+                        : `Live Attendance Monitor active (${selectedRadius}m classroom geofence).`));
             showTeacherToast(startToastMsg, 'success');
         } else {
             renderStatusAlert('qr-alert-warning', 'bi-exclamation-triangle-fill', '#f59e0b', 'bi-exclamation-triangle', 'Cannot Start Session', [data.message || 'Unable to start session.']);
@@ -1319,7 +1292,6 @@ function returnToInactiveState(summaryNotice = null) {
     if (timelineDetails) timelineDetails.open = false;
 
     updateGeneratorChip('');
-    renderLocationHUD();
 
     if (summaryNotice) {
         renderStatusAlert(
@@ -1335,7 +1307,7 @@ function returnToInactiveState(summaryNotice = null) {
         checkScheduleStatus();
     }
 
-    if (GPS_VERIFICATION_ENABLED && selectedRadius > 0 && selectedLocationSource === 'device') {
+    if (GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0) {
         captureTeacherLocation();
     }
     scheduleCheckInterval = setInterval(() => {
@@ -1596,221 +1568,21 @@ function showTeacherToast(message, type = 'info') {
     }
 }
 
-// ── Restored Manual Teacher Geofence Controls (50m / 100m / 200m / Off) ─────
+// ── Silent Automatic Classroom Geofencing (50m / 100m / 200m cap) ───────────
 const TEACHER_PRECISE_ACCURACY_METERS = 50;
-const TEACHER_MAX_LARGE_RADIUS_ACCURACY_METERS = 250;
+const TEACHER_MEDIUM_ACCURACY_METERS = 75;
+const TEACHER_MAX_INDOOR_ACCURACY_METERS = 250;
+const TEACHER_FRESH_REUSE_WINDOW_MS = 10000;
 
-function getMaxTeacherAccuracyForRadius(radius) {
-    const r = Number(radius);
-    if (!Number.isFinite(r) || r <= 50) {
-        return TEACHER_PRECISE_ACCURACY_METERS;
+function computeIndoorRadiusForAccuracy(accuracyMeters) {
+    const acc = Number(accuracyMeters);
+    if (!Number.isFinite(acc) || acc <= TEACHER_PRECISE_ACCURACY_METERS) {
+        return DEFAULT_GPS_RADIUS;
     }
-    return Math.min(TEACHER_MAX_LARGE_RADIUS_ACCURACY_METERS, Math.max(TEACHER_PRECISE_ACCURACY_METERS, Math.round(r * 0.75 * 10) / 10));
-}
-
-async function syncSessionClassroomLocation(sessionId, changes) {
-    try {
-        const payload = { session_id: sessionId, ...changes };
-
-        const res = await fetch('{{ route("teacher.qr.update-location") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': getQrCsrfToken(),
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok && !data.message) {
-            data.message = res.status === 419
-                ? 'Your session expired. Refresh the page and try again.'
-                : (res.status === 429
-                    ? 'Too many location updates. Please wait a moment and try again.'
-                    : 'Unable to update the session location (' + res.status + ').');
-        }
-        if (data.success) {
-            if (currentSession) {
-                currentSession.classroom_lat = data.classroom_lat;
-                currentSession.classroom_lng = data.classroom_lng;
-                currentSession.location_source = data.location_source || 'device';
-                currentSession.radius_meters = data.radius_meters;
-            }
-            selectedLocationSource = data.location_source || 'device';
-            if (data.radius_meters !== undefined && data.radius_meters !== null) {
-                selectedRadius = Number(data.radius_meters);
-            }
-            renderLocationHUD();
-            return true;
-        }
-        showTeacherToast(data.message || 'Unable to update the session location.', 'warning');
-    } catch (e) {
-        console.warn('Failed to sync session location:', e);
-        showTeacherToast('Unable to update the session location. Please retry.', 'warning');
+    if (acc <= TEACHER_MEDIUM_ACCURACY_METERS) {
+        return Math.max(DEFAULT_GPS_RADIUS, 100);
     }
-    return false;
-}
-
-function renderLocationHUD(state) {
-    if (!locationStatus) return;
-
-    const isAcquiring = state === 'acquiring';
-    const usingCampusAnchor = selectedLocationSource === 'campus_anchor';
-    const savedCenter = currentSession && currentSession.classroom_lat !== null && currentSession.classroom_lng !== null
-        ? { latitude: Number(currentSession.classroom_lat), longitude: Number(currentSession.classroom_lng) }
-        : null;
-    const center = usingCampusAnchor ? CAMPUS_GPS_ANCHOR : (savedCenter || teacherLocation);
-    const hasCoords = Boolean(center && Number.isFinite(center.latitude) && Number.isFinite(center.longitude));
-    const radiusLabel = selectedRadius <= 0 ? 'Disabled' : selectedRadius + 'm';
-
-    if (!GPS_VERIFICATION_ENABLED) {
-        locationStatus.innerHTML = `
-            <div class="lam-geo-card is-disabled">
-                <div class="lam-geo-head">
-                    <div class="lam-geo-title-wrap">
-                        <span class="lam-geo-icon is-info"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i></span>
-                        <span class="lam-geo-title">Geofence: Disabled by Administrator</span>
-                    </div>
-                </div>
-                <div class="lam-geo-foot">
-                    <div class="lam-geo-meta">
-                        GPS geofencing is turned off in school settings. You can start and run this attendance session without device location capture.
-                    </div>
-                </div>
-            </div>
-        `;
-        return;
-    }
-
-    const iconClass = isAcquiring
-        ? 'is-acquiring'
-        : (selectedRadius <= 0 ? 'is-off' : (hasCoords ? 'is-active' : 'is-warn'));
-
-    const statusTitle = isAcquiring
-        ? 'Getting accurate device location...'
-        : (selectedRadius <= 0
-            ? 'Geofence: Disabled'
-            : (hasCoords
-                ? (usingCampusAnchor ? 'Campus Anchor Geofence: Active (' : 'Teacher Device Geofence: Active (') + radiusLabel + ')'
-                : (CAMPUS_GPS_ANCHOR ? 'Choose a location center' : 'Teacher Device Geofence: Location Needed')));
-
-    const metaCopy = isAcquiring
-        ? '<span>Detecting device coordinates... You can also switch to the configured campus anchor or adjust radius now.</span>'
-        : (hasCoords
-            ? `<span><strong>${usingCampusAnchor ? 'Configured campus anchor' : (savedCenter ? 'Saved session center' : 'Device preview')}:</strong> <span class="lam-mono">${center.latitude.toFixed(6)}, ${center.longitude.toFixed(6)}</span>${!usingCampusAnchor && !savedCenter && teacherLocation ? ' <span class="lam-mono">(±' + Math.round(teacherLocation.accuracy) + 'm)</span>' : ''} &mdash; ${usingCampusAnchor ? 'Students are checked against the admin-configured campus point.' : (savedCenter ? 'This center stays fixed until you update it.' : 'A new reading is required when starting the session.')}</span>`
-            : (selectedRadius <= 0
-                ? '<span>Students anywhere (home/remote/labs) can record attendance without location restrictions.</span>'
-                : `<span><i class="bi bi-exclamation-triangle-fill lam-geo-warn-ico" aria-hidden="true"></i> ${escapeHtml(teacherLocationIssue || 'Device location not detected. Allow browser location access or select the configured campus anchor.')}</span>`));
-
-    const radiusPresets = [50, 100, 200];
-    if (selectedRadius > 0 && !radiusPresets.includes(selectedRadius)) {
-        radiusPresets.push(selectedRadius);
-        radiusPresets.sort((a, b) => a - b);
-    }
-
-    const presetButtonsHtml = radiusPresets.map((r) => `
-        <button type="button"
-                class="lam-geo-seg-btn ${selectedRadius === r ? 'is-active' : ''}"
-                data-geo-radius="${r}"
-                aria-pressed="${selectedRadius === r ? 'true' : 'false'}">${r}m</button>
-    `).join('');
-
-    locationStatus.innerHTML = `
-        <div class="lam-geo-card">
-            <div class="lam-geo-head">
-                <div class="lam-geo-title-wrap">
-                    ${isAcquiring
-                        ? '<span class="lam-geo-icon is-acquiring"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span>'
-                        : `<span class="lam-geo-icon ${iconClass}"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i></span>`}
-                    <span class="lam-geo-title">${statusTitle}</span>
-                </div>
-                <div class="lam-geo-actions">
-                    ${CAMPUS_GPS_ANCHOR ? `<button type="button" class="lam-geo-btn is-info" data-geo-action="toggle-source">
-                        <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                        <span>${usingCampusAnchor ? 'Use Device GPS' : 'Use Campus Anchor'}</span>
-                    </button>` : ''}
-                    <button type="button" class="lam-geo-btn is-accent" data-geo-action="recalibrate" ${usingCampusAnchor ? 'disabled title="Campus anchor selected"' : ''}>
-                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-                        <span>${currentSession ? 'Refresh/Update Location' : 'Retry Device GPS'}</span>
-                    </button>
-                    <button type="button" class="lam-geo-btn ${selectedRadius <= 0 ? 'is-enable' : ''}" data-geo-action="toggle-disable">
-                        <i class="bi bi-slash-circle" aria-hidden="true"></i>
-                        <span>${selectedRadius <= 0 ? 'Enable Geofence' : 'Disable Geofence'}</span>
-                    </button>
-                </div>
-            </div>
-
-            <div class="lam-geo-foot">
-                <div class="lam-geo-meta">${metaCopy}</div>
-                <div class="lam-geo-radius-wrap">
-                    <span class="lam-geo-radius-label">Radius:</span>
-                    <div class="lam-geo-seg" role="group" aria-label="Geofence radius">
-                        ${presetButtonsHtml}
-                        <button type="button"
-                                class="lam-geo-seg-btn is-off-btn ${selectedRadius <= 0 ? 'is-active-off' : ''}"
-                                data-geo-radius="0"
-                                aria-pressed="${selectedRadius <= 0 ? 'true' : 'false'}">Off</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-}
-
-locationStatus?.addEventListener('click', (event) => {
-    const actionBtn = event.target.closest('[data-geo-action]');
-    if (actionBtn) {
-        const action = actionBtn.getAttribute('data-geo-action');
-        if (action === 'toggle-source') toggleLocationSource();
-        else if (action === 'recalibrate') recalibrateLocation();
-        else if (action === 'toggle-disable') toggleGeofenceDisable();
-        return;
-    }
-
-    const radiusBtn = event.target.closest('[data-geo-radius]');
-    if (radiusBtn) {
-        const radius = Number(radiusBtn.getAttribute('data-geo-radius'));
-        if (Number.isFinite(radius)) {
-            setSessionRadius(radius);
-        }
-    }
-});
-
-async function recalibrateLocation() {
-    if (selectedLocationSource === 'campus_anchor') {
-        if (!CAMPUS_GPS_ANCHOR) {
-            showTeacherToast('A campus GPS anchor is not configured. Ask an administrator to set it first.', 'warning');
-            return false;
-        }
-        if (currentSession && currentSession.session_id) {
-            const updated = await syncSessionClassroomLocation(currentSession.session_id, { location_source: 'campus_anchor' });
-            if (updated) showTeacherToast('Session center updated to the configured campus anchor.', 'success');
-            return updated;
-        } else {
-            renderLocationHUD();
-            return true;
-        }
-    }
-    const targetRadius = selectedRadius > 0 ? selectedRadius : DEFAULT_GPS_RADIUS;
-    const freshLocation = await captureTeacherLocation(targetRadius);
-    if (!freshLocation) {
-        showTeacherToast(teacherLocationIssue || 'Unable to get an accurate device location. Please retry.', 'warning');
-        return false;
-    }
-    if (currentSession && currentSession.session_id) {
-        const updated = await syncSessionClassroomLocation(currentSession.session_id, {
-            classroom_lat: freshLocation.latitude,
-            classroom_lng: freshLocation.longitude,
-            teacher_accuracy: freshLocation.accuracy,
-            teacher_location_timestamp_ms: freshLocation.timestamp,
-            location_source: 'device'
-        });
-        if (updated) showTeacherToast('Session center updated to this device’s current location.', 'success');
-        return updated;
-    } else {
-        showTeacherToast('Device location ready. Starting a session will take another fresh reading.', 'success');
-        return true;
-    }
+    return Math.max(DEFAULT_GPS_RADIUS, 200);
 }
 
 let teacherGeoAbortController = null;
@@ -1822,82 +1594,7 @@ function abortTeacherLocationCapture() {
     }
 }
 
-async function toggleLocationSource() {
-    if (!CAMPUS_GPS_ANCHOR) {
-        showTeacherToast('A campus GPS anchor is not configured. Ask an administrator to set it first.', 'warning');
-        return;
-    }
-    abortTeacherLocationCapture();
-    const previousSource = selectedLocationSource;
-    selectedLocationSource = selectedLocationSource === 'campus_anchor' ? 'device' : 'campus_anchor';
-    renderLocationHUD();
-    if (currentSession && currentSession.session_id) {
-        const ok = await recalibrateLocation();
-        if (!ok) {
-            selectedLocationSource = previousSource;
-            renderLocationHUD();
-        }
-    } else if (selectedLocationSource === 'device' && selectedRadius > 0) {
-        captureTeacherLocation(selectedRadius);
-    }
-}
-
-async function setSessionRadius(radius) {
-    if (radius <= 0) abortTeacherLocationCapture();
-    if (currentSession && currentSession.session_id) {
-        const payload = { radius_meters: radius };
-        if (radius > 0 && (currentSession.classroom_lat === null || currentSession.classroom_lng === null)) {
-            if (selectedLocationSource === 'campus_anchor' && CAMPUS_GPS_ANCHOR) {
-                payload.location_source = 'campus_anchor';
-            } else {
-                const freshLocation = await captureTeacherLocation(radius);
-                if (!freshLocation) {
-                    showTeacherToast('Update the device location or select the campus anchor before enabling the geofence.', 'warning');
-                    renderLocationHUD();
-                    return;
-                }
-                payload.classroom_lat = freshLocation.latitude;
-                payload.classroom_lng = freshLocation.longitude;
-                payload.teacher_accuracy = freshLocation.accuracy;
-                payload.teacher_location_timestamp_ms = freshLocation.timestamp;
-                payload.location_source = 'device';
-            }
-        }
-        if (!await syncSessionClassroomLocation(currentSession.session_id, payload)) return;
-        showTeacherToast('Geofence radius set to ' + (radius <= 0 ? 'Disabled' : radius + 'm'), 'success');
-        return;
-    }
-
-    selectedRadius = radius;
-    const maxAllowedAcc = getMaxTeacherAccuracyForRadius(radius);
-    if (radius > 0 && selectedLocationSource === 'device') {
-        if (teacherLocation && Number.isFinite(teacherLocation.accuracy) && teacherLocation.accuracy > maxAllowedAcc) {
-            teacherLocation = null;
-            captureTeacherLocation(radius);
-            return;
-        }
-        if (!teacherLocation) {
-            captureTeacherLocation(radius);
-            return;
-        }
-    }
-    renderLocationHUD();
-}
-
-function toggleGeofenceDisable() {
-    if (selectedRadius <= 0) {
-        setSessionRadius(DEFAULT_GPS_RADIUS);
-    } else {
-        setSessionRadius(0);
-    }
-}
-
-window.recalibrateLocation = recalibrateLocation;
-window.toggleLocationSource = toggleLocationSource;
-window.setSessionRadius = setSessionRadius;
-window.toggleGeofenceDisable = toggleGeofenceDisable;
-
-function captureStandardWifiFallback(signal, maxAcceptableAccuracy) {
+function captureStandardWifiFallback(signal) {
     if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
         return Promise.resolve(null);
     }
@@ -1922,7 +1619,7 @@ function captureStandardWifiFallback(signal, maxAcceptableAccuracy) {
                     const sample = window.GpsSampler && typeof window.GpsSampler.normalizeSample === 'function'
                         ? window.GpsSampler.normalizeSample(pos)
                         : null;
-                    if (!sample || sample.acc > maxAcceptableAccuracy) {
+                    if (!sample || sample.acc > TEACHER_MAX_INDOOR_ACCURACY_METERS) {
                         done(null);
                         return;
                     }
@@ -1939,7 +1636,7 @@ function captureStandardWifiFallback(signal, maxAcceptableAccuracy) {
                     });
                 },
                 () => done(null),
-                { enableHighAccuracy: false, timeout: 3500, maximumAge: 5000 }
+                { enableHighAccuracy: false, timeout: 3000, maximumAge: 5000 }
             );
         } catch (_) {
             done(null);
@@ -1947,11 +1644,10 @@ function captureStandardWifiFallback(signal, maxAcceptableAccuracy) {
     });
 }
 
-function captureTeacherLocation(targetRadius = selectedRadius) {
+function captureTeacherLocation() {
     if (!navigator.geolocation || !window.GpsSampler) {
         teacherLocation = null;
-        teacherLocationIssue = 'Location services are unavailable in this browser. Use HTTPS and enable device location.';
-        renderLocationHUD();
+        teacherLocationIssue = 'unavailable';
         return Promise.resolve(null);
     }
 
@@ -1959,56 +1655,117 @@ function captureTeacherLocation(targetRadius = selectedRadius) {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     teacherGeoAbortController = controller;
     const requestSerial = locationRequestSerial;
-    const effectiveRadius = Number(targetRadius) > 0 ? Number(targetRadius) : DEFAULT_GPS_RADIUS;
-    const maxAcceptableAccuracy = getMaxTeacherAccuracyForRadius(effectiveRadius);
-
     teacherLocation = null;
     teacherLocationIssue = '';
-    renderLocationHUD('acquiring');
 
     return window.GpsSampler.capturePosition({
         signal: controller ? controller.signal : undefined,
-        timeoutMs: 12000,
-        settleMs: 3000,
-        targetAccuracy: 15,
-        singleImmediateAccuracy: 20,
-        maxAcceptableAccuracy,
+        timeoutMs: 4500,
+        settleMs: 1200,
+        targetAccuracy: 25,
+        singleImmediateAccuracy: 25,
+        maxAcceptableAccuracy: TEACHER_MAX_INDOOR_ACCURACY_METERS,
         minClusterSamples: 2,
         allowSingleFallback: true,
-        requireClusterIfDisagreeing: effectiveRadius <= 50,
+        requireClusterIfDisagreeing: false,
         maxSamples: 5,
     }).then(async (result) => {
         if (requestSerial !== locationRequestSerial || result.reason === 'aborted') return null;
 
-        if (result.ok && result.fix && Number.isFinite(result.fix.acc) && result.fix.acc <= maxAcceptableAccuracy) {
+        if (result.ok && result.fix && Number.isFinite(result.fix.acc) && result.fix.acc <= TEACHER_MAX_INDOOR_ACCURACY_METERS) {
             teacherLocation = {
                 latitude: result.fix.lat,
                 longitude: result.fix.lng,
                 accuracy: result.fix.acc,
                 timestamp: result.fix.timestamp,
             };
-        } else if (effectiveRadius > 50 && result.reason !== 'permission_denied') {
-            const wifiFix = await captureStandardWifiFallback(controller ? controller.signal : undefined, maxAcceptableAccuracy);
+        } else if (result.reason !== 'permission_denied') {
+            const wifiFix = await captureStandardWifiFallback(controller ? controller.signal : undefined);
             if (requestSerial !== locationRequestSerial) return null;
             if (wifiFix) {
                 teacherLocation = wifiFix;
+            } else {
+                teacherLocation = null;
+                teacherLocationIssue = result.reason || 'unavailable';
             }
-        }
-
-        if (!teacherLocation) {
-            teacherLocationIssue = result.reason === 'permission_denied'
-                ? 'Location permission denied. Allow location access in your browser and retry.'
-                : (result.reason === 'unstable'
-                    ? 'Device GPS readings did not agree closely enough. Hold steady near a window or use the campus anchor.'
-                    : (Number.isFinite(result.bestRawAccuracy)
-                        ? `Device location is weak or unstable (best accuracy ±${Math.round(result.bestRawAccuracy)}m; max ±${Math.round(maxAcceptableAccuracy)}m for ${effectiveRadius}m radius). Keep Wi-Fi enabled, move near a window, or adjust radius.`
-                        : 'Could not get a fresh device location. Check browser permission and device location, then retry.'));
+        } else {
+            teacherLocation = null;
+            teacherLocationIssue = 'permission_denied';
         }
 
         if (teacherGeoAbortController === controller) teacherGeoAbortController = null;
-        renderLocationHUD();
         return teacherLocation;
     });
+}
+
+async function resolveSessionGeofence({ forceFresh = false } = {}) {
+    if (!GPS_VERIFICATION_ENABLED || DEFAULT_GPS_RADIUS <= 0) {
+        return { source: 'device', radius: 0, lat: null, lng: null, accuracy: null, timestamp: null };
+    }
+
+    const canReusePrefetched = !forceFresh
+        && teacherLocation
+        && Number.isFinite(teacherLocation.latitude)
+        && Number.isFinite(teacherLocation.longitude)
+        && Number.isFinite(teacherLocation.accuracy)
+        && teacherLocation.accuracy <= TEACHER_MAX_INDOOR_ACCURACY_METERS
+        && Number.isFinite(teacherLocation.timestamp)
+        && (Date.now() - teacherLocation.timestamp) >= -5000
+        && (Date.now() - teacherLocation.timestamp) <= TEACHER_FRESH_REUSE_WINDOW_MS;
+
+    let fix = canReusePrefetched ? teacherLocation : null;
+    if (!fix) {
+        startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Acquiring location...';
+        fix = await captureTeacherLocation();
+    }
+
+    // Tier 1: Precise device GPS (<= 50m) -> exact default classroom radius (50m)
+    if (fix && fix.accuracy <= TEACHER_PRECISE_ACCURACY_METERS) {
+        selectedLocationSource = 'device';
+        selectedRadius = DEFAULT_GPS_RADIUS;
+        return {
+            source: 'device',
+            radius: DEFAULT_GPS_RADIUS,
+            lat: fix.latitude,
+            lng: fix.longitude,
+            accuracy: fix.accuracy,
+            timestamp: fix.timestamp,
+        };
+    }
+
+    // Tier 2: Verified Admin Campus Anchor -> exact default classroom radius (50m)
+    if (CAMPUS_GPS_ANCHOR) {
+        selectedLocationSource = 'campus_anchor';
+        selectedRadius = DEFAULT_GPS_RADIUS;
+        return {
+            source: 'campus_anchor',
+            radius: DEFAULT_GPS_RADIUS,
+            lat: null,
+            lng: null,
+            accuracy: null,
+            timestamp: null,
+        };
+    }
+
+    // Tier 3: Indoor laptop Wi-Fi (51m..250m) -> capped to 100m / 200m presets (never 300m)
+    if (fix && fix.accuracy <= TEACHER_MAX_INDOOR_ACCURACY_METERS) {
+        const indoorRadius = computeIndoorRadiusForAccuracy(fix.accuracy);
+        selectedLocationSource = 'device';
+        selectedRadius = indoorRadius;
+        return {
+            source: 'device',
+            radius: indoorRadius,
+            lat: fix.latitude,
+            lng: fix.longitude,
+            accuracy: fix.accuracy,
+            timestamp: fix.timestamp,
+        };
+    }
+
+    // Tier 4: Geolocation blocked/unavailable and no campus anchor -> graceful pause
+    selectedLocationSource = 'device';
+    selectedRadius = 0;
+    return { source: 'device', radius: 0, lat: null, lng: null, accuracy: null, timestamp: null };
 }
 
 // Keyboard shortcuts: 'Q', 'F', or 'P' to show QR code fullscreen, 'Escape' to close
