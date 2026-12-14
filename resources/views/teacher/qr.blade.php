@@ -276,7 +276,6 @@
             'initiallyVisible' => $hasActiveSession,
             'initialStartedAt' => $activeSessionPayload['session_started_at'] ?? null,
             'qrDockPartial' => null,
-            'footerPartial' => 'partials.live-monitor-teacher-footer',
         ])
     </div>
 </div>
@@ -430,8 +429,6 @@ const emergencyQrBtn = document.getElementById('emergencyQrBtn');
 const copyLinkBtn = document.getElementById('copyLinkBtn');
 const copyCodeBtn = document.getElementById('copyCodeBtn');
 const openProjectorFromQrBtn = document.getElementById('openProjectorFromQrBtn');
-const timelineDetails = document.getElementById('sessionTimelineDetails');
-const timelineList = document.getElementById('sessionTimelineList');
 const monitorRoot = document.getElementById('liveAttendanceMonitor');
 
 const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
@@ -454,15 +451,6 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
                 ? ' via Peer Biometric'
                 : (student.has_captured_selfie ? ' with selfie' : '');
             showTeacherToast(`${student.name} checked in (${student.status})${channelNote}`, 'success');
-            const previewEl = document.getElementById('sessionTimelinePreview');
-            if (previewEl) {
-                const distNote = student.distance ? ` · ${student.distance} GPS verified` : '';
-                const viaNote = student.verification_channel === 'peer_biometric'
-                    ? 'via Peer Biometric'
-                    : (student.has_captured_selfie ? 'via QR & Selfie' : 'via QR scan');
-                previewEl.textContent = `${student.time || 'Just now'} · ${student.name} marked ${student.status} ${viaNote}${distNote}`;
-            }
-            updateSessionTimeline({ forcePreview: true });
         },
         onSessionEnded: () => {
             if (currentSession && currentSession.active !== false) {
@@ -503,64 +491,6 @@ function updateGeneratorChip(name) {
         label.hidden = true;
     }
 }
-
-function formatTimelineLine(event) {
-    const label = String(event.action || 'event').replaceAll('_', ' ');
-    const timeStr = event.at
-        ? new Date(event.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : '';
-    return `${timeStr} · ${label}`
-        + (event.actor ? ` · ${event.actor}` : '')
-        + (event.reason ? ` · ${event.reason}` : '');
-}
-
-async function updateSessionTimeline(options = {}) {
-    const forcePreview = Boolean(options && options.forcePreview);
-    if (!currentSession || (!timelineDetails?.open && !forcePreview)) return;
-    const sessionId = currentSession.session_id || currentSession.id;
-    const template = @json(route('teacher.qr.timeline', ['session' => '__SESSION__']));
-    const previewEl = document.getElementById('sessionTimelinePreview');
-    try {
-        const response = await fetch(template.replace('__SESSION__', encodeURIComponent(sessionId)), {
-            credentials: 'same-origin', headers: { 'Accept': 'application/json' }
-        });
-        if (!response.ok) throw new Error('Activity unavailable');
-        const data = await response.json().catch(() => ({ events: [] }));
-        const events = Array.isArray(data.events) ? data.events : [];
-        if (previewEl) {
-            previewEl.textContent = events.length > 0
-                ? formatTimelineLine(events[0])
-                : 'Session active · Waiting for check-in activity…';
-        }
-        if (timelineList) {
-            timelineList.replaceChildren();
-            if (!events.length) {
-                const item = document.createElement('li');
-                item.className = 'lam-activity-empty';
-                item.textContent = 'No activity recorded yet.';
-                timelineList.append(item);
-            }
-            events.forEach((event) => {
-                const item = document.createElement('li');
-                item.className = 'lam-activity-item';
-                item.textContent = formatTimelineLine(event);
-                timelineList.append(item);
-            });
-        }
-        const updatedEl = document.getElementById('sessionTimelineUpdated');
-        if (updatedEl && data.updated_at) {
-            updatedEl.textContent = 'Last updated ' + new Date(data.updated_at).toLocaleTimeString();
-        }
-    } catch (_) {
-        const updatedEl = document.getElementById('sessionTimelineUpdated');
-        if (updatedEl && timelineDetails?.open) {
-            updatedEl.textContent = 'Activity unavailable. Reopen to retry.';
-        }
-    }
-}
-timelineDetails?.addEventListener('toggle', () => {
-    if (timelineDetails.open) updateSessionTimeline({ forcePreview: true });
-});
 
 document.addEventListener('DOMContentLoaded', () => {
     if (currentSession) {
@@ -733,7 +663,6 @@ function enterActiveMonitorState(sessionData) {
         sessionId: sessionData.session_id || sessionData.id,
         startedAt: sessionData.session_started_at || 'Just now',
     });
-    updateSessionTimeline({ forcePreview: true });
 }
 
 function updateHeaderCodeRing(remainingSecs, totalTtl) {
@@ -1445,19 +1374,16 @@ function subscribeToTeacherAttendanceUpdates() {
                 if (!currentSession || !payload || payload.subject_code !== '{{ $subject->code }}') return;
                 if (payload.type === 'clock_in') {
                     liveMonitor?.scheduleRefresh();
-                    updateSessionTimeline();
                 }
             })
             .listen('.attendance.peer.verified', (payload) => {
                 if (!currentSession || !payload || payload.session_id !== (currentSession.session_id || currentSession.id)) return;
                 liveMonitor?.scheduleRefresh();
-                updateSessionTimeline();
             })
             .listen('.attendance.qr.changed', (payload) => {
                 if (!currentSession || currentSession.active === false || payload.session_id !== (currentSession.session_id || currentSession.id)) return;
                 performAutoRefresh(false);
                 liveMonitor?.scheduleRefresh();
-                updateSessionTimeline();
             })
             .listen('.attendance.session.changed', (payload) => {
                 if (!currentSession || payload.session_id !== (currentSession.session_id || currentSession.id)) return;
@@ -1471,12 +1397,10 @@ function subscribeToTeacherAttendanceUpdates() {
                     currentSession.session_end = payload.session_ends_at;
                     startSessionTimer(payload.session_ends_at);
                 }
-                updateSessionTimeline();
             })
             .listen('.attendance.scan.alert', (payload) => {
                 if (!currentSession || payload.session_id !== (currentSession.session_id || currentSession.id)) return;
                 showTeacherToast('Attendance scan alert: ' + String(payload.reason || '').replaceAll('_', ' '), 'warning');
-                updateSessionTimeline();
             });
 
         const connection = echoInstance.connector?.pusher?.connection;
@@ -1490,7 +1414,6 @@ function subscribeToTeacherAttendanceUpdates() {
                 try { connection.connect(); } catch (_) {}
                 if (currentSession && currentSession.active !== false) {
                     liveMonitor?.fetchNow();
-                    updateSessionTimeline();
                 }
                 reconnectDelay = Math.min(reconnectDelay * 2, 8000);
                 scheduleReconnect();
@@ -1504,7 +1427,6 @@ function subscribeToTeacherAttendanceUpdates() {
             if (currentSession && currentSession.active !== false) {
                 performAutoRefresh(false);
                 liveMonitor?.fetchNow();
-                updateSessionTimeline();
             }
         });
         connection?.bind('disconnected', () => {
@@ -1542,14 +1464,7 @@ async function overrideStatus(studentId, newStatus, event) {
 
         const data = await response.json().catch(() => ({}));
         if (response.ok && data.success) {
-            const st = liveMonitor?.studentsById?.get(Number(studentId));
-            const previewEl = document.getElementById('sessionTimelinePreview');
-            if (previewEl && st) {
-                const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                previewEl.textContent = `${nowTime} · ${st.name} marked ${newStatus} · Manual override`;
-            }
             liveMonitor?.fetchNow();
-            updateSessionTimeline({ forcePreview: true });
             showTeacherToast(`Student marked as ${newStatus}`, 'success');
             return true;
         } else {

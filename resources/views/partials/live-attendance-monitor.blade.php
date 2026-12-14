@@ -283,14 +283,7 @@
         @endif
     </div>
 
-    {{-- 5. Integrated Optional Footer Slot (e.g., Teacher Session Activity Log Card) --}}
-    @if(!empty($footerPartial))
-        <div class="lam-footer-slot">
-            @include($footerPartial)
-        </div>
-    @endif
-
-    {{-- 6. Selfie Verification Lightbox Modal --}}
+    {{-- 5. Selfie Verification Lightbox Modal --}}
     <div class="lam-modal-backdrop" data-lam-lightbox role="dialog" aria-modal="true" aria-labelledby="lamLightboxName" hidden>
         <div class="lam-modal-card">
             <div class="lam-modal-head">
@@ -310,7 +303,7 @@
         </div>
     </div>
 
-    {{-- 7. Manual Check-in & Status Update Modal (Teacher Override) --}}
+    {{-- 6. Manual Check-in & Status Update Modal (Teacher Override) --}}
     @if($monitorCanOverride)
         <div class="lam-modal-backdrop" data-lam-manual-modal role="dialog" aria-modal="true" aria-labelledby="lamManualTitle" hidden>
             <div class="lam-modal-card lam-manual-card">

@@ -180,8 +180,7 @@
 /* Shared Nocturne Medallion Card Surface */
 .lam-header-card,
 .lam-kpi-card,
-.lam-table-card,
-.lam-activity-details {
+.lam-table-card {
     background: var(--oc-surface-card, linear-gradient(180deg, rgba(28, 14, 19, 0.96) 0%, rgba(21, 10, 14, 0.98) 100%));
     border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.12));
     border-radius: 14px;
@@ -1593,140 +1592,37 @@
     font-size: 12px;
 }
 
-/* ── 6. Bottom Session Activity Log Card (Matches Pasted Design) ─────────── */
-.lam-footer-slot {
-    padding-top: 0;
-}
-
-.lam-activity-details {
-    overflow: hidden;
-}
-
-.lam-activity-summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 15px 20px;
-    cursor: pointer;
-    list-style: none;
-    user-select: none;
-    transition: background-color 140ms ease;
-}
-
-.lam-activity-summary::-webkit-details-marker {
-    display: none;
-}
-
-.lam-activity-summary:hover {
-    background: rgba(243, 240, 236, 0.024);
-}
-
-.lam-activity-summary-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-}
-
-.lam-activity-heading {
-    font-size: 13.5px;
-    font-weight: 680;
-    color: var(--oc-text, #F3F0EC);
-    line-height: 1.3;
-}
-
-.lam-activity-preview {
-    font-size: 12px;
-    color: var(--oc-text-muted, #A39698);
-    line-height: 1.4;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.lam-activity-chevron {
-    transition: transform 180ms ease;
-    font-size: 13px;
-    color: var(--oc-text-secondary, #B8AEAE);
-    flex-shrink: 0;
-}
-
-.lam-activity-details[open] .lam-activity-chevron {
-    transform: rotate(180deg);
-}
-
-.lam-activity-body {
-    padding: 12px 20px 16px;
-    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.09));
-}
-
-.lam-activity-updated {
-    display: block;
-    font-size: 11.5px;
-    color: var(--oc-text-muted, #A39698);
-    margin-bottom: 8px;
-}
-
-.lam-activity-list {
-    max-height: 230px;
-    overflow-y: auto;
-    color: var(--oc-text-soft, #DBD5D3);
-    font-size: 12.5px;
-}
-
 @supports not selector(::-webkit-scrollbar) {
-    .lam-activity-list,
     .lam-manual-list {
         scrollbar-width: thin;
         scrollbar-color: rgba(216, 190, 196, 0.24) transparent;
     }
 }
 
-.lam-activity-list::-webkit-scrollbar,
 .lam-manual-list::-webkit-scrollbar {
     width: 6px;
 }
 
-.lam-activity-list::-webkit-scrollbar-button,
 .lam-manual-list::-webkit-scrollbar-button {
     display: none;
     width: 0;
     height: 0;
 }
 
-.lam-activity-list::-webkit-scrollbar-track,
 .lam-manual-list::-webkit-scrollbar-track {
     background: transparent;
 }
 
-.lam-activity-list::-webkit-scrollbar-thumb,
 .lam-manual-list::-webkit-scrollbar-thumb {
     background: rgba(216, 190, 196, 0.22);
     border-radius: 999px;
 }
 
-.lam-activity-list::-webkit-scrollbar-thumb:hover,
 .lam-manual-list::-webkit-scrollbar-thumb:hover {
     background: rgba(216, 190, 196, 0.38);
 }
 
-.lam-activity-item {
-    padding: 8px 0;
-    border-bottom: 1px solid rgba(219, 207, 207, 0.08);
-    line-height: 1.45;
-}
-
-.lam-activity-item:last-child {
-    border-bottom: none;
-}
-
-.lam-activity-empty {
-    padding: 6px 0;
-    color: var(--oc-text-muted, #A39698);
-}
-
-/* ── 7. Lightbox & Manual Check-in Modals ────────────────────────────────── */
+/* ── 6. Lightbox & Manual Check-in Modals ────────────────────────────────── */
 .lam-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -2223,16 +2119,6 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .lam-activity-summary {
-        padding: 13px 16px;
-    }
-
-    .lam-activity-preview {
-        white-space: normal;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-    }
 }
 
 @media (max-width: 520px) {
