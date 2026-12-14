@@ -11,26 +11,38 @@
     --tch-accent: var(--tf-amber);
 }
 
-.main-card {
-    background: var(--tf-surface);
-    border: 1px solid var(--tf-border);
-    border-radius: 18px;
+.idle-session-card {
+    background: linear-gradient(180deg, rgba(27, 13, 18, 0.96) 0%, rgba(18, 8, 11, 0.99) 100%);
+    border: 1px solid rgba(216, 190, 196, 0.14);
+    border-radius: 20px;
     box-shadow: var(--tf-shadow-card);
-    overflow: hidden;
+    padding: 28px 24px 32px;
+    text-align: center;
 }
 
-.main-card-header {
-    background: var(--tf-surface-2);
+.idle-session-card[hidden] {
+    display: none !important;
+}
+
+.idle-subject-title {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 760;
     color: var(--tf-text);
-    padding: 18px 22px;
-    border-bottom: 1px solid var(--tf-border);
+    letter-spacing: -0.025em;
+}
+
+.idle-subject-meta {
+    margin: 0 0 22px;
+    font-size: 13px;
+    color: var(--tf-text-secondary);
 }
 
 .qr-container {
-    min-height: 340px;
-    background: var(--tf-surface-2);
-    border: 2px dashed var(--tf-brand-pill-border);
-    border-radius: 20px;
+    min-height: 300px;
+    background: rgba(13, 6, 9, 0.62);
+    border: 1.5px dashed rgba(216, 190, 196, 0.24);
+    border-radius: 18px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -45,10 +57,10 @@
     background: var(--tf-cta-bg) !important;
     border: 1px solid transparent !important;
     color: var(--tf-cta-text) !important;
-    padding: 10px 20px !important;
+    padding: 10px 22px !important;
     border-radius: 11px !important;
-    font-weight: 650 !important;
-    font-size: 0.86rem !important;
+    font-weight: 680 !important;
+    font-size: 0.88rem !important;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18) !important;
     display: inline-flex;
     align-items: center;
@@ -64,13 +76,6 @@
     background: var(--tf-amber-bg) !important;
     color: var(--tf-amber-text) !important;
     border: 1px solid var(--tf-amber-border) !important;
-    box-shadow: none !important;
-}
-
-.modern-btn.danger {
-    background: var(--tf-brand) !important;
-    color: #F3F0EC !important;
-    border: 1px solid rgba(216, 190, 196, 0.35) !important;
     box-shadow: none !important;
 }
 
@@ -99,26 +104,6 @@
 .qr-alert-warning { background: var(--tf-amber-bg); border: 1px solid var(--tf-amber-border); color: var(--tf-amber-text); }
 .qr-alert-danger { background: var(--tf-danger-bg); border: 1px solid var(--tf-danger-border); color: var(--tf-danger); }
 .qr-alert-info { background: var(--tf-sky-bg); border: 1px solid var(--tf-sky-border); color: var(--tf-sky); }
-
-.qr-timeline-card {
-    background: var(--tf-surface-2);
-    border: 1px solid var(--tf-border);
-    border-radius: 14px;
-    overflow: hidden;
-    margin-top: 16px;
-}
-
-.qr-timeline-summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    cursor: pointer;
-    color: var(--tf-text);
-    font-size: 0.88rem;
-    font-weight: 700;
-    list-style: none;
-}
 
 .live-dot {
     width: 7px;
@@ -198,19 +183,14 @@
 .projector-chip .chip-name { font-weight: 700; color: #F3F0EC; font-size: 0.86rem; }
 .projector-chip .chip-time { font-size: 0.72rem; color: #D8BEC4; font-family: var(--tf-font-mono); }
 
-#idleQrStage[hidden],
-#sessionTimelineWrap[hidden] {
-    display: none !important;
-}
-
 @media (max-width: 768px) {
-    #qrCodeContainer {
-        min-height: 270px !important;
-        padding: 16px !important;
+    .idle-session-card {
+        padding: 18px 14px 22px;
+        border-radius: 16px;
     }
-    #qrMainCardBody {
-        min-height: 0 !important;
-        padding: 1rem 0.75rem !important;
+    #qrCodeContainer {
+        min-height: 240px !important;
+        padding: 16px !important;
     }
 }
 </style>
@@ -219,161 +199,84 @@
 @section('content')
 @php
     $hasActiveSession = !empty($activeSessionPayload);
+    $assistantNames = $studentAssistants->pluck('student.name')->filter()->join(', ');
 @endphp
 
 <div class="container-fluid ent-fade-up px-0 px-sm-2">
-    <div id="mainSection" class="main-card">
-        <div class="main-card-header">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                <div>
-                    <h1 class="mb-1" style="display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 700; color: var(--tf-text); margin: 0;">
-                        <i class="bi bi-qr-code-scan" style="color: var(--tf-rose);" aria-hidden="true"></i> {{ $subject->name }} ({{ $subject->code }})
-                    </h1>
-                    <small style="color: var(--tf-text-secondary);">
-                        Year {{ $subject->year_level }} &bull; Semester {{ $subject->semester }} &bull;
-                        <span id="headerGeofenceBadge" class="badge" style="background: var(--tf-brand-pill-bg); color: var(--tf-rose); border: 1px solid var(--tf-brand-pill-border); font-weight: 600;">
-                            Geofence: Auto
-                        </span>
-                    </small>
-                    <div style="color: var(--tf-text-secondary); font-size: .82rem; margin-top: 6px;">
-                        Student Assistants:
-                        {{ $studentAssistants->pluck('student.name')->filter()->join(', ') ?: 'None assigned' }}
-                        <span id="teacherQrGenerator" class="ms-2">{{ !empty($activeSessionPayload['generated_by']) ? 'QR generated by ' . $activeSessionPayload['generated_by'] : '' }}</span>
-                    </div>
-                </div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    @if (auth()->user()->isTeacher() && (int) $subject->instructor_id === (int) auth()->id())
-                        <a href="{{ route('teacher.classroom.assistant-attendance.index', $subject->code) }}" class="btn modern-btn secondary">
-                            <i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Assistant submissions
-                        </a>
-                    @endif
-                    <button type="button" id="soundToggleBtn" class="btn modern-btn secondary" title="Toggle clock-in audio chimes" style="padding: 10px 14px !important;">
-                        <i class="bi bi-volume-up-fill me-1" id="soundIcon" aria-hidden="true"></i>
-                        <span class="d-none d-sm-inline" id="soundText">Chime On</span>
-                    </button>
-                    <a href="{{ route('teacher.subjects') }}" class="btn modern-btn secondary" style="padding: 10px 16px !important;">
-                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Subjects
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="card-body" id="qrMainCardBody" style="min-height: 360px; padding: 1.5rem 1.35rem;">
-            {{-- STATE A: No Active Session (Idle QR Placeholder + Start Session) --}}
-            <div id="idleQrStage" class="text-center" @if($hasActiveSession) hidden @endif>
-                <div id="qrCodeContainer" class="qr-container" style="margin: 0.75rem auto; max-width: 600px; min-height: 320px; padding: 24px;">
-                    <div style="color: var(--tf-text-secondary);">
-                        <i class="bi bi-qr-code" style="font-size: 4.25rem; opacity: 0.45; margin-bottom: 1rem; color: var(--tf-rose); display: block;" aria-hidden="true"></i>
-                        <h2 style="color: var(--tf-text); font-weight: 700; margin-bottom: 6px; font-size: 1.2rem;">Click "Start Session" to generate QR code</h2>
-                        <p style="color: var(--tf-text-secondary); margin: 0; font-size: 0.92rem;">Students will scan this code to mark attendance and appear live on your monitor</p>
-                    </div>
-                </div>
-
-                <div class="mt-4 d-flex flex-wrap justify-content-center gap-3">
-                    <button type="button" id="startBtn" class="btn modern-btn btn-lg">
-                        <i class="bi bi-play-fill me-2" aria-hidden="true"></i> Start Session
-                    </button>
-                </div>
-
-                <div id="statusMessages" class="mt-3" style="max-width: 600px; margin-left: auto; margin-right: auto;"></div>
-            </div>
-
-            {{-- STATE B: Active Attendance Session — Real-Time Live Attendance Monitor --}}
-            @include('partials.live-attendance-monitor', [
-                'role' => 'teacher',
-                'subject' => $subject,
-                'session' => null,
-                'clockinsUrl' => route('teacher.qr.clockins'),
-                'canControlSession' => true,
-                'canOverrideStatus' => true,
-                'initiallyVisible' => $hasActiveSession,
-                'initialStartedAt' => $activeSessionPayload['session_started_at'] ?? null,
-            ])
-
-            {{-- Collapsible Session Activity Timeline (Visible when session is active) --}}
-            <div id="sessionTimelineWrap" class="qr-timeline-card" @if(!$hasActiveSession) hidden @endif>
-                <details id="sessionTimelineDetails">
-                    <summary class="qr-timeline-summary">
-                        <span><i class="bi bi-clock-history me-2" style="color: var(--tf-rose);" aria-hidden="true"></i>Session Activity Log</span>
-                        <small style="color: var(--tf-text-muted); font-weight: 500;">Expand</small>
-                    </summary>
-                    <div style="padding: 0 16px 14px;">
-                        <small id="sessionTimelineUpdated" style="color: var(--tf-text-muted);">Open to load recent session events.</small>
-                        <ul id="sessionTimelineList" class="list-unstyled mt-2 mb-0" style="max-height: 260px; overflow-y: auto; color: var(--tf-text); font-size: 0.84rem;"></ul>
-                    </div>
-                </details>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- Active QR Code Modal (Accessible on demand while Live Attendance Monitor is main screen) --}}
-<div id="activeQrModal" class="lam-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="activeQrModalTitle" hidden>
-    <div class="lam-modal-card">
-        <div class="lam-modal-head">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <h3 id="activeQrModalTitle" class="lam-modal-title">Active Attendance QR</h3>
-                <span id="activeQrCheckedInPill" class="lam-live-pill">
-                    <span class="lam-live-dot" aria-hidden="true"></span>
-                    <span id="activeQrCheckedInText">0 Present</span>
+    <div id="mainSection" class="lam-page-wrap">
+        {{-- 1. Compact Top Utility Strip (Zero Double-Header Nesting) --}}
+        <nav class="lam-utility-bar" aria-label="Attendance session utilities">
+            <div class="lam-utility-left">
+                <a href="{{ route('teacher.subjects') }}" class="lam-back-link">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    <span>Subjects</span>
+                </a>
+                <span id="headerGeofenceBadge" class="lam-context-chip">Geofence: Auto</span>
+                @if($assistantNames !== '')
+                    <span class="lam-context-chip is-muted" title="Assigned Student Assistants">
+                        <i class="bi bi-person-badge" aria-hidden="true"></i>
+                        <span>Assistants: {{ $assistantNames }}</span>
+                    </span>
+                @endif
+                <span id="teacherQrGenerator" class="lam-context-chip is-muted" @if(empty($activeSessionPayload['generated_by'])) hidden @endif>
+                    {{ !empty($activeSessionPayload['generated_by']) ? 'QR by ' . $activeSessionPayload['generated_by'] : '' }}
                 </span>
             </div>
-            <button type="button" id="closeActiveQrModalBtn" class="lam-modal-close" aria-label="Close QR code modal">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>
-            </button>
-        </div>
 
-        <div class="lam-qr-modal-body">
-            <div class="lam-qr-modal-frame">
-                <div id="activeQrCanvas" style="display: flex; align-items: center; justify-content: center; min-width: 240px; min-height: 240px;"></div>
+            <div class="lam-utility-right">
+                @if (auth()->user()->isTeacher() && (int) $subject->instructor_id === (int) auth()->id())
+                    <a href="{{ route('teacher.classroom.assistant-attendance.index', $subject->code) }}" class="lam-util-btn">
+                        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                        <span>Assistant submissions</span>
+                    </a>
+                @endif
+                <button type="button" id="soundToggleBtn" class="lam-util-btn" title="Toggle clock-in audio chimes">
+                    <i class="bi bi-volume-up-fill" id="soundIcon" aria-hidden="true"></i>
+                    <span class="d-none d-sm-inline" id="soundText">Chime On</span>
+                </button>
             </div>
-            <p class="mb-0" style="color: var(--tf-text); font-size: 0.9rem; font-weight: 600;">
-                <i class="bi bi-phone me-1" style="color: var(--tf-rose);" aria-hidden="true"></i>
-                Students scan this QR code to appear on your Live Monitor
+        </nav>
+
+        {{-- STATE A: No Active Session (Idle QR Placeholder + Start Session) --}}
+        <div id="idleQrStage" class="idle-session-card" @if($hasActiveSession) hidden @endif>
+            <h1 class="idle-subject-title">
+                <i class="bi bi-qr-code-scan me-1" style="color: var(--tf-rose);" aria-hidden="true"></i>
+                {{ $subject->name }} ({{ $subject->code }})
+            </h1>
+            <p class="idle-subject-meta">
+                @if($subject->course){{ $subject->course }} &bull; @endif Year {{ $subject->year_level }} &bull; Semester {{ $subject->semester }}@if($subject->section) &bull; Sec {{ $subject->section }}@endif
             </p>
 
-            {{-- 6-Digit Attendance Code Box --}}
-            <div id="attendanceCodeSection" class="lam-qr-modal-pin" style="display: none;">
-                <div class="lam-qr-modal-pin-label">
-                    <i class="bi bi-key-fill me-1" aria-hidden="true"></i> Class Attendance Code
+            <div id="qrCodeContainer" class="qr-container" style="margin: 0 auto; max-width: 580px;">
+                <div style="color: var(--tf-text-secondary);">
+                    <i class="bi bi-qr-code" style="font-size: 4rem; opacity: 0.45; margin-bottom: 1rem; color: var(--tf-rose); display: block;" aria-hidden="true"></i>
+                    <h2 style="color: var(--tf-text); font-weight: 700; margin-bottom: 6px; font-size: 1.15rem;">Click "Start Session" to generate QR code</h2>
+                    <p style="color: var(--tf-text-secondary); margin: 0; font-size: 0.9rem;">Students will scan this code to mark attendance and appear live on your monitor</p>
                 </div>
-                <div class="lam-qr-modal-pin-row">
-                    <div id="displaySessionCode" class="lam-qr-modal-pin-code lam-mono">------</div>
-                    <button type="button" id="copyCodeBtn" class="lam-btn" style="min-height: 34px; padding: 5px 11px;" title="Copy 6-digit attendance code">
-                        <i class="bi bi-copy" aria-hidden="true"></i>
-                        <span>Copy</span>
-                    </button>
-                </div>
-                <small style="color: var(--tf-text-muted); font-size: 0.76rem;">
-                    Scan QR <strong>or</strong> enter this 6-digit code on the Student Dashboard
-                </small>
             </div>
 
-            {{-- 15s Rotating Refresh Countdown --}}
-            <div id="qrRefreshCountdown" class="lam-qr-modal-countdown" style="display: none;">
-                <div class="lam-qr-modal-countdown-val lam-mono" id="refreshCountdownText">15s</div>
-                <div class="lam-qr-modal-bar-track">
-                    <div id="qrProgressIndicator" class="lam-qr-modal-bar-fill"></div>
-                </div>
-                <small style="color: var(--tf-text-muted); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;">Regenerating QR &amp; Code</small>
+            <div class="mt-4 d-flex flex-wrap justify-content-center gap-3">
+                <button type="button" id="startBtn" class="btn modern-btn btn-lg">
+                    <i class="bi bi-play-fill me-2" aria-hidden="true"></i> Start Session
+                </button>
             </div>
 
-            {{-- QR Actions --}}
-            <div class="lam-qr-modal-actions">
-                <button type="button" id="copyLinkBtn" class="lam-btn">
-                    <i class="bi bi-link-45deg" aria-hidden="true"></i> Copy Link
-                </button>
-                <button type="button" id="refreshBtn" class="lam-btn">
-                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh QR
-                </button>
-                <button type="button" id="emergencyQrBtn" class="lam-btn">
-                    <i class="bi bi-shield-check" aria-hidden="true"></i> Emergency QR
-                </button>
-                <button type="button" id="openProjectorFromQrBtn" class="lam-btn lam-btn-primary">
-                    <i class="bi bi-display" aria-hidden="true"></i> Projector
-                </button>
-            </div>
+            <div id="statusMessages" class="mt-3" style="max-width: 580px; margin-left: auto; margin-right: auto;"></div>
         </div>
+
+        {{-- STATE B: Unified Real-Time Live Attendance Monitor + Non-Blocking QR Side-Dock --}}
+        @include('partials.live-attendance-monitor', [
+            'role' => 'teacher',
+            'subject' => $subject,
+            'session' => null,
+            'clockinsUrl' => route('teacher.qr.clockins'),
+            'canControlSession' => true,
+            'canOverrideStatus' => true,
+            'initiallyVisible' => $hasActiveSession,
+            'initialStartedAt' => $activeSessionPayload['session_started_at'] ?? null,
+            'qrDockPartial' => 'partials.live-monitor-teacher-qr',
+            'footerPartial' => 'partials.live-monitor-teacher-footer',
+        ])
     </div>
 </div>
 
@@ -513,10 +416,7 @@ const refreshBtn = document.getElementById('refreshBtn');
 const emergencyQrBtn = document.getElementById('emergencyQrBtn');
 const copyLinkBtn = document.getElementById('copyLinkBtn');
 const copyCodeBtn = document.getElementById('copyCodeBtn');
-const activeQrModal = document.getElementById('activeQrModal');
-const closeActiveQrModalBtn = document.getElementById('closeActiveQrModalBtn');
 const openProjectorFromQrBtn = document.getElementById('openProjectorFromQrBtn');
-const sessionTimelineWrap = document.getElementById('sessionTimelineWrap');
 const timelineDetails = document.getElementById('sessionTimelineDetails');
 const timelineList = document.getElementById('sessionTimelineList');
 const monitorRoot = document.getElementById('liveAttendanceMonitor');
@@ -524,7 +424,12 @@ const monitorRoot = document.getElementById('liveAttendanceMonitor');
 const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
     ? new window.LiveAttendanceMonitor(monitorRoot, {
         pollIntervalMs: 4000,
-        onShowQr: () => openActiveQrModal(),
+        autoOpenQrOnDesktop: true,
+        onQrDockChange: (isOpen) => {
+            if (isOpen && currentSession && currentSession.scan_url) {
+                renderActiveQrCanvas(currentSession.scan_url);
+            }
+        },
         onProjector: () => openProjectorMode(),
         onExtend: () => extendCurrentSession(),
         onEndSession: () => stopCurrentSession({ skipConfirm: false }),
@@ -557,39 +462,28 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
                 : Number(payload.stats.present || 0) + Number(payload.stats.late || 0);
             const projCount = document.getElementById('projectorCount');
             if (projCount) projCount.textContent = `${clockedIn} / ${total} Present`;
-            const modalCount = document.getElementById('activeQrCheckedInText');
-            if (modalCount) modalCount.textContent = `${clockedIn} / ${total} Present`;
         },
     })
     : null;
 
-function openActiveQrModal() {
-    if (!activeQrModal || !currentSession) return;
-    activeQrModal.hidden = false;
-    if (currentSession.scan_url) {
-        renderActiveQrCanvas(currentSession.scan_url);
-    }
-    if (closeActiveQrModalBtn) closeActiveQrModalBtn.focus();
-}
-
-function closeActiveQrModal() {
-    if (!activeQrModal) return;
-    activeQrModal.hidden = true;
-}
-
-closeActiveQrModalBtn?.addEventListener('click', closeActiveQrModal);
-activeQrModal?.addEventListener('click', (e) => {
-    if (e.target === activeQrModal) closeActiveQrModal();
-});
-openProjectorFromQrBtn?.addEventListener('click', () => {
-    closeActiveQrModal();
-    openProjectorMode();
-});
+openProjectorFromQrBtn?.addEventListener('click', openProjectorMode);
 document.getElementById('soundToggleBtn')?.addEventListener('click', toggleClockInSound);
 document.getElementById('projectorSoundBtn')?.addEventListener('click', toggleClockInSound);
 document.getElementById('closeProjectorBtn')?.addEventListener('click', closeProjectorMode);
 copyLinkBtn?.addEventListener('click', copyScanLink);
 copyCodeBtn?.addEventListener('click', copySessionCode);
+
+function updateGeneratorChip(name) {
+    const label = document.getElementById('teacherQrGenerator');
+    if (!label) return;
+    if (name) {
+        label.textContent = 'QR by ' + name;
+        label.hidden = false;
+    } else {
+        label.textContent = '';
+        label.hidden = true;
+    }
+}
 
 async function updateSessionTimeline() {
     if (!timelineDetails?.open || !currentSession) return;
@@ -784,9 +678,8 @@ function showScheduleMessage(type, message) {
 function enterActiveMonitorState(sessionData) {
     if (!sessionData) return;
     if (idleQrStage) idleQrStage.hidden = true;
-    if (sessionTimelineWrap) sessionTimelineWrap.hidden = false;
 
-    updateQrModalControls();
+    updateQrDockControls();
     showQRCode(sessionData.scan_url);
     if (document.getElementById('qrRefreshCountdown')) {
         document.getElementById('qrRefreshCountdown').style.display = 'flex';
@@ -800,7 +693,7 @@ function enterActiveMonitorState(sessionData) {
     });
 }
 
-function updateQrModalControls() {
+function updateQrDockControls() {
     if (refreshBtn) {
         refreshBtn.style.display = currentSession?.signed_qr ? 'none' : 'inline-flex';
     }
@@ -872,7 +765,6 @@ startBtn.addEventListener('click', async () => {
                 : geoPlan.radius;
             updateHeaderGeofenceBadge();
 
-            // Clear stale projector ticker items from previous session
             const ticker = document.getElementById('projectorRecentChips');
             if (ticker) {
                 ticker.innerHTML = '<div class="text-muted small py-1" id="projectorEmptyTickerText">Waiting for students to scan or enter code...</div>';
@@ -915,13 +807,13 @@ function toggleClockInSound() {
     const pIcon = document.getElementById('projectorSoundIcon');
 
     if (clockInSoundEnabled) {
-        if (icon) icon.className = 'bi bi-volume-up-fill me-1';
+        if (icon) icon.className = 'bi bi-volume-up-fill';
         if (text) text.textContent = 'Chime On';
         if (pIcon) pIcon.className = 'bi bi-volume-up-fill me-1';
         showTeacherToast('Attendance audio chimes enabled', 'info');
         playClockInChime();
     } else {
-        if (icon) icon.className = 'bi bi-volume-mute-fill me-1';
+        if (icon) icon.className = 'bi bi-volume-mute-fill';
         if (text) text.textContent = 'Muted';
         if (pIcon) pIcon.className = 'bi bi-volume-mute-fill me-1';
         showTeacherToast('Attendance audio chimes muted', 'info');
@@ -1124,8 +1016,7 @@ async function performAutoRefresh(isManual = false) {
             }
             currentSession.signed_qr = !!data.signed_qr;
             currentSession.generated_by = data.generated_by || null;
-            const generatorLabel = document.getElementById('teacherQrGenerator');
-            if (generatorLabel) generatorLabel.textContent = data.generated_by ? 'QR generated by ' + data.generated_by : '';
+            updateGeneratorChip(data.generated_by || '');
             if (data.signed_qr) {
                 currentSession.session_code = null;
                 currentSession.formatted_code = null;
@@ -1133,7 +1024,7 @@ async function performAutoRefresh(isManual = false) {
                 currentSession.session_code = data.session_code;
                 currentSession.formatted_code = data.formatted_code;
             }
-            updateQrModalControls();
+            updateQrDockControls();
             showQRCode(data.scan_url);
             resetRefreshTimers(data.ttl || 15);
             if (isManual) {
@@ -1208,11 +1099,10 @@ emergencyQrBtn?.addEventListener('click', async () => {
         currentSession.session_code = null;
         currentSession.formatted_code = null;
         currentSession.generated_by = data.generated_by;
-        updateQrModalControls();
+        updateQrDockControls();
         showQRCode(data.scan_url);
         resetRefreshTimers(currentSession.ttl);
-        const label = document.getElementById('teacherQrGenerator');
-        if (label) label.textContent = 'QR generated by ' + (data.generated_by || 'Teacher');
+        updateGeneratorChip(data.generated_by || 'Teacher');
         showTeacherToast('Emergency teacher QR is active.', 'success');
     } catch (error) {
         showTeacherToast(error.message || 'Unable to generate emergency QR.', 'error');
@@ -1319,18 +1209,14 @@ async function stopCurrentSession(options = {}) {
 function returnToInactiveState(summaryNotice = null) {
     cleanupTimers();
     liveMonitor?.stop();
-    closeActiveQrModal();
     closeProjectorMode();
     if (typeof abortTeacherLocationCapture === 'function') abortTeacherLocationCapture();
 
     currentSession = null;
     if (idleQrStage) idleQrStage.hidden = false;
-    if (sessionTimelineWrap) sessionTimelineWrap.hidden = true;
     if (timelineDetails) timelineDetails.open = false;
 
-    const generatorLabel = document.getElementById('teacherQrGenerator');
-    if (generatorLabel) generatorLabel.textContent = '';
-
+    updateGeneratorChip('');
     updateHeaderGeofenceBadge();
 
     if (summaryNotice) {
@@ -1359,7 +1245,8 @@ function renderActiveQrCanvas(url) {
     const qrTarget = document.getElementById('activeQrCanvas');
     if (!qrTarget || typeof QRCode === 'undefined') return;
     qrTarget.replaceChildren();
-    const qrSize = Math.max(210, Math.min(280, Math.floor(window.innerWidth * 0.62)));
+    const isDesktopDock = window.innerWidth >= 1024;
+    const qrSize = isDesktopDock ? 216 : Math.max(200, Math.min(260, Math.floor(window.innerWidth * 0.60)));
     qrTarget.style.minWidth = qrSize + 'px';
     qrTarget.style.minHeight = qrSize + 'px';
     new QRCode(qrTarget, {
@@ -1808,10 +1695,9 @@ async function resolveAutomaticGeofence({ forceFresh = false } = {}) {
     return { source: 'device', radius: 0, lat: null, lng: null, accuracy: null, timestamp: null };
 }
 
-// Keyboard shortcuts: 'F' or 'P' for projector mode, 'Q' for QR modal, 'Escape' to close overlays
+// Keyboard shortcuts: 'F' or 'P' for projector mode, 'Q' for QR side-dock, 'Escape' to close fullscreen
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-        closeActiveQrModal();
         closeProjectorMode();
         return;
     }
@@ -1822,8 +1708,7 @@ document.addEventListener('keydown', (e) => {
         openProjectorMode();
     } else if ((e.key === 'q' || e.key === 'Q') && currentSession) {
         e.preventDefault();
-        if (activeQrModal && activeQrModal.hidden) openActiveQrModal();
-        else closeActiveQrModal();
+        liveMonitor?.toggleQrDock();
     }
 });
 </script>

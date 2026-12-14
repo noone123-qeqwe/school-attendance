@@ -30,11 +30,11 @@
          aria-label="Live Attendance Monitor"
          @if(!$monitorVisible) hidden @endif>
 
-    {{-- 1. Monitor Header --}}
+    {{-- 1. Unified Command Header (No Duplicate Subject Title or Stacked Chrome) --}}
     <header class="lam-header">
         <div class="lam-header-left">
             <div class="lam-kicker-row">
-                <span class="lam-kicker">LIVE ATTENDANCE</span>
+                <span class="lam-kicker">LIVE ATTENDANCE MONITOR</span>
                 <span class="lam-live-pill" data-lam-session-pill>
                     <span class="lam-live-dot" aria-hidden="true"></span>
                     <span data-lam-session-status>Session Active</span>
@@ -45,71 +45,102 @@
                 </span>
             </div>
 
-            <h2 class="lam-title">Live Attendance Monitor</h2>
+            <h1 class="lam-title" data-lam-subject-label>{{ $monitorSubjectLabel }}</h1>
 
-            <div class="lam-meta-grid">
-                <span class="lam-meta-item">
+            <div class="lam-subtitle-row">
+                <span class="lam-subtitle-item">
                     <span>Class:</span>
                     <strong data-lam-class-label>{{ $monitorClassLabel }}</strong>
                 </span>
-                <span class="lam-meta-item">
-                    <span>Subject:</span>
-                    <strong data-lam-subject-label>{{ $monitorSubjectLabel }}</strong>
-                </span>
-                <span class="lam-meta-item">
+                <span class="lam-subtitle-sep" aria-hidden="true">•</span>
+                <span class="lam-subtitle-item">
                     <i class="bi bi-clock" aria-hidden="true"></i>
                     <span>Started:</span>
                     <strong class="lam-mono" data-lam-started-at>{{ $monitorStartedAt }}</strong>
                 </span>
-                <span class="lam-meta-item" data-lam-remaining-wrap>
-                    <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                    <span>Ends in:</span>
-                    <strong class="lam-mono" data-lam-remaining>--:--</strong>
-                </span>
             </div>
         </div>
 
-        <div class="lam-header-right">
-            <div class="lam-present-box" aria-live="polite">
-                <div class="lam-present-top">
-                    <span class="lam-present-label">Students Present</span>
-                    <span class="lam-present-pct lam-mono" data-lam-progress-pct>0%</span>
-                </div>
-                <div class="lam-present-count-row">
-                    <span class="lam-present-num lam-mono" data-lam-present-count>0</span>
-                    <span class="lam-present-of">of <span class="lam-mono" data-lam-total-count>0</span> enrolled</span>
-                </div>
-                <div class="lam-progress-track" aria-hidden="true">
-                    <span class="lam-progress-present" data-lam-bar-present style="width: 0%;"></span>
-                    <span class="lam-progress-late" data-lam-bar-late style="width: 0%;"></span>
-                </div>
-            </div>
+        <div class="lam-controls">
+            <button type="button"
+                    class="lam-btn lam-btn-primary"
+                    data-lam-action="toggle-qr"
+                    data-lam-qr-toggle-btn
+                    aria-expanded="false">
+                <i class="bi bi-qr-code" data-lam-qr-toggle-icon aria-hidden="true"></i>
+                <span data-lam-qr-toggle-text>Show QR Code</span>
+            </button>
 
-            <div class="lam-controls">
-                <button type="button" class="lam-btn lam-btn-primary" data-lam-action="show-qr">
-                    <i class="bi bi-qr-code" aria-hidden="true"></i>
-                    <span>Show QR Code</span>
+            @if($monitorCanControl)
+                <button type="button" class="lam-btn" data-lam-action="projector">
+                    <i class="bi bi-display" aria-hidden="true"></i>
+                    <span>Projector</span>
                 </button>
-
-                @if($monitorCanControl)
-                    <button type="button" class="lam-btn" data-lam-action="projector">
-                        <i class="bi bi-display" aria-hidden="true"></i>
-                        <span>Projector</span>
-                    </button>
-                    <button type="button" class="lam-btn" data-lam-action="extend">
-                        <i class="bi bi-clock-history" aria-hidden="true"></i>
-                        <span>+10 min</span>
-                    </button>
-                    <button type="button" class="lam-btn lam-btn-danger" data-lam-action="end-session">
-                        <i class="bi bi-stop-circle" aria-hidden="true"></i>
-                        <span>End Session</span>
-                    </button>
-                @endif
-            </div>
+                <button type="button" class="lam-btn lam-btn-danger" data-lam-action="end-session">
+                    <i class="bi bi-stop-circle" aria-hidden="true"></i>
+                    <span>End Session</span>
+                </button>
+            @endif
         </div>
     </header>
 
-    {{-- 2. Sync Error / Connection Recovery Banner --}}
+    {{-- 2. Dedicated 4-Card Live Telemetry Strip --}}
+    <div class="lam-kpi-strip" aria-live="polite">
+        <div class="lam-kpi-card">
+            <div class="lam-kpi-top">
+                <span class="lam-kpi-label">Students Checked In</span>
+                <span class="lam-kpi-badge lam-mono" data-lam-progress-pct>0%</span>
+            </div>
+            <div class="lam-kpi-value-row">
+                <div class="lam-kpi-value-group">
+                    <span class="lam-kpi-num is-emerald lam-mono" data-lam-present-count>0</span>
+                    <span class="lam-kpi-sub">of <span class="lam-mono" data-lam-total-count>0</span> enrolled</span>
+                </div>
+            </div>
+            <div class="lam-progress-track" aria-hidden="true">
+                <span class="lam-progress-present" data-lam-bar-present style="width: 0%;"></span>
+                <span class="lam-progress-late" data-lam-bar-late style="width: 0%;"></span>
+            </div>
+        </div>
+
+        <div class="lam-kpi-card">
+            <div class="lam-kpi-top">
+                <span class="lam-kpi-label">Present</span>
+            </div>
+            <div class="lam-kpi-value-row">
+                <span class="lam-kpi-num is-emerald lam-mono" data-lam-kpi-present>0</span>
+                <span class="lam-kpi-sub">On time</span>
+            </div>
+        </div>
+
+        <div class="lam-kpi-card">
+            <div class="lam-kpi-top">
+                <span class="lam-kpi-label">Late</span>
+            </div>
+            <div class="lam-kpi-value-row">
+                <span class="lam-kpi-num is-amber lam-mono" data-lam-kpi-late>0</span>
+                <span class="lam-kpi-sub">Past grace</span>
+            </div>
+        </div>
+
+        <div class="lam-kpi-card">
+            <div class="lam-kpi-top">
+                <span class="lam-kpi-label">Time Remaining</span>
+                @if($monitorCanControl)
+                    <button type="button" class="lam-kpi-extend-btn" data-lam-action="extend" title="Extend session by 10 minutes">
+                        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                        <span>+10 min</span>
+                    </button>
+                @endif
+            </div>
+            <div class="lam-kpi-value-row">
+                <span class="lam-kpi-num lam-mono" data-lam-remaining>--:--</span>
+                <span class="lam-kpi-sub">Session timer</span>
+            </div>
+        </div>
+    </div>
+
+    {{-- 3. Sync Error / Connection Recovery Banner --}}
     <div class="lam-sync-banner" data-lam-sync-banner role="alert" hidden>
         <div class="lam-sync-banner-copy">
             <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
@@ -121,9 +152,9 @@
         </button>
     </div>
 
-    {{-- 3. Filter Pills & Instant Search --}}
+    {{-- 4. Recessed Segmented Filter Bar & Instant Search --}}
     <div class="lam-toolbar">
-        <div class="lam-filter-group" role="tablist" aria-label="Filter attendance entries">
+        <div class="lam-segmented" role="tablist" aria-label="Filter attendance entries">
             <button type="button" class="lam-filter-pill is-active" role="tab" aria-selected="true" data-lam-filter="checked_in">
                 <span>Checked In</span>
                 <span class="lam-filter-count lam-mono" data-lam-count="checked_in">0</span>
@@ -160,24 +191,44 @@
         </div>
     </div>
 
-    {{-- 4. Real-Time Student Cards Container --}}
-    <div class="lam-feed-grid" data-lam-feed aria-live="polite" aria-busy="false">
-        <div class="lam-empty">
-            <div class="lam-empty-icon" aria-hidden="true">
-                <i class="bi bi-qr-code-scan"></i>
+    {{-- 5. Adaptive Stage: Real-Time Student Selfie Feed + Non-Blocking Live QR Side-Dock --}}
+    <div class="lam-stage" data-lam-stage>
+        <div class="lam-feed-column">
+            <div class="lam-feed-grid" data-lam-feed aria-live="polite" aria-busy="false">
+                <div class="lam-empty">
+                    <div class="lam-empty-radar" aria-hidden="true">
+                        <div class="lam-empty-icon">
+                            <i class="bi bi-qr-code-scan"></i>
+                        </div>
+                    </div>
+                    <h2 class="lam-empty-title">Waiting for Students</h2>
+                    <p class="lam-empty-sub">Students appear here automatically with their verified selfie as soon as they scan the QR code or enter the class attendance code.</p>
+                    <div class="lam-empty-checks">
+                        <span><i class="bi bi-broadcast" aria-hidden="true"></i>Real-time sync active</span>
+                        <span><i class="bi bi-shield-check" aria-hidden="true"></i>Duplicate prevention on</span>
+                        <span><i class="bi bi-camera-fill" aria-hidden="true"></i>Verified selfies enabled</span>
+                    </div>
+                </div>
             </div>
-            <h3 class="lam-empty-title">Waiting for Students</h3>
-            <p class="lam-empty-sub">Students who successfully scan the attendance QR code will appear here automatically.</p>
-            <button type="button" class="lam-btn lam-btn-primary mt-1" data-lam-action="show-qr">
-                <i class="bi bi-qr-code" aria-hidden="true"></i>
-                <span>Show QR Code</span>
-            </button>
         </div>
+
+        @if(!empty($qrDockPartial))
+            <aside class="lam-qr-dock" data-lam-qr-dock aria-label="Active Attendance QR Code" hidden>
+                @include($qrDockPartial)
+            </aside>
+        @endif
     </div>
 
-    {{-- 5. Selfie Verification Lightbox Modal --}}
+    {{-- 6. Integrated Optional Footer Slot (e.g., Teacher Session Activity Log) --}}
+    @if(!empty($footerPartial))
+        <div class="lam-footer-slot">
+            @include($footerPartial)
+        </div>
+    @endif
+
+    {{-- 7. Selfie Verification Lightbox Modal --}}
     <div class="lam-modal-backdrop" data-lam-lightbox role="dialog" aria-modal="true" aria-labelledby="lamLightboxName" hidden>
-        <div class="lam-modal-card" style="max-width: 420px;">
+        <div class="lam-modal-card">
             <div class="lam-modal-head">
                 <h3 class="lam-modal-title" id="lamLightboxName" data-lam-lb-name>Student Verification Selfie</h3>
                 <button type="button" class="lam-modal-close" data-lam-lb-close aria-label="Close selfie preview">

@@ -46,7 +46,9 @@
             this.root = rootEl;
             this.opts = Object.assign({
                 pollIntervalMs: 4000,
+                autoOpenQrOnDesktop: true,
                 onShowQr: null,
+                onQrDockChange: null,
                 onProjector: null,
                 onExtend: null,
                 onEndSession: null,
@@ -67,6 +69,7 @@
             this.newArrivalIds = new Set();
             this.initialSyncCompleted = false;
             this.isInitialLoading = false;
+            this.isQrDockOpen = false;
             this.lastStats = { total: 0, checkedIn: 0, present: 0, late: 0, outside: 0, escaped: 0, unmarked: 0 };
             this.consecutiveFailures = 0;
             this.pollTimer = null;
@@ -75,7 +78,12 @@
             this.isRunning = false;
 
             this.els = {
+                stage: rootEl.querySelector('[data-lam-stage]'),
                 feed: rootEl.querySelector('[data-lam-feed]'),
+                qrDock: rootEl.querySelector('[data-lam-qr-dock]'),
+                qrToggleBtn: rootEl.querySelector('[data-lam-qr-toggle-btn]'),
+                qrToggleText: rootEl.querySelector('[data-lam-qr-toggle-text]'),
+                qrToggleIcon: rootEl.querySelector('[data-lam-qr-toggle-icon]'),
                 search: rootEl.querySelector('[data-lam-search]'),
                 sessionPill: rootEl.querySelector('[data-lam-session-pill]'),
                 sessionStatus: rootEl.querySelector('[data-lam-session-status]'),
@@ -85,6 +93,8 @@
                 remaining: rootEl.querySelector('[data-lam-remaining]'),
                 presentCount: rootEl.querySelector('[data-lam-present-count]'),
                 totalCount: rootEl.querySelector('[data-lam-total-count]'),
+                kpiPresent: rootEl.querySelector('[data-lam-kpi-present]'),
+                kpiLate: rootEl.querySelector('[data-lam-kpi-late]'),
                 progressPct: rootEl.querySelector('[data-lam-progress-pct]'),
                 barPresent: rootEl.querySelector('[data-lam-bar-present]'),
                 barLate: rootEl.querySelector('[data-lam-bar-late]'),
@@ -109,10 +119,34 @@
             const self = this;
 
             this.root.addEventListener('click', function (e) {
+                const closeQrBtn = e.target.closest('[data-lam-qr-close]');
+                if (closeQrBtn) {
+                    self.closeQrDock();
+                    return;
+                }
+
+                // Close QR overlay when clicking dark backdrop on mobile/tablet (< 1024px)
+                if (self.els.qrDock && e.target === self.els.qrDock && self.isQrDockOpen) {
+                    self.closeQrDock();
+                    return;
+                }
+
                 const actionBtn = e.target.closest('[data-lam-action]');
                 if (actionBtn) {
                     const action = actionBtn.dataset.lamAction;
-                    if (action === 'show-qr' && typeof self.opts.onShowQr === 'function') self.opts.onShowQr();
+                    if (action === 'toggle-qr') {
+                        if (self.els.qrDock) {
+                            self.toggleQrDock();
+                        } else if (typeof self.opts.onShowQr === 'function') {
+                            self.opts.onShowQr();
+                        }
+                    } else if (action === 'show-qr') {
+                        if (self.els.qrDock) {
+                            self.openQrDock();
+                        } else if (typeof self.opts.onShowQr === 'function') {
+                            self.opts.onShowQr();
+                        }
+                    }
                     if (action === 'projector' && typeof self.opts.onProjector === 'function') self.opts.onProjector();
                     if (action === 'extend' && typeof self.opts.onExtend === 'function') self.opts.onExtend();
                     if (action === 'end-session' && typeof self.opts.onEndSession === 'function') self.opts.onEndSession();
@@ -164,8 +198,13 @@
             }
 
             this._onKeyDown = function (e) {
-                if (e.key === 'Escape' && self.els.lightbox && !self.els.lightbox.hidden) {
+                if (e.key !== 'Escape') return;
+                if (self.els.lightbox && !self.els.lightbox.hidden) {
                     self.closeLightbox();
+                    return;
+                }
+                if (self.isQrDockOpen && typeof window !== 'undefined' && (window.innerWidth || 1280) < 1024) {
+                    self.closeQrDock();
                 }
             };
             document.addEventListener('keydown', this._onKeyDown);
@@ -188,6 +227,48 @@
             window.addEventListener('online', this._onOnline);
             window.addEventListener('offline', this._onOffline);
             document.addEventListener('visibilitychange', this._onVisibility);
+        }
+
+        openQrDock() {
+            if (!this.els.qrDock) return;
+            this.isQrDockOpen = true;
+            this.els.qrDock.hidden = false;
+            if (this.els.stage) this.els.stage.classList.add('has-qr-open');
+            this.syncQrToggleButton();
+            if (typeof this.opts.onQrDockChange === 'function') this.opts.onQrDockChange(true);
+            if (typeof this.opts.onShowQr === 'function') this.opts.onShowQr();
+            if (this.initialSyncCompleted && this.getFilteredStudents().length === 0) {
+                this.renderFeed();
+            }
+        }
+
+        closeQrDock() {
+            if (!this.els.qrDock) return;
+            this.isQrDockOpen = false;
+            this.els.qrDock.hidden = true;
+            if (this.els.stage) this.els.stage.classList.remove('has-qr-open');
+            this.syncQrToggleButton();
+            if (typeof this.opts.onQrDockChange === 'function') this.opts.onQrDockChange(false);
+            if (this.initialSyncCompleted && this.getFilteredStudents().length === 0) {
+                this.renderFeed();
+            }
+        }
+
+        toggleQrDock() {
+            if (this.isQrDockOpen) this.closeQrDock();
+            else this.openQrDock();
+        }
+
+        syncQrToggleButton() {
+            if (!this.els.qrToggleBtn) return;
+            this.els.qrToggleBtn.classList.toggle('is-dock-active', this.isQrDockOpen);
+            this.els.qrToggleBtn.setAttribute('aria-expanded', this.isQrDockOpen ? 'true' : 'false');
+            if (this.els.qrToggleText) {
+                this.els.qrToggleText.textContent = this.isQrDockOpen ? 'Hide QR Code' : 'Show QR Code';
+            }
+            if (this.els.qrToggleIcon) {
+                this.els.qrToggleIcon.className = this.isQrDockOpen ? 'bi bi-eye-slash' : 'bi bi-qr-code';
+            }
         }
 
         openLightbox(student) {
@@ -272,6 +353,16 @@
             this.hideSyncBanner();
             this.setConnectionState(navigator.onLine ? 'live' : 'offline', navigator.onLine ? 'Live Sync' : 'Offline');
 
+            // Auto-open non-blocking QR side-dock on desktop (>= 1024px); stay closed on mobile
+            if (this.els.qrDock) {
+                const isDesktop = typeof window !== 'undefined' && Number(window.innerWidth || 0) >= 1024;
+                if (this.opts.autoOpenQrOnDesktop && isDesktop) {
+                    this.openQrDock();
+                } else {
+                    this.closeQrDock();
+                }
+            }
+
             if (this.pollTimer) window.clearInterval(this.pollTimer);
             const self = this;
             this.pollTimer = window.setInterval(function () {
@@ -301,6 +392,7 @@
                 this.inFlight = null;
             }
             this.closeLightbox();
+            this.closeQrDock();
             if (!opts.keepVisible) {
                 this.root.hidden = true;
             }
@@ -427,7 +519,6 @@
                 const sid = Number(row.id);
                 if (!Number.isFinite(sid) || sid <= 0) continue;
 
-                // Strictly deduplicate by student ID within the session
                 if (nextMap.has(sid)) continue;
 
                 const normalized = {
@@ -511,6 +602,8 @@
 
             if (this.els.presentCount) this.els.presentCount.textContent = String(clockedIn);
             if (this.els.totalCount) this.els.totalCount.textContent = String(total);
+            if (this.els.kpiPresent) this.els.kpiPresent.textContent = String(present);
+            if (this.els.kpiLate) this.els.kpiLate.textContent = String(late);
             if (this.els.progressPct) this.els.progressPct.textContent = pct + '%';
             if (this.els.barPresent) this.els.barPresent.style.width = presentPct + '%';
             if (this.els.barLate) this.els.barLate.style.width = latePct + '%';
@@ -557,7 +650,6 @@
                 });
             }
 
-            // Arrange newly checked-in students at the top (newest timestamp first, tie-break by newest attendance_id)
             return list.slice().sort(function (a, b) {
                 if (a.is_checked_in !== b.is_checked_in) return a.is_checked_in ? -1 : 1;
                 if (a.is_checked_in && b.is_checked_in) {
@@ -579,7 +671,7 @@
                 this.els.feed.innerHTML =
                     '<div class="lam-empty">'
                     + '<div class="lam-loading-spinner" role="status" aria-label="Loading live attendance"></div>'
-                    + '<h3 class="lam-empty-title">Starting Live Monitor…</h3>'
+                    + '<h2 class="lam-empty-title">Starting Live Monitor…</h2>'
                     + '<p class="lam-empty-sub">Synchronizing enrolled class roster and real-time student check-ins.</p>'
                     + '</div>';
                 return;
@@ -595,17 +687,30 @@
                 const sub = this.searchQuery
                     ? 'Try searching by another full name or Student ID.'
                     : (isWaitingEmpty
-                        ? 'Students who successfully scan the attendance QR code will appear here automatically.'
+                        ? (this.isQrDockOpen
+                            ? 'Students scanning the Live QR panel on the right will appear here automatically with their verified selfie.'
+                            : 'Students appear here automatically with their verified selfie as soon as they scan the QR code or enter the class code.')
                         : 'Switch filter tabs above to inspect other students in this session.');
+
+                const secondaryAction = (isWaitingEmpty && !this.isQrDockOpen)
+                    ? '<button type="button" class="lam-btn mt-1" data-lam-action="show-qr"><i class="bi bi-qr-code" aria-hidden="true"></i><span>Open QR Panel</span></button>'
+                    : '';
+
+                const readinessRow = isWaitingEmpty
+                    ? '<div class="lam-empty-checks">'
+                        + '<span><i class="bi bi-broadcast" aria-hidden="true"></i>Real-time sync active</span>'
+                        + '<span><i class="bi bi-shield-check" aria-hidden="true"></i>Duplicate prevention on</span>'
+                        + '<span><i class="bi bi-camera-fill" aria-hidden="true"></i>Verified selfies enabled</span>'
+                        + '</div>'
+                    : '';
 
                 this.els.feed.innerHTML =
                     '<div class="lam-empty">'
-                    + '<div class="lam-empty-icon" aria-hidden="true"><i class="bi ' + (this.searchQuery ? 'bi-search' : 'bi-qr-code-scan') + '"></i></div>'
-                    + '<h3 class="lam-empty-title">' + escapeHtml(title) + '</h3>'
+                    + '<div class="lam-empty-radar" aria-hidden="true"><div class="lam-empty-icon"><i class="bi ' + (this.searchQuery ? 'bi-search' : 'bi-qr-code-scan') + '"></i></div></div>'
+                    + '<h2 class="lam-empty-title">' + escapeHtml(title) + '</h2>'
                     + '<p class="lam-empty-sub">' + escapeHtml(sub) + '</p>'
-                    + (isWaitingEmpty
-                        ? '<button type="button" class="lam-btn lam-btn-primary mt-1" data-lam-action="show-qr"><i class="bi bi-qr-code" aria-hidden="true"></i><span>Show QR Code</span></button>'
-                        : '')
+                    + secondaryAction
+                    + readinessRow
                     + '</div>';
                 return;
             }
@@ -613,7 +718,6 @@
             const html = list.map((student) => this.renderStudentCard(student)).join('');
             this.els.feed.innerHTML = html;
 
-            // Attach safe image fallback listeners (no inline onerror handlers under strict CSP)
             this.els.feed.querySelectorAll('img.lam-selfie-img').forEach(function (img) {
                 img.addEventListener('error', function () {
                     const btn = img.closest('.lam-selfie-btn');
@@ -643,9 +747,11 @@
                         : '')
                 : '<span class="lam-selfie-fallback" aria-hidden="true">' + escapeHtml(initials) + '</span>';
 
-            const subMetaBits = [
-                '<span class="lam-method-chip ' + (student.has_captured_selfie ? 'is-selfie' : '') + '">' + methodText + '</span>',
-            ];
+            const subMetaBits = [];
+            if (isNew) {
+                subMetaBits.push('<span class="lam-new-pill">Just arrived</span>');
+            }
+            subMetaBits.push('<span class="lam-method-chip ' + (student.has_captured_selfie ? 'is-selfie' : '') + '">' + methodText + '</span>');
             if (student.distance && student.is_checked_in) {
                 subMetaBits.push('<span class="lam-mono"><i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>' + escapeHtml(student.distance) + '</span>');
             }
@@ -679,17 +785,19 @@
                 + ' data-fallback-initials="' + escapeHtml(initials) + '">'
                 + photoInner
                 + '</button>'
-                + '<div class="lam-student-info">'
+                + '<div class="lam-student-body">'
+                + '<div class="lam-student-top-row">'
                 + '<div class="lam-student-name">' + safeName + '</div>'
-                + '<div class="lam-student-id lam-mono">Student ID: ' + safeId + '</div>'
-                + '<div class="lam-student-submeta">' + subMetaBits.join('') + '</div>'
-                + '</div>'
-                + '<div class="lam-student-right">'
-                + '<div class="lam-status-col">'
+                + '<div class="lam-student-top-actions">'
                 + '<span class="lam-status-badge ' + meta.cls + '"><i class="bi ' + meta.icon + '" aria-hidden="true"></i>' + escapeHtml(meta.label) + '</span>'
+                + overrideMenu
+                + '</div>'
+                + '</div>'
+                + '<div class="lam-student-mid-row">'
+                + '<span class="lam-student-id lam-mono">Student ID: ' + safeId + '</span>'
                 + '<span class="lam-checkin-time lam-mono">' + timeLabel + '</span>'
                 + '</div>'
-                + overrideMenu
+                + '<div class="lam-student-submeta">' + subMetaBits.join('') + '</div>'
                 + '</div>'
                 + '</article>';
         }

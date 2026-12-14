@@ -18,9 +18,6 @@
     const cancelButton = find('cancel');
     const confirmButton = find('confirm-replace');
     const sessionEnd = document.querySelector('[data-assistant-session-end]');
-    const qrModal = document.getElementById('assistantQrModal');
-    const closeQrModalBtn = document.getElementById('closeAssistantQrModalBtn');
-    const modalCheckedInText = document.getElementById('assistantQrCheckedInText');
     const monitorRoot = document.getElementById('liveAttendanceMonitor');
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     const timeFormat = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {
@@ -46,39 +43,15 @@
         signedOut: ['Sign-in required', 'dismissed', 'Sign in again to reopen the attendance session.'],
     };
 
-    function openQrModal() {
-        if (!qrModal) return;
-        qrModal.hidden = false;
-        if (!stopped && !tokenId && navigator.onLine) {
-            refresh();
-        }
-        closeQrModalBtn?.focus();
-    }
-
-    function closeQrModal() {
-        if (!qrModal) return;
-        closeConfirmation();
-        qrModal.hidden = true;
-    }
-
-    closeQrModalBtn?.addEventListener('click', closeQrModal);
-    qrModal?.addEventListener('click', (event) => {
-        if (event.target === qrModal) closeQrModal();
-    });
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && qrModal && !qrModal.hidden) {
-            if (!confirmation.hidden) {
-                closeConfirmation(true);
-            } else {
-                closeQrModal();
-            }
-        }
-    });
-
     const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
         ? new window.LiveAttendanceMonitor(monitorRoot, {
             pollIntervalMs: 4000,
-            onShowQr: openQrModal,
+            autoOpenQrOnDesktop: true,
+            onQrDockChange: (isOpen) => {
+                if (isOpen && !stopped && !tokenId && navigator.onLine) {
+                    refresh();
+                }
+            },
             onNewCheckIn: (student) => {
                 if (typeof window.showToast === 'function') {
                     window.showToast(`${student.name} checked in (${student.status})`, 'success');
@@ -86,16 +59,6 @@
             },
             onSessionEnded: () => {
                 if (!stopped) stop('ended');
-            },
-            onDataLoaded: (payload) => {
-                if (!payload || !payload.stats) return;
-                const total = Number(payload.stats.total_students || 0);
-                const clockedIn = payload.stats.clocked_in !== undefined
-                    ? Number(payload.stats.clocked_in)
-                    : Number(payload.stats.present || 0) + Number(payload.stats.late || 0);
-                if (modalCheckedInText) {
-                    modalCheckedInText.textContent = `${clockedIn} / ${total} Present`;
-                }
             },
         })
         : null;
@@ -150,7 +113,6 @@
         showError();
         clearQr(next);
         if (next === 'ended' || next === 'denied' || next === 'signedOut') {
-            closeQrModal();
             const notice = states[next]?.[2] || 'Attendance session has ended.';
             liveMonitor?.setEndedState(notice);
         }
@@ -206,7 +168,7 @@
         }
         if (tokenId !== data.token_id) {
             canvas.replaceChildren();
-            new window.QRCode(canvas, { text: data.scan_url, width: 320, height: 320, correctLevel: window.QRCode.CorrectLevel.M });
+            new window.QRCode(canvas, { text: data.scan_url, width: 240, height: 240, correctLevel: window.QRCode.CorrectLevel.M });
             canvas.removeAttribute('title');
             tokenId = data.token_id;
         }

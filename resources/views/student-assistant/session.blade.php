@@ -7,26 +7,31 @@
 @section('assistant-content')
 @php $showReports = $canSubmitAttendance || $attendanceReports->isNotEmpty(); @endphp
 
-<x-back-link :href="route('student-assistant.classes')" label="Assigned classes" variant="plain" class="assistant-text-link assistant-back" />
+<div class="lam-page-wrap">
+    {{-- Compact Top Utility Strip (Zero Duplicate Subject Header) --}}
+    <nav class="lam-utility-bar" aria-label="Student assistant session utilities">
+        <div class="lam-utility-left">
+            <a href="{{ route('student-assistant.classes') }}" class="lam-back-link">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <span>Assigned classes</span>
+            </a>
+            <span class="lam-context-chip is-muted">
+                <i class="bi bi-clock" aria-hidden="true"></i>
+                <span>Ends <time data-assistant-session-end datetime="{{ $session->session_ends_at->toAtomString() }}">{{ $session->session_ends_at->copy()->timezone('Asia/Manila')->format('g:i A') }}</time></span>
+            </span>
+        </div>
 
-<header class="assistant-page-head">
-    <div>
-        <h1>{{ $session->subject?->name ?? 'Attendance session' }}</h1>
-        <p class="assistant-muted">
-            {{ $session->subject_code }}@if($session->subject?->section) · {{ $session->subject->section }}@endif
-            · Ends <time data-assistant-session-end datetime="{{ $session->session_ends_at->toAtomString() }}">{{ $session->session_ends_at->copy()->timezone('Asia/Manila')->format('g:i A') }}</time>
-        </p>
-    </div>
-    @if($showReports)
-        <a class="assistant-text-link" href="#attendance-reports">
-            <i class="bi bi-clipboard-check" aria-hidden="true"></i>
-            {{ $canSubmitAttendance ? 'Help a classmate' : 'Your submissions' }}
-        </a>
-    @endif
-</header>
+        @if($showReports)
+            <div class="lam-utility-right">
+                <a class="lam-util-btn" href="#attendance-reports">
+                    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                    <span>{{ $canSubmitAttendance ? 'Help a classmate' : 'Your submissions' }}</span>
+                </a>
+            </div>
+        @endif
+    </nav>
 
-<div class="assistant-session">
-    {{-- Shared Real-Time Live Attendance Monitor (Same Component as Teacher) --}}
+    {{-- Shared Unified Real-Time Live Attendance Monitor + Non-Blocking QR Side-Dock --}}
     @include('partials.live-attendance-monitor', [
         'role' => 'assistant',
         'session' => $session,
@@ -35,71 +40,12 @@
         'canControlSession' => false,
         'canOverrideStatus' => false,
         'initiallyVisible' => true,
+        'qrDockPartial' => 'partials.live-monitor-assistant-qr',
     ])
 
     @if($showReports)
         @include('student-assistant.attendance-reports')
     @endif
-</div>
-
-{{-- Active QR Code Modal (Accessible on demand via "Show QR Code") --}}
-<div id="assistantQrModal" class="lam-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="assistant-qr-title" hidden>
-    <div class="lam-modal-card" style="max-width: 520px;">
-        <div class="lam-modal-head">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <h2 id="assistant-qr-title" class="lam-modal-title">Attendance QR</h2>
-                <span class="lam-live-pill">
-                    <span class="lam-live-dot" aria-hidden="true"></span>
-                    <span id="assistantQrCheckedInText">0 Present</span>
-                </span>
-            </div>
-            <button type="button" id="closeAssistantQrModalBtn" class="lam-modal-close" aria-label="Close QR code modal">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>
-            </button>
-        </div>
-
-        <section class="assistant-panel assistant-qr" style="width: 100%; border: none; background: transparent; padding: 0;"
-                 data-assistant-qr
-                 data-session-id="{{ $session->id }}"
-                 data-session-ends-at="{{ $session->session_ends_at->timestamp }}"
-                 data-status-url="{{ route('student-assistant.qr.status', $session) }}"
-                 data-generate-url="{{ route('student-assistant.qr.generate', $session) }}"
-                 data-rotate-url="{{ route('student-assistant.qr.rotate', $session) }}"
-                 data-replace-url="{{ route('student-assistant.qr.replace', $session) }}">
-            <div class="assistant-qr-heading" style="justify-content: center;">
-                <span class="assistant-status assistant-status--pending" data-qr-status>Connecting</span>
-            </div>
-
-            <div class="assistant-qr-stage">
-                <div class="assistant-qr-canvas" data-qr-canvas role="img" aria-label="Class attendance QR code" hidden></div>
-                <div class="assistant-qr-placeholder" data-qr-placeholder aria-hidden="true"><i class="bi bi-qr-code"></i></div>
-            </div>
-
-            <p class="assistant-qr-message assistant-muted" data-qr-message role="status">Getting the current attendance code…</p>
-            <div class="assistant-qr-details" data-qr-countdown-row hidden>
-                <p>Refreshes in <strong data-qr-countdown></strong></p>
-                <p class="assistant-muted" data-qr-generator-row hidden>Generated by <span data-qr-generator></span></p>
-            </div>
-            <p class="assistant-report-feedback" data-qr-error role="status" hidden></p>
-
-            <div class="assistant-qr-actions">
-                <button class="assistant-button assistant-button--secondary" type="button" data-qr-retry hidden>
-                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Retry connection
-                </button>
-                <button class="assistant-button assistant-button--secondary" type="button" data-qr-replace aria-expanded="false" aria-controls="assistant-replace-confirmation" hidden>
-                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Replace QR
-                </button>
-            </div>
-            <div class="assistant-qr-confirm" id="assistant-replace-confirmation" data-qr-confirm hidden>
-                <p>This immediately replaces the current code. Ask anyone scanning it to use the new one.</p>
-                <div class="assistant-qr-actions">
-                    <button class="assistant-button assistant-button--secondary" type="button" data-qr-cancel>Cancel</button>
-                    <button class="assistant-button assistant-button--primary" type="button" data-qr-confirm-replace>Replace code</button>
-                </div>
-            </div>
-            <noscript><p class="assistant-muted">Enable JavaScript to display the QR code.</p></noscript>
-        </section>
-    </div>
 </div>
 @endsection
 

@@ -31,7 +31,12 @@ function createMockRoot() {
     };
 
     const map = {
+        '[data-lam-stage]': createEl(),
         '[data-lam-feed]': createEl(),
+        '[data-lam-qr-dock]': createEl(),
+        '[data-lam-qr-toggle-btn]': createEl(),
+        '[data-lam-qr-toggle-text]': createEl(),
+        '[data-lam-qr-toggle-icon]': createEl(),
         '[data-lam-search]': createEl(),
         '[data-lam-session-pill]': createEl(),
         '[data-lam-session-status]': createEl(),
@@ -41,6 +46,8 @@ function createMockRoot() {
         '[data-lam-remaining]': createEl(),
         '[data-lam-present-count]': createEl(),
         '[data-lam-total-count]': createEl(),
+        '[data-lam-kpi-present]': createEl(),
+        '[data-lam-kpi-late]': createEl(),
         '[data-lam-progress-pct]': createEl(),
         '[data-lam-bar-present]': createEl(),
         '[data-lam-bar-late]': createEl(),
@@ -173,4 +180,39 @@ test('setEndedState preserves rendered cards while switching badge to Session En
     assert.equal(root.hidden, false);
     assert.equal(root._map['[data-lam-session-status]'].textContent, 'Session Ended');
     assert.equal(root._map['[data-lam-session-pill]'].classList.contains('is-ended'), true);
+});
+
+test('non-blocking QR side-dock auto-opens on desktop, stays closed on mobile, and toggles cleanly', () => {
+    const prevFetch = global.fetch;
+    global.fetch = () => new Promise(() => {});
+
+    try {
+        // Desktop (>= 1024px): auto-opens side-dock
+        global.window.innerWidth = 1280;
+        const desktopRoot = createMockRoot();
+        const desktopMonitor = new LiveAttendanceMonitor(desktopRoot, { autoOpenQrOnDesktop: true });
+        desktopMonitor.start({ sessionId: 42 });
+        assert.equal(desktopMonitor.isQrDockOpen, true);
+        assert.equal(desktopRoot._map['[data-lam-qr-dock]'].hidden, false);
+        assert.equal(desktopRoot._map['[data-lam-stage]'].classList.contains('has-qr-open'), true);
+        assert.equal(desktopRoot._map['[data-lam-qr-toggle-text]'].textContent, 'Hide QR Code');
+
+        desktopMonitor.toggleQrDock();
+        assert.equal(desktopMonitor.isQrDockOpen, false);
+        assert.equal(desktopRoot._map['[data-lam-qr-dock]'].hidden, true);
+        assert.equal(desktopRoot._map['[data-lam-stage]'].classList.contains('has-qr-open'), false);
+        assert.equal(desktopRoot._map['[data-lam-qr-toggle-text]'].textContent, 'Show QR Code');
+        desktopMonitor.stop();
+
+        // Mobile (< 1024px): starts closed so mobile feed fits cleanly
+        global.window.innerWidth = 390;
+        const mobileRoot = createMockRoot();
+        const mobileMonitor = new LiveAttendanceMonitor(mobileRoot, { autoOpenQrOnDesktop: true });
+        mobileMonitor.start({ sessionId: 42 });
+        assert.equal(mobileMonitor.isQrDockOpen, false);
+        assert.equal(mobileRoot._map['[data-lam-qr-dock]'].hidden, true);
+        mobileMonitor.stop();
+    } finally {
+        global.fetch = prevFetch;
+    }
 });
