@@ -138,7 +138,7 @@
 <head>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
     @if($reverbEnabled)
     <meta name="reverb-app-key" content="{{ config('broadcasting.connections.reverb.key') }}">

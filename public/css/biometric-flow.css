@@ -37,7 +37,8 @@
     --text-muted: var(--sf-text-muted, #A39698);
 
     margin: 0;
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
     background: var(--sf-bg, #0E0709);
     color: var(--sf-text, #F3F0EC);
     font: 1rem/1.55 var(--sf-font-sans, 'Inter', system-ui, sans-serif);
@@ -53,7 +54,7 @@
 .biometric-flow {
     max-width: 48rem;
     margin: 0 auto;
-    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    padding: max(16px, var(--sat, env(safe-area-inset-top, 0px))) max(16px, var(--sar, env(safe-area-inset-right, 0px))) max(32px, var(--sab, env(safe-area-inset-bottom, 0px))) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
 }
 
 /* ── Top Bar & Navigation ─────────────────────────────────────────────────── */
@@ -1299,9 +1300,9 @@
 /* ── Login Biometric Verification Modal (#biometricModal) ─────────────────── */
 #biometricModal {
     box-sizing: border-box;
-    height: 100dvh;
+    height: auto;
     min-height: 0;
-    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    padding: max(12px, var(--sat, env(safe-area-inset-top, 0px))) max(12px, var(--sar, env(safe-area-inset-right, 0px))) max(12px, var(--sab, env(safe-area-inset-bottom, 0px))) max(12px, var(--sal, env(safe-area-inset-left, 0px)));
     --bio-accent: #FAF8F5;
     --bio-border: rgba(255, 255, 255, 0.18);
     --bio-muted: #baa3ab;
@@ -1325,7 +1326,7 @@
 
 #biometricModal .bio-modal-card {
     box-sizing: border-box;
-    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+    max-height: calc(var(--oc-stable-h, 100lvh) - max(12px, var(--sat, env(safe-area-inset-top, 0px))) - max(12px, var(--sab, env(safe-area-inset-bottom, 0px))));
     padding: clamp(20px, 5vw, 28px);
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 16px;

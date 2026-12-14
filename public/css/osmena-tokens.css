@@ -8,10 +8,12 @@
 
 :root {
     color-scheme: dark;
-    --sat: env(safe-area-inset-top, 0px);
-    --sab: env(safe-area-inset-bottom, 0px);
-    --sal: env(safe-area-inset-left, 0px);
-    --sar: env(safe-area-inset-right, 0px);
+    --sat: var(--oc-sat-static, env(safe-area-inset-top, 0px));
+    --sab: var(--oc-sab-static, env(safe-area-inset-bottom, 0px));
+    --sal: var(--oc-sal-static, env(safe-area-inset-left, 0px));
+    --sar: var(--oc-sar-static, env(safe-area-inset-right, 0px));
+    --oc-stable-h: var(--oc-lvh-fallback, 100vh);
+    --app-height: var(--oc-stable-h);
 
     /* Core Surfaces — Wine-Obsidian Canvas & Matte Claret Layers */
     --oc-bg: #0E0709;
@@ -100,7 +102,21 @@
     --oc-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.78);
 }
 
+@supports (height: 100lvh) {
+    :root {
+        --oc-stable-h: 100lvh;
+        --app-height: 100lvh;
+    }
+}
+@media (pointer: coarse) {
+    :root {
+        --oc-stable-h: var(--oc-lvh-fallback, 100lvh);
+        --app-height: var(--oc-stable-h);
+    }
+}
+
 html {
+    height: 100%;
     background-color: var(--oc-bg, #0E0709);
     overflow-x: clip;
     overscroll-behavior: none;

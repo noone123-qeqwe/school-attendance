@@ -9,13 +9,57 @@ body:has(.otp-wrapper) {
     color: var(--oc-text, #F3F0EC) !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     --ux-focus: rgba(216, 190, 196, 0.72);
+    position: relative;
+}
+
+body.guest-recovery-body::before,
+body:has(.otp-wrapper)::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: var(--oc-stable-h, 100lvh);
+    background:
+        radial-gradient(680px circle at 50% -8%, rgba(119, 72, 82, 0.24), transparent 62%),
+        radial-gradient(540px circle at 92% 96%, rgba(78, 28, 40, 0.24), transparent 58%),
+        var(--oc-bg, #0E0709);
+    pointer-events: none;
+    z-index: 0;
+    transform: translateZ(0);
+}
+
+body.guest-recovery-body::after,
+body:has(.otp-wrapper)::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: var(--oc-stable-h, 100lvh);
+    background-image: radial-gradient(rgba(216, 190, 196, 0.04) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+    z-index: 0;
+    mask-image: radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.7), transparent 78%);
+    -webkit-mask-image: radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.7), transparent 78%);
+    transform: translateZ(0);
+}
+
+body.guest-recovery-body .main-wrapper,
+body:has(.otp-wrapper) .main-wrapper,
+body.guest-recovery-body .main-content,
+body:has(.otp-wrapper) .main-content {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
 }
 
 /* ── Polished Guest Topbar (Matches Dashboard Topbar) ── */
 .top-header.guest {
     left: 0 !important;
-    height: calc(64px + env(safe-area-inset-top, 0px)) !important;
-    padding: env(safe-area-inset-top, 0px) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)) !important;
+    height: calc(64px + var(--sat, env(safe-area-inset-top, 0px))) !important;
+    padding: var(--sat, env(safe-area-inset-top, 0px)) max(20px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(20px, var(--sal, env(safe-area-inset-left, 0px))) !important;
     background: var(--oc-topbar, rgba(14, 7, 9, 0.92)) !important;
     backdrop-filter: blur(18px) saturate(150%) !important;
     -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
@@ -113,26 +157,13 @@ body:has(.otp-wrapper) {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px));
-    padding: 32px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-    background:
-        radial-gradient(680px circle at 50% -8%, rgba(119, 72, 82, 0.24), transparent 62%),
-        radial-gradient(540px circle at 92% 96%, rgba(78, 28, 40, 0.24), transparent 58%),
-        var(--oc-bg, #0E0709);
+    min-height: calc(var(--oc-stable-h, 100lvh) - 64px - var(--sat, env(safe-area-inset-top, 0px)));
+    padding: 32px max(16px, var(--sar, env(safe-area-inset-right, 0px))) calc(40px + var(--sab, env(safe-area-inset-bottom, 0px))) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
+    background: transparent;
     position: relative;
+    z-index: 1;
     overflow-x: clip;
     box-sizing: border-box;
-}
-
-.otp-wrapper::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(216, 190, 196, 0.04) 1px, transparent 1px);
-    background-size: 28px 28px;
-    pointer-events: none;
-    mask-image: radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.7), transparent 78%);
-    -webkit-mask-image: radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.7), transparent 78%);
 }
 
 /* ── Recovery Surface Card (Matches Dashboard Surface Card) ── */
@@ -779,8 +810,8 @@ body:has(.otp-wrapper) {
 /* ── Mobile Polish ── */
 @media (max-width: 480px) {
     .top-header.guest {
-        padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)) !important;
-        height: calc(58px + env(safe-area-inset-top, 0px)) !important;
+        padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px))) !important;
+        height: calc(58px + var(--sat, env(safe-area-inset-top, 0px))) !important;
     }
     .guest-brand-crest {
         width: 30px;
@@ -797,8 +828,8 @@ body:has(.otp-wrapper) {
         font-size: 0.75rem;
     }
     .otp-wrapper {
-        min-height: calc(100dvh - 58px - env(safe-area-inset-top, 0px));
-        padding: 20px max(14px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+        min-height: calc(var(--oc-stable-h, 100lvh) - 58px - var(--sat, env(safe-area-inset-top, 0px)));
+        padding: 20px max(14px, var(--sar, env(safe-area-inset-right, 0px))) calc(28px + var(--sab, env(safe-area-inset-bottom, 0px))) max(14px, var(--sal, env(safe-area-inset-left, 0px)));
     }
     .otp-card {
         padding: 24px 18px 20px;

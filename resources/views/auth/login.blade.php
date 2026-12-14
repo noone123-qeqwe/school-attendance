@@ -3,7 +3,7 @@
 <head>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Sign In - {{ config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2904,15 +2904,9 @@ if (forgotLinkElem) {
     forgotLinkElem.addEventListener('touchstart', updateForgotHref);
 }
 
-// ── Mobile Viewport, System-Bar & Keyboard Stability Handler ──
-// Never freezes --app-height or --sat/--sab inline; CSS 100dvh + env(safe-area-inset-*)
-// adapt natively in real time when Android status/nav bars or browser toolbars toggle.
+// ── Mobile Keyboard Stability Handler (Preserves Static Viewport & Safe-Area Lock) ──
 (function() {
     var docEl = document.documentElement;
-    ['--app-height', '--app-width', '--sat', '--sab', '--sal', '--sar'].forEach(function(prop) {
-        docEl.style.removeProperty(prop);
-    });
-
     var baselineHeight = window.innerHeight || docEl.clientHeight;
     var lastOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
         (window.screen.orientation.type.includes('landscape') ? 'landscape' : 'portrait') :

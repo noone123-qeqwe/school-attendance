@@ -3,7 +3,7 @@
 <head>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ config('app.name') }}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     @include('partials.pwa-tags')
@@ -78,9 +78,12 @@
             inset: 0;
             width: 100%;
             height: 100%;
+            height: var(--oc-stable-h, 100lvh);
+            min-height: 100%;
             object-fit: cover;
             object-position: center center;
             z-index: 1;
+            transform: translateZ(0);
             image-rendering: -webkit-optimize-contrast;
             image-rendering: high-quality;
             filter: contrast(1.05) brightness(1.02) saturate(1.06);

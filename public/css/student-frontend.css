@@ -97,15 +97,15 @@ html[data-student-theme="dark"] {
 
 html {
     scroll-padding-top: calc(var(--sf-topbar-h) + 16px);
-    scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(88px + var(--sab, env(safe-area-inset-bottom, 0px)));
 }
 
 /* ── Reset & Base ────────────────────────────────────────────────────────── */
 body.sf-body {
     margin: 0;
     padding: 0;
-    min-height: 100svh;
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
     background: var(--sf-bg);
     color: var(--sf-text);
     font-family: var(--sf-font-sans);
@@ -188,7 +188,8 @@ body.sf-body ::selection {
 /* ── App Shell Layout ────────────────────────────────────────────────────── */
 .sf-shell {
     display: flex;
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
     width: 100%;
     background: var(--sf-bg);
 }
@@ -668,7 +669,8 @@ body.sf-body ::selection {
     margin-left: var(--sf-sidebar-w);
     display: flex;
     flex-direction: column;
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
     transition: margin-left 180ms var(--sf-ease);
 }
 
@@ -695,7 +697,7 @@ body.sf-gate-mode .sf-main-wrap {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px));
+    padding: 0 max(24px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(24px, var(--sal, env(safe-area-inset-left, 0px)));
 }
 
 .sf-topbar-left {
@@ -3820,13 +3822,14 @@ a.sf-minical-day:hover {
 
 /* ── LIVE QR SCANNER & 6-DIGIT PIN STUDIO ────────────────────────────────── */
 .sf-scanner-screen {
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
     background: var(--sf-bg);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    padding: max(18px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+    padding: max(18px, var(--sat, env(safe-area-inset-top, 0px))) max(18px, var(--sar, env(safe-area-inset-right, 0px))) max(24px, var(--sab, env(safe-area-inset-bottom, 0px))) max(18px, var(--sal, env(safe-area-inset-left, 0px)));
 }
 
 .sf-scanner-topbar {
@@ -3980,8 +3983,8 @@ a.sf-minical-day:hover {
     left: 0;
     right: 0;
     bottom: 0;
-    height: calc(64px + env(safe-area-inset-bottom, 0px));
-    padding: 0 max(8px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(8px, env(safe-area-inset-left, 0px));
+    height: calc(64px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    padding: 0 max(8px, var(--sar, env(safe-area-inset-right, 0px))) var(--sab, env(safe-area-inset-bottom, 0px)) max(8px, var(--sal, env(safe-area-inset-left, 0px)));
     background: var(--sf-bottomnav);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
@@ -4214,7 +4217,7 @@ body.sf-scanner-mode .presence-guardian-float {
     .sf-main-wrap,
     body.sf-sidebar-collapsed .sf-main-wrap {
         margin-left: 0 !important;
-        padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(82px + var(--sab, env(safe-area-inset-bottom, 0px)));
     }
 
     body.sf-scanner-mode .sf-main-wrap,
@@ -4223,8 +4226,8 @@ body.sf-scanner-mode .presence-guardian-float {
     }
 
     .sf-topbar {
-        height: calc(54px + env(safe-area-inset-top, 0px));
-        padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
+        height: calc(54px + var(--sat, env(safe-area-inset-top, 0px)));
+        padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px)));
     }
 
     .sf-mobile-crest {
@@ -4249,7 +4252,7 @@ body.sf-scanner-mode .presence-guardian-float {
     }
 
     .sf-content {
-        padding: 14px max(14px, env(safe-area-inset-right, 0px)) 28px max(14px, env(safe-area-inset-left, 0px));
+        padding: 14px max(14px, var(--sar, env(safe-area-inset-right, 0px))) 28px max(14px, var(--sal, env(safe-area-inset-left, 0px)));
     }
 
     .sf-bottom-nav {
@@ -4289,7 +4292,7 @@ body.sf-scanner-mode .presence-guardian-float {
         left: 50%;
         right: auto;
         transform: translateX(-50%);
-        bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(92px + var(--sab, env(safe-area-inset-bottom, 0px)));
         width: calc(100vw - 28px);
         max-width: 420px;
     }

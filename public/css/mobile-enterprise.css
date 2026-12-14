@@ -46,12 +46,12 @@
         /* ── Card internal padding ── */
         --m-card-pad: 22px;
 
-        /* ── Safe-area insets ── */
-        --sat: env(safe-area-inset-top, 0px);
-        --sab: env(safe-area-inset-bottom, 0px);
-        --sal: env(safe-area-inset-left, 0px);
-        --sar: env(safe-area-inset-right, 0px);
-        --app-height: 100dvh;
+        /* ── Safe-area insets (static lock with env fallback) ── */
+        --sat: var(--oc-sat-static, env(safe-area-inset-top, 0px));
+        --sab: var(--oc-sab-static, env(safe-area-inset-bottom, 0px));
+        --sal: var(--oc-sal-static, env(safe-area-inset-left, 0px));
+        --sar: var(--oc-sar-static, env(safe-area-inset-right, 0px));
+        --app-height: var(--oc-stable-h, 100lvh);
 
         /* ── Touch target minimum ── */
         --m-touch-min: 48px;
@@ -76,8 +76,8 @@
     }
 
     body {
-        min-height: 100svh !important;
-        min-height: 100dvh !important;
+        min-height: 100% !important;
+        min-height: var(--oc-stable-h, 100lvh) !important;
         padding-bottom: 0 !important;
         -webkit-user-select: none;
         user-select: none;
@@ -104,8 +104,8 @@
 
     /* ── Main wrapper & content area ── */
     .main-wrapper, .saas-layout, .saas-main {
-        min-height: 100svh !important;
-        min-height: 100dvh !important;
+        min-height: 100% !important;
+        min-height: var(--oc-stable-h, 100lvh) !important;
         height: auto !important;
         overflow-x: clip !important;
         display: flex !important;
@@ -118,14 +118,15 @@
         padding-bottom: calc(var(--mobile-nav-height) + var(--sab, env(safe-area-inset-bottom, 0px)) + var(--m-space-2xl)) !important;
         padding-left: var(--sal, env(safe-area-inset-left, 0px)) !important;
         padding-right: var(--sar, env(safe-area-inset-right, 0px)) !important;
-        min-height: 100dvh !important;
+        min-height: 100% !important;
+        min-height: var(--oc-stable-h, 100lvh) !important;
         box-sizing: border-box !important;
     }
 
     /* ── Page-level padding — generous screen-edge spacing ── */
     .content-pad, .container-fluid, .p-4 {
-        padding-left: max(var(--m-page-pad), env(safe-area-inset-left, 0px)) !important;
-        padding-right: max(var(--m-page-pad), env(safe-area-inset-right, 0px)) !important;
+        padding-left: max(var(--m-page-pad), var(--sal, env(safe-area-inset-left, 0px))) !important;
+        padding-right: max(var(--m-page-pad), var(--sar, env(safe-area-inset-right, 0px))) !important;
         padding-top: var(--m-space-lg) !important;
         padding-bottom: var(--m-space-3xl) !important;
     }

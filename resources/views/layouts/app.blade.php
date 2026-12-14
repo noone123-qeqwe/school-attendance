@@ -12,7 +12,7 @@
 <head>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="auth-user-id" content="{{ Auth::id() ?? '' }}">
     @php
@@ -1242,13 +1242,9 @@
                 }
             });
 
-            // ── Mobile Viewport, System-Bar & Keyboard Stability Handler ──
+            // ── Mobile Keyboard Stability Handler (Preserves Static Viewport & Safe-Area Lock) ──
             (function() {
                 var docEl = document.documentElement;
-                ['--app-height', '--app-width', '--sat', '--sab', '--sal', '--sar'].forEach(function(prop) {
-                    docEl.style.removeProperty(prop);
-                });
-
                 var baselineHeight = window.innerHeight || docEl.clientHeight;
                 var lastOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
                     (window.screen.orientation.type.includes('landscape') ? 'landscape' : 'portrait') :

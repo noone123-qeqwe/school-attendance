@@ -40,16 +40,30 @@
         .btn-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(128,0,0,0.2); border-top-color: #800000; border-radius: 50%; animation: spinLoader 0.6s linear infinite; margin-right: 8px; vertical-align: middle; }
 
         :root {
-            --sat: env(safe-area-inset-top, 0px);
-            --sab: env(safe-area-inset-bottom, 0px);
-            --sal: env(safe-area-inset-left, 0px);
-            --sar: env(safe-area-inset-right, 0px);
-            --app-height: 100dvh;
+            --sat: var(--oc-sat-static, env(safe-area-inset-top, 0px));
+            --sab: var(--oc-sab-static, env(safe-area-inset-bottom, 0px));
+            --sal: var(--oc-sal-static, env(safe-area-inset-left, 0px));
+            --sar: var(--oc-sar-static, env(safe-area-inset-right, 0px));
+            --oc-stable-h: var(--oc-lvh-fallback, 100vh);
+            --app-height: var(--oc-stable-h);
+        }
+        @supports (height: 100lvh) {
+            :root {
+                --oc-stable-h: 100lvh;
+                --app-height: 100lvh;
+            }
+        }
+        @media (pointer: coarse) {
+            :root {
+                --oc-stable-h: var(--oc-lvh-fallback, 100lvh);
+                --app-height: var(--oc-stable-h);
+            }
         }
 
         html {
             zoom: 1 !important;
             width: 100%;
+            height: 100%;
             min-height: 100%;
             overflow-x: clip;
             overscroll-behavior: none;
@@ -64,9 +78,8 @@
         }
 
         body {
-            min-height: 100vh;
-            min-height: 100svh;
-            min-height: 100dvh;
+            min-height: 100%;
+            min-height: var(--oc-stable-h, 100lvh);
             width: 100%;
             overflow-x: clip;
             overscroll-behavior: none;
@@ -93,18 +106,18 @@
         }
         .bg-scene {
             position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
+            inset: 0;
             width: 100%;
+            height: 100%;
+            height: var(--oc-stable-h, 100lvh);
             min-height: 100%;
-            height: 100vh;
-            height: 100lvh;
             background-color: #0E0709;
             z-index: 0;
             overflow: hidden;
             pointer-events: none;
             user-select: none;
+            transform: translateZ(0);
+            -webkit-transform: translateZ(0);
         }
         .bg-scene-photo {
             position: absolute;
@@ -921,50 +934,49 @@
                 font-size: 11px;
             }
         }
-        @media (max-height: 760px) and (max-width: 600px) {
-            .login-topbar {
+        @media (max-width: 600px) {
+            html.oc-short-vh .login-topbar {
                 padding: calc(var(--sat) + 8px) max(var(--sar), 16px) 4px max(var(--sal), 16px);
             }
-            .login-topbar-crest { width: 32px; height: 32px; }
-            .auth-scene { padding: 4px max(var(--sar), 14px) 6px max(var(--sal), 14px); }
-            .glass-card { border-radius: 24px; }
-            .glass-card-inner { padding: 15px 18px 14px; }
-            .login-heading { margin-bottom: 11px; }
-            .glass-logo-wrap { margin-bottom: 7px; }
-            .glass-logo { width: 46px; height: 46px; }
-            .glass-title { font-size: 1.38rem; }
-            .glass-sub { font-size: 13px; }
-            .login-field-group { margin-bottom: 9px; }
-            .login-field-group--password { margin-bottom: 6px; }
-            .login-field-label { margin-bottom: 5px; font-size: 12.5px; }
-            .login-forgot-row { margin-top: 5px; }
-            .glass-input { min-height: 43px; padding-block: 9px; border-radius: 14px; font-size: 14.5px; }
-            .glass-remember-label { min-height: 26px; margin: 0 0 9px; font-size: 12.5px; }
-            .glass-btn, .fp-row { min-height: 43px; padding-block: 9px; border-radius: 14px; font-size: 14px; }
-            .glass-divider { margin: 9px 0; font-size: 11px; }
-            .login-recovery-row { margin-top: 4px; }
-            .login-recovery-row button { min-height: 24px; padding: 2px 8px; }
-            .glass-link-row { margin-top: 8px; padding-top: 9px; font-size: 12.5px; }
-            .login-footer {
+            html.oc-short-vh .login-topbar-crest { width: 32px; height: 32px; }
+            html.oc-short-vh .auth-scene { padding: 4px max(var(--sar), 14px) 6px max(var(--sal), 14px); }
+            html.oc-short-vh .glass-card { border-radius: 24px; }
+            html.oc-short-vh .glass-card-inner { padding: 15px 18px 14px; }
+            html.oc-short-vh .login-heading { margin-bottom: 11px; }
+            html.oc-short-vh .glass-logo-wrap { margin-bottom: 7px; }
+            html.oc-short-vh .glass-logo { width: 46px; height: 46px; }
+            html.oc-short-vh .glass-title { font-size: 1.38rem; }
+            html.oc-short-vh .glass-sub { font-size: 13px; }
+            html.oc-short-vh .login-field-group { margin-bottom: 9px; }
+            html.oc-short-vh .login-field-group--password { margin-bottom: 6px; }
+            html.oc-short-vh .login-field-label { margin-bottom: 5px; font-size: 12.5px; }
+            html.oc-short-vh .login-forgot-row { margin-top: 5px; }
+            html.oc-short-vh .glass-input { min-height: 43px; padding-block: 9px; border-radius: 14px; font-size: 14.5px; }
+            html.oc-short-vh .glass-remember-label { min-height: 26px; margin: 0 0 9px; font-size: 12.5px; }
+            html.oc-short-vh .glass-btn, html.oc-short-vh .fp-row { min-height: 43px; padding-block: 9px; border-radius: 14px; font-size: 14px; }
+            html.oc-short-vh .glass-divider { margin: 9px 0; font-size: 11px; }
+            html.oc-short-vh .login-recovery-row { margin-top: 4px; }
+            html.oc-short-vh .login-recovery-row button { min-height: 24px; padding: 2px 8px; }
+            html.oc-short-vh .glass-link-row { margin-top: 8px; padding-top: 9px; font-size: 12.5px; }
+            html.oc-short-vh .login-footer {
                 padding: 6px max(16px, var(--sar)) calc(18px + var(--sab)) max(16px, var(--sal));
                 gap: 4px;
                 font-size: 11px;
             }
-        }
-        @media (max-height: 640px) and (max-width: 600px) {
-            .auth-scene { padding-block: 4px; }
-            .glass-card-inner { padding: 13px 16px 12px; }
-            .login-heading { margin-bottom: 8px; }
-            .glass-logo { width: 40px; height: 40px; }
-            .glass-title { font-size: 1.25rem; }
-            .glass-sub { font-size: 12px; }
-            .login-field-group { margin-bottom: 8px; }
-            .glass-input { min-height: 39px; padding-block: 7px; font-size: 13.5px; }
-            .glass-remember-label { min-height: 24px; margin: 0 0 7px; font-size: 12px; }
-            .glass-btn, .fp-row { min-height: 39px; padding-block: 7px; font-size: 13.5px; }
-            .glass-divider { margin: 7px 0; }
-            .glass-link-row { margin-top: 6px; padding-top: 7px; font-size: 12px; }
-            .login-footer { padding: 6px max(16px, var(--sar)) calc(16px + var(--sab)) max(16px, var(--sal)); }
+
+            html.oc-xshort-vh .auth-scene { padding-block: 4px; }
+            html.oc-xshort-vh .glass-card-inner { padding: 13px 16px 12px; }
+            html.oc-xshort-vh .login-heading { margin-bottom: 8px; }
+            html.oc-xshort-vh .glass-logo { width: 40px; height: 40px; }
+            html.oc-xshort-vh .glass-title { font-size: 1.25rem; }
+            html.oc-xshort-vh .glass-sub { font-size: 12px; }
+            html.oc-xshort-vh .login-field-group { margin-bottom: 8px; }
+            html.oc-xshort-vh .glass-input { min-height: 39px; padding-block: 7px; font-size: 13.5px; }
+            html.oc-xshort-vh .glass-remember-label { min-height: 24px; margin: 0 0 7px; font-size: 12px; }
+            html.oc-xshort-vh .glass-btn, html.oc-xshort-vh .fp-row { min-height: 39px; padding-block: 7px; font-size: 13.5px; }
+            html.oc-xshort-vh .glass-divider { margin: 7px 0; }
+            html.oc-xshort-vh .glass-link-row { margin-top: 6px; padding-top: 7px; font-size: 12px; }
+            html.oc-xshort-vh .login-footer { padding: 6px max(16px, var(--sar)) calc(16px + var(--sab)) max(16px, var(--sal)); }
         }
         @media (prefers-reduced-motion: reduce) {
             .auth-card-enter {
@@ -1003,17 +1015,14 @@
         .bio-modal-overlay {
             position: fixed;
             inset: 0;
-            min-height: 100vh;
-            min-height: 100dvh;
-            height: 100dvh;
             z-index: 100010;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
-            padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-            padding-left: calc(env(safe-area-inset-left, 0px) + 16px);
-            padding-right: calc(env(safe-area-inset-right, 0px) + 16px);
+            padding-top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 16px);
+            padding-bottom: calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 16px);
+            padding-left: calc(var(--sal, env(safe-area-inset-left, 0px)) + 16px);
+            padding-right: calc(var(--sar, env(safe-area-inset-right, 0px)) + 16px);
             opacity: 0;
             visibility: hidden;
             overflow-y: auto;
@@ -1052,7 +1061,7 @@
             color: #f8fafc;
             text-align: center;
             position: relative;
-            max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);
+            max-height: calc(var(--oc-stable-h, 100lvh) - var(--sat, env(safe-area-inset-top, 0px)) - var(--sab, env(safe-area-inset-bottom, 0px)) - 32px);
             overflow-y: auto;
             -webkit-overflow-scrolling: touch;
         }

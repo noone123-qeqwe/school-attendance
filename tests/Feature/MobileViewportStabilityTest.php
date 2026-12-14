@@ -1,0 +1,79 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class MobileViewportStabilityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_android_native_wrapper_enforces_edge_to_edge_transparent_transient_bars_without_resizing_webview(): void
+    {
+        $mainActivity = file_get_contents(base_path('apps/android_app/app/src/main/java/com/school/attendance/MainActivity.java'));
+        $this->assertIsString($mainActivity);
+
+        $this->assertStringContainsString('WindowCompat.setDecorFitsSystemWindows(window, false)', $mainActivity);
+        $this->assertStringContainsString('window.setStatusBarColor(Color.TRANSPARENT)', $mainActivity);
+        $this->assertStringContainsString('window.setNavigationBarColor(Color.TRANSPARENT)', $mainActivity);
+        $this->assertStringContainsString('setStatusBarContrastEnforced(false)', $mainActivity);
+        $this->assertStringContainsString('setNavigationBarContrastEnforced(false)', $mainActivity);
+        $this->assertStringContainsString('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
+        $this->assertStringContainsString('WindowInsetsCompat.Type.displayCutout()', $mainActivity);
+        $this->assertStringContainsString('.setInsets(WindowInsetsCompat.Type.systemBars(), cutout)', $mainActivity);
+        $this->assertStringNotContainsString('Math.max(imeHeight, navHeight)', $mainActivity);
+
+        $baseTheme = file_get_contents(base_path('apps/android_app/app/src/main/res/values/themes.xml'));
+        $this->assertIsString($baseTheme);
+        $this->assertStringContainsString('<item name="android:statusBarColor">@android:color/transparent</item>', $baseTheme);
+        $this->assertStringContainsString('<item name="android:navigationBarColor">@android:color/transparent</item>', $baseTheme);
+
+        $v29Theme = file_get_contents(base_path('apps/android_app/app/src/main/res/values-v29/themes.xml'));
+        $this->assertIsString($v29Theme);
+        $this->assertStringContainsString('<item name="android:enforceStatusBarContrast">false</item>', $v29Theme);
+        $this->assertStringContainsString('<item name="android:enforceNavigationBarContrast">false</item>', $v29Theme);
+
+        $v30Theme = file_get_contents(base_path('apps/android_app/app/src/main/res/values-v30/themes.xml'));
+        $this->assertIsString($v30Theme);
+        $this->assertStringContainsString('<item name="android:windowLayoutInDisplayCutoutMode">always</item>', $v30Theme);
+    }
+
+    public function test_auth_pages_and_global_shells_lock_viewport_height_background_and_static_safe_areas(): void
+    {
+        foreach ([route('login'), route('register'), '/forgot-password'] as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+            $this->assertStringContainsString('viewport-fit=cover', $html);
+            $this->assertStringContainsString('js/viewport-lock.js', $html);
+            $this->assertStringNotContainsString("docEl.style.removeProperty(prop)", $html);
+            $this->assertStringNotContainsString('interactive-widget=resizes-content', $html);
+        }
+
+        $tokensCss = file_get_contents(public_path('css/osmena-tokens.css'));
+        $this->assertIsString($tokensCss);
+        $this->assertStringContainsString('--oc-sat-static', $tokensCss);
+        $this->assertStringContainsString('--oc-stable-h: 100lvh;', $tokensCss);
+
+        $loginCss = file_get_contents(public_path('css/auth-login.css'));
+        $this->assertIsString($loginCss);
+        $this->assertStringContainsString('position: fixed;', $loginCss);
+        $this->assertStringContainsString('inset: 0;', $loginCss);
+        $this->assertStringContainsString('var(--oc-stable-h, 100lvh)', $loginCss);
+        $this->assertStringContainsString('html.oc-short-vh .glass-card-inner', $loginCss);
+        $this->assertStringNotContainsString('@media (max-height: 760px) and (max-width: 600px)', $loginCss);
+
+        foreach ([
+            'css/student-frontend.css',
+            'css/teacher-frontend.css',
+            'css/admin-frontend.css',
+            'css/parent-frontend.css',
+            'css/auth-register.css',
+            'css/auth-recovery.css',
+            'css/biometric-flow.css',
+        ] as $cssFile) {
+            $css = file_get_contents(public_path($cssFile));
+            $this->assertIsString($css, "Missing stylesheet {$cssFile}");
+            $this->assertStringContainsString('var(--oc-stable-h, 100lvh)', $css, "{$cssFile} must use stable viewport height");
+        }
+    }
+}

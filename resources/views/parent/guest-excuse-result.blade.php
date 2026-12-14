@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ isset($status) && $status === 'success' ? 'Excuse Submitted Successfully' : 'Excuse Submission Status' }} - Smart Classroom Attendance</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,7 +14,8 @@
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             background: radial-gradient(640px circle at 15% 0%, rgba(119, 72, 82, 0.28), transparent 60%), #0E0709;
             color: #F3F0EC;
-            min-height: 100dvh;
+            min-height: 100%;
+            min-height: 100lvh;
             display: flex;
             align-items: center;
             justify-content: center;

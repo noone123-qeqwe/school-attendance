@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
     <title>Request could not be completed · {{ config('app.name') }}</title>
     <style>
         :root { color-scheme: light; font-family: system-ui, sans-serif; color: #182230; background: #f5f7fa; }
-        body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 1.25rem; box-sizing: border-box; }
+        body { min-height: 100%; min-height: 100lvh; margin: 0; display: grid; place-items: center; padding: 1.25rem; box-sizing: border-box; }
         main { width: min(100%, 32rem); padding: 2rem; border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; box-shadow: 0 1rem 3rem #18223012; }
         h1 { margin: 0 0 .75rem; font-size: 1.4rem; }
         p { line-height: 1.6; color: #475467; }

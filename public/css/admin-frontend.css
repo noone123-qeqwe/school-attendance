@@ -196,13 +196,24 @@ body.af-gate-mode {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
+    background: var(--af-bg);
+}
+body.af-gate-mode::before {
+    content: "";
+    position: fixed;
+    inset: 0;
     background: radial-gradient(640px circle at 15% 10%, rgba(78, 28, 40, 0.24), transparent 58%), var(--af-bg);
+    pointer-events: none;
+    z-index: 0;
 }
 .af-gate-main {
+    position: relative;
+    z-index: 1;
     width: 100%;
     max-width: 520px;
-    padding: max(24px, env(safe-area-inset-top, 0px)) 16px max(24px, env(safe-area-inset-bottom, 0px));
+    padding: max(24px, var(--sat, env(safe-area-inset-top, 0px))) 16px max(24px, var(--sab, env(safe-area-inset-bottom, 0px)));
     margin: 0 auto;
 }
 .af-gate-card-wrap {
@@ -354,8 +365,8 @@ body.af-gate-mode {
 body.af-body {
     margin: 0;
     padding: 0;
-    min-height: 100svh;
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
     background: var(--af-bg);
     color: var(--af-text);
     font-family: var(--af-font-sans);
@@ -415,7 +426,8 @@ body.af-body ::-webkit-scrollbar-thumb:hover { background: rgba(216, 190, 196, 0
 /* ── Desktop App Shell & Equalized Sidebar (280px / 64px) ────────────────── */
 .af-shell {
     display: flex;
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
     width: 100%;
 }
 
@@ -786,7 +798,8 @@ body.af-sidebar-collapsed .af-account-popover {
     margin-left: var(--af-sidebar-w);
     display: flex;
     flex-direction: column;
-    min-height: 100dvh;
+    min-height: 100%;
+    min-height: var(--oc-stable-h, 100lvh);
     transition: margin-left 220ms var(--af-ease);
 }
 
@@ -1672,8 +1685,8 @@ a.af-kpi-card:hover {
     right: 0;
     bottom: 0;
     z-index: 130;
-    height: calc(68px + env(safe-area-inset-bottom, 0px));
-    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    height: calc(68px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    padding: 6px 8px calc(8px + var(--sab, env(safe-area-inset-bottom, 0px)));
     background: var(--af-bottomnav);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
@@ -2931,8 +2944,8 @@ body.af-body .sch-form-label {
         margin-left: 0;
     }
     .af-topbar {
-        padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
-        height: calc(var(--af-topbar-h) + env(safe-area-inset-top, 0px));
+        padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px)));
+        height: calc(var(--af-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)));
     }
     .af-mobile-crest {
         display: block;
@@ -2982,7 +2995,7 @@ body.af-body .sch-form-label {
         padding-bottom: 20px;
     }
     .af-content {
-        padding: 14px max(14px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+        padding: 14px max(14px, var(--sar, env(safe-area-inset-right, 0px))) calc(96px + var(--sab, env(safe-area-inset-bottom, 0px))) max(14px, var(--sal, env(safe-area-inset-left, 0px)));
     }
     .af-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3001,14 +3014,14 @@ body.af-body .sch-form-label {
         gap: 8px;
     }
     .af-toast-container {
-        top: calc(var(--af-topbar-h) + env(safe-area-inset-top, 0px) + 8px);
+        top: calc(var(--af-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)) + 8px);
         bottom: auto;
         left: 12px;
         right: 12px;
         max-width: none;
     }
     .af-notif-dropdown {
-        top: calc(var(--af-topbar-h) + env(safe-area-inset-top, 0px) + 6px);
+        top: calc(var(--af-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)) + 6px);
         left: 12px;
         right: 12px;
         width: auto;
