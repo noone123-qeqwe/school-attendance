@@ -62,100 +62,15 @@ class TeacherController extends Controller
         $data['hcalEventsMap'] = $hcalEventsMap;
         $data['hcalUpcoming'] = $hcalUpcoming;
 
-        // Fresh (uncached) Live QR Session Monitor state for the teacher's active session
+        // Lightweight active QR subject lookup for Teaching Schedule live badge & greeting summary
         $subjectCodes = collect($data['teacherSubjects'] ?? [])->pluck('code')->filter()->values();
-        $liveMonitor = null;
-        if ($subjectCodes->isNotEmpty()) {
-            $activeSession = AttendanceSession::with(['subject.schedules'])
-                ->whereIn('subject_code', $subjectCodes)
+        $data['liveSubjectCode'] = $subjectCodes->isNotEmpty()
+            ? AttendanceSession::whereIn('subject_code', $subjectCodes)
                 ->where('active', true)
                 ->where('session_ends_at', '>', now())
                 ->latest('id')
-                ->first();
-
-            if ($activeSession && $activeSession->subject) {
-                $subj = $activeSession->subject;
-                $daySched = $subj->schedules->firstWhere('day', $nowManila->format('l')) ?? $subj->schedules->first();
-                $roomName = trim((string) ($daySched?->room ?? $subj->room ?? ''));
-                $roomDisplay = ($roomName !== '' && strtoupper($roomName) !== 'TBA') ? $roomName : 'Room TBA';
-
-                $rosterIds = SubjectRosterService::studentIds(collect([$subj]));
-                $rosterCount = count($rosterIds);
-
-                $sessionAttendances = Attendance::with('user:id,name,student_number')
-                    ->where('user_id', '!=', $teacher->id)
-                    ->where(function ($q) use ($activeSession, $nowManila) {
-                        $q->where('session_id', $activeSession->id)
-                            ->orWhere(function ($sub) use ($activeSession, $nowManila) {
-                                $sub->where('subject_code', $activeSession->subject_code)
-                                    ->whereDate('date', $nowManila->toDateString());
-                            });
-                    })
-                    ->orderByDesc('created_at')
-                    ->get()
-                    ->unique('user_id')
-                    ->values();
-
-                $presentCount = $sessionAttendances->where('status', 'Present')->count();
-                $lateCount = $sessionAttendances->where('status', 'Late')->count();
-                $checkedInCount = $presentCount + $lateCount;
-                $unmarkedCount = max(0, $rosterCount - $checkedInCount);
-                $checkedInPct = $rosterCount > 0 ? (int) round(($checkedInCount / $rosterCount) * 100) : 0;
-
-                $scanUrl = null;
-                try {
-                    if ($activeSession->qrTokens()->exists()) {
-                        $signedToken = app(\App\Services\AttendanceQrTokenService::class)->issue($activeSession, $teacher, 'auto');
-                        $rawToken = app(\App\Services\AttendanceQrTokenService::class)->tokenFor($signedToken);
-                        $scanUrl = route('qr.scan', ['token' => $rawToken]);
-                    } elseif (!empty($activeSession->token)) {
-                        $scanUrl = route('qr.scan', ['token' => $activeSession->token]);
-                    }
-                } catch (\Throwable) {
-                    $scanUrl = !empty($activeSession->token) ? route('qr.scan', ['token' => $activeSession->token]) : null;
-                }
-
-                $remainingSeconds = max(0, now()->diffInSeconds($activeSession->session_ends_at, false));
-                $gpsEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification')
-                    && $activeSession->getAllowedRadius() > 0;
-
-                $recentCheckins = $sessionAttendances
-                    ->whereIn('status', ['Present', 'Late'])
-                    ->take(3)
-                    ->map(function ($att) {
-                        $timeDisplay = !empty($att->time_in)
-                            ? Carbon::parse($att->time_in)->format('g:i A')
-                            : ($att->created_at?->timezone('Asia/Manila')->format('g:i A') ?? 'Just now');
-                        return [
-                            'name' => $att->user?->name ?? 'Student',
-                            'time' => $timeDisplay,
-                            'status' => $att->status,
-                        ];
-                    })
-                    ->values()
-                    ->all();
-
-                $liveMonitor = [
-                    'session_id' => $activeSession->id,
-                    'subject_code' => $subj->code,
-                    'subject_name' => $subj->name,
-                    'room' => $roomDisplay,
-                    'section' => $subj->section,
-                    'scan_url' => $scanUrl,
-                    'session_ends_at' => $activeSession->session_ends_at?->timestamp,
-                    'remaining_seconds' => $remainingSeconds,
-                    'present_count' => $presentCount,
-                    'late_count' => $lateCount,
-                    'unmarked_count' => $unmarkedCount,
-                    'checked_in_count' => $checkedInCount,
-                    'roster_count' => $rosterCount,
-                    'checked_in_pct' => $checkedInPct,
-                    'gps_verified' => $gpsEnabled,
-                    'recent_checkins' => $recentCheckins,
-                ];
-            }
-        }
-        $data['liveMonitor'] = $liveMonitor;
+                ->value('subject_code')
+            : null;
 
         return view('teacher.dashboard', $data);
     }
