@@ -10,7 +10,7 @@
     <div class="bio-visual">
         <div class="face-camera-stage" id="cameraFaceStage">
             <div class="face-camera-placeholder bio-illustration" aria-hidden="true">
-                <img src="{{ asset('images/registration-face.webp') }}" alt="" width="856" height="856" fetchpriority="high">
+                <img src="{{ asset('images/registration-face.svg') }}" alt="" width="856" height="856" fetchpriority="high">
             </div>
             @if($faceEnrollmentAvailable)
                 <div id="cameraFacePreviewWrap" class="biometric-camera-preview" style="display:none">

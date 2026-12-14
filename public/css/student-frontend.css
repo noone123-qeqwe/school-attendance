@@ -3496,7 +3496,7 @@ a.sf-minical-day:hover {
 }
 
 .sf-bio-card:has(#studentFingerprintRegistrationLink) { --bio-art: url("../images/registration-fingerprint.webp"); }
-.sf-bio-card:has(#studentFaceRegistrationLink) { --bio-art: url("../images/registration-face.webp"); }
+.sf-bio-card:has(#studentFaceRegistrationLink) { --bio-art: url("../images/registration-face.svg"); }
 
 @supports selector(:has(*)) {
     .sf-bio-card .sf-bio-icon {

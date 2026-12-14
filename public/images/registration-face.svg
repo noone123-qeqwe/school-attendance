@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 856 856" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Neutral face scan illustration</title>
+  <desc id="desc">A gender-neutral face silhouette with a subtle biometric landmark mesh.</desc>
+  <defs>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="matrix(0 330 -330 0 428 398)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E9A99B" stop-opacity=".25"/>
+      <stop offset=".6" stop-color="#8B3547" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#8B3547" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="faceFill" cx="0" cy="0" r="1" gradientTransform="matrix(193 286 -238 160 353 282)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F7D6C9" stop-opacity=".92"/>
+      <stop offset=".55" stop-color="#C97C78" stop-opacity=".83"/>
+      <stop offset="1" stop-color="#743242" stop-opacity=".9"/>
+    </radialGradient>
+    <pattern id="landmarks" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.25" fill="#FFE4D9" fill-opacity=".5"/>
+    </pattern>
+    <clipPath id="faceClip">
+      <path d="M428 110c-116 0-192 79-192 208v68c0 99 40 186 110 242 26 22 53 39 82 50 29-11 56-28 82-50 70-56 110-143 110-242v-68c0-129-76-208-192-208Z"/>
+    </clipPath>
+    <filter id="glow" x="77" y="61" width="702" height="748" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="428" cy="410" rx="322" ry="344" fill="url(#halo)"/>
+  <ellipse cx="428" cy="398" rx="226" ry="308" stroke="#F2B7A8" stroke-opacity=".16" stroke-width="1.5"/>
+  <ellipse cx="428" cy="398" rx="250" ry="332" stroke="#F2B7A8" stroke-opacity=".07" stroke-width="1"/>
+  <path d="M428 110c-116 0-192 79-192 208v68c0 99 40 186 110 242 26 22 53 39 82 50 29-11 56-28 82-50 70-56 110-143 110-242v-68c0-129-76-208-192-208Z" fill="url(#faceFill)" stroke="#FFE5DA" stroke-opacity=".6" stroke-width="2"/>
+  <rect x="228" y="103" width="400" height="579" clip-path="url(#faceClip)" fill="url(#landmarks)" opacity=".5"/>
+
+  <path d="M313 350c20-13 48-14 69 0m92 0c21-14 49-13 69 0" stroke="#FFE3D8" stroke-opacity=".84" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="349" cy="355" r="4.5" fill="#FFE8DE"/>
+  <circle cx="507" cy="355" r="4.5" fill="#FFE8DE"/>
+  <path d="M428 363v81m0 0-17 14m17-14 17 14" stroke="#FFE3D8" stroke-opacity=".68" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M402 493h52" stroke="#FFE5DA" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/>
+
+  <g fill="#FFE8DE" fill-opacity=".8">
+    <circle cx="428" cy="236" r="3"/><circle cx="379" cy="249" r="2.5"/><circle cx="477" cy="249" r="2.5"/>
+    <circle cx="331" cy="286" r="2.5"/><circle cx="525" cy="286" r="2.5"/><circle cx="302" cy="402" r="2.5"/>
+    <circle cx="554" cy="402" r="2.5"/><circle cx="343" cy="445" r="2.5"/><circle cx="513" cy="445" r="2.5"/>
+    <circle cx="366" cy="523" r="2.5"/><circle cx="490" cy="523" r="2.5"/><circle cx="428" cy="568" r="3"/>
+  </g>
+  <g stroke="#FFD9CD" stroke-opacity=".35" stroke-width="1.5">
+    <path d="m379 249 49-13 49 13m-146 37 48-37m98 0 48 37M302 402l29-116m223 0 29 116m-240 43 66-90m124 0 66 90m-170 78 30-78m94 0 30 78m-124 45 62-22 62 22"/>
+  </g>
+  <path d="M298 321h260m-260 194h260" stroke="#FFE3D8" stroke-opacity=".13" stroke-width="1"/>
+  <path d="M428 168v34m0 438v44" stroke="#FFE3D8" stroke-opacity=".4" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="428" cy="398" r="349" stroke="#F2B7A8" stroke-opacity=".2" stroke-dasharray="2 13" stroke-linecap="round"/>
+</svg>

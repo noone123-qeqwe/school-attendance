@@ -469,7 +469,7 @@ if (document.readyState === 'loading') {
             <aside class="bio-auth-visual" aria-hidden="true">
                 <div class="bio-auth-visual-stage">
                     <span class="bio-auth-visual-orbit"></span>
-                    <img class="bio-auth-visual-face" src="{{ asset('images/registration-face.webp') }}" alt="" width="856" height="856" loading="lazy" decoding="async">
+                    <img class="bio-auth-visual-face" src="{{ asset('images/registration-face.svg') }}" alt="" width="856" height="856" loading="lazy" decoding="async">
                     <img class="bio-auth-visual-fingerprint" src="{{ asset('images/registration-fingerprint.webp') }}" alt="" width="856" height="856" loading="lazy" decoding="async">
                     <i class="bi bi-shield-lock bio-auth-visual-password" aria-hidden="true"></i>
                 </div>
