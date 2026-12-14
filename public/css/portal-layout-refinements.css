@@ -231,15 +231,15 @@
     }
 }
 
-/* Standardized Student-Reference Sidebar Width & Offsets (All Roles) */
+/* Standardized Desktop Sidebar Width & Offsets (All Roles: 280px desktop, 248px compact tablet) */
 @media screen and (min-width: 768.02px) {
     :root {
-        --sidebar-width: var(--ds-sidebar-width, 248px);
+        --sidebar-width: var(--ds-sidebar-width, 280px);
         --sidebar-mini: var(--ds-sidebar-mini, 72px);
     }
 
     body:is(.admin-portal, .parent-portal, .teacher-portal) .sidebar {
-        width: var(--sidebar-width, 248px) !important;
+        width: var(--sidebar-width, 280px) !important;
         transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1), transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
@@ -248,7 +248,7 @@
     }
 
     body:is(.admin-portal, .parent-portal, .teacher-portal) .top-header:not(.guest) {
-        left: var(--sidebar-width, 248px) !important;
+        left: var(--sidebar-width, 280px) !important;
         transition: left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
@@ -257,7 +257,7 @@
     }
 
     body:is(.admin-portal, .parent-portal, .teacher-portal) .main-content:not(.guest-mode) {
-        padding-left: var(--sidebar-width, 248px) !important;
+        padding-left: var(--sidebar-width, 280px) !important;
         min-width: 0;
         transition: padding-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     }
@@ -301,5 +301,11 @@
     body:is(.teacher-portal, .parent-portal) .sidebar.collapsed .nav-link:hover::after {
         opacity: 1;
         transform: translateY(-50%) translateX(0);
+    }
+}
+
+@media screen and (max-width: 1080px) and (min-width: 768.02px) {
+    :root {
+        --sidebar-width: 248px;
     }
 }

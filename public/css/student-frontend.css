@@ -71,7 +71,7 @@ html[data-student-theme="dark"] {
     --sf-shadow-md: var(--oc-shadow-card, inset 0 1px 0 rgba(243, 240, 236, 0.075), 0 10px 26px rgba(6, 1, 3, 0.36));
     --sf-shadow-modal: var(--oc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.78));
 
-    --sf-sidebar-w: 248px;
+    --sf-sidebar-w: 280px;
     --sf-sidebar-mini-w: 64px;
     --sf-topbar-h: 56px;
     --sf-radius-xl: 16px;
@@ -251,13 +251,16 @@ body.sf-body ::selection {
 }
 
 .sf-brand-title {
-    font-size: 13.5px;
+    font-size: 12.5px;
     font-weight: 700;
     color: var(--sf-text);
     letter-spacing: -0.015em;
-    white-space: nowrap;
+    line-height: 1.18;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .sf-brand-sub {
@@ -265,6 +268,13 @@ body.sf-body ::selection {
     font-weight: 500;
     color: var(--sf-text-muted);
     white-space: nowrap;
+}
+
+@media (max-width: 1080px) and (min-width: 768px) {
+    :root,
+    html[data-student-theme="dark"] {
+        --sf-sidebar-w: 248px;
+    }
 }
 
 .sf-sidebar-toggle {

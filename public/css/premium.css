@@ -33,7 +33,7 @@
     --glass-blur: blur(20px);
     
     /* Layout Dimensions */
-    --sidebar-width: var(--ds-sidebar-width, 248px);
+    --sidebar-width: var(--ds-sidebar-width, 280px);
     --sidebar-mini: var(--ds-sidebar-mini, 72px);
     --header-height: 76px;
 

@@ -92,7 +92,7 @@ html[data-teacher-theme="dark"] {
     --maroon-light: var(--tf-rose);
     --tch-primary: var(--tf-rose);
 
-    --tf-sidebar-w: 248px;
+    --tf-sidebar-w: 280px;
     --tf-sidebar-mini-w: 64px;
     --tf-topbar-h: 56px;
     --tf-radius-xl: 16px;
@@ -274,20 +274,31 @@ body.tf-body ::selection {
 }
 
 .tf-brand-title {
-    font-size: 13.5px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: -0.015em;
     color: var(--tf-text);
-    white-space: nowrap;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .tf-brand-sub {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 500;
     color: var(--tf-text-muted);
     white-space: nowrap;
+    margin-top: 1px;
+}
+
+@media (max-width: 1080px) and (min-width: 768px) {
+    :root,
+    html[data-teacher-theme="dark"] {
+        --tf-sidebar-w: 248px;
+    }
 }
 
 .tf-sidebar-toggle {

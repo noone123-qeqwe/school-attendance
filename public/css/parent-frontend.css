@@ -2,7 +2,7 @@
    Smart Classroom Attendance — Parent & Guardian Portal Frontend
    Osmeña Colleges 1948 — Nocturne Medallion (Option A) Design System
    Desktop Guardian Workspace + Native Mobile App Shell
-   Equalized Sidebar Geometry (248px / 64px / 56px) across Student, Teacher & Parent
+   Equalized Sidebar Geometry (280px / 64px / 56px) across Student, Teacher & Parent
    ========================================================================== */
 
 :root,
@@ -85,7 +85,7 @@ html[data-parent-theme="dark"] {
     --ent-text-muted: var(--pf-text-muted);
     --text-secondary: var(--pf-text-secondary);
 
-    --pf-sidebar-w: 248px;
+    --pf-sidebar-w: 280px;
     --pf-sidebar-mini-w: 64px;
     --pf-topbar-h: 56px;
     --pf-radius-xl: 16px;
@@ -203,7 +203,7 @@ body.pf-body ::selection {
     flex-shrink: 0;
 }
 
-/* ── Desktop Shell & Equalized Sidebar (248px / 64px / 56px) ─────────────── */
+/* ── Desktop Shell & Equalized Sidebar (280px / 64px / 56px) ─────────────── */
 .pf-shell {
     display: flex;
     min-height: 100dvh;
@@ -271,13 +271,16 @@ body.pf-body ::selection {
 }
 
 .pf-brand-title {
-    font-size: 13.5px;
+    font-size: 12.5px;
     font-weight: 600;
     letter-spacing: -0.015em;
     color: var(--pf-text);
-    white-space: nowrap;
+    line-height: 1.18;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .pf-brand-sub {
@@ -286,6 +289,13 @@ body.pf-body ::selection {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+@media (max-width: 1080px) and (min-width: 768px) {
+    :root,
+    html[data-parent-theme="dark"] {
+        --pf-sidebar-w: 248px;
+    }
 }
 
 .pf-sidebar-toggle {
