@@ -3994,6 +3994,11 @@ a.sf-minical-day:hover {
     align-items: center;
 }
 
+html.oc-native-app.oc-vh-locked .sf-bottom-nav {
+    top: calc(var(--oc-stable-h, 100lvh) - 64px - var(--sab, env(safe-area-inset-bottom, 0px)));
+    bottom: auto;
+}
+
 .sf-bn-item {
     display: flex;
     flex-direction: column;

@@ -3189,6 +3189,11 @@ a.pf-kpi-card:hover {
     align-items: center;
 }
 
+html.oc-native-app.oc-vh-locked .pf-bottom-nav {
+    top: calc(var(--oc-stable-h, 100lvh) - 70px - var(--sab, env(safe-area-inset-bottom, 0px)));
+    bottom: auto;
+}
+
 .pf-bn-item {
     display: flex;
     flex-direction: column;

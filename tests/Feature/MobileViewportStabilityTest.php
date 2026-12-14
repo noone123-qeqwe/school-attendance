@@ -21,8 +21,16 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('setNavigationBarContrastEnforced(false)', $mainActivity);
         $this->assertStringContainsString('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
         $this->assertStringContainsString('WindowInsetsCompat.Type.displayCutout()', $mainActivity);
-        $this->assertStringContainsString('.setInsets(WindowInsetsCompat.Type.systemBars(), cutout)', $mainActivity);
+        $this->assertStringContainsString('return WindowInsetsCompat.CONSUMED;', $mainActivity);
+        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> WindowInsetsCompat.CONSUMED);', $mainActivity);
+        $this->assertStringContainsString('SYSTEM_UI_FLAG_LAYOUT_STABLE', $mainActivity);
+        $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
+        $this->assertStringContainsString('getStableViewportHeight', $mainActivity);
         $this->assertStringNotContainsString('Math.max(imeHeight, navHeight)', $mainActivity);
+
+        $manifest = file_get_contents(base_path('apps/android_app/app/src/main/AndroidManifest.xml'));
+        $this->assertIsString($manifest);
+        $this->assertStringContainsString('android:windowSoftInputMode="adjustNothing"', $manifest);
 
         $baseTheme = file_get_contents(base_path('apps/android_app/app/src/main/res/values/themes.xml'));
         $this->assertIsString($baseTheme);

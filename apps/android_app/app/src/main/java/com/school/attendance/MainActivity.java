@@ -119,6 +119,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int FILE_CHOOSER_REQUEST_CODE = 1003;
     private static final int INSTALL_UNKNOWN_APPS_REQUEST_CODE = 1004;
 
+    private View rootContainer;
     private WebView webView;
     private ProgressBar progressBar;
     private View launchError;
@@ -132,6 +133,11 @@ public class MainActivity extends AppCompatActivity {
     private long dismissedApkVersionCode = -1L;
     private File pendingUpdateApkFile;
     private AlertDialog activeUpdateDialog;
+    private boolean staticCutoutLocked = false;
+    private int staticCutoutTopPx = 0;
+    private int staticCutoutRightPx = 0;
+    private int staticCutoutBottomPx = 0;
+    private int staticCutoutLeftPx = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -141,6 +147,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         enterImmersiveMode();
 
+        rootContainer = findViewById(R.id.rootContainer);
         webView = findViewById(R.id.webView);
         progressBar = findViewById(R.id.progressBar);
         launchError = findViewById(R.id.launchError);
@@ -148,24 +155,28 @@ public class MainActivity extends AppCompatActivity {
 
         // Keep WebView layout 100% static when the Android status bar or navigation bar is dragged
         // or temporarily revealed. Never pad for systemBars() — only pad for the soft keyboard (IME),
-        // and pass only static hardware displayCutout insets down to WebView so CSS safe-area insets
-        // and viewport height never shift on system-bar swipe.
-        View contentRoot = findViewById(android.R.id.content);
-        ViewCompat.setOnApplyWindowInsetsListener(contentRoot, (view, insets) -> {
+        // lock hardware displayCutout once, and consume all system-bar insets so Chromium WebView
+        // never receives transient inset changes or recalculates CSS env(safe-area-inset-*) / viewport height.
+        View insetTarget = rootContainer != null ? rootContainer : findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(insetTarget, (view, insets) -> {
             Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            if (!staticCutoutLocked && (cutout.top > 0 || cutout.right > 0 || cutout.bottom > 0 || cutout.left > 0)) {
+                staticCutoutTopPx = cutout.top;
+                staticCutoutRightPx = cutout.right;
+                staticCutoutBottomPx = cutout.bottom;
+                staticCutoutLeftPx = cutout.left;
+                staticCutoutLocked = true;
+            }
             boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
             int imeBottom = imeVisible ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
             if (view.getPaddingLeft() != 0 || view.getPaddingTop() != 0
                     || view.getPaddingRight() != 0 || view.getPaddingBottom() != imeBottom) {
                 view.setPadding(0, 0, 0, imeBottom);
             }
-            return new WindowInsetsCompat.Builder(insets)
-                    .setInsets(WindowInsetsCompat.Type.systemBars(), cutout)
-                    .setInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars(), cutout)
-                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
-                    .build();
+            return WindowInsetsCompat.CONSUMED;
         });
-        ViewCompat.requestApplyInsets(contentRoot);
+        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> WindowInsetsCompat.CONSUMED);
+        ViewCompat.requestApplyInsets(insetTarget);
 
         setupWebView();
         checkAndRequestPermissions();
@@ -255,17 +266,29 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @SuppressWarnings("deprecation")
     private void enterImmersiveMode() {
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
                 window, window.getDecorView());
-        if (controller == null) return;
-        controller.setAppearanceLightStatusBars(false);
-        controller.setAppearanceLightNavigationBars(false);
-        controller.setSystemBarsBehavior(
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        controller.hide(WindowInsetsCompat.Type.systemBars());
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+            controller.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            window.getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            );
+        }
     }
 
     @Override
@@ -1800,6 +1823,39 @@ public class MainActivity extends AppCompatActivity {
         @android.webkit.JavascriptInterface
         public void checkForAppUpdate() {
             checkForApkUpdate(true);
+        }
+
+        @android.webkit.JavascriptInterface
+        public String getStaticSafeAreaInsets() {
+            try {
+                float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
+                JSONObject json = new JSONObject();
+                json.put("top", Math.round(staticCutoutTopPx / density));
+                json.put("right", Math.round(staticCutoutRightPx / density));
+                json.put("bottom", Math.round(staticCutoutBottomPx / density));
+                json.put("left", Math.round(staticCutoutLeftPx / density));
+                return json.toString();
+            } catch (Exception ex) {
+                return "{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}";
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        public int getStableViewportHeight() {
+            try {
+                float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
+                int rootHeightPx = rootContainer != null ? rootContainer.getHeight() : 0;
+                int screenHeightPx;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    screenHeightPx = getWindowManager().getCurrentWindowMetrics().getBounds().height();
+                } else {
+                    screenHeightPx = getResources().getDisplayMetrics().heightPixels;
+                }
+                int bestPx = Math.max(rootHeightPx, screenHeightPx);
+                return bestPx > 0 ? Math.round(bestPx / density) : 0;
+            } catch (Exception ex) {
+                return 0;
+            }
         }
     }
 }

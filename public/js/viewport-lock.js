@@ -17,9 +17,28 @@
 
         var docEl = doc.documentElement;
         var lockedWidth = 0;
+        var lockedHeight = 0;
         var lockedOrientation = '';
         var safeAreaCaptured = false;
         var orientTimer = null;
+        var ua = (win.navigator && typeof win.navigator.userAgent === 'string') ? win.navigator.userAgent : '';
+        var nativeBridge = win.AndroidDeviceBridge || null;
+        var isNativeApp = Boolean(nativeBridge) || /SmartAttendanceApp/i.test(ua);
+
+        if (docEl.classList && isNativeApp) {
+            docEl.classList.add('oc-native-app');
+        }
+
+        function shouldLockHeight(width) {
+            if (isNativeApp) return true;
+            if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+            if (typeof win.matchMedia === 'function') {
+                try {
+                    if (win.matchMedia('(pointer: coarse)').matches) return true;
+                } catch (_) {}
+            }
+            return width > 0 && width <= 1024;
+        }
 
         function getOrientation() {
             if (win.screen && win.screen.orientation && typeof win.screen.orientation.type === 'string') {
@@ -30,23 +49,68 @@
             return w > h ? 'landscape' : 'portrait';
         }
 
+        function readNativeStableHeight() {
+            if (!nativeBridge || typeof nativeBridge.getStableViewportHeight !== 'function') return 0;
+            try {
+                var val = Number(nativeBridge.getStableViewportHeight());
+                return Number.isFinite(val) && val > 0 ? Math.round(val) : 0;
+            } catch (_) {
+                return 0;
+            }
+        }
+
+        function readNativeStaticSafeAreas() {
+            if (!nativeBridge || typeof nativeBridge.getStaticSafeAreaInsets !== 'function') return null;
+            try {
+                var raw = nativeBridge.getStaticSafeAreaInsets();
+                var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                if (!parsed || typeof parsed !== 'object') return null;
+                return {
+                    top: Math.max(0, Math.round(Number(parsed.top) || 0)),
+                    right: Math.max(0, Math.round(Number(parsed.right) || 0)),
+                    bottom: Math.max(0, Math.round(Number(parsed.bottom) || 0)),
+                    left: Math.max(0, Math.round(Number(parsed.left) || 0)),
+                };
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function applyStaticSafeAreas(insets) {
+            docEl.style.setProperty('--oc-sat-static', Math.round(insets.top) + 'px');
+            docEl.style.setProperty('--oc-sar-static', Math.round(insets.right) + 'px');
+            docEl.style.setProperty('--oc-sab-static', Math.round(insets.bottom) + 'px');
+            docEl.style.setProperty('--oc-sal-static', Math.round(insets.left) + 'px');
+            safeAreaCaptured = true;
+        }
+
         function captureStableHeight() {
+            var w = win.innerWidth || docEl.clientWidth || 0;
             var h = Math.max(
                 Number(win.innerHeight) || 0,
-                Number(docEl.clientHeight) || 0
+                Number(docEl.clientHeight) || 0,
+                readNativeStableHeight()
             );
+            var lockActive = shouldLockHeight(w);
             if (h > 0) {
-                docEl.style.setProperty('--oc-lvh-fallback', Math.round(h) + 'px');
+                lockedHeight = Math.round(h);
+                docEl.style.setProperty('--oc-lvh-fallback', lockedHeight + 'px');
                 if (docEl.classList) {
-                    docEl.classList.toggle('oc-short-vh', h <= 760);
-                    docEl.classList.toggle('oc-xshort-vh', h <= 640);
+                    docEl.classList.toggle('oc-vh-locked', lockActive);
+                    docEl.classList.toggle('oc-short-vh', lockedHeight <= 760);
+                    docEl.classList.toggle('oc-xshort-vh', lockedHeight <= 640);
                 }
             }
-            lockedWidth = win.innerWidth || docEl.clientWidth || 0;
+            lockedWidth = w;
             lockedOrientation = getOrientation();
         }
 
         function captureStaticSafeAreas() {
+            var nativeInsets = readNativeStaticSafeAreas();
+            if (nativeInsets) {
+                applyStaticSafeAreas(nativeInsets);
+                return true;
+            }
             if (!doc.body || typeof win.getComputedStyle !== 'function') return false;
 
             var probe = doc.createElement('div');
@@ -73,11 +137,7 @@
             var leftPx = parseFloat(cs.paddingLeft) || 0;
             probe.remove();
 
-            docEl.style.setProperty('--oc-sat-static', Math.round(topPx) + 'px');
-            docEl.style.setProperty('--oc-sar-static', Math.round(rightPx) + 'px');
-            docEl.style.setProperty('--oc-sab-static', Math.round(bottomPx) + 'px');
-            docEl.style.setProperty('--oc-sal-static', Math.round(leftPx) + 'px');
-            safeAreaCaptured = true;
+            applyStaticSafeAreas({ top: topPx, right: rightPx, bottom: bottomPx, left: leftPx });
             return true;
         }
 
@@ -104,13 +164,9 @@
             }, 220);
         }
 
-        // Capture height synchronously in <head> before first paint
+        // Capture height and native cutout insets synchronously in <head> before first paint
         captureStableHeight();
-
-        // Capture static safe-area insets as soon as <body> exists
-        if (doc.body) {
-            captureStaticSafeAreas();
-        } else {
+        if (!captureStaticSafeAreas()) {
             doc.addEventListener('DOMContentLoaded', function () {
                 if (!safeAreaCaptured) captureStaticSafeAreas();
             }, { once: true });
@@ -122,7 +178,9 @@
         var api = {
             refresh: lockAll,
             getLockedWidth: function () { return lockedWidth; },
+            getLockedHeight: function () { return lockedHeight; },
             getLockedOrientation: function () { return lockedOrientation; },
+            isNativeApp: function () { return isNativeApp; },
             isSafeAreaLocked: function () { return safeAreaCaptured; },
         };
         win.OCViewportLock = api;

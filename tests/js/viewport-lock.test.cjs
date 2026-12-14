@@ -129,3 +129,26 @@ test('recalculates locked height and safe-area insets cleanly on true orientatio
     assert.equal(env.cssVars['--oc-sat-static'], '0px');
     assert.equal(env.cssVars['--oc-sal-static'], '28px');
 });
+
+test('uses AndroidDeviceBridge static cutout and full screen height on native WebView and marks oc-native-app + oc-vh-locked', () => {
+    const env = createMockEnv(390, 760, { top: 0, right: 0, bottom: 0, left: 0 });
+    env.doc.documentElement.classList.add = (c) => env.doc.documentElement.classList.toggle(c, true);
+    env.win.AndroidDeviceBridge = {
+        getStaticSafeAreaInsets: () => JSON.stringify({ top: 34, right: 0, bottom: 0, left: 0 }),
+        getStableViewportHeight: () => 844,
+    };
+
+    const api = initViewportLock(env.win, env.doc);
+
+    assert.equal(api.isNativeApp(), true);
+    assert.equal(env.doc.documentElement.classList.contains('oc-native-app'), true);
+    assert.equal(env.doc.documentElement.classList.contains('oc-vh-locked'), true);
+    assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
+    assert.equal(env.cssVars['--oc-sat-static'], '34px');
+    assert.equal(env.cssVars['--oc-sab-static'], '0px');
+
+    // Vertical resize when dragging system bars must not change locked height or cutout insets
+    env.fireResize(390, 700);
+    assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
+    assert.equal(env.cssVars['--oc-sat-static'], '34px');
+});

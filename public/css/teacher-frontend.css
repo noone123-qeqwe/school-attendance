@@ -1800,6 +1800,11 @@ body.tf-body .adm-table tbody td {
     z-index: 1040;
 }
 
+html.oc-native-app.oc-vh-locked .tf-bottom-nav {
+    top: calc(var(--oc-stable-h, 100lvh) - 70px - var(--sab, env(safe-area-inset-bottom, 0px)));
+    bottom: auto;
+}
+
 .tf-bn-item {
     display: flex;
     flex-direction: column;
