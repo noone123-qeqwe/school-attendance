@@ -18,13 +18,13 @@ class UnifiedCalendarUiTest extends TestCase
     private function createUser(string $role, array $overrides = []): User
     {
         return User::forceCreate(array_merge([
-            'name' => ucfirst($role) . ' Calendar User',
-            'student_number' => $role === 'student' ? '2026-CAL-' . random_int(100, 999) : null,
-            'employee_id' => $role === 'teacher' ? 'FAC-CAL-' . random_int(100, 999) : null,
+            'name' => ucfirst($role).' Calendar User',
+            'student_number' => $role === 'student' ? '2026-CAL-'.random_int(100, 999) : null,
+            'employee_id' => $role === 'teacher' ? 'FAC-CAL-'.random_int(100, 999) : null,
             'course' => $role === 'student' ? 'BSCS' : 'FACULTY',
             'year_level' => '4',
             'semester' => '2',
-            'email' => $role . '.cal.' . uniqid() . '@example.test',
+            'email' => $role.'.cal.'.uniqid().'@example.test',
             'password' => Hash::make('StrongPass#12345'),
             'role' => $role,
             'is_active' => true,
@@ -65,8 +65,27 @@ class UnifiedCalendarUiTest extends TestCase
         $this->assertStringContainsString('id="scalTodayBtn"', $html);
         $this->assertStringContainsString('id="sdUpcomingWrap"', $html);
         $this->assertStringContainsString('id="scalTabCalendar"', $html);
+        $this->assertStringContainsString('data-cal-workspace-tabs', $html);
+        $this->assertStringContainsString('data-initial-tab="calendar"', $html);
+        $this->assertStringContainsString('tabindex="0"', $html);
+        $this->assertStringContainsString('tabindex="-1"', $html);
+        $this->assertStringContainsString('js/student-calendar-tabs.js', $html);
         $this->assertStringContainsString('aria-current="date"', $html);
         $this->assertStringContainsString('class="scal-today-tag"', $html);
+    }
+
+    public function test_student_calendar_record_filters_focus_the_records_tab_on_load(): void
+    {
+        $student = $this->createUser('student');
+
+        $response = $this->actingAs($student)
+            ->get(route('student.calendar', ['status' => 'Late']))
+            ->assertOk();
+        $html = $response->getContent();
+
+        $this->assertStringContainsString('data-initial-tab="records"', $html);
+        $this->assertMatchesRegularExpression('/id="scalTabRecords"[^>]*aria-selected="true"[^>]*tabindex="0"/s', $html);
+        $this->assertMatchesRegularExpression('/id="scalTabCalendar"[^>]*aria-selected="false"[^>]*tabindex="-1"/s', $html);
     }
 
     public function test_teacher_calendar_renders_native_oxblood_workspace_without_fullcalendar_cdn(): void

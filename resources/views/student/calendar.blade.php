@@ -37,13 +37,18 @@
     </header>
 
     {{-- Mobile Segmented Workspace Switcher --}}
-    <div class="sf-cal-workspace-tabs" role="tablist" aria-label="Attendance workspace view">
+    <div class="sf-cal-workspace-tabs"
+         role="tablist"
+         aria-label="Attendance workspace view"
+         data-cal-workspace-tabs
+         data-initial-tab="{{ $hasRecordFilters ? 'records' : 'calendar' }}">
         <button type="button"
                 class="sf-cal-workspace-tab {{ !$hasRecordFilters ? 'active' : '' }}"
                 role="tab"
                 id="scalTabCalendar"
                 aria-controls="scalWorkspaceCalendar"
                 aria-selected="{{ !$hasRecordFilters ? 'true' : 'false' }}"
+                tabindex="{{ !$hasRecordFilters ? '0' : '-1' }}"
                 data-cal-workspace-tab="calendar">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
             <span>Calendar</span>
@@ -54,6 +59,7 @@
                 id="scalTabRecords"
                 aria-controls="scalWorkspaceRecords"
                 aria-selected="{{ $hasRecordFilters ? 'true' : 'false' }}"
+                tabindex="{{ $hasRecordFilters ? '0' : '-1' }}"
                 data-cal-workspace-tab="records">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
             <span>Records</span>
@@ -622,32 +628,6 @@ window.addEventListener('popstate', () => {
 });
 
 document.addEventListener('DOMContentLoaded', function () {
-    // Mobile segmented tabs (Calendar | Records)
-    const tabBtns = document.querySelectorAll('[data-cal-workspace-tab]');
-    const calPanel = document.getElementById('scalWorkspaceCalendar');
-    const recPanel = document.getElementById('scalWorkspaceRecords');
-    let mobileTab = (window.location.hash === '#attendance-records' || @json($hasRecordFilters)) ? 'records' : 'calendar';
-
-    function syncWorkspaceTabs() {
-        const isStacked = window.matchMedia('(max-width: 1120px)').matches;
-        tabBtns.forEach((b) => {
-            const active = b.dataset.calWorkspaceTab === mobileTab;
-            b.classList.toggle('active', active);
-            b.setAttribute('aria-selected', active ? 'true' : 'false');
-        });
-        if (calPanel) calPanel.hidden = isStacked && mobileTab !== 'calendar';
-        if (recPanel) recPanel.hidden = isStacked && mobileTab !== 'records';
-    }
-
-    tabBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            mobileTab = btn.dataset.calWorkspaceTab || 'calendar';
-            syncWorkspaceTabs();
-        });
-    });
-    window.addEventListener('resize', syncWorkspaceTabs);
-    syncWorkspaceTabs();
-
     // Keyboard shortcuts (T = Today, [ / ] = Prev/Next month)
     document.addEventListener('keydown', (e) => {
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
@@ -689,3 +669,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endsection
+
+@push('scripts')
+<script @cspNonce src="{{ asset('js/student-calendar-tabs.js') }}?v={{ filemtime(public_path('js/student-calendar-tabs.js')) }}" defer></script>
+@endpush
