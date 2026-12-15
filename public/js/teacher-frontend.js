@@ -167,14 +167,23 @@
     window.closeTfModal = function (id) {
         const el = document.getElementById(id);
         if (!el) return;
+        const returnEl = modalReturnFocus.get(id);
+        modalReturnFocus.delete(id);
+        if (document.activeElement && el.contains(document.activeElement)) {
+            if (returnEl && returnEl !== document.body && typeof returnEl.focus === 'function' && document.contains(returnEl)) {
+                returnEl.focus({ preventScroll: true });
+            }
+            if (document.activeElement && el.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
+        }
         el.classList.remove('open');
         el.setAttribute('aria-hidden', 'true');
         if (!document.querySelector('.tf-modal-backdrop.open')) {
             document.body.style.overflow = '';
         }
-        const returnEl = modalReturnFocus.get(id);
-        modalReturnFocus.delete(id);
-        if (returnEl && typeof returnEl.focus === 'function' && document.contains(returnEl)) {
+        if (returnEl && typeof returnEl.focus === 'function' && document.contains(returnEl)
+                && document.activeElement !== returnEl) {
             setTimeout(() => returnEl.focus({ preventScroll: true }), 10);
         }
     };
@@ -478,18 +487,30 @@
     /* ── 8. Android Virtual Keyboard Guard ────────────────────────────────── */
     function initKeyboardGuard() {
         if (!window.visualViewport) return;
+        let baselineH = window.innerHeight;
         const syncKeyboard = () => {
             const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
             const active = document.activeElement;
-            const isField = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
-            const heightDiff = window.innerHeight - window.visualViewport.height;
-            document.body.classList.toggle('keyboard-open', Boolean(isMobile && isField && heightDiff > 140));
+            const isField = Boolean(active && (
+                /^(TEXTAREA|SELECT)$/.test(active.tagName) ||
+                active.isContentEditable ||
+                (active.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'hidden'].includes((active.type || 'text').toLowerCase()))
+            ));
+            const vvH = window.visualViewport.height;
+            const lockedH = window.__ocViewportLock && typeof window.__ocViewportLock.getLockedHeight === 'function'
+                ? window.__ocViewportLock.getLockedHeight()
+                : 0;
+            if (!isField && vvH > 0) {
+                baselineH = Math.max(window.innerHeight || vvH, vvH, lockedH || 0);
+            }
+            const refH = Math.max(baselineH, window.innerHeight || 0, lockedH || 0);
+            document.body.classList.toggle('keyboard-open', Boolean(isMobile && isField && (refH - vvH > 120)));
         };
-        window.visualViewport.addEventListener('resize', syncKeyboard);
-        document.addEventListener('focusin', syncKeyboard);
+        window.visualViewport.addEventListener('resize', syncKeyboard, { passive: true });
+        document.addEventListener('focusin', syncKeyboard, { passive: true });
         document.addEventListener('focusout', () => {
-            setTimeout(() => document.body.classList.remove('keyboard-open'), 120);
-        });
+            setTimeout(syncKeyboard, 140);
+        }, { passive: true });
     }
 
     /* ── 9. Global Boot & Event Wiring ────────────────────────────────────── */

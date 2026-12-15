@@ -1821,11 +1821,6 @@ body.tf-body .adm-table tbody td {
     z-index: 1040;
 }
 
-html.oc-vh-locked .tf-bottom-nav {
-    top: calc(var(--oc-stable-h, 100lvh) - 70px - var(--sab, env(safe-area-inset-bottom, 0px)));
-    bottom: auto;
-}
-
 .tf-bn-item {
     display: flex;
     flex-direction: column;
@@ -2804,12 +2799,57 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
 }
 
 @media (max-width: 767.98px) {
+    /* 3-Zone Native-Style Mobile Application Shell */
+    html.oc-mobile-shell,
+    html:has(body.tf-body) {
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
+    body.tf-body {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .tf-shell {
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+    }
+
     .tf-sidebar { display: none !important; }
     .tf-desktop-only { display: none !important; }
     .tf-main-wrap,
-    body.tf-sidebar-collapsed .tf-main-wrap { margin-left: 0 !important; }
+    body.tf-sidebar-collapsed .tf-main-wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        height: auto;
+        margin-left: 0 !important;
+        padding-bottom: 0 !important;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+    }
 
     .tf-topbar {
+        position: relative;
+        top: auto;
+        flex: 0 0 auto;
+        flex-shrink: 0;
         padding: var(--sat, env(safe-area-inset-top, 0px)) calc(16px + var(--sar, env(safe-area-inset-right, 0px))) 0 calc(16px + var(--sal, env(safe-area-inset-left, 0px)));
         height: calc(58px + var(--sat, env(safe-area-inset-top, 0px)));
     }
@@ -2833,14 +2873,33 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
     .tf-mobile-avatar-btn .tf-avatar { width: 36px; height: 36px; font-size: 12.5px; }
 
     .tf-content {
-        padding: 16px calc(16px + var(--sar, env(safe-area-inset-right, 0px))) calc(118px + var(--sab, env(safe-area-inset-bottom, 0px))) calc(16px + var(--sal, env(safe-area-inset-left, 0px)));
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        width: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        overscroll-behavior-x: none;
+        padding: 16px calc(16px + var(--sar, env(safe-area-inset-right, 0px))) calc(36px + var(--oc-keyboard-inset, 0px)) calc(16px + var(--sal, env(safe-area-inset-left, 0px)));
     }
 
-    .tf-bottom-nav { display: grid; }
+    .tf-bottom-nav {
+        position: relative;
+        top: auto !important;
+        bottom: auto !important;
+        left: auto;
+        right: auto;
+        flex: 0 0 auto;
+        flex-shrink: 0;
+        display: grid;
+        overflow: visible;
+    }
 
     .tf-notif-dropdown {
         position: fixed;
-        top: calc(56px + var(--sat, env(safe-area-inset-top, 0px)) + 6px);
+        top: calc(58px + var(--sat, env(safe-area-inset-top, 0px)) + 6px);
         left: calc(12px + var(--sal, env(safe-area-inset-left, 0px)));
         right: calc(12px + var(--sar, env(safe-area-inset-right, 0px)));
         width: auto;
@@ -2967,11 +3026,13 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
 }
 
 /* Android Virtual Keyboard Guard */
-body.tf-body.keyboard-open .tf-bottom-nav {
+body.tf-body.keyboard-open .tf-bottom-nav,
+html.oc-kb-open .tf-bottom-nav {
     display: none !important;
 }
-body.tf-body.keyboard-open .tf-content {
-    padding-bottom: 24px;
+body.tf-body.keyboard-open .tf-content,
+html.oc-kb-open .tf-content {
+    padding-bottom: calc(24px + var(--oc-keyboard-inset, 0px));
 }
 
 /* Touch Ergonomics: 44x44px Minimum Targets on Coarse Pointers */

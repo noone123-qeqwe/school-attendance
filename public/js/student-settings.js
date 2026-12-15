@@ -69,6 +69,10 @@
         }
 
         if (options.scrollTop) {
+            const mainEl = document.getElementById('mainContent');
+            if (mainEl && typeof mainEl.scrollTo === 'function') {
+                mainEl.scrollTo({ top: 0, behavior: 'instant' });
+            }
             window.scrollTo({ top: 0, behavior: 'instant' });
         }
 
@@ -94,6 +98,10 @@
             try {
                 history.replaceState(null, '', window.location.pathname);
             } catch (e) {}
+            const mainEl = document.getElementById('mainContent');
+            if (mainEl && typeof mainEl.scrollTo === 'function') {
+                mainEl.scrollTo({ top: 0, behavior: 'instant' });
+            }
             window.scrollTo({ top: 0, behavior: 'instant' });
         });
     }

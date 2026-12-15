@@ -1718,11 +1718,6 @@ a.af-kpi-card:hover {
     align-items: center;
 }
 
-html.oc-vh-locked .af-bottom-nav {
-    top: calc(var(--oc-stable-h, 100lvh) - 68px - var(--sab, env(safe-area-inset-bottom, 0px)));
-    bottom: auto;
-}
-
 .af-bn-item {
     position: relative;
     display: flex;
@@ -2964,16 +2959,56 @@ body.af-body .sch-form-label {
 }
 
 @media (max-width: 767.98px) {
+    /* 3-Zone Native-Style Mobile Application Shell */
+    html.oc-mobile-shell,
+    html:has(body.af-body) {
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+    body.af-body {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        display: flex;
+        flex-direction: column;
+    }
+    .af-shell {
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+    }
     .af-sidebar {
         display: none;
     }
     .af-main-wrap,
     body.af-sidebar-collapsed .af-main-wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        height: auto;
         margin-left: 0;
+        padding-bottom: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
     }
     .af-topbar {
-        padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px)));
-        height: calc(var(--af-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)));
+        position: relative;
+        top: auto;
+        flex: 0 0 auto;
+        flex-shrink: 0;
+        padding: var(--sat, env(safe-area-inset-top, 0px)) max(16px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(16px, var(--sal, env(safe-area-inset-left, 0px)));
+        height: calc(58px + var(--sat, env(safe-area-inset-top, 0px)));
     }
     .af-mobile-crest {
         display: block;
@@ -3028,16 +3063,35 @@ body.af-body .sch-form-label {
         border-radius: 10px;
     }
     .af-bottom-nav {
+        position: relative;
+        top: auto !important;
+        bottom: auto !important;
+        left: auto;
+        right: auto;
+        flex: 0 0 auto;
+        flex-shrink: 0;
         display: grid;
+        overflow: visible;
     }
-    body.af-keyboard-open .af-bottom-nav {
+    body.af-keyboard-open .af-bottom-nav,
+    html.oc-kb-open .af-bottom-nav {
         display: none !important;
     }
-    body.af-keyboard-open .af-content {
-        padding-bottom: 20px;
+    body.af-keyboard-open .af-content,
+    html.oc-kb-open .af-content {
+        padding-bottom: calc(24px + var(--oc-keyboard-inset, 0px));
     }
     .af-content {
-        padding: 16px max(16px, var(--sar, env(safe-area-inset-right, 0px))) calc(96px + var(--sab, env(safe-area-inset-bottom, 0px))) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        width: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        overscroll-behavior-x: none;
+        padding: 16px max(16px, var(--sar, env(safe-area-inset-right, 0px))) calc(36px + var(--oc-keyboard-inset, 0px)) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
     .af-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

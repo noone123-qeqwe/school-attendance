@@ -9,7 +9,7 @@ class MobileViewportStabilityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_android_native_wrapper_enforces_edge_to_edge_transparent_transient_bars_without_resizing_webview(): void
+    public function test_android_native_wrapper_enforces_persistent_edge_to_edge_without_immersive_shift(): void
     {
         $mainActivity = file_get_contents(base_path('apps/android_app/app/src/main/java/com/school/attendance/MainActivity.java'));
         $this->assertIsString($mainActivity);
@@ -19,13 +19,15 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('window.setNavigationBarColor(Color.TRANSPARENT)', $mainActivity);
         $this->assertStringContainsString('setStatusBarContrastEnforced(false)', $mainActivity);
         $this->assertStringContainsString('setNavigationBarContrastEnforced(false)', $mainActivity);
-        $this->assertStringContainsString('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
-        $this->assertStringContainsString('WindowInsetsCompat.Type.displayCutout()', $mainActivity);
-        $this->assertStringContainsString('lp.setFitInsetsTypes(', $mainActivity);
-        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(decor,', $mainActivity);
-        $this->assertStringContainsString('.setInsets(bars | ime, Insets.NONE)', $mainActivity);
-        $this->assertStringContainsString('.setInsetsIgnoringVisibility(bars, Insets.NONE)', $mainActivity);
-        $this->assertStringContainsString('root.setPadding(0, 0, 0, keyboard)', $mainActivity);
+        $this->assertStringContainsString('applyPersistentSystemBars()', $mainActivity);
+        $this->assertStringContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertStringNotContainsString('controller.hide(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertStringContainsString('WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()', $mainActivity);
+        $this->assertStringContainsString('lp.setFitInsetsTypes(0)', $mainActivity);
+        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(root,', $mainActivity);
+        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> WindowInsetsCompat.CONSUMED)', $mainActivity);
+        $this->assertStringContainsString('view.setPadding(0, 0, 0, keyboard)', $mainActivity);
+        $this->assertStringContainsString('pushSafeAreaInsetsToWebView()', $mainActivity);
         $this->assertStringContainsString('SYSTEM_UI_FLAG_LAYOUT_STABLE', $mainActivity);
         $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
         $this->assertStringContainsString('getStableViewportHeight', $mainActivity);
@@ -50,7 +52,7 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('<item name="android:windowLayoutInDisplayCutoutMode">always</item>', $v30Theme);
     }
 
-    public function test_auth_pages_and_global_shells_lock_viewport_height_background_and_static_safe_areas(): void
+    public function test_auth_pages_and_global_shells_use_three_zone_fixed_mobile_app_shell(): void
     {
         foreach ([route('login'), route('register'), '/forgot-password'] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
@@ -63,6 +65,7 @@ class MobileViewportStabilityTest extends TestCase
         $tokensCss = file_get_contents(public_path('css/osmena-tokens.css'));
         $this->assertIsString($tokensCss);
         $this->assertStringContainsString('--oc-sat-static', $tokensCss);
+        $this->assertStringContainsString('--oc-keyboard-inset', $tokensCss);
         $this->assertStringContainsString('--oc-stable-h: 100lvh;', $tokensCss);
 
         $loginCss = file_get_contents(public_path('css/auth-login.css'));
@@ -84,26 +87,27 @@ class MobileViewportStabilityTest extends TestCase
         ] as $cssFile) {
             $css = file_get_contents(public_path($cssFile));
             $this->assertIsString($css, "Missing stylesheet {$cssFile}");
-            $this->assertStringContainsString('var(--oc-stable-h, 100lvh)', $css, "{$cssFile} must use stable viewport height");
+            $this->assertStringContainsString('var(--oc-stable-h, 100lvh)', $css, "{$cssFile} must preserve stable viewport fallback");
         }
 
+        // All 4 portals must use the 3-zone fixed mobile shell (header + scrollable main + bottom nav)
+        // and must NEVER push bottom nav off-screen via `top: calc(var(--oc-stable-h, 100lvh) - ...)`.
         foreach ([
-            'css/student-frontend.css' => '.sf-bottom-nav',
-            'css/teacher-frontend.css' => '.tf-bottom-nav',
-            'css/admin-frontend.css' => '.af-bottom-nav',
-            'css/parent-frontend.css' => '.pf-bottom-nav',
-        ] as $cssFile => $bottomNavSelector) {
+            'css/student-frontend.css' => ['.sf-bottom-nav', 'body.sf-body:not(.sf-scanner-mode)'],
+            'css/teacher-frontend.css' => ['.tf-bottom-nav', 'body.tf-body'],
+            'css/admin-frontend.css' => ['.af-bottom-nav', 'body.af-body'],
+            'css/parent-frontend.css' => ['.pf-bottom-nav', 'body.pf-body'],
+        ] as $cssFile => [$bottomNavSelector, $bodySelector]) {
             $css = file_get_contents(public_path($cssFile));
             $this->assertIsString($css);
-            $this->assertStringContainsString(
+            $this->assertStringContainsString('3-Zone Native-Style Mobile Application Shell', $css, "{$cssFile} missing 3-zone mobile shell");
+            $this->assertStringContainsString('overscroll-behavior-y: contain;', $css, "{$cssFile} must contain scroll inside main content");
+            $this->assertStringContainsString('var(--oc-keyboard-inset, 0px)', $css, "{$cssFile} must reserve keyboard clearance");
+            $this->assertStringContainsString($bodySelector, $css);
+            $this->assertStringNotContainsString(
                 "html.oc-vh-locked {$bottomNavSelector} {",
                 $css,
-                "{$cssFile} must anchor mobile navigation to the locked viewport in web and native apps"
-            );
-            $this->assertStringNotContainsString(
-                "html.oc-native-app.oc-vh-locked {$bottomNavSelector} {",
-                $css,
-                "{$cssFile} must not restrict the locked navigation anchor to native apps"
+                "{$cssFile} must not top-offset bottom nav against 100lvh (which pushes it off-screen when system bars show)"
             );
         }
     }

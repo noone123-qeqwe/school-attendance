@@ -4069,11 +4069,6 @@ a.sf-minical-day:hover {
     align-items: center;
 }
 
-html.oc-vh-locked .sf-bottom-nav {
-    top: calc(var(--oc-stable-h, 100lvh) - 64px - var(--sab, env(safe-area-inset-bottom, 0px)));
-    bottom: auto;
-}
-
 .sf-bn-item {
     display: flex;
     flex-direction: column;
@@ -4290,14 +4285,52 @@ body.sf-scanner-mode .presence-guardian-float {
 }
 
 @media (max-width: 767.98px) {
+    /* 3-Zone Native-Style Mobile Application Shell (Header + Scrollable Main + Bottom Nav) */
+    html.oc-mobile-shell,
+    html:has(body.sf-body:not(.sf-scanner-mode)) {
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
+    body.sf-body:not(.sf-scanner-mode) {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        display: flex;
+        flex-direction: column;
+    }
+
+    body.sf-body:not(.sf-scanner-mode) .sf-shell {
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+    }
+
     .sf-sidebar {
         display: none !important;
     }
 
     .sf-main-wrap,
     body.sf-sidebar-collapsed .sf-main-wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        height: auto;
         margin-left: 0 !important;
-        padding-bottom: calc(82px + var(--sab, env(safe-area-inset-bottom, 0px)));
+        padding-bottom: 0 !important;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
     }
 
     body.sf-scanner-mode .sf-main-wrap,
@@ -4306,6 +4339,10 @@ body.sf-scanner-mode .presence-guardian-float {
     }
 
     .sf-topbar {
+        position: relative;
+        top: auto;
+        flex: 0 0 auto;
+        flex-shrink: 0;
         height: calc(58px + var(--sat, env(safe-area-inset-top, 0px)));
         padding: var(--sat, env(safe-area-inset-top, 0px)) max(16px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
@@ -4348,6 +4385,16 @@ body.sf-scanner-mode .presence-guardian-float {
         right: 6px;
     }
 
+    .sf-notif-dropdown {
+        position: fixed;
+        top: calc(58px + var(--sat, env(safe-area-inset-top, 0px)) + 6px);
+        left: max(12px, var(--sal, env(safe-area-inset-left, 0px)));
+        right: max(12px, var(--sar, env(safe-area-inset-right, 0px)));
+        width: auto;
+        max-width: none;
+        z-index: 1450;
+    }
+
     .sf-mobile-avatar-btn {
         display: inline-flex;
         align-items: center;
@@ -4365,22 +4412,41 @@ body.sf-scanner-mode .presence-guardian-float {
     }
 
     .sf-content {
-        padding: 18px max(16px, var(--sar, env(safe-area-inset-right, 0px))) 28px max(16px, var(--sal, env(safe-area-inset-left, 0px)));
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        width: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        overscroll-behavior-x: none;
+        padding: 18px max(16px, var(--sar, env(safe-area-inset-right, 0px))) calc(36px + var(--oc-keyboard-inset, 0px)) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
 
     .sf-bottom-nav {
+        position: relative;
+        top: auto !important;
+        bottom: auto !important;
+        left: auto;
+        right: auto;
+        flex: 0 0 auto;
+        flex-shrink: 0;
         display: grid;
+        overflow: visible;
     }
 
     body.sf-scanner-mode .sf-bottom-nav,
     body.sf-scanner-mode .sf-topbar,
     body.sf-gate-mode .sf-bottom-nav,
-    body.sf-body.keyboard-open .sf-bottom-nav {
+    body.sf-body.keyboard-open .sf-bottom-nav,
+    html.oc-kb-open .sf-bottom-nav {
         display: none !important;
     }
 
-    body.sf-body.keyboard-open .sf-main-wrap {
-        padding-bottom: 20px;
+    body.sf-body.keyboard-open .sf-main-wrap,
+    html.oc-kb-open .sf-main-wrap {
+        padding-bottom: 0 !important;
     }
 
     /* Prevent iOS Safari auto-zoom on mobile inputs */
@@ -4535,10 +4601,10 @@ body.sf-scanner-mode .presence-guardian-float {
 
     /* Mobile Top-Floating Toasts */
     .sf-toast-container {
-        top: calc(62px + env(safe-area-inset-top, 0px));
+        top: calc(64px + var(--sat, env(safe-area-inset-top, 0px)));
         bottom: auto;
-        left: max(14px, env(safe-area-inset-left, 0px));
-        right: max(14px, env(safe-area-inset-right, 0px));
+        left: max(14px, var(--sal, env(safe-area-inset-left, 0px)));
+        right: max(14px, var(--sar, env(safe-area-inset-right, 0px)));
     }
 
     .sf-toast {

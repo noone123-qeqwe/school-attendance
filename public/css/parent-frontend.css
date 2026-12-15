@@ -3210,11 +3210,6 @@ a.pf-kpi-card:hover {
     align-items: center;
 }
 
-html.oc-vh-locked .pf-bottom-nav {
-    top: calc(var(--oc-stable-h, 100lvh) - 70px - var(--sab, env(safe-area-inset-bottom, 0px)));
-    bottom: auto;
-}
-
 .pf-bn-item {
     display: flex;
     flex-direction: column;
@@ -3444,16 +3439,56 @@ body.pf-body.pf-gate-route .pf-main-wrap {
 }
 
 @media (max-width: 767.98px) {
+    /* 3-Zone Native-Style Mobile Application Shell */
+    html.oc-mobile-shell,
+    html:has(body.pf-body) {
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+    body.pf-body {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        display: flex;
+        flex-direction: column;
+    }
+    .pf-shell {
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+    }
     .pf-sidebar {
         display: none;
     }
     .pf-main-wrap,
     body.pf-sidebar-collapsed .pf-main-wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        height: auto;
         margin-left: 0;
+        padding-bottom: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
     }
     .pf-topbar {
-        height: calc(56px + var(--sat, env(safe-area-inset-top, 0px)));
-        padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px)));
+        position: relative;
+        top: auto;
+        flex: 0 0 auto;
+        flex-shrink: 0;
+        height: calc(58px + var(--sat, env(safe-area-inset-top, 0px)));
+        padding: var(--sat, env(safe-area-inset-top, 0px)) max(16px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
     .pf-mobile-crest {
         display: block;
@@ -3498,10 +3533,27 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         border-radius: 10px;
     }
     .pf-bottom-nav {
+        position: relative;
+        top: auto !important;
+        bottom: auto !important;
+        left: auto;
+        right: auto;
+        flex: 0 0 auto;
+        flex-shrink: 0;
         display: grid;
+        overflow: visible;
     }
     .pf-content {
-        padding: 16px max(16px, var(--sar, env(safe-area-inset-right, 0px))) calc(114px + var(--sab, env(safe-area-inset-bottom, 0px))) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
+        flex: 1 1 auto;
+        min-height: 0;
+        min-width: 0;
+        width: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        overscroll-behavior-x: none;
+        padding: 16px max(16px, var(--sar, env(safe-area-inset-right, 0px))) calc(36px + var(--oc-keyboard-inset, 0px)) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
     /* Prevent iOS Safari auto-zoom on inputs */
     .pf-input,
@@ -3516,11 +3568,13 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         min-height: 40px;
     }
     /* Android / mobile virtual keyboard protection */
-    body.pf-body.keyboard-open .pf-bottom-nav {
+    body.pf-body.keyboard-open .pf-bottom-nav,
+    html.oc-kb-open .pf-bottom-nav {
         display: none !important;
     }
-    body.pf-body.keyboard-open .pf-content {
-        padding-bottom: 24px;
+    body.pf-body.keyboard-open .pf-content,
+    html.oc-kb-open .pf-content {
+        padding-bottom: calc(24px + var(--oc-keyboard-inset, 0px));
     }
     body.pf-body .pwa-install-banner {
         bottom: calc(104px + var(--sab, env(safe-area-inset-bottom, 0px)));
@@ -3612,16 +3666,16 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .pf-toast-container {
-        top: calc(64px + env(safe-area-inset-top, 0px));
+        top: calc(64px + var(--sat, env(safe-area-inset-top, 0px)));
         bottom: auto;
-        left: max(12px, env(safe-area-inset-left, 0px));
-        right: max(12px, env(safe-area-inset-right, 0px));
+        left: max(12px, var(--sal, env(safe-area-inset-left, 0px)));
+        right: max(12px, var(--sar, env(safe-area-inset-right, 0px)));
         max-width: none;
     }
     .pf-notif-dropdown {
-        top: calc(62px + env(safe-area-inset-top, 0px));
-        left: max(12px, env(safe-area-inset-left, 0px));
-        right: max(12px, env(safe-area-inset-right, 0px));
+        top: calc(64px + var(--sat, env(safe-area-inset-top, 0px)));
+        left: max(12px, var(--sal, env(safe-area-inset-left, 0px)));
+        right: max(12px, var(--sar, env(safe-area-inset-right, 0px)));
         width: auto;
     }
     /* Mobile settings drill-down (topbar back button acts as unified back control) */

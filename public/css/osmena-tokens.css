@@ -12,6 +12,7 @@
     --sab: var(--oc-sab-static, env(safe-area-inset-bottom, 0px));
     --sal: var(--oc-sal-static, env(safe-area-inset-left, 0px));
     --sar: var(--oc-sar-static, env(safe-area-inset-right, 0px));
+    --oc-keyboard-inset: 0px;
     --oc-stable-h: var(--oc-lvh-fallback, 100vh);
     --app-height: var(--oc-stable-h);
 
