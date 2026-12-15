@@ -3532,101 +3532,103 @@ html.oc-kb-open .tf-content {
 .tf-cal-dot.is-meeting { background: var(--tf-amber); }
 .tf-cal-dot.is-class { background: var(--tf-sky); }
 
-/* Precision 1px Hairline Calendar Matrix */
+/* Monthly Calendar Grid — separated day cards with a quiet event hierarchy */
 .tf-cal-grid-body {
-    padding: 14px 18px 16px;
+    padding: 12px 16px 14px;
     flex: 1;
     display: flex;
     flex-direction: column;
 }
 
 .tf-cal-matrix-frame {
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.085);
-    background: rgba(255, 255, 255, 0.075);
+    border-radius: 14px;
+    overflow: visible;
+    border: 1px solid var(--tf-border);
+    background: transparent;
+    padding: 10px;
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 8px;
     flex: 1;
 }
 
 .tf-cal-weekdays {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 1px;
-    background: rgba(255, 255, 255, 0.06);
+    gap: 6px;
+    margin-bottom: 0;
     text-align: center;
 }
 
 .tf-cal-wd {
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
-    letter-spacing: 0.09em;
+    letter-spacing: 0.075em;
     text-transform: uppercase;
     color: var(--tf-text-muted);
-    background: #140B0E;
-    padding: 8px 0;
+    background: transparent;
+    padding: 8px 0 4px;
 }
 
 .tf-cal-wd.is-sun {
-    color: #F08A9B;
-    background: #12090C;
-}
-
-.tf-cal-wd.is-sat {
-    background: #12090C;
+    color: var(--tf-rose);
 }
 
 .tf-cal-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 1px;
-    background: rgba(255, 255, 255, 0.075);
+    grid-auto-rows: minmax(92px, 1fr);
+    gap: 6px;
+    background: transparent;
     flex: 1;
 }
 
 .tf-cal-cell {
     position: relative;
-    min-height: 94px;
-    padding: 7px 8px 6px;
-    border: none;
-    border-radius: 0;
-    background: #170D11;
+    isolation: isolate;
+    min-height: 92px;
+    padding: 8px 8px 7px;
+    border: 1px solid rgba(219, 207, 207, 0.075);
+    border-radius: 11px;
+    background: var(--tf-surface-2);
     color: var(--tf-text);
     display: flex;
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
-    gap: 5px;
+    gap: 6px;
     cursor: pointer;
     text-align: left;
     min-width: 0;
     width: 100%;
-    transition: background-color 140ms ease, box-shadow 140ms ease;
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 .tf-cal-cell.is-sunday,
 .tf-cal-cell.is-saturday {
-    background: #130A0D;
+    background: rgba(255, 255, 255, 0.018);
 }
 
 .tf-cal-cell.is-outside {
-    background: #0F080A;
+    border-color: transparent;
+    background: transparent;
+    opacity: 0.48;
     cursor: pointer;
 }
 
 .tf-cal-cell.is-outside .tf-cal-num {
-    color: rgba(176, 152, 160, 0.32) !important;
+    color: var(--tf-text-muted) !important;
     font-weight: 500;
 }
 
 .tf-cal-cell.is-outside:hover {
-    background: #1B1014;
+    border-color: var(--tf-border-strong);
+    background: var(--tf-surface-2);
+    opacity: 1;
 }
 
 .tf-cal-cell.is-outside:hover .tf-cal-num {
-    color: rgba(226, 210, 216, 0.72) !important;
+    color: var(--tf-text) !important;
 }
 
 .tf-cal-cell.is-empty {
@@ -3636,47 +3638,64 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-cell:not(.is-empty):not(.is-outside):not(.is-today):hover {
-    background: #211318;
+    border-color: var(--tf-border-strong);
+    background: var(--tf-surface-3);
 }
 
 .tf-cal-cell:not(.is-empty):focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 2px #E5C7CF;
+    outline: 2px solid var(--tf-rose-bright);
+    outline-offset: -3px;
     z-index: 3;
 }
 
-/* Subtle dark-mode event surface washes (Fantastical / Notion Calendar craft) */
-.tf-cal-cell.has-holiday { background: linear-gradient(180deg, rgba(45, 212, 191, 0.15) 0%, rgba(45, 212, 191, 0.04) 100%), #170D11; }
-.tf-cal-cell.has-exam { background: linear-gradient(180deg, rgba(244, 114, 152, 0.17) 0%, rgba(244, 114, 152, 0.05) 100%), #170D11; }
-.tf-cal-cell.has-school_event { background: linear-gradient(180deg, rgba(167, 139, 250, 0.16) 0%, rgba(167, 139, 250, 0.05) 100%), #170D11; }
-.tf-cal-cell.has-meeting { background: linear-gradient(180deg, rgba(245, 185, 76, 0.16) 0%, rgba(245, 185, 76, 0.05) 100%), #170D11; }
-.tf-cal-cell.has-class { background: linear-gradient(180deg, rgba(96, 178, 240, 0.16) 0%, rgba(96, 178, 240, 0.05) 100%), #170D11; }
+.tf-cal-cell.has-holiday::before,
+.tf-cal-cell.has-exam::before,
+.tf-cal-cell.has-school_event::before,
+.tf-cal-cell.has-meeting::before,
+.tf-cal-cell.has-class::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: 10px;
+    right: 10px;
+    height: 2px;
+    border-radius: 0 0 999px 999px;
+}
+.tf-cal-cell.has-holiday::before { background: var(--tf-teal); }
+.tf-cal-cell.has-exam::before { background: var(--tf-rose-bright); }
+.tf-cal-cell.has-school_event::before { background: var(--tf-violet); }
+.tf-cal-cell.has-meeting::before { background: var(--tf-amber); }
+.tf-cal-cell.has-class::before { background: var(--tf-sky); }
+.tf-cal-cell > * { position: relative; z-index: 1; }
 
-/* Selected day (clean rose hairline frame distinct from Today) */
+/* Selected date remains distinct from the current-day marker. */
 .tf-cal-cell.is-selected:not(.is-today) {
-    background: linear-gradient(180deg, rgba(114, 38, 56, 0.34) 0%, rgba(44, 17, 26, 0.92) 100%);
-    box-shadow: inset 0 0 0 1.5px rgba(226, 198, 206, 0.72);
+    border-color: rgba(216, 190, 196, 0.58);
+    background: var(--tf-brand-pill-bg);
+    box-shadow: inset 0 0 0 1px rgba(216, 190, 196, 0.18);
     z-index: 2;
 }
 
-/* High-visibility current-date medallion spotlight */
 .tf-cal-cell.is-today,
 .tf-cal-cell.is-today.has-holiday,
 .tf-cal-cell.is-today.has-exam,
 .tf-cal-cell.is-today.has-school_event,
 .tf-cal-cell.is-today.has-meeting,
 .tf-cal-cell.is-today.has-class {
-    background: radial-gradient(circle at 24% 18%, rgba(154, 52, 76, 0.56) 0%, rgba(74, 25, 38, 0.62) 55%, rgba(28, 12, 18, 0.96) 100%) !important;
-    box-shadow: inset 0 0 0 1.5px rgba(243, 240, 236, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    border-color: rgba(243, 240, 236, 0.42);
+    background: linear-gradient(180deg, rgba(138, 48, 69, 0.15), rgba(138, 48, 69, 0.055)), var(--tf-surface-2);
+    box-shadow: inset 0 0 0 1px rgba(243, 240, 236, 0.10);
     z-index: 2;
 }
 
 .tf-cal-cell.is-today:hover {
-    box-shadow: inset 0 0 0 2px #FFFFFF;
+    border-color: rgba(243, 240, 236, 0.72);
 }
 
 .tf-cal-cell.is-today.is-selected {
-    box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 22px rgba(154, 52, 76, 0.30);
+    border-color: var(--tf-rose-bright);
+    box-shadow: 0 0 0 2px rgba(216, 190, 196, 0.22);
     z-index: 3;
 }
 
@@ -3697,12 +3716,12 @@ html.oc-kb-open .tf-content {
 .tf-cal-today-tag {
     display: inline-flex;
     align-items: center;
-    padding: 2px 6px;
+    padding: 3px 6px;
     border-radius: 999px;
-    background: rgba(243, 240, 236, 0.14);
-    border: 1px solid rgba(243, 240, 236, 0.36);
+    background: rgba(243, 240, 236, 0.10);
+    border: 1px solid rgba(243, 240, 236, 0.28);
     color: #F3F0EC;
-    font-size: 8.5px;
+    font-size: 8px;
     font-weight: 800;
     letter-spacing: 0.07em;
     text-transform: uppercase;
@@ -3710,15 +3729,15 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-num {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 650;
     font-variant-numeric: tabular-nums;
     line-height: 1;
     color: var(--tf-text);
 }
 
 .tf-cal-cell.is-sunday:not(.is-outside) .tf-cal-num {
-    color: #F08A9B;
+    color: var(--tf-rose-bright);
 }
 
 .tf-cal-cell.is-today .tf-cal-num,
@@ -3735,6 +3754,19 @@ html.oc-kb-open .tf-content {
     font-weight: 800;
     font-size: 12px;
     box-shadow: 0 2px 10px rgba(243, 240, 236, 0.32);
+}
+
+.tf-cal-cell.is-selected:not(.is-today) .tf-cal-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--tf-rose);
+    color: #180C10;
+    font-weight: 750;
 }
 
 .tf-cal-dot.is-today {
@@ -4394,16 +4426,32 @@ html.oc-kb-open .tf-content {
         mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
     }
     .tf-cal-grid-body {
-        padding: 10px 10px 12px;
+        padding: 9px 9px 11px;
+    }
+    .tf-cal-matrix-frame {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        gap: 5px;
+    }
+    .tf-cal-weekdays {
+        gap: 2px;
+        margin-bottom: 0;
     }
     .tf-cal-wd {
-        font-size: 9.5px;
-        padding: 7px 0;
+        font-size: 9px;
+        letter-spacing: 0.06em;
+        padding: 6px 0 3px;
+    }
+    .tf-cal-grid {
+        grid-auto-rows: 54px;
+        gap: 2px;
     }
     .tf-cal-cell {
         min-height: 48px;
-        height: 48px;
+        height: 54px;
         padding: 4px 1px;
+        border-radius: 8px;
         align-items: center;
         justify-content: center;
         gap: 3px;
@@ -4422,12 +4470,13 @@ html.oc-kb-open .tf-content {
         display: flex;
     }
     .tf-cal-cell.is-selected:not(.is-today) {
-        background: linear-gradient(160deg, rgba(114, 38, 56, 0.88) 0%, rgba(72, 24, 36, 0.94) 100%) !important;
-        box-shadow: inset 0 0 0 1.5px rgba(235, 210, 218, 0.72) !important;
+        border-color: rgba(216, 190, 196, 0.68);
+        background: var(--tf-brand-pill-bg);
+        box-shadow: inset 0 0 0 1px rgba(216, 190, 196, 0.20);
         color: #FFFFFF !important;
     }
     .tf-cal-cell.is-selected:not(.is-today) .tf-cal-num {
-        color: #FFFFFF;
+        color: #180C10;
         font-weight: 700;
     }
     .tf-cal-cell.is-today .tf-cal-num {

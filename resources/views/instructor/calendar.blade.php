@@ -143,7 +143,7 @@
                 </div>
             </div>
 
-            {{-- Recessed Hairline Calendar Frame --}}
+            {{-- Monthly Calendar Grid --}}
             <div class="tf-cal-grid-body">
                 <div class="tf-cal-matrix-frame">
                     <div class="tf-cal-weekdays" aria-hidden="true">
