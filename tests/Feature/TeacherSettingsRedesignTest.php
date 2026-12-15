@@ -141,6 +141,11 @@ class TeacherSettingsRedesignTest extends TestCase
         // Modern Student-matching Settings structure & faculty fields preserved
         $response->assertSee('data-teacher-settings="' . $teacher->id . '"', false)
             ->assertSee('id="teacherSettingsContent"', false)
+            ->assertSee('id="teacherSettingsPageTitle" tabindex="-1">Settings</h1>', false)
+            ->assertSee('class="ts-profile-hero"', false)
+            ->assertSee('ts-user-information-grid', false)
+            ->assertSee('User Information')
+            ->assertSee('Primary Email')
             ->assertSee('Dr. Elena Synthetic')
             ->assertSee('FAC-7742')
             ->assertSee('Engineering')

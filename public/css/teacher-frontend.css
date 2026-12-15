@@ -2388,6 +2388,71 @@ body.tf-body .ts-copy-btn {
 }
 body.tf-body .ts-copy-btn:hover { color: var(--tf-rose); border-color: var(--tf-border-strong); }
 
+/* Teacher settings profile overview, following the faculty profile reference layout. */
+body.tf-body .ts-profile-panel { gap: 16px; }
+body.tf-body .ts-profile-hero {
+    min-height: 108px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid var(--tf-brand-pill-border);
+    border-radius: 14px;
+    background: linear-gradient(112deg, var(--tf-brand) 0%, var(--tf-surface) 100%);
+    box-shadow: var(--tf-shadow-card);
+}
+body.tf-body .ts-profile-hero-avatar,
+body.tf-body .ts-profile-hero-avatar .ppm-container { flex: 0 0 auto; }
+body.tf-body .ts-profile-hero-avatar .ppm-container { margin: 0; }
+body.tf-body .ts-profile-hero-avatar .ppm-avatar-dropzone { margin: 0; }
+body.tf-body .ts-profile-hero-copy {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+}
+body.tf-body .ts-profile-hero-name {
+    margin: 0;
+    color: var(--tf-text);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+body.tf-body .ts-profile-hero-copy .ts-role-pill { margin: 0; }
+body.tf-body .ts-user-information .ts-card-head {
+    min-height: 56px;
+    padding: 12px 16px;
+}
+body.tf-body .ts-user-information .ts-card-body { padding: 14px 16px 16px; }
+body.tf-body .ts-user-information .ts-card-sub { margin: 2px 0 0; }
+body.tf-body .ts-user-information-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+body.tf-body .ts-user-information-grid .ts-spec-tile {
+    min-width: 0;
+    min-height: 64px;
+    padding: 10px 12px;
+    border-radius: 10px;
+}
+body.tf-body .ts-user-information-grid .ts-spec-label { font-size: 10px; }
+body.tf-body .ts-user-information-grid .ts-spec-value {
+    margin-top: 3px;
+    font-size: 12.5px;
+}
+body.tf-body .ts-user-information-grid .ts-spec-value-text {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-wrap: anywhere;
+}
+body.tf-body .ts-user-information-grid .ts-copy-btn {
+    width: 26px;
+    height: 26px;
+}
+
 body.tf-body .ts-account-shortcuts { display: flex; flex-direction: column; gap: 10px; }
 body.tf-body .ts-account-shortcut {
     display: flex;
@@ -3023,6 +3088,20 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
     }
 
     body.tf-body .texc-row-2 { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 575.98px) {
+    body.tf-body .ts-profile-panel { gap: 12px; }
+    body.tf-body .ts-profile-hero {
+        min-height: 96px;
+        padding: 12px;
+        gap: 12px;
+        border-radius: 12px;
+    }
+    body.tf-body .ts-profile-hero-name { font-size: 15px; }
+    body.tf-body .ts-user-information .ts-card-head { padding: 11px 12px; }
+    body.tf-body .ts-user-information .ts-card-body { padding: 12px; }
+    body.tf-body .ts-user-information-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Android Virtual Keyboard Guard */

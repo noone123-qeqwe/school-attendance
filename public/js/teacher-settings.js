@@ -6,7 +6,7 @@
 
     const config = window.__TEACHER_SETTINGS_CONFIG__ || {};
     const pages = {
-        profile: ['Profile & faculty details', 'Manage your profile photo and review your faculty account details.', 'profile'],
+        profile: ['Settings', 'Manage your faculty profile, account security, and notification preferences.', 'profile'],
         credentials: ['Password & email', 'Keep your sign-in details up to date. Changes require an email verification code.', 'credentials'],
         'change-email': ['Change email address', 'Verify the new address before it becomes your account email.', 'account-email'],
         'change-password': ['Change password', 'Confirm your email and choose a new password.', 'account-password'],

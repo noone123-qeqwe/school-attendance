@@ -27,8 +27,12 @@
      data-settings-password-error-message="{{ $errors->first('password') ?: $errors->first('password_confirmation') ?: $errors->first('otp') }}">
 
     <header class="teacher-settings-heading">
-        <h1>Your settings</h1>
-        <p>Manage your faculty profile, account security, and notification preferences.</p>
+        <button type="button" class="teacher-settings-back" data-account-back hidden>
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span data-account-back-label>Back to Password &amp; email</span>
+        </button>
+        <h1 id="teacherSettingsPageTitle" tabindex="-1">Settings</h1>
+        <p id="teacherSettingsPageDescription">Manage your faculty profile, account security, and notification preferences.</p>
     </header>
 
     @if($errors->any())
@@ -54,74 +58,32 @@
             @endforeach
         </nav>
 
-        <header class="teacher-settings-detail-heading">
-            <button type="button" class="teacher-settings-back" data-account-back hidden>
-                <i class="bi bi-arrow-left" aria-hidden="true"></i>
-                <span data-account-back-label>Back to Password &amp; email</span>
-            </button>
-            <h2 id="teacherSettingsPageTitle" tabindex="-1">Profile &amp; faculty details</h2>
-            <p id="teacherSettingsPageDescription">Manage your profile photo and review your faculty account details.</p>
-        </header>
-
         <!-- ── PANEL: PROFILE & FACULTY DETAILS ── -->
-        <div id="tab-profile" class="spanel active">
-            <div class="ts-card ts-profile-summary">
+        <div id="tab-profile" class="spanel active ts-profile-panel">
+            <section class="ts-profile-hero" aria-label="Faculty profile">
+                <div class="ts-profile-hero-avatar">
+                    <x-profile-photo-manager :user="$teacher" :size="76" avatar-id="teacherAvatarDisplay" />
+                </div>
+                <div class="ts-profile-hero-copy">
+                    <h2 class="ts-profile-hero-name">{{ $teacher->name }}</h2>
+                    <span class="ts-role-pill">Faculty</span>
+                </div>
+            </section>
+
+            <section class="ts-card ts-faculty-details ts-user-information" aria-labelledby="teacherUserInformationTitle">
                 <div class="ts-card-head">
-                    <div class="ts-card-icon"><i class="bi bi-person-bounding-box" aria-hidden="true"></i></div>
+                    <div class="ts-card-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
                     <div>
-                        <div class="ts-card-title">Profile Photo</div>
-                        <div class="ts-card-sub">Manage your avatar and account appearance</div>
+                        <h2 class="ts-card-title" id="teacherUserInformationTitle">User Information</h2>
+                        <p class="ts-card-sub">Verified institutional faculty record</p>
                     </div>
                 </div>
                 <div class="ts-card-body">
-                    <div class="ts-profile-inner">
-                        <x-profile-photo-manager :user="$teacher" :size="96" avatar-id="teacherAvatarDisplay" />
-
-                        <div class="ts-profile-details">
-                            <div class="ts-user-name">{{ $teacher->name }}</div>
-                            <div class="ts-user-id">
-                                <i class="bi bi-person-badge" aria-hidden="true"></i>
-                                <span>{{ $teacher->employee_id ?: $teacher->email }}</span>
-                            </div>
-                            <div class="ts-badges-row">
-                                <span class="ts-role-pill"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i> Faculty</span>
-                                @if($teacher->department)
-                                    <span class="ts-role-pill">{{ $teacher->department }}</span>
-                                @endif
-                                @if($teacher->position)
-                                    <span class="ts-role-pill">{{ $teacher->position }}</span>
-                                @endif
-                            </div>
-                            <div>
-                                <label for="ppmFileInput" class="ts-photo-change-btn">
-                                    <i class="bi bi-camera-fill" aria-hidden="true"></i>
-                                    <span>Change photo</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="ts-card ts-faculty-details">
-                <div class="ts-card-head">
-                    <div class="ts-card-icon"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="ts-card-title">Faculty Information</div>
-                        <div class="ts-card-sub">Verified institutional faculty record</div>
-                    </div>
-                </div>
-                <div class="ts-card-body">
-                    <div class="ts-spec-grid">
-                        <div class="ts-spec-tile">
-                            <div class="ts-spec-label">Full Name</div>
-                            <div class="ts-spec-value"><span>{{ $teacher->name }}</span></div>
-                        </div>
-
+                    <div class="ts-spec-grid ts-user-information-grid">
                         <div class="ts-spec-tile">
                             <div class="ts-spec-label">Employee ID</div>
                             <div class="ts-spec-value">
-                                <span>{{ $teacher->employee_id ?: 'Not Assigned' }}</span>
+                                <span class="ts-spec-value-text">{{ $teacher->employee_id ?: 'Not Assigned' }}</span>
                                 @if($teacher->employee_id)
                                     <button type="button"
                                             class="ts-copy-btn"
@@ -138,7 +100,7 @@
                         <div class="ts-spec-tile">
                             <div class="ts-spec-label">Primary Email</div>
                             <div class="ts-spec-value">
-                                <span>{{ $teacher->email }}</span>
+                                <span class="ts-spec-value-text">{{ $teacher->email }}</span>
                                 <button type="button"
                                         class="ts-copy-btn"
                                         data-copy-text="{{ $teacher->email }}"
@@ -152,26 +114,26 @@
 
                         <div class="ts-spec-tile">
                             <div class="ts-spec-label">Department</div>
-                            <div class="ts-spec-value"><span>{{ $teacher->department ?: 'Not Assigned' }}</span></div>
+                            <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $teacher->department ?: 'Not Assigned' }}</span></div>
                         </div>
 
                         <div class="ts-spec-tile">
                             <div class="ts-spec-label">Position</div>
-                            <div class="ts-spec-value"><span>{{ $teacher->position ?: 'Faculty Member' }}</span></div>
+                            <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $teacher->position ?: 'Faculty Member' }}</span></div>
                         </div>
 
                         <div class="ts-spec-tile">
                             <div class="ts-spec-label">Assigned Classes</div>
-                            <div class="ts-spec-value"><span>{{ $assignedCount }} {{ \Illuminate\Support\Str::plural('class', $assignedCount) }}</span></div>
+                            <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $assignedCount }} {{ \Illuminate\Support\Str::plural('class', $assignedCount) }}</span></div>
                         </div>
 
                         <div class="ts-spec-tile">
                             <div class="ts-spec-label">Member Since</div>
-                            <div class="ts-spec-value"><span>{{ $teacher->created_at?->format('F j, Y') ?: '—' }}</span></div>
+                            <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $teacher->created_at?->format('F j, Y') ?: '—' }}</span></div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
         </div>
 
         <!-- ── PANEL: PASSWORD & EMAIL ── -->
