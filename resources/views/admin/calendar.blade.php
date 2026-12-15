@@ -521,8 +521,10 @@
         .af-cal-agenda-list { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 420px) {
-        .af-cal-stat { flex-direction: column; }
-        .af-cal-stat-label { min-height: 24px; }
+        .af-cal-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .af-cal-stat { flex-direction: row; align-items: center; padding: 11px 9px; }
+        .af-cal-stat:last-child { grid-column: 1 / -1; }
+        .af-cal-stat-label { min-height: 0; }
         .af-cal-month-title { font-size: 17px; }
         .af-cal-nav-row { gap: 7px; }
         .af-cal-arrow { width: 34px; height: 34px; flex: 0 0 34px; }

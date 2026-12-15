@@ -102,6 +102,9 @@ class UnifiedCalendarUiTest extends TestCase
 
         $this->assertStringContainsString('id="tfCalendarApp"', $html);
         $this->assertStringContainsString('id="tfCalGrid"', $html);
+        $this->assertStringContainsString('role="group" aria-label="Filter calendar by event type"', $html);
+        $this->assertStringContainsString('aria-pressed="true"', $html);
+        $this->assertStringContainsString('max-width: 359.98px', $html);
         $this->assertStringContainsString('id="tfRescheduleModal"', $html);
         $this->assertStringContainsString('Midterm Oral Defense', $html);
         $this->assertStringNotContainsString('fullcalendar', strtolower($html));

@@ -10,6 +10,33 @@
         : \Carbon\Carbon::create($year, $month, 1);
 @endphp
 
+<style>
+    #tfCalendarApp .tf-cal-filter-pill:focus-visible,
+    #tfCalendarApp .tf-cal-nav-btn:focus-visible,
+    #tfCalendarApp .tf-cal-today-btn:focus-visible,
+    #tfCalendarApp .tf-cal-upcoming-row:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--tf-rose) 58%, transparent);
+        outline-offset: 2px;
+    }
+    @media (max-width: 767.98px) {
+        #tfCalendarApp .tf-cal-filter-pill { height: 36px; }
+        #tfCalendarApp .tf-cal-nav-btn { width: 36px; height: 36px; }
+        #tfCalendarApp .tf-cal-today-btn { min-height: 36px; }
+        #tfCalendarApp .tf-cal-upcoming-row { min-height: 44px; }
+    }
+    @media (max-width: 359.98px) {
+        #tfCalendarApp .tf-cal-kpi-card { min-height: 62px; padding: 9px 8px; gap: 7px; }
+        #tfCalendarApp .tf-cal-kpi-icon { width: 28px; height: 28px; }
+        #tfCalendarApp .tf-cal-kpi-label {
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            line-height: 1.2;
+        }
+        #tfCalendarApp .tf-cal-kpi-val { font-size: 15px; }
+    }
+</style>
+
 <div class="tf-cal-page" id="tfCalendarApp">
     {{-- Monthly Overview KPI Strip --}}
     <section class="tf-cal-kpi-grid" aria-label="Monthly calendar summary">
@@ -53,32 +80,32 @@
 
     {{-- Category Filter Pills --}}
     <div class="tf-cal-toolbar">
-        <div class="tf-cal-filter-pills" role="tablist" aria-label="Filter calendar by event type">
-            <button type="button" class="tf-cal-filter-pill active" data-cal-filter="all" aria-selected="true">
+        <div class="tf-cal-filter-pills" role="group" aria-label="Filter calendar by event type">
+            <button type="button" class="tf-cal-filter-pill active" data-cal-filter="all" aria-pressed="true">
                 <span>All</span>
                 <span class="tf-cal-filter-count" id="tfCountAll">0</span>
             </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="holiday" aria-selected="false">
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="holiday" aria-pressed="false">
                 <span class="tf-cal-dot is-holiday"></span>
                 <span>Holidays</span>
                 <span class="tf-cal-filter-count" id="tfCountHoliday">0</span>
             </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="exam" aria-selected="false">
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="exam" aria-pressed="false">
                 <span class="tf-cal-dot is-exam"></span>
                 <span>Exams</span>
                 <span class="tf-cal-filter-count" id="tfCountExam">0</span>
             </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="school_event" aria-selected="false">
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="school_event" aria-pressed="false">
                 <span class="tf-cal-dot is-school_event"></span>
                 <span>School Events</span>
                 <span class="tf-cal-filter-count" id="tfCountSchoolEvent">0</span>
             </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="meeting" aria-selected="false">
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="meeting" aria-pressed="false">
                 <span class="tf-cal-dot is-meeting"></span>
                 <span>Meetings</span>
                 <span class="tf-cal-filter-count" id="tfCountMeeting">0</span>
             </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="class" aria-selected="false">
+            <button type="button" class="tf-cal-filter-pill" data-cal-filter="class" aria-pressed="false">
                 <span class="tf-cal-dot is-class"></span>
                 <span>Classes</span>
                 <span class="tf-cal-filter-count" id="tfCountClass">0</span>
@@ -114,7 +141,7 @@
                     @endforeach
                 </div>
 
-                <div class="tf-cal-grid" id="tfCalGrid" role="grid" aria-label="Calendar days"></div>
+                <div class="tf-cal-grid" id="tfCalGrid" role="group" aria-label="Calendar days"></div>
             </div>
 
             <div class="tf-cal-foot">
@@ -834,7 +861,7 @@
             document.querySelectorAll('[data-cal-filter]').forEach(b => {
                 const active = b.dataset.calFilter === activeFilter;
                 b.classList.toggle('active', active);
-                b.setAttribute('aria-selected', String(active));
+                b.setAttribute('aria-pressed', String(active));
             });
             renderGrid();
             renderUpcoming();
