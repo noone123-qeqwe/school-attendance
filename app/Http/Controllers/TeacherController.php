@@ -2802,8 +2802,100 @@ class TeacherController extends Controller
             });
         }
 
-        $subjects = $query->orderBy('year_level')->orderBy('code')->get();
-        return view('teacher.classroom.index', compact('subjects'));
+        $subjects = $query->orderBy('year_level')->orderBy('semester')->orderBy('code')->get();
+
+        $nowManila = Carbon::now('Asia/Manila');
+        $todayName = $nowManila->format('l');
+        $todayDateStr = $nowManila->toDateString();
+
+        $subjectCodes = $subjects->pluck('code')->filter()->values();
+        $subjectIds = $subjects->pluck('id')->filter()->values();
+
+        // Active live QR sessions across this teacher's classes (single query)
+        $activeSessionCodes = $subjectCodes->isNotEmpty()
+            ? AttendanceSession::whereIn('subject_code', $subjectCodes)
+                ->where('active', true)
+                ->where('session_ends_at', '>', now())
+                ->pluck('subject_code')
+                ->unique()
+                ->flip()
+            : collect();
+
+        // Grouped attendance stats (overall attendance rate + today's check-ins) in a single query
+        $statsByCode = collect();
+        if ($subjectCodes->isNotEmpty()) {
+            $rows = Attendance::query()
+                ->where('user_id', '!=', $teacher->id)
+                ->where(function ($q) use ($subjectIds, $subjectCodes) {
+                    $q->whereIn('subject_id', $subjectIds)
+                      ->orWhere(function ($legacy) use ($subjectCodes) {
+                          $legacy->whereNull('subject_id')->whereIn('subject_code', $subjectCodes);
+                      });
+                })
+                ->selectRaw(
+                    "subject_code, COUNT(*) as total_logs, "
+                    . "SUM(CASE WHEN status IN ('Present', 'Late', 'Excused') OR excused = TRUE THEN 1 ELSE 0 END) as attended_logs, "
+                    . "SUM(CASE WHEN date = ? AND (status IN ('Present', 'Late', 'Excused') OR excused = TRUE) THEN 1 ELSE 0 END) as today_attended",
+                    [$todayDateStr]
+                )
+                ->groupBy('subject_code')
+                ->get();
+            $statsByCode = $rows->keyBy('subject_code');
+        }
+
+        $overallTotalLogs = 0;
+        $overallAttendedLogs = 0;
+
+        foreach ($subjects as $subject) {
+            $stat = $statsByCode->get($subject->code);
+            $totalLogs = (int) ($stat->total_logs ?? 0);
+            $attendedLogs = (int) ($stat->attended_logs ?? 0);
+            $todayAttended = (int) ($stat->today_attended ?? 0);
+
+            $overallTotalLogs += $totalLogs;
+            $overallAttendedLogs += $attendedLogs;
+
+            $subject->is_live_session = $activeSessionCodes->has($subject->code);
+            $subject->is_scheduled_today = $subject->schedules->contains(fn ($sc) => strcasecmp((string) $sc->day, $todayName) === 0);
+            $subject->roster_count = SubjectRosterService::countForSubject($subject);
+            $subject->overall_rate = $totalLogs > 0 ? (int) round(($attendedLogs / $totalLogs) * 100) : null;
+            $subject->today_checked_in = $todayAttended;
+        }
+
+        // Sort smartly: Live sessions first, then classes scheduled today (by start time), then year -> sem -> code
+        $subjects = $subjects->sort(function ($a, $b) use ($todayName) {
+            if ($a->is_live_session !== $b->is_live_session) {
+                return $a->is_live_session ? -1 : 1;
+            }
+            if ($a->is_scheduled_today !== $b->is_scheduled_today) {
+                return $a->is_scheduled_today ? -1 : 1;
+            }
+            if ($a->is_scheduled_today && $b->is_scheduled_today) {
+                $aTime = (string) ($a->schedules->firstWhere('day', $todayName)?->start_time ?? '99:99:99');
+                $bTime = (string) ($b->schedules->firstWhere('day', $todayName)?->start_time ?? '99:99:99');
+                if ($aTime !== $bTime) {
+                    return strcmp($aTime, $bTime);
+                }
+            }
+            $yearCmp = ((int) $a->year_level) <=> ((int) $b->year_level);
+            if ($yearCmp !== 0) return $yearCmp;
+            $semCmp = ((int) $a->semester) <=> ((int) $b->semester);
+            if ($semCmp !== 0) return $semCmp;
+            return strcmp((string) $a->code, (string) $b->code);
+        })->values();
+
+        $classSummary = [
+            'total_classes' => $subjects->count(),
+            'today_classes' => $subjects->where('is_scheduled_today', true)->count(),
+            'live_sessions' => $subjects->where('is_live_session', true)->count(),
+            'unique_students' => $subjects->isNotEmpty() ? count(SubjectRosterService::studentIds($subjects)) : 0,
+            'overall_rate' => $overallTotalLogs > 0 ? (int) round(($overallAttendedLogs / $overallTotalLogs) * 100) : null,
+            'today_name' => $todayName,
+            'years' => $subjects->pluck('year_level')->filter()->unique()->sort()->values()->all(),
+            'semesters' => $subjects->pluck('semester')->filter()->unique()->sort()->values()->all(),
+        ];
+
+        return view('teacher.classroom.index', compact('subjects', 'classSummary'));
     }
 
     public function classroomShow(Request $request, $subjectCode, AttendanceReportService $reportService)

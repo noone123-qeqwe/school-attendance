@@ -335,4 +335,69 @@ class TeacherPortalRedesignTest extends TestCase
         $this->assertFileDoesNotExist(resource_path('views/teacher/my_excuses/index.blade.php'));
         $this->assertFileDoesNotExist(resource_path('views/partials/teacher-page-header.blade.php'));
     }
+
+    public function test_teacher_my_classes_desktop_workspace_renders_kpis_filters_grid_and_table(): void
+    {
+        $teacher = $this->createSyntheticUser('teacher');
+        $student = $this->createSyntheticUser('student', ['year_level' => '2', 'semester' => '1']);
+
+        $todayName = now('Asia/Manila')->format('l');
+
+        $subjectToday = Subject::create([
+            'code' => 'CS201',
+            'name' => 'Data Structures & Algorithms',
+            'year_level' => 2,
+            'semester' => 1,
+            'instructor_id' => $teacher->id,
+            'section' => 'A',
+        ]);
+        $subjectToday->enrolledStudents()->attach($student->id);
+
+        Schedule::create([
+            'subject_id' => $subjectToday->id,
+            'day' => $todayName,
+            'start_time' => '10:00',
+            'end_time' => '12:00',
+            'room' => 'Lab 204',
+        ]);
+
+        $subjectOther = Subject::create([
+            'code' => 'CS302',
+            'name' => 'Operating Systems',
+            'year_level' => 3,
+            'semester' => 2,
+            'instructor_id' => $teacher->id,
+            'section' => 'B',
+        ]);
+
+        Attendance::create([
+            'user_id' => $student->id,
+            'subject_id' => $subjectToday->id,
+            'subject_code' => $subjectToday->code,
+            'date' => now('Asia/Manila')->toDateString(),
+            'status' => 'Present',
+            'excused' => false,
+        ]);
+
+        $html = $this->actingAs($teacher)->get(route('teacher.classroom.index'))->assertOk()->getContent();
+
+        // Executive header, 4-card KPI strip, unified filter/search/sort/layout bar, 3-col grid & desktop table
+        $this->assertStringContainsString('id="teacherMyClassesRoot"', $html);
+        $this->assertStringContainsString('tf-mc-kpi-strip', $html);
+        $this->assertStringContainsString('tf-mc-toolbar-card', $html);
+        $this->assertStringContainsString('id="classesGrid"', $html);
+        $this->assertStringContainsString('id="classesTablePanel"', $html);
+        $this->assertStringContainsString('id="mcViewGridBtn"', $html);
+        $this->assertStringContainsString('id="mcViewTableBtn"', $html);
+        $this->assertStringContainsString('data-mc-menu-btn', $html);
+        $this->assertStringContainsString('tf-mc-btn-claret', $html);
+        $this->assertStringNotContainsString('tf-class-disclosure', $html);
+
+        // Computed metrics and smart-sorted subject content
+        $this->assertStringContainsString('CS201', $html);
+        $this->assertStringContainsString('CS302', $html);
+        $this->assertStringContainsString('Lab 204', $html);
+        $this->assertStringContainsString('100%', $html);
+        $this->assertLessThan(strpos($html, 'Operating Systems'), strpos($html, 'Data Structures &amp; Algorithms'));
+    }
 }
