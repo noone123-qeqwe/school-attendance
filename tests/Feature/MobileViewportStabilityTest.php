@@ -21,8 +21,11 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('setNavigationBarContrastEnforced(false)', $mainActivity);
         $this->assertStringContainsString('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
         $this->assertStringContainsString('WindowInsetsCompat.Type.displayCutout()', $mainActivity);
-        $this->assertStringContainsString('return WindowInsetsCompat.CONSUMED;', $mainActivity);
-        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> WindowInsetsCompat.CONSUMED);', $mainActivity);
+        $this->assertStringContainsString('lp.setFitInsetsTypes(', $mainActivity);
+        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(decor,', $mainActivity);
+        $this->assertStringContainsString('.setInsets(bars | ime, Insets.NONE)', $mainActivity);
+        $this->assertStringContainsString('.setInsetsIgnoringVisibility(bars, Insets.NONE)', $mainActivity);
+        $this->assertStringContainsString('root.setPadding(0, 0, 0, keyboard)', $mainActivity);
         $this->assertStringContainsString('SYSTEM_UI_FLAG_LAYOUT_STABLE', $mainActivity);
         $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
         $this->assertStringContainsString('getStableViewportHeight', $mainActivity);

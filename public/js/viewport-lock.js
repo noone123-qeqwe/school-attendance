@@ -1,17 +1,7 @@
 (function (global) {
     'use strict';
 
-    /**
-     * Global Static Viewport & Safe-Area Lock
-     * Locks initial full-height fallback (--oc-lvh-fallback) and safe-area insets
-     * (--oc-sat-static / --oc-sar-static / --oc-sab-static / --oc-sal-static)
-     * so swiping the Android status bar, navigation bar, or mobile browser chrome
-     * NEVER resizes the root layout, background, header, cards, or footer.
-     *
-     * Recalculates ONLY on true orientation changes or meaningful horizontal width
-     * changes (e.g. desktop window resize / foldable / split-screen), never on
-     * vertical-only height changes caused by transient system bars or keyboard.
-     */
+    // Keep the page and navigation anchored while system overlays change the visible height.
     function initViewportLock(win, doc) {
         if (!win || !doc || !doc.documentElement) return null;
 
@@ -148,11 +138,9 @@
 
         function handleResize() {
             var currentWidth = win.innerWidth || docEl.clientWidth || 0;
-            var currentOrientation = getOrientation();
-            // Ignore vertical-only viewport changes (Android status/nav bar drag, browser toolbar, IME)
-            if (currentOrientation === lockedOrientation && Math.abs(currentWidth - lockedWidth) <= 24) {
-                return;
-            }
+            // A keyboard or transient bars can flip the viewport aspect ratio without
+            // rotating the device. Real rotations have their own event below.
+            if (lockedHeight && Math.abs(currentWidth - lockedWidth) <= 24) return;
             lockAll();
         }
 
@@ -174,6 +162,9 @@
 
         win.addEventListener('resize', handleResize, { passive: true });
         win.addEventListener('orientationchange', handleOrientationChange, { passive: true });
+        if (win.screen && win.screen.orientation && win.screen.orientation.addEventListener) {
+            win.screen.orientation.addEventListener('change', handleOrientationChange);
+        }
 
         var api = {
             refresh: lockAll,

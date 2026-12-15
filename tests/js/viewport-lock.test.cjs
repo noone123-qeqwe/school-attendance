@@ -72,7 +72,7 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
             win.innerHeight = h;
             docEl.clientWidth = w;
             docEl.clientHeight = h;
-            win.screen.orientation.type = w > h ? 'landscape-primary' : 'portrait-primary';
+            if (win.screen.orientation) win.screen.orientation.type = w > h ? 'landscape-primary' : 'portrait-primary';
             listeners.resize.forEach((fn) => fn());
         },
         fireOrientationChange: (w, h) => {
@@ -116,6 +116,20 @@ test('locks initial full height and static safe-area insets and ignores Android 
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
     assert.equal(env.cssVars['--oc-sat-static'], '28px');
     assert.equal(env.cssVars['--oc-sab-static'], '0px');
+});
+
+test('a height-only resize cannot turn a portrait WebView into a landscape layout', () => {
+    const env = createMockEnv(384, 853, { top: 41, bottom: 0 });
+    delete env.win.screen.orientation;
+    const api = initViewportLock(env.win, env.doc);
+    env.setInsets({ top: 82, bottom: 48 });
+    for (const height of [812, 764, 320, 764, 853]) {
+        env.fireResize(384, height);
+        assert.equal(api.getLockedHeight(), 853);
+        assert.equal(api.getLockedOrientation(), 'portrait');
+        assert.equal(env.cssVars['--oc-sat-static'], '41px');
+        assert.equal(env.cssVars['--oc-sab-static'], '0px');
+    }
 });
 
 test('recalculates locked height and safe-area insets cleanly on true orientation change', () => {

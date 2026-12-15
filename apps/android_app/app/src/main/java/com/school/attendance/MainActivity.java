@@ -107,7 +107,8 @@ import java.util.concurrent.Executor;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String APP_URL = "https://school-attendance-oxk7.onrender.com";
+    private static final String APP_URL = "https://" + BuildConfig.ATTENDANCE_HOST;
+    private static final boolean TUNNEL_BUILD = BuildConfig.ATTENDANCE_HOST.endsWith(".ngrok-free.dev");
     private static final Uri APP_ORIGIN = Uri.parse(APP_URL);
     private static final String SIGN_IN_URL = APP_URL + "/login";
     private static final String WEB_VIEW_ORIGIN_STATE = "attendance.webViewOrigin";
@@ -119,7 +120,6 @@ public class MainActivity extends AppCompatActivity {
     private static final int FILE_CHOOSER_REQUEST_CODE = 1003;
     private static final int INSTALL_UNKNOWN_APPS_REQUEST_CODE = 1004;
 
-    private View rootContainer;
     private WebView webView;
     private ProgressBar progressBar;
     private View launchError;
@@ -133,11 +133,9 @@ public class MainActivity extends AppCompatActivity {
     private long dismissedApkVersionCode = -1L;
     private File pendingUpdateApkFile;
     private AlertDialog activeUpdateDialog;
-    private boolean staticCutoutLocked = false;
-    private int staticCutoutTopPx = 0;
-    private int staticCutoutRightPx = 0;
-    private int staticCutoutBottomPx = 0;
-    private int staticCutoutLeftPx = 0;
+    // The JavaScript bridge reads these snapshots off the UI thread.
+    private volatile Insets displayCutout = Insets.NONE;
+    private volatile int viewportHeightPx;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -147,36 +145,12 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         enterImmersiveMode();
 
-        rootContainer = findViewById(R.id.rootContainer);
         webView = findViewById(R.id.webView);
         progressBar = findViewById(R.id.progressBar);
         launchError = findViewById(R.id.launchError);
         findViewById(R.id.retryLaunch).setOnClickListener(view -> openSignIn());
 
-        // Keep WebView layout 100% static when the Android status bar or navigation bar is dragged
-        // or temporarily revealed. Never pad for systemBars() — only pad for the soft keyboard (IME),
-        // lock hardware displayCutout once, and consume all system-bar insets so Chromium WebView
-        // never receives transient inset changes or recalculates CSS env(safe-area-inset-*) / viewport height.
-        View insetTarget = rootContainer != null ? rootContainer : findViewById(android.R.id.content);
-        ViewCompat.setOnApplyWindowInsetsListener(insetTarget, (view, insets) -> {
-            Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
-            if (!staticCutoutLocked && (cutout.top > 0 || cutout.right > 0 || cutout.bottom > 0 || cutout.left > 0)) {
-                staticCutoutTopPx = cutout.top;
-                staticCutoutRightPx = cutout.right;
-                staticCutoutBottomPx = cutout.bottom;
-                staticCutoutLeftPx = cutout.left;
-                staticCutoutLocked = true;
-            }
-            boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
-            int imeBottom = imeVisible ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
-            if (view.getPaddingLeft() != 0 || view.getPaddingTop() != 0
-                    || view.getPaddingRight() != 0 || view.getPaddingBottom() != imeBottom) {
-                view.setPadding(0, 0, 0, imeBottom);
-            }
-            return WindowInsetsCompat.CONSUMED;
-        });
-        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> WindowInsetsCompat.CONSUMED);
-        ViewCompat.requestApplyInsets(insetTarget);
+        installViewportInsets(findViewById(R.id.rootContainer));
 
         setupWebView();
         checkAndRequestPermissions();
@@ -203,10 +177,43 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void installViewportInsets(View root) {
+        View decor = getWindow().getDecorView();
+        decor.addOnLayoutChangeListener((v, left, top, right, bottom, oldL, oldT, oldR, oldB) -> {
+            // The window includes the keyboard area even when the WebView is shorter.
+            viewportHeightPx = bottom - top;
+        });
+
+        // Filter before the window decor or AppCompat can inset the entire content frame.
+        // Keep the physical notch available in CSS, including after a rotation.
+        ViewCompat.setOnApplyWindowInsetsListener(decor, (view, insets) -> {
+            displayCutout = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout());
+            int ime = WindowInsetsCompat.Type.ime();
+            int bars = WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.navigationBars();
+            int keyboard = insets.isVisible(ime) ? insets.getInsets(ime).bottom : 0;
+            if (root.getPaddingBottom() != keyboard) {
+                root.setPadding(0, 0, 0, keyboard);
+            }
+
+            // Forward zeroes even on keyboard dismissal so WebView clears its previous insets.
+            WindowInsetsCompat filtered = new WindowInsetsCompat.Builder(insets)
+                    .setInsets(bars | ime, Insets.NONE)
+                    .setInsetsIgnoringVisibility(bars, Insets.NONE)
+                    .setVisible(bars | ime, false)
+                    .build();
+            return ViewCompat.onApplyWindowInsets(view, filtered);
+        });
+        ViewCompat.requestApplyInsets(decor);
+    }
+
     private void openSignIn() {
         launchError.setVisibility(View.GONE);
         webView.setVisibility(View.VISIBLE);
-        webView.loadUrl(SIGN_IN_URL);
+        if (TUNNEL_BUILD) {
+            webView.loadUrl(SIGN_IN_URL, Collections.singletonMap("ngrok-skip-browser-warning", "1"));
+        } else {
+            webView.loadUrl(SIGN_IN_URL);
+        }
     }
 
     private static boolean isAttendanceUrl(Uri url) {
@@ -259,6 +266,11 @@ public class MainActivity extends AppCompatActivity {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = window.getAttributes();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                // Keep the window bounds unchanged when the user swipes either bar into view.
+                lp.setFitInsetsTypes(lp.getFitInsetsTypes()
+                        & ~(android.view.WindowInsets.Type.statusBars() | android.view.WindowInsets.Type.navigationBars()));
+            }
             lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                     ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                     : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -1474,6 +1486,7 @@ public class MainActivity extends AppCompatActivity {
                 conn.setConnectTimeout(8000);
                 conn.setReadTimeout(8000);
                 conn.setRequestProperty("Accept", "application/json");
+                if (TUNNEL_BUILD) conn.setRequestProperty("ngrok-skip-browser-warning", "1");
                 conn.setUseCaches(false);
 
                 if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return;
@@ -1588,6 +1601,7 @@ public class MainActivity extends AppCompatActivity {
 
                 URL url = new URL(downloadUrl);
                 conn = (HttpURLConnection) url.openConnection();
+                if (TUNNEL_BUILD) conn.setRequestProperty("ngrok-skip-browser-warning", "1");
                 conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(60000);
@@ -1829,11 +1843,12 @@ public class MainActivity extends AppCompatActivity {
         public String getStaticSafeAreaInsets() {
             try {
                 float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
+                Insets cutout = displayCutout;
                 JSONObject json = new JSONObject();
-                json.put("top", Math.round(staticCutoutTopPx / density));
-                json.put("right", Math.round(staticCutoutRightPx / density));
-                json.put("bottom", Math.round(staticCutoutBottomPx / density));
-                json.put("left", Math.round(staticCutoutLeftPx / density));
+                json.put("top", Math.round(cutout.top / density));
+                json.put("right", Math.round(cutout.right / density));
+                json.put("bottom", Math.round(cutout.bottom / density));
+                json.put("left", Math.round(cutout.left / density));
                 return json.toString();
             } catch (Exception ex) {
                 return "{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}";
@@ -1842,20 +1857,7 @@ public class MainActivity extends AppCompatActivity {
 
         @android.webkit.JavascriptInterface
         public int getStableViewportHeight() {
-            try {
-                float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
-                int rootHeightPx = rootContainer != null ? rootContainer.getHeight() : 0;
-                int screenHeightPx;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    screenHeightPx = getWindowManager().getCurrentWindowMetrics().getBounds().height();
-                } else {
-                    screenHeightPx = getResources().getDisplayMetrics().heightPixels;
-                }
-                int bestPx = Math.max(rootHeightPx, screenHeightPx);
-                return bestPx > 0 ? Math.round(bestPx / density) : 0;
-            } catch (Exception ex) {
-                return 0;
-            }
+            return Math.round(viewportHeightPx / getResources().getDisplayMetrics().density);
         }
     }
 }

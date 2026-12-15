@@ -58,8 +58,15 @@ Route::get('/manifest.json', function () {
 })->name('pwa.manifest');
 
 // Direct Download for Native Android App (.apk)
-Route::get('/download/apk', function () {
+Route::get('/download/apk', function (\Illuminate\Http\Request $request) {
     $apkPath = public_path('downloads/SmartAttendance.apk');
+    $apkHost = strtolower($request->getHost());
+    if (app()->environment('local') && preg_match('/\A[a-z0-9-]+\.ngrok-free\.dev\z/', $apkHost)) {
+        $tunnelApkPath = storage_path('app/SmartAttendance-' . $apkHost . '.apk');
+        if (is_file($tunnelApkPath)) {
+            $apkPath = $tunnelApkPath;
+        }
+    }
     if (!file_exists($apkPath)) {
         abort(404, 'APK file not found. Please ensure SmartAttendance.apk exists in public/downloads.');
     }
@@ -159,6 +166,13 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
     $versionFingerprint = file_exists($versionPath) ? (@hash_file('sha256', $versionPath) ?: 'unreadable') : 'missing';
     $apkGradlePath = base_path('apps/android_app/app/build.gradle');
     $apkFilePath = public_path('downloads/SmartAttendance.apk');
+    $apkHost = strtolower($request->getHost());
+    if (app()->environment('local') && preg_match('/\A[a-z0-9-]+\.ngrok-free\.dev\z/', $apkHost)) {
+        $tunnelApkPath = storage_path('app/SmartAttendance-' . $apkHost . '.apk');
+        if (is_file($tunnelApkPath)) {
+            $apkFilePath = $tunnelApkPath;
+        }
+    }
     $apkMtime = (file_exists($apkGradlePath) ? filemtime($apkGradlePath) : 0) . ':' . (file_exists($apkFilePath) ? filemtime($apkFilePath) : 0);
     $cachedSwVersion = (string) Cache::get('pwa_sw_version', '');
     $rawRequestedVer = $request->query('v');
@@ -173,6 +187,7 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
     $cacheKey = 'pwa_version_response_' . hash('sha256', implode("\0", [
         (string) $swMtime,
         $versionFingerprint,
+        $apkFilePath,
         $apkMtime,
         $cachedSwVersion,
         $requestedVer !== null ? 'query:' . $requestedVer : 'default',
