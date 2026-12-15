@@ -1,3 +1,371 @@
+<style @cspNonce>
+.pk-consent-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px 15px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.14));
+    background: var(--oc-surface-2, #211116);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--oc-text-soft, #DBD5D3);
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+.pk-consent-card:hover {
+    border-color: var(--oc-border-strong, rgba(219, 207, 207, 0.24));
+}
+.pk-consent-card.is-checked {
+    border-color: var(--oc-brand-pill-border, rgba(216, 190, 196, 0.34));
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.28));
+}
+.pk-consent-checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    margin: 2px 0 0;
+    border-radius: 5px;
+    border: 1.5px solid var(--oc-border-strong, rgba(219, 207, 207, 0.32));
+    background: var(--oc-input-bg, #13090C);
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+.pk-consent-checkbox::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    transform: scale(0);
+    background: var(--oc-cta-text, #180C10);
+    transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.pk-consent-checkbox:checked {
+    background: var(--oc-cta-bg, #F3F0EC);
+    border-color: var(--oc-cta-bg, #F3F0EC);
+}
+.pk-consent-checkbox:checked::before {
+    transform: scale(1);
+}
+.pk-consent-checkbox:focus-visible {
+    outline: 2px solid var(--oc-accent, #D8BEC4);
+    outline-offset: 2px;
+}
+.pk-summary {
+    padding: 10px 14px;
+    border-radius: 11px;
+    background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    border: 1px solid var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
+    color: var(--oc-emerald, #45C997);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.pk-device-list-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.pk-device-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--oc-surface-2, #211116);
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    border-radius: 12px;
+    transition: border-color 150ms ease;
+}
+.pk-device-row:hover {
+    border-color: var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+}
+.pk-device-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+}
+.pk-device-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    border: 1px solid var(--oc-emerald-border, rgba(69, 201, 151, 0.28));
+    color: var(--oc-emerald, #45C997);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+.pk-device-info {
+    min-width: 0;
+    flex: 1;
+}
+.pk-device-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.pk-device-name {
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--oc-text, #F3F0EC);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pk-device-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    color: var(--oc-accent, #D8BEC4);
+}
+.pk-device-meta {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--oc-text-secondary, #B8AEAE);
+    line-height: 1.4;
+}
+.pk-device-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.pk-btn-rename,
+.pk-btn-revoke,
+.pk-retry-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 6px 11px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.pk-btn-rename,
+.pk-retry-btn {
+    background: var(--oc-surface, #180C10);
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.2));
+    color: var(--oc-text-soft, #DBD5D3);
+}
+.pk-btn-rename:hover,
+.pk-retry-btn:hover {
+    background: var(--oc-surface-3, #2A161D);
+    border-color: var(--oc-accent, #D8BEC4);
+    color: var(--oc-text, #F3F0EC);
+}
+.pk-btn-revoke {
+    background: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    border: 1px solid var(--oc-danger-border, rgba(240, 113, 132, 0.30));
+    color: var(--oc-danger, #F07184);
+}
+.pk-btn-revoke:hover {
+    background: rgba(240, 113, 132, 0.24);
+    color: var(--oc-text, #F3F0EC);
+}
+.pk-rename-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+.pk-rename-input {
+    flex: 1 1 160px;
+    min-width: 140px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--oc-border-accent, rgba(216, 190, 196, 0.36));
+    background: var(--oc-input-bg, #13090C);
+    color: var(--oc-text, #F3F0EC);
+    font-size: 13px;
+}
+.pk-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 24px 18px;
+    border-radius: 12px;
+    border: 1px dashed var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+    background: var(--oc-surface-2, #211116);
+    color: var(--oc-text-secondary, #B8AEAE);
+    font-size: 12.5px;
+}
+.pk-empty-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.26));
+    color: var(--oc-accent, #D8BEC4);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    margin-bottom: 2px;
+}
+.pk-empty-title {
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--oc-text, #F3F0EC);
+}
+.pk-empty-sub {
+    max-width: 420px;
+    color: var(--oc-text-secondary, #B8AEAE);
+    line-height: 1.5;
+}
+.pk-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    border: 1px solid var(--oc-danger-border, rgba(240, 113, 132, 0.30));
+    color: var(--oc-danger, #F07184);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+.pk-error-copy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 220px;
+}
+.pk-loading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--oc-surface-2, #211116);
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    color: var(--oc-text-secondary, #B8AEAE);
+    font-size: 12.5px;
+}
+.pk-reauth-dialog {
+    width: min(92vw, 420px);
+    padding: 0;
+    border-radius: 16px;
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.24));
+    background: var(--oc-surface, #180C10);
+    color: var(--oc-text, #F3F0EC);
+    box-shadow: var(--oc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.78));
+}
+.pk-reauth-dialog::backdrop {
+    background: var(--oc-overlay, rgba(6, 2, 4, 0.78));
+    backdrop-filter: blur(6px);
+}
+.pk-reauth-form {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.pk-reauth-title {
+    margin: 0 0 4px;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--oc-text, #F3F0EC);
+}
+.pk-reauth-desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--oc-text-secondary, #B8AEAE);
+    line-height: 1.5;
+}
+.pk-reauth-field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--oc-text-secondary, #B8AEAE);
+    margin-bottom: 6px;
+}
+.pk-reauth-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+    background: var(--oc-input-bg, #13090C);
+    color: var(--oc-text, #F3F0EC);
+    font-size: 14px;
+}
+.pk-reauth-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+}
+.pk-reauth-cancel,
+.pk-reauth-confirm {
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 650;
+    cursor: pointer;
+}
+.pk-reauth-cancel {
+    background: var(--oc-surface-2, #211116);
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.14));
+    color: var(--oc-text, #F3F0EC);
+}
+.pk-reauth-confirm {
+    background: var(--oc-danger-bg, rgba(240, 113, 132, 0.18));
+    border: 1px solid var(--oc-danger-border, rgba(240, 113, 132, 0.42));
+    color: var(--oc-danger, #F07184);
+}
+@media (max-width: 575.98px) {
+    .pk-device-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .pk-device-actions {
+        justify-content: flex-end;
+        padding-top: 8px;
+        border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.1));
+    }
+}
+@media (pointer: coarse) {
+    .pk-btn-rename,
+    .pk-btn-revoke,
+    .pk-retry-btn,
+    .pk-reauth-cancel,
+    .pk-reauth-confirm {
+        min-height: 44px;
+    }
+}
+</style>
 <script src="{{ asset('js/device-passkey-capabilities.js') }}?v={{ filemtime(public_path('js/device-passkey-capabilities.js')) }}" @cspNonce></script>
 <script @cspNonce>
 let profileRegistration = null;
@@ -12,27 +380,36 @@ function ensureProfileConsentControl() {
 
     const wrapper = document.createElement('label');
     wrapper.id = 'profilePasskeyConsentWrap';
+    wrapper.className = 'pk-consent-card';
     wrapper.htmlFor = 'profilePasskeyConsent';
-    wrapper.style.cssText = 'display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin-bottom:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:#141010;font-size:0.78rem;line-height:1.45;color:#D6CCC6;cursor:pointer;';
 
     checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.id = 'profilePasskeyConsent';
-    checkbox.style.cssText = 'margin-top:2px;flex-shrink:0;cursor:pointer;';
+    checkbox.className = 'pk-consent-checkbox';
 
     const text = document.createElement('span');
-    text.textContent = 'I consent to linking this device’s built-in biometric or screen-lock passkey to my account. Only a cryptographic public key is stored — never raw fingerprint or biometric data.';
+    text.textContent = 'I consent to linking this device\u2019s built-in biometric or screen-lock passkey to my account. Only a cryptographic public key is stored \u2014 never raw fingerprint or biometric data.';
 
     wrapper.appendChild(checkbox);
     wrapper.appendChild(text);
-    const buttonRow = btn.parentNode;
-    if (buttonRow && buttonRow.parentNode && getComputedStyle(buttonRow).display === 'flex') {
-        buttonRow.parentNode.insertBefore(wrapper, buttonRow);
+
+    const mount = document.getElementById('passkeyConsentMount');
+    if (mount) {
+        mount.appendChild(wrapper);
     } else {
-        btn.parentNode.insertBefore(wrapper, btn);
+        const buttonRow = btn.parentNode;
+        if (buttonRow && buttonRow.parentNode && getComputedStyle(buttonRow).display === 'flex') {
+            buttonRow.parentNode.insertBefore(wrapper, buttonRow);
+        } else if (buttonRow) {
+            buttonRow.insertBefore(wrapper, btn);
+        }
     }
 
-    checkbox.addEventListener('change', syncProfileRegisterButton);
+    checkbox.addEventListener('change', () => {
+        wrapper.classList.toggle('is-checked', checkbox.checked);
+        syncProfileRegisterButton();
+    });
     return checkbox;
 }
 
@@ -42,7 +419,39 @@ function syncProfileRegisterButton() {
     const consent = ensureProfileConsentControl();
     const available = Boolean(profileLastCapability && profileLastCapability.available === true);
     const consentOk = !consent || consent.checked === true;
-    btn.disabled = Boolean(profileRegistration) || !available || !consentOk;
+    const isBusy = Boolean(profileRegistration);
+    btn.disabled = isBusy || !available || !consentOk;
+
+    const hint = document.getElementById('passkeyConsentHint');
+    if (hint) {
+        if (!available) {
+            hint.hidden = true;
+        } else if (isBusy) {
+            hint.hidden = false;
+            hint.textContent = 'Follow the prompt on your device to finish registration\u2026';
+        } else if (!consentOk) {
+            hint.hidden = false;
+            hint.textContent = 'Confirm the consent box above to enable passkey setup.';
+        } else {
+            hint.hidden = false;
+            hint.textContent = 'Ready \u2014 your operating system will open its native security prompt.';
+        }
+    }
+}
+
+function updatePasskeyStatusPill(count, state) {
+    const badge = document.getElementById('passkeyCountBadge');
+    if (!badge) return;
+    badge.classList.remove('is-emerald', 'is-amber', 'is-danger');
+    if (state === 'error') {
+        badge.textContent = 'Connection issue';
+        badge.classList.add('is-danger');
+    } else if (typeof count === 'number' && count > 0) {
+        badge.textContent = count + (count === 1 ? ' active key' : ' active keys');
+        badge.classList.add('is-emerald');
+    } else if (state === 'ready') {
+        badge.textContent = '0 registered';
+    }
 }
 
 async function refreshProfilePasskeyCapability() {
@@ -58,7 +467,7 @@ async function refreshProfilePasskeyCapability() {
     const result = await passkeys?.check('create') ?? { available: false, reason: 'unknown' };
     if (check === profilePasskeyCapabilityCheck) {
         profileLastCapability = result;
-        if (status) status.style.display = result.available ? 'none' : 'block';
+        if (status) status.style.display = result.available ? 'none' : 'flex';
         if (message) {
             message.textContent = result.available
                 ? ''
@@ -66,9 +475,30 @@ async function refreshProfilePasskeyCapability() {
         }
         const consentWrap = document.getElementById('profilePasskeyConsentWrap');
         if (consentWrap) consentWrap.style.display = result.available ? 'flex' : 'none';
+        const setupSection = document.getElementById('passkeySetupSection');
+        if (setupSection) setupSection.classList.toggle('is-unavailable', !result.available);
+
+        const nameInput = document.getElementById('passkeyDeviceNameInput');
+        if (nameInput && !nameInput.value && !nameInput.dataset.edited && result.defaultDeviceName) {
+            nameInput.value = result.defaultDeviceName;
+        }
         syncProfileRegisterButton();
     }
     return Boolean(result.available);
+}
+
+function showPasskeyMessage(text, tone) {
+    const message = document.getElementById('fpMessage');
+    if (!message) return;
+    if (!text) {
+        message.style.display = 'none';
+        message.textContent = '';
+        message.removeAttribute('data-tone');
+        return;
+    }
+    message.style.display = 'flex';
+    message.dataset.tone = tone || 'info';
+    message.textContent = text;
 }
 
 async function registerDevicePasskey() {
@@ -86,17 +516,16 @@ async function registerDevicePasskey() {
         return;
     }
 
-    const message = document.getElementById('fpMessage');
     const controller = new AbortController();
     const signal = controller.signal;
     profileRegistration = controller;
     const originalLabel = button.innerHTML;
     const headers = { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' };
-    button.disabled = true;
-    if (message) message.style.display = 'none';
+    syncProfileRegisterButton();
+    showPasskeyMessage('', 'info');
 
     try {
-        button.textContent = 'Preparing secure challenge…';
+        button.textContent = 'Preparing secure challenge\u2026';
         const start = await fetch('{{ route("webauthn.register.options") }}', {
             credentials: 'same-origin',
             headers,
@@ -111,7 +540,7 @@ async function registerDevicePasskey() {
         }
 
         const scan = () => {
-            button.textContent = 'Awaiting device prompt…';
+            button.textContent = 'Awaiting device prompt\u2026';
             return window.DevicePasskeys.registerCredential(options, signal);
         };
         button.textContent = 'Continue to device prompt';
@@ -120,7 +549,12 @@ async function registerDevicePasskey() {
             : await scan();
         if (signal.aborted || !registration) return;
 
-        button.textContent = 'Validating on server…';
+        button.textContent = 'Validating on server\u2026';
+        const nameInput = document.getElementById('passkeyDeviceNameInput');
+        const chosenName = (nameInput && nameInput.value.trim())
+            || profileLastCapability?.defaultDeviceName
+            || undefined;
+
         const save = await fetch('{{ route("webauthn.register") }}', {
             method: 'POST',
             credentials: 'same-origin',
@@ -128,7 +562,7 @@ async function registerDevicePasskey() {
             signal,
             body: JSON.stringify({
                 ...registration,
-                device_name: profileLastCapability?.defaultDeviceName || undefined,
+                device_name: chosenName,
                 biometric_type: profileLastCapability?.biometricType || 'device_lock',
                 consent_accepted: true
             })
@@ -141,10 +575,9 @@ async function registerDevicePasskey() {
             throw saveErr;
         }
 
-        if (message) {
-            message.style.display = 'block';
-            message.style.color = '#4ade80';
-            message.textContent = 'Device verified and registered. You can now use it to sign in.';
+        showPasskeyMessage('Device passkey verified and linked to your account.', 'success');
+        if (typeof window.showToast === 'function') {
+            window.showToast('Passkey registered successfully.', 'success');
         }
         @if($reloadAfterRegistration ?? false)
         setTimeout(() => location.reload(), 1500);
@@ -156,11 +589,7 @@ async function registerDevicePasskey() {
         const classified = window.DevicePasskeys?.classifyError
             ? window.DevicePasskeys.classifyError(error, 'register')
             : { message: error.message || 'Device registration could not finish.' };
-        if (message) {
-            message.style.display = 'block';
-            message.style.color = '#f87171';
-            message.textContent = classified.message;
-        }
+        showPasskeyMessage(classified.message, 'error');
     } finally {
         profileRegistration = null;
         button.innerHTML = originalLabel;
@@ -168,10 +597,140 @@ async function registerDevicePasskey() {
     }
 }
 
+function resolvePasskeyIcon(device) {
+    if (device.authenticator_attachment === 'cross-platform') return 'bi-key-fill';
+    if (device.biometric_type === 'fingerprint') return 'bi-fingerprint';
+    const ua = String(device.user_agent_summary || '').toLowerCase();
+    if (/(iphone|ipad|android|mobile)/i.test(ua)) return 'bi-phone';
+    if (/(mac|windows|linux|chromeos)/i.test(ua)) return 'bi-laptop';
+    return 'bi-shield-lock';
+}
+
+function formatPasskeyDate(iso) {
+    if (!iso) return null;
+    try {
+        return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    } catch (e) {
+        return null;
+    }
+}
+
+function requestPasskeyRevokePassword(deviceLabel) {
+    return new Promise((resolve) => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'pk-reauth-dialog';
+        dialog.setAttribute('aria-labelledby', 'pkReauthTitle');
+
+        const form = document.createElement('form');
+        form.className = 'pk-reauth-form';
+
+        const header = document.createElement('div');
+        const title = document.createElement('h3');
+        title.id = 'pkReauthTitle';
+        title.className = 'pk-reauth-title';
+        title.textContent = 'Revoke passkey';
+        const desc = document.createElement('p');
+        desc.className = 'pk-reauth-desc';
+        desc.textContent = `Enter your account password to revoke "${deviceLabel}". This device will stop working for passkey sign-in until registered again.`;
+        header.append(title, desc);
+
+        const field = document.createElement('div');
+        field.className = 'pk-reauth-field';
+        const label = document.createElement('label');
+        label.htmlFor = 'pkReauthPasswordInput';
+        label.textContent = 'Current password';
+        const input = document.createElement('input');
+        input.id = 'pkReauthPasswordInput';
+        input.type = 'password';
+        input.className = 'pk-reauth-input';
+        input.autocomplete = 'current-password';
+        input.placeholder = 'Enter your current password';
+        input.required = true;
+        field.append(label, input);
+
+        const actions = document.createElement('div');
+        actions.className = 'pk-reauth-actions';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'pk-reauth-cancel';
+        cancelBtn.textContent = 'Cancel';
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'submit';
+        confirmBtn.className = 'pk-reauth-confirm';
+        confirmBtn.textContent = 'Verify & revoke';
+        actions.append(cancelBtn, confirmBtn);
+
+        form.append(header, field, actions);
+        dialog.appendChild(form);
+
+        let result = null;
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            dialog.remove();
+            resolve(result);
+        };
+        const close = () => {
+            if (typeof dialog.close === 'function') dialog.close();
+            else finish();
+        };
+
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (!input.reportValidity()) return;
+            result = input.value;
+            close();
+        });
+        cancelBtn.addEventListener('click', () => {
+            result = null;
+            close();
+        });
+        dialog.addEventListener('cancel', () => { result = null; }, { once: true });
+        dialog.addEventListener('close', finish, { once: true });
+
+        document.body.appendChild(dialog);
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute('open', '');
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+        }
+        input.focus();
+    });
+}
+
+async function renameDevicePasskey(credentialId, nextName) {
+    const res = await fetch('{{ route("webauthn.rename") }}', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ credential_id: credentialId, device_name: nextName })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) {
+        throw new Error(data.message || 'Could not rename this passkey.');
+    }
+    return data;
+}
+
 async function loadDevices() {
     const list = document.getElementById('deviceList');
     if (!list) return;
     list.setAttribute('aria-busy', 'true');
+    list.innerHTML = '';
+
+    const loading = document.createElement('div');
+    loading.className = 'pk-loading';
+    loading.setAttribute('role', 'status');
+    loading.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Checking registered passkeys\u2026</span>';
+    list.appendChild(loading);
+
     try {
         const res = await fetch('{{ route("webauthn.devices") }}', {
             credentials: 'same-origin',
@@ -183,88 +742,196 @@ async function loadDevices() {
         list.removeAttribute('aria-busy');
 
         if (Array.isArray(devices) && devices.length > 0) {
+            updatePasskeyStatusPill(devices.length, 'ready');
+
             const summary = document.createElement('div');
-            summary.style.cssText = 'padding:12px 14px;color:#4ade80;font-size:.84rem;background:rgba(22,163,74,0.1);border-radius:10px;border:1px solid rgba(22,163,74,0.22);margin-bottom:12px;font-weight:600;display:flex;align-items:center;gap:8px;';
+            summary.className = 'pk-summary';
             summary.innerHTML = '<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span></span>';
-            summary.querySelector('span').textContent = `${devices.length} active device credential${devices.length === 1 ? '' : 's'} linked to this account.`;
+            summary.querySelector('span').textContent = `${devices.length} active device passkey${devices.length === 1 ? '' : 's'} linked to this account.`;
             list.appendChild(summary);
 
-            devices.forEach(d => {
-                const row = document.createElement('div');
-                row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:10px;margin-bottom:8px;';
+            const stack = document.createElement('div');
+            stack.className = 'pk-device-list-stack';
 
-                const left = document.createElement('div');
-                left.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:0;flex:1;';
+            devices.forEach((d) => {
+                const row = document.createElement('div');
+                row.className = 'pk-device-row';
+
+                const main = document.createElement('div');
+                main.className = 'pk-device-main';
 
                 const iconWrap = document.createElement('div');
-                iconWrap.style.cssText = 'width:36px;height:36px;border-radius:9px;background:rgba(74,222,128,0.12);display:flex;align-items:center;justify-content:center;color:#4ade80;flex-shrink:0;';
-                iconWrap.innerHTML = `<i class="bi ${d.biometric_type === 'fingerprint' ? 'bi-fingerprint' : 'bi-shield-lock'}" aria-hidden="true"></i>`;
+                iconWrap.className = 'pk-device-icon';
+                iconWrap.innerHTML = `<i class="bi ${resolvePasskeyIcon(d)}" aria-hidden="true"></i>`;
 
-                const metaWrap = document.createElement('div');
-                metaWrap.style.cssText = 'min-width:0;';
+                const info = document.createElement('div');
+                info.className = 'pk-device-info';
 
-                const nameEl = document.createElement('div');
-                nameEl.style.cssText = 'font-size:.86rem;font-weight:600;color:#f3e7cd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                const titleRow = document.createElement('div');
+                titleRow.className = 'pk-device-title-row';
+
                 const displayName = d.name || d.device_name || 'Device Passkey';
+                const nameEl = document.createElement('span');
+                nameEl.className = 'pk-device-name';
                 nameEl.textContent = displayName;
 
-                const subEl = document.createElement('div');
-                subEl.style.cssText = 'font-size:.73rem;color:#b39b82;';
-                const createdStr = d.created_at ? new Date(d.created_at).toLocaleDateString() : 'Registered';
-                subEl.textContent = d.user_agent_summary
-                    ? `${d.user_agent_summary} · Added ${createdStr}`
-                    : `Platform passkey · Added ${createdStr}`;
+                const typePill = document.createElement('span');
+                typePill.className = 'pk-device-pill';
+                typePill.textContent = d.backed_up
+                    ? 'Synced passkey'
+                    : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Platform passkey');
 
-                metaWrap.appendChild(nameEl);
-                metaWrap.appendChild(subEl);
-                left.appendChild(iconWrap);
-                left.appendChild(metaWrap);
+                titleRow.append(nameEl, typePill);
+
+                const createdStr = formatPasskeyDate(d.registered_at || d.created_at) || 'Registered';
+                const lastUsedFormatted = formatPasskeyDate(d.last_used_at);
+                const metaParts = [];
+                if (d.user_agent_summary) metaParts.push(d.user_agent_summary);
+                metaParts.push('Added ' + createdStr);
+                metaParts.push(lastUsedFormatted ? 'Last used ' + lastUsedFormatted : 'Not used yet');
+
+                const metaEl = document.createElement('div');
+                metaEl.className = 'pk-device-meta';
+                metaEl.textContent = metaParts.join(' \u00b7 ');
+
+                info.append(titleRow, metaEl);
+                main.append(iconWrap, info);
+
+                const actions = document.createElement('div');
+                actions.className = 'pk-device-actions';
+
+                const renameBtn = document.createElement('button');
+                renameBtn.type = 'button';
+                renameBtn.className = 'pk-btn-rename';
+                renameBtn.textContent = 'Rename';
+                renameBtn.setAttribute('aria-label', 'Rename ' + displayName);
 
                 const revokeBtn = document.createElement('button');
                 revokeBtn.type = 'button';
+                revokeBtn.className = 'pk-btn-revoke';
                 revokeBtn.textContent = 'Revoke';
                 revokeBtn.setAttribute('aria-label', 'Revoke ' + displayName);
-                revokeBtn.style.cssText = 'min-height:44px;padding:6px 14px;border-radius:8px;background:rgba(248,113,113,0.12);color:#f87171;border:1px solid rgba(248,113,113,0.28);font-size:.76rem;font-weight:600;cursor:pointer;flex-shrink:0;';
-                revokeBtn.addEventListener('click', () => removeDevice(d.credential_id, revokeBtn));
+                revokeBtn.addEventListener('click', () => removeDevice(d.credential_id, revokeBtn, displayName));
 
-                row.appendChild(left);
-                row.appendChild(revokeBtn);
-                list.appendChild(row);
+                renameBtn.addEventListener('click', () => {
+                    if (info.querySelector('.pk-rename-form')) return;
+                    const form = document.createElement('form');
+                    form.className = 'pk-rename-form';
+
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.className = 'pk-rename-input';
+                    input.maxLength = 80;
+                    input.value = nameEl.textContent || displayName;
+                    input.setAttribute('aria-label', 'New passkey name');
+                    input.required = true;
+
+                    const saveBtn = document.createElement('button');
+                    saveBtn.type = 'submit';
+                    saveBtn.className = 'pk-btn-rename';
+                    saveBtn.textContent = 'Save';
+
+                    const cancelBtn = document.createElement('button');
+                    cancelBtn.type = 'button';
+                    cancelBtn.className = 'pk-btn-rename';
+                    cancelBtn.textContent = 'Cancel';
+
+                    const restore = () => {
+                        form.remove();
+                        titleRow.style.display = '';
+                        renameBtn.style.display = '';
+                    };
+
+                    cancelBtn.addEventListener('click', restore);
+                    input.addEventListener('keydown', (ev) => {
+                        if (ev.key === 'Escape') {
+                            ev.preventDefault();
+                            restore();
+                        }
+                    });
+                    form.addEventListener('submit', async (ev) => {
+                        ev.preventDefault();
+                        const nextName = input.value.trim();
+                        if (!nextName) return;
+                        saveBtn.disabled = true;
+                        saveBtn.textContent = 'Saving\u2026';
+                        try {
+                            const updated = await renameDevicePasskey(d.credential_id, nextName);
+                            const resolvedName = updated?.device?.device_name || nextName;
+                            nameEl.textContent = resolvedName;
+                            renameBtn.setAttribute('aria-label', 'Rename ' + resolvedName);
+                            revokeBtn.setAttribute('aria-label', 'Revoke ' + resolvedName);
+                            restore();
+                            showPasskeyMessage('Passkey renamed.', 'success');
+                            if (typeof window.showToast === 'function') window.showToast('Passkey renamed.', 'success');
+                        } catch (err) {
+                            saveBtn.disabled = false;
+                            saveBtn.textContent = 'Save';
+                            showPasskeyMessage(err.message || 'Could not rename this passkey.', 'error');
+                        }
+                    });
+
+                    titleRow.style.display = 'none';
+                    renameBtn.style.display = 'none';
+                    form.append(input, saveBtn, cancelBtn);
+                    info.insertBefore(form, metaEl);
+                    input.focus();
+                    input.select();
+                });
+
+                actions.append(renameBtn, revokeBtn);
+                row.append(main, actions);
+                stack.appendChild(row);
             });
+
+            list.appendChild(stack);
         } else {
+            updatePasskeyStatusPill(0, 'ready');
             const emptyDiv = document.createElement('div');
             emptyDiv.id = 'noDevices';
-            emptyDiv.style.cssText = 'text-align:center;padding:18px 16px;color:#b39b82;font-size:.84rem;background:rgba(255,255,255,0.02);border-radius:10px;border:1px dashed rgba(207,164,111,0.22);';
-            emptyDiv.innerHTML = '<i class="bi bi-shield-lock" style="font-size:1.7rem;display:block;margin-bottom:6px;opacity:.5;" aria-hidden="true"></i><span>No active passkeys registered on this account yet.</span>';
+            emptyDiv.className = 'pk-empty';
+            emptyDiv.innerHTML =
+                '<span class="pk-empty-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></span>' +
+                '<div class="pk-empty-title">No passkeys registered yet</div>' +
+                '<div class="pk-empty-sub">Add Touch ID, Face ID, Windows Hello, or your phone\u2019s screen lock to sign in faster without typing a password.</div>';
             list.appendChild(emptyDiv);
         }
     } catch (err) {
         console.error('Error loading passkeys:', err);
         list.removeAttribute('aria-busy');
         list.innerHTML = '';
+        updatePasskeyStatusPill(0, 'error');
+
         const errDiv = document.createElement('div');
-        errDiv.setAttribute('role', 'alert');
-        errDiv.style.cssText = 'padding:12px 14px;border-radius:10px;background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.25);color:#fca5a5;font-size:.82rem;';
-        errDiv.textContent = 'Could not load your registered devices. Check your connection and refresh.';
+        errDiv.className = 'pk-error';
+        errDiv.setAttribute('role', 'status');
+        errDiv.setAttribute('data-alert-required', 'true');
+
+        const copy = document.createElement('div');
+        copy.className = 'pk-error-copy';
+        copy.innerHTML = '<i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i><span>Could not load your registered passkeys right now. Check your connection and try again.</span>';
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'pk-retry-btn';
+        retryBtn.innerHTML = '<i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>Retry</span>';
+        retryBtn.addEventListener('click', () => loadDevices());
+
+        errDiv.append(copy, retryBtn);
         list.appendChild(errDiv);
     }
 }
 
-async function removeDevice(credentialId, btn) {
-    const confirmed = typeof window.sfConfirmAction === 'function'
-        ? await window.sfConfirmAction({
-            title: 'Revoke Device Passkey',
-            message: 'This passkey will immediately stop working until re-registered.',
-            confirmLabel: 'Revoke Passkey',
-            danger: true
-        })
-        : window.confirm('Revoke this device credential? It will immediately stop working until re-registered.');
-    if (!confirmed) return;
-    const msgEl = document.getElementById('fpMessage');
+async function removeDevice(credentialId, btn, deviceLabel) {
+    const label = deviceLabel || 'this passkey';
+    const currentPassword = await requestPasskeyRevokePassword(label);
+    if (!currentPassword) return;
+
+    showPasskeyMessage('', 'info');
     try {
         if (btn) {
             btn.disabled = true;
-            btn.textContent = 'Revoking…';
+            btn.textContent = 'Revoking\u2026';
         }
         const res = await fetch('{{ route("webauthn.remove") }}', {
             method: 'DELETE',
@@ -274,17 +941,20 @@ async function removeDevice(credentialId, btn) {
                 'Accept': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             },
-            body: JSON.stringify({ credential_id: credentialId, reason: 'user_revoked' })
+            body: JSON.stringify({
+                credential_id: credentialId,
+                reason: 'user_revoked',
+                current_password: currentPassword
+            })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.success === false) {
             throw new Error(data.message || 'Could not revoke credential.');
         }
         window.DevicePasskeys?.forgetBrowserPasskey?.(credentialId);
-        if (msgEl) {
-            msgEl.style.display = 'block';
-            msgEl.style.color = '#4ade80';
-            msgEl.textContent = data.message || 'Device credential revoked.';
+        showPasskeyMessage(data.message || 'Device passkey revoked.', 'success');
+        if (typeof window.showToast === 'function') {
+            window.showToast(data.message || 'Device passkey revoked.', 'info');
         }
         await loadDevices();
     } catch (err) {
@@ -292,10 +962,9 @@ async function removeDevice(credentialId, btn) {
             btn.disabled = false;
             btn.textContent = 'Revoke';
         }
-        if (msgEl) {
-            msgEl.style.display = 'block';
-            msgEl.style.color = '#f87171';
-            msgEl.textContent = err.message || 'Could not revoke this credential.';
+        showPasskeyMessage(err.message || 'Could not revoke this passkey.', 'error');
+        if (typeof window.showToast === 'function') {
+            window.showToast(err.message || 'Could not revoke this passkey.', 'error');
         }
     }
 }
@@ -306,13 +975,17 @@ function checkProfilePasskeyWhenVisible() {
     if (!document.hidden && !profileRegistration) refreshProfilePasskeyCapability();
 }
 
+document.getElementById('passkeyDeviceNameInput')?.addEventListener('input', (event) => {
+    event.target.dataset.edited = 'true';
+});
+
 checkProfilePasskeyWhenVisible();
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => loadDevices());
 } else {
     loadDevices();
 }
-window.addEventListener('pageshow', event => {
+window.addEventListener('pageshow', (event) => {
     if (event.persisted) checkProfilePasskeyWhenVisible();
 });
 document.addEventListener('visibilitychange', checkProfilePasskeyWhenVisible);

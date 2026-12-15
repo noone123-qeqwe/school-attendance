@@ -2464,8 +2464,27 @@ class TeacherController extends Controller
     {
         $teacher = Auth::user();
         $assignedClassesCount = Subject::where('instructor_id', $teacher->id)->count();
+        $unusedRecoveryCodesCount = 0;
+        $lastRecoveryGeneratedAt = null;
+        try {
+            $unusedRecoveryCodesCount = \App\Models\RecoveryCode::where('user_id', $teacher->id)
+                ->where('used', false)
+                ->count();
+            $latestCreatedAt = \App\Models\RecoveryCode::where('user_id', $teacher->id)
+                ->where('used', false)
+                ->max('created_at');
+            $lastRecoveryGeneratedAt = $latestCreatedAt ? \Carbon\Carbon::parse($latestCreatedAt) : null;
+        } catch (\Throwable) {
+            $unusedRecoveryCodesCount = 0;
+            $lastRecoveryGeneratedAt = null;
+        }
 
-        return view('teacher.profile', compact('teacher', 'assignedClassesCount'));
+        return view('teacher.profile', compact(
+            'teacher',
+            'assignedClassesCount',
+            'unusedRecoveryCodesCount',
+            'lastRecoveryGeneratedAt'
+        ));
     }
 
     public function updateProfile(Request $request)

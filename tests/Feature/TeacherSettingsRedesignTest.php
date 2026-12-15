@@ -164,10 +164,25 @@ class TeacherSettingsRedesignTest extends TestCase
             ->assertSee(route('teacher.profile.update'), false)
             ->assertSee('name="notif_email"', false)
             ->assertSee('name="notif_push"', false)
-            ->assertSee('teacher-settings.js', false);
+            ->assertSee('teacher-settings.js', false)
+            ->assertSee('background=4E1C28', false)
+            ->assertSee('id="resendEmailOtpBtn"', false)
+            ->assertSee('id="resendPasswordOtpBtn"', false)
+            ->assertSee('id="teacherPwChecklist"', false)
+            ->assertSee('data-toggle-password="teacherEmailCurrentPassword"', false)
+            ->assertSee('id="passkeyDeviceNameInput"', false)
+            ->assertSee('id="passkeyConsentMount"', false)
+            ->assertSee('id="recoveryCountBadge"', false)
+            ->assertSee('id="recoveryStatusSummary"', false)
+            ->assertSee('id="printRecoveryBtn"', false)
+            ->assertSee('id="recoverySavedAck"', false)
+            ->assertSee('class="ts-switch"', false)
+            ->assertSee('id="prefsDirtyHint"', false);
 
-        // Legacy brown styles and broken inline handlers removed
+        // Legacy brown styles, orange fallback avatar, Bootstrap light switches, and broken inline handlers removed
         $this->assertStringNotContainsString('#7f432e', $html);
+        $this->assertStringNotContainsString('background=7c2d12', $html);
+        $this->assertStringNotContainsString('form-check form-switch', $html);
         $this->assertStringNotContainsString('tchRequestOtp', $html);
         $this->assertStringNotContainsString('Guardians', $html);
         $this->assertStringNotContainsString('Attendance device', $html);

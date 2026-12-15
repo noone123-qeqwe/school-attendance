@@ -31,7 +31,7 @@
             @if($showOverlayTrigger)
             <!-- Desktop Hover Overlay (visual cue; click delegates via dropzone) -->
             <div class="ppm-avatar-hover-overlay" id="ppmHoverOverlay" aria-hidden="true">
-                <i class="bi bi-camera-fill fs-3" style="pointer-events: none;"></i>
+                <i class="bi bi-camera-fill fs-3" aria-hidden="true" style="pointer-events: none;"></i>
                 <span class="ppm-hover-text" style="pointer-events: none;">Change</span>
             </div>
             @endif
@@ -41,8 +41,8 @@
                 <div class="ppm-status-spinner spinner-border text-warning" role="status" id="ppmStatusSpinner">
                     <span class="visually-hidden">Loading...</span>
                 </div>
-                <i class="bi bi-check-circle-fill text-success fs-2 d-none" id="ppmStatusSuccess"></i>
-                <i class="bi bi-exclamation-circle-fill text-danger fs-2 d-none" id="ppmStatusError"></i>
+                <i class="bi bi-check-circle-fill text-success fs-2 d-none" id="ppmStatusSuccess" aria-hidden="true"></i>
+                <i class="bi bi-exclamation-circle-fill text-danger fs-2 d-none" id="ppmStatusError" aria-hidden="true"></i>
                 <span class="ppm-status-text mt-1" id="ppmStatusText">Updating...</span>
             </div>
         </div>
@@ -54,7 +54,7 @@
                id="ppmCameraBadge" 
                aria-label="Change profile picture" 
                title="Change profile picture">
-            <i class="bi bi-camera-fill" style="pointer-events: none;"></i>
+            <i class="bi bi-camera-fill" aria-hidden="true" style="pointer-events: none;"></i>
         </label>
         @endif
     </div>
@@ -74,7 +74,7 @@
                 class="btn ppm-btn-remove" 
                 id="ppmRemoveBtn" 
                 title="Remove photo and restore default initials avatar">
-            <i class="bi bi-trash3 me-1"></i> Remove Photo
+            <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Remove Photo
         </button>
     </div>
 
@@ -94,7 +94,7 @@
         <div class="modal-content ppm-modal-card p-3">
             <div class="modal-header border-0 pb-1 justify-content-between">
                 <h5 class="fs-6 fw-bold text-light mb-0 d-flex align-items-center gap-2" id="ppmPreviewModalTitle">
-                    <i class="bi bi-person-bounding-box text-warning"></i> Preview Profile Picture
+                    <i class="bi bi-person-bounding-box text-warning" aria-hidden="true"></i> Preview Profile Picture
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -114,22 +114,22 @@
                 <!-- Position & Zoom Controls Bar -->
                 <div class="ppm-crop-controls d-flex flex-column align-items-center mb-2">
                     <div class="ppm-crop-hint mb-2 d-flex align-items-center justify-content-center gap-1">
-                        <i class="bi bi-arrows-move text-warning"></i>
+                        <i class="bi bi-arrows-move text-warning" aria-hidden="true"></i>
                         <span>Drag photo to position &bull; Pinch or scroll to zoom</span>
                     </div>
                     
                     <div class="d-flex align-items-center justify-content-center gap-2 w-100" style="max-width: 280px;">
                         <button type="button" class="ppm-zoom-btn" id="ppmZoomOutBtn" title="Zoom out" aria-label="Zoom out">
-                            <i class="bi bi-dash"></i>
+                            <i class="bi bi-dash" aria-hidden="true"></i>
                         </button>
                         <div class="flex-grow-1 d-flex align-items-center px-1">
                             <input type="range" class="form-range ppm-zoom-range w-100" id="ppmZoomSlider" min="1" max="4" step="0.01" value="1" aria-label="Zoom level">
                         </div>
                         <button type="button" class="ppm-zoom-btn" id="ppmZoomInBtn" title="Zoom in" aria-label="Zoom in">
-                            <i class="bi bi-plus"></i>
+                            <i class="bi bi-plus" aria-hidden="true"></i>
                         </button>
                         <button type="button" class="ppm-zoom-btn ppm-reset-btn ms-1" id="ppmResetCropBtn" title="Reset position & zoom" aria-label="Reset crop">
-                            <i class="bi bi-arrow-counterclockwise"></i>
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
@@ -140,7 +140,7 @@
                 </div>
 
                 <div class="small text-muted mt-1" style="font-size: 0.76rem;">
-                    <i class="bi bi-info-circle me-1"></i>Your photo will be cropped to a clean square avatar.
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Your photo will be cropped to a clean square avatar.
                 </div>
 
                 @if($faceEnrollmentEnabled)
@@ -157,7 +157,7 @@
                 </button>
                 <button type="button" class="btn ppm-btn-confirm-save px-3 flex-grow-1" id="ppmConfirmSaveBtn">
                     <span class="ppm-save-btn-content d-inline-flex align-items-center justify-content-center gap-1">
-                        <i class="bi bi-check2-circle"></i> Confirm &amp; Save
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i> Confirm &amp; Save
                     </span>
                     <span class="ppm-save-spinner spinner-border spinner-border-sm d-none" role="status"></span>
                 </button>
@@ -174,7 +174,7 @@
         <div class="modal-content ppm-modal-card text-center p-3">
             <div class="modal-body p-2">
                 <div class="ppm-delete-icon-circle mx-auto mb-3">
-                    <i class="bi bi-trash3-fill text-danger fs-3"></i>
+                    <i class="bi bi-trash3-fill text-danger fs-3" aria-hidden="true"></i>
                 </div>
                 <h5 class="fs-6 fw-bold text-light mb-1" id="ppmRemoveModalTitle">Remove Profile Picture?</h5>
                 <p class="small text-muted mb-4">Your picture will be removed and restored to your default initials avatar.</p>
@@ -194,7 +194,7 @@
 
 <!-- Floating Toast Notification -->
 <div id="ppmToast" class="ppm-toast d-none" role="status" aria-live="polite">
-    <i class="bi bi-check-circle-fill ppm-toast-icon me-2 text-success"></i>
+    <i class="bi bi-check-circle-fill ppm-toast-icon me-2 text-success" aria-hidden="true"></i>
     <span id="ppmToastMessage">Profile picture updated</span>
 </div>
 

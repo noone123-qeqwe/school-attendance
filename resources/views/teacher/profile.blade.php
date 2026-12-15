@@ -14,17 +14,28 @@
     $pushNotif = $prefs['push'] ?? true;
     $mobileNavGroups = \App\Support\SettingsNavigation::groups($teacher);
     $assignedCount = $assignedClassesCount ?? 0;
+    $unusedRecoveryCount = (int) ($unusedRecoveryCodesCount ?? 0);
+    $lastRecoveryAt = $lastRecoveryGeneratedAt ?? null;
+    $facultySubline = collect([
+        $teacher->position ?: 'Faculty Member',
+        $teacher->department ?: null,
+    ])->filter()->implode(' · ');
+    $hasEmailError = $errors->has('new_email') || $errors->has('current_password') || ($errors->has('otp') && old('new_email'));
+    $hasPasswordError = $errors->has('password') || $errors->has('password_confirmation') || ($errors->has('otp') && !old('new_email'));
+    $emailErrorMessage = $errors->first('new_email') ?: $errors->first('current_password') ?: $errors->first('otp');
+    $passwordErrorMessage = $errors->first('password') ?: $errors->first('password_confirmation') ?: $errors->first('otp');
 @endphp
 
 <div class="sp teacher-settings"
      data-teacher-settings="{{ $teacher->id }}"
      data-settings-view="profile"
      data-settings-feedback="{{ $errors->any() || session('success') ? 'true' : 'false' }}"
-     data-settings-email-error="{{ $errors->has('new_email') || $errors->has('otp') ? 'true' : 'false' }}"
+     data-settings-email-error="{{ $hasEmailError ? 'true' : 'false' }}"
      data-settings-email-address-error="{{ $errors->has('new_email') ? 'true' : 'false' }}"
-     data-settings-email-error-message="{{ $errors->first('new_email') ?: $errors->first('otp') }}"
-     data-settings-password-error="{{ $errors->has('password') || $errors->has('password_confirmation') || $errors->has('otp') ? 'true' : 'false' }}"
-     data-settings-password-error-message="{{ $errors->first('password') ?: $errors->first('password_confirmation') ?: $errors->first('otp') }}">
+     data-settings-email-password-error="{{ $errors->has('current_password') ? 'true' : 'false' }}"
+     data-settings-email-error-message="{{ $emailErrorMessage }}"
+     data-settings-password-error="{{ $hasPasswordError ? 'true' : 'false' }}"
+     data-settings-password-error-message="{{ $passwordErrorMessage }}">
 
     <header class="teacher-settings-heading">
         <button type="button" class="teacher-settings-back" data-account-back hidden>
@@ -37,7 +48,7 @@
 
     @if($errors->any())
         <div class="ts-flash ts-flash-err" role="alert">
-            <i class="bi bi-exclamation-circle-fill fs-5" aria-hidden="true"></i>
+            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
             <span>{{ $errors->first() }}</span>
         </div>
     @endif
@@ -58,32 +69,51 @@
             @endforeach
         </nav>
 
-        <!-- ── PANEL: PROFILE & FACULTY DETAILS ── -->
+        <!-- ── PANEL 1: PROFILE & FACULTY DETAILS ── -->
         <div id="tab-profile" class="spanel active ts-profile-panel">
             <section class="ts-profile-hero" aria-label="Faculty profile">
-                <div class="ts-profile-hero-avatar">
-                    <x-profile-photo-manager :user="$teacher" :size="76" avatar-id="teacherAvatarDisplay" />
+                <div class="ts-profile-hero-main">
+                    <div class="ts-profile-hero-avatar">
+                        <x-profile-photo-manager :user="$teacher" :size="76" avatar-id="teacherAvatarDisplay" />
+                    </div>
+                    <div class="ts-profile-hero-copy">
+                        <div class="ts-profile-hero-title-row">
+                            <h2 class="ts-profile-hero-name">{{ $teacher->name }}</h2>
+                            <span class="ts-role-pill">Faculty</span>
+                        </div>
+                        @if($facultySubline !== '')
+                            <p class="ts-profile-hero-meta">{{ $facultySubline }}</p>
+                        @endif
+                    </div>
                 </div>
-                <div class="ts-profile-hero-copy">
-                    <h2 class="ts-profile-hero-name">{{ $teacher->name }}</h2>
-                    <span class="ts-role-pill">Faculty</span>
+                <div class="ts-profile-hero-aside">
+                    <span class="ts-status-pill is-emerald">
+                        <span class="ts-status-dot" aria-hidden="true"></span>
+                        <span>Active account</span>
+                    </span>
                 </div>
             </section>
 
             <section class="ts-card ts-faculty-details ts-user-information" aria-labelledby="teacherUserInformationTitle">
                 <div class="ts-card-head">
-                    <div class="ts-card-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
-                    <div>
-                        <h2 class="ts-card-title" id="teacherUserInformationTitle">User Information</h2>
-                        <p class="ts-card-sub">Verified institutional faculty record</p>
+                    <div class="ts-card-head-main">
+                        <div class="ts-card-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
+                        <div class="ts-card-head-copy">
+                            <h2 class="ts-card-title" id="teacherUserInformationTitle">User Information</h2>
+                            <p class="ts-card-sub">Verified institutional faculty record</p>
+                        </div>
                     </div>
+                    <span class="ts-status-pill">Registrar-managed</span>
                 </div>
                 <div class="ts-card-body">
                     <div class="ts-spec-grid ts-user-information-grid">
                         <div class="ts-spec-tile">
-                            <div class="ts-spec-label">Employee ID</div>
+                            <div class="ts-spec-label">
+                                <i class="bi bi-person-badge" aria-hidden="true"></i>
+                                <span>Employee ID</span>
+                            </div>
                             <div class="ts-spec-value">
-                                <span class="ts-spec-value-text">{{ $teacher->employee_id ?: 'Not Assigned' }}</span>
+                                <span class="ts-spec-value-text tf-mono">{{ $teacher->employee_id ?: 'Not Assigned' }}</span>
                                 @if($teacher->employee_id)
                                     <button type="button"
                                             class="ts-copy-btn"
@@ -98,7 +128,10 @@
                         </div>
 
                         <div class="ts-spec-tile">
-                            <div class="ts-spec-label">Primary Email</div>
+                            <div class="ts-spec-label">
+                                <i class="bi bi-envelope" aria-hidden="true"></i>
+                                <span>Primary Email</span>
+                            </div>
                             <div class="ts-spec-value">
                                 <span class="ts-spec-value-text">{{ $teacher->email }}</span>
                                 <button type="button"
@@ -113,22 +146,34 @@
                         </div>
 
                         <div class="ts-spec-tile">
-                            <div class="ts-spec-label">Department</div>
+                            <div class="ts-spec-label">
+                                <i class="bi bi-building" aria-hidden="true"></i>
+                                <span>Department</span>
+                            </div>
                             <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $teacher->department ?: 'Not Assigned' }}</span></div>
                         </div>
 
                         <div class="ts-spec-tile">
-                            <div class="ts-spec-label">Position</div>
+                            <div class="ts-spec-label">
+                                <i class="bi bi-briefcase" aria-hidden="true"></i>
+                                <span>Position</span>
+                            </div>
                             <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $teacher->position ?: 'Faculty Member' }}</span></div>
                         </div>
 
                         <div class="ts-spec-tile">
-                            <div class="ts-spec-label">Assigned Classes</div>
+                            <div class="ts-spec-label">
+                                <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
+                                <span>Assigned Classes</span>
+                            </div>
                             <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $assignedCount }} {{ \Illuminate\Support\Str::plural('class', $assignedCount) }}</span></div>
                         </div>
 
                         <div class="ts-spec-tile">
-                            <div class="ts-spec-label">Member Since</div>
+                            <div class="ts-spec-label">
+                                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                                <span>Member Since</span>
+                            </div>
                             <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $teacher->created_at?->format('F j, Y') ?: '—' }}</span></div>
                         </div>
                     </div>
@@ -136,116 +181,173 @@
             </section>
         </div>
 
-        <!-- ── PANEL: PASSWORD & EMAIL ── -->
+        <!-- ── PANEL 2: PASSWORD & EMAIL ── -->
         <div id="tab-credentials" class="spanel">
             <div class="ts-account-shortcuts" id="teacherCredentialShortcuts" hidden>
                 <article class="ts-account-shortcut">
                     <span class="ts-account-shortcut-icon"><i class="bi bi-envelope-at" aria-hidden="true"></i></span>
-                    <span class="ts-account-shortcut-copy">
-                        <strong>Email address</strong>
-                        <span>{{ $teacher->email }}<br>Used for sign-in, security codes, and faculty alerts.</span>
-                    </span>
-                    <button type="button" data-account-page="change-email">Change</button>
+                    <div class="ts-account-shortcut-copy">
+                        <div class="ts-shortcut-head">
+                            <strong>Email address</strong>
+                            <span class="ts-status-pill is-emerald">Verified</span>
+                        </div>
+                        <div class="ts-shortcut-value">{{ $teacher->email }}</div>
+                        <span class="ts-shortcut-desc">Used for sign-in, security codes, and faculty alerts.</span>
+                    </div>
+                    <button type="button" class="ts-shortcut-action" data-account-page="change-email">Change</button>
                 </article>
+
                 <article class="ts-account-shortcut">
                     <span class="ts-account-shortcut-icon"><i class="bi bi-key" aria-hidden="true"></i></span>
-                    <span class="ts-account-shortcut-copy">
-                        <strong>Password</strong>
-                        <span>Change your password after verifying a one-time code sent to your email.</span>
-                    </span>
-                    <button type="button" data-account-page="change-password">Change</button>
+                    <div class="ts-account-shortcut-copy">
+                        <div class="ts-shortcut-head">
+                            <strong>Password</strong>
+                            <span class="ts-status-pill">OTP protected</span>
+                        </div>
+                        <div class="ts-shortcut-value ts-password-dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</div>
+                        <span class="ts-shortcut-desc">Verify a one-time code sent to your email before updating.</span>
+                    </div>
+                    <button type="button" class="ts-shortcut-action" data-account-page="change-password">Change</button>
                 </article>
+
+                <div class="ts-footnote-bar">
+                    <i class="bi bi-shield-check" aria-hidden="true"></i>
+                    <span>Updating your email or password automatically signs out other active sessions for account safety.</span>
+                </div>
             </div>
 
             <div id="teacherCredentialFormGrid">
                 <!-- Change Email Card -->
                 <div class="ts-card" data-account-edit-source="email">
                     <div class="ts-card-head">
-                        <div class="ts-card-icon"><i class="bi bi-envelope-check-fill" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="ts-card-title">Email address</div>
-                            <div class="ts-card-sub">Used for account recovery, security codes, and notifications.</div>
+                        <div class="ts-card-head-main">
+                            <div class="ts-card-icon"><i class="bi bi-envelope-check-fill" aria-hidden="true"></i></div>
+                            <div class="ts-card-head-copy">
+                                <div class="ts-card-title">Email address</div>
+                                <div class="ts-card-sub">Used for account recovery, security codes, and notifications.</div>
+                            </div>
                         </div>
+                        <span class="ts-status-pill is-emerald">Verified</span>
                     </div>
                     <div class="ts-card-body">
                         <ol class="ts-edit-progress" id="emailEditProgress" aria-label="Email change steps">
-                            <li aria-current="step" data-account-step="1"><span class="ts-step-number">1</span><span>New email</span></li>
-                            <li data-account-step="2"><span class="ts-step-number">2</span><span>Verify code</span></li>
+                            <li aria-current="step" data-account-step="1">
+                                <span class="ts-step-number">1</span>
+                                <span>New email</span>
+                            </li>
+                            <li class="ts-step-divider" aria-hidden="true"></li>
+                            <li data-account-step="2">
+                                <span class="ts-step-number">2</span>
+                                <span>Verify code</span>
+                            </li>
                         </ol>
                         <div id="emailFormStatus" class="ts-edit-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
                         <div id="emailStep1">
-                            <div class="ts-input-display">
-                                <i class="bi bi-envelope-at-fill text-warning" aria-hidden="true"></i>
-                                <span class="ts-input-val">{{ $teacher->email }}</span>
-                                <button type="button"
-                                        class="ts-copy-btn"
-                                        data-copy-text="{{ $teacher->email }}"
-                                        data-copy-label="Email address"
-                                        title="Copy email"
-                                        aria-label="Copy current email address">
-                                    <i class="bi bi-clipboard" aria-hidden="true"></i>
-                                </button>
-                            </div>
-                            <label class="ts-label" for="inputNewEmail">New email address</label>
-                            <input type="email"
-                                   id="inputNewEmail"
-                                   class="ts-input"
-                                   placeholder="name@gmail.com"
-                                   value="{{ old('new_email') }}"
-                                   autocomplete="email"
-                                   inputmode="email"
-                                   maxlength="254"
-                                   required>
-                            <p class="ts-help">Enter a Gmail address you can open. We&rsquo;ll send a one-time code there to verify the change.</p>
-                            <button type="button" id="sendEmailOtpBtn" class="ts-btn ts-btn-gold">
-                                <i class="bi bi-send-fill" aria-hidden="true"></i>
-                                <span>Send verification code</span>
-                            </button>
-                        </div>
-
-                        <div id="emailStep2" style="display:none;">
-                            <div class="ts-status-tile" role="status">
-                                <i class="bi bi-envelope-check-fill" aria-hidden="true"></i>
-                                <span>Code sent to <strong id="emailSentDestination">{{ old('new_email', $teacher->email) }}</strong></span>
-                            </div>
-                            <form action="{{ route('otp.email.change') }}" method="POST">
-                                @csrf
-                                <label class="ts-label" for="ed1">6-digit verification code</label>
-                                <div class="ts-otp-grid" role="group" aria-label="Email verification code">
-                                    @for($j = 1; $j <= 6; $j++)
-                                        <input type="text"
-                                               class="email-otp-digit ts-otp-input"
-                                               maxlength="1"
-                                               inputmode="numeric"
-                                               pattern="[0-9]"
-                                               id="ed{{ $j }}"
-                                               aria-label="Digit {{ $j }} of 6"
-                                               @if($j === 1) autocomplete="one-time-code" @endif
-                                               required>
-                                    @endfor
+                            <div class="ts-field-group">
+                                <span class="ts-label">Current email address</span>
+                                <div class="ts-input-display">
+                                    <i class="bi bi-envelope-at-fill ts-input-display-icon" aria-hidden="true"></i>
+                                    <span class="ts-input-val">{{ $teacher->email }}</span>
+                                    <button type="button"
+                                            class="ts-copy-btn"
+                                            data-copy-text="{{ $teacher->email }}"
+                                            data-copy-label="Email address"
+                                            title="Copy email"
+                                            aria-label="Copy current email address">
+                                        <i class="bi bi-clipboard" aria-hidden="true"></i>
+                                    </button>
                                 </div>
-                                <p class="ts-help">Enter the 6-digit code sent to your new email. You can paste all six digits into the first box.</p>
-                                <input type="hidden" name="otp" id="emailOtpHidden">
+                            </div>
 
-                                <label class="ts-label" for="confirmNewEmailInput">New email address</label>
+                            <div class="ts-field-group">
+                                <label class="ts-label" for="inputNewEmail">New Gmail address</label>
                                 <input type="email"
-                                       name="new_email"
-                                       id="confirmNewEmailInput"
+                                       id="inputNewEmail"
                                        class="ts-input"
                                        placeholder="name@gmail.com"
                                        value="{{ old('new_email') }}"
-                                       readonly
+                                       autocomplete="email"
+                                       inputmode="email"
+                                       maxlength="254"
                                        required>
+                                <p class="ts-help">Enter a Gmail address you can open. We&rsquo;ll send a 6-digit verification code there before applying the change.</p>
+                            </div>
 
-                                <label class="ts-label" for="teacherEmailCurrentPassword">Current password</label>
-                                <input type="password"
-                                       name="current_password"
-                                       id="teacherEmailCurrentPassword"
-                                       class="ts-input"
-                                       placeholder="Enter your current password to confirm"
-                                       autocomplete="current-password"
-                                       required>
+                            <div class="ts-form-actions">
+                                <button type="button" id="sendEmailOtpBtn" class="ts-btn ts-btn-gold">
+                                    <i class="bi bi-send-fill" aria-hidden="true"></i>
+                                    <span>Send verification code</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="emailStep2" style="display:none;">
+                            <div class="ts-status-tile is-emerald ts-otp-sent-bar" role="status">
+                                <div class="ts-status-tile-main">
+                                    <i class="bi bi-envelope-check-fill" aria-hidden="true"></i>
+                                    <span>Code sent to <strong id="emailSentDestination">{{ old('new_email', $teacher->email) }}</strong></span>
+                                </div>
+                                <button type="button" id="resendEmailOtpBtn" class="ts-inline-resend-btn">Resend code</button>
+                            </div>
+
+                            <form action="{{ route('otp.email.change') }}" method="POST">
+                                @csrf
+                                <input type="text" name="username" value="{{ $teacher->email }}" autocomplete="username" tabindex="-1" aria-hidden="true" hidden>
+
+                                <div class="ts-field-group">
+                                    <label class="ts-label" for="ed1">6-digit verification code</label>
+                                    <div class="ts-otp-grid" role="group" aria-label="Email verification code">
+                                        @for($j = 1; $j <= 6; $j++)
+                                            <input type="text"
+                                                   class="email-otp-digit ts-otp-input"
+                                                   maxlength="1"
+                                                   inputmode="numeric"
+                                                   pattern="[0-9]"
+                                                   id="ed{{ $j }}"
+                                                   aria-label="Digit {{ $j }} of 6"
+                                                   autocomplete="{{ $j === 1 ? 'one-time-code' : 'off' }}"
+                                                   required>
+                                        @endfor
+                                    </div>
+                                    <p class="ts-help">Enter the 6-digit code sent to your new email. You can paste all six digits into the first box.</p>
+                                    <input type="hidden" name="otp" id="emailOtpHidden">
+                                </div>
+
+                                <div class="ts-field-group">
+                                    <label class="ts-label" for="confirmNewEmailInput">New email address</label>
+                                    <input type="email"
+                                           name="new_email"
+                                           id="confirmNewEmailInput"
+                                           class="ts-input is-readonly"
+                                           placeholder="name@gmail.com"
+                                           value="{{ old('new_email') }}"
+                                           autocomplete="email"
+                                           readonly
+                                           required>
+                                </div>
+
+                                <div class="ts-field-group">
+                                    <label class="ts-label" for="teacherEmailCurrentPassword">Current password</label>
+                                    <div class="ts-pw-wrap">
+                                        <input type="password"
+                                               name="current_password"
+                                               id="teacherEmailCurrentPassword"
+                                               class="ts-input"
+                                               placeholder="Enter your current password to confirm"
+                                               autocomplete="current-password"
+                                               required>
+                                        <button type="button"
+                                                class="ts-eye-btn"
+                                                data-toggle-password="teacherEmailCurrentPassword"
+                                                aria-controls="teacherEmailCurrentPassword"
+                                                aria-label="Show current password"
+                                                title="Show current password"
+                                                aria-pressed="false">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
 
                                 <div class="ts-form-actions">
                                     <button type="button" id="cancelEmailOtpBtn" class="ts-btn ts-btn-ghost">Back</button>
@@ -262,55 +364,74 @@
                 <!-- Change Password Card -->
                 <div class="ts-card" data-account-edit-source="password">
                     <div class="ts-card-head">
-                        <div class="ts-card-icon"><i class="bi bi-key-fill" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="ts-card-title">Password</div>
-                            <div class="ts-card-sub">Use a strong, unique password to protect your faculty account.</div>
+                        <div class="ts-card-head-main">
+                            <div class="ts-card-icon"><i class="bi bi-key-fill" aria-hidden="true"></i></div>
+                            <div class="ts-card-head-copy">
+                                <div class="ts-card-title">Password</div>
+                                <div class="ts-card-sub">Use a strong, unique password to protect your faculty account.</div>
+                            </div>
                         </div>
+                        <span class="ts-status-pill">OTP protected</span>
                     </div>
                     <div class="ts-card-body">
                         <ol class="ts-edit-progress" id="passwordEditProgress" aria-label="Password change steps">
-                            <li aria-current="step" data-account-step="1"><span class="ts-step-number">1</span><span>Request code</span></li>
-                            <li data-account-step="2"><span class="ts-step-number">2</span><span>Verify &amp; update</span></li>
+                            <li aria-current="step" data-account-step="1">
+                                <span class="ts-step-number">1</span>
+                                <span>Request code</span>
+                            </li>
+                            <li class="ts-step-divider" aria-hidden="true"></li>
+                            <li data-account-step="2">
+                                <span class="ts-step-number">2</span>
+                                <span>Verify &amp; update</span>
+                            </li>
                         </ol>
                         <div id="passwordFormStatus" class="ts-edit-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
                         <div id="otpStep1">
                             <div class="ts-status-tile">
                                 <i class="bi bi-shield-check" aria-hidden="true"></i>
-                                <span>Your current password stays private</span>
+                                <span>Your current password stays private. We&rsquo;ll send a 6-digit code to <strong>{{ $teacher->email }}</strong> before saving a new password.</span>
                             </div>
-                            <p class="ts-help">We&rsquo;ll send a 6-digit verification code to <strong>{{ $teacher->email }}</strong> before saving your new password.</p>
-                            <button type="button" id="sendPasswordOtpBtn" class="ts-btn ts-btn-gold">
-                                <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
-                                <span>Send verification code</span>
-                            </button>
+                            <div class="ts-form-actions">
+                                <button type="button" id="sendPasswordOtpBtn" class="ts-btn ts-btn-gold">
+                                    <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                                    <span>Send verification code</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div id="otpStep2" style="display:none;">
-                            <div class="ts-status-tile" role="status">
-                                <i class="bi bi-envelope-check-fill" aria-hidden="true"></i>
-                                <span>Code sent to <strong>{{ $teacher->email }}</strong></span>
+                            <div class="ts-status-tile is-emerald ts-otp-sent-bar" role="status">
+                                <div class="ts-status-tile-main">
+                                    <i class="bi bi-envelope-check-fill" aria-hidden="true"></i>
+                                    <span>Code sent to <strong>{{ $teacher->email }}</strong></span>
+                                </div>
+                                <button type="button" id="resendPasswordOtpBtn" class="ts-inline-resend-btn">Resend code</button>
                             </div>
+
                             <form action="{{ route('otp.change') }}" method="POST">
                                 @csrf
-                                <label class="ts-label" for="sd1">6-digit verification code</label>
-                                <div class="ts-otp-grid" role="group" aria-label="Password verification code">
-                                    @for($i = 1; $i <= 6; $i++)
-                                        <input type="text"
-                                               class="otp-digit-s ts-otp-input"
-                                               maxlength="1"
-                                               inputmode="numeric"
-                                               pattern="[0-9]"
-                                               id="sd{{ $i }}"
-                                               aria-label="Digit {{ $i }} of 6"
-                                               @if($i === 1) autocomplete="one-time-code" @endif
-                                               required>
-                                    @endfor
-                                </div>
-                                <input type="hidden" name="otp" id="settingsOtpHidden">
+                                <input type="text" name="username" value="{{ $teacher->email }}" autocomplete="username" tabindex="-1" aria-hidden="true" hidden>
 
-                                <div class="mb-3 mt-3">
+                                <div class="ts-field-group">
+                                    <label class="ts-label" for="sd1">6-digit verification code</label>
+                                    <div class="ts-otp-grid" role="group" aria-label="Password verification code">
+                                        @for($i = 1; $i <= 6; $i++)
+                                            <input type="text"
+                                                   class="otp-digit-s ts-otp-input"
+                                                   maxlength="1"
+                                                   inputmode="numeric"
+                                                   pattern="[0-9]"
+                                                   id="sd{{ $i }}"
+                                                   aria-label="Digit {{ $i }} of 6"
+                                                   autocomplete="{{ $i === 1 ? 'one-time-code' : 'off' }}"
+                                                   required>
+                                        @endfor
+                                    </div>
+                                    <input type="hidden" name="otp" id="settingsOtpHidden">
+                                </div>
+
+                                <div class="ts-field-group">
                                     <label class="ts-label" for="tpw1">New password</label>
                                     <div class="ts-pw-wrap">
                                         <input type="password"
@@ -320,6 +441,7 @@
                                                placeholder="12+ characters with mixed case, number, and symbol"
                                                minlength="12"
                                                autocomplete="new-password"
+                                               aria-describedby="teacherPwChecklist"
                                                required>
                                         <button type="button"
                                                 class="ts-eye-btn"
@@ -328,12 +450,26 @@
                                                 aria-label="Show password"
                                                 title="Show password"
                                                 aria-pressed="false">
-                                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
                                         </button>
                                     </div>
+
+                                    <div class="ts-pw-strength" id="teacherPwStrength" aria-hidden="true">
+                                        <span data-pw-bar="1"></span>
+                                        <span data-pw-bar="2"></span>
+                                        <span data-pw-bar="3"></span>
+                                        <span data-pw-bar="4"></span>
+                                    </div>
+
+                                    <ul class="ts-pw-checklist" id="teacherPwChecklist" aria-label="Password requirements">
+                                        <li data-pw-rule="len"><i class="bi bi-circle" aria-hidden="true"></i><span>12+ characters</span></li>
+                                        <li data-pw-rule="case"><i class="bi bi-circle" aria-hidden="true"></i><span>Upper &amp; lowercase</span></li>
+                                        <li data-pw-rule="num"><i class="bi bi-circle" aria-hidden="true"></i><span>At least one number</span></li>
+                                        <li data-pw-rule="sym"><i class="bi bi-circle" aria-hidden="true"></i><span>At least one symbol</span></li>
+                                    </ul>
                                 </div>
 
-                                <div class="mb-3">
+                                <div class="ts-field-group">
                                     <label class="ts-label" for="tpw2">Confirm new password</label>
                                     <div class="ts-pw-wrap">
                                         <input type="password"
@@ -351,9 +487,10 @@
                                                 aria-label="Show password confirmation"
                                                 title="Show password confirmation"
                                                 aria-pressed="false">
-                                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
                                         </button>
                                     </div>
+                                    <div id="teacherPwMatchHint" class="ts-field-hint" aria-live="polite" hidden></div>
                                 </div>
 
                                 <div class="ts-form-actions">
@@ -372,75 +509,128 @@
 
         <!-- ── SUB-PANELS FOR PROGRESSIVE CREDENTIAL FLOWS ── -->
         <div id="tab-account-email" class="spanel ts-account-edit-panel" aria-label="Change email address">
-            <div class="ts-account-edit-intro">Enter a Gmail address you can open. We&rsquo;ll send a verification code there before changing your account email.</div>
             <div id="teacherAccountEmailSlot"></div>
         </div>
 
         <div id="tab-account-password" class="spanel ts-account-edit-panel" aria-label="Change password">
-            <div class="ts-account-edit-intro">We&rsquo;ll send a security code to your current email. Enter it and choose a strong new password.</div>
             <div id="teacherAccountPasswordSlot"></div>
         </div>
 
-        <!-- ── PANEL: DEVICE PASSKEYS ── -->
+        <!-- ── PANEL 3: DEVICE PASSKEYS ── -->
         <div id="tab-passkeys" class="spanel">
             <div class="ts-card">
                 <div class="ts-card-head">
-                    <div class="ts-card-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="ts-card-title">Registered Device Passkeys</div>
-                        <div class="ts-card-sub">Use your device&rsquo;s built-in biometrics or screen lock to sign in securely</div>
+                    <div class="ts-card-head-main">
+                        <div class="ts-card-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></div>
+                        <div class="ts-card-head-copy">
+                            <div class="ts-card-title">Registered Device Passkeys</div>
+                            <div class="ts-card-sub">Use your device&rsquo;s built-in biometrics or screen lock to sign in securely</div>
+                        </div>
                     </div>
+                    <span class="ts-status-pill" id="passkeyCountBadge">Checking&hellip;</span>
                 </div>
                 <div class="ts-card-body">
                     <div id="webauthnUnsupported" role="status" class="ts-flash ts-flash-err" style="display:none;" data-alert-required>
-                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                         <div id="webauthnUnsupportedMsg">Passkey setup is unavailable on this device.</div>
                     </div>
 
-                    <div id="deviceList" class="mb-3">
-                        <div id="noDevices" class="ts-passkey-empty">
-                            <i class="bi bi-shield-lock" aria-hidden="true"></i>
-                            <div>No active passkeys registered on this account yet.</div>
+                    <div id="deviceList" class="ts-passkey-list-wrap">
+                        <div id="noDevices" class="pk-empty">
+                            <span class="pk-empty-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></span>
+                            <div class="pk-empty-title">No passkeys registered yet</div>
+                            <div class="pk-empty-sub">Add Touch ID, Face ID, Windows Hello, or your phone&rsquo;s screen lock to sign in faster without typing a password.</div>
                         </div>
                     </div>
 
-                    <button type="button" id="registerFpBtn" disabled class="ts-btn ts-btn-emerald">
-                        <i class="bi bi-shield-lock" aria-hidden="true"></i>
-                        <span>Set up a passkey</span>
-                    </button>
-                    <div id="fpMessage" style="margin-top:12px;font-size:.84rem;display:none;" role="status" aria-live="polite"></div>
+                    <div class="ts-passkey-setup" id="passkeySetupSection">
+                        <div class="ts-pref-section-lbl">Add this device</div>
+
+                        <div class="ts-field-group">
+                            <label class="ts-label" for="passkeyDeviceNameInput">Device name (optional)</label>
+                            <input type="text"
+                                   id="passkeyDeviceNameInput"
+                                   class="ts-input"
+                                   maxlength="80"
+                                   autocomplete="off"
+                                   placeholder="e.g., Faculty Laptop or Office Phone">
+                        </div>
+
+                        <div id="passkeyConsentMount"></div>
+
+                        <div class="ts-passkey-cta-row">
+                            <button type="button" id="registerFpBtn" disabled class="ts-btn ts-btn-gold">
+                                <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                                <span>Set up a passkey</span>
+                            </button>
+                            <span id="passkeyConsentHint" class="ts-passkey-cta-hint">Confirm the consent box above to enable passkey setup.</span>
+                        </div>
+                    </div>
+
+                    <div id="fpMessage" class="ts-passkey-feedback" style="display:none;" role="status" aria-live="polite"></div>
+
+                    <div class="ts-footnote-bar">
+                        <i class="bi bi-lock" aria-hidden="true"></i>
+                        <span>Protected by WebAuthn / FIDO2. Biometric templates never leave your device.</span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- ── PANEL: RECOVERY CODES ── -->
+        <!-- ── PANEL 4: RECOVERY CODES ── -->
         <div id="tab-recovery" class="spanel">
             <div class="ts-card">
                 <div class="ts-card-head">
-                    <div class="ts-card-icon"><i class="bi bi-safe-fill" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="ts-card-title">Backup Recovery Codes</div>
-                        <div class="ts-card-sub">One-time offline keys to restore access if credentials or devices are lost</div>
+                    <div class="ts-card-head-main">
+                        <div class="ts-card-icon"><i class="bi bi-key-fill" aria-hidden="true"></i></div>
+                        <div class="ts-card-head-copy">
+                            <div class="ts-card-title">Backup Recovery Codes</div>
+                            <div class="ts-card-sub">One-time offline keys to restore access if credentials or devices are lost</div>
+                        </div>
                     </div>
+                    <span class="ts-status-pill {{ $unusedRecoveryCount > 0 ? 'is-emerald' : 'is-amber' }}" id="recoveryCountBadge">
+                        @if($unusedRecoveryCount > 0)
+                            {{ $unusedRecoveryCount }} unused {{ \Illuminate\Support\Str::plural('code', $unusedRecoveryCount) }}
+                        @else
+                            Not generated
+                        @endif
+                    </span>
                 </div>
                 <div class="ts-card-body">
-                    <div class="ts-status-tile">
-                        <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
-                        <span>Generating new keys immediately invalidates all previous recovery codes</span>
+                    <div class="ts-callout-amber">
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                        <div>
+                            <strong>Invalidates previous codes immediately</strong>
+                            <span>Generating a new set replaces any unused recovery codes from an earlier batch.</span>
+                        </div>
                     </div>
-                    <p class="ts-help">Store generated codes safely in a secure password manager or offline notes.</p>
-                    <button type="button" id="generateCodesBtn" class="ts-btn ts-btn-gold">
-                        <i class="bi bi-key-fill" aria-hidden="true"></i>
-                        <span>Generate Recovery Codes</span>
-                    </button>
+
+                    <div class="ts-recovery-status-row">
+                        <p class="ts-help mb-0" id="recoveryStatusSummary">
+                            @if($unusedRecoveryCount > 0)
+                                You currently have <strong class="tf-mono" id="recoveryUnusedCountText">{{ $unusedRecoveryCount }}</strong> unused {{ \Illuminate\Support\Str::plural('code', $unusedRecoveryCount) }}@if($lastRecoveryAt) (created {{ $lastRecoveryAt->format('M j, Y') }})@endif. Store copies safely in a password manager or offline notes.
+                            @else
+                                <span id="recoveryUnusedCountText">No unused recovery codes stored yet.</span> Generate a backup set and keep it in a password manager or printed offline copy.
+                            @endif
+                        </p>
+                        <button type="button" id="generateCodesBtn" class="ts-btn ts-btn-gold">
+                            <i class="bi bi-key-fill" aria-hidden="true"></i>
+                            <span>{{ $unusedRecoveryCount > 0 ? 'Regenerate Recovery Codes' : 'Generate Recovery Codes' }}</span>
+                        </button>
+                    </div>
 
                     <div id="recoveryCodesList" class="ts-recovery-vault" style="display:none;">
-                        <div style="font-size:.82rem;font-weight:700;color:var(--tf-rose-bright);display:flex;align-items:center;gap:8px;">
-                            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-                            <span>Save these codes in a safe place. They will only be shown once.</span>
+                        <div class="ts-recovery-vault-head">
+                            <div class="ts-recovery-warning">
+                                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                                <span>Save these codes in a safe place. They will only be shown once.</span>
+                            </div>
+                            <span class="ts-recovery-vault-tip">Click any code to copy</span>
                         </div>
+
                         <div id="codesContainer" class="ts-recovery-grid"></div>
-                        <div class="d-flex gap-2 flex-wrap">
+
+                        <div class="ts-recovery-actions">
                             <button type="button" id="copyAllRecoveryBtn" class="ts-btn ts-btn-gold">
                                 <i class="bi bi-clipboard-check" aria-hidden="true"></i>
                                 <span>Copy All</span>
@@ -449,75 +639,121 @@
                                 <i class="bi bi-download" aria-hidden="true"></i>
                                 <span>Download TXT</span>
                             </button>
+                            <button type="button" id="printRecoveryBtn" class="ts-btn ts-btn-ghost">
+                                <i class="bi bi-printer" aria-hidden="true"></i>
+                                <span>Print</span>
+                            </button>
                         </div>
+
+                        <div class="ts-recovery-ack">
+                            <label class="ts-recovery-ack-label" for="recoverySavedAck">
+                                <input type="checkbox" id="recoverySavedAck" class="pk-consent-checkbox">
+                                <span>I have saved these recovery codes in a secure location.</span>
+                            </label>
+                            <button type="button" id="hideRecoveryVaultBtn" class="ts-btn ts-btn-ghost" disabled>Done</button>
+                        </div>
+                    </div>
+
+                    <div class="ts-footnote-bar">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        <span>Each recovery code works once. Never share codes over chat or email.</span>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- ── PANEL: NOTIFICATION PREFERENCES ── -->
+        <!-- ── PANEL 5: NOTIFICATION PREFERENCES ── -->
         <div id="tab-preferences" class="spanel">
             <div class="ts-card">
                 <div class="ts-card-head">
-                    <div class="ts-card-icon"><i class="bi bi-sliders" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="ts-card-title">Notification Preferences</div>
-                        <div class="ts-card-sub">Choose how you receive faculty alerts and adjust your sidebar layout</div>
+                    <div class="ts-card-head-main">
+                        <div class="ts-card-icon"><i class="bi bi-sliders" aria-hidden="true"></i></div>
+                        <div class="ts-card-head-copy">
+                            <div class="ts-card-title">Notification Preferences</div>
+                            <div class="ts-card-sub">Toggle delivery channels for excuse notices, attendance summaries, and live alerts</div>
+                        </div>
                     </div>
                 </div>
-                <div class="ts-card-body">
-                    <form action="{{ route('teacher.profile.update') }}" method="POST" id="teacherPreferencesForm">
-                        @csrf
-                        <div class="ts-pref-section-lbl">Notification Alerts</div>
+                <form action="{{ route('teacher.profile.update') }}" method="POST" id="teacherPreferencesForm">
+                    @csrf
+                    <div class="ts-card-body">
+                        <div class="ts-pref-section-lbl">Alert Channels</div>
 
-                        <div class="ts-pref-tile">
+                        <label class="ts-pref-tile is-interactive" for="notifEmailToggle">
                             <div class="ts-pref-left">
                                 <div class="ts-pref-icon"><i class="bi bi-envelope" aria-hidden="true"></i></div>
-                                <div>
-                                    <label class="ts-pref-title" for="notifEmailToggle">Email Notifications</label>
+                                <div class="ts-pref-copy">
+                                    <span class="ts-pref-title">Email Notifications</span>
                                     <div class="ts-pref-sub">Receive excuse submission notices, attendance summaries, and security updates via email</div>
                                 </div>
                             </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="notifEmailToggle" name="notif_email" value="1" {{ $emailNotif ? 'checked' : '' }}>
-                            </div>
-                        </div>
+                            <span class="ts-switch">
+                                <input type="checkbox" id="notifEmailToggle" name="notif_email" value="1" {{ $emailNotif ? 'checked' : '' }}>
+                                <span class="ts-switch-track" aria-hidden="true"></span>
+                            </span>
+                        </label>
 
-                        <div class="ts-pref-tile">
+                        <label class="ts-pref-tile is-interactive" for="notifPushToggle">
                             <div class="ts-pref-left">
                                 <div class="ts-pref-icon"><i class="bi bi-bell" aria-hidden="true"></i></div>
-                                <div>
-                                    <label class="ts-pref-title" for="notifPushToggle">Push Notifications</label>
+                                <div class="ts-pref-copy">
+                                    <span class="ts-pref-title">Push Notifications</span>
                                     <div class="ts-pref-sub">Receive real-time portal alerts for student requests and live sessions</div>
                                 </div>
                             </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="notifPushToggle" name="notif_push" value="1" {{ $pushNotif ? 'checked' : '' }}>
-                            </div>
-                        </div>
+                            <span class="ts-switch">
+                                <input type="checkbox" id="notifPushToggle" name="notif_push" value="1" {{ $pushNotif ? 'checked' : '' }}>
+                                <span class="ts-switch-track" aria-hidden="true"></span>
+                            </span>
+                        </label>
 
-                        <div class="ts-pref-section-lbl mt-4 tf-desktop-only">Desktop Layout</div>
-
-                        <div class="ts-pref-tile tf-desktop-only">
+                        <div class="ts-pref-tile is-locked">
                             <div class="ts-pref-left">
-                                <div class="ts-pref-icon"><i class="bi bi-layout-sidebar" aria-hidden="true"></i></div>
-                                <div>
-                                    <label class="ts-pref-title" for="compactToggle">Compact Sidebar</label>
-                                    <div class="ts-pref-sub">Keep sidebar collapsed on desktop for extra workspace width</div>
+                                <div class="ts-pref-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></div>
+                                <div class="ts-pref-copy">
+                                    <span class="ts-pref-title">Security &amp; Sign-in Alerts</span>
+                                    <div class="ts-pref-sub">One-time verification codes, email or password changes, and passkey updates</div>
                                 </div>
                             </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="compactToggle">
+                            <span class="ts-status-pill is-emerald">Always on</span>
+                        </div>
+                    </div>
+
+                    <div class="ts-card-foot">
+                        <span class="ts-dirty-hint" id="prefsDirtyHint" role="status" aria-live="polite">All changes saved</span>
+                        <button type="submit" class="ts-btn ts-btn-gold" id="savePrefsBtn">
+                            <i class="bi bi-check2" aria-hidden="true"></i>
+                            <span>Save Preferences</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="ts-card tf-desktop-only">
+                <div class="ts-card-head">
+                    <div class="ts-card-head-main">
+                        <div class="ts-card-icon"><i class="bi bi-layout-sidebar" aria-hidden="true"></i></div>
+                        <div class="ts-card-head-copy">
+                            <div class="ts-card-title">Workspace Layout</div>
+                            <div class="ts-card-sub">Personalize your desktop sidebar width on this browser</div>
+                        </div>
+                    </div>
+                    <span class="ts-status-pill">Applies immediately</span>
+                </div>
+                <div class="ts-card-body">
+                    <label class="ts-pref-tile tf-desktop-only is-interactive mb-0" for="compactToggle">
+                        <div class="ts-pref-left">
+                            <div class="ts-pref-icon"><i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i></div>
+                            <div class="ts-pref-copy">
+                                <span class="ts-pref-title">Compact Sidebar</span>
+                                <div class="ts-pref-sub">Keep sidebar collapsed on desktop for extra workspace width</div>
                             </div>
                         </div>
-
-                        <div class="ts-form-actions justify-content-end">
-                            <button type="submit" class="ts-btn ts-btn-gold">
-                                <i class="bi bi-save" aria-hidden="true"></i>
-                                <span>Save Preferences</span>
-                            </button>
-                        </div>
-                    </form>
+                        <span class="ts-switch">
+                            <input type="checkbox" id="compactToggle">
+                            <span class="ts-switch-track" aria-hidden="true"></span>
+                        </span>
+                    </label>
                 </div>
             </div>
         </div>

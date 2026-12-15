@@ -48,7 +48,7 @@ class SettingsNavigation
                 'Account' => [
                     [
                         'destination' => 'profile',
-                        'icon' => 'bi-person-circle',
+                        'icon' => 'bi-person',
                         'label' => 'Profile & faculty details',
                         'description' => 'Photo, employee details, and department info',
                     ],
@@ -56,7 +56,7 @@ class SettingsNavigation
                 'Security' => [
                     [
                         'destination' => 'credentials',
-                        'icon' => 'bi-shield-lock',
+                        'icon' => 'bi-lock',
                         'label' => 'Password & email',
                         'description' => 'Update your sign-in email and password',
                     ],
@@ -68,7 +68,7 @@ class SettingsNavigation
                     ],
                     [
                         'destination' => 'recovery',
-                        'icon' => 'bi-life-preserver',
+                        'icon' => 'bi-key',
                         'label' => 'Recovery codes',
                         'description' => 'Backup keys for account access',
                     ],
@@ -78,7 +78,7 @@ class SettingsNavigation
                         'destination' => 'preferences',
                         'icon' => 'bi-sliders',
                         'label' => 'Notification preferences',
-                        'description' => 'Email alerts, push notifications, and layout',
+                        'description' => 'Email alerts, push notifications, and workspace options',
                     ],
                 ],
             ];
