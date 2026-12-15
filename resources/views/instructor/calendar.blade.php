@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $nowDate = now();
+    $nowDate = now('Asia/Manila');
     $initialSelected = ($nowDate->year === (int) $year && $nowDate->month === (int) $month)
         ? $nowDate->copy()
         : \Carbon\Carbon::create($year, $month, 1);
@@ -14,108 +14,74 @@
     #tfCalendarApp .tf-cal-filter-pill:focus-visible,
     #tfCalendarApp .tf-cal-nav-btn:focus-visible,
     #tfCalendarApp .tf-cal-today-btn:focus-visible,
-    #tfCalendarApp .tf-cal-upcoming-row:focus-visible {
-        outline: 3px solid color-mix(in srgb, var(--tf-rose) 58%, transparent);
+    #tfCalendarApp .tf-cal-upcoming-row:focus-visible,
+    #tfCalendarApp .tf-cal-kpi-card:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--tf-rose) 68%, transparent);
         outline-offset: 2px;
     }
     @media (max-width: 767.98px) {
-        #tfCalendarApp .tf-cal-filter-pill { height: 36px; }
-        #tfCalendarApp .tf-cal-nav-btn { width: 36px; height: 36px; }
-        #tfCalendarApp .tf-cal-today-btn { min-height: 36px; }
-        #tfCalendarApp .tf-cal-upcoming-row { min-height: 44px; }
+        #tfCalendarApp .tf-cal-filter-pill { height: 32px; }
+        #tfCalendarApp .tf-cal-nav-btn { width: 34px; height: 34px; }
+        #tfCalendarApp .tf-cal-today-btn { min-height: 30px; }
+        #tfCalendarApp .tf-cal-upcoming-row { min-height: 46px; }
     }
     @media (max-width: 359.98px) {
-        #tfCalendarApp .tf-cal-kpi-card { min-height: 62px; padding: 9px 8px; gap: 7px; }
-        #tfCalendarApp .tf-cal-kpi-icon { width: 28px; height: 28px; }
+        #tfCalendarApp .tf-cal-kpi-card { min-height: 54px; padding: 8px 7px; gap: 6px; }
+        #tfCalendarApp .tf-cal-kpi-icon { width: 24px; height: 24px; }
         #tfCalendarApp .tf-cal-kpi-label {
             white-space: normal;
             overflow: visible;
             text-overflow: clip;
-            line-height: 1.2;
+            line-height: 1.15;
         }
-        #tfCalendarApp .tf-cal-kpi-val { font-size: 15px; }
+        #tfCalendarApp .tf-cal-kpi-val { font-size: 14px; }
     }
 </style>
 
 <div class="tf-cal-page" id="tfCalendarApp">
-    {{-- Monthly Overview KPI Strip --}}
+    {{-- Compact Interactive Monthly KPI Ribbon --}}
     <section class="tf-cal-kpi-grid" aria-label="Monthly calendar summary">
-        <div class="tf-cal-kpi-card">
+        <button type="button" class="tf-cal-kpi-card is-interactive" data-kpi-filter="all" title="Show all calendar items">
             <span class="tf-cal-kpi-icon is-brand" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
             </span>
             <div class="tf-cal-kpi-body">
                 <span class="tf-cal-kpi-label">Total This Month</span>
                 <span class="tf-cal-kpi-val" id="tfKpiTotal">0</span>
             </div>
-        </div>
-        <div class="tf-cal-kpi-card">
+        </button>
+        <button type="button" class="tf-cal-kpi-card is-interactive" data-kpi-filter="holiday" title="Filter to Holidays & No-Class">
             <span class="tf-cal-kpi-icon is-teal" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
             </span>
             <div class="tf-cal-kpi-body">
                 <span class="tf-cal-kpi-label">Holidays &amp; No-Class</span>
                 <span class="tf-cal-kpi-val" id="tfKpiHolidays">0</span>
             </div>
-        </div>
-        <div class="tf-cal-kpi-card">
+        </button>
+        <button type="button" class="tf-cal-kpi-card is-interactive" data-kpi-filter="exam" title="Filter to Exams & Academic">
             <span class="tf-cal-kpi-icon is-sky" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
             </span>
             <div class="tf-cal-kpi-body">
                 <span class="tf-cal-kpi-label">Exams &amp; Classes</span>
                 <span class="tf-cal-kpi-val" id="tfKpiAcademic">0</span>
             </div>
-        </div>
-        <div class="tf-cal-kpi-card">
+        </button>
+        <button type="button" class="tf-cal-kpi-card is-interactive" data-kpi-filter="school_event" title="Filter to Events & Meetings">
             <span class="tf-cal-kpi-icon is-amber" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </span>
             <div class="tf-cal-kpi-body">
                 <span class="tf-cal-kpi-label">Events &amp; Meetings</span>
                 <span class="tf-cal-kpi-val" id="tfKpiEvents">0</span>
             </div>
-        </div>
+        </button>
     </section>
 
-    {{-- Category Filter Pills --}}
-    <div class="tf-cal-toolbar">
-        <div class="tf-cal-filter-pills" role="group" aria-label="Filter calendar by event type">
-            <button type="button" class="tf-cal-filter-pill active" data-cal-filter="all" aria-pressed="true">
-                <span>All</span>
-                <span class="tf-cal-filter-count" id="tfCountAll">0</span>
-            </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="holiday" aria-pressed="false">
-                <span class="tf-cal-dot is-holiday"></span>
-                <span>Holidays</span>
-                <span class="tf-cal-filter-count" id="tfCountHoliday">0</span>
-            </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="exam" aria-pressed="false">
-                <span class="tf-cal-dot is-exam"></span>
-                <span>Exams</span>
-                <span class="tf-cal-filter-count" id="tfCountExam">0</span>
-            </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="school_event" aria-pressed="false">
-                <span class="tf-cal-dot is-school_event"></span>
-                <span>School Events</span>
-                <span class="tf-cal-filter-count" id="tfCountSchoolEvent">0</span>
-            </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="meeting" aria-pressed="false">
-                <span class="tf-cal-dot is-meeting"></span>
-                <span>Meetings</span>
-                <span class="tf-cal-filter-count" id="tfCountMeeting">0</span>
-            </button>
-            <button type="button" class="tf-cal-filter-pill" data-cal-filter="class" aria-pressed="false">
-                <span class="tf-cal-dot is-class"></span>
-                <span>Classes</span>
-                <span class="tf-cal-filter-count" id="tfCountClass">0</span>
-            </button>
-        </div>
-    </div>
-
-    {{-- Main Split Workspace: Monthly Grid + Day Agenda & Upcoming --}}
+    {{-- Main Split Workspace: Precision Monthly Matrix + Balanced Day Agenda & Schedule --}}
     <div class="tf-cal-layout">
-        {{-- Left: Monthly Calendar Card --}}
+        {{-- Left: Integrated Command Header + Filter Rail + 1px Hairline Calendar Matrix --}}
         <section class="tf-card tf-cal-card" id="tfCalSwipeArea" aria-label="Monthly faculty calendar">
             <div class="tf-cal-head">
                 <div class="tf-cal-month-group">
@@ -124,24 +90,70 @@
                     </h2>
                     <button type="button" class="tf-cal-today-btn" id="tfCalTodayBtn" hidden>Today</button>
                 </div>
-                <div class="tf-cal-nav-arrows">
-                    <button type="button" class="tf-cal-nav-btn" id="tfCalPrevBtn" title="Previous month" aria-label="Previous month">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+
+                <div class="tf-cal-head-actions">
+                    <label class="tf-cal-search-wrap" for="tfCalSearchInput">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        <input type="search" id="tfCalSearchInput" class="tf-cal-search-input" placeholder="Search events…" autocomplete="off" aria-label="Search events this month">
+                    </label>
+                    <div class="tf-cal-nav-arrows">
+                        <button type="button" class="tf-cal-nav-btn" id="tfCalPrevBtn" title="Previous month ([)" aria-label="Previous month">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                        </button>
+                        <button type="button" class="tf-cal-nav-today" id="tfCalQuickToday" title="Jump to today (T)">Today</button>
+                        <button type="button" class="tf-cal-nav-btn" id="tfCalNextBtn" title="Next month (])" aria-label="Next month">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Integrated Single-Line Filter Rail --}}
+            <div class="tf-cal-toolbar">
+                <div class="tf-cal-filter-pills" role="group" aria-label="Filter calendar by event type">
+                    <button type="button" class="tf-cal-filter-pill active" data-cal-filter="all" aria-pressed="true">
+                        <span>All</span>
+                        <span class="tf-cal-filter-count" id="tfCountAll">0</span>
                     </button>
-                    <button type="button" class="tf-cal-nav-btn" id="tfCalNextBtn" title="Next month" aria-label="Next month">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    <button type="button" class="tf-cal-filter-pill" data-cal-filter="holiday" aria-pressed="false">
+                        <span class="tf-cal-dot is-holiday"></span>
+                        <span>Holidays</span>
+                        <span class="tf-cal-filter-count" id="tfCountHoliday">0</span>
+                    </button>
+                    <button type="button" class="tf-cal-filter-pill" data-cal-filter="exam" aria-pressed="false">
+                        <span class="tf-cal-dot is-exam"></span>
+                        <span>Exams</span>
+                        <span class="tf-cal-filter-count" id="tfCountExam">0</span>
+                    </button>
+                    <button type="button" class="tf-cal-filter-pill" data-cal-filter="school_event" aria-pressed="false">
+                        <span class="tf-cal-dot is-school_event"></span>
+                        <span>School Events</span>
+                        <span class="tf-cal-filter-count" id="tfCountSchoolEvent">0</span>
+                    </button>
+                    <button type="button" class="tf-cal-filter-pill" data-cal-filter="meeting" aria-pressed="false">
+                        <span class="tf-cal-dot is-meeting"></span>
+                        <span>Meetings</span>
+                        <span class="tf-cal-filter-count" id="tfCountMeeting">0</span>
+                    </button>
+                    <button type="button" class="tf-cal-filter-pill" data-cal-filter="class" aria-pressed="false">
+                        <span class="tf-cal-dot is-class"></span>
+                        <span>Classes</span>
+                        <span class="tf-cal-filter-count" id="tfCountClass">0</span>
                     </button>
                 </div>
             </div>
 
+            {{-- Recessed Hairline Calendar Frame --}}
             <div class="tf-cal-grid-body">
-                <div class="tf-cal-weekdays" aria-hidden="true">
-                    @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $wd)
-                        <div class="tf-cal-wd">{{ $wd }}</div>
-                    @endforeach
-                </div>
+                <div class="tf-cal-matrix-frame">
+                    <div class="tf-cal-weekdays" aria-hidden="true">
+                        @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $idx => $wd)
+                            <div class="tf-cal-wd {{ $idx === 0 ? 'is-sun' : ($idx === 6 ? 'is-sat' : '') }}">{{ $wd }}</div>
+                        @endforeach
+                    </div>
 
-                <div class="tf-cal-grid" id="tfCalGrid" role="group" aria-label="Calendar days"></div>
+                    <div class="tf-cal-grid" id="tfCalGrid" role="group" aria-label="Calendar days"></div>
+                </div>
             </div>
 
             <div class="tf-cal-foot">
@@ -153,16 +165,19 @@
                     <span class="tf-cal-legend-item"><span class="tf-cal-dot is-meeting"></span> Meeting</span>
                     <span class="tf-cal-legend-item"><span class="tf-cal-dot is-class"></span> Class</span>
                 </div>
-                <div class="tf-cal-status-msg" id="tfCalStatusWrap" hidden>
-                    <span id="tfCalStatusText" role="status"></span>
-                    <button type="button" class="tf-btn tf-btn-ghost tf-btn-sm" id="tfCalRetryBtn" hidden>Retry</button>
+                <div class="tf-cal-foot-right">
+                    <span class="tf-cal-kbd-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> Days · <kbd>T</kbd> Today</span>
+                    <div class="tf-cal-status-msg" id="tfCalStatusWrap" hidden>
+                        <span id="tfCalStatusText" role="status"></span>
+                        <button type="button" class="tf-btn tf-btn-ghost tf-btn-sm" id="tfCalRetryBtn" hidden>Retry</button>
+                    </div>
                 </div>
             </div>
         </section>
 
-        {{-- Right: Selected Date Agenda + This Month's Schedule --}}
+        {{-- Right: Selected Date Agenda + Full-Height Month Schedule --}}
         <aside class="tf-cal-side">
-            <section class="tf-card" aria-live="polite" aria-label="Selected day agenda">
+            <section class="tf-card tf-cal-agenda-card" aria-live="polite" aria-label="Selected day agenda">
                 <div class="tf-cal-agenda-head">
                     <div class="tf-cal-leaf-group">
                         <div class="tf-cal-leaf" aria-hidden="true">
@@ -170,7 +185,9 @@
                             <span class="tf-cal-leaf-day" id="tfLeafDay">{{ $initialSelected->format('d') }}</span>
                         </div>
                         <div style="min-width:0;">
-                            <h3 class="tf-cal-agenda-title" id="tfAgendaDateTitle">{{ $initialSelected->format('l, M j, Y') }}</h3>
+                            <div class="tf-cal-agenda-title-row">
+                                <h3 class="tf-cal-agenda-title" id="tfAgendaDateTitle">{{ $initialSelected->format('l, M j, Y') }}</h3>
+                            </div>
                             <div class="tf-cal-agenda-sub" id="tfAgendaDateSub">Selected day schedule</div>
                         </div>
                     </div>
@@ -181,9 +198,9 @@
                 </div>
             </section>
 
-            <section class="tf-card" aria-label="This month schedule">
-                <div class="tf-card-head" style="padding:14px 16px;margin-bottom:0;border-bottom:1px solid var(--tf-border);">
-                    <div>
+            <section class="tf-card tf-cal-upcoming-card" aria-label="This month schedule">
+                <div class="tf-cal-upcoming-head">
+                    <div class="tf-cal-upcoming-head-copy">
                         <h3 class="tf-card-title" style="margin:0;font-size:13.5px;">This Month’s Schedule</h3>
                         <span class="tf-card-sub" id="tfUpcomingSub">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}</span>
                     </div>
@@ -315,6 +332,7 @@
     let currentYear = {{ (int) $year }};
     let currentMonth = {{ (int) $month }};
     let activeFilter = 'all';
+    let searchQuery = '';
     let allEvents = [];
     let selectedDate = @js($initialSelected->toDateString());
     let dataState = 'ready';
@@ -324,12 +342,26 @@
     const gridEl = document.getElementById('tfCalGrid');
     const monthLabelEl = document.getElementById('tfCalMonthLabel');
     const todayBtn = document.getElementById('tfCalTodayBtn');
+    const quickTodayBtn = document.getElementById('tfCalQuickToday');
+    const searchInput = document.getElementById('tfCalSearchInput');
     const statusWrap = document.getElementById('tfCalStatusWrap');
     const statusText = document.getElementById('tfCalStatusText');
     const retryBtn = document.getElementById('tfCalRetryBtn');
 
     function pad2(n) { return String(n).padStart(2, '0'); }
     function monthKey(y, m) { return y + '-' + pad2(m); }
+
+    function relativeDayTag(dateStr) {
+        if (!dateStr || !SERVER_TODAY) return '';
+        const d1 = new Date(SERVER_TODAY + 'T00:00:00');
+        const d2 = new Date(dateStr + 'T00:00:00');
+        const diff = Math.round((d2 - d1) / 86400000);
+        if (diff === 0) return 'Today';
+        if (diff === 1) return 'Tomorrow';
+        if (diff === -1) return 'Yesterday';
+        if (diff > 1) return 'In ' + diff + 'd';
+        return Math.abs(diff) + 'd ago';
+    }
 
     function normalizeType(rawType) {
         const t = String(rawType || 'school_event').toLowerCase();
@@ -378,8 +410,13 @@
     }
 
     function filteredEvents() {
-        if (activeFilter === 'all') return allEvents;
-        return allEvents.filter(ev => normalizeType(ev.type) === activeFilter);
+        const q = searchQuery.trim().toLowerCase();
+        return allEvents.filter(ev => {
+            if (activeFilter !== 'all' && normalizeType(ev.type) !== activeFilter) return false;
+            if (!q) return true;
+            const hay = [ev.title, ev.location, ev.description, TYPE_LABELS[normalizeType(ev.type)]].join(' ').toLowerCase();
+            return hay.includes(q);
+        });
     }
 
     function groupByDate(list) {
@@ -390,6 +427,21 @@
             (map[d] ??= []).push(ev);
         });
         return map;
+    }
+
+    function setActiveFilter(nextFilter) {
+        activeFilter = nextFilter || 'all';
+        document.querySelectorAll('[data-cal-filter]').forEach(b => {
+            const active = b.dataset.calFilter === activeFilter;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', String(active));
+        });
+        document.querySelectorAll('[data-kpi-filter]').forEach(k => {
+            k.classList.toggle('is-active', k.dataset.kpiFilter === activeFilter && activeFilter !== 'all');
+        });
+        renderGrid();
+        renderUpcoming();
+        renderAgenda(selectedDate);
     }
 
     function updateCounters() {
@@ -424,6 +476,9 @@
         const [todayY, todayM] = todayStr.split('-').map(Number);
         const isCurrentMonth = currentYear === todayY && currentMonth === todayM;
         if (todayBtn) todayBtn.hidden = isCurrentMonth;
+        if (quickTodayBtn) {
+            quickTodayBtn.classList.toggle('is-at-today', isCurrentMonth && selectedDate === todayStr);
+        }
 
         if (!selectedDate || !selectedDate.startsWith(key)) {
             selectedDate = isCurrentMonth ? todayStr : (key + '-01');
@@ -431,21 +486,48 @@
 
         const firstDay = new Date(currentYear, currentMonth - 1, 1).getDay();
         const dayCount = new Date(currentYear, currentMonth, 0).getDate();
+        const prevLast = new Date(currentYear, currentMonth - 1, 0);
+        const prevY = prevLast.getFullYear();
+        const prevM = prevLast.getMonth() + 1;
+        const prevDays = prevLast.getDate();
+        const nextFirst = new Date(currentYear, currentMonth, 1);
+        const nextY = nextFirst.getFullYear();
+        const nextM = nextFirst.getMonth() + 1;
+        const totalCells = firstDay + dayCount;
+        const trailing = (7 - (totalCells % 7)) % 7;
+
         const visibleMap = groupByDate(filteredEvents());
         const frag = document.createDocumentFragment();
 
-        for (let i = 0; i < firstDay; i++) {
-            const blank = document.createElement('div');
-            blank.className = 'tf-cal-cell is-empty';
-            blank.setAttribute('aria-hidden', 'true');
-            frag.appendChild(blank);
+        // Leading previous-month overflow days
+        for (let i = firstDay - 1; i >= 0; i--) {
+            const dNum = prevDays - i;
+            const outStr = monthKey(prevY, prevM) + '-' + pad2(dNum);
+            const col = (firstDay - 1 - i) % 7;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tf-cal-cell is-outside' + (col === 0 ? ' is-sunday' : (col === 6 ? ' is-saturday' : ''));
+            btn.dataset.outsideDate = outStr;
+            btn.tabIndex = -1;
+            btn.setAttribute('aria-label', 'Go to ' + outStr);
+            const top = document.createElement('div');
+            top.className = 'tf-cal-cell-top';
+            const num = document.createElement('span');
+            num.className = 'tf-cal-num';
+            num.textContent = String(dNum);
+            top.appendChild(num);
+            btn.appendChild(top);
+            frag.appendChild(btn);
         }
 
+        // Current month days
         for (let day = 1; day <= dayCount; day++) {
             const dateStr = key + '-' + pad2(day);
             const evts = visibleMap[dateStr] || [];
             const isToday = dateStr === todayStr;
-            const isSunday = ((firstDay + day - 1) % 7) === 0;
+            const col = (firstDay + day - 1) % 7;
+            const isSunday = col === 0;
+            const isSaturday = col === 6;
             const isSelected = dateStr === selectedDate;
 
             const typesPresent = TYPE_PRIORITY.filter(t => evts.some(ev => normalizeType(ev.type) === t));
@@ -455,11 +537,12 @@
             btn.type = 'button';
             btn.className = 'tf-cal-cell';
             if (isSunday) btn.classList.add('is-sunday');
+            if (isSaturday) btn.classList.add('is-saturday');
             if (isToday) btn.classList.add('is-today');
             if (isSelected) btn.classList.add('is-selected');
             if (dominant) btn.classList.add('has-' + dominant);
             btn.dataset.date = dateStr;
-            btn.setAttribute('aria-label', monthName + ' ' + day + ', ' + currentYear + (evts.length ? (' — ' + evts.length + ' events') : ''));
+            btn.setAttribute('aria-label', monthName + ' ' + day + ', ' + currentYear + (isToday ? ', Today' : '') + (evts.length ? (' — ' + evts.length + ' events') : ''));
             if (isToday) btn.setAttribute('aria-current', 'date');
             btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 
@@ -470,7 +553,8 @@
             num.textContent = String(day);
             top.appendChild(num);
 
-            if (isToday || evts.length > 0) {
+            // Show Today pill, and only show count badge when multiple events share the day (no visual noise for 1 item)
+            if (isToday || evts.length > 1) {
                 const topRight = document.createElement('span');
                 topRight.className = 'tf-cal-cell-top-right';
                 if (isToday) {
@@ -479,7 +563,7 @@
                     todayTag.textContent = 'Today';
                     topRight.appendChild(todayTag);
                 }
-                if (evts.length > 0) {
+                if (evts.length > 1) {
                     const cnt = document.createElement('span');
                     cnt.className = 'tf-cal-count-badge';
                     cnt.textContent = String(evts.length);
@@ -496,6 +580,12 @@
                     const chip = document.createElement('span');
                     chip.className = 'tf-cal-chip is-' + normalizeType(ev.type);
                     chip.textContent = ev.title || 'Event';
+                    chip.title = (ev.title || 'Event') + ' · ' + formatTimeRange(ev);
+                    chip.addEventListener('click', (evt) => {
+                        evt.stopPropagation();
+                        renderAgenda(dateStr);
+                        openEventDetails(ev);
+                    });
                     chipsWrap.appendChild(chip);
                 });
                 btn.appendChild(chipsWrap);
@@ -518,6 +608,26 @@
             });
             btn.appendChild(dotsRow);
 
+            frag.appendChild(btn);
+        }
+
+        // Trailing next-month overflow days
+        for (let t = 1; t <= trailing; t++) {
+            const outStr = monthKey(nextY, nextM) + '-' + pad2(t);
+            const col = (totalCells + t - 1) % 7;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tf-cal-cell is-outside' + (col === 0 ? ' is-sunday' : (col === 6 ? ' is-saturday' : ''));
+            btn.dataset.outsideDate = outStr;
+            btn.tabIndex = -1;
+            btn.setAttribute('aria-label', 'Go to ' + outStr);
+            const top = document.createElement('div');
+            top.className = 'tf-cal-cell-top';
+            const num = document.createElement('span');
+            num.className = 'tf-cal-num';
+            num.textContent = String(t);
+            top.appendChild(num);
+            btn.appendChild(top);
             frag.appendChild(btn);
         }
 
@@ -617,6 +727,9 @@
                 tile.setAttribute('aria-pressed', match ? 'true' : 'false');
             });
         }
+        if (quickTodayBtn) {
+            quickTodayBtn.classList.toggle('is-at-today', dateStr === SERVER_TODAY);
+        }
 
         const dObj = new Date(dateStr + 'T00:00:00');
         document.getElementById('tfLeafMonth').textContent = SHORT_MONTHS[dObj.getMonth()];
@@ -624,16 +737,18 @@
         document.getElementById('tfAgendaDateTitle').textContent =
             dObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
 
-        const visibleMap = groupByDate(filteredEvents());
+        const list = filteredEvents();
+        const visibleMap = groupByDate(list);
         const dayEvents = visibleMap[dateStr] || [];
         const isTodayAgenda = dateStr === SERVER_TODAY;
+        const relTag = relativeDayTag(dateStr);
         const leafEl = document.querySelector('#tfCalendarApp .tf-cal-leaf');
         if (leafEl) leafEl.classList.toggle('is-today-leaf', isTodayAgenda);
         const countLabel = dayEvents.length
             ? (dayEvents.length + ' scheduled ' + (dayEvents.length === 1 ? 'item' : 'items'))
-            : 'No matching events on this date';
-        document.getElementById('tfAgendaDateSub').textContent = isTodayAgenda
-            ? ('Today · ' + countLabel)
+            : 'Clear day';
+        document.getElementById('tfAgendaDateSub').textContent = relTag
+            ? (relTag + ' · ' + countLabel)
             : countLabel;
         document.getElementById('tfAgendaCountPill').textContent = dayEvents.length + ' ' + (dayEvents.length === 1 ? 'item' : 'items');
 
@@ -658,10 +773,32 @@
         if (dayEvents.length === 0) {
             const box = document.createElement('div');
             box.className = 'tf-cal-empty';
-            box.textContent = activeFilter === 'all'
-                ? 'Clear day — no campus events, exams, or holidays.'
+            const msg = document.createElement('div');
+            msg.className = 'tf-cal-empty-copy';
+            msg.textContent = activeFilter === 'all'
+                ? 'No campus events, exams, or holidays scheduled.'
                 : 'No ' + (TYPE_LABELS[activeFilter] || activeFilter).toLowerCase() + ' items on this date.';
+            box.appendChild(msg);
+
+            // Offer an intelligent quick-jump to the next upcoming date in this month
+            const sortedFuture = [...list]
+                .filter(ev => eventDatePart(ev) > dateStr)
+                .sort((a, b) => eventDatePart(a).localeCompare(eventDatePart(b)));
+            if (sortedFuture.length > 0) {
+                const nextEv = sortedFuture[0];
+                const nextDateStr = eventDatePart(nextEv);
+                const nextObj = new Date(nextDateStr + 'T00:00:00');
+                const jump = document.createElement('button');
+                jump.type = 'button';
+                jump.className = 'tf-cal-empty-jump';
+                jump.textContent = 'Next: ' + SHORT_MONTHS[nextObj.getMonth()] + ' ' + nextObj.getDate() + ' · ' + (nextEv.title || 'Event') + ' →';
+                jump.addEventListener('click', () => renderAgenda(nextDateStr));
+                box.appendChild(jump);
+            }
             bodyEl.appendChild(box);
+            document.querySelectorAll('#tfUpcomingList .tf-cal-upcoming-row').forEach(row => {
+                row.classList.toggle('is-active', row.dataset.date === dateStr);
+            });
             return;
         }
 
@@ -726,7 +863,6 @@
             bodyEl.appendChild(card);
         });
 
-        // Highlight active date in upcoming list
         document.querySelectorAll('#tfUpcomingList .tf-cal-upcoming-row').forEach(row => {
             row.classList.toggle('is-active', row.dataset.date === dateStr);
         });
@@ -745,9 +881,11 @@
         if (!items.length) {
             const empty = document.createElement('div');
             empty.className = 'tf-cal-empty';
-            empty.textContent = activeFilter === 'all'
-                ? 'No events scheduled in ' + MONTH_NAMES[currentMonth - 1] + '.'
-                : 'No matching ' + (TYPE_LABELS[activeFilter] || activeFilter).toLowerCase() + ' items this month.';
+            empty.textContent = searchQuery.trim()
+                ? 'No events match "' + searchQuery.trim() + '".'
+                : (activeFilter === 'all'
+                    ? 'No events scheduled in ' + MONTH_NAMES[currentMonth - 1] + '.'
+                    : 'No matching ' + (TYPE_LABELS[activeFilter] || activeFilter).toLowerCase() + ' items this month.');
             listEl.appendChild(empty);
             return;
         }
@@ -756,19 +894,17 @@
             const dStr = eventDatePart(ev);
             const dObj = new Date(dStr + 'T00:00:00');
             const t = normalizeType(ev.type);
+            const rel = relativeDayTag(dStr);
 
             const row = document.createElement('button');
             row.type = 'button';
-            row.className = 'tf-cal-upcoming-row' + (dStr === selectedDate ? ' is-active' : '');
+            row.className = 'tf-cal-upcoming-row is-' + t + (dStr === selectedDate ? ' is-active' : '');
             row.dataset.date = dStr;
             row.addEventListener('click', () => renderAgenda(dStr));
 
             const badge = document.createElement('span');
             badge.className = 'tf-cal-upcoming-date';
             badge.textContent = SHORT_MONTHS[dObj.getMonth()] + ' ' + pad2(dObj.getDate());
-
-            const dot = document.createElement('span');
-            dot.className = 'tf-cal-dot is-' + t;
 
             const body = document.createElement('div');
             body.className = 'tf-cal-upcoming-body';
@@ -780,7 +916,13 @@
             sub.textContent = (TYPE_LABELS[t] || 'Event') + ' · ' + formatTimeRange(ev);
             body.append(title, sub);
 
-            row.append(badge, dot, body);
+            row.append(badge, body);
+            if (rel) {
+                const relSpan = document.createElement('span');
+                relSpan.className = 'tf-cal-upcoming-rel' + (dStr === SERVER_TODAY ? ' is-today' : (dStr < SERVER_TODAY ? ' is-past' : ''));
+                relSpan.textContent = rel;
+                row.appendChild(relSpan);
+            }
             listEl.appendChild(row);
         });
     }
@@ -845,6 +987,21 @@
         else if (historyMode === 'replace') window.history.replaceState({}, '', pageUrl);
     }
 
+    function jumpToDate(dateStr) {
+        if (!dateStr || dateStr.length !== 10) return;
+        const [y, m] = dateStr.split('-').map(Number);
+        selectedDate = dateStr;
+        if (y === currentYear && m === currentMonth) {
+            renderAgenda(dateStr);
+            const btn = gridEl?.querySelector('button[data-date="' + dateStr + '"]');
+            btn?.focus();
+            return;
+        }
+        currentYear = y;
+        currentMonth = m;
+        loadMonth('push');
+    }
+
     function prevMonth() {
         currentMonth--;
         if (currentMonth < 1) { currentMonth = 12; currentYear--; }
@@ -858,35 +1015,72 @@
     }
 
     function goToday() {
-        const now = new Date();
-        currentYear = now.getFullYear();
-        currentMonth = now.getMonth() + 1;
-        selectedDate = monthKey(currentYear, currentMonth) + '-' + pad2(now.getDate());
-        loadMonth('push');
+        const todayStr = SERVER_TODAY || (() => {
+            const now = new Date();
+            return monthKey(now.getFullYear(), now.getMonth() + 1) + '-' + pad2(now.getDate());
+        })();
+        jumpToDate(todayStr);
     }
 
     // Bind navigation & clicks
     document.getElementById('tfCalPrevBtn')?.addEventListener('click', prevMonth);
     document.getElementById('tfCalNextBtn')?.addEventListener('click', nextMonth);
     todayBtn?.addEventListener('click', goToday);
+    quickTodayBtn?.addEventListener('click', goToday);
     retryBtn?.addEventListener('click', () => loadMonth('none'));
+
+    searchInput?.addEventListener('input', (e) => {
+        searchQuery = e.target.value || '';
+        renderGrid();
+        renderUpcoming();
+        renderAgenda(selectedDate);
+    });
 
     gridEl?.addEventListener('click', (e) => {
         const cell = e.target.closest('button[data-date]');
-        if (cell) renderAgenda(cell.dataset.date);
+        if (cell) {
+            renderAgenda(cell.dataset.date);
+            return;
+        }
+        const outside = e.target.closest('button[data-outside-date]');
+        if (outside) {
+            jumpToDate(outside.dataset.outsideDate);
+        }
+    });
+
+    // Keyboard navigation across calendar days & shortcuts
+    document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (document.querySelector('.tf-modal-backdrop.open')) return;
+
+        if (e.key === 't' || e.key === 'T') {
+            e.preventDefault();
+            goToday();
+            return;
+        }
+        if (e.key === '[') { e.preventDefault(); prevMonth(); return; }
+        if (e.key === ']') { e.preventDefault(); nextMonth(); return; }
+
+        const stepMap = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+        const delta = stepMap[e.key];
+        if (!delta) return;
+        if (!gridEl?.contains(document.activeElement) && document.activeElement !== document.body) return;
+        e.preventDefault();
+        const base = new Date((selectedDate || SERVER_TODAY) + 'T00:00:00');
+        base.setDate(base.getDate() + delta);
+        const nextStr = monthKey(base.getFullYear(), base.getMonth() + 1) + '-' + pad2(base.getDate());
+        jumpToDate(nextStr);
     });
 
     document.querySelectorAll('[data-cal-filter]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            activeFilter = btn.dataset.calFilter || 'all';
-            document.querySelectorAll('[data-cal-filter]').forEach(b => {
-                const active = b.dataset.calFilter === activeFilter;
-                b.classList.toggle('active', active);
-                b.setAttribute('aria-pressed', String(active));
-            });
-            renderGrid();
-            renderUpcoming();
-            renderAgenda(selectedDate);
+        btn.addEventListener('click', () => setActiveFilter(btn.dataset.calFilter || 'all'));
+    });
+
+    document.querySelectorAll('[data-kpi-filter]').forEach(card => {
+        card.addEventListener('click', () => {
+            const target = card.dataset.kpiFilter || 'all';
+            setActiveFilter(activeFilter === target ? 'all' : target);
         });
     });
 

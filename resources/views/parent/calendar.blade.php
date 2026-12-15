@@ -109,11 +109,12 @@
                             <button type="button" class="pf-cal-today-btn" id="scalTodayBtn" hidden>Today</button>
                         </div>
                         <div class="pf-cal-nav-arrows">
-                            <button type="button" class="pf-cal-nav-btn" id="scalPrevBtn" aria-label="Previous month" title="Previous month">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                            <button type="button" class="pf-cal-nav-btn" id="scalPrevBtn" aria-label="Previous month" title="Previous month ([)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                             </button>
-                            <button type="button" class="pf-cal-nav-btn" id="scalNextBtn" aria-label="Next month" title="Next month">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                            <button type="button" class="pf-cal-nav-today" id="scalQuickToday" title="Jump to today (T)">Today</button>
+                            <button type="button" class="pf-cal-nav-btn" id="scalNextBtn" aria-label="Next month" title="Next month (])">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                             </button>
                         </div>
                     </div>
@@ -148,13 +149,13 @@
                 <aside class="pf-card pf-inspector-card" id="daySummaryPanel" aria-live="polite">
                     <div class="pf-inspector-head">
                         <div class="pf-inspector-leaf-group">
-                            <div class="pf-cal-leaf" aria-hidden="true">
+                            <div class="pf-cal-leaf" id="pfInspectorLeaf" aria-hidden="true">
                                 <span class="pf-cal-leaf-mon" id="pfLeafMonth">{{ $initialSelected->format('M') }}</span>
                                 <span class="pf-cal-leaf-day" id="pfLeafDay">{{ $initialSelected->format('d') }}</span>
                             </div>
                             <div style="min-width:0;">
                                 <div class="pf-inspector-date" id="daySummaryTitle">{{ $initialSelected->format('l, M j, Y') }}</div>
-                                <div class="pf-inspector-student">{{ $selectedChild?->name }}</div>
+                                <div class="pf-inspector-student" id="pfInspectorSub">{{ $selectedChild?->name }}</div>
                             </div>
                         </div>
                         <span class="pf-pill" id="pfInspectorBadge" style="display:none;"></span>
@@ -320,12 +321,26 @@ if (window.location.hash === '#attendance-records') {
     setCalSubTab('records', false);
 }
 
-function scalGoToday() {
-    const now = new Date();
-    scalYear = now.getFullYear();
-    scalMonth = now.getMonth() + 1;
-    scalSelectedDate = scalYear + '-' + String(scalMonth).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+function scalJumpToDate(dateStr) {
+    if (!dateStr || dateStr.length !== 10) return;
+    const [y, m] = dateStr.split('-').map(Number);
+    scalSelectedDate = dateStr;
+    if (y === scalYear && m === scalMonth) {
+        scalRenderDay(dateStr);
+        calendarGrid.querySelector('button[data-date="' + dateStr + '"]')?.focus();
+        return;
+    }
+    scalYear = y;
+    scalMonth = m;
     scalLoadAndRender();
+}
+
+function scalGoToday() {
+    const todayStr = CALENDAR_SERVER_TODAY || (() => {
+        const now = new Date();
+        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    })();
+    scalJumpToDate(todayStr);
 }
 
 function scalGetDayStatuses(dateStr) {
@@ -409,7 +424,7 @@ function scalUpdateStats() {
         }
     }
 
-    // Populate "This Month's Campus Dates"
+    // Populate "This Month's Campus Dates" (show all up to 6 cleanly, never hide item #5!)
     const upWrap = document.getElementById('pfUpcomingWrap');
     const upList = document.getElementById('pfUpcomingList');
     const upCount = document.getElementById('pfUpcomingCount');
@@ -426,28 +441,33 @@ function scalUpdateStats() {
     if (upCount) upCount.textContent = String(highlights.length);
     upList.replaceChildren();
 
-    highlights.slice(0, 4).forEach(({ dateStr, ev }) => {
+    highlights.slice(0, 8).forEach(({ dateStr, ev }) => {
         const dObj = new Date(dateStr + 'T00:00:00');
         const t = (ev.type || 'event').toLowerCase();
-        const dotCls = t === 'holiday' ? 'pf-dot-holiday' : (t === 'exam' ? 'pf-dot-exam' : 'pf-dot-event');
+        const accentCls = t === 'holiday' ? 'is-holiday' : (t === 'exam' ? 'is-exam' : 'is-event');
+        const rel = typeof calendarRelativeLabel === 'function' ? calendarRelativeLabel(dateStr, CALENDAR_SERVER_TODAY) : '';
 
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'pf-inspector-upcoming-btn';
+        btn.className = 'pf-inspector-upcoming-btn ' + accentCls + (dateStr === scalSelectedDate ? ' is-active' : '');
+        btn.dataset.date = dateStr;
         btn.addEventListener('click', () => scalRenderDay(dateStr));
 
         const chip = document.createElement('span');
         chip.className = 'pf-inspector-upcoming-date';
         chip.textContent = SHORT_MONTHS[dObj.getMonth()] + ' ' + String(dObj.getDate()).padStart(2, '0');
 
-        const dot = document.createElement('span');
-        dot.className = 'pf-cal-dot ' + dotCls;
-
         const name = document.createElement('span');
         name.className = 'pf-inspector-upcoming-name';
         name.textContent = ev.title || 'Campus Event';
 
-        btn.append(chip, dot, name);
+        btn.append(chip, name);
+        if (rel) {
+            const relEl = document.createElement('span');
+            relEl.className = 'pf-inspector-upcoming-rel' + (dateStr === CALENDAR_SERVER_TODAY ? ' is-today' : (dateStr < CALENDAR_SERVER_TODAY ? ' is-past' : ''));
+            relEl.textContent = rel;
+            btn.appendChild(relEl);
+        }
         upList.appendChild(btn);
     });
 }
@@ -459,18 +479,32 @@ function scalRenderDay(dateStr) {
         tile.classList.toggle('is-selected', active);
         tile.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    const quickToday = document.getElementById('scalQuickToday');
+    if (quickToday) quickToday.classList.toggle('is-at-today', dateStr === CALENDAR_SERVER_TODAY);
+    document.querySelectorAll('#pfUpcomingList .pf-inspector-upcoming-btn').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.date === dateStr);
+    });
 
     const evts = scalEventMap[dateStr] || [];
     const dateObj = new Date(dateStr + 'T00:00:00');
+    const leafEl = document.getElementById('pfInspectorLeaf');
     const leafMon = document.getElementById('pfLeafMonth');
     const leafDay = document.getElementById('pfLeafDay');
     const titleEl = document.getElementById('daySummaryTitle');
+    const subEl = document.getElementById('pfInspectorSub');
     const badgeEl = document.getElementById('pfInspectorBadge');
 
+    const isToday = dateStr === CALENDAR_SERVER_TODAY;
+    const rel = typeof calendarRelativeLabel === 'function' ? calendarRelativeLabel(dateStr, CALENDAR_SERVER_TODAY) : '';
+    if (leafEl) leafEl.classList.toggle('is-today-leaf', isToday);
     if (leafMon) leafMon.textContent = SHORT_MONTHS[dateObj.getMonth()];
     if (leafDay) leafDay.textContent = String(dateObj.getDate()).padStart(2, '0');
     if (titleEl) {
         titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    if (subEl) {
+        const childName = @json($selectedChild?->name ?? '');
+        subEl.textContent = rel ? (rel + (childName ? ' · ' + childName : '')) : childName;
     }
 
     const statuses = scalGetDayStatuses(dateStr);
@@ -649,9 +683,18 @@ window.addEventListener('popstate', () => {
 
 document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('scalTodayBtn')?.addEventListener('click', scalGoToday);
+    document.getElementById('scalQuickToday')?.addEventListener('click', scalGoToday);
     document.getElementById('scalPrevBtn')?.addEventListener('click', scalPrevMonth);
     document.getElementById('scalNextBtn')?.addEventListener('click', scalNextMonth);
     document.getElementById('pfOpenLegendBtn')?.addEventListener('click', () => window.openPfModal?.('pfLegendModal'));
+
+    document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key === 't' || e.key === 'T') { e.preventDefault(); scalGoToday(); }
+        else if (e.key === '[') { e.preventDefault(); scalPrevMonth(); }
+        else if (e.key === ']') { e.preventDefault(); scalNextMonth(); }
+    });
 
     // Instant SSR hydration (eliminates loading flash on initial render)
     const ssrEvents = @json($initialCalendarEvents ?? null);

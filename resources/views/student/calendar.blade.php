@@ -12,19 +12,19 @@
         'record_date' => $filters['record_date'] ?? null,
     ]);
     $hasRecordFilters = !empty(array_filter($filters ?? []));
-    $nowDate = now();
+    $nowDate = now('Asia/Manila');
     $initialSelected = ($nowDate->year === (int) $year && $nowDate->month === (int) $month)
         ? $nowDate->copy()
         : \Carbon\Carbon::create($year, $month, 1);
 @endphp
 
-<div>
-    <header class="sf-page-head">
-        <div>
+<div class="sf-cal-page-root">
+    <header class="sf-page-head sf-cal-page-head">
+        <div class="sf-cal-page-head-copy">
             <h1>Attendance &amp; Calendar</h1>
             <p>Monthly attendance pulse, school holidays, and recorded check-ins</p>
         </div>
-        <div class="sf-page-actions">
+        <div class="sf-page-actions sf-cal-page-actions">
             <a href="{{ route('mobile.scan') }}" class="sf-btn sf-btn-primary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
                 <span>Check in</span>
@@ -62,7 +62,7 @@
     </div>
 
     <div class="sf-cal-grid-layout">
-        {{-- Left Column: Monthly Pulse + Interactive Calendar + Selected Date Inspector --}}
+        {{-- Left Column: Monthly Pulse + Precision Hairline Calendar + Selected Date Inspector --}}
         <div id="scalWorkspaceCalendar" role="tabpanel" aria-labelledby="scalTabCalendar">
             <section class="sf-card scal-card" aria-label="Monthly attendance calendar">
                 {{-- Monthly Attendance Pulse Strip --}}
@@ -104,25 +104,28 @@
                         <button type="button" class="scal-today-btn" id="scalTodayBtn" onclick="scalGoToday()" hidden>Today</button>
                     </div>
                     <div class="scal-nav-arrows">
-                        <button type="button" class="scal-nav-btn" onclick="scalPrevMonth()" title="Previous month" aria-label="Previous month">
+                        <button type="button" class="scal-nav-btn" onclick="scalPrevMonth()" title="Previous month ([)" aria-label="Previous month">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                         </button>
-                        <button type="button" class="scal-nav-btn" onclick="scalNextMonth()" title="Next month" aria-label="Next month">
+                        <button type="button" class="scal-nav-today" id="scalQuickToday" onclick="scalGoToday()" title="Jump to today (T)">Today</button>
+                        <button type="button" class="scal-nav-btn" onclick="scalNextMonth()" title="Next month (])" aria-label="Next month">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                         </button>
                     </div>
                 </div>
 
-                <div class="scal-weekdays">
-                    @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $d)
-                        <div class="scal-wd">{{ $d }}</div>
-                    @endforeach
+                <div class="scal-matrix-wrap">
+                    <div class="scal-weekdays">
+                        @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $idx => $d)
+                            <div class="scal-wd {{ $idx === 0 ? 'is-sun' : ($idx === 6 ? 'is-sat' : '') }}">{{ $d }}</div>
+                        @endforeach
+                    </div>
+
+                    @include('partials.calendar-month-grid')
                 </div>
 
-                @include('partials.calendar-month-grid')
-
                 <div class="scal-legend-bar" aria-label="Calendar legend">
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="width:11px;height:11px;border-radius:3.5px;background:rgba(138,48,69,0.80);border:1.5px solid #F3F0EC;box-shadow:0 0 0 1px rgba(243,240,236,0.24);"></span> Today</span>
+                    <span class="sf-legend-item"><span class="sf-legend-dot is-today-swatch"></span> Today</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-emerald);"></span> Present</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-amber);"></span> Late</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-danger);"></span> Absent</span>
@@ -135,7 +138,7 @@
                 <div class="sf-cal-inspector" id="sdDesktopDayInspector" aria-live="polite">
                     <div class="sf-cal-inspector-head">
                         <div class="sf-cal-date-badge-group">
-                            <div class="sf-cal-leaf" aria-hidden="true">
+                            <div class="sf-cal-leaf" id="sdInspectorLeaf" aria-hidden="true">
                                 <span class="sf-cal-leaf-mon" id="sdLeafMonth">{{ $initialSelected->format('M') }}</span>
                                 <span class="sf-cal-leaf-day" id="sdLeafDay">{{ $initialSelected->format('d') }}</span>
                             </div>
@@ -160,7 +163,7 @@
                         </a>
                     </div>
 
-                    {{-- Month Highlights (Holidays / Exams / Events) --}}
+                    {{-- Month Highlights (Holidays / Exams / Events — zero silent truncation!) --}}
                     <div class="sf-cal-upcoming" id="sdUpcomingWrap" hidden>
                         <div class="sf-cal-upcoming-head">
                             <span>This Month’s Campus Dates</span>
@@ -188,6 +191,7 @@ let scalYear  = {{ $year }};
 let scalMonth = {{ $month }};
 let scalEventMap = {};
 let scalDataState = 'loading';
+let scalCampusExpanded = false;
 
 const MONTH_NAMES = ['January','February','March','April','May','June',
                      'July','August','September','October','November','December'];
@@ -226,11 +230,23 @@ function scalDominantStatus(dateStr) {
     return scalDayStatuses(dateStr)[0] || null;
 }
 
+function scalCampusHighlights() {
+    const highlights = [];
+    Object.entries(scalEventMap).forEach(([dateStr, evts]) => {
+        evts.forEach(ev => {
+            if ((ev.type || '').toLowerCase() !== 'attendance') {
+                highlights.push({ dateStr, ev });
+            }
+        });
+    });
+    highlights.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+    return highlights;
+}
+
 function scalUpdatePulse() {
     let present = 0, late = 0, absent = 0, excused = 0, campusEvents = 0;
-    const highlights = [];
 
-    Object.entries(scalEventMap).forEach(([dateStr, evts]) => {
+    Object.entries(scalEventMap).forEach(([, evts]) => {
         evts.forEach(ev => {
             const t = (ev.type || '').toLowerCase();
             if (t === 'attendance') {
@@ -241,7 +257,6 @@ function scalUpdatePulse() {
                 else if (s === 'absent' || s === 'escaped') absent++;
             } else {
                 campusEvents++;
-                highlights.push({ dateStr, ev });
             }
         });
     });
@@ -276,13 +291,13 @@ function scalUpdatePulse() {
         }
     }
 
-    // Populate "This Month's Campus Dates"
+    // Populate "This Month's Campus Dates" — show up to 6 cleanly, expand if > 6 (never hide item #5!)
+    const highlights = scalCampusHighlights();
     const upWrap = document.getElementById('sdUpcomingWrap');
     const upList = document.getElementById('sdUpcomingList');
     const upCount = document.getElementById('sdUpcomingCount');
     if (!upWrap || !upList) return;
 
-    highlights.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
     if (highlights.length === 0) {
         upWrap.hidden = true;
         upList.replaceChildren();
@@ -293,31 +308,52 @@ function scalUpdatePulse() {
     if (upCount) upCount.textContent = String(highlights.length);
     upList.replaceChildren();
 
-    highlights.slice(0, 4).forEach(({ dateStr, ev }) => {
+    const visibleItems = (scalCampusExpanded || highlights.length <= 6) ? highlights : highlights.slice(0, 6);
+    const activeDate = document.getElementById('daySummaryModal')?.dataset.date || '';
+
+    visibleItems.forEach(({ dateStr, ev }) => {
         const dObj = new Date(dateStr + 'T00:00:00');
         const t = (ev.type || 'event').toLowerCase();
-        const dotColor = t === 'holiday' ? 'var(--sf-teal)' : (t === 'exam' ? 'var(--sf-rose)' : 'var(--sf-sky)');
+        const accentCls = t === 'holiday' ? 'is-holiday' : (t === 'exam' ? 'is-exam' : 'is-event');
+        const rel = typeof calendarRelativeLabel === 'function' ? calendarRelativeLabel(dateStr, CALENDAR_SERVER_TODAY) : '';
 
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'sf-cal-upcoming-btn';
+        btn.className = 'sf-cal-upcoming-btn ' + accentCls + (dateStr === activeDate ? ' is-active' : '');
+        btn.dataset.date = dateStr;
         btn.addEventListener('click', () => scalRenderDay(dateStr));
 
         const dateChip = document.createElement('span');
         dateChip.className = 'sf-cal-upcoming-date';
         dateChip.textContent = SHORT_MONTHS[dObj.getMonth()] + ' ' + String(dObj.getDate()).padStart(2, '0');
 
-        const dot = document.createElement('span');
-        dot.className = 'sf-legend-dot';
-        dot.style.background = dotColor;
-
         const name = document.createElement('span');
         name.className = 'sf-cal-upcoming-name';
         name.textContent = ev.title || 'Campus Event';
 
-        btn.append(dateChip, dot, name);
+        btn.append(dateChip, name);
+        if (rel) {
+            const relEl = document.createElement('span');
+            relEl.className = 'sf-cal-upcoming-rel' + (dateStr === CALENDAR_SERVER_TODAY ? ' is-today' : (dateStr < CALENDAR_SERVER_TODAY ? ' is-past' : ''));
+            relEl.textContent = rel;
+            btn.appendChild(relEl);
+        }
         upList.appendChild(btn);
     });
+
+    if (highlights.length > 6) {
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'sf-cal-upcoming-toggle';
+        toggleBtn.textContent = scalCampusExpanded
+            ? 'Show fewer'
+            : ('Show all ' + highlights.length + ' campus dates');
+        toggleBtn.addEventListener('click', () => {
+            scalCampusExpanded = !scalCampusExpanded;
+            scalUpdatePulse();
+        });
+        upList.appendChild(toggleBtn);
+    }
 }
 
 function scalRender() {
@@ -325,8 +361,9 @@ function scalRender() {
     document.getElementById('scalMonthLabel').textContent = monthName + ' ' + scalYear;
     renderCalendarDates(scalYear, scalMonth, monthName);
 
+    const [todayY, todayM] = (CALENDAR_SERVER_TODAY || '').split('-').map(Number);
     const now = new Date();
-    const isCurrentMonth = scalYear === now.getFullYear() && scalMonth === now.getMonth() + 1;
+    const isCurrentMonth = scalYear === (todayY || now.getFullYear()) && scalMonth === (todayM || (now.getMonth() + 1));
     const todayBtn = document.getElementById('scalTodayBtn');
     if (todayBtn) todayBtn.hidden = isCurrentMonth;
 
@@ -348,24 +385,40 @@ function scalRender() {
     scalUpdatePulse();
 }
 
+function scalJumpToDate(dateStr) {
+    if (!dateStr || dateStr.length !== 10) return;
+    const [y, m] = dateStr.split('-').map(Number);
+    const marker = document.getElementById('daySummaryModal');
+    if (marker) marker.dataset.date = dateStr;
+    if (y === scalYear && m === scalMonth) {
+        scalRenderDay(dateStr);
+        calendarGrid.querySelector('button[data-date="' + dateStr + '"]')?.focus();
+        return;
+    }
+    scalYear = y;
+    scalMonth = m;
+    scalCampusExpanded = false;
+    scalLoadAndRender();
+}
+
 function scalPrevMonth() {
     scalMonth--;
     if (scalMonth < 1) { scalMonth = 12; scalYear--; }
+    scalCampusExpanded = false;
     scalLoadAndRender();
 }
 function scalNextMonth() {
     scalMonth++;
     if (scalMonth > 12) { scalMonth = 1; scalYear++; }
+    scalCampusExpanded = false;
     scalLoadAndRender();
 }
 function scalGoToday() {
-    const today = new Date();
-    scalYear = today.getFullYear();
-    scalMonth = today.getMonth() + 1;
-    const todayStr = calendarMonthKey(scalYear, scalMonth) + '-' + String(today.getDate()).padStart(2, '0');
-    const marker = document.getElementById('daySummaryModal');
-    if (marker) marker.dataset.date = todayStr;
-    scalLoadAndRender();
+    const todayStr = CALENDAR_SERVER_TODAY || (() => {
+        const today = new Date();
+        return calendarMonthKey(today.getFullYear(), today.getMonth() + 1) + '-' + String(today.getDate()).padStart(2, '0');
+    })();
+    scalJumpToDate(todayStr);
 }
 
 function scalHighlightTile(dateStr) {
@@ -375,11 +428,17 @@ function scalHighlightTile(dateStr) {
         tile.classList.toggle('is-selected-day', selected);
         tile.setAttribute('aria-pressed', selected ? 'true' : 'false');
     });
+    const quickToday = document.getElementById('scalQuickToday');
+    if (quickToday) quickToday.classList.toggle('is-at-today', dateStr === CALENDAR_SERVER_TODAY);
+    document.querySelectorAll('#sdUpcomingList .sf-cal-upcoming-btn').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.date === dateStr);
+    });
 }
 
 function scalRenderDay(dateStr) {
     scalHighlightTile(dateStr);
     const evts = scalEventMap[dateStr] || [];
+    const leafEl = document.getElementById('sdInspectorLeaf');
     const leafMon = document.getElementById('sdLeafMonth');
     const leafDay = document.getElementById('sdLeafDay');
     const titleEl = document.getElementById('sdInspectorTitle');
@@ -392,6 +451,10 @@ function scalRenderDay(dateStr) {
     const marker = document.getElementById('daySummaryModal');
     if (marker) marker.dataset.date = dateStr;
 
+    const isToday = dateStr === CALENDAR_SERVER_TODAY;
+    const rel = typeof calendarRelativeLabel === 'function' ? calendarRelativeLabel(dateStr, CALENDAR_SERVER_TODAY) : '';
+    if (leafEl) leafEl.classList.toggle('is-today-leaf', isToday);
+
     const dateObj = new Date(dateStr + 'T00:00:00');
     if (leafMon) leafMon.textContent = SHORT_MONTHS[dateObj.getMonth()];
     if (leafDay) leafDay.textContent = String(dateObj.getDate()).padStart(2, '0');
@@ -399,9 +462,10 @@ function scalRenderDay(dateStr) {
         titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
     }
     if (subEl) {
-        subEl.textContent = evts.length > 0
+        const baseSub = evts.length > 0
             ? (evts.length + ' ' + (evts.length === 1 ? 'activity recorded' : 'activities recorded'))
-            : 'No classes logged or campus notices on this date';
+            : 'Clear day — no logs or notices';
+        subEl.textContent = rel ? (rel + ' · ' + baseSub) : baseSub;
     }
 
     const dom = scalDominantStatus(dateStr);
@@ -457,7 +521,20 @@ function scalRenderDay(dateStr) {
     if (!evts.length) {
         const msg = document.createElement('div');
         msg.className = 'sf-cal-empty-day';
-        msg.textContent = 'Clear day — no check-ins, absences, or holidays.';
+        const copy = document.createElement('div');
+        copy.textContent = 'No check-ins, absences, or campus notices on this date.';
+        msg.appendChild(copy);
+
+        const nextCampus = scalCampusHighlights().find(h => h.dateStr > dateStr);
+        if (nextCampus) {
+            const nextObj = new Date(nextCampus.dateStr + 'T00:00:00');
+            const jump = document.createElement('button');
+            jump.type = 'button';
+            jump.className = 'sf-cal-empty-jump';
+            jump.textContent = 'Next: ' + SHORT_MONTHS[nextObj.getMonth()] + ' ' + nextObj.getDate() + ' · ' + (nextCampus.ev.title || 'Event') + ' →';
+            jump.addEventListener('click', () => scalRenderDay(nextCampus.dateStr));
+            msg.appendChild(jump);
+        }
         listEl.appendChild(msg);
         return;
     }
@@ -519,10 +596,9 @@ function scalLoadAndRender(historyMode = 'push') {
         if (selectedDate?.slice(0, 7) === calendarGrid.dataset.month) {
             scalRenderDay(selectedDate);
         } else if (calendarGrid?.dataset.month) {
-            const now = new Date();
-            const nowMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-            const defaultDate = nowMonth === calendarGrid.dataset.month
-                ? `${nowMonth}-${String(now.getDate()).padStart(2, '0')}`
+            const todayStr = CALENDAR_SERVER_TODAY || '';
+            const defaultDate = todayStr.slice(0, 7) === calendarGrid.dataset.month
+                ? todayStr
                 : `${calendarGrid.dataset.month}-01`;
             scalRenderDay(defaultDate);
         }
@@ -572,6 +648,15 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('resize', syncWorkspaceTabs);
     syncWorkspaceTabs();
 
+    // Keyboard shortcuts (T = Today, [ / ] = Prev/Next month)
+    document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key === 't' || e.key === 'T') { e.preventDefault(); scalGoToday(); }
+        else if (e.key === '[') { e.preventDefault(); scalPrevMonth(); }
+        else if (e.key === ']') { e.preventDefault(); scalNextMonth(); }
+    });
+
     // Hydrate SSR events or fetch
     const ssrEvents = @json($initialCalendarEvents ?? null);
     if (Array.isArray(ssrEvents)) {
@@ -581,10 +666,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (calendarRetry) calendarRetry.hidden = true;
         syncCalendarRecordsMonth(scalYear, scalMonth);
         scalRender();
-        const now = new Date();
-        const nowMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const defaultDate = nowMonth === calendarGrid?.dataset.month
-            ? `${nowMonth}-${String(now.getDate()).padStart(2, '0')}`
+        const todayStr = CALENDAR_SERVER_TODAY || '';
+        const defaultDate = todayStr.slice(0, 7) === calendarGrid?.dataset.month
+            ? todayStr
             : `${calendarGrid?.dataset.month}-01`;
         scalRenderDay(defaultDate);
     } else {

@@ -1933,16 +1933,16 @@ a.pf-kpi-card:hover {
 .pf-cal-nav-arrows {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 3px;
-    border-radius: 10px;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 9px;
     background: var(--pf-surface-2);
     border: 1px solid var(--pf-border);
 }
 
 .pf-cal-nav-btn {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border-radius: 7px;
     background: transparent;
     border: 1px solid transparent;
@@ -1958,6 +1958,30 @@ a.pf-kpi-card:hover {
     background: var(--pf-surface-3);
     color: var(--pf-text);
     border-color: var(--pf-border);
+}
+
+.pf-cal-nav-today {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--pf-text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.pf-cal-nav-today:hover {
+    background: var(--pf-surface-3);
+    color: var(--pf-text);
+}
+
+.pf-cal-nav-today.is-at-today {
+    background: var(--pf-brand-pill-bg);
+    border-color: var(--pf-brand-pill-border);
+    color: #F3F0EC;
 }
 
 .pf-cal-grid-body {
@@ -2259,6 +2283,17 @@ a.pf-kpi-card:hover {
     line-height: 1;
 }
 
+.pf-cal-leaf.is-today-leaf {
+    background: #F3F0EC;
+    border-color: #F3F0EC;
+    box-shadow: 0 4px 12px rgba(243, 240, 236, 0.22);
+}
+
+.pf-cal-leaf.is-today-leaf .pf-cal-leaf-day {
+    color: #180C10;
+    font-weight: 800;
+}
+
 .pf-inspector-date {
     font-size: 13.5px;
     font-weight: 700;
@@ -2346,8 +2381,16 @@ a.pf-kpi-card:hover {
 .pf-inspector-upcoming-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
+    max-height: 260px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(216, 190, 196, 0.22) transparent;
 }
+
+.pf-inspector-upcoming-list::-webkit-scrollbar { width: 5px; }
+.pf-inspector-upcoming-list::-webkit-scrollbar-track { background: transparent; }
+.pf-inspector-upcoming-list::-webkit-scrollbar-thumb { background: rgba(216, 190, 196, 0.22); border-radius: 999px; }
 
 .pf-inspector-upcoming-btn {
     width: 100%;
@@ -2356,17 +2399,49 @@ a.pf-kpi-card:hover {
     align-items: center;
     gap: 9px;
     padding: 7px 10px;
-    border-radius: 9px;
-    border: 1px solid var(--pf-border);
-    background: var(--pf-surface-2);
+    border-radius: 8px;
+    border: 1px solid transparent;
+    border-left: 2.5px solid var(--pf-teal);
+    background: rgba(255, 255, 255, 0.025);
     color: var(--pf-text);
     cursor: pointer;
     transition: border-color 140ms ease, background-color 140ms ease;
 }
 
+.pf-inspector-upcoming-btn.is-holiday { border-left-color: var(--pf-teal); }
+.pf-inspector-upcoming-btn.is-exam { border-left-color: var(--pf-rose-bright); }
+.pf-inspector-upcoming-btn.is-event { border-left-color: #B49BFC; }
+
 .pf-inspector-upcoming-btn:hover {
-    background: var(--pf-surface-3);
-    border-color: var(--pf-border-strong);
+    background: rgba(255, 255, 255, 0.055);
+    border-color: var(--pf-border);
+}
+
+.pf-inspector-upcoming-btn.is-active {
+    border-color: rgba(216, 190, 196, 0.44);
+    background: var(--pf-brand-pill-bg);
+}
+
+.pf-inspector-upcoming-rel {
+    font-family: var(--pf-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--pf-text-secondary);
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-inspector-upcoming-rel.is-today {
+    background: #F3F0EC;
+    color: #180C10;
+    font-weight: 800;
+}
+
+.pf-inspector-upcoming-rel.is-past {
+    opacity: 0.5;
 }
 
 .pf-inspector-upcoming-date {
@@ -3624,33 +3699,32 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     .pf-cal-pulse-card {
         flex-direction: column;
         align-items: stretch;
-        gap: 10px;
-        padding: 12px 13px;
+        gap: 8px;
+        padding: 10px 12px;
     }
     .pf-cal-pulse-metrics {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
         gap: 6px;
     }
+    .pf-cal-pulse-metrics::-webkit-scrollbar {
+        display: none;
+    }
     .pf-cal-pulse-chip {
-        justify-content: space-between;
+        flex-shrink: 0;
+        white-space: nowrap;
     }
     .pf-cal-nav {
-        padding: 13px 14px 11px;
+        padding: 11px 12px 9px;
     }
     .pf-cal-grid-body {
         padding: 10px 10px 12px;
     }
-    .pf-cal-weekdays,
-    .pf-cal-card .scal-grid {
-        gap: 4px;
-    }
-    .pf-cal-card .scal-tile {
-        height: 46px;
-        border-radius: 10px;
-    }
     .pf-cal-foot {
-        padding: 10px 14px;
+        padding: 9px 12px;
     }
     .pf-alert-card {
         flex-direction: column;
