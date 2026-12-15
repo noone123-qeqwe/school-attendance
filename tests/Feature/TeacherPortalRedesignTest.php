@@ -71,6 +71,8 @@ class TeacherPortalRedesignTest extends TestCase
 
         $html = $response->getContent();
 
+        $this->assertStringNotContainsString('id="dashLaunchQrBtn"', $html);
+
         // Dedicated Teacher Oxblood/Porcelain frontend + Inter & JetBrains Mono typography
         $this->assertStringContainsString('family=Inter', $html);
         $this->assertStringContainsString('JetBrains+Mono', $html);

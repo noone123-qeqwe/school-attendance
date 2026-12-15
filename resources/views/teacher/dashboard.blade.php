@@ -201,18 +201,11 @@
 @endphp
 
 <div class="tf-dash-stack" data-teacher-name="{{ $teacherUser->name }}">
-    {{-- ── 1. Clean Greeting & Primary Action Bar ──────────────────────────── --}}
+    {{-- ── 1. Faculty Greeting ────────────────────────────────────────────── --}}
     <header class="tf-hero tf-dash-greeting" aria-label="Faculty overview">
         <div class="tf-dash-greeting-copy">
             <h1 class="tf-dash-greeting-title">{{ $greeting }}, {{ $firstName }}</h1>
             <p class="tf-dash-greeting-sub">{{ $heroStatusLine }}</p>
-        </div>
-
-        <div class="tf-hero-actions">
-            <a href="{{ route('teacher.classroom.index', ['task' => 'attendance']) }}" id="dashLaunchQrBtn" class="tf-btn tf-btn-primary tf-take-att-btn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
-                <span>Take Attendance</span>
-            </a>
         </div>
     </header>
 
