@@ -59,7 +59,7 @@ body {
     align-items: center;
     justify-content: flex-start;
     padding-top: calc(var(--sat, 0px) + 84px);
-    padding-bottom: calc(var(--sab, 16px) + 96px);
+    padding-bottom: calc(var(--sab, 16px) + 22px);
     padding-left: calc(var(--sal, 0px) + 16px);
     padding-right: calc(var(--sar, 0px) + 16px);
     position: relative;
@@ -1105,7 +1105,7 @@ body::after {
 @media (max-width: 576px) {
     body {
         padding-top: calc(var(--sat, 0px) + 72px);
-        padding-bottom: calc(var(--sab, 12px) + 104px);
+        padding-bottom: calc(var(--sab, 12px) + 22px);
         padding-left: calc(var(--sal, 0px) + 12px);
         padding-right: calc(var(--sar, 0px) + 12px);
     }

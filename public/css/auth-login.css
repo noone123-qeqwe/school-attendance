@@ -224,7 +224,8 @@
         .auth-scene {
             position: relative;
             z-index: 10;
-            flex: 1 0 auto;
+            flex: 1 1 auto;
+            min-height: min-content;
             width: 100%;
             display: flex;
             align-items: center;
@@ -940,6 +941,85 @@
                 padding-top: 2px;
                 padding-bottom: calc(4px + var(--sab));
                 font-size: 11px;
+            }
+        }
+        /*
+         * Keep the desktop auth card fluid between the compact and full layouts.
+         * The previous 820px breakpoint jumped the card from 608px to 760px high,
+         * which could force a scrollbar during ordinary window/F11 resizing.
+         */
+        @media (min-height: 821px) and (max-height: 920px) and (min-width: 601px) {
+            .login-topbar {
+                padding-top: calc(var(--sat) + clamp(12px, calc(5vh - 29px), 16px));
+                padding-bottom: clamp(6px, calc(10vh - 76px), 16px);
+            }
+            .auth-scene {
+                padding-block: clamp(6px, calc(18vh - 141.6px), 24px);
+            }
+            .glass-card {
+                max-width: clamp(468px, calc(32vh + 205.6px), 500px);
+                border-radius: clamp(26px, calc(4vh - 6.8px), 30px);
+            }
+            .glass-card-inner {
+                padding-block: clamp(20px, calc(16vh - 111.2px), 36px) clamp(18px, calc(18vh - 129.6px), 36px);
+                padding-inline: clamp(30px, calc(6vh - 19.2px), 36px);
+            }
+            .login-heading { margin-bottom: clamp(14px, calc(10vh - 68px), 24px); }
+            .glass-logo-wrap { margin-bottom: clamp(8px, calc(4vh - 24.8px), 12px); }
+            .glass-logo {
+                width: clamp(52px, calc(12vh - 46.4px), 64px);
+                height: clamp(52px, calc(12vh - 46.4px), 64px);
+            }
+            .glass-title {
+                font-size: clamp(1.5rem, calc(4vh - 8.8px), clamp(1.5rem, 4vw, 1.75rem));
+            }
+            .glass-sub {
+                margin-top: clamp(2px, calc(2vh - 14.4px), 4px);
+                font-size: clamp(13.5px, calc(1vh + 5.3px), 14.5px);
+            }
+            .login-field-group { margin-bottom: clamp(11px, calc(5vh - 30px), 16px); }
+            .login-field-group--password { margin-bottom: clamp(10px, calc(19.2px - 1vh), 11px); }
+            .login-field-label, .login-label-row {
+                margin-bottom: clamp(5px, calc(3vh - 19.6px), 8px);
+                font-size: clamp(12.5px, calc(0.5vh + 8.4px), 13px);
+            }
+            .glass-input {
+                min-height: clamp(44px, calc(6vh - 5.2px), 50px);
+                padding-block: clamp(10px, calc(3vh - 14.6px), 13px);
+                border-radius: clamp(14px, calc(2vh - 2.4px), 16px);
+                font-size: clamp(14px, calc(1vh + 5.8px), 15px);
+            }
+            .glass-remember-label {
+                min-height: clamp(28px, calc(8vh - 37.6px), 36px);
+                margin: clamp(0px, calc(2vh - 16.4px), 2px) 0 clamp(10px, calc(6vh - 39.2px), 16px);
+                font-size: clamp(12.5px, calc(1vh + 4.3px), 13.5px);
+            }
+            .glass-btn, .fp-row {
+                min-height: clamp(44px, calc(6vh - 5.2px), 50px);
+                padding-block: clamp(10px, calc(3vh - 14.6px), 13px);
+                border-radius: clamp(14px, calc(2vh - 2.4px), 16px);
+            }
+            .glass-btn { font-size: clamp(14px, calc(1vh + 5.8px), 15px); }
+            .fp-row { font-size: clamp(14px, calc(0.5vh + 9.9px), 14.5px); }
+            .glass-divider {
+                margin-block: clamp(11px, calc(7vh - 46.4px), 18px);
+                font-size: clamp(11px, calc(1vh + 2.8px), 12px);
+            }
+            .login-forgot-row { margin-top: clamp(4px, calc(4vh - 28.8px), 8px); }
+            .login-recovery-row { margin-top: clamp(4px, calc(6vh - 45.2px), 10px); }
+            .login-recovery-row button {
+                min-height: clamp(22px, calc(8vh - 43.6px), 30px);
+                padding-block: clamp(2px, calc(2vh - 14.4px), 4px);
+                font-size: clamp(11.5px, calc(0.5vh + 7.4px), 12px);
+            }
+            .glass-link-row {
+                margin-top: clamp(8px, calc(8vh - 57.6px), 16px);
+                padding-top: clamp(10px, calc(6vh - 39.2px), 16px);
+                font-size: clamp(12.5px, calc(1vh + 4.3px), 13.5px);
+            }
+            .login-footer {
+                padding-top: clamp(4px, calc(2vh - 12.4px), 6px);
+                padding-bottom: calc(clamp(4px, calc(2vh - 12.4px), 6px) + var(--sab));
             }
         }
         @media (max-width: 600px) {
