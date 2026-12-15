@@ -2262,6 +2262,30 @@ body.tf-body .teacher-settings-heading {
 }
 body.tf-body .teacher-settings-heading h1 { margin: 0; font-size: 20px; font-weight: 700; color: var(--tf-text); }
 body.tf-body .teacher-settings-heading p { margin: 4px 0 0; font-size: 13px; color: var(--tf-text-secondary); }
+body.tf-body .teacher-settings-dashboard-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 7px 10px;
+    margin-bottom: 12px;
+    border: 1px solid var(--tf-border);
+    border-radius: 10px;
+    background: var(--tf-surface);
+    color: var(--tf-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+body.tf-body .teacher-settings-dashboard-link svg { width: 14px; height: 14px; flex: 0 0 auto; }
+body.tf-body .teacher-settings-dashboard-link:hover {
+    border-color: var(--tf-border-strong);
+    background: var(--tf-surface-2);
+    color: var(--tf-rose);
+}
+@media (max-width: 767.98px) {
+    body.tf-body .teacher-settings-dashboard-link { display: none; }
+}
 body.tf-body .teacher-settings-detail-heading { margin-bottom: 16px; }
 body.tf-body .teacher-settings-detail-heading h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--tf-text); }
 body.tf-body .teacher-settings-detail-heading p { margin: 3px 0 0; font-size: 12.5px; color: var(--tf-text-secondary); }

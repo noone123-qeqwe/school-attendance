@@ -64,16 +64,14 @@ class TeacherSettingsRedesignTest extends TestCase
         $this->assertStringContainsString('settings-sidebar-brand', $sidebarHtml);
         $this->assertStringContainsString('settings-sidebar-nav', $sidebarHtml);
 
-        // Back to Dashboard sits in the bottom footer after </nav> and returns to teacher dashboard
-        $backLinks = $xpath->query('.//a[contains(@class, "settings-sidebar-back-btn")]', $sidebarNode);
-        $this->assertSame(1, $backLinks->length);
-        $this->assertSame(route('teacher.dashboard'), $backLinks->item(0)->getAttribute('href'));
-        $this->assertStringContainsString('Back to Dashboard', $backLinks->item(0)->textContent ?? '');
-        $navEndPos = strpos($sidebarHtml, '</nav>');
-        $backWrapPos = strpos($sidebarHtml, 'settings-sidebar-back-wrap');
-        $this->assertNotFalse($navEndPos);
-        $this->assertNotFalse($backWrapPos);
-        $this->assertGreaterThan($navEndPos, $backWrapPos);
+        // Dashboard navigation belongs in the page header, outside the settings sidebar.
+        $sidebarBackLinks = $xpath->query('.//a[contains(@class, "settings-sidebar-back-btn")]', $sidebarNode);
+        $this->assertSame(0, $sidebarBackLinks->length);
+        $this->assertStringNotContainsString('Back to Dashboard', $sidebarText);
+        $headerBackLink = $xpath->query('//header[contains(@class, "teacher-settings-heading")]//a[@id="teacherBackToDashboardLink"]')->item(0);
+        $this->assertNotNull($headerBackLink);
+        $this->assertSame(route('teacher.dashboard'), $headerBackLink->getAttribute('href'));
+        $this->assertStringContainsString('Back to Dashboard', $headerBackLink->textContent ?? '');
 
         // Teacher-specific Settings items present
         foreach ([
