@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Holiday;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -84,6 +85,14 @@ class AdminPortalRedesignTest extends TestCase
     public function test_admin_profile_settings_calendar_and_maintenance_drop_light_theme_and_duplicates(): void
     {
         $admin = $this->createAdmin('super_admin');
+        Holiday::create([
+            'date' => now()->addMonth()->startOfMonth()->addDays(4)->toDateString(),
+            'name' => 'Faculty Planning Day',
+            'description' => 'School offices remain open.',
+            'type' => 'school',
+            'is_active' => true,
+            'created_by' => $admin->id,
+        ]);
 
         $profileHtml = $this->actingAs($admin)
             ->withSession(['admin_2fa_verified' => true])
@@ -111,7 +120,13 @@ class AdminPortalRedesignTest extends TestCase
             ->get(route('admin.calendar'))
             ->assertOk()
             ->getContent();
+        $this->assertStringContainsString('School Calendar', $calendarHtml);
+        $this->assertStringContainsString('af-cal-overview', $calendarHtml);
         $this->assertStringContainsString('af-cal-board', $calendarHtml);
+        $this->assertStringContainsString('af-cal-agenda', $calendarHtml);
+        $this->assertStringContainsString('Faculty Planning Day', $calendarHtml);
+        $this->assertStringContainsString('hcal_year=', $calendarHtml);
+        $this->assertStringContainsString('aria-label="Monthly calendar"', $calendarHtml);
         $this->assertStringContainsString('id="hcalModalOverlay"', $calendarHtml);
         $this->assertStringContainsString('id="hcalDetailsModalOverlay"', $calendarHtml);
         $this->assertSame(1, preg_match_all('/<h1\b/', $calendarHtml), 'Calendar should have exactly one <h1>.');
