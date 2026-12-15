@@ -430,7 +430,7 @@
                     <div class="empty-state">
                         <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
                         <h3>No classes assigned yet</h3>
-                        <p style="font-size:12.5px;max-width:420px;margin:0 auto 14px;">Create your first assigned class to unlock live QR attendance sessions, class rosters, and attendance analytics.</p>
+                        <p style="font-size:12.5px;max-width:420px;margin:0 auto 14px;">Create your first assigned class to unlock live QR attendance sessions, student lists, and attendance analytics.</p>
                         <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-primary">
                             <span>+ Add Subject</span>
                         </a>
@@ -479,7 +479,7 @@
                             </a>
                             <a href="{{ route('teacher.classroom.show', ['subjectCode' => $nextUpRow->subject->code, 'tab' => 'roster']) }}" class="tf-btn tf-btn-ghost tf-btn-sm">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                <span>Roster</span>
+                                <span>Student List</span>
                             </a>
                         </div>
                     @else

@@ -1181,7 +1181,7 @@ async function releaseStudents(student = null) {
         const data = await response.json().catch(() => ({}));
         if (sessionId !== (currentSession?.session_id || currentSession?.id)) return;
         if (!response.ok || !data.success) {
-            showTeacherToast(data.message || 'Unable to release students. Refresh the roster and try again.', 'error');
+            showTeacherToast(data.message || 'Unable to release students. Refresh the student list and try again.', 'error');
         } else {
             const count = data.released_count;
             showTeacherToast(count === 0 ? 'No students still need location checks.'
@@ -1189,7 +1189,7 @@ async function releaseStudents(student = null) {
         }
         await liveMonitor.fetchNow();
     } catch (_) {
-        showTeacherToast('Could not confirm the release. Check the roster before students leave.', 'warning');
+        showTeacherToast('Could not confirm the release. Check the student list before students leave.', 'warning');
     } finally {
         isReleasingStudents = false;
         if (releaseBtn) releaseBtn.disabled = false;

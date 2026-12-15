@@ -912,7 +912,7 @@
                     '<div class="lam-empty">'
                     + '<div class="lam-loading-spinner" role="status" aria-label="Loading live attendance"></div>'
                     + '<h2 class="lam-empty-title">Starting Live Monitor…</h2>'
-                    + '<p class="lam-empty-sub">Synchronizing enrolled class roster and real-time student check-ins.</p>'
+                    + '<p class="lam-empty-sub">Synchronizing the class student list and real-time student check-ins.</p>'
                     + '</div>';
                 return;
             }

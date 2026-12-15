@@ -63,6 +63,8 @@ class TeacherClassAttendanceManagementTest extends TestCase
         $classesHtml = $this->actingAs($teacher)->get(route('teacher.classroom.index'))->assertOk()->getContent();
         $this->assertStringContainsString('Open class', $classesHtml);
         $this->assertStringContainsString('Take attendance', $classesHtml);
+        $this->assertStringContainsString('<th>Student List</th>', $classesHtml);
+        $this->assertStringNotContainsString('<th>Roster</th>', $classesHtml);
         $this->assertStringContainsString(route('teacher.classroom.show', $subject->code), $classesHtml);
         $this->assertStringContainsString(route('teacher.qr', $subject->code), $classesHtml);
     }

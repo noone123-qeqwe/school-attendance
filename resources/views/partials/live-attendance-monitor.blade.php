@@ -332,7 +332,7 @@
                                placeholder="Search student name or ID..."
                                aria-label="Search enrolled student">
                     </div>
-                    <div class="lam-manual-scope" role="group" aria-label="Filter roster in manual check-in">
+                    <div class="lam-manual-scope" role="group" aria-label="Filter student list in manual check-in">
                         <button type="button" class="lam-manual-scope-btn is-active" data-lam-manual-scope="pending">Absent &amp; Pending <span class="lam-mono" data-lam-manual-count="pending">0</span></button>
                         <button type="button" class="lam-manual-scope-btn" data-lam-manual-scope="all">All Enrolled <span class="lam-mono" data-lam-manual-count="all">0</span></button>
                     </div>

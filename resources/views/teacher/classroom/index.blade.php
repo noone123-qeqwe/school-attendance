@@ -45,7 +45,7 @@
                     ? 'Select a class below to launch or resume its live QR attendance monitor.'
                     : ($recordsMode
                         ? 'Select a class to inspect, filter, correct, or export attendance logs.'
-                        : 'Manage your assigned subjects, monitor rosters, and launch live QR attendance sessions.') }}
+                        : 'Manage your assigned subjects, monitor student lists, and launch live QR attendance sessions.') }}
             </p>
         </div>
         <div class="tf-mc-head-actions">
@@ -89,7 +89,7 @@
                     </span>
                 </span>
                 <span class="tf-mc-kpi-val tf-mono">{{ $summary['unique_students'] }}</span>
-                <span class="tf-mc-kpi-sub">Across active rosters</span>
+                <span class="tf-mc-kpi-sub">Across active student lists</span>
             </div>
 
             @if(($summary['live_sessions'] ?? 0) > 0)
@@ -407,7 +407,7 @@
                             <th>Class</th>
                             <th>Term &amp; Section</th>
                             <th>Schedule &amp; Room</th>
-                            <th>Roster</th>
+                            <th>Student List</th>
                             <th>Attendance</th>
                             <th class="text-end">Actions</th>
                         </tr>
