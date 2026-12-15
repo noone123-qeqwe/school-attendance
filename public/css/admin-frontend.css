@@ -3012,6 +3012,20 @@ body.af-body .sch-form-label {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        position: relative;
+        width: 36px;
+        height: 36px;
+    }
+    .af-mobile-avatar-btn .af-avatar {
+        width: 36px;
+        height: 36px;
+    }
+    .af-topbar .af-icon-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+        border-radius: 10px;
     }
     .af-bottom-nav {
         display: grid;
@@ -3023,7 +3037,7 @@ body.af-body .sch-form-label {
         padding-bottom: 20px;
     }
     .af-content {
-        padding: 14px max(14px, var(--sar, env(safe-area-inset-right, 0px))) calc(96px + var(--sab, env(safe-area-inset-bottom, 0px))) max(14px, var(--sal, env(safe-area-inset-left, 0px)));
+        padding: 16px max(16px, var(--sar, env(safe-area-inset-right, 0px))) calc(96px + var(--sab, env(safe-area-inset-bottom, 0px))) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
     .af-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3173,6 +3187,20 @@ body.af-body .sch-form-label {
     .af-cal-arrow {
         min-width: 44px;
         min-height: 44px;
+    }
+    .af-topbar .af-icon-btn,
+    .af-topbar .af-mobile-avatar-btn {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+    }
+    .af-topbar .af-icon-btn::before,
+    .af-topbar .af-mobile-avatar-btn::before {
+        content: "";
+        position: absolute;
+        inset: -4px;
     }
     .af-btn,
     body.af-body .saas-btn,

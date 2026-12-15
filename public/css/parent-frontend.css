@@ -3480,12 +3480,28 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     }
     .pf-mobile-avatar-btn {
         display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        width: 36px;
+        height: 36px;
+    }
+    .pf-mobile-avatar-btn .pf-avatar {
+        width: 36px;
+        height: 36px;
+    }
+    .pf-topbar .pf-icon-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+        border-radius: 10px;
     }
     .pf-bottom-nav {
         display: grid;
     }
     .pf-content {
-        padding: 14px max(14px, var(--sar, env(safe-area-inset-right, 0px))) calc(114px + var(--sab, env(safe-area-inset-bottom, 0px))) max(14px, var(--sal, env(safe-area-inset-left, 0px)));
+        padding: 16px max(16px, var(--sar, env(safe-area-inset-right, 0px))) calc(114px + var(--sab, env(safe-area-inset-bottom, 0px))) max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
     /* Prevent iOS Safari auto-zoom on inputs */
     .pf-input,
@@ -3636,10 +3652,22 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         min-height: 44px;
     }
     .pf-mobile-avatar-btn {
-        min-width: 44px;
-        min-height: 44px;
         align-items: center;
         justify-content: center;
+    }
+    .pf-topbar .pf-icon-btn,
+    .pf-topbar .pf-mobile-avatar-btn {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+    }
+    .pf-topbar .pf-icon-btn::before,
+    .pf-topbar .pf-mobile-avatar-btn::before {
+        content: "";
+        position: absolute;
+        inset: -4px;
     }
     .pf-btn,
     .pf-btn.is-sm,

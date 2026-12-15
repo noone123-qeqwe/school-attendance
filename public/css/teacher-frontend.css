@@ -2810,20 +2810,30 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
     body.tf-sidebar-collapsed .tf-main-wrap { margin-left: 0 !important; }
 
     .tf-topbar {
-        padding: var(--sat, env(safe-area-inset-top, 0px)) calc(14px + var(--sar, env(safe-area-inset-right, 0px))) 0 calc(14px + var(--sal, env(safe-area-inset-left, 0px)));
-        height: calc(56px + var(--sat, env(safe-area-inset-top, 0px)));
+        padding: var(--sat, env(safe-area-inset-top, 0px)) calc(16px + var(--sar, env(safe-area-inset-right, 0px))) 0 calc(16px + var(--sal, env(safe-area-inset-left, 0px)));
+        height: calc(58px + var(--sat, env(safe-area-inset-top, 0px)));
     }
     .tf-mobile-crest { display: inline-block; }
     .tf-topbar-mobile-sub { display: block; }
     .tf-cmd-trigger { display: none; }
-    .tf-topbar-right { gap: 12px; }
+    .tf-topbar-right { gap: 10px; }
+    .tf-notif-wrap { display: inline-flex; align-items: center; justify-content: center; }
     .tf-notif-dot { display: none; }
     .tf-notif-badge-num:not([hidden]) { display: inline-flex; }
-    .tf-mobile-avatar-btn { display: inline-flex; }
-    .tf-mobile-avatar-btn .tf-avatar { width: 32px; height: 32px; }
+    .tf-topbar .tf-icon-btn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; border-radius: 10px; }
+    .tf-topbar .tf-icon-btn svg { width: 17px; height: 17px; }
+    .tf-mobile-avatar-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        width: 36px;
+        height: 36px;
+    }
+    .tf-mobile-avatar-btn .tf-avatar { width: 36px; height: 36px; font-size: 12.5px; }
 
     .tf-content {
-        padding: 14px calc(14px + var(--sar, env(safe-area-inset-right, 0px))) calc(118px + var(--sab, env(safe-area-inset-bottom, 0px))) calc(14px + var(--sal, env(safe-area-inset-left, 0px)));
+        padding: 16px calc(16px + var(--sar, env(safe-area-inset-right, 0px))) calc(118px + var(--sab, env(safe-area-inset-bottom, 0px))) calc(16px + var(--sal, env(safe-area-inset-left, 0px)));
     }
 
     .tf-bottom-nav { display: grid; }
@@ -2975,6 +2985,19 @@ body.tf-body.keyboard-open .tf-content {
     body.tf-body .ts-eye-btn {
         min-width: 44px;
         min-height: 44px;
+    }
+    .tf-topbar .tf-icon-btn,
+    .tf-topbar .tf-mobile-avatar-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+    }
+    .tf-topbar .tf-icon-btn::before,
+    .tf-topbar .tf-mobile-avatar-btn::before {
+        content: "";
+        position: absolute;
+        inset: -4px;
     }
     .tf-btn-sm,
     .tf-notif-dd-mark,

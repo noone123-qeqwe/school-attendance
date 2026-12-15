@@ -844,16 +844,23 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-mobile-avatar-btn {
     display: none;
+    position: relative;
+    align-items: center;
+    justify-content: center;
     padding: 0;
     border: none;
     background: transparent;
     border-radius: 50%;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 /* Notifications Popover */
 .sf-notif-wrap {
     position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .sf-notif-dropdown {
@@ -4299,17 +4306,20 @@ body.sf-scanner-mode .presence-guardian-float {
     }
 
     .sf-topbar {
-        height: calc(54px + var(--sat, env(safe-area-inset-top, 0px)));
-        padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px)));
+        height: calc(58px + var(--sat, env(safe-area-inset-top, 0px)));
+        padding: var(--sat, env(safe-area-inset-top, 0px)) max(16px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
 
     .sf-mobile-crest {
         display: block;
+        width: 30px;
+        height: 30px;
     }
 
     .sf-topbar-title {
-        font-size: 15px;
+        font-size: 16px;
         font-weight: 700;
+        line-height: 1.2;
     }
 
     .sf-cmd-trigger {
@@ -4320,12 +4330,42 @@ body.sf-scanner-mode .presence-guardian-float {
         gap: 10px;
     }
 
+    .sf-topbar .sf-icon-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+        border-radius: 10px;
+    }
+
+    .sf-topbar .sf-icon-btn svg {
+        width: 17px;
+        height: 17px;
+    }
+
+    .sf-topbar .sf-notif-dot {
+        top: 6px;
+        right: 6px;
+    }
+
     .sf-mobile-avatar-btn {
         display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+    }
+
+    .sf-mobile-avatar-btn .sf-avatar {
+        width: 36px;
+        height: 36px;
+        font-size: 12.5px;
     }
 
     .sf-content {
-        padding: 14px max(14px, var(--sar, env(safe-area-inset-right, 0px))) 28px max(14px, var(--sal, env(safe-area-inset-left, 0px)));
+        padding: 18px max(16px, var(--sar, env(safe-area-inset-right, 0px))) 28px max(16px, var(--sal, env(safe-area-inset-left, 0px)));
     }
 
     .sf-bottom-nav {
@@ -4508,13 +4548,28 @@ body.sf-scanner-mode .presence-guardian-float {
 
 @media (pointer: coarse) {
     .sf-icon-btn,
-    .sf-mobile-avatar-btn,
     .sf-modal-close,
     .sf-modal-circle-close,
     .scal-nav-btn,
     .sf-sidebar-toggle {
         min-width: 44px;
         min-height: 44px;
+    }
+
+    /* Keep mobile topbar controls visually sleek (36px) with full 44x44px hit slop */
+    .sf-topbar .sf-icon-btn,
+    .sf-topbar .sf-mobile-avatar-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+    }
+
+    .sf-topbar .sf-icon-btn::before,
+    .sf-topbar .sf-mobile-avatar-btn::before {
+        content: "";
+        position: absolute;
+        inset: -4px;
     }
 
     .sf-btn,
