@@ -167,7 +167,7 @@
         : ($overallRateVal >= 80 ? 'Healthy' : ($overallRateVal >= 65 ? 'Caution' : 'Low'));
     $trendDelta = $attendanceTrendDelta ?? null;
 
-    // KPI 3 & Right Rail: Needs Attention classes (<= 65% in watchlist; strictly < 65% for Below 65% KPI)
+    // KPI 3: Needs Attention summary (<= 65% watchlist; strictly < 65% for Below 65% KPI)
     $below65Classes = $subjectsCollection
         ->filter(fn ($s) => $s->overall_rate !== null && $s->overall_rate < 65)
         ->sortBy('overall_rate')
@@ -463,7 +463,7 @@
             </section>
         </div>
 
-        {{-- RIGHT UTILITY RAIL: Next Up Spotlight, Needs Attention, Excuse Submissions, Upcoming on Calendar --}}
+        {{-- RIGHT UTILITY RAIL: Next Up Spotlight, Excuse Submissions, Upcoming on Calendar --}}
         <aside class="tf-dash-rail" aria-label="Teaching priorities">
             {{-- 4C. Next Up Spotlight --}}
             <section class="tf-card tf-rail-card" aria-labelledby="nextUpHeading">
@@ -498,43 +498,7 @@
                 </div>
             </section>
 
-            {{-- 4D. Needs Attention --}}
-            <section class="tf-card tf-rail-card" aria-labelledby="needsAttentionHeading">
-                <div class="tf-rail-head">
-                    <h2 id="needsAttentionHeading" class="tf-rail-title">Needs Attention</h2>
-                </div>
-                <div class="tf-attention-list">
-                    @forelse($watchlistClasses as $attSub)
-                        @php $isCritical = $attSub->overall_rate < 65; @endphp
-                        <div class="tf-attention-row">
-                            <div class="tf-attention-info">
-                                <div class="tf-attention-badges">
-                                    <span class="tf-code-pill">{{ $attSub->code }}</span>
-                                    <span class="tf-mini-badge {{ $isCritical ? 'is-danger' : 'is-amber' }} tf-mono">{{ $attSub->overall_rate }}% avg</span>
-                                </div>
-                                <div class="tf-attention-name">
-                                    {{ $attSub->name }}@if(!empty($attSub->section)) &middot; Sec {{ $attSub->section }}@endif
-                                </div>
-                            </div>
-                            <a href="{{ route('teacher.classroom.show', ['subjectCode' => $attSub->code, 'tab' => 'records']) }}" class="tf-link-accent tf-review-link">
-                                Review &rarr;
-                            </a>
-                        </div>
-                    @empty
-                        <div class="tf-rail-caughtup">
-                            <span class="tf-caughtup-icon" aria-hidden="true">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                            </span>
-                            <div>
-                                <div class="tf-caughtup-title">All classes on track</div>
-                                <div class="tf-caughtup-sub">No classes below 65% attendance.</div>
-                            </div>
-                        </div>
-                    @endforelse
-                </div>
-            </section>
-
-            {{-- 4E. Excuse Submissions (Compact Caught-Up Row OR Inline Approve/Decline Queue) --}}
+            {{-- 4D. Excuse Submissions (Compact Caught-Up Row OR Inline Approve/Decline Queue) --}}
             <section class="tf-card tf-rail-card" aria-labelledby="teacherExcuseQueueHeading">
                 @if($pendingItems->isEmpty())
                     <div class="tf-excuse-compact-row">

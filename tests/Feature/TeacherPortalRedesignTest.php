@@ -116,6 +116,9 @@ class TeacherPortalRedesignTest extends TestCase
         $this->assertStringContainsString('Prof. Clara Mendoza', $html);
         $this->assertStringContainsString('FAC-2026-900', $html);
         $this->assertStringContainsString('CS301', $html);
+        $this->assertStringNotContainsString('id="needsAttentionHeading"', $html);
+        $this->assertStringNotContainsString('tf-attention-row', $html);
+        $this->assertStringContainsString('tf-kpi-card-label">Needs Attention</span>', $html);
 
         // Preserved real-time Echo DOM hooks
         $this->assertStringContainsString('id="peerLiveNotice"', $html);
