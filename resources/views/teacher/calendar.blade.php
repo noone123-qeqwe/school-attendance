@@ -111,12 +111,23 @@
     .fc .fc-day-other .fc-daygrid-day-number { color: var(--tf-text-muted); opacity: 0.5; }
     .fc a { text-decoration: none !important; }
     .fc .fc-day-today .fc-daygrid-day-frame {
-        background: var(--tf-brand-pill-bg) !important;
-        border: 1.5px solid var(--tf-rose) !important;
+        background: linear-gradient(155deg, rgba(138, 48, 69, 0.64) 0%, rgba(78, 28, 40, 0.52) 58%, rgba(36, 14, 21, 0.92) 100%) !important;
+        border: 2px solid #F3F0EC !important;
+        box-shadow: 0 0 0 3px rgba(243, 240, 236, 0.18), 0 10px 22px rgba(78, 28, 40, 0.45) !important;
     }
     .fc .fc-day-today .fc-daygrid-day-number {
-        color: var(--tf-text) !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        min-width: 26px !important;
+        height: 26px !important;
+        padding: 0 7px !important;
+        margin: 5px 6px !important;
+        border-radius: 999px !important;
+        background: #F3F0EC !important;
+        color: #180C10 !important;
         font-weight: 800 !important;
+        box-shadow: 0 2px 10px rgba(243, 240, 236, 0.34) !important;
     }
     .fc .fc-daygrid-event {
         border: none !important;

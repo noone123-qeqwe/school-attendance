@@ -65,6 +65,8 @@ class UnifiedCalendarUiTest extends TestCase
         $this->assertStringContainsString('id="scalTodayBtn"', $html);
         $this->assertStringContainsString('id="sdUpcomingWrap"', $html);
         $this->assertStringContainsString('id="scalTabCalendar"', $html);
+        $this->assertStringContainsString('aria-current="date"', $html);
+        $this->assertStringContainsString('class="scal-today-tag"', $html);
     }
 
     public function test_teacher_calendar_renders_native_oxblood_workspace_without_fullcalendar_cdn(): void
@@ -107,6 +109,8 @@ class UnifiedCalendarUiTest extends TestCase
         $this->assertStringContainsString('max-width: 359.98px', $html);
         $this->assertStringContainsString('id="tfRescheduleModal"', $html);
         $this->assertStringContainsString('Midterm Oral Defense', $html);
+        $this->assertStringContainsString('tf-cal-today-tag', $html);
+        $this->assertStringContainsString('tf-cal-dot is-today', $html);
         $this->assertStringNotContainsString('fullcalendar', strtolower($html));
     }
 
@@ -134,5 +138,7 @@ class UnifiedCalendarUiTest extends TestCase
         $this->assertStringContainsString('id="pfUpcomingWrap"', $html);
         $this->assertStringContainsString(route('parent.excuses.create_general'), $html);
         $this->assertStringContainsString('Institutional Wellness Day', $html);
+        $this->assertStringContainsString('aria-current="date"', $html);
+        $this->assertStringContainsString('class="scal-today-tag"', $html);
     }
 }

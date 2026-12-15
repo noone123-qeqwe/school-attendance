@@ -128,6 +128,7 @@
 
                     <div class="pf-cal-foot">
                         <div class="pf-cal-legend-inline" aria-label="Calendar legend">
+                            <span class="pf-cal-legend-item"><span class="pf-cal-dot" style="width:11px;height:11px;border-radius:3.5px;background:rgba(138,48,69,0.80);border:1.5px solid #F3F0EC;box-shadow:0 0 0 1px rgba(243,240,236,0.24);"></span> Today</span>
                             <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-present"></span> Present</span>
                             <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-late"></span> Late</span>
                             <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-excused"></span> Excused</span>

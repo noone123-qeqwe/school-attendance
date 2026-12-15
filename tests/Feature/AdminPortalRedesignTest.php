@@ -129,6 +129,8 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('aria-label="Monthly calendar"', $calendarHtml);
         $this->assertStringContainsString('id="hcalModalOverlay"', $calendarHtml);
         $this->assertStringContainsString('id="hcalDetailsModalOverlay"', $calendarHtml);
+        $this->assertStringContainsString('aria-current="date"', $calendarHtml);
+        $this->assertStringContainsString('class="af-cal-today-pill"', $calendarHtml);
         $this->assertSame(1, preg_match_all('/<h1\b/', $calendarHtml), 'Calendar should have exactly one <h1>.');
 
         $maintenanceHtml = $this->actingAs($admin)

@@ -146,6 +146,7 @@
 
             <div class="tf-cal-foot">
                 <div class="tf-cal-legend" aria-label="Calendar legend">
+                    <span class="tf-cal-legend-item"><span class="tf-cal-dot is-today"></span> Today</span>
                     <span class="tf-cal-legend-item"><span class="tf-cal-dot is-holiday"></span> Holiday</span>
                     <span class="tf-cal-legend-item"><span class="tf-cal-dot is-exam"></span> Exam</span>
                     <span class="tf-cal-legend-item"><span class="tf-cal-dot is-school_event"></span> School Event</span>
@@ -309,6 +310,7 @@
     const DATA_ENDPOINT = @js(route('teacher.calendar.data', absolute: false));
     const RESCHEDULE_BASE = @js(url('/teacher/calendar/reschedule'));
     const CSRF_TOKEN = @js(csrf_token());
+    const SERVER_TODAY = @js(now('Asia/Manila')->toDateString());
 
     let currentYear = {{ (int) $year }};
     let currentMonth = {{ (int) $month }};
@@ -417,8 +419,10 @@
         if (monthLabelEl) monthLabelEl.textContent = monthName + ' ' + currentYear;
 
         const now = new Date();
-        const isCurrentMonth = currentYear === now.getFullYear() && currentMonth === (now.getMonth() + 1);
-        const todayStr = monthKey(now.getFullYear(), now.getMonth() + 1) + '-' + pad2(now.getDate());
+        const clientTodayStr = monthKey(now.getFullYear(), now.getMonth() + 1) + '-' + pad2(now.getDate());
+        const todayStr = SERVER_TODAY || clientTodayStr;
+        const [todayY, todayM] = todayStr.split('-').map(Number);
+        const isCurrentMonth = currentYear === todayY && currentMonth === todayM;
         if (todayBtn) todayBtn.hidden = isCurrentMonth;
 
         if (!selectedDate || !selectedDate.startsWith(key)) {
@@ -466,11 +470,22 @@
             num.textContent = String(day);
             top.appendChild(num);
 
-            if (evts.length > 0) {
-                const cnt = document.createElement('span');
-                cnt.className = 'tf-cal-count-badge';
-                cnt.textContent = String(evts.length);
-                top.appendChild(cnt);
+            if (isToday || evts.length > 0) {
+                const topRight = document.createElement('span');
+                topRight.className = 'tf-cal-cell-top-right';
+                if (isToday) {
+                    const todayTag = document.createElement('span');
+                    todayTag.className = 'tf-cal-today-tag';
+                    todayTag.textContent = 'Today';
+                    topRight.appendChild(todayTag);
+                }
+                if (evts.length > 0) {
+                    const cnt = document.createElement('span');
+                    cnt.className = 'tf-cal-count-badge';
+                    cnt.textContent = String(evts.length);
+                    topRight.appendChild(cnt);
+                }
+                top.appendChild(topRight);
             }
             btn.appendChild(top);
 
@@ -611,9 +626,15 @@
 
         const visibleMap = groupByDate(filteredEvents());
         const dayEvents = visibleMap[dateStr] || [];
-        document.getElementById('tfAgendaDateSub').textContent = dayEvents.length
+        const isTodayAgenda = dateStr === SERVER_TODAY;
+        const leafEl = document.querySelector('#tfCalendarApp .tf-cal-leaf');
+        if (leafEl) leafEl.classList.toggle('is-today-leaf', isTodayAgenda);
+        const countLabel = dayEvents.length
             ? (dayEvents.length + ' scheduled ' + (dayEvents.length === 1 ? 'item' : 'items'))
             : 'No matching events on this date';
+        document.getElementById('tfAgendaDateSub').textContent = isTodayAgenda
+            ? ('Today · ' + countLabel)
+            : countLabel;
         document.getElementById('tfAgendaCountPill').textContent = dayEvents.length + ' ' + (dayEvents.length === 1 ? 'item' : 'items');
 
         const bodyEl = document.getElementById('tfAgendaBody');

@@ -122,6 +122,7 @@
                 @include('partials.calendar-month-grid')
 
                 <div class="scal-legend-bar" aria-label="Calendar legend">
+                    <span class="sf-legend-item"><span class="sf-legend-dot" style="width:11px;height:11px;border-radius:3.5px;background:rgba(138,48,69,0.80);border:1.5px solid #F3F0EC;box-shadow:0 0 0 1px rgba(243,240,236,0.24);"></span> Today</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-emerald);"></span> Present</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-amber);"></span> Late</span>
                     <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-danger);"></span> Absent</span>

@@ -3326,15 +3326,29 @@ body.tf-body.keyboard-open .tf-content {
 .tf-cal-cell.has-meeting { background: var(--tf-amber-bg); border-color: var(--tf-amber-border); }
 .tf-cal-cell.has-class { background: var(--tf-sky-bg); border-color: var(--tf-sky-border); }
 
-.tf-cal-cell.is-today {
-    border-color: var(--tf-rose);
-    box-shadow: inset 0 0 0 1px var(--tf-rose);
-}
-
 .tf-cal-cell.is-selected {
-    border-color: var(--tf-rose-bright) !important;
+    border-color: var(--tf-rose) !important;
     box-shadow: 0 0 0 2px var(--tf-brand-pill-bg), 0 6px 16px rgba(78, 28, 40, 0.28);
     background: var(--tf-surface-3);
+}
+
+/* High-visibility current-date spotlight (always clear even when unselected or holding events) */
+.tf-cal-cell.is-today,
+.tf-cal-cell.is-today.has-holiday,
+.tf-cal-cell.is-today.has-exam,
+.tf-cal-cell.is-today.has-school_event,
+.tf-cal-cell.is-today.has-meeting,
+.tf-cal-cell.is-today.has-class {
+    background: linear-gradient(155deg, rgba(138, 48, 69, 0.64) 0%, rgba(78, 28, 40, 0.52) 58%, rgba(36, 14, 21, 0.92) 100%) !important;
+    border: 2px solid #F3F0EC !important;
+    box-shadow: 0 0 0 3px rgba(243, 240, 236, 0.18), 0 10px 22px rgba(78, 28, 40, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.tf-cal-cell.is-today:hover {
+    background: linear-gradient(155deg, rgba(154, 55, 78, 0.74) 0%, rgba(92, 33, 47, 0.62) 58%, rgba(44, 17, 26, 0.94) 100%) !important;
+    border-color: #FFFFFF !important;
+}
+.tf-cal-cell.is-today.is-selected {
+    box-shadow: 0 0 0 3px rgba(243, 240, 236, 0.30), 0 12px 26px rgba(78, 28, 40, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .tf-cal-cell-top {
@@ -3342,6 +3356,28 @@ body.tf-body.keyboard-open .tf-content {
     align-items: center;
     justify-content: space-between;
     gap: 4px;
+}
+
+.tf-cal-cell-top-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.tf-cal-today-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(243, 240, 236, 0.16);
+    border: 1px solid rgba(243, 240, 236, 0.44);
+    color: #F3F0EC;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    line-height: 1.1;
 }
 
 .tf-cal-num {
@@ -3356,17 +3392,43 @@ body.tf-body.keyboard-open .tf-content {
     color: var(--tf-danger);
 }
 
-.tf-cal-cell.is-today .tf-cal-num {
+.tf-cal-cell.is-today .tf-cal-num,
+.tf-cal-cell.is-today.is-sunday .tf-cal-num {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 5px;
-    border-radius: 7px;
-    background: var(--tf-brand);
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #F3F0EC;
+    color: #180C10;
+    font-weight: 800;
+    box-shadow: 0 2px 10px rgba(243, 240, 236, 0.34);
+}
+
+.tf-cal-dot.is-today {
+    width: 11px;
+    height: 11px;
+    border-radius: 3.5px;
+    background: rgba(138, 48, 69, 0.80);
+    border: 1.5px solid #F3F0EC;
+    box-shadow: 0 0 0 1px rgba(243, 240, 236, 0.24);
+}
+
+.tf-cal-leaf.is-today-leaf {
+    background: #F3F0EC;
+    border-color: #F3F0EC;
+    color: #180C10;
+    box-shadow: 0 4px 14px rgba(243, 240, 236, 0.26);
+}
+.tf-cal-leaf.is-today-leaf .tf-cal-leaf-mon {
+    background: #5F2231;
     color: #FFFFFF;
-    font-weight: 700;
+}
+.tf-cal-leaf.is-today-leaf .tf-cal-leaf-day {
+    color: #180C10;
+    font-weight: 800;
 }
 
 .tf-cal-count-badge {
@@ -3794,6 +3856,8 @@ body.tf-body.keyboard-open .tf-content {
     .tf-cal-cell-top {
         justify-content: center;
     }
+    .tf-cal-cell-top-right,
+    .tf-cal-today-tag,
     .tf-cal-count-badge,
     .tf-cal-chips,
     .tf-cal-more {
@@ -3802,17 +3866,22 @@ body.tf-body.keyboard-open .tf-content {
     .tf-cal-mobile-dots {
         display: flex;
     }
-    .tf-cal-cell.is-selected {
+    .tf-cal-cell.is-selected:not(.is-today) {
         background: var(--tf-brand) !important;
         border-color: rgba(216, 190, 196, 0.58) !important;
         color: #FFFFFF !important;
     }
-    .tf-cal-cell.is-selected .tf-cal-num {
+    .tf-cal-cell.is-selected:not(.is-today) .tf-cal-num {
         background: transparent;
         color: #FFFFFF;
         min-width: auto;
         height: auto;
         padding: 0;
+    }
+    .tf-cal-cell.is-today .tf-cal-num {
+        min-width: 22px;
+        height: 22px;
+        font-size: 11.5px;
     }
     .tf-cal-cell.is-selected .tf-cal-mobile-dot {
         box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);

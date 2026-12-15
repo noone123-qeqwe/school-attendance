@@ -296,6 +296,13 @@
         background: transparent;
         border-color: transparent;
     }
+    .af-cal-tile-head {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+    }
     .af-cal-day-num {
         font-size: 13px;
         font-weight: 700;
@@ -303,15 +310,22 @@
         color: var(--af-text);
         line-height: 1;
     }
+    .af-cal-today-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: rgba(243, 240, 236, 0.16);
+        border: 1px solid rgba(243, 240, 236, 0.44);
+        color: #F3F0EC;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        line-height: 1.1;
+        flex-shrink: 0;
+    }
     .af-cal-tile.sunday .af-cal-day-num { color: var(--af-danger); }
-    .af-cal-tile.today {
-        background: var(--af-brand-pill-bg);
-        border: 1.5px solid var(--af-rose);
-        box-shadow: 0 0 0 2px rgba(216, 190, 196, 0.14);
-    }
-    .af-cal-tile.today .af-cal-day-num {
-        color: var(--af-rose-bright);
-    }
     .af-cal-tile:focus-visible,
     .af-cal-arrow:focus-visible,
     .af-cal-agenda-item:focus-visible {
@@ -326,6 +340,42 @@
     .af-cal-tile.holiday-day .af-cal-day-num,
     .af-cal-tile.has-event .af-cal-day-num {
         color: var(--af-danger);
+    }
+    /* High-visibility current-date spotlight (takes precedence over event/holiday fill) */
+    .af-cal-tile.today,
+    .af-cal-tile.today.holiday-day,
+    .af-cal-tile.today.has-event {
+        background: linear-gradient(155deg, rgba(138, 48, 69, 0.64) 0%, rgba(78, 28, 40, 0.52) 58%, rgba(36, 14, 21, 0.92) 100%);
+        border: 2px solid #F3F0EC;
+        box-shadow: 0 0 0 3px rgba(243, 240, 236, 0.18), 0 10px 22px rgba(78, 28, 40, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .af-cal-tile.today:hover {
+        background: linear-gradient(155deg, rgba(154, 55, 78, 0.74) 0%, rgba(92, 33, 47, 0.62) 58%, rgba(44, 17, 26, 0.94) 100%);
+        border-color: #FFFFFF;
+    }
+    .af-cal-tile.today .af-cal-day-num,
+    .af-cal-tile.today.sunday .af-cal-day-num,
+    .af-cal-tile.today.holiday-day .af-cal-day-num,
+    .af-cal-tile.today.has-event .af-cal-day-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 26px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #F3F0EC;
+        color: #180C10;
+        font-weight: 800;
+        box-shadow: 0 2px 10px rgba(243, 240, 236, 0.34);
+    }
+    .af-cal-legend-dot.is-today {
+        width: 11px;
+        height: 11px;
+        border-radius: 3.5px;
+        background: rgba(138, 48, 69, 0.80);
+        border: 1.5px solid #F3F0EC;
+        box-shadow: 0 0 0 1px rgba(243, 240, 236, 0.24);
     }
     .af-cal-tile-pill {
         width: 100%;
@@ -514,7 +564,10 @@
             justify-content: center;
             border-radius: 9px;
         }
+        .af-cal-tile-head { justify-content: center; }
+        .af-cal-today-pill { display: none; }
         .af-cal-day-num { font-size: 12px; }
+        .af-cal-tile.today .af-cal-day-num { min-width: 24px; height: 24px; font-size: 12px; }
         .af-cal-tile-pill { display: none; }
         .af-cal-dots { margin-top: 6px; }
         .af-cal-legend { justify-content: flex-start; gap: 10px 14px; }
@@ -537,8 +590,9 @@
     $hcalPrev = $hcalStart->copy()->subMonth();
     $hcalNext = $hcalStart->copy()->addMonth();
     $hcalStartDow = $hcalStart->dayOfWeek;
-    $hcalIsCurrentMonth = (now()->year == $calYear && now()->month == $calMonth);
-    $hcalToday = now()->day;
+    $hcalNow = now('Asia/Manila');
+    $hcalIsCurrentMonth = ($hcalNow->year == $calYear && $hcalNow->month == $calMonth);
+    $hcalToday = $hcalNow->day;
     $isAuditor = (auth()->user()?->admin_sub_role ?? '') === 'auditor';
     $hcalMonthItems = collect($hcalEventsMap ?? [])
         ->filter(fn ($events, $dateKey) => str_starts_with((string) $dateKey, $hcalStart->format('Y-m')))
@@ -568,7 +622,7 @@
                     </button>
                 </form>
             @endunless
-            <a href="?hcal_year={{ now()->year }}&hcal_month={{ now()->month }}" class="af-btn af-btn-ghost">
+            <a href="?hcal_year={{ $hcalNow->year }}&hcal_month={{ $hcalNow->month }}" class="af-btn af-btn-ghost">
                 <i class="bi bi-calendar-check me-1" aria-hidden="true"></i> Today
             </a>
             @unless($isAuditor)
@@ -637,8 +691,13 @@
                     if ($hasEvents) $cls .= ' has-event';
                     if ($isHoliday) $cls .= ' holiday-day';
                 @endphp
-                <button type="button" class="af-cal-tile{{ $cls }}" onclick="openHcalDateDetails('{{ $dateKey }}', '{{ $formattedDate }}')" aria-label="{{ $formattedDate }}{{ $isToday ? ', today' : '' }}{{ $hasEvents ? ', ' . count($dayEvents) . ' scheduled ' . \Illuminate\Support\Str::plural('item', count($dayEvents)) : ', no scheduled events' }}" title="{{ $hasEvents ? collect($dayEvents)->pluck('name')->join(', ') : 'View or add events' }}">
-                    <span class="af-cal-day-num">{{ $d }}</span>
+                <button type="button" class="af-cal-tile{{ $cls }}" @if($isToday) aria-current="date" @endif onclick="openHcalDateDetails('{{ $dateKey }}', '{{ $formattedDate }}')" aria-label="{{ $formattedDate }}{{ $isToday ? ', today' : '' }}{{ $hasEvents ? ', ' . count($dayEvents) . ' scheduled ' . \Illuminate\Support\Str::plural('item', count($dayEvents)) : ', no scheduled events' }}" title="{{ $hasEvents ? collect($dayEvents)->pluck('name')->join(', ') : 'View or add events' }}">
+                    <span class="af-cal-tile-head">
+                        <span class="af-cal-day-num">{{ $d }}</span>
+                        @if($isToday)
+                            <span class="af-cal-today-pill">Today</span>
+                        @endif
+                    </span>
                     @if($hasEvents)
                         <span class="af-cal-tile-pill">{{ $dayEvents[0]['name'] ?? 'Event' }}</span>
                         <span class="af-cal-dots">
@@ -652,6 +711,7 @@
         </div>
 
         <div class="af-cal-legend">
+            <div class="af-cal-legend-item"><span class="af-cal-legend-dot is-today"></span> Today</div>
             <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-danger);"></span> National</div>
             <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-amber);"></span> Local</div>
             <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-rose);"></span> School</div>
