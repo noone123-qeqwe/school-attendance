@@ -64,14 +64,18 @@ class TeacherSettingsRedesignTest extends TestCase
         $this->assertStringContainsString('settings-sidebar-brand', $sidebarHtml);
         $this->assertStringContainsString('settings-sidebar-nav', $sidebarHtml);
 
-        // Dashboard navigation belongs in the page header, outside the settings sidebar.
+        // Dashboard navigation sits immediately before the Settings title in the top bar.
         $sidebarBackLinks = $xpath->query('.//a[contains(@class, "settings-sidebar-back-btn")]', $sidebarNode);
         $this->assertSame(0, $sidebarBackLinks->length);
         $this->assertStringNotContainsString('Back to Dashboard', $sidebarText);
-        $headerBackLink = $xpath->query('//header[contains(@class, "teacher-settings-heading")]//a[@id="teacherBackToDashboardLink"]')->item(0);
+        $headerBackLink = $xpath->query('//header[@id="topHeader"]//div[contains(@class, "tf-topbar-left")]/a[@id="teacherBackToDashboardLink"]')->item(0);
         $this->assertNotNull($headerBackLink);
         $this->assertSame(route('teacher.dashboard'), $headerBackLink->getAttribute('href'));
-        $this->assertStringContainsString('Back to Dashboard', $headerBackLink->textContent ?? '');
+        $this->assertSame('Back to Dashboard', $headerBackLink->getAttribute('aria-label'));
+        $this->assertStringContainsString('tf-settings-dashboard-back', $headerBackLink->getAttribute('class'));
+        $this->assertNotNull($xpath->query('//header[@id="topHeader"]//a[@id="teacherBackToDashboardLink"]/following-sibling::div[contains(@class, "tf-topbar-brand-copy")]')->item(0));
+        $this->assertNull($xpath->query('//header[contains(@class, "teacher-settings-heading")]//a[@id="teacherBackToDashboardLink"]')->item(0));
+        $this->assertNull($xpath->query('//header[@id="topHeader"]//a[contains(@class, "mobile-back-btn")]')->item(0));
 
         // Teacher-specific Settings items present
         foreach ([
