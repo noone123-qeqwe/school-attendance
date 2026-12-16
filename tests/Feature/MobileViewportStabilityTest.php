@@ -9,7 +9,7 @@ class MobileViewportStabilityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_android_native_wrapper_enforces_persistent_edge_to_edge_without_immersive_shift(): void
+    public function test_android_native_wrapper_and_pwa_enforce_immersive_fullscreen(): void
     {
         $mainActivity = file_get_contents(base_path('apps/android_app/app/src/main/java/com/school/attendance/MainActivity.java'));
         $this->assertIsString($mainActivity);
@@ -19,16 +19,18 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('window.setNavigationBarColor(Color.TRANSPARENT)', $mainActivity);
         $this->assertStringContainsString('setStatusBarContrastEnforced(false)', $mainActivity);
         $this->assertStringContainsString('setNavigationBarContrastEnforced(false)', $mainActivity);
-        $this->assertStringContainsString('applyPersistentSystemBars()', $mainActivity);
-        $this->assertStringContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
-        $this->assertStringNotContainsString('controller.hide(WindowInsetsCompat.Type.systemBars())', $mainActivity);
-        $this->assertStringContainsString('WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()', $mainActivity);
+        $this->assertStringContainsString('applyImmersiveSystemBars()', $mainActivity);
+        $this->assertStringContainsString('scheduleImmersiveSystemBars()', $mainActivity);
+        $this->assertStringContainsString('WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
+        $this->assertStringContainsString('controller.hide(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertStringNotContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertStringContainsString('WindowInsetsCompat.Type.displayCutout()', $mainActivity);
         $this->assertStringContainsString('lp.setFitInsetsTypes(0)', $mainActivity);
         $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(root,', $mainActivity);
         $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> WindowInsetsCompat.CONSUMED)', $mainActivity);
         $this->assertStringContainsString('view.setPadding(0, 0, 0, keyboard)', $mainActivity);
         $this->assertStringContainsString('pushSafeAreaInsetsToWebView()', $mainActivity);
-        $this->assertStringContainsString('SYSTEM_UI_FLAG_LAYOUT_STABLE', $mainActivity);
+        $this->assertStringContainsString('SYSTEM_UI_FLAG_IMMERSIVE_STICKY', $mainActivity);
         $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
         $this->assertStringContainsString('getStableViewportHeight', $mainActivity);
         $this->assertStringNotContainsString('Math.max(imeHeight, navHeight)', $mainActivity);
@@ -39,6 +41,7 @@ class MobileViewportStabilityTest extends TestCase
 
         $baseTheme = file_get_contents(base_path('apps/android_app/app/src/main/res/values/themes.xml'));
         $this->assertIsString($baseTheme);
+        $this->assertStringContainsString('<item name="android:windowFullscreen">true</item>', $baseTheme);
         $this->assertStringContainsString('<item name="android:statusBarColor">@android:color/transparent</item>', $baseTheme);
         $this->assertStringContainsString('<item name="android:navigationBarColor">@android:color/transparent</item>', $baseTheme);
 
@@ -50,6 +53,11 @@ class MobileViewportStabilityTest extends TestCase
         $v30Theme = file_get_contents(base_path('apps/android_app/app/src/main/res/values-v30/themes.xml'));
         $this->assertIsString($v30Theme);
         $this->assertStringContainsString('<item name="android:windowLayoutInDisplayCutoutMode">always</item>', $v30Theme);
+
+        $webManifest = json_decode((string) file_get_contents(public_path('manifest.json')), true);
+        $this->assertIsArray($webManifest);
+        $this->assertSame('fullscreen', $webManifest['display'] ?? null);
+        $this->assertSame('fullscreen', $webManifest['display_override'][0] ?? null);
     }
 
     public function test_auth_pages_and_global_shells_use_three_zone_fixed_mobile_app_shell(): void

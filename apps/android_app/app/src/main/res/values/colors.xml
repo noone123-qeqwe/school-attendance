@@ -1,8 +1,8 @@
 <resources>
-    <color name="primary">#110A0A</color>
-    <color name="primary_dark">#0E0609</color>
+    <color name="primary">#0E0709</color>
+    <color name="primary_dark">#0E0709</color>
     <color name="accent">#CFA46F</color>
-    <color name="background">#110A0A</color>
+    <color name="background">#0E0709</color>
     <color name="launch_error_text">#F3E7CD</color>
     <color name="ic_launcher_background">#4A121C</color>
 </resources>

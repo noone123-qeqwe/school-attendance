@@ -1,5 +1,5 @@
 const APP_VERSION = '9.1.187';
-const CACHE_VERSION = 'v20261209001';
+const CACHE_VERSION = 'v20261216001';
 const CACHE_NAME = `attendance-${CACHE_VERSION}`;
 const STATIC_CACHE_NAME = CACHE_NAME;
 const RUNTIME_CACHE_NAME = `attendance-runtime-${CACHE_VERSION}`;
@@ -101,7 +101,7 @@ self.addEventListener('fetch', (event) => {
     // 5. Connectivity probes — always bypass SW cache (network-only)
     if (url.pathname === '/api/ping' ||
         url.pathname === '/up' ||
-        (url.pathname === '/manifest.json' && url.search.includes('_t='))) {
+        url.pathname === '/manifest.json') {
         event.respondWith(
             fetch(request, { cache: 'no-store' })
         );
