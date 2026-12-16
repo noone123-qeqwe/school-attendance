@@ -1,7 +1,34 @@
 #!/bin/sh
 set -e
+umask 0002
 
 echo "🚀 Starting Smart Classroom Attendance System..."
+
+run_as_www_data() {
+    if [ "$(id -u)" -eq 0 ]; then
+        if command -v su-exec >/dev/null 2>&1; then
+            su-exec www-data:www-data "$@"
+        else
+            echo "su-exec is required to drop privileges to www-data." >&2
+            exit 1
+        fi
+    else
+        "$@"
+    fi
+}
+
+exec_as_www_data() {
+    if [ "$(id -u)" -eq 0 ]; then
+        if command -v su-exec >/dev/null 2>&1; then
+            exec su-exec www-data:www-data "$@"
+        else
+            echo "su-exec is required to drop privileges to www-data." >&2
+            exit 1
+        fi
+    else
+        exec "$@"
+    fi
+}
 
 APP_PROCESS_ROLE="${APP_PROCESS_ROLE:-all}"
 case "$APP_PROCESS_ROLE" in
@@ -81,14 +108,8 @@ mkdir -p /var/www/html/storage/logs \
          /var/www/html/storage/app/public \
          /var/www/html/bootstrap/cache
 
-# Ensure write permissions
-chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
-touch /var/www/html/version.json 2>/dev/null || true
-chown www-data:www-data /var/www/html/version.json /var/www/html/package.json /var/www/html/public/manifest.json /var/www/html/public/sw.js 2>/dev/null || true
-chmod 664 /var/www/html/version.json /var/www/html/package.json /var/www/html/public/manifest.json /var/www/html/public/sw.js 2>/dev/null || true
-
 # Synchronize live deployed git commit into version.json if provided by cloud environment
+# (run before chown so sed -i does not leave version.json owned by root)
 DEPLOY_COMMIT="${RENDER_GIT_COMMIT:-${RAILWAY_GIT_COMMIT_SHA:-${VERCEL_GIT_COMMIT_SHA:-${GITHUB_SHA:-${APP_COMMIT:-}}}}}"
 if [ -n "$DEPLOY_COMMIT" ] && [ -f /var/www/html/version.json ]; then
     SHORT_COMMIT=$(echo "$DEPLOY_COMMIT" | cut -c1-7)
@@ -110,7 +131,7 @@ export MAIL_ENCRYPTION="${MAIL_ENCRYPTION:-tls}"
 export MAIL_FROM_NAME="${MAIL_FROM_NAME:-Smart Classroom Attendance System}"
 export BREVO_API_KEY="${BREVO_API_KEY:-}"
 
-# Run storage symlink
+# Run storage symlink as root (public/ is owned by root in the image)
 echo "🔗 Ensuring storage symlink..."
 php artisan storage:link || true
 
@@ -123,13 +144,25 @@ if [ "$DB_CONNECTION" = "sqlite" ]; then
     chmod -R 775 "$(dirname "$DB_FILE")"
 fi
 
+# Ensure write permissions and www-data ownership across all runtime paths
+# (prevents root-owned file-cache shards or logs from blocking PHP-FPM www-data workers)
+touch /var/www/html/storage/logs/laravel.log \
+      /var/www/html/storage/logs/scheduler.log \
+      /var/www/html/storage/logs/queue.log 2>/dev/null || true
+chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+chmod -R u+rwX,g+rwX,o-w /var/www/html/storage /var/www/html/bootstrap/cache
+find /var/www/html/storage /var/www/html/bootstrap/cache -type d -exec chmod g+s {} + 2>/dev/null || true
+touch /var/www/html/version.json 2>/dev/null || true
+chown www-data:www-data /var/www/html/version.json /var/www/html/package.json /var/www/html/public/manifest.json /var/www/html/public/sw.js 2>/dev/null || true
+chmod 664 /var/www/html/version.json /var/www/html/package.json /var/www/html/public/manifest.json /var/www/html/public/sw.js 2>/dev/null || true
+
 # Run database migrations once in the combined role, or through an explicit
 # migrate release process before starting horizontally scaled web replicas.
 if [ "$RUN_MIGRATIONS" = "true" ] && { [ -n "$DB_HOST" ] || [ -n "$DATABASE_URL" ] || [ -n "$DB_URL" ] || [ -n "$MYSQLHOST" ] || [ -n "$MYSQL_URL" ] || [ "$DB_CONNECTION" = "sqlite" ]; }; then
     echo "🗄️ Database configured, running migrations..."
     RETRY_COUNT=0
     MAX_RETRIES=6
-    until php artisan migrate --force; do
+    until run_as_www_data php artisan migrate --force; do
         RETRY_COUNT=$((RETRY_COUNT+1))
         if [ "$RETRY_COUNT" -ge "$MAX_RETRIES" ]; then
             echo "Database migrations failed after $MAX_RETRIES attempts." >&2
@@ -150,12 +183,12 @@ if [ "$APP_PROCESS_ROLE" = "migrate" ]; then
     exit 0
 fi
 
-# Optimize the framework once. `optimize` already caches config, routes, views,
-# and events, so separate event/view cache commands only repeated the work.
+# Optimize the framework once as www-data so cached config, routes, events, and
+# compiled views are owned by www-data rather than root.
 echo "⚡ Optimizing Laravel for production..."
-php artisan config:clear || true
-php artisan view:clear || true
-php artisan optimize || true
+run_as_www_data php artisan config:clear || true
+run_as_www_data php artisan view:clear || true
+run_as_www_data php artisan optimize || true
 
 case "$APP_PROCESS_ROLE" in
     worker)
@@ -188,19 +221,28 @@ case "$APP_PROCESS_ROLE" in
             fi
         fi
         echo "📨 Starting dedicated Laravel queue worker..."
-        exec php artisan queue:work --sleep="${QUEUE_SLEEP:-3}" --tries="${QUEUE_TRIES:-3}" --backoff="${QUEUE_BACKOFF:-5}" --timeout="$QUEUE_TIMEOUT" --max-jobs="${QUEUE_MAX_JOBS:-1000}" --max-time="${QUEUE_MAX_TIME:-3600}" --memory="${QUEUE_MEMORY:-192}"
+        exec_as_www_data php artisan queue:work --sleep="${QUEUE_SLEEP:-3}" --tries="${QUEUE_TRIES:-3}" --backoff="${QUEUE_BACKOFF:-5}" --timeout="$QUEUE_TIMEOUT" --max-jobs="${QUEUE_MAX_JOBS:-1000}" --max-time="${QUEUE_MAX_TIME:-3600}" --memory="${QUEUE_MEMORY:-192}"
         ;;
     scheduler)
         echo "⏱️ Starting dedicated Laravel scheduler..."
-        exec php artisan schedule:work
+        exec_as_www_data php artisan schedule:work
         ;;
     cron)
         echo "⏱️ Running scheduled Laravel tasks..."
-        exec php artisan schedule:run
+        exec_as_www_data php artisan schedule:run
         ;;
     reverb)
         echo "🔌 Starting Laravel Reverb..."
-        exec php artisan reverb:start --host="$REVERB_SERVER_HOST" --port="$REVERB_SERVER_PORT"
+        case "$REVERB_SERVER_PORT" in
+            ''|*[!0-9]*) exec_as_www_data php artisan reverb:start --host="$REVERB_SERVER_HOST" --port="$REVERB_SERVER_PORT" ;;
+            *)
+                if [ "$REVERB_SERVER_PORT" -ge 1024 ]; then
+                    exec_as_www_data php artisan reverb:start --host="$REVERB_SERVER_HOST" --port="$REVERB_SERVER_PORT"
+                else
+                    exec php artisan reverb:start --host="$REVERB_SERVER_HOST" --port="$REVERB_SERVER_PORT"
+                fi
+                ;;
+        esac
         ;;
 esac
 
@@ -222,21 +264,12 @@ chmod 666 /var/run/php-fpm.sock 2>/dev/null || true
 # deployments should use separate web, worker, and scheduler process roles.
 if [ "$APP_PROCESS_ROLE" = "all" ]; then
     echo "⏱️ Starting Laravel Scheduler Worker..."
-    (
-        while true; do
-            php artisan schedule:work >> /var/www/html/storage/logs/scheduler.log 2>&1 || true
-            sleep 5
-        done
-    ) &
+    run_as_www_data sh -c 'umask 0002; while true; do php artisan schedule:work >> /var/www/html/storage/logs/scheduler.log 2>&1 || true; sleep 5; done' &
 
     if [ "${QUEUE_CONNECTION:-sync}" != "sync" ]; then
         echo "📨 Starting Laravel Queue Worker..."
-        (
-            while true; do
-                php artisan queue:work --sleep="${QUEUE_SLEEP:-3}" --tries="${QUEUE_TRIES:-3}" --backoff="${QUEUE_BACKOFF:-5}" --timeout="${QUEUE_TIMEOUT:-90}" --max-jobs="${QUEUE_MAX_JOBS:-1000}" --max-time="${QUEUE_MAX_TIME:-3600}" --memory="${QUEUE_MEMORY:-192}" >> /var/www/html/storage/logs/queue.log 2>&1 || true
-                sleep 2
-            done
-        ) &
+        run_as_www_data sh -c 'umask 0002; while true; do php artisan queue:work --sleep="$1" --tries="$2" --backoff="$3" --timeout="$4" --max-jobs="$5" --max-time="$6" --memory="$7" >> /var/www/html/storage/logs/queue.log 2>&1 || true; sleep 2; done' \
+            sh "${QUEUE_SLEEP:-3}" "${QUEUE_TRIES:-3}" "${QUEUE_BACKOFF:-5}" "${QUEUE_TIMEOUT:-90}" "${QUEUE_MAX_JOBS:-1000}" "${QUEUE_MAX_TIME:-3600}" "${QUEUE_MEMORY:-192}" &
     else
         echo "⏭️ Queue worker disabled because QUEUE_CONNECTION=sync."
     fi

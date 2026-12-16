@@ -4,7 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
-    <meta name="theme-color" content="#1e1014">
+    <meta name="theme-color" content="#130d0f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>@yield('page-title') ({{ $status }}) · {{ config('app.name') }}</title>
     <script @cspNonce src="{{ asset('js/viewport-lock.js') }}"></script>
     <style>
@@ -25,8 +28,10 @@
         }
         header {
             padding: calc(12px + var(--oc-sat-static, env(safe-area-inset-top))) var(--right) 12px var(--left);
-            background: #1e1014;
-            border-bottom: 1px solid #442a30;
+            background: rgba(30, 16, 20, 0.72);
+            backdrop-filter: blur(20px) saturate(165%);
+            -webkit-backdrop-filter: blur(20px) saturate(165%);
+            border-bottom: 1px solid rgba(219, 207, 207, 0.12);
         }
         header > div, .brand, .action {
             display: flex;
@@ -98,7 +103,7 @@
                 <span>Osmeña Colleges<small>{{ config('app.name') }}</small></span>
             </a>
             @if($status === 500 && !auth()->hasUser())
-                <a class="action secondary" href="{{ route('login') }}">Sign in</a>
+                <a class="action secondary" href="{{ \Illuminate\Support\Facades\Route::has('login') ? route('login') : url('/login') }}">Sign in</a>
             @endif
         </div>
     </header>

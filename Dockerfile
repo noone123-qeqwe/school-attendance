@@ -5,6 +5,7 @@ RUN apk add --no-cache \
     nginx \
     curl \
     git \
+    su-exec \
     libpng-dev \
     libjpeg-turbo-dev \
     libwebp-dev \

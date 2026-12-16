@@ -1,0 +1,171 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Tests\TestCase;
+
+class ProductionLoginCacheAndErrorLayoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private ?string $tempCacheDir = null;
+
+    protected function tearDown(): void
+    {
+        if ($this->tempCacheDir !== null && File::isDirectory($this->tempCacheDir)) {
+            File::deleteDirectory($this->tempCacheDir);
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_docker_entrypoint_drops_all_artisan_processes_to_www_data_and_uses_lf_endings(): void
+    {
+        $dockerfile = file_get_contents(base_path('Dockerfile'));
+        $startScript = file_get_contents(base_path('docker/start.sh'));
+
+        $this->assertIsString($dockerfile);
+        $this->assertIsString($startScript);
+
+        // Must use Unix LF endings so Alpine /bin/sh never fails on CRLF shebangs.
+        $this->assertStringNotContainsString("\r\n", $startScript);
+
+        // su-exec must be installed in the container image for privilege dropping.
+        $this->assertMatchesRegularExpression('/apk\s+add\b[^&]*\bsu-exec\b/s', $dockerfile);
+
+        // Runtime must set group-writable umask and drop to www-data:www-data for all Artisan workloads.
+        $this->assertStringContainsString('umask 0002', $startScript);
+        $this->assertStringContainsString('su-exec www-data:www-data', $startScript);
+        $this->assertStringContainsString('until run_as_www_data php artisan migrate --force; do', $startScript);
+        $this->assertStringContainsString('run_as_www_data php artisan optimize || true', $startScript);
+        $this->assertStringContainsString('exec_as_www_data php artisan schedule:work', $startScript);
+        $this->assertStringContainsString('exec_as_www_data php artisan schedule:run', $startScript);
+        $this->assertStringContainsString('exec_as_www_data php artisan queue:work', $startScript);
+
+        // Background all-in-one scheduler and queue loops must also execute under www-data
+        // so root-owned file-cache shards (storage/framework/cache/data/xx/yy) are never created.
+        $this->assertMatchesRegularExpression('/run_as_www_data\s+sh\s+-c\s+.*php artisan schedule:work/', $startScript);
+        $this->assertMatchesRegularExpression('/run_as_www_data\s+sh\s+-c\s+.*php artisan queue:work/', $startScript);
+
+        // No bare root invocations of schedule/queue/optimize/migrate remain.
+        $this->assertDoesNotMatchRegularExpression('/^\s*(?:exec\s+)?php artisan (?:migrate|optimize|config:clear|view:clear|schedule:work|schedule:run|queue:work)\b/m', $startScript);
+
+        // version.json commit sync runs before chown so sed -i cannot leave it root-owned.
+        $sedPos = strpos($startScript, 'sed -i "s/\\"commit\\"');
+        $chownVersionPos = strpos($startScript, 'chown www-data:www-data /var/www/html/version.json');
+        $this->assertNotFalse($sedPos);
+        $this->assertNotFalse($chownVersionPos);
+        $this->assertLessThan($chownVersionPos, $sedPos);
+    }
+
+    public function test_login_with_file_cache_store_handles_failed_and_successful_attempts_without_500(): void
+    {
+        $this->tempCacheDir = storage_path('framework/testing/file-cache-' . bin2hex(random_bytes(6)));
+        File::ensureDirectoryExists($this->tempCacheDir);
+
+        config([
+            'cache.default' => 'file',
+            'cache.stores.file.path' => $this->tempCacheDir,
+            'cache.stores.file.lock_path' => $this->tempCacheDir,
+        ]);
+        Cache::forgetDriver('file');
+
+        $student = User::forceCreate([
+            'name' => 'Ibn Kervi J. Amatos',
+            'role' => 'student',
+            'student_number' => '0703250',
+            'email' => 'student0703250@example.com',
+            'password' => Hash::make('Str0ng!Pass2026'),
+            'course' => 'BSCS',
+            'year_level' => 4,
+            'semester' => 1,
+            'section' => 'A',
+            'is_active' => true,
+            'student_registration_pending' => false,
+            'must_change_password' => false,
+        ]);
+
+        // 1. Wrong password exercises ThrottleRequests (FileStore::add) + AccountLockoutService (FileStore::lock + put).
+        $failedResponse = $this->from(route('login'))->post(route('login.submit'), [
+            'identifier' => '0703250',
+            'password' => 'WrongPassword123!',
+            'remember' => '1',
+            'website_hp' => '',
+            'device_key' => 'test-device-key-0703250',
+            'device_fingerprint' => 'test-device-fp-0703250',
+            'device_model' => 'Windows PC',
+            'device_metadata' => json_encode(['screen_res' => '1920x1080', 'cores' => 8]),
+        ]);
+
+        $failedResponse->assertRedirect(route('login'));
+        $failedResponse->assertSessionHasErrors('identifier');
+        $this->assertGuest();
+
+        // 2. Valid credentials succeed cleanly through the file-backed rate limiter and device binding service.
+        $successResponse = $this->from(route('login'))->post(route('login.submit'), [
+            'identifier' => '0703250',
+            'password' => 'Str0ng!Pass2026',
+            'remember' => '1',
+            'website_hp' => '',
+            'device_key' => 'test-device-key-0703250',
+            'device_fingerprint' => 'test-device-fp-0703250',
+            'device_model' => 'Windows PC',
+            'device_metadata' => json_encode(['screen_res' => '1920x1080', 'cores' => 8]),
+        ]);
+
+        $successResponse->assertRedirect(route('home'));
+        $this->assertAuthenticatedAs($student);
+    }
+
+    public function test_guest_header_styles_and_dimensions_exist_in_base_stylesheet_and_layout(): void
+    {
+        $premiumCss = file_get_contents(public_path('css/premium.css'));
+        $appLayout = file_get_contents(resource_path('views/layouts/app.blade.php'));
+
+        $this->assertIsString($premiumCss);
+        $this->assertIsString($appLayout);
+
+        foreach ([
+            '.top-header.guest',
+            '.guest-header',
+            '.guest-brand-link',
+            '.guest-brand-crest',
+            '.guest-brand-copy',
+            '.guest-header-text',
+            '.guest-header-sub',
+            '.guest-signin-pill',
+        ] as $selector) {
+            $this->assertStringContainsString($selector, $premiumCss);
+        }
+
+        $this->assertMatchesRegularExpression('/\.guest-brand-crest\s*\{[^}]*width:\s*34px;[^}]*height:\s*34px;/s', $premiumCss);
+        $this->assertMatchesRegularExpression('/<img[^>]*width="34"[^>]*height="34"[^>]*class="guest-brand-crest"/', $appLayout);
+    }
+
+    public function test_error_pages_render_self_contained_layout_with_constrained_crest_and_translucent_bar_meta(): void
+    {
+        $views = [
+            ['view' => 'errors.500', 'data' => [], 'heading' => 'Something Went Wrong'],
+            ['view' => 'errors.503', 'data' => [], 'heading' => 'Service Unavailable'],
+            ['view' => 'errors.419', 'data' => [], 'heading' => 'Session Expired'],
+            ['view' => 'errors.404', 'data' => [], 'heading' => 'Page Not Found'],
+            ['view' => 'errors.403', 'data' => ['exception' => new AccessDeniedHttpException('')], 'heading' => "You don't have access to this page"],
+        ];
+
+        foreach ($views as $case) {
+            $html = view($case['view'], $case['data'])->render();
+
+            $this->assertStringContainsString($case['heading'], $html);
+            $this->assertStringContainsString('width="42" height="42"', $html);
+            $this->assertStringContainsString('apple-mobile-web-app-status-bar-style" content="black-translucent"', $html);
+            $this->assertStringContainsString('backdrop-filter:', $html);
+            $this->assertStringNotContainsString('guest-brand-crest', $html);
+        }
+    }
+}

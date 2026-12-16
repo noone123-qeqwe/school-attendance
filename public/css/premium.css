@@ -240,8 +240,109 @@ body {
     transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .top-header.mini { left: var(--sidebar-mini); }
-.top-header.guest { left: 0; }
+.top-header.guest {
+    left: 0;
+    height: calc(64px + var(--sat, env(safe-area-inset-top, 0px)));
+    padding: var(--sat, env(safe-area-inset-top, 0px)) max(20px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(20px, var(--sal, env(safe-area-inset-left, 0px)));
+    background: var(--oc-topbar, rgba(14, 7, 9, 0.72));
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    border-bottom: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    box-shadow: 0 4px 20px rgba(6, 1, 3, 0.45);
+    gap: 12px;
+}
+.guest-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    gap: 12px;
+    min-width: 0;
+}
+.guest-brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    text-decoration: none;
+    color: var(--oc-text, #F3F0EC);
+    min-width: 0;
+}
+.guest-brand-link:hover,
+.guest-brand-link:focus-visible {
+    color: #FFFFFF;
+    text-decoration: none;
+}
+.guest-brand-crest {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid var(--oc-border-accent, rgba(216, 190, 196, 0.30));
+    box-shadow: 0 4px 12px rgba(6, 1, 3, 0.5);
+    flex-shrink: 0;
+}
+.guest-brand-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.guest-header-text {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--oc-text, #F3F0EC);
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.guest-header-sub {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--oc-text-muted, #A39698);
+    line-height: 1.2;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.guest-signin-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
+    color: var(--oc-text, #F3F0EC);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+.guest-signin-pill:hover,
+.guest-signin-pill:focus-visible {
+    background: var(--oc-brand-hover, #5F2231);
+    border-color: rgba(216, 190, 196, 0.48);
+    color: #FFFFFF;
+    text-decoration: none;
+    transform: translateY(-1px);
+}
 @media (max-width: 768px) { .top-header, .top-header.mini { left: 0; padding: 0 16px; } }
+@media (max-width: 480px) {
+    .top-header.guest {
+        padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px)));
+        height: calc(58px + var(--sat, env(safe-area-inset-top, 0px)));
+    }
+    .guest-brand-crest { width: 30px; height: 30px; }
+    .guest-header-text { font-size: 0.84rem; }
+    .guest-header-sub { font-size: 0.68rem; }
+    .guest-signin-pill { padding: 6px 11px; font-size: 0.75rem; }
+}
 
 .header-left { display: flex; align-items: center; gap: 16px; }
 .header-right { display: flex; align-items: center; gap: 12px; }
@@ -458,7 +559,15 @@ body {
     display: flex; flex-direction: column;
 }
 .main-content.mini { padding-left: var(--sidebar-mini); }
-.main-content.guest-mode { padding-left: 0; }
+.main-content.guest-mode {
+    padding-left: 0;
+    padding-top: calc(64px + var(--sat, env(safe-area-inset-top, 0px)));
+}
+@media (max-width: 480px) {
+    .main-content.guest-mode {
+        padding-top: calc(58px + var(--sat, env(safe-area-inset-top, 0px)));
+    }
+}
 
 .content-pad { padding: 24px 32px; max-width: 1600px; margin: 0 auto; width: 100%; }
 @media (max-width: 768px) {
