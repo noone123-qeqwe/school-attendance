@@ -69,8 +69,6 @@ class StudentHomeService
             ->filter(fn (Attendance $record) => $attendanceDateStr($record) <= $todayDate)
             ->values();
 
-        $allAttendancesById = $allAttendances->keyBy('id');
-
         $todaySchedule = $this->buildTodaySchedule($subjects, $todayHoliday, $todayAttendances, $now, $todayDate);
         $activeSessions = $this->loadActiveSessions($subjectCodes, $subjectsByCode, $todayAttendances, $allAttendances, $todaySchedule, $now);
         $activeSessionsByCode = $activeSessions->keyBy('subject_code');
@@ -119,18 +117,9 @@ class StudentHomeService
         $unresolvedAbsencesCount = $allUnresolvedAbsences->count();
         $unresolvedAbsences = $allUnresolvedAbsences->take(3)->values();
 
-        $recentExcuseRequests = $allExcuses
-            ->filter(function (ExcuseSubmission $excuse) use ($allAttendancesById, $attendanceDateStr, $todayDate): bool {
-                $att = $allAttendancesById->get($excuse->attendance_id);
-                return $att !== null && $attendanceDateStr($att) <= $todayDate;
-            })
-            ->take(3)
-            ->values();
-
         // Hydrate subject relations from already-loaded enrolled subjects, falling back to 1 query only for non-enrolled historical codes.
         $referencedAttendances = $recentAttendance
-            ->concat($unresolvedAbsences)
-            ->concat($recentExcuseRequests->map(fn (ExcuseSubmission $excuse) => $allAttendancesById->get($excuse->attendance_id))->filter());
+            ->concat($unresolvedAbsences);
 
         $missingSubjectCodes = $referencedAttendances
             ->pluck('subject_code')
@@ -145,10 +134,6 @@ class StudentHomeService
         foreach ($referencedAttendances as $att) {
             $att->setRelation('subject', $resolvedSubjectsByCode->get($att->subject_code));
         }
-        foreach ($recentExcuseRequests as $excuse) {
-            $excuse->setRelation('attendance', $allAttendancesById->get($excuse->attendance_id));
-        }
-
         $warningsResolver = fn () => Warning::where('user_id', $student->id)
             ->where('created_at', '>=', $now->copy()->subDays(14))
             ->orderByDesc('created_at')
@@ -161,7 +146,7 @@ class StudentHomeService
             ->published()
             ->visibleTo($student)
             ->latest()
-            ->take(5)
+            ->take(3)
             ->get();
         $announcementsCacheKey = 'student:announcements:' . md5(implode('|', [
             (string) $student->id,
@@ -172,6 +157,17 @@ class StudentHomeService
         $announcements = app()->runningUnitTests()
             ? $announcementsResolver()
             : Cache::remember($announcementsCacheKey, now()->addSeconds(45), $announcementsResolver);
+
+        $upcomingActivities = Event::visibleTo($student)
+            ->with('subject:id,code,name')
+            ->where('status', '!=', 'cancelled')
+            ->whereIn('type', ['exam', 'school_event'])
+            ->whereBetween('date', [$todayDate, $now->copy()->addDays(30)->toDateString()])
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->orderBy('id')
+            ->limit(4)
+            ->get();
 
         $attendanceStanding = $this->computeAttendanceStanding($pastAndTodayAttendances, $subjectsByCode);
         $peerAvailable = $this->peerAttendance->isAvailable();
@@ -187,24 +183,6 @@ class StudentHomeService
             now: $now,
         );
 
-        $totalUnits = (float) $subjects->sum(fn ($s) => (float) ($s->units ?: 3));
-        $totalCheckins = (int) ($attendanceStanding['attended'] ?? 0);
-        $lastCheckinCode = $recentAttendance->first()?->subject_code;
-
-        $loggedCountsMap = [];
-        foreach ($pastAndTodayAttendances as $record) {
-            $statusLower = strtolower((string) $record->status);
-            if ((bool) $record->excused || in_array($statusLower, ['present', 'late', 'excused'], true)) {
-                $code = (string) ($record->subject_code ?? '');
-                $loggedCountsMap[$code] = ($loggedCountsMap[$code] ?? 0) + 1;
-            }
-        }
-        $subjectLoggedCounts = collect($loggedCountsMap);
-
-        $weeklyClassRows = $this->buildWeeklyClassRows($subjects, $subjectLoggedCounts, $now);
-        $courseTracker = $this->buildCourseTracker($subjects, $subjectLoggedCounts);
-        $courseTrackerOverallPct = $this->computeCourseTrackerOverallPct($courseTracker);
-        $miniCalendar = $this->buildMiniCalendar($subjects, $allAttendances, $holidayWindow['holidays']->concat($holidayWindow['events']), $upcomingClass, $now);
         $heroSlot = $this->buildHeroSlot($focusState, $openUncheckedSessions, $currentSlot, $upcomingClass, $alreadyClockedIn, $now);
 
         return compact(
@@ -219,8 +197,8 @@ class StudentHomeService
             'recentAttendance',
             'unresolvedAbsences',
             'unresolvedAbsencesCount',
-            'recentExcuseRequests',
             'announcements',
+            'upcomingActivities',
             'activeSessions',
             'openUncheckedSessions',
             'assistantLiveSessions',
@@ -229,118 +207,9 @@ class StudentHomeService
             'attendanceStanding',
             'peerAvailable',
             'focusState',
-            'totalUnits',
             'pendingExcusesCount',
-            'totalCheckins',
-            'lastCheckinCode',
-            'weeklyClassRows',
-            'courseTracker',
-            'courseTrackerOverallPct',
-            'miniCalendar',
             'heroSlot',
         );
-    }
-
-    /**
-     * Build compact Linear-style enrolled subject schedule rows for the dashboard schedule list.
-     *
-     * @param Collection<int, \App\Models\Subject> $subjects
-     * @param Collection<string, int|string> $subjectLoggedCounts
-     * @return Collection<int, object>
-     */
-    private function buildWeeklyClassRows(Collection $subjects, Collection $subjectLoggedCounts, Carbon $now): Collection
-    {
-        $dayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-        $shortMap = [
-            'Monday' => 'Mon', 'Tuesday' => 'Tue', 'Wednesday' => 'Wed',
-            'Thursday' => 'Thu', 'Friday' => 'Fri', 'Saturday' => 'Sat', 'Sunday' => 'Sun',
-        ];
-        $todayName = $now->format('l');
-
-        return $subjects->map(function ($subject) use ($dayOrder, $shortMap, $subjectLoggedCounts, $todayName) {
-            $slots = collect($subject->schedules ?? []);
-            $days = $slots->pluck('day')->filter()->unique()->values()->all();
-            $orderedDays = array_values(array_intersect($dayOrder, $days));
-            $dayLabel = !empty($orderedDays)
-                ? implode('/', array_map(fn ($d) => $shortMap[$d] ?? substr($d, 0, 3), $orderedDays))
-                : 'TBA';
-
-            $firstSlot = $slots->sortBy('start_time')->first();
-            $timeRange = ($firstSlot && filled($firstSlot->start_time) && filled($firstSlot->end_time))
-                ? Carbon::parse($firstSlot->start_time)->format('g:i A') . ' – ' . Carbon::parse($firstSlot->end_time)->format('g:i A')
-                : 'Schedule TBA';
-
-            $durationMin = null;
-            if ($firstSlot && filled($firstSlot->start_time) && filled($firstSlot->end_time)) {
-                $slotStart = Carbon::parse($firstSlot->start_time);
-                $slotEnd = Carbon::parse($firstSlot->end_time);
-                if ($slotEnd->lte($slotStart)) {
-                    $slotEnd->addDay();
-                }
-                $durationMin = max(15, (int) $slotStart->diffInMinutes($slotEnd));
-            }
-
-            $room = trim((string) ($firstSlot?->room ?? ''));
-            $cleanRoom = ($room !== '' && strtoupper($room) !== 'TBA') ? $room : 'Room TBA';
-            $instructor = $subject->instructorUser?->name ?? $subject->instructor ?? 'Instructor TBA';
-
-            return (object) [
-                'code' => (string) $subject->code,
-                'name' => (string) $subject->name,
-                'days_label' => $dayLabel,
-                'raw_days' => $orderedDays,
-                'is_today' => in_array($todayName, $orderedDays, true),
-                'time_range' => $timeRange,
-                'duration_min' => $durationMin,
-                'room' => $cleanRoom,
-                'instructor' => $instructor,
-                'units' => (float) ($subject->units ?: 3),
-                'logged_count' => (int) ($subjectLoggedCounts->get($subject->code) ?? 0),
-                'sort_day' => !empty($orderedDays) ? array_search($orderedDays[0], $dayOrder, true) : 99,
-                'sort_time' => $firstSlot?->start_time ?? '99:99:99',
-            ];
-        })->sortBy([
-            ['sort_day', 'asc'],
-            ['sort_time', 'asc'],
-            ['code', 'asc'],
-        ])->values();
-    }
-
-    /**
-     * Build per-course check-in progress rows (target 18 semester sessions per course).
-     *
-     * @param Collection<int, \App\Models\Subject> $subjects
-     * @param Collection<string, int|string> $subjectLoggedCounts
-     * @return array<int, array{code: string, name: string, logged: int, target: int, percent: int}>
-     */
-    private function buildCourseTracker(Collection $subjects, Collection $subjectLoggedCounts): array
-    {
-        return $subjects->map(function ($subject) use ($subjectLoggedCounts): array {
-            $logged = (int) ($subjectLoggedCounts->get($subject->code) ?? 0);
-            $target = max(18, $logged);
-            $percent = $target > 0 ? min(100, (int) round(($logged / $target) * 100)) : 0;
-
-            return [
-                'code' => (string) $subject->code,
-                'name' => (string) $subject->name,
-                'logged' => $logged,
-                'target' => $target,
-                'percent' => $percent,
-            ];
-        })->values()->all();
-    }
-
-    /**
-     * @param array<int, array{code: string, name: string, logged: int, target: int, percent: int}> $tracker
-     */
-    private function computeCourseTrackerOverallPct(array $tracker): int
-    {
-        if (empty($tracker)) {
-            return 0;
-        }
-        $logged = array_sum(array_column($tracker, 'logged'));
-        $target = array_sum(array_column($tracker, 'target'));
-        return $target > 0 ? min(100, (int) round(($logged / $target) * 100)) : 0;
     }
 
     /**
@@ -404,92 +273,6 @@ class StudentHomeService
             ->unique(fn (Holiday $item): string => $item->date->format('Y-m-d') . '_' . strtolower(trim((string) $item->name)))
             ->sortBy('date')
             ->values();
-    }
-
-    /**
-     * Build compact monthly mini-calendar data for the right rail of the desktop dashboard.
-     *
-     * @param Collection<int, \App\Models\Subject> $subjects
-     * @param Collection<int, Attendance> $allAttendances
-     * @param Collection<int, Holiday> $windowHolidays
-     * @return array<string, mixed>
-     */
-    private function buildMiniCalendar(
-        Collection $subjects,
-        Collection $allAttendances,
-        Collection $windowHolidays,
-        ?object $upcomingClass,
-        Carbon $now,
-    ): array {
-        // Show the month of the next upcoming class if today is at month-end and next class is next month, otherwise current month.
-        $ref = $now->copy()->startOfMonth();
-        if ($upcomingClass && $upcomingClass->start_time instanceof Carbon && $upcomingClass->start_time->month !== $now->month && $now->day >= $now->daysInMonth - 2) {
-            $ref = $upcomingClass->start_time->copy()->startOfMonth();
-        }
-
-        $monthStart = $ref->copy()->startOfMonth()->toDateString();
-        $monthEnd = $ref->copy()->endOfMonth()->toDateString();
-
-        $presentDays = [];
-        $excusedDays = [];
-        foreach ($allAttendances as $rec) {
-            $dateStr = $rec->date instanceof \DateTimeInterface
-                ? $rec->date->format('Y-m-d')
-                : substr((string) $rec->date, 0, 10);
-            if ($dateStr < $monthStart || $dateStr > $monthEnd) {
-                continue;
-            }
-            $dayNum = (int) substr($dateStr, 8, 2);
-            if ($rec->excused || strcasecmp((string) $rec->status, 'Excused') === 0) {
-                $excusedDays[$dayNum] = true;
-            } elseif (in_array($rec->status, ['Present', 'Late'], true)) {
-                $presentDays[$dayNum] = true;
-            }
-        }
-
-        $scheduledDayNames = [];
-        foreach ($subjects as $subject) {
-            foreach ($subject->schedules ?? [] as $sched) {
-                if (filled($sched->day)) {
-                    $scheduledDayNames[$sched->day] = true;
-                }
-            }
-        }
-
-        $holidayDays = [];
-        foreach ($windowHolidays as $holiday) {
-            $dateStr = $holiday->date->format('Y-m-d');
-            if ($dateStr >= $monthStart && $dateStr <= $monthEnd) {
-                $holidayDays[(int) substr($dateStr, 8, 2)] = true;
-            }
-        }
-
-        $classDays = [];
-        for ($d = 1; $d <= $ref->daysInMonth; $d++) {
-            $dayCarbon = $ref->copy()->day($d);
-            if (isset($scheduledDayNames[$dayCarbon->format('l')]) && !isset($holidayDays[$d])) {
-                $classDays[$d] = true;
-            }
-        }
-
-        $todayDay = ($ref->year === $now->year && $ref->month === $now->month) ? $now->day : null;
-        $highlightDay = ($upcomingClass && $upcomingClass->start_time instanceof Carbon && $upcomingClass->start_time->year === $ref->year && $upcomingClass->start_time->month === $ref->month)
-            ? $upcomingClass->start_time->day
-            : $todayDay;
-
-        return [
-            'monthLabel' => $ref->format('F Y'),
-            'year' => $ref->year,
-            'month' => $ref->month,
-            'leadingBlanks' => $ref->dayOfWeek,
-            'daysInMonth' => $ref->daysInMonth,
-            'todayDay' => $todayDay,
-            'highlightDay' => $highlightDay,
-            'presentDays' => $presentDays,
-            'excusedDays' => $excusedDays,
-            'classDays' => $classDays,
-            'holidayDays' => $holidayDays,
-        ];
     }
 
     /**

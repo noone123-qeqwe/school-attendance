@@ -22,13 +22,8 @@
         trim(($user->course ?? '') . ' ' . ($user->year_level ?? '') . ($user->section ? '-' . $user->section : '')),
     ])->filter()->implode(' · ');
 
-    $attentionCount = ($deviceLocked ? 1 : 0) + $activeWarnings->count() + $unresolvedAbsencesCount;
-    $hasTodayClasses = $todaySchedule->isNotEmpty();
-    $defaultScheduleTab = $hasTodayClasses ? 'today' : 'week';
-
-    $totalUnitsFormatted = fmod((float) ($totalUnits ?? 0), 1.0) === 0.0
-        ? (string) (int) ($totalUnits ?? 0)
-        : number_format((float) ($totalUnits ?? 0), 1);
+    $atRiskSubjects = $attendanceStanding['at_risk_subjects'] ?? [];
+    $attentionCount = ($deviceLocked ? 1 : 0) + $activeWarnings->count() + $unresolvedAbsencesCount + count($atRiskSubjects);
 @endphp
 
 <div class="sf-dash-stack">
@@ -95,49 +90,7 @@
         </div>
 
         <div class="sf-kpi-row">
-            <a href="{{ route('student.calendar') }}" class="sf-kpi-tile">
-                <div class="sf-kpi-top">
-                    <span class="sf-kpi-label">Check-ins</span>
-                    <svg class="sf-kpi-icon is-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                </div>
-                <div class="sf-kpi-val-row">
-                    <span class="sf-kpi-val">{{ $totalCheckins ?? 0 }}</span>
-                    <span class="sf-kpi-sub">{{ $lastCheckinCode ? 'Last: ' . $lastCheckinCode : 'No logs yet' }}</span>
-                </div>
-            </a>
-
-            <a href="{{ route('student.classes') }}" class="sf-kpi-tile">
-                <div class="sf-kpi-top">
-                    <span class="sf-kpi-label">Courses</span>
-                    <svg class="sf-kpi-icon is-sky" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                </div>
-                <div class="sf-kpi-val-row">
-                    <span class="sf-kpi-val">{{ $subjects->count() }}</span>
-                    <span class="sf-kpi-sub">{{ $totalUnitsFormatted }} units</span>
-                </div>
-            </a>
-
-            <a href="{{ route('student.calendar', ['status' => 'Absent']) }}" class="sf-kpi-tile">
-                <div class="sf-kpi-top">
-                    <span class="sf-kpi-label">Standing</span>
-                    <svg class="sf-kpi-icon is-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
-                </div>
-                <div class="sf-kpi-val-row">
-                    <span class="sf-kpi-val {{ $attentionCount === 0 ? 'is-emerald' : 'is-danger' }}">{{ $attentionCount === 0 ? 'Clear' : $attentionCount }}</span>
-                    <span class="sf-kpi-sub">{{ $attentionCount === 0 ? '0 flags' : \Illuminate\Support\Str::plural('flag', $attentionCount) }}</span>
-                </div>
-            </a>
-
-            <a href="{{ route('excuses') }}" class="sf-kpi-tile">
-                <div class="sf-kpi-top">
-                    <span class="sf-kpi-label">Excuses</span>
-                    <svg class="sf-kpi-icon is-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
-                </div>
-                <div class="sf-kpi-val-row">
-                    <span class="sf-kpi-val">{{ $pendingExcusesCount ?? 0 }}</span>
-                    <span class="sf-kpi-sub">pending</span>
-                </div>
-            </a>
+            @include('partials.student-dashboard-stats')
         </div>
     </section>
 
@@ -158,47 +111,8 @@
         </div>
     </div>
 
-    <div class="sf-mobile-kpi-grid" aria-label="Quick stats">
-        <a href="{{ route('student.calendar') }}" class="sf-kpi-tile">
-            <div class="sf-kpi-top">
-                <span class="sf-kpi-label">Check-ins</span>
-                <svg class="sf-kpi-icon is-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-            </div>
-            <div class="sf-kpi-val-row">
-                <span class="sf-kpi-val">{{ $totalCheckins ?? 0 }}</span>
-                <span class="sf-kpi-sub">logged</span>
-            </div>
-        </a>
-        <a href="{{ route('student.classes') }}" class="sf-kpi-tile">
-            <div class="sf-kpi-top">
-                <span class="sf-kpi-label">Courses</span>
-                <svg class="sf-kpi-icon is-sky" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-            </div>
-            <div class="sf-kpi-val-row">
-                <span class="sf-kpi-val">{{ $subjects->count() }}</span>
-                <span class="sf-kpi-sub">{{ $totalUnitsFormatted }} units</span>
-            </div>
-        </a>
-        <a href="{{ route('student.calendar', ['status' => 'Absent']) }}" class="sf-kpi-tile">
-            <div class="sf-kpi-top">
-                <span class="sf-kpi-label">Standing</span>
-                <svg class="sf-kpi-icon is-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
-            </div>
-            <div class="sf-kpi-val-row">
-                <span class="sf-kpi-val {{ $attentionCount === 0 ? 'is-emerald' : 'is-danger' }}">{{ $attentionCount === 0 ? 'Clear' : $attentionCount }}</span>
-                <span class="sf-kpi-sub">{{ $attentionCount === 0 ? '0 flags' : \Illuminate\Support\Str::plural('flag', $attentionCount) }}</span>
-            </div>
-        </a>
-        <a href="{{ route('excuses') }}" class="sf-kpi-tile">
-            <div class="sf-kpi-top">
-                <span class="sf-kpi-label">Excuses</span>
-                <svg class="sf-kpi-icon is-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
-            </div>
-            <div class="sf-kpi-val-row">
-                <span class="sf-kpi-val">{{ $pendingExcusesCount ?? 0 }}</span>
-                <span class="sf-kpi-sub">pending</span>
-            </div>
-        </a>
+    <div class="sf-mobile-kpi-grid" aria-label="Student overview">
+        @include('partials.student-dashboard-stats')
     </div>
 
     {{-- Asymmetric Desktop Grid (Main + Right Rail) --}}
@@ -309,7 +223,7 @@
                 </div>
             </section>
 
-            {{-- Bottom 2-Column Sub-grid: Recent Attendance + Course Check-in Tracker --}}
+            {{-- Bottom 2-Column Sub-grid: Recent Attendance + Today’s Schedule --}}
             <div class="sf-dash-subgrid">
                 <section class="sf-card" aria-label="Recent attendance">
                     <div class="sf-card-head">
@@ -379,35 +293,66 @@
                     @endif
                 </section>
 
-                <section class="sf-card sf-desktop-only" aria-label="Course check-in tracker">
+                <section class="sf-card" id="today-schedule" aria-label="Today’s class schedule">
                     <div class="sf-card-head">
-                        <h2 class="sf-card-title">Course check-in tracker</h2>
-                        <span class="sf-pill sf-mono">{{ $courseTrackerOverallPct ?? 0 }}% logged</span>
+                        <h2 class="sf-card-title">Class schedule · Today</h2>
+                        <a href="{{ route('student.classes') }}" class="sf-link">Full timetable →</a>
                     </div>
-
-                    @if(!empty($courseTracker))
-                        <div class="sf-tracker-list">
-                            @foreach($courseTracker as $item)
-                                <div>
-                                    <div class="sf-tracker-item-top">
-                                        <span class="sf-tracker-name">
-                                            <span class="sf-mono">{{ $item['code'] }}</span>
-                                            <span>{{ $item['name'] }}</span>
-                                        </span>
-                                        <span class="sf-tracker-ratio">{{ $item['logged'] }}/{{ $item['target'] }}</span>
+                    @if($todaySchedule->isNotEmpty())
+                        <ul class="sf-schedule-list">
+                            @foreach($todaySchedule->take(4) as $slot)
+                                @php
+                                    $slotAttendance = $slot->attendance;
+                                    $slotStatus = $slotAttendance
+                                        ? ($slotAttendance->excused ? 'Excused' : ucfirst(strtolower((string) $slotAttendance->status)))
+                                        : match ($slot->schedule_status) {
+                                            'ended' => 'No record',
+                                            'ongoing' => 'In progress',
+                                            default => 'Upcoming',
+                                        };
+                                    $slotStatusClass = match ($slotStatus) {
+                                        'Present' => 'is-emerald',
+                                        'Late' => 'is-amber',
+                                        'Excused' => 'is-sky',
+                                        'Absent', 'No record' => 'is-danger',
+                                        default => '',
+                                    };
+                                    $slotRoom = trim((string) ($slot->schedule->room ?? ''));
+                                @endphp
+                                <li class="sf-schedule-row">
+                                    <div class="sf-schedule-time">{{ $slot->start_time->format('g:i A') }}–{{ $slot->end_time->format('g:i A') }}</div>
+                                    <div class="sf-schedule-copy">
+                                        <div class="sf-schedule-title">
+                                            <span class="sf-mono">{{ $slot->subject->code }}</span>
+                                            <span>{{ $slot->subject->name }}</span>
+                                        </div>
+                                        <div class="sf-schedule-meta">
+                                            {{ $slotRoom !== '' ? $slotRoom : 'Room TBA' }}
+                                            @if($slot->subject->instructorUser?->name || $slot->subject->instructor)
+                                                · {{ $slot->subject->instructorUser?->name ?: $slot->subject->instructor }}
+                                            @endif
+                                        </div>
                                     </div>
-                                    <div class="sf-progress-track">
-                                        <div class="sf-progress-fill" style="width: {{ $item['percent'] }}%;"></div>
-                                    </div>
-                                </div>
+                                    @if($slot->active_session && !$slotAttendance)
+                                        <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary sf-btn-sm">Check in</a>
+                                    @else
+                                        <span class="sf-pill {{ $slotStatusClass }}">{{ $slotStatus }}</span>
+                                    @endif
+                                </li>
                             @endforeach
-                        </div>
+                        </ul>
+                        @if($todaySchedule->count() > 4)
+                            <a href="{{ route('student.classes') }}" class="sf-schedule-more">+{{ $todaySchedule->count() - 4 }} more {{ \Illuminate\Support\Str::plural('class', $todaySchedule->count() - 4) }}</a>
+                        @endif
                     @else
                         <div class="sf-empty-inline">
                             <div class="sf-empty-inline-left">
+                                <span class="sf-empty-icon-box" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                                </span>
                                 <div>
-                                    <strong>No enrolled courses</strong>
-                                    <p>Progress bars appear once courses are enrolled.</p>
+                                    <strong>No classes scheduled today</strong>
+                                    <p>Your timetable will show the next class day.</p>
                                 </div>
                             </div>
                         </div>
@@ -417,14 +362,14 @@
         </div>
 
         {{-- Right Rail --}}
-        <div class="sf-dash-rail" aria-label="Calendar and attention">
+        <div class="sf-dash-rail" aria-label="Attendance alerts, announcements, and upcoming activities">
             {{-- Needs Your Attention --}}
             <section class="sf-card" aria-label="Needs your attention">
                 <div class="sf-card-head">
                     <h2 class="sf-card-title">Needs your attention</h2>
                     <span class="sf-pill sf-mono {{ $attentionCount === 0 ? 'is-emerald' : 'is-danger' }}">{{ $attentionCount }}</span>
                 </div>
-                <div class="sf-card-body">
+                <div class="sf-card-body" id="needs-attention">
                     @if($attentionCount === 0)
                         <div class="sf-clear-box">
                             <span class="sf-clear-icon" aria-hidden="true">
@@ -432,7 +377,7 @@
                             </span>
                             <div>
                                 <strong>All clear</strong>
-                                <p>No unexcused absences or device alerts.</p>
+                                <p>No attendance concerns or device alerts.</p>
                             </div>
                         </div>
                     @else
@@ -443,6 +388,19 @@
                                 <a href="{{ route('settings') }}#tab-device" class="sf-link">Review device →</a>
                             </div>
                         @endif
+
+                        @foreach($atRiskSubjects as $riskSubject)
+                            <div class="sf-attention-item" style="border-color:var(--sf-amber-border);background:var(--sf-amber-bg);">
+                                <div style="font-weight:600;color:var(--sf-amber-text);margin-bottom:3px;">
+                                    Attendance below 80%
+                                </div>
+                                <div style="color:var(--sf-text-soft);font-size:11.5px;">
+                                    <span class="sf-mono">{{ $riskSubject['code'] }}</span>
+                                    · {{ $riskSubject['rate'] }}% ({{ $riskSubject['attended'] }}/{{ $riskSubject['total'] }} recorded)
+                                </div>
+                                <a href="{{ route('student.calendar', ['q' => $riskSubject['code']]) }}" class="sf-link">Review records →</a>
+                            </div>
+                        @endforeach
 
                         @if($activeWarnings->isNotEmpty())
                             <div class="sf-attention-item" @include('partials.student-warning-alert-attributes')>
@@ -476,6 +434,57 @@
                         @endforeach
                     @endif
                 </div>
+            </section>
+
+            <section class="sf-card" aria-label="Upcoming exams and school events">
+                <div class="sf-card-head">
+                    <h2 class="sf-card-title">Upcoming</h2>
+                    <a href="{{ route('student.calendar') }}" class="sf-link">Academic calendar →</a>
+                </div>
+                @if($upcomingActivities->isNotEmpty())
+                    <ul class="sf-recent-list">
+                        @foreach($upcomingActivities as $activity)
+                            @php
+                                $activityDateLabel = $activity->date?->isToday()
+                                    ? 'Today'
+                                    : ($activity->date?->isTomorrow() ? 'Tomorrow' : $activity->date?->format('D, M j'));
+                                $activityTime = $activity->start_time?->format('g:i A');
+                            @endphp
+                            <li class="sf-upcoming-item">
+                                <div class="sf-upcoming-date">
+                                    <span>{{ $activityDateLabel }}</span>
+                                    @if($activityTime)
+                                        <span>{{ $activityTime }}</span>
+                                    @endif
+                                </div>
+                                <div class="sf-upcoming-copy">
+                                    <strong>{{ $activity->name }}</strong>
+                                    <span>
+                                        {{ $activity->type === 'exam' ? 'Exam' : 'School event' }}
+                                        @if($activity->subject)
+                                            · {{ $activity->subject->code }}
+                                        @endif
+                                        @if($activity->location)
+                                            · {{ $activity->location }}
+                                        @endif
+                                    </span>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <div class="sf-empty-inline">
+                        <div class="sf-empty-inline-left">
+                            <span class="sf-empty-icon-box" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                            </span>
+                            <div>
+                                <strong>No exams or school events soon</strong>
+                                <p>Nothing is scheduled in the next 30 days.</p>
+                            </div>
+                        </div>
+                    </div>
+                @endif
             </section>
 
             {{-- Announcements (shown when active announcements exist) --}}

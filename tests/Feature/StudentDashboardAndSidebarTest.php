@@ -525,7 +525,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         }
     }
 
-    public function test_student_dashboard_shows_recent_attendance_and_pending_excuse_requests(): void
+    public function test_student_dashboard_shows_recent_attendance_and_pending_excuse_count_without_a_duplicate_request_card(): void
     {
         $student = $this->createStudent([
             'email' => 'student.cockpit@gmail.com',
@@ -567,8 +567,9 @@ class StudentDashboardAndSidebarTest extends TestCase
             ->assertSee('sf-identity-strip', false)
             ->assertSee('Class schedule', false)
             ->assertSee('Recent attendance')
-            ->assertSee('Excuse requests')
-            ->assertSee('Medical')
+            ->assertSee('Pending excuses')
+            ->assertDontSee('Excuse requests')
+            ->assertDontSee('Medical')
             ->assertSee(route('excuses'), false)
             ->assertSee('CS401', false)
             ->assertDontSee('7-Day Pulse')
