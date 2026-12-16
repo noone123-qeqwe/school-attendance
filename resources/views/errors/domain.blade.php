@@ -3,6 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f5f7fa">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="robots" content="noindex,nofollow">
     <title>Request could not be completed · {{ config('app.name') }}</title>
     <style>

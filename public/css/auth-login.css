@@ -155,9 +155,9 @@
             inset: 0;
             background: radial-gradient(
                 circle at 50% 48%,
-                rgba(16, 7, 10, 0.26) 0%,
-                rgba(11, 6, 8, 0.20) 55%,
-                rgba(9, 5, 7, 0.58) 100%
+                rgba(16, 7, 10, 0.16) 0%,
+                rgba(11, 6, 8, 0.10) 58%,
+                rgba(9, 5, 7, 0.24) 100%
             );
             pointer-events: none;
         }
@@ -166,10 +166,10 @@
             inset: 0;
             background: linear-gradient(
                 180deg,
-                rgba(11, 6, 8, 0.42) 0%,
-                transparent 22%,
-                transparent 78%,
-                rgba(11, 6, 8, 0.64) 100%
+                rgba(11, 6, 8, 0.14) 0%,
+                transparent 16%,
+                transparent 84%,
+                rgba(11, 6, 8, 0.22) 100%
             );
             pointer-events: none;
         }
@@ -219,13 +219,13 @@
             letter-spacing: 0.025em;
             color: #ffffff;
             line-height: 1.25;
-            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
         }
         .login-topbar-sub {
             font-size: 11px;
-            color: rgba(255, 255, 255, 0.75);
+            color: rgba(255, 255, 255, 0.85);
             line-height: 1.25;
-            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
         }
 
         /* ── CENTERED FLOATING GLASSMORPHIC AUTH CARD ── */
@@ -687,10 +687,10 @@
             gap: 8px 16px;
             padding: 10px max(20px, var(--sar)) calc(14px + var(--sab)) max(20px, var(--sal));
             background: transparent;
-            color: rgba(255, 255, 255, 0.78);
+            color: rgba(255, 255, 255, 0.88);
             font-size: 11.5px;
             line-height: 1.35;
-            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
         }
         @media (min-width: 640px) {
             .login-footer {

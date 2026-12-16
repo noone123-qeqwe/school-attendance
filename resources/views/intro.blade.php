@@ -95,10 +95,10 @@
                 object-position: center center;
             }
             .vignette {
-                background: radial-gradient(circle at center, transparent 60%, rgba(0,0,0,0.5) 100%);
+                background: radial-gradient(circle at center, transparent 62%, rgba(0,0,0,0.28) 100%);
             }
             .overlay {
-                background: linear-gradient(to top, rgba(0,0,0,0.65) 0%, transparent 28%, transparent 72%, rgba(0,0,0,0.4) 100%);
+                background: linear-gradient(to top, rgba(0,0,0,0.34) 0%, transparent 24%, transparent 78%, rgba(0,0,0,0.18) 100%);
             }
         }
 
@@ -114,8 +114,8 @@
         /* ── BRANDING OVERLAY ── */
         .branding {
             position: fixed;
-            bottom: 60px;
-            left: 40px;
+            bottom: calc(60px + var(--sab, env(safe-area-inset-bottom, 0px)));
+            left: max(40px, var(--sal, env(safe-area-inset-left, 0px)));
             z-index: 5;
             color: white;
             animation: slideUpFade 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -143,9 +143,9 @@
         
         @media (max-width: 768px) {
             .branding {
-                bottom: 75px;
-                left: 20px;
-                right: 20px;
+                bottom: calc(75px + var(--sab, env(safe-area-inset-bottom, 0px)));
+                left: max(20px, var(--sal, env(safe-area-inset-left, 0px)));
+                right: max(20px, var(--sar, env(safe-area-inset-right, 0px)));
             }
             .branding h1 { font-size: 1.8rem; }
             .branding p { font-size: 0.8rem; }
@@ -167,8 +167,8 @@
         /* ── SKIP BUTTON ── */
         .skip-btn {
             position: fixed;
-            bottom: 40px;
-            right: 40px;
+            bottom: calc(40px + var(--sab, env(safe-area-inset-bottom, 0px)));
+            right: max(40px, var(--sar, env(safe-area-inset-right, 0px)));
             z-index: 1000;
             background: rgba(255,255,255,0.12);
             backdrop-filter: blur(16px);
@@ -207,8 +207,8 @@
         }
         @media (max-width: 768px) {
             .skip-btn {
-                bottom: 24px;
-                right: 20px;
+                bottom: calc(24px + var(--sab, env(safe-area-inset-bottom, 0px)));
+                right: max(20px, var(--sar, env(safe-area-inset-right, 0px)));
                 padding: 8px 18px;
                 font-size: 0.82rem;
             }

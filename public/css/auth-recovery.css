@@ -68,9 +68,9 @@ body:has(.otp-wrapper) .main-content {
     left: 0 !important;
     height: calc(64px + var(--sat, env(safe-area-inset-top, 0px))) !important;
     padding: var(--sat, env(safe-area-inset-top, 0px)) max(20px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(20px, var(--sal, env(safe-area-inset-left, 0px))) !important;
-    background: var(--oc-topbar, rgba(14, 7, 9, 0.92)) !important;
-    backdrop-filter: blur(18px) saturate(150%) !important;
-    -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+    background: var(--oc-topbar, rgba(14, 7, 9, 0.72)) !important;
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%)) !important;
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%)) !important;
     border-bottom: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11)) !important;
     box-shadow: 0 4px 20px rgba(6, 1, 3, 0.45) !important;
     display: flex !important;

@@ -351,3 +351,23 @@ test('handles virtual keyboard inset cleanly without triggering on system bar sh
     assert.equal(env.doc.documentElement.classList.contains('oc-kb-open'), false);
     assert.equal(env.bodyClasses.has('keyboard-open'), false);
 });
+
+test('standalone PWA and transparent Android edge-to-edge bars expose both top and bottom safe-area insets', () => {
+    const env = createMockEnv(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
+    const media = env.win.matchMedia;
+    env.win.matchMedia = query => query === '(display-mode: standalone)'
+        ? { matches: true, addEventListener: () => {} }
+        : media(query);
+
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+
+    assert.equal(env.doc.documentElement.classList.contains('oc-edge-to-edge'), true);
+    assert.equal(env.cssVars['--oc-sat-static'], '47px');
+    assert.equal(env.cssVars['--oc-sab-static'], '34px');
+
+    // Native Android pushes transparent status + 3-button nav insets (both top and bottom)
+    api.applyNativeInsets({ top: 32, right: 0, bottom: 48, left: 0 });
+    assert.equal(env.cssVars['--oc-sat-static'], '32px');
+    assert.equal(env.cssVars['--oc-sab-static'], '48px');
+});

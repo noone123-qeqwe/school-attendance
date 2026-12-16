@@ -10,8 +10,8 @@ html[data-parent-theme="dark"] {
     color-scheme: dark;
     --pf-bg: var(--oc-bg, #0E0709);
     --pf-sidebar: var(--oc-sidebar, #13090C);
-    --pf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.92));
-    --pf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.96));
+    --pf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.72));
+    --pf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.76));
     --pf-surface: var(--oc-surface, #180C10);
     --pf-surface-2: var(--oc-surface-2, #211116);
     --pf-surface-3: var(--oc-surface-3, #2A161D);
@@ -267,6 +267,8 @@ body.pf-body::-webkit-scrollbar-thumb:hover,
     left: 0;
     bottom: 0;
     width: var(--pf-sidebar-w);
+    padding-top: var(--sat, env(safe-area-inset-top, 0px));
+    padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
     background: var(--pf-sidebar);
     border-right: 1px solid var(--pf-border);
     display: flex;
@@ -753,12 +755,12 @@ body.pf-sidebar-collapsed .pf-main-wrap {
     position: sticky;
     top: 0;
     z-index: var(--pf-z-topbar, 45);
-    height: var(--pf-topbar-h);
-    padding: 0 20px;
+    height: calc(var(--pf-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)));
+    padding: var(--sat, env(safe-area-inset-top, 0px)) max(20px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(20px, var(--sal, env(safe-area-inset-left, 0px)));
     background: var(--pf-topbar);
     border-bottom: 1px solid var(--pf-border);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3645,11 +3647,11 @@ body.pf-body .ppm-btn-remove {
     bottom: 0;
     z-index: 60;
     height: calc(70px + var(--sab, env(safe-area-inset-bottom, 0px)));
-    padding: 4px 8px calc(6px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    padding: 4px max(8px, var(--sar, env(safe-area-inset-right, 0px))) calc(6px + var(--sab, env(safe-area-inset-bottom, 0px))) max(8px, var(--sal, env(safe-area-inset-left, 0px)));
     background: var(--pf-bottomnav);
     border-top: 1px solid var(--pf-border);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
 }

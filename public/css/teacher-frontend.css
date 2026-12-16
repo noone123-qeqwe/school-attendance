@@ -9,8 +9,8 @@ html[data-teacher-theme="dark"] {
     color-scheme: dark;
     --tf-bg: var(--oc-bg, #0E0709);
     --tf-sidebar: var(--oc-sidebar, #13090C);
-    --tf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.92));
-    --tf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.96));
+    --tf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.72));
+    --tf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.76));
     --tf-surface: var(--oc-surface, #180C10);
     --tf-surface-2: var(--oc-surface-2, #211116);
     --tf-surface-3: var(--oc-surface-3, #2A161D);
@@ -227,6 +227,8 @@ body.tf-body ::selection {
     left: 0;
     bottom: 0;
     width: var(--tf-sidebar-w);
+    padding-top: var(--sat, env(safe-area-inset-top, 0px));
+    padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
     z-index: 1030;
     display: flex;
     flex-direction: column;
@@ -666,15 +668,15 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     position: sticky;
     top: 0;
     z-index: 1020;
-    height: var(--tf-topbar-h);
-    padding: 0 24px;
+    height: calc(var(--tf-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)));
+    padding: var(--sat, env(safe-area-inset-top, 0px)) max(24px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(24px, var(--sal, env(safe-area-inset-left, 0px)));
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 14px;
     background: var(--tf-topbar);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
     border-bottom: 1px solid var(--tf-border);
 }
 
@@ -1848,10 +1850,10 @@ body.tf-body .adm-table tbody td {
     right: 0;
     bottom: 0;
     height: calc(70px + var(--sab, env(safe-area-inset-bottom, 0px)));
-    padding: 4px 8px calc(6px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    padding: 4px max(8px, var(--sar, env(safe-area-inset-right, 0px))) calc(6px + var(--sab, env(safe-area-inset-bottom, 0px))) max(8px, var(--sal, env(safe-area-inset-left, 0px)));
     background: var(--tf-bottomnav);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
     border-top: 1px solid var(--tf-border);
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;

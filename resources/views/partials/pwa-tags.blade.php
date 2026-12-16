@@ -18,8 +18,12 @@
         $reqAttrs->set('pwa_sw_file_mtime', $swFileMtime);
     }
 @endphp
+@php
+    $pwaThemeColor = $pwaThemeColor ?? '#0E0709';
+@endphp
 <!-- PWA Head Meta Tags -->
-<meta name="theme-color" content="#0E0709">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="{{ $pwaThemeColor }}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

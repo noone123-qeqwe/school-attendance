@@ -9,7 +9,7 @@ class MobileViewportStabilityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_android_native_wrapper_and_pwa_enforce_immersive_fullscreen(): void
+    public function test_android_native_wrapper_and_pwa_enforce_transparent_edge_to_edge_system_bars(): void
     {
         $mainActivity = file_get_contents(base_path('apps/android_app/app/src/main/java/com/school/attendance/MainActivity.java'));
         $this->assertIsString($mainActivity);
@@ -17,14 +17,15 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('WindowCompat.setDecorFitsSystemWindows(window, false)', $mainActivity);
         $this->assertStringContainsString('window.setStatusBarColor(Color.TRANSPARENT)', $mainActivity);
         $this->assertStringContainsString('window.setNavigationBarColor(Color.TRANSPARENT)', $mainActivity);
+        $this->assertStringContainsString('window.setNavigationBarDividerColor(Color.TRANSPARENT)', $mainActivity);
         $this->assertStringContainsString('setStatusBarContrastEnforced(false)', $mainActivity);
         $this->assertStringContainsString('setNavigationBarContrastEnforced(false)', $mainActivity);
-        $this->assertStringContainsString('applyImmersiveSystemBars()', $mainActivity);
-        $this->assertStringContainsString('scheduleImmersiveSystemBars()', $mainActivity);
-        $this->assertStringContainsString('WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
-        $this->assertStringContainsString('controller.hide(WindowInsetsCompat.Type.systemBars())', $mainActivity);
-        $this->assertStringNotContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
-        $this->assertStringContainsString('WindowInsetsCompat.Type.displayCutout()', $mainActivity);
+        $this->assertStringContainsString('applyTransparentSystemBars()', $mainActivity);
+        $this->assertStringContainsString('scheduleTransparentSystemBars()', $mainActivity);
+        $this->assertStringContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertStringNotContainsString('controller.hide(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertStringNotContainsString('SYSTEM_UI_FLAG_IMMERSIVE_STICKY', $mainActivity);
+        $this->assertStringContainsString('WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()', $mainActivity);
         $this->assertStringContainsString('lp.setFitInsetsTypes(0)', $mainActivity);
         $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(decor,', $mainActivity);
         $this->assertStringContainsString('return WindowInsetsCompat.CONSUMED;', $mainActivity);
@@ -32,7 +33,6 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('insets.isVisible(ime) && imeBottom > navBottom', $mainActivity);
         $this->assertStringContainsString('root.setPadding(0, 0, 0, keyboard)', $mainActivity);
         $this->assertStringContainsString('pushSafeAreaInsetsToWebView()', $mainActivity);
-        $this->assertStringContainsString('SYSTEM_UI_FLAG_IMMERSIVE_STICKY', $mainActivity);
         $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
         $this->assertStringContainsString('getStableViewportHeight', $mainActivity);
         $this->assertStringNotContainsString('Math.max(imeHeight, navHeight)', $mainActivity);
@@ -43,23 +43,38 @@ class MobileViewportStabilityTest extends TestCase
 
         $baseTheme = file_get_contents(base_path('apps/android_app/app/src/main/res/values/themes.xml'));
         $this->assertIsString($baseTheme);
-        $this->assertStringContainsString('<item name="android:windowFullscreen">true</item>', $baseTheme);
+        $this->assertStringContainsString('<item name="android:windowFullscreen">false</item>', $baseTheme);
+        $this->assertStringContainsString('<item name="android:windowTranslucentStatus">false</item>', $baseTheme);
+        $this->assertStringContainsString('<item name="android:windowTranslucentNavigation">false</item>', $baseTheme);
         $this->assertStringContainsString('<item name="android:statusBarColor">@android:color/transparent</item>', $baseTheme);
         $this->assertStringContainsString('<item name="android:navigationBarColor">@android:color/transparent</item>', $baseTheme);
+        $this->assertStringContainsString('<item name="android:windowLightStatusBar">false</item>', $baseTheme);
+
+        $v27Theme = file_get_contents(base_path('apps/android_app/app/src/main/res/values-v27/themes.xml'));
+        $this->assertIsString($v27Theme);
+        $this->assertStringContainsString('<item name="android:windowLightNavigationBar">false</item>', $v27Theme);
+
+        $v28Theme = file_get_contents(base_path('apps/android_app/app/src/main/res/values-v28/themes.xml'));
+        $this->assertIsString($v28Theme);
+        $this->assertStringContainsString('<item name="android:navigationBarDividerColor">@android:color/transparent</item>', $v28Theme);
 
         $v29Theme = file_get_contents(base_path('apps/android_app/app/src/main/res/values-v29/themes.xml'));
         $this->assertIsString($v29Theme);
         $this->assertStringContainsString('<item name="android:enforceStatusBarContrast">false</item>', $v29Theme);
         $this->assertStringContainsString('<item name="android:enforceNavigationBarContrast">false</item>', $v29Theme);
+        $this->assertStringContainsString('<item name="android:navigationBarDividerColor">@android:color/transparent</item>', $v29Theme);
 
         $v30Theme = file_get_contents(base_path('apps/android_app/app/src/main/res/values-v30/themes.xml'));
         $this->assertIsString($v30Theme);
         $this->assertStringContainsString('<item name="android:windowLayoutInDisplayCutoutMode">always</item>', $v30Theme);
+        $this->assertStringContainsString('<item name="android:enforceStatusBarContrast">false</item>', $v30Theme);
+        $this->assertStringContainsString('<item name="android:enforceNavigationBarContrast">false</item>', $v30Theme);
+        $this->assertStringContainsString('<item name="android:navigationBarDividerColor">@android:color/transparent</item>', $v30Theme);
 
         $webManifest = json_decode((string) file_get_contents(public_path('manifest.json')), true);
         $this->assertIsArray($webManifest);
-        $this->assertSame('fullscreen', $webManifest['display'] ?? null);
-        $this->assertSame('fullscreen', $webManifest['display_override'][0] ?? null);
+        $this->assertSame('standalone', $webManifest['display'] ?? null);
+        $this->assertSame('standalone', $webManifest['display_override'][0] ?? null);
     }
 
     public function test_auth_pages_and_global_shells_use_three_zone_fixed_mobile_app_shell(): void
@@ -67,6 +82,8 @@ class MobileViewportStabilityTest extends TestCase
         foreach ([route('login'), route('register'), '/forgot-password'] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
             $this->assertStringContainsString('viewport-fit=cover', $html);
+            $this->assertStringContainsString('name="apple-mobile-web-app-status-bar-style" content="black-translucent"', $html);
+            $this->assertStringContainsString('name="color-scheme" content="dark"', $html);
             $this->assertStringContainsString('js/viewport-lock.js', $html);
             $this->assertStringContainsString('oc-scroll-page', $html);
             $this->assertStringNotContainsString('function syncViewportState()', $html);
@@ -74,11 +91,25 @@ class MobileViewportStabilityTest extends TestCase
             $this->assertStringNotContainsString('interactive-widget=resizes-content', $html);
         }
 
+        foreach ([
+            'resources/views/layouts/biometric-flow.blade.php',
+            'resources/views/parent/guest-excuse.blade.php',
+            'resources/views/parent/guest-excuse-result.blade.php',
+        ] as $standaloneView) {
+            $viewContent = file_get_contents(base_path($standaloneView));
+            $this->assertIsString($viewContent);
+            $this->assertStringContainsString('viewport-fit=cover', $viewContent, "{$standaloneView} must set viewport-fit=cover");
+            $this->assertStringContainsString('apple-mobile-web-app-status-bar-style" content="black-translucent"', $viewContent, "{$standaloneView} must enable translucent iOS status bar");
+        }
+
         $tokensCss = file_get_contents(public_path('css/osmena-tokens.css'));
         $this->assertIsString($tokensCss);
         $this->assertStringContainsString('--oc-sat-static', $tokensCss);
         $this->assertStringContainsString('--oc-keyboard-inset', $tokensCss);
         $this->assertStringContainsString('--oc-stable-h: 100lvh;', $tokensCss);
+        $this->assertStringContainsString('--oc-topbar: rgba(14, 7, 9, 0.72);', $tokensCss);
+        $this->assertStringContainsString('--oc-bottomnav: rgba(19, 9, 12, 0.76);', $tokensCss);
+        $this->assertStringContainsString('--oc-bar-blur:', $tokensCss);
 
         $this->assertStringContainsString('html.oc-mobile-shell.oc-vh-locked:not(.oc-kb-open) > body', $tokensCss);
         $sharedCss = file_get_contents(public_path('css/pwa-ui.css'));

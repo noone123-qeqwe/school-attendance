@@ -26,10 +26,14 @@
         var nativeBridge = win.AndroidDeviceBridge || null;
         var isNativeApp = Boolean(nativeBridge) || /SmartAttendanceApp/i.test(ua);
         var fullscreen = typeof win.matchMedia === 'function' && win.matchMedia('(display-mode: fullscreen)');
+        var standalone = typeof win.matchMedia === 'function' && win.matchMedia('(display-mode: standalone)');
 
         function syncImmersiveMode() {
             if (docEl.classList) {
-                docEl.classList.toggle('oc-immersive', isNativeApp || Boolean(doc.fullscreenElement || (fullscreen && fullscreen.matches)));
+                var isFullscreen = Boolean(doc.fullscreenElement || (fullscreen && fullscreen.matches));
+                var isStandalone = Boolean((standalone && standalone.matches) || (win.navigator && win.navigator.standalone === true));
+                docEl.classList.toggle('oc-immersive', isNativeApp || isFullscreen);
+                docEl.classList.toggle('oc-edge-to-edge', isNativeApp || isFullscreen || isStandalone);
             }
         }
 
@@ -39,6 +43,9 @@
         syncImmersiveMode();
         if (fullscreen && fullscreen.addEventListener) {
             fullscreen.addEventListener('change', handleFullscreenChange);
+        }
+        if (standalone && standalone.addEventListener) {
+            standalone.addEventListener('change', handleFullscreenChange);
         }
 
         function shouldLockHeight(width) {

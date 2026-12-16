@@ -19,8 +19,9 @@
     /* Core Surfaces — Wine-Obsidian Canvas & Matte Claret Layers */
     --oc-bg: #0E0709;
     --oc-sidebar: #13090C;
-    --oc-topbar: rgba(14, 7, 9, 0.92);
-    --oc-bottomnav: rgba(19, 9, 12, 0.96);
+    --oc-topbar: rgba(14, 7, 9, 0.72);
+    --oc-bottomnav: rgba(19, 9, 12, 0.76);
+    --oc-bar-blur: blur(20px) saturate(165%);
     --oc-surface: #180C10;
     --oc-surface-2: #211116;
     --oc-surface-3: #2A161D;

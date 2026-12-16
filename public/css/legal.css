@@ -9,8 +9,13 @@
     --right: max(var(--gutter), var(--oc-sar-static, 0px));
 }
 .legal-masthead {
-    background: #211116;
-    padding: calc(12px + var(--oc-sat-static, 0px)) var(--right) 12px var(--left);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--oc-topbar, rgba(14, 7, 9, 0.72));
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    padding: calc(12px + var(--oc-sat-static, env(safe-area-inset-top, 0px))) var(--right) 12px var(--left);
     border-bottom: 1px solid #493139;
 }
 .legal-masthead > div, .legal-wrapper {

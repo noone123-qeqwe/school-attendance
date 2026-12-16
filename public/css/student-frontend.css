@@ -9,8 +9,8 @@ html[data-student-theme="dark"] {
     color-scheme: dark;
     --sf-bg: var(--oc-bg, #0E0709);
     --sf-sidebar: var(--oc-sidebar, #13090C);
-    --sf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.92));
-    --sf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.96));
+    --sf-topbar: var(--oc-topbar, rgba(14, 7, 9, 0.72));
+    --sf-bottomnav: var(--oc-bottomnav, rgba(19, 9, 12, 0.76));
     --sf-surface: var(--oc-surface, #180C10);
     --sf-surface-2: var(--oc-surface-2, #211116);
     --sf-surface-3: var(--oc-surface-3, #2A161D);
@@ -202,6 +202,8 @@ body.sf-body ::selection {
     left: 0;
     bottom: 0;
     width: var(--sf-sidebar-w);
+    padding-top: var(--sat, env(safe-area-inset-top, 0px));
+    padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
     background: var(--sf-sidebar);
     border-right: 1px solid var(--sf-border);
     display: flex;
@@ -709,16 +711,16 @@ body.sf-gate-mode .sf-main-wrap {
     position: sticky;
     top: 0;
     z-index: var(--sf-z-topbar);
-    height: var(--sf-topbar-h);
+    height: calc(var(--sf-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)));
     background: var(--sf-topbar);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
     border-bottom: 1px solid var(--sf-border);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 0 max(24px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(24px, var(--sal, env(safe-area-inset-left, 0px)));
+    padding: var(--sat, env(safe-area-inset-top, 0px)) max(24px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(24px, var(--sal, env(safe-area-inset-left, 0px)));
 }
 
 .sf-topbar-left {
@@ -4091,8 +4093,8 @@ a.sf-minical-day:hover {
     height: calc(64px + var(--sab, env(safe-area-inset-bottom, 0px)));
     padding: 0 max(8px, var(--sar, env(safe-area-inset-right, 0px))) var(--sab, env(safe-area-inset-bottom, 0px)) max(8px, var(--sal, env(safe-area-inset-left, 0px)));
     background: var(--sf-bottomnav);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
+    -webkit-backdrop-filter: var(--oc-bar-blur, blur(20px) saturate(165%));
     border-top: 1px solid var(--sf-border);
     z-index: var(--sf-z-nav);
     grid-template-columns: repeat(5, 1fr);

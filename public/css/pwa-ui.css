@@ -3,6 +3,13 @@
        Preserves smooth natural scrolling up/down without triggering
        unintended page reloads, state resets, or top jumps.
        ════════════════════════════════════════════════════════════════════ */
+    :root {
+        --sat: var(--oc-sat-static, env(safe-area-inset-top, 0px));
+        --sab: var(--oc-sab-static, env(safe-area-inset-bottom, 0px));
+        --sal: var(--oc-sal-static, env(safe-area-inset-left, 0px));
+        --sar: var(--oc-sar-static, env(safe-area-inset-right, 0px));
+    }
+
     html, body {
         overscroll-behavior: none !important;
         overscroll-behavior-y: none !important;

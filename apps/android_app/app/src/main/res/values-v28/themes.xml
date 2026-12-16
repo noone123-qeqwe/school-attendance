@@ -1,5 +1,7 @@
 <resources>
     <style name="Theme.SmartAttendance" parent="Base.Theme.SmartAttendance">
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:navigationBarDividerColor">@android:color/transparent</item>
     </style>
 </resources>

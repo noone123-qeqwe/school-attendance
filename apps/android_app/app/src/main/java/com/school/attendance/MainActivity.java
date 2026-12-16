@@ -135,15 +135,10 @@ public class MainActivity extends AppCompatActivity {
     private File pendingUpdateApkFile;
     private AlertDialog activeUpdateDialog;
     // The JavaScript bridge reads these snapshots off the UI thread.
-    private volatile Insets displayCutoutInsets = Insets.NONE;
+    private volatile Insets systemSafeInsets = Insets.NONE;
     private volatile int viewportHeightPx;
     private boolean wasImeVisible = false;
-    private final Runnable immersiveReapplyRunnable = this::applyImmersiveSystemBars;
-    private final Runnable transientBarsAutoHideRunnable = () -> {
-        if (!wasImeVisible && hasWindowFocus() && !isFinishing() && !isDestroyed()) {
-            applyImmersiveSystemBars();
-        }
-    };
+    private final Runnable transparentBarsReapplyRunnable = this::applyTransparentSystemBars;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -151,7 +146,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         configureEdgeToEdge();
         setContentView(R.layout.activity_main);
-        scheduleImmersiveSystemBars();
+        scheduleTransparentSystemBars();
 
         webView = findViewById(R.id.webView);
         progressBar = findViewById(R.id.progressBar);
@@ -196,22 +191,14 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            decor.setOnSystemUiVisibilityChangeListener(visibility -> {
-                boolean barsShown = (visibility & (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)) == 0;
-                if (barsShown && !wasImeVisible && hasWindowFocus()) {
-                    decor.removeCallbacks(transientBarsAutoHideRunnable);
-                    decor.postDelayed(transientBarsAutoHideRunnable, 2400L);
-                }
-            });
-        }
-
-        // Handle insets before DecorView or AppCompat can turn a bar reveal into
-        // margins around the entire WebView. The page reserves the cutout itself.
+        // True persistent edge-to-edge: status bar and navigation bar stay visible and transparent
+        // over our web canvas. Consume insets at DecorView so system bar interactions never shift
+        // the WebView frame, while pushing stable system-bar + cutout safe areas into CSS variables.
         ViewCompat.setOnApplyWindowInsetsListener(decor, (view, insets) -> {
-            Insets stable = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout());
-            boolean insetsChanged = !stable.equals(displayCutoutInsets);
-            displayCutoutInsets = stable;
+            Insets stable = insets.getInsetsIgnoringVisibility(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            boolean insetsChanged = !stable.equals(systemSafeInsets);
+            systemSafeInsets = stable;
             if (insetsChanged) {
                 pushSafeAreaInsetsToWebView();
             }
@@ -231,13 +218,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             if (imeJustClosed) {
-                decor.removeCallbacks(transientBarsAutoHideRunnable);
-                scheduleImmersiveSystemBars();
-            } else if (!imeVisible && insets.isVisible(WindowInsetsCompat.Type.systemBars())) {
-                decor.removeCallbacks(transientBarsAutoHideRunnable);
-                decor.postDelayed(transientBarsAutoHideRunnable, 2400L);
-            } else if (!insets.isVisible(WindowInsetsCompat.Type.systemBars())) {
-                decor.removeCallbacks(transientBarsAutoHideRunnable);
+                scheduleTransparentSystemBars();
             }
 
             return WindowInsetsCompat.CONSUMED;
@@ -249,7 +230,7 @@ public class MainActivity extends AppCompatActivity {
     private void pushSafeAreaInsetsToWebView() {
         if (webView == null) return;
         float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
-        Insets safe = displayCutoutInsets;
+        Insets safe = systemSafeInsets;
         int topDp = Math.round(safe.top / density);
         int rightDp = Math.round(safe.right / density);
         int bottomDp = Math.round(safe.bottom / density);
@@ -314,9 +295,13 @@ public class MainActivity extends AppCompatActivity {
         WindowCompat.setDecorFitsSystemWindows(window, false);
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
-                | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+                | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+                | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.setNavigationBarDividerColor(Color.TRANSPARENT);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.setStatusBarContrastEnforced(false);
             window.setNavigationBarContrastEnforced(false);
@@ -335,33 +320,28 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @SuppressWarnings("deprecation")
-    private void applyImmersiveSystemBars() {
+    private void applyTransparentSystemBars() {
+        configureEdgeToEdge();
         Window window = getWindow();
-        WindowCompat.setDecorFitsSystemWindows(window, false);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
                 window, window.getDecorView());
         if (controller != null) {
             controller.setAppearanceLightStatusBars(false);
             controller.setAppearanceLightNavigationBars(false);
-            controller.setSystemBarsBehavior(
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            controller.hide(WindowInsetsCompat.Type.systemBars());
+            controller.show(WindowInsetsCompat.Type.systemBars());
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             window.getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             );
         }
     }
 
-    private void scheduleImmersiveSystemBars() {
+    private void scheduleTransparentSystemBars() {
         if (isFinishing() || isDestroyed()) return;
-        applyImmersiveSystemBars();
+        applyTransparentSystemBars();
         Window window = getWindow();
         if (window == null) return;
         View decor = window.getDecorView();
@@ -370,8 +350,8 @@ public class MainActivity extends AppCompatActivity {
                 @Override
                 public void onViewAttachedToWindow(@NonNull View v) {
                     v.removeOnAttachStateChangeListener(this);
-                    applyImmersiveSystemBars();
-                    v.postDelayed(immersiveReapplyRunnable, 160L);
+                    applyTransparentSystemBars();
+                    v.postDelayed(transparentBarsReapplyRunnable, 160L);
                 }
 
                 @Override
@@ -380,21 +360,23 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         }
-        decor.removeCallbacks(immersiveReapplyRunnable);
-        decor.post(immersiveReapplyRunnable);
-        decor.postDelayed(immersiveReapplyRunnable, 160L);
+        decor.removeCallbacks(transparentBarsReapplyRunnable);
+        decor.post(transparentBarsReapplyRunnable);
+        decor.postDelayed(transparentBarsReapplyRunnable, 160L);
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            scheduleImmersiveSystemBars();
+            scheduleTransparentSystemBars();
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private void setupWebView() {
+        // Keep WebView canvas transparent during load so edge-to-edge dark root shows seamlessly
+        webView.setBackgroundColor(Color.TRANSPARENT);
         // Prevent system overscroll effects from triggering reload or interfering with smooth scrolling
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(true);
@@ -456,7 +438,7 @@ public class MainActivity extends AppCompatActivity {
                 progressBar.setVisibility(View.GONE);
                 super.onPageFinished(view, url);
                 pushSafeAreaInsetsToWebView();
-                scheduleImmersiveSystemBars();
+                scheduleTransparentSystemBars();
                 if (launchError.getVisibility() == View.VISIBLE) {
                     return;
                 }
@@ -511,13 +493,13 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
                 super.onShowCustomView(view, callback);
-                scheduleImmersiveSystemBars();
+                scheduleTransparentSystemBars();
             }
 
             @Override
             public void onHideCustomView() {
                 super.onHideCustomView();
-                scheduleImmersiveSystemBars();
+                scheduleTransparentSystemBars();
             }
 
             @Override
@@ -615,7 +597,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        scheduleImmersiveSystemBars();
+        scheduleTransparentSystemBars();
         
         if (requestCode == CAMERA_PERMISSION_REQUEST_CODE) {
             // Handle camera permission result for WebView
@@ -669,7 +651,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             super.onActivityResult(requestCode, resultCode, data);
         }
-        scheduleImmersiveSystemBars();
+        scheduleTransparentSystemBars();
     }
 
     @Override
@@ -681,7 +663,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        scheduleImmersiveSystemBars();
+        scheduleTransparentSystemBars();
         ViewCompat.requestApplyInsets(getWindow().getDecorView());
         maybeAutoCheckForApkUpdate();
     }
@@ -700,8 +682,7 @@ public class MainActivity extends AppCompatActivity {
         Window window = getWindow();
         if (window != null) {
             View decor = window.getDecorView();
-            decor.removeCallbacks(immersiveReapplyRunnable);
-            decor.removeCallbacks(transientBarsAutoHideRunnable);
+            decor.removeCallbacks(transparentBarsReapplyRunnable);
         }
         cancelPasskeyRequest();
         if (activeUpdateDialog != null && activeUpdateDialog.isShowing()) {
@@ -1958,7 +1939,7 @@ public class MainActivity extends AppCompatActivity {
         public String getStaticSafeAreaInsets() {
             try {
                 float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
-                Insets safe = displayCutoutInsets;
+                Insets safe = systemSafeInsets;
                 JSONObject json = new JSONObject();
                 json.put("top", Math.round(safe.top / density));
                 json.put("right", Math.round(safe.right / density));
