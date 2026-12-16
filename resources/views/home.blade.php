@@ -309,135 +309,6 @@
                 </div>
             </section>
 
-            {{-- Class Schedule Card (Upcoming Week | Today Toggle) --}}
-            <section class="sf-card" aria-label="Class schedule">
-                <div class="sf-card-head">
-                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                        <h2 class="sf-card-title">Class schedule</h2>
-                        <div class="sf-segmented" role="tablist" aria-label="Schedule filter">
-                            <button type="button"
-                                    class="sf-segmented-btn {{ $defaultScheduleTab === 'week' ? 'active' : '' }}"
-                                    role="tab"
-                                    aria-selected="{{ $defaultScheduleTab === 'week' ? 'true' : 'false' }}"
-                                    data-sched-tab="week">
-                                Upcoming Week
-                            </button>
-                            <button type="button"
-                                    class="sf-segmented-btn {{ $defaultScheduleTab === 'today' ? 'active' : '' }}"
-                                    role="tab"
-                                    aria-selected="{{ $defaultScheduleTab === 'today' ? 'true' : 'false' }}"
-                                    data-sched-tab="today">
-                                Today ({{ now()->format('D') }})
-                            </button>
-                        </div>
-                    </div>
-                    <a href="{{ route('student.classes') }}" class="sf-link">Full timetable →</a>
-                </div>
-
-                {{-- Upcoming Week List --}}
-                <div id="sfSchedPanelWeek" @if($defaultScheduleTab !== 'week') hidden @endif>
-                    @if($weeklyClassRows->isNotEmpty())
-                        <ul class="sf-sched-list" id="sfWeekSchedList">
-                            @foreach($weeklyClassRows as $idx => $row)
-                                <li class="sf-sched-row {{ $idx >= 2 ? 'sf-mobile-collapsible-row' : '' }}" data-collapsible-idx="{{ $idx }}">
-                                    <div class="sf-sched-left">
-                                        <span class="sf-code-chip is-rose">{{ $row->code }}</span>
-                                        <div class="sf-sched-copy">
-                                            <strong>{{ $row->name }}</strong>
-                                            <span>{{ $row->room }} · {{ $row->instructor }}</span>
-                                        </div>
-                                    </div>
-                                    <div class="sf-sched-right">
-                                        <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-secondary sf-btn-sm sf-hover-checkin sf-desktop-only">
-                                            Check in
-                                        </a>
-                                        <span class="sf-code-chip">{{ $row->days_label }}</span>
-                                        <span class="sf-sched-time">{{ $row->time_range }}</span>
-                                    </div>
-                                </li>
-                            @endforeach
-                        </ul>
-                        @if($weeklyClassRows->count() > 2)
-                            <button type="button" class="sf-expand-more-btn sf-mobile-only" id="sfMobileExpandSchedBtn" data-expanded="false" data-extra-count="{{ $weeklyClassRows->count() - 2 }}">
-                                Show {{ $weeklyClassRows->count() - 2 }} more classes
-                            </button>
-                        @endif
-                    @else
-                        <div class="sf-empty-inline">
-                            <div class="sf-empty-inline-left">
-                                <span class="sf-empty-icon-box">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                                </span>
-                                <div>
-                                    <strong>No enrolled subjects yet</strong>
-                                    <p>Your weekly timetable will appear once subjects are assigned.</p>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
-                </div>
-
-                {{-- Today's Exact Timetable Slots --}}
-                <div id="sfSchedPanelToday" @if($defaultScheduleTab !== 'today') hidden @endif>
-                    @if($todaySchedule->isNotEmpty())
-                        <ul class="sf-sched-list">
-                            @foreach($todaySchedule as $slot)
-                                @php
-                                    $slotRoom = trim((string) ($slot->schedule->room ?? ''));
-                                    $slotRoomClean = ($slotRoom !== '' && strtoupper($slotRoom) !== 'TBA') ? $slotRoom : 'Room TBA';
-                                    $slotInstructor = $slot->subject?->instructorUser?->name ?? $slot->subject?->instructor ?? 'Instructor TBA';
-                                    $slotAttendance = $slot->attendance;
-                                    $slotStatusText = null;
-                                    $slotPillTone = '';
-                                    if ($slotAttendance) {
-                                        $st = ucfirst(strtolower((string) $slotAttendance->status));
-                                        $slotStatusText = $slot->has_multiple_slots ? ($st . ' · day record') : $st;
-                                        $slotPillTone = match ($st) {
-                                            'Present' => 'is-emerald',
-                                            'Late' => 'is-amber',
-                                            'Excused' => 'is-sky',
-                                            default => 'is-danger',
-                                        };
-                                    } elseif ($slot->schedule_status === 'ongoing') {
-                                        $slotStatusText = 'Happening now';
-                                        $slotPillTone = 'is-rose';
-                                    }
-                                @endphp
-                                <li class="sf-sched-row {{ $slot->schedule_status === 'ongoing' ? 'is-current' : '' }}">
-                                    <div class="sf-sched-left">
-                                        <span class="sf-code-chip is-rose">{{ $slot->subject?->code ?? 'CLASS' }}</span>
-                                        <div class="sf-sched-copy">
-                                            <strong>{{ $slot->subject?->name ?? 'Scheduled Class' }}</strong>
-                                            <span>{{ $slotRoomClean }} · {{ $slotInstructor }}</span>
-                                        </div>
-                                    </div>
-                                    <div class="sf-sched-right">
-                                        @if($slotStatusText)
-                                            <span class="sf-pill {{ $slotPillTone }}">{{ $slotStatusText }}</span>
-                                        @elseif($slot->active_session)
-                                            <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary sf-btn-sm">Check in</a>
-                                        @endif
-                                        <span class="sf-sched-time">{{ $slot->start_time->format('g:i A') }} – {{ $slot->end_time->format('g:i A') }}</span>
-                                    </div>
-                                </li>
-                            @endforeach
-                        </ul>
-                    @else
-                        <div class="sf-empty-inline">
-                            <div class="sf-empty-inline-left">
-                                <span class="sf-empty-icon-box">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
-                                </span>
-                                <div>
-                                    <strong>{{ $todayHoliday ? $todayHoliday->name : 'No classes scheduled for ' . now()->format('l') }}</strong>
-                                    <p>Switch to Upcoming Week to view your full class lineup.</p>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
-                </div>
-            </section>
-
             {{-- Bottom 2-Column Sub-grid: Recent Attendance + Course Check-in Tracker --}}
             <div class="sf-dash-subgrid">
                 <section class="sf-card" aria-label="Recent attendance">
@@ -547,59 +418,6 @@
 
         {{-- Right Rail --}}
         <div class="sf-dash-rail" aria-label="Calendar and attention">
-            {{-- Mini Monthly Calendar (Desktop) --}}
-            <section class="sf-card sf-desktop-only" aria-label="Monthly calendar preview">
-                <div class="sf-card-head">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <h2 class="sf-card-title">{{ $miniCalendar['monthLabel'] }}</h2>
-                        @if($user->semester)
-                            <span class="sf-pill">Sem {{ $user->semester }}</span>
-                        @endif
-                    </div>
-                    <a href="{{ route('student.calendar') }}" class="sf-link">Open calendar</a>
-                </div>
-
-                <div class="sf-minical-grid">
-                    @foreach(['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as $wd)
-                        <div class="sf-minical-wd">{{ $wd }}</div>
-                    @endforeach
-
-                    @for($b = 0; $b < $miniCalendar['leadingBlanks']; $b++)
-                        <div class="sf-minical-day" aria-hidden="true"></div>
-                    @endfor
-
-                    @for($d = 1; $d <= $miniCalendar['daysInMonth']; $d++)
-                        @php
-                            $isHighlight = $miniCalendar['highlightDay'] === $d;
-                            $isToday = $miniCalendar['todayDay'] === $d;
-                            $dotColor = null;
-                            if (!empty($miniCalendar['presentDays'][$d])) {
-                                $dotColor = 'var(--sf-emerald)';
-                            } elseif (!empty($miniCalendar['excusedDays'][$d])) {
-                                $dotColor = 'var(--sf-sky)';
-                            } elseif (!empty($miniCalendar['classDays'][$d])) {
-                                $dotColor = 'var(--sf-amber)';
-                            }
-                            $dateStr = sprintf('%04d-%02d-%02d', $miniCalendar['year'], $miniCalendar['month'], $d);
-                        @endphp
-                        <a href="{{ route('student.calendar', ['record_date' => $dateStr]) }}"
-                           class="sf-minical-day {{ $isHighlight ? 'is-highlight' : '' }} {{ $isToday ? 'is-today' : '' }}"
-                           title="{{ $dateStr }}">
-                            <span>{{ $d }}</span>
-                            @if($dotColor)
-                                <span class="sf-minical-dot" style="background:{{ $dotColor }};"></span>
-                            @endif
-                        </a>
-                    @endfor
-                </div>
-
-                <div class="sf-minical-legend">
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-emerald);"></span> Present</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-amber);"></span> Class day</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-sky);"></span> Excused</span>
-                </div>
-            </section>
-
             {{-- Needs Your Attention --}}
             <section class="sf-card" aria-label="Needs your attention">
                 <div class="sf-card-head">
@@ -660,47 +478,6 @@
                 </div>
             </section>
 
-            {{-- Excuse Requests --}}
-            <section class="sf-card sf-desktop-only" aria-label="Excuse requests">
-                <div class="sf-card-head">
-                    <h2 class="sf-card-title">Excuse requests</h2>
-                    <a href="{{ route('excuses') }}" class="sf-link">View all →</a>
-                </div>
-                <div class="sf-card-body">
-                    @if($recentExcuseRequests->isNotEmpty())
-                        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-                            @foreach($recentExcuseRequests as $exc)
-                                @php
-                                    $excTone = match ($exc->status) {
-                                        'approved' => 'is-emerald',
-                                        'rejected' => 'is-danger',
-                                        default => 'is-amber',
-                                    };
-                                @endphp
-                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
-                                    <div style="min-width:0;">
-                                        <div style="font-size:12px;font-weight:600;color:var(--sf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                            {{ $exc->attendance?->subject_code ?? 'General' }} · {{ $exc->reason }}
-                                        </div>
-                                        <div class="sf-mono" style="font-size:10.5px;color:var(--sf-text-muted);">
-                                            {{ $exc->attendance?->date ? \Carbon\Carbon::parse($exc->attendance->date)->format('M j, Y') : $exc->created_at?->format('M j, Y') }}
-                                        </div>
-                                    </div>
-                                    <span class="sf-pill {{ $excTone }}">{{ ucfirst($exc->status) }}</span>
-                                </div>
-                            @endforeach
-                        </div>
-                    @else
-                        <p style="margin:0 0 12px;font-size:12px;color:var(--sf-text-muted);">
-                            Need to explain a missed session? Upload a document for faculty review.
-                        </p>
-                    @endif
-                    <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-secondary sf-btn-block">
-                        + Submit an excuse
-                    </a>
-                </div>
-            </section>
-
             {{-- Announcements (shown when active announcements exist) --}}
             @if($announcements->isNotEmpty())
                 <section class="sf-card" aria-label="School announcements">
@@ -720,15 +497,6 @@
                 </section>
             @endif
 
-            {{-- Shortcuts Footer Bar (Desktop) --}}
-            <div class="sf-card sf-shortcuts-card sf-desktop-only">
-                <span>Shortcuts</span>
-                <div class="sf-shortcuts-list">
-                    <span><kbd class="sf-kbd">Ctrl K</kbd> Search</span>
-                    <span><kbd class="sf-kbd">Q</kbd> QR</span>
-                    <span><kbd class="sf-kbd">P</kbd> PIN</span>
-                </div>
-            </div>
         </div>
     </div>
 </div>
@@ -781,44 +549,6 @@
     tickLiveTimers();
     setInterval(tickLiveTimers, 1000);
 
-    // 3. Schedule Segmented Filter Tabs
-    const tabBtns = document.querySelectorAll('[data-sched-tab]');
-    const panelWeek = document.getElementById('sfSchedPanelWeek');
-    const panelToday = document.getElementById('sfSchedPanelToday');
-    tabBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const target = btn.getAttribute('data-sched-tab');
-            tabBtns.forEach((b) => {
-                const active = b.getAttribute('data-sched-tab') === target;
-                b.classList.toggle('active', active);
-                b.setAttribute('aria-selected', active ? 'true' : 'false');
-            });
-            if (panelWeek) panelWeek.hidden = target !== 'week';
-            if (panelToday) panelToday.hidden = target !== 'today';
-        });
-    });
-
-    // 4. Mobile Collapsible Schedule Rows (Show first 2, toggle remaining)
-    const expandBtn = document.getElementById('sfMobileExpandSchedBtn');
-    const collapsibleRows = document.querySelectorAll('.sf-mobile-collapsible-row');
-    function syncMobileCollapse() {
-        if (!expandBtn) return;
-        const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
-        const expanded = expandBtn.dataset.expanded === 'true';
-        collapsibleRows.forEach((row) => {
-            row.style.display = (isMobile && !expanded) ? 'none' : '';
-        });
-        const extra = expandBtn.dataset.extraCount || collapsibleRows.length;
-        expandBtn.textContent = expanded ? 'Show fewer classes' : ('Show ' + extra + ' more classes');
-    }
-    if (expandBtn) {
-        expandBtn.addEventListener('click', () => {
-            expandBtn.dataset.expanded = expandBtn.dataset.expanded === 'true' ? 'false' : 'true';
-            syncMobileCollapse();
-        });
-        window.addEventListener('resize', syncMobileCollapse);
-        syncMobileCollapse();
-    }
 })();
 </script>
 @endsection
