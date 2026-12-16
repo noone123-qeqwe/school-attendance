@@ -24,7 +24,13 @@ class LoginPageUiTest extends TestCase
         $this->assertSame('Welcome back', $xpath->evaluate('normalize-space(//h1)'));
         $this->assertSame('Student ID, Email, or Mobile', $xpath->evaluate('normalize-space(.//label[@for="idInput"])', $form));
         $this->assertSame('Password', $xpath->evaluate('normalize-space(.//label[@for="loginPassword"])', $form));
-        $this->assertSame('Keep me signed in on this device', $xpath->evaluate('normalize-space(.//label[@for="rememberMe" or .//input[@id="rememberMe"]])', $form));
+        $this->assertSame('Remember me', $xpath->evaluate('normalize-space(.//label[@for="rememberMe" or .//input[@id="rememberMe"]])', $form));
+        $response->assertDontSee('Keep me signed in on this device', false);
+        $this->assertSame(
+            1,
+            $xpath->query('.//div[contains(@class, "login-field-group--password")]//div[contains(@class, "login-forgot-row")][.//a[@id="forgotPasswordLink"] and .//label[@for="rememberMe"]]', $form)->length,
+            'Remember me should be positioned inside the row directly below the password input alongside Forgot password.'
+        );
         $this->assertSame('Sign in with Biometrics', $xpath->evaluate('normalize-space(.//*[@id="fpLabel"])', $form));
 
         $controls = $xpath->query('.//*[
@@ -73,6 +79,8 @@ class LoginPageUiTest extends TestCase
         $this->assertStringContainsString('.bio-method-icon-box--fingerprint', $css);
         $this->assertStringContainsString('.bio-method-icon-box--face', $css);
         $this->assertStringContainsString('.bio-method-icon-box--password', $css);
+        $this->assertMatchesRegularExpression('/\.login-forgot-row\s*\{[^}]*justify-content:\s*space-between;/s', $css);
+        $this->assertMatchesRegularExpression('/\.glass-remember-label\s*\{[^}]*margin:\s*0 0 0 auto;/s', $css);
 
         $this->assertSame(substr_count($css, '{'), substr_count($css, '}'), 'auth-login.css must keep balanced braces.');
     }

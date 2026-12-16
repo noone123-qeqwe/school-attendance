@@ -375,13 +375,12 @@ if (document.readyState === 'loading') {
                 @enderror
                 <div class="login-forgot-row">
                     <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
+                    <label class="glass-remember-label" for="rememberMe">
+                        <input type="checkbox" name="remember" id="rememberMe" value="1" checked class="glass-remember-check">
+                        <span>Remember me</span>
+                    </label>
                 </div>
             </div>
-
-            <label class="glass-remember-label" for="rememberMe">
-                <input type="checkbox" name="remember" id="rememberMe" value="1" checked class="glass-remember-check">
-                <span>Keep me signed in on this device</span>
-            </label>
             @include('partials.bot-protection', ['honeypotId' => 'login_website_hp', 'withTurnstile' => true])
             <button type="submit" class="glass-btn glass-btn-primary btn-shine" id="loginSubmitBtn">
                 <span>Sign in</span>

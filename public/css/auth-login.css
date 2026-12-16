@@ -366,13 +366,13 @@
         .login-field-group {
             margin-bottom: 16px;
         }
-        .login-field-group--password {
-            margin-bottom: 10px;
-        }
         .login-forgot-row {
             display: flex;
-            justify-content: flex-end;
-            margin-top: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px 12px;
+            margin-top: 6px;
         }
         .login-field-label, .login-label-row {
             display: flex;
@@ -397,6 +397,12 @@
             font-weight: 600;
             font-size: 13px;
             transition: color 0.18s ease;
+        }
+        .glass-forgot-link {
+            display: inline-flex;
+            align-items: center;
+            min-height: 32px;
+            line-height: 1.4;
         }
         .glass-link-row a {
             font-size: 13.5px;
@@ -526,19 +532,22 @@
         .glass-remember-label {
             display: inline-flex;
             align-items: center;
-            gap: 10px;
-            min-height: 36px;
-            margin: 2px 0 16px;
-            font-size: 13.5px;
+            gap: 8px;
+            min-height: 32px;
+            margin: 0 0 0 auto;
+            font-size: 13px;
             line-height: 1.4;
             font-weight: 500;
             color: rgba(255, 255, 255, 0.95);
             cursor: pointer;
             user-select: none;
+            white-space: nowrap;
         }
         .glass-remember-check {
             width: 16px;
             height: 16px;
+            margin: 0;
+            flex-shrink: 0;
             border-radius: 4px;
             accent-color: #4E1C28;
             cursor: pointer;
@@ -743,14 +752,17 @@
             .login-field-group {
                 margin-bottom: 11px;
             }
+            .login-forgot-row {
+                margin-top: 6px;
+            }
             .glass-input {
                 min-height: 45px;
                 padding-top: 10px;
                 padding-bottom: 10px;
             }
+            .glass-forgot-link,
             .glass-remember-label {
                 min-height: 30px;
-                margin: 0 0 11px;
             }
             .glass-btn, .fp-row {
                 min-height: 45px;
@@ -820,6 +832,9 @@
             .login-field-group {
                 margin-bottom: 11px;
             }
+            .login-forgot-row {
+                margin-top: 5px;
+            }
             .login-field-label, .login-label-row {
                 margin-bottom: 5px;
                 font-size: 12.5px;
@@ -831,9 +846,9 @@
                 border-radius: 14px;
                 font-size: 14px;
             }
+            .glass-forgot-link,
             .glass-remember-label {
                 min-height: 28px;
-                margin: 0 0 10px;
                 font-size: 12.5px;
             }
             .glass-btn, .fp-row {
@@ -904,7 +919,7 @@
                 margin-bottom: 8px;
             }
             .login-forgot-row {
-                margin-top: 5px;
+                margin-top: 4px;
             }
             .login-field-label, .login-label-row {
                 margin-bottom: 4px;
@@ -917,9 +932,9 @@
                 border-radius: 12px;
                 font-size: 13.5px;
             }
+            .glass-forgot-link,
             .glass-remember-label {
                 min-height: 24px;
-                margin: 0 0 8px;
                 font-size: 12px;
             }
             .glass-btn, .fp-row {
@@ -986,7 +1001,6 @@
                 font-size: clamp(13.5px, calc(1cqh + 5.3px), 14.5px);
             }
             .login-field-group { margin-bottom: clamp(11px, calc(5cqh - 30px), 16px); }
-            .login-field-group--password { margin-bottom: clamp(10px, calc(19.2px - 1cqh), 11px); }
             .login-field-label, .login-label-row {
                 margin-bottom: clamp(5px, calc(3cqh - 19.6px), 8px);
                 font-size: clamp(12.5px, calc(0.5cqh + 8.4px), 13px);
@@ -997,10 +1011,10 @@
                 border-radius: clamp(14px, calc(2cqh - 2.4px), 16px);
                 font-size: clamp(14px, calc(1cqh + 5.8px), 15px);
             }
+            .glass-forgot-link,
             .glass-remember-label {
-                min-height: clamp(28px, calc(8cqh - 37.6px), 36px);
-                margin: clamp(0px, calc(2cqh - 16.4px), 2px) 0 clamp(10px, calc(6cqh - 39.2px), 16px);
-                font-size: clamp(12.5px, calc(1cqh + 4.3px), 13.5px);
+                min-height: clamp(28px, calc(4cqh - 4.8px), 32px);
+                font-size: clamp(12.5px, calc(0.5cqh + 8.4px), 13px);
             }
             .glass-btn, .fp-row {
                 min-height: clamp(44px, calc(6cqh - 5.2px), 50px);
@@ -1013,7 +1027,7 @@
                 margin-block: clamp(11px, calc(7cqh - 46.4px), 18px);
                 font-size: clamp(11px, calc(1cqh + 2.8px), 12px);
             }
-            .login-forgot-row { margin-top: clamp(4px, calc(4cqh - 28.8px), 8px); }
+            .login-forgot-row { margin-top: clamp(5px, calc(1cqh - 3.2px), 6px); }
             .login-recovery-row { margin-top: clamp(4px, calc(6cqh - 45.2px), 10px); }
             .login-recovery-row button {
                 min-height: clamp(22px, calc(8cqh - 43.6px), 30px);
@@ -1044,11 +1058,11 @@
             html.oc-short-vh .glass-title { font-size: 1.38rem; }
             html.oc-short-vh .glass-sub { font-size: 13px; }
             html.oc-short-vh .login-field-group { margin-bottom: 9px; }
-            html.oc-short-vh .login-field-group--password { margin-bottom: 6px; }
             html.oc-short-vh .login-field-label { margin-bottom: 5px; font-size: 12.5px; }
-            html.oc-short-vh .login-forgot-row { margin-top: 5px; }
+            html.oc-short-vh .login-forgot-row { margin-top: 4px; }
             html.oc-short-vh .glass-input { min-height: 43px; padding-block: 9px; border-radius: 14px; font-size: 14.5px; }
-            html.oc-short-vh .glass-remember-label { min-height: 26px; margin: 0 0 9px; font-size: 12.5px; }
+            html.oc-short-vh .glass-forgot-link,
+            html.oc-short-vh .glass-remember-label { min-height: 26px; font-size: 12.5px; }
             html.oc-short-vh .glass-btn, html.oc-short-vh .fp-row { min-height: 43px; padding-block: 9px; border-radius: 14px; font-size: 14px; }
             html.oc-short-vh .glass-divider { margin: 9px 0; font-size: 11px; }
             html.oc-short-vh .login-recovery-row { margin-top: 4px; }
@@ -1067,8 +1081,10 @@
             html.oc-xshort-vh .glass-title { font-size: 1.25rem; }
             html.oc-xshort-vh .glass-sub { font-size: 12px; }
             html.oc-xshort-vh .login-field-group { margin-bottom: 8px; }
+            html.oc-xshort-vh .login-forgot-row { margin-top: 3px; }
             html.oc-xshort-vh .glass-input { min-height: 39px; padding-block: 7px; font-size: 13.5px; }
-            html.oc-xshort-vh .glass-remember-label { min-height: 24px; margin: 0 0 7px; font-size: 12px; }
+            html.oc-xshort-vh .glass-forgot-link,
+            html.oc-xshort-vh .glass-remember-label { min-height: 24px; font-size: 12px; }
             html.oc-xshort-vh .glass-btn, html.oc-xshort-vh .fp-row { min-height: 39px; padding-block: 7px; font-size: 13.5px; }
             html.oc-xshort-vh .glass-divider { margin: 7px 0; }
             html.oc-xshort-vh .glass-link-row { margin-top: 6px; padding-top: 7px; font-size: 12px; }
