@@ -165,7 +165,7 @@ test('repeated status, navigation and resume events leave the captured shell unt
     assert.equal(env.styleWrites(), writes);
 });
 
-test('fullscreen, window resize and orientation changes establish fresh bounds', () => {
+test('fullscreen and system-bar height changes preserve the baseline until rotation', () => {
     const env = createMockEnv(390, 760);
     env.win.screen.height = 844;
     const api = initViewportLock(env.win, env.doc);
@@ -179,9 +179,8 @@ test('fullscreen, window resize and orientation changes establish fresh bounds',
     env.fireDocumentEvent('fullscreenchange');
     assert.equal(api.getUsableHeight(), 760);
     env.win.screen.height = 520;
-    env.setLargeViewportHeight(520);
     env.fireResize(390, 520);
-    assert.equal(api.getUsableHeight(), 520);
+    assert.equal(api.getUsableHeight(), 760);
     env.fireOrientationChange(844, 390);
     assert.equal(api.getUsableHeight(), 390);
     assert.equal(api.getLockedOrientation(), 'landscape');
@@ -449,10 +448,32 @@ test('native bar, focus and IME events use the window and docked keyboard indepe
     env.fireResize(360, 808);
     assert.equal(api.isKeyboardOpen(), false);
     assert.equal(api.getUsableHeight(), 808);
-    // A split-screen resize can keep the same width and focused field.
+    // A height-only system UI change with the same width must keep the shell baseline.
     windowHeight = 690;
     env.fireResize(360, 690);
-    assert.equal(api.getLockedHeight(), 690);
-    assert.equal(api.getUsableHeight(), 690);
+    assert.equal(api.getLockedHeight(), 808);
+    assert.equal(api.getUsableHeight(), 808);
     assert.equal(api.isKeyboardOpen(), false);
+});
+
+test('ignores legacy Android bridge height changes during system-bar-only resizes', () => {
+    const env = createMockEnv(390, 844, { top: 28, right: 0, bottom: 16, left: 0 });
+    let bridgeHeight = 844;
+    env.win.AndroidDeviceBridge = {
+        getStableViewportHeight: () => bridgeHeight,
+        getStaticSafeAreaInsets: () => JSON.stringify({ top: 28, right: 0, bottom: 16, left: 0 }),
+        isDockedKeyboardVisible: () => false,
+    };
+    const api = initViewportLock(env.win, env.doc);
+
+    bridgeHeight = 680;
+    env.setInsets({ top: 44, bottom: 48 });
+    env.fireResize(390, 680);
+
+    assert.equal(api.getLockedHeight(), 844);
+    assert.equal(api.getUsableHeight(), 844);
+    assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
+    assert.equal(env.cssVars['--oc-sat-static'], '28px');
+    assert.equal(env.cssVars['--oc-sab-static'], '16px');
+    assert.equal(env.doc.documentElement.classList.contains('oc-kb-open'), false);
 });

@@ -348,15 +348,11 @@
         function handleResize() {
             var currentWidth = win.innerWidth || docEl.clientWidth || 0;
             if (!currentWidth || !win.innerHeight) return;
-            // Only a changed width or stable viewport measurement starts a new
-            // baseline. screen.height and innerHeight can change as system bars
-            // or browser controls appear, so neither is a reliable screen-size signal.
-            var nativeHeight = readNativeStableHeight();
-            var stableHeight = nativeHeight || readLargeViewportHeight();
-            var changedStableHeight = stableHeight > 0
-                && lockedHeight > 0
-                && Math.abs(stableHeight - lockedHeight) > 1;
-            if (!locked || !lockedHeight || currentWidth !== lockedWidth || changedStableHeight) {
+            // Height-only resize events are commonly caused by system/browser UI. Rebase on
+            // width changes (including phone rotation) and the explicit orientation event only.
+            // This also keeps older Android APKs stable if their bridge reports the resized
+            // DecorView height rather than full WindowMetrics bounds.
+            if (!locked || !lockedHeight || currentWidth !== lockedWidth) {
                 lockAll();
             } else {
                 syncKeyboardState();
