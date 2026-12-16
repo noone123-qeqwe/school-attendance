@@ -301,7 +301,7 @@ if (document.readyState === 'loading') {
 
 <!-- Auth scene -->
 <main class="auth-scene" aria-labelledby="loginTitle">
-    <div id="authCard" class="glass-card auth-card-enter spotlight-card tilt-card">
+    <div id="authCard" class="glass-card auth-card-enter tilt-card">
         <div class="glass-card-sheen" aria-hidden="true"></div>
 
         <div class="glass-card-inner">
@@ -2983,10 +2983,10 @@ if (forgotLinkElem) {
     }
 })();
 
-// ── Glass Spotlight & Subtle 3D Tilt ──
+// ── Subtle 3D Tilt ──
 (function() {
     function initAuthInteractions() {
-        // Cursor-tracking spotlight glow & subtle 3D perspective tilt on fine pointers
+        // Subtle 3D perspective tilt on fine pointers
         var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var hasFinePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         if (!prefersReduced && hasFinePointer) {
@@ -2994,25 +2994,20 @@ if (forgotLinkElem) {
             var mouseMoveRaf = null;
             var pendingMouseEvent = null;
 
-            function updateSpotlightAndTilt() {
+            function updateTilt() {
                 mouseMoveRaf = null;
                 var e = pendingMouseEvent;
                 if (!e) return;
-                var card = e.target && e.target.closest ? e.target.closest('.spotlight-card') : null;
+                var card = e.target && e.target.closest ? e.target.closest('.tilt-card') : null;
                 if (card) {
                     var rect = card.getBoundingClientRect();
                     var x = e.clientX - rect.left;
                     var y = e.clientY - rect.top;
-                    card.style.setProperty('--mx', x + 'px');
-                    card.style.setProperty('--my', y + 'px');
-
-                    if (card.classList.contains('tilt-card')) {
-                        var rx = ((y / rect.height) - 0.5) * -3.5;
-                        var ry = ((x / rect.width) - 0.5) * 3.5;
-                        card.style.transform = 'perspective(1200px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
-                        if (activeTiltEl && activeTiltEl !== card) activeTiltEl.style.transform = '';
-                        activeTiltEl = card;
-                    }
+                    var rx = ((y / rect.height) - 0.5) * -3.5;
+                    var ry = ((x / rect.width) - 0.5) * 3.5;
+                    card.style.transform = 'perspective(1200px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
+                    if (activeTiltEl && activeTiltEl !== card) activeTiltEl.style.transform = '';
+                    activeTiltEl = card;
                 } else if (activeTiltEl) {
                     activeTiltEl.style.transform = '';
                     activeTiltEl = null;
@@ -3022,7 +3017,7 @@ if (forgotLinkElem) {
             document.addEventListener('mousemove', function(e) {
                 pendingMouseEvent = e;
                 if (mouseMoveRaf === null) {
-                    mouseMoveRaf = window.requestAnimationFrame(updateSpotlightAndTilt);
+                    mouseMoveRaf = window.requestAnimationFrame(updateTilt);
                 }
             }, { passive: true });
             document.addEventListener('mouseleave', function() {

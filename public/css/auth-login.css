@@ -273,19 +273,6 @@
             transform-style: preserve-3d;
             transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.25s ease;
         }
-        .spotlight-card::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(380px circle at var(--mx, -200px) var(--my, -200px), rgba(216, 190, 196, 0.12), transparent 60%);
-            opacity: 0;
-            transition: opacity 0.25s ease;
-            pointer-events: none;
-            z-index: 1;
-        }
-        .spotlight-card:hover::after {
-            opacity: 1;
-        }
         .glass-card-sheen {
             height: 2px;
             width: 100%;

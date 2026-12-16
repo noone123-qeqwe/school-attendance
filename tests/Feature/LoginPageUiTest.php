@@ -15,6 +15,8 @@ class LoginPageUiTest extends TestCase
         $response->assertOk();
         $response->assertSee('css/auth-login.css', false);
         $response->assertDontSee('authThemeToggleBtn', false);
+        $response->assertDontSee('spotlight-card', false);
+        $response->assertDontSee("setProperty('--mx'", false);
 
         $page = new \DOMDocument();
         $page->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -74,6 +76,8 @@ class LoginPageUiTest extends TestCase
         $this->assertNotFalse($css);
 
         $this->assertStringNotContainsString('floatLogo', $css);
+        $this->assertStringNotContainsString('.spotlight-card', $css);
+        $this->assertStringNotContainsString('var(--mx', $css);
         $this->assertStringContainsString('.glass-logo', $css);
         $this->assertStringContainsString('backdrop-filter:', $css);
         $this->assertStringContainsString('.bio-method-icon-box--fingerprint', $css);
