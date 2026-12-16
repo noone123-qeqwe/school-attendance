@@ -1,0 +1,647 @@
+/* ==========================================================================
+   Smart Classroom Attendance — Unified Portal Sidebar Design System
+   Single Source of Truth derived from the Student Dashboard Sidebar.
+   Standardizes sidebar layout, typography, colors, icons, hover/active states,
+   collapsed mini rail, account footer/popover, and responsive behavior across
+   Student, Admin, Teacher/Instructor, and Parent/Guardian portals.
+   ========================================================================== */
+
+:root {
+    --oc-sidebar-w: 256px;
+    --oc-sidebar-mini-w: 72px;
+    --oc-sidebar-head-h: 64px;
+    --oc-sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 1360px) and (min-width: 768px) {
+    :root {
+        --oc-sidebar-w: 248px;
+    }
+}
+
+/* ── Desktop Sidebar Container ───────────────────────────────────────────── */
+#sidebar.oc-sidebar,
+#sidebar.oc-sidebar.is-popover-open {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--oc-sidebar-w);
+    padding-top: var(--sat, env(safe-area-inset-top, 0px));
+    padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
+    background: var(--oc-sidebar, #13090C);
+    border-right: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    display: flex;
+    flex-direction: column;
+    z-index: 900;
+    transition: width 180ms var(--oc-sidebar-ease), background-color 180ms ease, border-color 180ms ease;
+    user-select: none;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+#sidebar.oc-sidebar.collapsed,
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed) #sidebar.oc-sidebar {
+    width: var(--oc-sidebar-mini-w);
+}
+
+/* Sync main workspace offset transition across all 4 portal shells */
+:is(.sf-main-wrap, .af-main-wrap, .tf-main-wrap, .pf-main-wrap) {
+    margin-left: var(--oc-sidebar-w);
+    transition: margin-left 180ms var(--oc-sidebar-ease);
+}
+
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    :is(.sf-main-wrap, .af-main-wrap, .tf-main-wrap, .pf-main-wrap) {
+    margin-left: var(--oc-sidebar-mini-w);
+}
+
+/* ── Sidebar Brand Header (64px) ─────────────────────────────────────────── */
+#sidebar.oc-sidebar > :is(.sf-sidebar-head, .af-sidebar-head, .tf-sidebar-head, .pf-sidebar-head) {
+    height: var(--oc-sidebar-head-h);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 12px 0 14px;
+    border-bottom: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    flex-shrink: 0;
+}
+
+#sidebar.oc-sidebar :is(.sf-brand, .af-brand, .tf-brand, .pf-brand) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+}
+
+#sidebar.oc-sidebar :is(.sf-brand-logo, .af-brand-logo, .tf-brand-logo, .pf-brand-logo) {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--oc-nav-active-border, rgba(216, 190, 196, 0.26));
+    background: transparent;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+}
+
+#sidebar.oc-sidebar :is(.sf-brand-text, .af-brand-text, .tf-brand-text, .pf-brand-text) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+#sidebar.oc-sidebar :is(.sf-brand-title, .af-brand-title, .tf-brand-title, .pf-brand-title) {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--oc-text, #F3F0EC);
+    letter-spacing: -0.015em;
+    line-height: 1.18;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow: hidden;
+}
+
+#sidebar.oc-sidebar :is(.sf-brand-sub, .af-brand-sub, .tf-brand-sub, .pf-brand-sub) {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--oc-text-muted, #A39698);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 0;
+}
+
+/* Collapse Toggle Button */
+#sidebar.oc-sidebar :is(.sf-sidebar-toggle, .af-sidebar-collapse-btn, .tf-sidebar-toggle, .pf-sidebar-toggle) {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--oc-text-secondary, #B8AEAE);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+#sidebar.oc-sidebar :is(.sf-sidebar-toggle, .af-sidebar-collapse-btn, .tf-sidebar-toggle, .pf-sidebar-toggle):hover,
+#sidebar.oc-sidebar :is(.sf-sidebar-toggle, .af-sidebar-collapse-btn, .tf-sidebar-toggle, .pf-sidebar-toggle):focus-visible {
+    background: var(--oc-surface-2, #211116);
+    color: var(--oc-text, #F3F0EC);
+    border-color: var(--oc-border, rgba(219, 207, 207, 0.11));
+}
+
+#sidebar.oc-sidebar :is(.sf-sidebar-toggle, .af-sidebar-collapse-btn, .tf-sidebar-toggle, .pf-sidebar-toggle) svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+/* ── Settings Mode Back Link ─────────────────────────────────────────────── */
+#sidebar.oc-sidebar :is(.sf-sidebar-back-wrap, .af-sidebar-back-wrap, .tf-sidebar-back-wrap, .pf-sidebar-back-wrap) {
+    padding: 10px 10px 4px;
+    border-top: 0;
+    flex-shrink: 0;
+}
+
+#sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 11px;
+    margin: 0;
+    border-radius: 10px;
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    background: var(--oc-surface, #180C10);
+    color: var(--oc-text-secondary, #B8AEAE);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+#sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back) svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: currentColor;
+}
+
+#sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back):hover,
+#sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back):focus-visible {
+    background: var(--oc-surface-2, #211116);
+    color: var(--oc-text, #F3F0EC);
+    border-color: var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+}
+
+/* ── Navigation List & Section Labels ────────────────────────────────────── */
+#sidebar.oc-sidebar > nav {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(216, 190, 196, 0.22) transparent;
+}
+
+#sidebar.oc-sidebar > nav::-webkit-scrollbar {
+    width: 6px;
+}
+#sidebar.oc-sidebar > nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+#sidebar.oc-sidebar > nav::-webkit-scrollbar-thumb {
+    background: rgba(216, 190, 196, 0.20);
+    border-radius: 999px;
+}
+#sidebar.oc-sidebar > nav::-webkit-scrollbar-thumb:hover {
+    background: rgba(216, 190, 196, 0.36);
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-section, .af-nav-section-lbl, .tf-nav-section, .pf-nav-section) {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--oc-text-muted, #A39698);
+    padding: 14px 10px 6px;
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-section, .af-nav-section-lbl, .tf-nav-section, .pf-nav-section):first-child {
+    padding-top: 2px;
+}
+
+/* ── Navigation Items (Student Reference Spec) ───────────────────────────── */
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    height: 42px;
+    min-height: 42px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--oc-text-secondary, #B8AEAE);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    cursor: pointer;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item) svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--oc-text-muted, #A39698);
+    transition: color 140ms ease;
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item):hover,
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item):focus-visible {
+    background: var(--oc-surface-2, #211116);
+    color: var(--oc-text, #F3F0EC);
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item):hover svg,
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item):focus-visible svg {
+    color: var(--oc-text-soft, #DBD5D3);
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item).active,
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item)[aria-current="page"] {
+    background: var(--oc-nav-active-bg, linear-gradient(90deg, rgba(78, 28, 40, 0.48) 0%, rgba(33, 17, 22, 0.85) 100%));
+    border-color: var(--oc-nav-active-border, rgba(216, 190, 196, 0.26));
+    color: var(--oc-nav-active-text, #F3F0EC);
+    font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--oc-accent, #D8BEC4);
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item).active svg,
+#sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item)[aria-current="page"] svg {
+    color: var(--oc-accent, #D8BEC4);
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-label, .af-nav-label, .tf-nav-label, .pf-nav-label) {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Count Badge Pill */
+#sidebar.oc-sidebar :is(.sf-nav-badge, .af-badge, .tf-oc-badge, .pf-oc-badge) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+    background: #5F2231;
+    border: 1px solid rgba(216, 190, 196, 0.36);
+    color: #F3F0EC;
+    box-shadow: 0 0 10px rgba(95, 34, 49, 0.45);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+#sidebar.oc-sidebar :is(.sf-nav-badge, .af-badge, .tf-oc-badge, .pf-oc-badge)[hidden] {
+    display: none;
+}
+
+/* ── Sidebar Footer & Account Trigger ────────────────────────────────────── */
+#sidebar.oc-sidebar > :is(.sf-sidebar-footer, .af-sidebar-foot, .tf-sidebar-footer, .pf-sidebar-footer) {
+    position: relative;
+    padding: 12px;
+    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+#sidebar.oc-sidebar :is(.sf-account-trigger, .af-account-trigger, .tf-account-trigger, .pf-account-trigger) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--oc-text, #F3F0EC);
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+#sidebar.oc-sidebar :is(.sf-account-trigger, .af-account-trigger, .tf-account-trigger, .pf-account-trigger):hover,
+#sidebar.oc-sidebar :is(.sf-account-trigger, .af-account-trigger, .tf-account-trigger, .pf-account-trigger):focus-visible {
+    background: var(--oc-surface-2, #211116);
+    border-color: var(--oc-border, rgba(219, 207, 207, 0.11));
+}
+
+#sidebar.oc-sidebar :is(.sf-sidebar-footer, .af-sidebar-foot, .tf-sidebar-footer, .pf-sidebar-footer)
+    :is(.sf-avatar, .af-avatar, .tf-avatar, .pf-avatar) {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--oc-avatar-bg, linear-gradient(135deg, #5F2231, #340F17));
+    color: var(--oc-avatar-text, #F3F0EC);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid rgba(216, 190, 196, 0.35);
+}
+
+#sidebar.oc-sidebar :is(.sf-avatar, .af-avatar, .tf-avatar, .pf-avatar) img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+#sidebar.oc-sidebar :is(.sf-account-meta, .af-account-meta, .tf-account-meta, .pf-account-meta) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+#sidebar.oc-sidebar :is(.sf-account-name, .af-account-name, .tf-account-name, .pf-account-name) {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--oc-text, #F3F0EC);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#sidebar.oc-sidebar :is(.sf-account-role, .af-account-role, .tf-account-role, .pf-account-role) {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--oc-text-muted, #A39698);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#sidebar.oc-sidebar :is(.sf-account-chevron, .af-account-chevron, .tf-account-chevron, .pf-account-chevron) {
+    width: 14px;
+    height: 14px;
+    color: var(--oc-text-muted, #A39698);
+    flex-shrink: 0;
+}
+
+/* ── Account Popover Menu & Logout Action ────────────────────────────────── */
+#sidebar.oc-sidebar :is(.sf-account-popover, .af-account-popover, .tf-account-popover, .pf-account-popover) {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: calc(100% + 8px);
+    min-width: 204px;
+    background: var(--oc-surface, #180C10);
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: var(--oc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.78));
+    z-index: 950;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#sidebar.oc-sidebar :is(.sf-account-popover, .af-account-popover, .tf-account-popover, .pf-account-popover).open {
+    display: flex;
+    animation: none;
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-head, .af-popover-head, .tf-popover-head, .pf-popover-head) {
+    padding: 8px 10px 9px;
+    border-bottom: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    margin-bottom: 4px;
+    display: block;
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-head, .af-popover-head, .tf-popover-head, .pf-popover-head) strong {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--oc-text, #F3F0EC);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-head, .af-popover-head, .tf-popover-head, .pf-popover-head) span {
+    display: block;
+    font-size: 11px;
+    color: var(--oc-text-muted, #A39698);
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-item, .af-pop-item, .tf-popover-item, .pf-popover-item) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--oc-text-soft, #DBD5D3);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    text-decoration: none;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-item, .af-pop-item, .tf-popover-item, .pf-popover-item):hover,
+#sidebar.oc-sidebar :is(.sf-popover-item, .af-pop-item, .tf-popover-item, .pf-popover-item):focus-visible {
+    background: var(--oc-surface-2, #211116);
+    color: var(--oc-text, #F3F0EC);
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-item, .af-pop-item, .tf-popover-item, .pf-popover-item) svg {
+    width: 14px;
+    height: 14px;
+    color: var(--oc-accent, #D8BEC4);
+    flex-shrink: 0;
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-item, .af-pop-item, .tf-popover-item, .pf-popover-item).is-danger {
+    color: var(--oc-danger, #F07184);
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-item, .af-pop-item, .tf-popover-item, .pf-popover-item).is-danger svg {
+    color: var(--oc-danger, #F07184);
+}
+
+#sidebar.oc-sidebar :is(.sf-popover-item, .af-pop-item, .tf-popover-item, .pf-popover-item).is-danger:hover,
+#sidebar.oc-sidebar :is(.sf-popover-item, .af-pop-item, .tf-popover-item, .pf-popover-item).is-danger:focus-visible {
+    background: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    color: var(--oc-danger, #F07184);
+}
+
+/* ── Collapsed Mini Sidebar (72px Rail — Exact Student Behavior) ─────────── */
+#sidebar.oc-sidebar.collapsed > :is(.sf-sidebar-head, .af-sidebar-head, .tf-sidebar-head, .pf-sidebar-head),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar > :is(.sf-sidebar-head, .af-sidebar-head, .tf-sidebar-head, .pf-sidebar-head) {
+    height: var(--oc-sidebar-head-h);
+    flex-direction: row;
+    justify-content: center;
+    padding: 0 8px;
+    gap: 0;
+}
+
+#sidebar.oc-sidebar.collapsed :is(.sf-brand, .af-brand, .tf-brand, .pf-brand),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-brand, .af-brand, .tf-brand, .pf-brand),
+#sidebar.oc-sidebar.collapsed :is(.sf-nav-section, .af-nav-section-lbl, .tf-nav-section, .pf-nav-section),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-nav-section, .af-nav-section-lbl, .tf-nav-section, .pf-nav-section),
+#sidebar.oc-sidebar.collapsed :is(.sf-nav-label, .af-nav-label, .tf-nav-label, .pf-nav-label),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-nav-label, .af-nav-label, .tf-nav-label, .pf-nav-label),
+#sidebar.oc-sidebar.collapsed :is(.sf-nav-badge, .af-badge, .tf-oc-badge, .pf-oc-badge),
+#sidebar.oc-sidebar.collapsed :is(.sf-nav-badge, .af-badge, .tf-oc-badge, .pf-oc-badge):not([hidden]),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-nav-badge, .af-badge, .tf-oc-badge, .pf-oc-badge),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-nav-badge, .af-badge, .tf-oc-badge, .pf-oc-badge):not([hidden]),
+#sidebar.oc-sidebar.collapsed :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back) span,
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back) span,
+#sidebar.oc-sidebar.collapsed :is(.sf-account-meta, .af-account-meta, .tf-account-meta, .pf-account-meta),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-account-meta, .af-account-meta, .tf-account-meta, .pf-account-meta),
+#sidebar.oc-sidebar.collapsed :is(.sf-account-chevron, .af-account-chevron, .tf-account-chevron, .pf-account-chevron),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-account-chevron, .af-account-chevron, .tf-account-chevron, .pf-account-chevron) {
+    display: none;
+}
+
+#sidebar.oc-sidebar.collapsed :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item) {
+    justify-content: center;
+    padding: 0;
+    width: 100%;
+    height: 42px;
+    margin: 0;
+}
+
+#sidebar.oc-sidebar.collapsed :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item)::after,
+#sidebar.oc-sidebar.collapsed :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item)[data-has-badge]::after,
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item)::after,
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item)[data-has-badge]::after {
+    content: none;
+}
+
+#sidebar.oc-sidebar.collapsed :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back) {
+    justify-content: center;
+    padding: 0;
+    width: 100%;
+    height: 36px;
+    margin: 0;
+}
+
+#sidebar.oc-sidebar.collapsed > :is(.sf-sidebar-footer, .af-sidebar-foot, .tf-sidebar-footer, .pf-sidebar-footer),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar > :is(.sf-sidebar-footer, .af-sidebar-foot, .tf-sidebar-footer, .pf-sidebar-footer) {
+    flex-direction: row;
+    justify-content: center;
+    padding: 10px 6px;
+    gap: 0;
+}
+
+#sidebar.oc-sidebar.collapsed :is(.sf-account-trigger, .af-account-trigger, .tf-account-trigger, .pf-account-trigger),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-account-trigger, .af-account-trigger, .tf-account-trigger, .pf-account-trigger) {
+    flex: 0 0 auto;
+    justify-content: center;
+    width: auto;
+    height: auto;
+    padding: 4px;
+}
+
+#sidebar.oc-sidebar.collapsed :is(.sf-account-popover, .af-account-popover, .tf-account-popover, .pf-account-popover),
+body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+    #sidebar.oc-sidebar :is(.sf-account-popover, .af-account-popover, .tf-account-popover, .pf-account-popover) {
+    left: 10px;
+    right: auto;
+    bottom: calc(100% + 8px);
+    width: 224px;
+}
+
+/* ── Responsive Mobile Shell Breakpoint (<= 767.98px) ────────────────────── */
+@media (max-width: 767.98px) {
+    #sidebar.oc-sidebar,
+    #sidebar.oc-sidebar.is-popover-open {
+        display: none !important;
+    }
+
+    :is(.sf-main-wrap, .af-main-wrap, .tf-main-wrap, .pf-main-wrap),
+    body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
+        :is(.sf-main-wrap, .af-main-wrap, .tf-main-wrap, .pf-main-wrap) {
+        margin-left: 0 !important;
+    }
+}
+
+/* Gate / Standalone Scanner Modes */
+body:is(.sf-gate-mode, .sf-scanner-mode, .af-gate-mode, .tf-gate-mode, .pf-gate-route)
+    :is(.sf-main-wrap, .af-main-wrap, .tf-main-wrap, .pf-main-wrap) {
+    margin-left: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #sidebar.oc-sidebar,
+    :is(.sf-main-wrap, .af-main-wrap, .tf-main-wrap, .pf-main-wrap) {
+        transition: none !important;
+    }
+}
+
+@media print {
+    #sidebar.oc-sidebar {
+        display: none !important;
+    }
+
+    :is(.sf-main-wrap, .af-main-wrap, .tf-main-wrap, .pf-main-wrap) {
+        margin-left: 0 !important;
+    }
+}

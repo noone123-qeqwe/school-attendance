@@ -141,12 +141,16 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('css/admin-system-update.css', $maintenanceHtml);
         $this->assertSame(1, preg_match_all('/<h1\b/', $maintenanceHtml), 'System maintenance should have exactly one <h1>.');
 
-        // Legacy dead CSS and orphan views are removed.
+        // Legacy dead CSS files are removed; Admin sidebar now delegates to shared Student-spec partials.
         $this->assertFileDoesNotExist(public_path('css/admin-theme.css'));
         $this->assertFileDoesNotExist(public_path('css/admin-simple.css'));
         $this->assertFileDoesNotExist(public_path('css/admin-portal-redesign.css'));
         $this->assertFileDoesNotExist(public_path('css/admin-saas.css'));
-        $this->assertFileDoesNotExist(resource_path('views/layouts/sidebars/admin.blade.php'));
+        $adminSidebarSource = file_get_contents(resource_path('views/layouts/sidebars/admin.blade.php'));
+        $this->assertIsString($adminSidebarSource);
+        $this->assertStringContainsString('layouts.sidebars.partials.brand-header', $adminSidebarSource);
+        $this->assertStringContainsString('layouts.sidebars.partials.nav-items', $adminSidebarSource);
+        $this->assertStringNotContainsString('sidebar-subtitle', $adminSidebarSource);
     }
 
     public function test_admin_2fa_and_password_gates_render_in_isolated_dark_oxblood_gate_mode(): void

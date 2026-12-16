@@ -161,6 +161,7 @@
     @endif
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/parent-frontend.css') }}?v={{ filemtime(public_path('css/parent-frontend.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
 
     @if($reverbEnabled)
         @vite(['resources/js/app.js'])
@@ -180,52 +181,44 @@
 
     <div class="pf-shell">
         @unless($isGateRoute)
-        <aside class="pf-sidebar" id="sidebar" aria-label="Sidebar">
+        <aside class="pf-sidebar oc-sidebar" id="sidebar" aria-label="Sidebar">
             @hasSection('role-sidebar')
                 @yield('role-sidebar')
             @else
                 @include('layouts.sidebars.parent')
             @endif
 
-            <div class="pf-sidebar-footer">
-                <div class="pf-account-popover" id="pfAccountPopover" role="menu" aria-label="Guardian account options">
-                    <div class="pf-popover-head">
-                        <strong>{{ $parentUser->name }}</strong>
-                        <span>{{ $parentUser->email }}</span>
-                    </div>
-                    <a href="{{ route('parent.profile') }}" class="pf-popover-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-                        <span>Settings</span>
-                    </a>
-                    <a href="{{ route('parent.link.form') }}" class="pf-popover-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                        <span>My Children</span>
-                    </a>
-                    <a href="{{ route('parent.notifications') }}" class="pf-popover-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-                        <span>Alerts</span>
-                    </a>
-                    <button type="button" class="pf-popover-item is-danger" data-trigger-logout role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-                        <span>Sign out</span>
-                    </button>
-                </div>
-
-                <button type="button" class="pf-account-trigger" id="pfSidebarAccountBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="pfAccountPopover" aria-label="Open guardian account menu">
-                    <span class="pf-avatar">
-                        @if($hasCustomAvatar)
-                            <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $parentUser->name }}">
-                        @else
-                            {{ $shell['initials'] }}
-                        @endif
-                    </span>
-                    <span class="pf-account-meta">
-                        <span class="pf-account-name">{{ $shell['shortName'] }}</span>
-                        <span class="pf-account-role">Parent / Guardian</span>
-                    </span>
-                    <svg class="pf-account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
-                </button>
-            </div>
+            @include('layouts.sidebars.partials.account-footer', [
+                'prefix' => 'pf',
+                'popoverId' => 'pfAccountPopover',
+                'popoverLabel' => 'Guardian account options',
+                'triggerId' => 'pfSidebarAccountBtn',
+                'triggerLabel' => 'Open guardian account menu',
+                'fullName' => $parentUser->name,
+                'shortName' => $shell['shortName'],
+                'identitySub' => $parentUser->email,
+                'roleLabel' => 'Parent / Guardian',
+                'initials' => $shell['initials'],
+                'avatarUrl' => $avatarUrl,
+                'items' => [
+                    [
+                        'href' => route('parent.profile'),
+                        'label' => 'Settings',
+                        'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+                    ],
+                    [
+                        'href' => route('parent.link.form'),
+                        'label' => 'My Children',
+                        'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+                    ],
+                    [
+                        'href' => route('parent.notifications'),
+                        'label' => 'Alerts',
+                        'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+                    ],
+                ],
+                'logoutAttrs' => ['data-trigger-logout' => true],
+            ])
         </aside>
         @endunless
 

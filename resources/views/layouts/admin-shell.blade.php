@@ -113,6 +113,7 @@
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/command-palette.css') }}?v={{ filemtime(public_path('css/command-palette.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin-frontend.css') }}?v={{ filemtime(public_path('css/admin-frontend.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
     <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
     @if($reverbEnabled && !$isGateRoute)
         @vite(['resources/js/app.js'])
@@ -129,237 +130,51 @@
         </main>
     @else
         <div class="af-shell">
-            {{-- ── Desktop Sidebar (256px expanded / 72px mini) ── --}}
-            <aside class="af-sidebar" id="sidebar" aria-label="Admin workspace navigation">
-                <div class="af-sidebar-head">
-                    <a href="{{ route('admin.dashboard') }}" class="af-brand admin-sidebar-brand">
-                        <img src="{{ asset('images/logo.png') }}" alt="{{ config('app.name') }}" class="af-brand-logo">
-                        <span class="af-brand-title">{{ config('app.name') }}</span>
-                    </a>
-                    <button type="button" class="af-sidebar-collapse-btn" id="afSidebarToggleBtn" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
-                    </button>
-                </div>
+            {{-- ── Desktop Sidebar (256px expanded / 72px mini — Unified Portal Sidebar) ── --}}
+            <aside class="af-sidebar oc-sidebar" id="sidebar" aria-label="Admin workspace navigation">
+                @hasSection('role-sidebar')
+                    @yield('role-sidebar')
+                @else
+                    @include('layouts.sidebars.admin')
+                @endif
 
-                <nav class="af-nav" id="adminSidebarLinks" aria-label="Primary admin links">
-                    @if($isSettingsMode)
-                        <a href="{{ route('admin.dashboard') }}" class="af-nav-back" data-title="Dashboard">
-                            <span class="af-nav-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-                            </span>
-                            <span class="af-nav-label">Back to Operations</span>
-                        </a>
+                @php
+                    $afAccountItems = [
+                        [
+                            'href' => route('admin.profile'),
+                            'label' => 'Account & Settings',
+                            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+                        ],
+                    ];
+                    if ($isSuperAdmin) {
+                        $afAccountItems[] = [
+                            'href' => route('admin.settings'),
+                            'label' => 'System Settings',
+                            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>',
+                        ];
+                        $afAccountItems[] = [
+                            'href' => route('admin.system-update.index'),
+                            'label' => 'Health & Backups',
+                            'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>',
+                        ];
+                    }
+                @endphp
 
-                        <div class="af-nav-section-lbl">Settings &amp; Access</div>
-
-                        <a href="{{ route('admin.profile') }}"
-                           data-title="Account settings"
-                           class="af-nav-link {{ request()->routeIs('admin.profile*') ? 'active' : '' }}"
-                           @if(request()->routeIs('admin.profile*')) aria-current="page" @endif>
-                            <span class="af-nav-left">
-                                <span class="af-nav-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                                </span>
-                                <span class="af-nav-label">Account &amp; 2FA</span>
-                            </span>
-                        </a>
-
-                        @if($isSuperAdmin)
-                            <a href="{{ route('admin.settings') }}"
-                               data-title="System settings"
-                               class="af-nav-link {{ request()->routeIs('admin.settings*') ? 'active' : '' }}"
-                               @if(request()->routeIs('admin.settings*')) aria-current="page" @endif>
-                                <span class="af-nav-left">
-                                    <span class="af-nav-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
-                                    </span>
-                                    <span class="af-nav-label">System Settings</span>
-                                </span>
-                            </a>
-
-                            <a href="{{ route('admin.admins') }}"
-                               data-title="Administrators"
-                               class="af-nav-link {{ request()->routeIs('admin.admins*', 'admin.admin.*') ? 'active' : '' }}"
-                               @if(request()->routeIs('admin.admins*', 'admin.admin.*')) aria-current="page" @endif>
-                                <span class="af-nav-left">
-                                    <span class="af-nav-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                    </span>
-                                    <span class="af-nav-label">Administrators</span>
-                                </span>
-                            </a>
-
-                            <a href="{{ route('admin.roles.index') }}"
-                               data-title="Permissions"
-                               class="af-nav-link {{ request()->routeIs('admin.roles*') ? 'active' : '' }}"
-                               @if(request()->routeIs('admin.roles*')) aria-current="page" @endif>
-                                <span class="af-nav-left">
-                                    <span class="af-nav-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                                    </span>
-                                    <span class="af-nav-label">Permissions</span>
-                                </span>
-                            </a>
-
-                            <a href="{{ route('admin.policies.edit') }}"
-                               data-title="Privacy & terms"
-                               class="af-nav-link {{ request()->routeIs('admin.policies*') ? 'active' : '' }}"
-                               @if(request()->routeIs('admin.policies*')) aria-current="page" @endif>
-                                <span class="af-nav-left">
-                                    <span class="af-nav-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
-                                    </span>
-                                    <span class="af-nav-label">Privacy &amp; Terms</span>
-                                </span>
-                            </a>
-
-                            <a href="{{ route('admin.system-update.index') }}"
-                               data-title="System maintenance"
-                               class="af-nav-link {{ request()->routeIs('admin.system-update*', 'admin.system-health*', 'admin.backups*') ? 'active' : '' }}"
-                               @if(request()->routeIs('admin.system-update*', 'admin.system-health*', 'admin.backups*')) aria-current="page" @endif>
-                                <span class="af-nav-left">
-                                    <span class="af-nav-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
-                                    </span>
-                                    <span class="af-nav-label">Health &amp; Backups</span>
-                                </span>
-                            </a>
-                        @endif
-                    @else
-                        <a href="{{ route('admin.dashboard') }}"
-                           data-title="Dashboard"
-                           class="af-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}"
-                           @if(request()->routeIs('admin.dashboard')) aria-current="page" @endif>
-                            <span class="af-nav-left">
-                                <span class="af-nav-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-                                </span>
-                                <span class="af-nav-label">School Operations</span>
-                            </span>
-                        </a>
-
-                        <a href="{{ route('admin.academic.overview') }}"
-                           data-title="Academic Management"
-                           class="af-nav-link {{ $isAcademicRoute ? 'active' : '' }}"
-                           @if($isAcademicRoute) aria-current="page" @endif>
-                            <span class="af-nav-left">
-                                <span class="af-nav-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
-                                </span>
-                                <span class="af-nav-label">Academic Management</span>
-                            </span>
-                        </a>
-
-                        <a href="{{ route('admin.reports') }}"
-                           data-title="Reports & analytics"
-                           class="af-nav-link {{ request()->routeIs('admin.reports*') ? 'active' : '' }}"
-                           @if(request()->routeIs('admin.reports*')) aria-current="page" @endif>
-                            <span class="af-nav-left">
-                                <span class="af-nav-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-                                </span>
-                                <span class="af-nav-label">Reports &amp; Analytics</span>
-                            </span>
-                        </a>
-
-                        <a href="{{ route('admin.calendar') }}"
-                           data-title="School calendar"
-                           class="af-nav-link {{ request()->routeIs('admin.calendar*') ? 'active' : '' }}"
-                           @if(request()->routeIs('admin.calendar*')) aria-current="page" @endif>
-                            <span class="af-nav-left">
-                                <span class="af-nav-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/></svg>
-                                </span>
-                                <span class="af-nav-label">School Calendar</span>
-                            </span>
-                        </a>
-
-                        <a href="{{ route('admin.announcements.index') }}"
-                           data-title="Announcements"
-                           @if($announcementsCount > 0) data-has-badge="1" @endif
-                           class="af-nav-link {{ request()->routeIs('admin.announcements*') ? 'active' : '' }}"
-                           @if(request()->routeIs('admin.announcements*')) aria-current="page" @endif>
-                            <span class="af-nav-left">
-                                <span class="af-nav-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-                                </span>
-                                <span class="af-nav-label">Announcements</span>
-                            </span>
-                            @if($announcementsCount > 0)
-                                <span class="af-badge">{{ $announcementsCount }}</span>
-                            @endif
-                        </a>
-
-                        <a href="{{ route('admin.parents.index') }}"
-                           data-title="Parents & guardians"
-                           @if($unlinkedParentsCount > 0) data-has-badge="1" @endif
-                           class="af-nav-link {{ request()->routeIs('admin.parents*') ? 'active' : '' }}"
-                           @if(request()->routeIs('admin.parents*')) aria-current="page" @endif>
-                            <span class="af-nav-left">
-                                <span class="af-nav-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                </span>
-                                <span class="af-nav-label">Parents &amp; Guardians</span>
-                            </span>
-                            @if($unlinkedParentsCount > 0)
-                                <span class="af-badge">{{ $unlinkedParentsCount }}</span>
-                            @endif
-                        </a>
-
-                        @if($canViewAuditLogs)
-                            <a href="{{ route('admin.activity.log') }}"
-                               data-title="Audit logs"
-                               class="af-nav-link {{ request()->routeIs('admin.activity.log*') ? 'active' : '' }}"
-                               @if(request()->routeIs('admin.activity.log*')) aria-current="page" @endif>
-                                <span class="af-nav-left">
-                                    <span class="af-nav-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>
-                                    </span>
-                                    <span class="af-nav-label">Audit Logs</span>
-                                </span>
-                            </a>
-                        @endif
-                    @endif
-                </nav>
-
-                {{-- Sidebar Footer: Account Popover + Theme Toggle --}}
-                <div class="af-sidebar-foot">
-                    <div class="af-account-popover" id="afAccountPopover" role="menu">
-                        <a href="{{ route('admin.profile') }}" class="af-pop-item" role="menuitem">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--af-rose)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg>
-                            <span>Account &amp; Settings</span>
-                        </a>
-                        @if($isSuperAdmin)
-                            <a href="{{ route('admin.settings') }}" class="af-pop-item" role="menuitem">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--af-rose)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/></svg>
-                                <span>System Settings</span>
-                            </a>
-                            <a href="{{ route('admin.system-update.index') }}" class="af-pop-item" role="menuitem">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--af-emerald)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
-                                <span>Health &amp; Backups</span>
-                            </a>
-                        @endif
-                        <button type="button" class="af-pop-item is-danger" data-open-af-modal="logoutConfirmModal" role="menuitem">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-                            <span>Sign out</span>
-                        </button>
-                    </div>
-
-                    <button type="button" class="af-account-trigger" id="afAccountTriggerBtn" aria-expanded="false" aria-haspopup="menu" aria-controls="afAccountPopover">
-                        <span class="af-avatar">
-                            @if($avatarUrl)
-                                <img src="{{ $avatarUrl }}" alt="{{ $adminUser->name }}">
-                            @else
-                                {{ $shell['initials'] }}
-                            @endif
-                        </span>
-                        <span class="af-account-meta">
-                            <span class="af-account-name" style="display:block;">{{ $shell['shortName'] }}</span>
-                            <span class="af-account-role" style="display:block;">{{ $shell['subRoleLabel'] }}</span>
-                        </span>
-                        <svg class="af-account-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--af-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
-                    </button>
-                </div>
+                @include('layouts.sidebars.partials.account-footer', [
+                    'prefix' => 'af',
+                    'popoverId' => 'afAccountPopover',
+                    'popoverLabel' => 'Admin account options',
+                    'triggerId' => 'afAccountTriggerBtn',
+                    'triggerLabel' => 'Open admin account menu',
+                    'fullName' => $adminUser->name,
+                    'shortName' => $shell['shortName'],
+                    'identitySub' => $adminUser->employee_id ?: $adminUser->email,
+                    'roleLabel' => $shell['subRoleLabel'],
+                    'initials' => $shell['initials'],
+                    'avatarUrl' => $avatarUrl,
+                    'items' => $afAccountItems,
+                    'logoutAttrs' => ['data-open-af-modal' => 'logoutConfirmModal'],
+                ])
             </aside>
 
             {{-- ── Main Workspace ── --}}

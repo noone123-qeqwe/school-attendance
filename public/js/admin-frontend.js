@@ -286,6 +286,7 @@
         const collapseBtn = document.getElementById('afSidebarToggleBtn');
         const syncSidebarUi = (collapsed) => {
             const applied = Boolean(collapsed) && isDesktop();
+            document.getElementById('sidebar')?.classList.toggle('collapsed', applied);
             document.body.classList.toggle('af-sidebar-collapsed', applied);
             if (collapseBtn) {
                 collapseBtn.setAttribute('aria-expanded', applied ? 'false' : 'true');
@@ -293,7 +294,7 @@
                 collapseBtn.setAttribute('aria-label', label);
                 collapseBtn.setAttribute('title', label);
             }
-            document.querySelectorAll('#adminSidebarLinks .af-nav-link, #adminSidebarLinks .af-nav-back').forEach((link) => {
+            document.querySelectorAll('#sidebar .af-nav-link, #sidebar .af-nav-back').forEach((link) => {
                 const title = link.getAttribute('data-title') || link.textContent.trim();
                 if (applied && title) {
                     link.setAttribute('title', title);
@@ -301,6 +302,16 @@
                     link.removeAttribute('title');
                 }
             });
+        };
+
+        window.applyMini = syncSidebarUi;
+        window.toggleSidebar = () => {
+            if (!isDesktop()) return;
+            const next = !document.body.classList.contains('af-sidebar-collapsed');
+            syncSidebarUi(next);
+            try {
+                localStorage.setItem(SIDEBAR_KEY, next ? 'true' : 'false');
+            } catch (e) {}
         };
 
         try {
@@ -311,14 +322,7 @@
         }
 
         if (collapseBtn) {
-            collapseBtn.addEventListener('click', () => {
-                if (!isDesktop()) return;
-                const next = !document.body.classList.contains('af-sidebar-collapsed');
-                syncSidebarUi(next);
-                try {
-                    localStorage.setItem(SIDEBAR_KEY, next ? 'true' : 'false');
-                } catch (e) {}
-            });
+            collapseBtn.addEventListener('click', () => window.toggleSidebar());
         }
 
         window.addEventListener('resize', () => {
@@ -330,7 +334,7 @@
             }
         }, { passive: true });
 
-        // 2. Sidebar Account Popover (Desktop)
+        // 2. Sidebar Account Popover (Desktop) with ARIA & keyboard navigation
         const accountBtn = document.getElementById('afAccountTriggerBtn');
         const accountPopover = document.getElementById('afAccountPopover');
         const closeAccountPopover = () => {
@@ -339,10 +343,39 @@
             accountBtn?.setAttribute('aria-expanded', 'false');
         };
         if (accountBtn && accountPopover) {
+            const getMenuItems = () => Array.from(accountPopover.querySelectorAll('[role="menuitem"]'));
             accountBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                const open = accountPopover.classList.toggle('open');
+                const open = !accountPopover.classList.contains('open');
+                closeNotifDropdown();
+                accountPopover.classList.toggle('open', open);
                 accountBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (open) {
+                    const firstItem = getMenuItems()[0];
+                    if (firstItem) window.setTimeout(() => firstItem.focus({ preventScroll: true }), 20);
+                }
+            });
+            accountPopover.addEventListener('keydown', (e) => {
+                const items = getMenuItems();
+                if (!items.length) return;
+                const idx = items.indexOf(document.activeElement);
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    items[(idx + 1) % items.length].focus();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    items[(idx - 1 + items.length) % items.length].focus();
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    items[0].focus();
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    items[items.length - 1].focus();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeAccountPopover();
+                    accountBtn.focus();
+                }
             });
             document.addEventListener('click', (e) => {
                 if (!accountPopover.contains(e.target) && !accountBtn.contains(e.target)) {
@@ -463,6 +496,7 @@
         if (notifBtn && notifDropdown) {
             notifBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
+                closeAccountPopover();
                 const open = notifDropdown.classList.toggle('open');
                 notifBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
                 if (open) {
@@ -527,6 +561,8 @@
         // 4. Generic Modal Triggers, Backdrop Dismissal & Focus Trap
         document.querySelectorAll('[data-open-af-modal]').forEach((btn) => {
             btn.addEventListener('click', () => {
+                closeAccountPopover();
+                closeNotifDropdown();
                 const target = btn.getAttribute('data-open-af-modal');
                 if (target) openAfModal(target);
             });

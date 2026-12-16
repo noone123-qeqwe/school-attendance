@@ -92,7 +92,7 @@
     window.applyMini = function (collapsed) {
         const sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
-        const isCollapsed = Boolean(collapsed);
+        const isCollapsed = Boolean(collapsed) && !window.matchMedia('(max-width: 767.98px)').matches;
         sidebar.classList.toggle('collapsed', isCollapsed);
         document.body.classList.toggle('pf-sidebar-collapsed', isCollapsed);
         const toggleBtn = document.getElementById('burgerBtn');
@@ -105,7 +105,7 @@
 
     window.toggleSidebar = function () {
         const sidebar = document.getElementById('sidebar');
-        if (!sidebar) return;
+        if (!sidebar || window.matchMedia('(max-width: 767.98px)').matches) return;
         const next = !sidebar.classList.contains('collapsed');
         window.applyMini(next);
         try {
@@ -542,11 +542,16 @@
         const modKey = document.getElementById('headerSearchModKey');
         if (modKey && isApple) modKey.textContent = '⌘';
 
-        try {
-            if (!window.matchMedia('(max-width: 767.98px)').matches && localStorage.getItem(SIDEBAR_KEY) === 'true') {
-                window.applyMini(true);
+        const syncSavedMini = () => {
+            try {
+                const rawSaved = localStorage.getItem(SIDEBAR_KEY);
+                window.applyMini(rawSaved === 'true' || rawSaved === '1');
+            } catch (e) {
+                window.applyMini(false);
             }
-        } catch (e) {}
+        };
+        syncSavedMini();
+        window.addEventListener('resize', syncSavedMini, { passive: true });
 
         document.querySelectorAll('[data-action="toggle-sidebar"]').forEach((btn) => {
             btn.addEventListener('click', () => window.toggleSidebar());
@@ -594,6 +599,8 @@
                     accountPopover.classList.add('open');
                     document.getElementById('sidebar')?.classList.add('is-popover-open');
                     accountBtn.setAttribute('aria-expanded', 'true');
+                    const firstItem = getMenuItems()[0];
+                    if (firstItem) setTimeout(() => firstItem.focus({ preventScroll: true }), 20);
                 }
             });
             accountBtn.addEventListener('keydown', (e) => {

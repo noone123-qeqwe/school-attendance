@@ -199,6 +199,7 @@
     @endif
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/teacher-frontend.css') }}?v={{ filemtime(public_path('css/teacher-frontend.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
 
     @if(request()->routeIs('teacher.qr*'))
         <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
@@ -221,52 +222,44 @@
 
     <div class="tf-shell">
         @unless($isGateRoute)
-        <aside class="tf-sidebar" id="sidebar" aria-label="Sidebar">
+        <aside class="tf-sidebar oc-sidebar" id="sidebar" aria-label="Sidebar">
             @hasSection('role-sidebar')
                 @yield('role-sidebar')
             @else
                 @include('layouts.sidebars.teacher')
             @endif
 
-            <div class="tf-sidebar-footer">
-                <div class="tf-account-popover" id="tfAccountPopover" role="menu" aria-label="Faculty account options">
-                    <div class="tf-popover-head">
-                        <strong>{{ $teacherUser->name }}</strong>
-                        <span>{{ $shell['employeeId'] ?: $teacherUser->email }}</span>
-                    </div>
-                    <a href="{{ route('teacher.profile') }}" class="tf-popover-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-                        <span>Settings</span>
-                    </a>
-                    <a href="{{ route('teacher.students') }}" class="tf-popover-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                        <span>Student Record</span>
-                    </a>
-                    <a href="{{ route('teacher.notifications') }}" class="tf-popover-item" role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-                        <span>Notifications</span>
-                    </a>
-                    <button type="button" class="tf-popover-item is-danger" data-trigger-logout role="menuitem">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-                        <span>Log out</span>
-                    </button>
-                </div>
-
-                <button type="button" class="tf-account-trigger" id="tfSidebarAccountBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="tfAccountPopover" aria-label="Open faculty account menu">
-                    <span class="tf-avatar">
-                        @if($hasCustomAvatar)
-                            <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $teacherUser->name }}">
-                        @else
-                            {{ $shell['initials'] }}
-                        @endif
-                    </span>
-                    <span class="tf-account-meta">
-                        <span class="tf-account-name">{{ $shell['shortName'] }}</span>
-                        <span class="tf-account-role">{{ $shell['department'] }}@if(!empty($shell['employeeId'])) &middot; {{ $shell['employeeId'] }}@endif</span>
-                    </span>
-                    <svg class="tf-account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
-                </button>
-            </div>
+            @include('layouts.sidebars.partials.account-footer', [
+                'prefix' => 'tf',
+                'popoverId' => 'tfAccountPopover',
+                'popoverLabel' => 'Faculty account options',
+                'triggerId' => 'tfSidebarAccountBtn',
+                'triggerLabel' => 'Open faculty account menu',
+                'fullName' => $teacherUser->name,
+                'shortName' => $shell['shortName'],
+                'identitySub' => $shell['employeeId'] ?: $teacherUser->email,
+                'roleLabel' => $shell['department'] . (!empty($shell['employeeId']) ? ' · ' . $shell['employeeId'] : ''),
+                'initials' => $shell['initials'],
+                'avatarUrl' => $avatarUrl,
+                'items' => [
+                    [
+                        'href' => route('teacher.profile'),
+                        'label' => 'Settings',
+                        'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+                    ],
+                    [
+                        'href' => route('teacher.students'),
+                        'label' => 'Student Record',
+                        'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+                    ],
+                    [
+                        'href' => route('teacher.notifications'),
+                        'label' => 'Notifications',
+                        'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+                    ],
+                ],
+                'logoutAttrs' => ['data-trigger-logout' => true],
+            ])
         </aside>
         @endunless
 

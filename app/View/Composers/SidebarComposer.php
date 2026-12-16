@@ -53,7 +53,10 @@ class SidebarComposer
         $viewName = $view->name();
 
         if (
-            $viewName === 'layouts.admin-shell'
+            in_array($viewName, [
+                'layouts.admin-shell',
+                'layouts.sidebars.admin',
+            ], true)
             || (str_starts_with($viewName, 'admin.') && Auth::user()?->isAdmin())
             || ($viewName === 'layouts.sidebars.settings' && Auth::user()?->isAdmin())
         ) {

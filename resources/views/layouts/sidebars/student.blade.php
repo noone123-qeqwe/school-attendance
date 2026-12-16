@@ -17,37 +17,32 @@
         'attendance' => $shell['recordsCount'] ?? null,
         'excuses' => $shell['excusesCount'] ?? null,
     ];
+
+    $studentNavItems = [];
+    foreach (\App\Support\StudentNavigation::sidebarItems(!empty($hasActiveAssistantAssignment)) as $item) {
+        $badgeValue = $navBadges[$item['key']] ?? null;
+        $studentNavItems[] = [
+            'label' => $item['label'],
+            'href' => route($item['route']),
+            'active' => request()->routeIs(...$item['active']),
+            'badge' => $badgeValue !== null ? (int) $badgeValue : 0,
+            'icon' => $navIcons[$item['key']] ?? '',
+        ];
+    }
 @endphp
 
-<div class="sf-sidebar-head">
-    <a href="{{ route('home') }}" class="sf-brand" aria-label="{{ config('app.name') }} home">
-        <img src="{{ asset('images/logo.png') }}" class="sf-brand-logo" alt="School logo">
-        <span class="sf-brand-text">
-            <span class="sf-brand-title">{{ config('app.name') }}</span>
-        </span>
-    </a>
-    <button type="button" class="sf-sidebar-toggle" id="burgerBtn" onclick="window.toggleSidebar?.()" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Toggle sidebar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
-    </button>
-</div>
+@include('layouts.sidebars.partials.brand-header', [
+    'prefix' => 'sf',
+    'homeUrl' => route('home'),
+    'toggleId' => 'burgerBtn',
+    'toggleOnClick' => 'window.toggleSidebar?.()',
+])
 
-<nav class="sf-sidebar-nav" aria-label="Student navigation">
-    @foreach(\App\Support\StudentNavigation::sidebarItems(!empty($hasActiveAssistantAssignment)) as $item)
-        @php
-            $isActive = request()->routeIs(...$item['active']);
-            $badgeValue = $navBadges[$item['key']] ?? null;
-        @endphp
-        <a href="{{ route($item['route']) }}"
-           class="sf-nav-item nav-link {{ $isActive ? 'active' : '' }}"
-           @if($isActive) aria-current="page" @endif
-           title="{{ $item['label'] }}"
-           data-title="{{ $item['label'] }}"
-           aria-label="{{ $item['label'] }}">
-            {!! $navIcons[$item['key']] ?? '' !!}
-            <span class="sf-nav-label nav-link-text">{{ $item['label'] }}</span>
-            @if($badgeValue !== null && (int) $badgeValue > 0)
-                <span class="sf-nav-badge">{{ (int) $badgeValue > 99 ? '99+' : (int) $badgeValue }}</span>
-            @endif
-        </a>
-    @endforeach
-</nav>
+@include('layouts.sidebars.partials.nav-items', [
+    'prefix' => 'sf',
+    'navClass' => 'sf-sidebar-nav',
+    'navLabel' => 'Student navigation',
+    'sections' => [
+        ['label' => null, 'items' => $studentNavItems],
+    ],
+])

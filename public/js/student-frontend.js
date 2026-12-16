@@ -134,19 +134,23 @@
     window.applyMini = function (collapsed) {
         const sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
-        sidebar.classList.toggle('collapsed', Boolean(collapsed));
-        document.body.classList.toggle('sf-sidebar-collapsed', Boolean(collapsed));
+        const isCollapsed = Boolean(collapsed) && !window.matchMedia('(max-width: 767.98px)').matches;
+        sidebar.classList.toggle('collapsed', isCollapsed);
+        document.body.classList.toggle('sf-sidebar-collapsed', isCollapsed);
         const toggleBtn = document.getElementById('burgerBtn');
         if (toggleBtn) {
-            toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            const label = isCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+            toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+            toggleBtn.setAttribute('aria-label', label);
+            toggleBtn.setAttribute('title', label);
         }
         const compactToggle = document.getElementById('compactToggle');
-        if (compactToggle) compactToggle.checked = Boolean(collapsed);
+        if (compactToggle) compactToggle.checked = isCollapsed;
     };
 
     window.toggleSidebar = function () {
         const sidebar = document.getElementById('sidebar');
-        if (!sidebar) return;
+        if (!sidebar || window.matchMedia('(max-width: 767.98px)').matches) return;
         const next = !sidebar.classList.contains('collapsed');
         window.applyMini(next);
         try {
@@ -561,11 +565,16 @@
     document.addEventListener('DOMContentLoaded', () => {
         enforceDarkTheme();
 
-        try {
-            if (!window.matchMedia('(max-width: 767.98px)').matches && localStorage.getItem(SIDEBAR_KEY) === 'true') {
-                window.applyMini(true);
+        const syncSavedMini = () => {
+            try {
+                const rawSaved = localStorage.getItem(SIDEBAR_KEY);
+                window.applyMini(rawSaved === 'true' || rawSaved === '1');
+            } catch (e) {
+                window.applyMini(false);
             }
-        } catch (e) {}
+        };
+        syncSavedMini();
+        window.addEventListener('resize', syncSavedMini, { passive: true });
 
         initCommandPalette();
 
@@ -603,6 +612,12 @@
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
                     menuItems[(idx - 1 + menuItems.length) % menuItems.length].focus();
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    menuItems[0].focus();
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    menuItems[menuItems.length - 1].focus();
                 } else if (e.key === 'Escape') {
                     e.preventDefault();
                     closeAllPopovers();

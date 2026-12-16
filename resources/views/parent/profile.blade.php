@@ -55,46 +55,54 @@
 @endphp
 
 @section('role-sidebar')
-<div class="pf-sidebar-head parent-sidebar-brand">
-    <a href="{{ route('parent.dashboard') }}" class="pf-brand" aria-label="{{ config('app.name') }} home">
-        <img src="{{ asset('images/logo.png') }}" class="pf-brand-logo" alt="School logo">
-        <span class="pf-brand-text">
-            <span class="pf-brand-title">{{ config('app.name') }}</span>
-            <span class="pf-brand-sub">Settings</span>
-        </span>
-    </a>
-    <button type="button" class="pf-sidebar-toggle" id="burgerBtn" data-action="toggle-sidebar" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
-    </button>
-</div>
+@php
+    $pfSettingsNavItems = [];
+    foreach ($pfSettingsItems as $item) {
+        $isActive = $item['id'] === $initialTab;
+        $pfSettingsNavItems[] = [
+            'type' => 'button',
+            'label' => $item['label'],
+            'active' => $isActive,
+            'suppressAriaCurrent' => true,
+            'attrs' => [
+                'id' => 'parentAccountTab-' . $item['id'],
+                'role' => 'tab',
+                'data-parent-profile-tab' => $item['id'],
+                'aria-controls' => 'tab-' . $item['id'],
+                'aria-selected' => $isActive ? 'true' : 'false',
+                'tabindex' => $isActive ? '0' : '-1',
+            ],
+            'icon' => $item['icon'],
+        ];
+    }
+@endphp
 
-<div class="pf-sidebar-back-wrap">
-    <a href="{{ route('parent.dashboard') }}"
-       class="pf-sidebar-back"
-       id="settingsBackToDashboardLink"
-       title="Back to Family Overview"
-       aria-label="Back to Family Overview">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-        <span>Back to app</span>
-    </a>
-</div>
+@include('layouts.sidebars.partials.brand-header', [
+    'prefix' => 'pf',
+    'homeUrl' => route('parent.dashboard'),
+    'headExtraClass' => 'parent-sidebar-brand',
+    'toggleId' => 'burgerBtn',
+    'toggleDataAction' => 'toggle-sidebar',
+    'subLabel' => 'Settings',
+])
 
-<nav class="pf-sidebar-nav" role="tablist" aria-label="Account sections">
-    @foreach($pfSettingsItems as $item)
-        @php $isActive = $item['id'] === $initialTab; @endphp
-        <button type="button"
-                id="parentAccountTab-{{ $item['id'] }}"
-                role="tab"
-                class="pf-nav-item {{ $isActive ? 'active' : '' }}"
-                data-parent-profile-tab="{{ $item['id'] }}"
-                aria-controls="tab-{{ $item['id'] }}"
-                aria-selected="{{ $isActive ? 'true' : 'false' }}"
-                tabindex="{{ $isActive ? '0' : '-1' }}">
-            {!! $item['icon'] !!}
-            <span class="pf-nav-label">{{ $item['label'] }}</span>
-        </button>
-    @endforeach
-</nav>
+@include('layouts.sidebars.partials.nav-items', [
+    'prefix' => 'pf',
+    'navClass' => 'pf-sidebar-nav',
+    'navRole' => 'tablist',
+    'navLabel' => 'Account sections',
+    'backLink' => [
+        'href' => route('parent.dashboard'),
+        'id' => 'settingsBackToDashboardLink',
+        'label' => 'Back to app',
+        'title' => 'Back to Family Overview',
+        'dataTitle' => 'Back to Family Overview',
+        'ariaLabel' => 'Back to Family Overview',
+    ],
+    'sections' => [
+        ['label' => null, 'items' => $pfSettingsNavItems],
+    ],
+])
 @endsection
 
 @section('content')

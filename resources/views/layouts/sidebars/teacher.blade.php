@@ -13,45 +13,40 @@
         'requests' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>',
         'reports' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>',
     ];
+
+    $teacherNavItems = [];
+    foreach (\App\Support\TeacherNavigation::sidebarSections() as $items) {
+        foreach ($items as [$key, $label, $destination, $icon, $patterns, , $query]) {
+            $badgeCount = match ($key) {
+                'classes' => $classesCount,
+                'requests' => $pendingRequests,
+                default => 0,
+            };
+            $teacherNavItems[] = [
+                'label' => $label,
+                'href' => route($destination, $query),
+                'active' => \App\Support\TeacherNavigation::isActive($key, $patterns),
+                'badge' => $badgeCount,
+                'attrs' => $badgeCount > 0 ? ['data-has-badge' => 'true'] : [],
+                'badgeAttrs' => ($key === 'requests' && $badgeCount > 0) ? ['aria-label' => $badgeCount . ' pending requests'] : [],
+                'icon' => $tfNavIcons[$key] ?? '<i class="bi ' . e($icon) . '" aria-hidden="true"></i>',
+            ];
+        }
+    }
 @endphp
 
-<div class="tf-sidebar-head teacher-sidebar-brand">
-    <a href="{{ route('teacher.dashboard') }}" class="tf-brand" aria-label="{{ config('app.name') }} home">
-        <img src="{{ asset('images/logo.png') }}" class="tf-brand-logo" alt="School logo">
-        <span class="tf-brand-text">
-            <span class="tf-brand-title">{{ config('app.name') }}</span>
-            <span class="tf-brand-sub">Teacher Portal</span>
-        </span>
-    </a>
-    <button type="button" class="tf-sidebar-toggle" id="burgerBtn" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
-    </button>
-</div>
+@include('layouts.sidebars.partials.brand-header', [
+    'prefix' => 'tf',
+    'homeUrl' => route('teacher.dashboard'),
+    'headExtraClass' => 'teacher-sidebar-brand',
+    'toggleId' => 'burgerBtn',
+])
 
-<nav class="sidebar-nav teacher-sidebar-nav" aria-label="Teacher navigation">
-    @foreach(\App\Support\TeacherNavigation::sidebarSections() as $items)
-        @foreach($items as [$key, $label, $destination, $icon, $patterns, , $query])
-            @php
-                $active = \App\Support\TeacherNavigation::isActive($key, $patterns);
-                $badgeCount = match ($key) {
-                    'classes' => $classesCount,
-                    'requests' => $pendingRequests,
-                    default => 0,
-                };
-            @endphp
-            <a href="{{ route($destination, $query) }}"
-               class="tf-nav-item nav-link {{ $active ? 'active' : '' }}"
-               title="{{ $label }}"
-               data-title="{{ $label }}"
-               @if($badgeCount > 0) data-has-badge="true" @endif
-               aria-label="{{ $label }}"
-               @if($active) aria-current="page" @endif>
-                {!! $tfNavIcons[$key] ?? '<i class="bi ' . e($icon) . '" aria-hidden="true"></i>' !!}
-                <span class="tf-nav-label nav-link-text">{{ $label }}</span>
-                @if($badgeCount > 0)
-                    <span class="tf-oc-badge" @if($key === 'requests') aria-label="{{ $badgeCount }} pending requests" @endif>{{ $badgeCount > 99 ? '99+' : $badgeCount }}</span>
-                @endif
-            </a>
-        @endforeach
-    @endforeach
-</nav>
+@include('layouts.sidebars.partials.nav-items', [
+    'prefix' => 'tf',
+    'navClass' => 'sidebar-nav teacher-sidebar-nav',
+    'navLabel' => 'Teacher navigation',
+    'sections' => [
+        ['label' => null, 'items' => $teacherNavItems],
+    ],
+])

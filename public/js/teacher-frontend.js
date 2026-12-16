@@ -86,7 +86,7 @@
     window.applyMini = function (collapsed) {
         const sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
-        const isCollapsed = Boolean(collapsed);
+        const isCollapsed = Boolean(collapsed) && !window.matchMedia('(max-width: 767.98px)').matches;
         sidebar.classList.toggle('collapsed', isCollapsed);
         document.body.classList.toggle('tf-sidebar-collapsed', isCollapsed);
         const toggleBtn = document.getElementById('burgerBtn');
@@ -102,7 +102,7 @@
 
     window.toggleSidebar = function () {
         const sidebar = document.getElementById('sidebar');
-        if (!sidebar) return;
+        if (!sidebar || window.matchMedia('(max-width: 767.98px)').matches) return;
         const next = !sidebar.classList.contains('collapsed');
         window.applyMini(next);
         try {
@@ -488,11 +488,16 @@
     document.addEventListener('DOMContentLoaded', () => {
         enforceDarkOxblood();
 
-        try {
-            if (!window.matchMedia('(max-width: 767.98px)').matches && localStorage.getItem(SIDEBAR_KEY) === 'true') {
-                window.applyMini(true);
+        const syncSavedMini = () => {
+            try {
+                const rawSaved = localStorage.getItem(SIDEBAR_KEY);
+                window.applyMini(rawSaved === 'true' || rawSaved === '1');
+            } catch (e) {
+                window.applyMini(false);
             }
-        } catch (e) {}
+        };
+        syncSavedMini();
+        window.addEventListener('resize', syncSavedMini, { passive: true });
 
         initCommandPalette();
 
@@ -639,7 +644,8 @@
         const compactToggle = document.getElementById('compactToggle');
         if (compactToggle) {
             try {
-                compactToggle.checked = localStorage.getItem(SIDEBAR_KEY) === 'true';
+                const rawSaved = localStorage.getItem(SIDEBAR_KEY);
+                compactToggle.checked = rawSaved === 'true' || rawSaved === '1';
             } catch (e) {}
             compactToggle.addEventListener('change', () => {
                 const next = Boolean(compactToggle.checked);
