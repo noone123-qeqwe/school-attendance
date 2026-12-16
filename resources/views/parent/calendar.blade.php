@@ -9,10 +9,10 @@
     $recordsCount = isset($records) ? $records->total() : 0;
     $hasRecordFilters = isset($filters) && count(array_filter($filters)) > 0;
     $initialTab = request()->query('tab') ?: ($hasRecordFilters ? 'records' : 'calendar');
-    $nowDate = now();
+    $nowDate = now('Asia/Manila');
     $initialSelected = ($nowDate->year === (int) $year && $nowDate->month === (int) $month)
         ? $nowDate->copy()
-        : \Carbon\Carbon::create($year, $month, 1);
+        : \Carbon\Carbon::create($year, $month, 1, 0, 0, 0, 'Asia/Manila');
 @endphp
 
 @section('content')
@@ -221,7 +221,7 @@
                         @foreach($warningsList as $w)
                             <div class="pf-warning-box {{ $w->type === 'warning_consecutive_3' ? 'is-severe' : '' }}">
                                 <div class="pf-warning-top">
-                                    <span class="pf-warning-sev">{{ $w->type === 'warning_consecutive_3' ? 'OSAS Required' : ($w->type === 'warning' ? 'Warning' : 'Notice') }}</span>
+                                    <span class="pf-warning-sev">{{ $w->type === 'warning_consecutive_3' ? 'OSAS Required' : ($w->type === 'warning' ? 'Warning' : 'Advisory') }}</span>
                                     <span class="pf-card-sub">{{ $w->created_at->format('M d, Y · g:i A') }}</span>
                                 </div>
                                 <div class="pf-warning-subj">{{ $w->subject->name ?? $w->subject_code }}</div>
@@ -352,7 +352,7 @@ function scalGetDayStatuses(dateStr) {
         const s = (ev.status || '').toLowerCase();
         if (t === 'attendance') {
             if (Boolean(ev.excused) || s === 'excused') hasExcused = true;
-            else if (s === 'absent') hasAbsent = true;
+            else if (s === 'absent' || s === 'escaped') hasAbsent = true;
             else if (s === 'late') hasLate = true;
             else if (s === 'present') hasPresent = true;
         } else if (t === 'exam') hasExam = true;
@@ -382,7 +382,7 @@ function scalUpdateStats() {
                 if (Boolean(ev.excused) || s === 'excused') excused++;
                 else if (s === 'present') present++;
                 else if (s === 'late') late++;
-                else if (s === 'absent') absent++;
+                else if (s === 'absent' || s === 'escaped') absent++;
             } else {
                 campus++;
                 highlights.push({ dateStr, ev });
@@ -512,7 +512,7 @@ function scalRenderDay(dateStr) {
     if (badgeEl) {
         if (dom) {
             badgeEl.textContent = dom.charAt(0).toUpperCase() + dom.slice(1);
-            badgeEl.className = 'pf-pill ' + (dom === 'present' ? 'pf-pill-emerald' : (dom === 'late' ? 'pf-pill-amber' : (dom === 'excused' ? 'pf-pill-sky' : (dom === 'absent' ? 'pf-pill-rose' : (dom === 'holiday' ? 'pf-pill-teal' : (dom === 'exam' ? 'pf-pill-brand' : 'pf-pill-sky'))))));
+            badgeEl.className = 'pf-pill ' + (dom === 'present' ? 'pf-pill-emerald' : (dom === 'late' ? 'pf-pill-amber' : (dom === 'excused' ? 'pf-pill-sky' : (dom === 'absent' ? 'pf-pill-rose' : (dom === 'holiday' ? 'pf-pill-teal' : (dom === 'exam' ? 'pf-pill-brand' : 'pf-pill-violet'))))));
             badgeEl.style.display = 'inline-flex';
         } else {
             badgeEl.style.display = 'none';
@@ -583,7 +583,7 @@ function scalRenderDay(dateStr) {
             `);
         } else {
             const accentCls = t === 'holiday' ? 'is-holiday' : (t === 'exam' ? 'is-exam' : 'is-event');
-            const pillCls = t === 'holiday' ? 'pf-pill-teal' : (t === 'exam' ? 'pf-pill-brand' : 'pf-pill-sky');
+            const pillCls = t === 'holiday' ? 'pf-pill-teal' : (t === 'exam' ? 'pf-pill-brand' : 'pf-pill-violet');
             const typeLabel = (ev.type || 'event').replace('_', ' ');
             content.insertAdjacentHTML('beforeend', `
                 <div class="pf-inspector-event ${accentCls}">
@@ -603,8 +603,12 @@ function scalRender() {
     document.getElementById('scalMonthLabel').textContent = monthName + ' ' + scalYear;
     renderCalendarDates(scalYear, scalMonth, monthName);
 
+    const todayParts = (CALENDAR_SERVER_TODAY || '').split('-').map(Number);
     const now = new Date();
-    const isCurrentMonth = scalYear === now.getFullYear() && scalMonth === now.getMonth() + 1;
+    const curY = todayParts.length === 3 && todayParts[0] ? todayParts[0] : now.getFullYear();
+    const curM = todayParts.length === 3 && todayParts[1] ? todayParts[1] : (now.getMonth() + 1);
+    const curD = todayParts.length === 3 && todayParts[2] ? todayParts[2] : now.getDate();
+    const isCurrentMonth = scalYear === curY && scalMonth === curM;
     const todayButton = document.getElementById('scalTodayBtn');
     if (todayButton) {
         todayButton.hidden = isCurrentMonth;
@@ -613,7 +617,7 @@ function scalRender() {
     const monthPrefix = scalYear + '-' + String(scalMonth).padStart(2, '0');
     if (!scalSelectedDate || !scalSelectedDate.startsWith(monthPrefix)) {
         scalSelectedDate = isCurrentMonth
-            ? monthPrefix + '-' + String(now.getDate()).padStart(2, '0')
+            ? monthPrefix + '-' + String(curD).padStart(2, '0')
             : monthPrefix + '-01';
     }
 

@@ -40,7 +40,7 @@
             <td><strong>Student ID:</strong> {{ $child->student_number }}</td>
         </tr>
         <tr>
-            <td><strong>Course & Year:</strong> {{ $child->course }} - Year {{ $child->year_level }}</td>
+            <td><strong>Program &amp; Section:</strong> {{ trim(($child->course ?: 'Student') . ($child->section ? ' ' . $child->section : '')) }} · Year {{ $child->year_level ?: '1' }} · Sem {{ $child->semester ?: '1' }}</td>
             <td><strong>Report Date:</strong> {{ now('Asia/Manila')->format('F d, Y') }}</td>
         </tr>
     </table>
@@ -48,7 +48,7 @@
     <table class="stats-grid">
         <tr>
             <td>
-                <div class="stats-val">{{ $rate }}%</div>
+                <div class="stats-val">{{ ($total ?? 0) > 0 ? $rate . '%' : 'N/A' }}</div>
                 <div class="stats-lbl">Attendance Rate</div>
             </td>
             <td>

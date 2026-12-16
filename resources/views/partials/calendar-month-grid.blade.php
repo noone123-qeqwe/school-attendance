@@ -41,7 +41,7 @@
 </div>
 <div class="scal-load-feedback">
     <p id="scalLoadStatus" role="status"></p>
-    <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm ent-btn ent-btn-ghost" id="scalRetryButton" hidden>Retry loading details</button>
+    <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm pf-btn pf-btn-ghost is-sm ent-btn ent-btn-ghost" id="scalRetryButton" hidden>Retry loading details</button>
 </div>
 
 <style>

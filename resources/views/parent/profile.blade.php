@@ -4,6 +4,8 @@
 @php
     $user = Auth::user();
     $linkedChildren = $linkedChildren ?? collect();
+    $unusedRecoveryCodesCount = (int) ($unusedRecoveryCodesCount ?? 0);
+    $lastRecoveryGeneratedAt = $lastRecoveryGeneratedAt ?? null;
     $prefs = $user->notification_preferences ?? [];
     $emailNotifs = $prefs['email_notifications'] ?? true;
     $pushNotifs = $prefs['push_notifications'] ?? true;
@@ -46,7 +48,7 @@
         [
             'id' => 'recovery',
             'label' => 'Recovery Codes',
-            'sub' => 'Single-use backup sign-in codes',
+            'sub' => $unusedRecoveryCodesCount > 0 ? ($unusedRecoveryCodesCount . ' unused backup ' . \Illuminate\Support\Str::plural('code', $unusedRecoveryCodesCount)) : 'Single-use backup sign-in codes',
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
         ],
     ];
@@ -175,12 +177,21 @@
 
             <div class="pf-settings-grid">
                 <div class="pf-card pf-stack">
-                    <div style="padding-bottom:14px;border-bottom:1px solid var(--pf-border);">
-                        <x-profile-photo-manager :user="$user" :size="72" avatar-id="profilePreview" />
+                    <div class="pf-profile-identity-row">
+                        <x-profile-photo-manager :user="$user" :size="76" avatar-id="profilePreview" />
+                        <div class="pf-profile-identity-copy">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <span class="pf-profile-identity-name">{{ $user->name }}</span>
+                                <span class="pf-pill pf-pill-brand">Parent / Guardian</span>
+                            </div>
+                            <span class="pf-profile-identity-email">{{ $user->email }}</span>
+                            <span class="pf-profile-identity-hint">Tap the camera badge to update your photo (JPG, PNG, or WEBP · max 5 MB).</span>
+                        </div>
                     </div>
 
                     <form action="{{ route('parent.profile.update') }}" method="POST" class="pf-stack">
                         @csrf
+                        <input type="hidden" name="update_scope" value="profile">
 
                         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px;">
                             <div>
@@ -192,9 +203,6 @@
                                 <input type="tel" id="pfGuardPhone" name="phone" class="pf-input pf-mono" value="{{ old('phone', $user->phone) }}" placeholder="+63 900 000 0000" autocomplete="tel" inputmode="tel">
                             </div>
                         </div>
-
-                        @if($emailNotifs)<input type="hidden" name="email_notifications" value="1">@endif
-                        @if($pushNotifs)<input type="hidden" name="push_notifications" value="1">@endif
 
                         <div style="display:flex;justify-content:flex-end;padding-top:4px;">
                             <button type="submit" class="pf-btn pf-btn-primary">Save Changes</button>
@@ -226,7 +234,7 @@
                                                 <div class="pf-mono pf-card-sub" style="font-size:10.5px;">{{ $lc->student_number ?: 'Student' }}@if($lc->course) · {{ $lc->course }}@endif</div>
                                             </div>
                                         </div>
-                                        <span class="pf-mono" style="font-size:11.5px;font-weight:600;color:{{ $lcRate === null ? 'var(--pf-text-muted)' : ($lcRate >= 90 ? 'var(--pf-emerald)' : 'var(--pf-amber-text)') }};">
+                                        <span class="pf-mono" style="font-size:11.5px;font-weight:600;color:{{ $lcRate === null ? 'var(--pf-text-muted)' : ($lcRate >= 90 ? 'var(--pf-emerald)' : ($lcRate >= 75 ? 'var(--pf-amber-text)' : 'var(--pf-danger)')) }};">
                                             {{ $lcRate === null ? '—' : $lcRate . '%' }}
                                         </span>
                                     </div>
@@ -345,6 +353,22 @@
                                         <input type="password" name="password" id="spw1" class="pf-input" placeholder="12+ chars, mixed case, number, symbol" autocomplete="new-password" minlength="12" required>
                                         <button type="button" class="pf-eye-btn" data-pf-toggle-pw="spw1" aria-controls="spw1" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>
                                     </div>
+                                    <div class="pf-pw-strength" aria-live="polite">
+                                        <div class="pf-pw-strength-head">
+                                            <span>Password strength</span>
+                                            <span id="pfPwStrengthLabel" class="pf-mono">Not entered</span>
+                                        </div>
+                                        <div class="pf-pw-bar" aria-hidden="true">
+                                            <div class="pf-pw-bar-fill" id="pfPwStrengthFill"></div>
+                                        </div>
+                                        <ul class="pf-pw-checks">
+                                            <li class="pf-pw-check" data-pw-check="len"><span aria-hidden="true">&#8226;</span> 12+ characters</li>
+                                            <li class="pf-pw-check" data-pw-check="case"><span aria-hidden="true">&#8226;</span> Upper &amp; lowercase</li>
+                                            <li class="pf-pw-check" data-pw-check="num"><span aria-hidden="true">&#8226;</span> At least one number</li>
+                                            <li class="pf-pw-check" data-pw-check="sym"><span aria-hidden="true">&#8226;</span> Special symbol</li>
+                                            <li class="pf-pw-check" data-pw-check="match"><span aria-hidden="true">&#8226;</span> Passwords match</li>
+                                        </ul>
+                                    </div>
                                 </div>
                                 <div>
                                     <label class="pf-label" for="spw2">Confirm Password</label>
@@ -379,30 +403,40 @@
                 <p class="pf-card-sub" style="margin:3px 0 0;">Set up a FIDO2 / WebAuthn passkey for faster sign-in on supported devices.</p>
             </div>
 
-            <section class="pf-card pf-stack">
-                <div id="webauthnUnsupported" role="status" class="pf-warning-box is-severe" style="display:none;">
-                    <span class="pf-warning-sev">Passkey Setup Unavailable</span>
-                    <p id="webauthnUnsupportedMsg" class="pf-warning-msg" style="color:var(--pf-text);">Passkey setup is unavailable on this device.</p>
-                </div>
+            <div class="pf-settings-grid">
+                <section class="pf-card pf-stack">
+                    <div id="webauthnUnsupported" role="status" class="pf-warning-box is-severe" style="display:none;">
+                        <span class="pf-warning-sev">Passkey Setup Unavailable</span>
+                        <p id="webauthnUnsupportedMsg" class="pf-warning-msg" style="color:var(--pf-text);">Passkey setup is unavailable on this device.</p>
+                    </div>
 
-                <div>
-                    <div class="pf-label">Registered Devices</div>
-                    <div id="deviceList">
-                        <div class="pf-empty" id="noDevices" style="padding:24px 12px;border:1px dashed var(--pf-border-strong);border-radius:12px;">
-                            <p class="pf-empty-title" style="font-size:13px;">No passkeys registered yet</p>
-                            <p class="pf-empty-text">Set up a passkey on a supported device to sign in with biometrics or device lock.</p>
+                    <div>
+                        <div class="pf-label">Registered Devices</div>
+                        <div id="deviceList">
+                            <div class="pf-empty" id="noDevices" style="padding:24px 12px;border:1px dashed var(--pf-border-strong);border-radius:12px;">
+                                <p class="pf-empty-title" style="font-size:13px;">No passkeys registered yet</p>
+                                <p class="pf-empty-text">Set up a passkey on a supported device to sign in with biometrics or device lock.</p>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                    <button type="button" id="registerFpBtn" disabled class="pf-btn pf-btn-primary">
-                        Set up a passkey
-                    </button>
-                    <span class="pf-card-sub">FIDO2 / WebAuthn standard security</span>
+                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                        <button type="button" id="registerFpBtn" disabled class="pf-btn pf-btn-primary">
+                            Set up a passkey
+                        </button>
+                        <span class="pf-card-sub">FIDO2 / WebAuthn standard security</span>
+                    </div>
+                    <div id="fpMessage" style="display:none;font-size:12.5px;"></div>
+                </section>
+
+                <div class="pf-card is-tight">
+                    <h3 class="pf-card-title" style="margin-bottom:8px;">How Passkeys Work</h3>
+                    <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
+                        <p style="margin:0;">Passkeys use your phone or computer's built-in fingerprint, Face ID, or Windows Hello lock so you can sign in without typing your password.</p>
+                        <p style="margin:0;">Your biometric data never leaves your device — Osmeña Colleges only stores a cryptographic public key.</p>
+                    </div>
                 </div>
-                <div id="fpMessage" style="display:none;font-size:12.5px;"></div>
-            </section>
+            </div>
         </section>
 
         {{-- ── TAB 4: ALERT PREFERENCES ── --}}
@@ -415,29 +449,34 @@
             <div class="pf-settings-grid">
                 <form action="{{ route('parent.profile.update') }}" method="POST" class="pf-card pf-stack">
                     @csrf
-                    <input type="hidden" name="name" value="{{ $user->name }}">
-                    <input type="hidden" name="phone" value="{{ $user->phone }}">
+                    <input type="hidden" name="update_scope" value="preferences">
 
                     <div>
                         <h3 class="pf-card-title" style="margin-bottom:10px;">Notification Channels</h3>
                         <div class="pf-setting-row">
-                            <div>
-                                <div style="font-size:13px;font-weight:600;color:var(--pf-text);">Email Notifications</div>
-                                <div class="pf-card-sub">Receive absence alerts and school notices via email</div>
+                            <div style="min-width:0;">
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <span style="font-size:13px;font-weight:600;color:var(--pf-text);">Email Notifications</span>
+                                    <span id="pfEmailChannelPill" class="pf-pill {{ $emailNotifs ? 'pf-pill-emerald' : 'pf-pill-amber' }}">{{ $emailNotifs ? 'Active' : 'Paused' }}</span>
+                                </div>
+                                <div class="pf-card-sub" style="margin-top:2px;">Receive absence alerts, daily digests, and excuse links at {{ $user->email }}</div>
                             </div>
                             <label class="pf-switch" aria-label="Toggle Email Notifications">
-                                <input type="checkbox" name="email_notifications" {{ $emailNotifs ? 'checked' : '' }}>
+                                <input type="checkbox" id="pfEmailPrefToggle" name="email_notifications" {{ $emailNotifs ? 'checked' : '' }}>
                                 <span class="pf-switch-thumb"></span>
                             </label>
                         </div>
 
                         <div class="pf-setting-row">
-                            <div>
-                                <div style="font-size:13px;font-weight:600;color:var(--pf-text);">In-App &amp; Push Alerts</div>
-                                <div class="pf-card-sub">Receive real-time alerts inside the Parent Portal</div>
+                            <div style="min-width:0;">
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <span style="font-size:13px;font-weight:600;color:var(--pf-text);">In-App &amp; Push Alerts</span>
+                                    <span id="pfPushChannelPill" class="pf-pill {{ $pushNotifs ? 'pf-pill-emerald' : 'pf-pill-amber' }}">{{ $pushNotifs ? 'Active' : 'Paused' }}</span>
+                                </div>
+                                <div class="pf-card-sub" style="margin-top:2px;">Receive real-time attendance notifications inside the Parent Portal</div>
                             </div>
                             <label class="pf-switch" aria-label="Toggle In-App Notifications">
-                                <input type="checkbox" name="push_notifications" {{ $pushNotifs ? 'checked' : '' }}>
+                                <input type="checkbox" id="pfPushPrefToggle" name="push_notifications" {{ $pushNotifs ? 'checked' : '' }}>
                                 <span class="pf-switch-thumb"></span>
                             </label>
                         </div>
@@ -467,22 +506,44 @@
 
             <div class="pf-settings-grid">
                 <div class="pf-card pf-stack">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                        <span class="pf-card-sub">Generate fresh codes to invalidate any previous batch.</span>
+                    @php
+                        $vaultTone = $unusedRecoveryCodesCount >= 3 ? 'pf-pill-emerald' : ($unusedRecoveryCodesCount > 0 ? 'pf-pill-amber' : 'pf-pill-rose');
+                        $vaultBadge = $unusedRecoveryCodesCount >= 3 ? 'Protected' : ($unusedRecoveryCodesCount > 0 ? 'Running low' : 'Not set');
+                        $lastGenFormatted = $lastRecoveryGeneratedAt
+                            ? \Carbon\Carbon::parse($lastRecoveryGeneratedAt)->timezone('Asia/Manila')->format('M d, Y')
+                            : null;
+                    @endphp
+                    <div class="pf-vault-status">
+                        <div class="pf-vault-meta">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <span class="pf-vault-count" id="pfVaultCountText">
+                                    {{ $unusedRecoveryCodesCount > 0 ? ($unusedRecoveryCodesCount . ' unused backup ' . \Illuminate\Support\Str::plural('code', $unusedRecoveryCodesCount) . ' remaining') : 'No backup codes active yet' }}
+                                </span>
+                                <span class="pf-pill {{ $vaultTone }}" id="pfVaultStatusPill">{{ $vaultBadge }}</span>
+                            </div>
+                            <span class="pf-card-sub" id="pfVaultLastGen">
+                                @if($lastGenFormatted)
+                                    Last generated on {{ $lastGenFormatted }} · Generating fresh codes replaces any earlier batch.
+                                @else
+                                    Generate a fresh batch of single-use codes and store them offline.
+                                @endif
+                            </span>
+                        </div>
                         <button type="button" id="generateCodesBtn" class="pf-btn pf-btn-primary is-sm">
-                            Generate Recovery Codes
+                            {{ $unusedRecoveryCodesCount > 0 ? 'Regenerate Codes' : 'Generate Recovery Codes' }}
                         </button>
                     </div>
 
                     <div id="recoveryCodesList" style="display:none;" class="pf-stack">
                         <div class="pf-warning-box is-severe">
                             <span class="pf-warning-sev">Save These Codes Now</span>
-                            <p class="pf-warning-msg" style="color:var(--pf-text);">Store these codes in a safe place. For your security, they will not be displayed again.</p>
+                            <p class="pf-warning-msg" style="color:var(--pf-text);">Store these codes in a safe place. For your security, they will not be displayed again after leaving this page.</p>
                         </div>
                         <div id="codesContainer" class="pf-recovery-grid"></div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
                             <button type="button" class="pf-btn pf-btn-ghost is-sm" id="copyRecoveryCodesBtn">Copy All</button>
                             <button type="button" class="pf-btn pf-btn-ghost is-sm" id="downloadRecoveryCodesBtn">Download .txt</button>
+                            <button type="button" class="pf-btn pf-btn-ghost is-sm" id="printRecoveryCodesBtn">Print</button>
                         </div>
                     </div>
                 </div>
@@ -547,6 +608,7 @@
         const shell = document.getElementById('pfSettingsShell');
         if (shell) shell.dataset.mobileView = 'detail';
         syncMobileHeader('detail', id);
+        document.getElementById('mainContent')?.scrollTo({ top: 0, behavior: 'smooth' });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -554,6 +616,7 @@
         const shell = document.getElementById('pfSettingsShell');
         if (shell) shell.dataset.mobileView = 'hub';
         syncMobileHeader('hub', '');
+        document.getElementById('mainContent')?.scrollTo({ top: 0, behavior: 'smooth' });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -704,12 +767,27 @@
                 generatedRecoveryCodes = data.codes;
                 const container = document.getElementById('codesContainer');
                 container.replaceChildren();
-                data.codes.forEach(code => {
+                data.codes.forEach((code, idx) => {
                     const el = document.createElement('div');
                     el.className = 'pf-recovery-code';
-                    el.textContent = code;
+                    const num = document.createElement('span');
+                    num.className = 'pf-recovery-idx';
+                    num.textContent = String(idx + 1).padStart(2, '0');
+                    const val = document.createElement('span');
+                    val.textContent = code;
+                    el.append(num, val);
                     container.appendChild(el);
                 });
+                const countText = document.getElementById('pfVaultCountText');
+                const pill = document.getElementById('pfVaultStatusPill');
+                const lastGen = document.getElementById('pfVaultLastGen');
+                if (countText) countText.textContent = data.codes.length + ' unused backup codes remaining';
+                if (pill) {
+                    pill.textContent = 'Protected';
+                    pill.className = 'pf-pill pf-pill-emerald';
+                }
+                if (lastGen) lastGen.textContent = 'Generated just now · Previous codes have been invalidated.';
+                btn.textContent = 'Regenerate Codes';
                 document.getElementById('recoveryCodesList').style.display = 'flex';
                 window.showToast?.('Fresh recovery codes generated. Save them now.', 'success');
             } else {
@@ -818,11 +896,94 @@
             }
         });
 
-        document.getElementById('copyRecoveryCodesBtn')?.addEventListener('click', () => {
+        // Live password strength & requirements feedback
+        const spw1 = document.getElementById('spw1');
+        const spw2 = document.getElementById('spw2');
+        const updatePwStrength = () => {
+            if (!spw1) return;
+            const val = spw1.value || '';
+            const conf = spw2?.value || '';
+            const checks = {
+                len: val.length >= 12,
+                case: /[a-z]/.test(val) && /[A-Z]/.test(val),
+                num: /\d/.test(val),
+                sym: /[^A-Za-z0-9]/.test(val),
+                match: val.length > 0 && val === conf,
+            };
+            Object.entries(checks).forEach(([k, met]) => {
+                document.querySelector('[data-pw-check="' + k + '"]')?.classList.toggle('is-met', met);
+            });
+            const score = ['len', 'case', 'num', 'sym'].filter(k => checks[k]).length;
+            const fill = document.getElementById('pfPwStrengthFill');
+            const label = document.getElementById('pfPwStrengthLabel');
+            if (fill && label) {
+                if (!val.length) {
+                    fill.style.width = '0%';
+                    label.textContent = 'Not entered';
+                } else if (score <= 1) {
+                    fill.style.width = '25%';
+                    fill.style.backgroundColor = 'var(--pf-danger)';
+                    label.textContent = 'Weak';
+                } else if (score === 2) {
+                    fill.style.width = '50%';
+                    fill.style.backgroundColor = 'var(--pf-amber)';
+                    label.textContent = 'Fair';
+                } else if (score === 3) {
+                    fill.style.width = '75%';
+                    fill.style.backgroundColor = 'var(--pf-sky)';
+                    label.textContent = 'Good';
+                } else {
+                    fill.style.width = '100%';
+                    fill.style.backgroundColor = 'var(--pf-emerald)';
+                    label.textContent = 'Strong';
+                }
+            }
+        };
+        spw1?.addEventListener('input', updatePwStrength);
+        spw2?.addEventListener('input', updatePwStrength);
+
+        // Live status pill updates on Alert Preferences toggles
+        const syncChannelPill = (inputId, pillId) => {
+            const input = document.getElementById(inputId);
+            const pill = document.getElementById(pillId);
+            if (!input || !pill) return;
+            input.addEventListener('change', () => {
+                pill.textContent = input.checked ? 'Active' : 'Paused';
+                pill.className = 'pf-pill ' + (input.checked ? 'pf-pill-emerald' : 'pf-pill-amber');
+            });
+        };
+        syncChannelPill('pfEmailPrefToggle', 'pfEmailChannelPill');
+        syncChannelPill('pfPushPrefToggle', 'pfPushChannelPill');
+
+        document.getElementById('copyRecoveryCodesBtn')?.addEventListener('click', (e) => {
             if (!generatedRecoveryCodes.length) return;
+            const btn = e.currentTarget;
             navigator.clipboard?.writeText(generatedRecoveryCodes.join('\n'))
-                .then(() => window.showToast?.('Recovery codes copied', 'success'))
+                .then(() => {
+                    const prev = btn.textContent;
+                    btn.textContent = 'Copied!';
+                    setTimeout(() => { btn.textContent = prev; }, 1800);
+                    window.showToast?.('Recovery codes copied', 'success');
+                })
                 .catch(() => window.showToast?.('Copy failed', 'error'));
+        });
+
+        document.getElementById('printRecoveryCodesBtn')?.addEventListener('click', () => {
+            if (!generatedRecoveryCodes.length) return;
+            const w = window.open('', '_blank', 'width=560,height=640');
+            if (!w) {
+                window.showToast?.('Allow pop-ups to print your recovery codes.', 'warning');
+                return;
+            }
+            const items = generatedRecoveryCodes.map((c, i) => '<li style="padding:6px 0;font-family:monospace;font-size:15px;">' + String(i + 1).padStart(2, '0') + '. ' + c + '</li>').join('');
+            w.document.write('<!doctype html><html><head><title>Recovery Codes</title></head><body style="font-family:sans-serif;padding:28px;color:#180C10;">'
+                + '<h2 style="margin:0 0 6px;color:#4E1C28;">Osmeña Colleges Mobo — Guardian Recovery Codes</h2>'
+                + '<p style="margin:0 0 18px;font-size:13px;color:#555;">Account: {{ e($user->email) }} · Each code works once.</p>'
+                + '<ul style="list-style:none;padding:0;columns:2;">' + items + '</ul>'
+                + '</body></html>');
+            w.document.close();
+            w.focus();
+            w.print();
         });
 
         document.getElementById('downloadRecoveryCodesBtn')?.addEventListener('click', () => {

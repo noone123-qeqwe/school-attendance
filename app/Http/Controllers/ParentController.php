@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Attendance;
 use App\Models\Notification;
+use App\Models\RecoveryCode;
 use App\Models\Warning;
 use App\Models\ExcuseSubmission;
 use App\Services\AnalyticsService;
@@ -76,7 +77,7 @@ class ParentController extends Controller
         $user = Auth::user();
         $children = $user->children()->with([
             'attendances' => function ($q) {
-                $q->orderBy('date', 'desc')->take(10);
+                $q->orderBy('date', 'desc')->orderByDesc('id')->take(10);
             },
             'attendances.subject',
             'attendances.excuseSubmission',
@@ -177,11 +178,12 @@ class ParentController extends Controller
             $childAttRows = collect($allSubjectAttendanceRows->get($child->id, []));
             $present = (int) $childAttRows->sum('present_cnt');
             $late = (int) $childAttRows->sum('late_cnt');
-            $absent = (int) $childAttRows->sum('absent_cnt');
+            $recordedAbsent = (int) $childAttRows->sum('absent_cnt');
             $excusedAtt = (int) $childAttRows->sum('excused_cnt');
 
             // Historical missed classes calculation (precomputed in batch)
-            $absent += (int) ($missedByChildId[(int) $child->id] ?? 0);
+            $missedSessions = (int) ($missedByChildId[(int) $child->id] ?? 0);
+            $absent = $recordedAbsent + $missedSessions;
             $total = $present + $late + $absent + $excusedAtt;
             $rate = $total > 0 ? round((($present + $late + $excusedAtt) / $total) * 100) : 0;
 
@@ -208,7 +210,8 @@ class ParentController extends Controller
             // Pending & approved excuses from combined query
             $childExcuseCounts = collect($excuseCountsByChild->get($child->id, []))->pluck('count', 'status');
             $pendingExcuses = (int) $childExcuseCounts->get('pending', 0);
-            $excused = max($excusedAtt, (int) $childExcuseCounts->get('approved', 0));
+            $approvedExcuses = (int) $childExcuseCounts->get('approved', 0);
+            $excused = $excusedAtt;
 
             // Subject attendance breakdown & upcoming class schedule
             $enrolledSubjects = $subjectsByChildId[(int) $child->id] ?? collect();
@@ -220,7 +223,7 @@ class ParentController extends Controller
                 $sa = (int) ($row->absent_cnt ?? 0);
                 $se = (int) ($row->excused_cnt ?? 0);
                 $st = $sp + $sl + $sa + $se;
-                $sRate = $st > 0 ? (int) round((($sp + $sl + $se) / $st) * 100) : 100;
+                $sRate = $st > 0 ? (int) round((($sp + $sl + $se) / $st) * 100) : null;
 
                 return (object) [
                     'code' => (string) $subj->code,
@@ -249,7 +252,7 @@ class ParentController extends Controller
                         'absent' => $sa,
                         'excused' => $se,
                         'total' => $st,
-                        'rate' => $st > 0 ? (int) round((($sp + $sl + $se) / $st) * 100) : 100,
+                        'rate' => $st > 0 ? (int) round((($sp + $sl + $se) / $st) * 100) : null,
                     ];
                 })->values();
             }
@@ -303,7 +306,10 @@ class ParentController extends Controller
                 'present'          => $present,
                 'late'             => $late,
                 'absent'           => $absent,
+                'recordedAbsent'   => $recordedAbsent,
+                'missedSessions'   => $missedSessions,
                 'excused'          => $excused,
+                'approvedExcuses'  => $approvedExcuses,
                 'rate'             => $rate,
                 'streak'           => $streakCount,
                 'warnings'         => $warnings,
@@ -595,7 +601,7 @@ class ParentController extends Controller
 
         $subjects = $codes->map(fn ($code) => (object) ['code' => $code, 'name' => $subjectsByCode->get($code)?->name ?? $code]);
 
-        return compact('records', 'total', 'present', 'late', 'absent', 'rate', 'subjects', 'filters');
+        return compact('records', 'total', 'present', 'late', 'absent', 'excused', 'rate', 'subjects', 'filters');
     }
 
     /**
@@ -816,26 +822,43 @@ class ParentController extends Controller
         $parent->setRelation('children', $children);
         $childIds = $children->pluck('id');
 
-        $query = ExcuseSubmission::with(['user', 'attendance.subject', 'reviewer'])
-            ->whereIn('user_id', $childIds)
+        $baseQuery = ExcuseSubmission::query()->whereIn('user_id', $childIds);
+
+        if ($request->filled('child_id')) {
+            $childId = $request->integer('child_id');
+            if ($childIds->contains($childId)) {
+                $baseQuery->where('user_id', $childId);
+            } else {
+                $baseQuery->whereRaw('1 = 0');
+            }
+        }
+
+        $rawCounts = $childIds->isNotEmpty()
+            ? (clone $baseQuery)
+                ->selectRaw('status, COUNT(*) as count')
+                ->groupBy('status')
+                ->pluck('count', 'status')
+            : collect();
+
+        $statusCounts = [
+            'all' => (int) $rawCounts->sum(),
+            'pending' => (int) ($rawCounts->get('pending', 0)),
+            'approved' => (int) ($rawCounts->get('approved', 0)),
+            'rejected' => (int) ($rawCounts->get('rejected', 0)),
+        ];
+
+        $query = (clone $baseQuery)
+            ->with(['user', 'attendance.subject', 'reviewer'])
             ->orderBy('created_at', 'desc')
             ->orderByDesc('id');
 
         if ($request->filled('status') && in_array($request->input('status'), ['pending', 'approved', 'rejected'], true)) {
             $query->where('status', $request->input('status'));
         }
-        if ($request->filled('child_id')) {
-            $childId = $request->integer('child_id');
-            if ($childIds->contains($childId)) {
-                $query->where('user_id', $childId);
-            } else {
-                $query->whereRaw('1 = 0');
-            }
-        }
 
         $excuses = $query->paginate(20)->withQueryString();
 
-        return view('parent.excuses', compact('excuses', 'children'));
+        return view('parent.excuses', compact('excuses', 'children', 'statusCounts'));
     }
 
     public function showExcuse(ExcuseSubmission $excuseSubmission)
@@ -874,13 +897,14 @@ class ParentController extends Controller
         $subject = $attendance?->subject ?? ($attendance?->subject_code ? Subject::where('code', $attendance->subject_code)->first() : null);
         if ($subject?->instructor_id) {
             try {
+                $subjectLabel = $attendance?->subject_code ?: 'a class session';
                 Notification::create([
                     'user_id' => $subject->instructor_id,
                     'related_user_id' => $excuseSubmission->user_id,
                     'sent_by' => $parent->id,
                     'type' => 'excuse_comment',
                     'subject_code' => $attendance?->subject_code,
-                    'message' => "{$parent->name} commented on an excuse request for {$attendance->subject_code}.",
+                    'message' => "{$parent->name} commented on an excuse request for {$subjectLabel}.",
                     'is_read' => false,
                 ]);
                 SidebarComposer::forgetTeacherCache((int) $subject->instructor_id);
@@ -942,10 +966,29 @@ class ParentController extends Controller
                 $query->whereIn('type', ['absence', 'absence_alert', 'absent_alert']);
             } elseif ($cleanType === 'warning') {
                 $query->whereLike('type', 'warning%', caseSensitive: false);
+            } elseif ($cleanType === 'late') {
+                $query->whereIn('type', ['late', 'late_alert']);
+            } elseif ($cleanType === 'excuse') {
+                $query->whereLike('type', 'excuse%', caseSensitive: false);
             } else {
                 $query->where('type', $cleanType);
             }
         }
+
+        if ($request->boolean('unread')) {
+            $query->where('is_read', false)
+                ->where(function ($unreadScope) use ($parent) {
+                    $unreadScope->where('user_id', $parent->id)
+                        ->orWhereNotExists(function ($sub) use ($parent) {
+                            $sub->selectRaw('1')
+                                ->from('parent_notification_reads')
+                                ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
+                                ->where('parent_notification_reads.parent_id', $parent->id);
+                        });
+                });
+        }
+
+        $unreadAlertsCount = ParentNavigation::unreadCount($parent, $childIds);
 
         $notifications = $query->paginate(20)->withQueryString();
         $notifications->getCollection()->each(function (Notification $notification) use ($parent) {
@@ -954,22 +997,57 @@ class ParentController extends Controller
             }
         });
 
-        return view('parent.notifications', compact('notifications', 'children'));
+        return view('parent.notifications', compact('notifications', 'children', 'unreadAlertsCount'));
     }
 
     /**
-     * Mark notifications for the parent and their linked children as read.
+     * Mark one or all notifications for the parent and their linked children as read.
      */
-    public function markNotificationsRead()
+    public function markNotificationsRead(Request $request)
     {
         $parent = Auth::user();
+        $childIds = $parent->children()->pluck('users.id')->map(static fn ($id): int => (int) $id)->values();
+        $childIdArray = $childIds->all();
+
+        $singleId = $request->filled('notification_id') ? $request->integer('notification_id') : null;
+        if ($singleId !== null && $singleId > 0) {
+            $notif = Notification::active()->find($singleId);
+            if ($notif) {
+                if ((int) $notif->user_id === (int) $parent->id) {
+                    if (!$notif->is_read) {
+                        $notif->update(['is_read' => true]);
+                    }
+                } elseif (in_array((int) $notif->user_id, $childIdArray, true)
+                    && !in_array((string) $notif->type, ParentNavigation::PRIVATE_CHILD_NOTIFICATION_TYPES, true)) {
+                    \App\Models\ParentNotificationRead::upsert(
+                        [['parent_id' => $parent->id, 'notification_id' => $notif->id, 'read_at' => now()]],
+                        ['parent_id', 'notification_id'],
+                        ['read_at'],
+                    );
+                } else {
+                    if ($request->expectsJson() || $request->ajax()) {
+                        return response()->json(['success' => false, 'message' => 'Unauthorized notification.'], 403);
+                    }
+                    abort(403, 'Unauthorized notification.');
+                }
+            }
+
+            SidebarComposer::forgetParentCache((int) $parent->id);
+            $remainingUnread = ParentNavigation::unreadCount($parent, $childIds);
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => true, 'unread_count' => $remainingUnread]);
+            }
+
+            return back()->with('success', 'Alert marked as read.');
+        }
+
         Notification::where('user_id', $parent->id)
             ->active()
             ->where('is_read', false)
             ->update(['is_read' => true]);
 
-        $childIds = $parent->children()->pluck('users.id')->map(static fn ($id): int => (int) $id)->all();
-        if ($childIds !== [] && ParentNavigation::allowsInAppNotifications($parent)) {
+        if ($childIdArray !== [] && ParentNavigation::allowsInAppNotifications($parent)) {
             $childNotificationQuery = Notification::query()
                 ->active()
                 ->where('is_read', false)
@@ -979,7 +1057,7 @@ class ParentController extends Controller
                         ->whereColumn('parent_notification_reads.notification_id', 'notifications.id')
                         ->where('parent_notification_reads.parent_id', $parent->id);
                 });
-            ParentNavigation::applyMirroredChildNotificationFilter($childNotificationQuery, $parent, $childIds);
+            ParentNavigation::applyMirroredChildNotificationFilter($childNotificationQuery, $parent, $childIdArray);
             $childNotificationIds = $childNotificationQuery->pluck('id');
             if ($childNotificationIds->isNotEmpty()) {
                 $now = now();
@@ -993,7 +1071,11 @@ class ParentController extends Controller
 
         SidebarComposer::forgetParentCache((int) $parent->id);
 
-        return response()->json(['success' => true]);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['success' => true, 'unread_count' => 0]);
+        }
+
+        return back()->with('success', 'All alerts marked as read.');
     }
 
     /**
@@ -1058,8 +1140,8 @@ class ParentController extends Controller
                 ->get()
             : collect();
 
-        $monthStart = \Carbon\Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
-        $monthEnd = \Carbon\Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $monthStart = \Carbon\Carbon::create($year, $month, 1, 0, 0, 0, 'Asia/Manila')->startOfMonth()->toDateString();
+        $monthEnd = \Carbon\Carbon::create($year, $month, 1, 0, 0, 0, 'Asia/Manila')->endOfMonth()->toDateString();
         $initialCalendarEvents = app(\App\Services\CalendarService::class)->getEventsForUser(
             $parent,
             $monthStart,
@@ -1162,12 +1244,43 @@ class ParentController extends Controller
         }
         $user->setRelation('children', $linkedChildren);
 
-        return view('parent.profile', compact('user', 'linkedChildren'));
+        $unusedRecoveryCodesCount = RecoveryCode::where('user_id', $user->id)
+            ->where('used', false)
+            ->count();
+        $lastRecoveryGeneratedAt = RecoveryCode::where('user_id', $user->id)
+            ->latest('created_at')
+            ->value('created_at');
+
+        return view('parent.profile', compact(
+            'user',
+            'linkedChildren',
+            'unusedRecoveryCodesCount',
+            'lastRecoveryGeneratedAt'
+        ));
     }
 
     public function updateProfile(Request $request)
     {
         $user = Auth::user();
+        $scope = (string) $request->input('update_scope', '');
+
+        if ($scope === 'preferences') {
+            $preferences = is_array($user->notification_preferences) ? $user->notification_preferences : [];
+            $emailEnabled = $request->boolean('email_notifications');
+            $pushEnabled = $request->boolean('push_notifications');
+            $preferences['email_notifications'] = $emailEnabled;
+            $preferences['push_notifications'] = $pushEnabled;
+            $preferences['email'] = $emailEnabled;
+            $preferences['push'] = $pushEnabled;
+            $preferences['in_app'] = $pushEnabled;
+            $user->notification_preferences = $preferences;
+            $user->save();
+
+            SidebarComposer::forgetParentCache((int) $user->id);
+
+            return redirect()->to(route('parent.profile') . '#tab-preferences')
+                ->with('success', 'Notification preferences updated.');
+        }
 
         // Password and email updates must go through the OTP-verified endpoints (otp.change / otp.email.change)
         $request->validate([
@@ -1196,16 +1309,18 @@ class ParentController extends Controller
         $user->name = trim((string) $request->name);
         $user->phone = $request->filled('phone') ? trim((string) $request->phone) : null;
 
-        // Update notification preferences
-        $preferences = is_array($user->notification_preferences) ? $user->notification_preferences : [];
-        $emailEnabled = $request->boolean('email_notifications');
-        $pushEnabled = $request->boolean('push_notifications');
-        $preferences['email_notifications'] = $emailEnabled;
-        $preferences['push_notifications'] = $pushEnabled;
-        $preferences['email'] = $emailEnabled;
-        $preferences['push'] = $pushEnabled;
-        $preferences['in_app'] = $pushEnabled;
-        $user->notification_preferences = $preferences;
+        // Only mutate notification preferences when not scoped strictly to profile details
+        if ($scope !== 'profile') {
+            $preferences = is_array($user->notification_preferences) ? $user->notification_preferences : [];
+            $emailEnabled = $request->boolean('email_notifications');
+            $pushEnabled = $request->boolean('push_notifications');
+            $preferences['email_notifications'] = $emailEnabled;
+            $preferences['push_notifications'] = $pushEnabled;
+            $preferences['email'] = $emailEnabled;
+            $preferences['push'] = $pushEnabled;
+            $preferences['in_app'] = $pushEnabled;
+            $user->notification_preferences = $preferences;
+        }
 
         try {
             $user->save();
@@ -1221,6 +1336,11 @@ class ParentController extends Controller
         }
 
         SidebarComposer::forgetParentCache((int) $user->id);
+
+        if ($scope === 'profile') {
+            return redirect()->to(route('parent.profile') . '#tab-profile')
+                ->with('success', 'Profile updated successfully.');
+        }
 
         return back()->with('success', 'Profile updated successfully.');
     }

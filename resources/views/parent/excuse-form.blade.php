@@ -39,7 +39,8 @@
                 </div>
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Status</span>
-                    <span class="pf-pill pf-pill-rose">{{ $attendance->status }}</span>
+                    @php $attTone = strtolower((string) $attendance->status) === 'late' ? 'pf-pill-amber' : 'pf-pill-rose'; @endphp
+                    <span class="pf-pill {{ $attTone }}">{{ $attendance->status }}</span>
                 </div>
             </div>
         </section>
@@ -55,7 +56,7 @@
                 <input type="hidden" name="attendance_id" value="{{ $attendance->id }}">
 
                 <div>
-                    <label class="pf-label" for="reasonType">Reason Category <span style="color:var(--pf-danger);">*</span></label>
+                    <label class="pf-label" for="reasonType">Reason Category <span class="pf-card-sub">(optional quick-fill)</span></label>
                     <select id="reasonType" name="reason_type" class="pf-select">
                         <option value="">Select a reason...</option>
                         <option value="illness" @selected(old('reason_type') === 'illness')>Illness / Medical Condition</option>
@@ -75,7 +76,7 @@
                         <label class="pf-label" for="descInput" style="margin:0;">Detailed Explanation <span style="color:var(--pf-danger);">*</span></label>
                         <span id="charCount" class="pf-mono pf-card-sub">0 / 500</span>
                     </div>
-                    <textarea name="reason" id="descInput" class="pf-textarea" maxlength="500" placeholder="Provide details about the reason for absence..." required>{{ old('reason') }}</textarea>
+                    <textarea name="reason" id="descInput" class="pf-textarea" maxlength="500" placeholder="Provide details about the reason for absence or lateness..." required>{{ old('reason') }}</textarea>
                 </div>
 
                 <div>
@@ -85,6 +86,14 @@
                         <span id="uploadText" style="font-size:12.5px;color:var(--pf-text-secondary);">Click or drag to upload — PDF, JPG, or PNG (max 5MB)</span>
                         <input type="file" name="document" id="fileInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png">
                     </label>
+                    <div id="filePreviewChip" class="pf-file-chip" hidden>
+                        <div class="pf-file-chip-meta">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--pf-emerald)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                            <span id="filePreviewName" class="pf-file-chip-name"></span>
+                            <span id="filePreviewSize" class="pf-file-chip-size"></span>
+                        </div>
+                        <button type="button" id="removeFileBtn" class="pf-btn pf-btn-danger is-sm">Remove</button>
+                    </div>
                 </div>
 
                 <div style="display:flex;justify-content:flex-end;gap:10px;">
@@ -130,24 +139,71 @@ if (dropZone) {
     ['dragleave', 'drop'].forEach(ev => dropZone.addEventListener(ev, () => dropZone.classList.remove('is-dragover'), false));
     dropZone.addEventListener('drop', e => {
         const input = document.getElementById('fileInput');
-        if (input && e.dataTransfer.files.length) {
-            input.files = e.dataTransfer.files;
+        const files = e.dataTransfer?.files;
+        if (input && files && files.length) {
+            const dropped = files[0];
+            if (typeof DataTransfer !== 'undefined') {
+                const dt = new DataTransfer();
+                dt.items.add(dropped);
+                input.files = dt.files;
+            } else {
+                try { input.files = files; } catch (_) {}
+            }
             updateFileName(input);
         }
     }, false);
 }
 
-function updateFileName(input) {
+function formatFileSize(bytes) {
+    if (!bytes) return '0 B';
+    const units = ['B', 'KB', 'MB'];
+    const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+    return (bytes / Math.pow(1024, idx)).toFixed(idx === 0 ? 0 : 1) + ' ' + units[idx];
+}
+
+function clearSelectedFile() {
+    const input = document.getElementById('fileInput');
     const text = document.getElementById('uploadText');
-    if (!text) return;
-    if (input.files.length > 0) {
-        text.textContent = 'Selected file: ' + input.files[0].name;
-        text.style.color = 'var(--pf-emerald)';
-    } else {
+    const chip = document.getElementById('filePreviewChip');
+    if (input) input.value = '';
+    if (chip) chip.hidden = true;
+    if (text) {
         text.textContent = 'Click or drag to upload — PDF, JPG, or PNG (max 5MB)';
         text.style.color = 'var(--pf-text-secondary)';
     }
 }
+
+function updateFileName(input) {
+    const text = document.getElementById('uploadText');
+    const chip = document.getElementById('filePreviewChip');
+    const nameEl = document.getElementById('filePreviewName');
+    const sizeEl = document.getElementById('filePreviewSize');
+    if (!input.files || !input.files.length) {
+        clearSelectedFile();
+        return;
+    }
+    const file = input.files[0];
+    const validExts = /\.(pdf|jpe?g|png)$/i;
+    if (!validExts.test(file.name)) {
+        window.showToast?.('Unsupported file type. Please upload PDF, JPG, or PNG.', 'error');
+        clearSelectedFile();
+        return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        window.showToast?.('File exceeds the 5 MB size limit.', 'error');
+        clearSelectedFile();
+        return;
+    }
+    if (nameEl) nameEl.textContent = file.name;
+    if (sizeEl) sizeEl.textContent = formatFileSize(file.size);
+    if (chip) chip.hidden = false;
+    if (text) {
+        text.textContent = 'Document attached — click to replace';
+        text.style.color = 'var(--pf-emerald)';
+    }
+}
+
+document.getElementById('removeFileBtn')?.addEventListener('click', clearSelectedFile);
 
 const reasonTypeSel = document.getElementById('reasonType');
 reasonTypeSel?.addEventListener('change', () => toggleCustomReason(reasonTypeSel));

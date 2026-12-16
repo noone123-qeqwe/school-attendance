@@ -279,6 +279,7 @@
                         </div>
                     @endif
 
+                    @unless(request()->routeIs('parent.excuses.create_general', 'parent.child.excuse'))
                     <a href="{{ route('parent.excuses.create_general', $selectedChildId ? ['child_id' => $selectedChildId] : []) }}"
                        class="pf-topbar-cta"
                        id="headerSubmitExcuseBtn"
@@ -288,6 +289,7 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M3 15h6"/><path d="M6 12v6"/></svg>
                         <span>Submit Excuse</span>
                     </a>
+                    @endunless
 
                     <div class="pf-notif-wrap">
                         <button type="button" class="pf-icon-btn" id="topNavNotifBtn" aria-label="Alerts" aria-expanded="false" aria-controls="pfNotifDropdown">
@@ -456,9 +458,7 @@
                                 <strong>{{ $childOpt['name'] }}</strong>
                                 <span>{{ $childOpt['section_label'] }}@if($childOpt['student_number']) · {{ $childOpt['student_number'] }}@endif</span>
                             </span>
-                            @if((int) $selectedChildId === (int) $childOpt['id'])
-                                <svg class="pf-child-picker-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                            @endif
+                            <svg class="pf-child-picker-check" @if((int) $selectedChildId !== (int) $childOpt['id']) hidden @endif width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                         </button>
                     @endforeach
                 </div>

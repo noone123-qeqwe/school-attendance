@@ -9,9 +9,12 @@
 
     <div class="pf-children-grid">
         {{-- Left Column: Linked Children List --}}
-        <section class="pf-stack" style="gap:10px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-                <h2 class="pf-card-title" style="font-size:14.5px;">Linked Students ({{ $linkedChildren->count() }})</h2>
+        <section class="pf-card pf-stack" style="gap:12px;">
+            <div class="pf-card-head" style="margin-bottom:2px;">
+                <div>
+                    <h2 class="pf-card-title" style="font-size:15px;">Linked Students ({{ $linkedChildren->count() }})</h2>
+                    <p class="pf-card-sub" style="margin:3px 0 0;">Connected student accounts monitored by your guardian profile.</p>
+                </div>
             </div>
 
             @forelse($linkedChildren as $child)
@@ -26,7 +29,7 @@
                     $courseInfo = trim(($child->course ?: 'Student') . ($child->section ? ' ' . $child->section : '')) . ' · Year ' . ($child->year_level ?: '1') . ' · Sem ' . ($child->semester ?: '1');
                 @endphp
                 <div class="pf-child-row-card" id="child-tile-{{ $child->id }}">
-                    <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
+                    <div class="pf-child-row-info">
                         <div class="pf-child-avatar-sq">
                             @if($hasAvatar)
                                 <img src="{{ $avatarUrl }}" alt="{{ $child->name }}">
@@ -34,9 +37,9 @@
                                 {{ trim($cInitials) ?: 'ST' }}
                             @endif
                         </div>
-                        <div style="min-width:0;">
+                        <div style="min-width:0;flex:1;">
                             <div style="font-size:13.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $child->name }}</div>
-                            <div class="pf-card-sub" style="margin-top:2px;">
+                            <div class="pf-card-sub" style="margin-top:2px;line-height:1.4;">
                                 @if($child->student_number)
                                     <span class="pf-mono" style="color:var(--pf-rose);">{{ $child->student_number }}</span> ·
                                 @endif
@@ -45,7 +48,7 @@
                         </div>
                     </div>
 
-                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                    <div class="pf-child-row-actions">
                         <a href="{{ route('parent.dashboard', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-ghost is-sm" style="color:var(--pf-rose);">View</a>
                         <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-ghost is-sm">Attendance</a>
                         <button type="button"
@@ -55,11 +58,9 @@
                     </div>
                 </div>
             @empty
-                <div class="pf-card">
-                    <div class="pf-empty" style="padding:28px 14px;">
-                        <p class="pf-empty-title" style="font-size:13.5px;">No students linked yet</p>
-                        <p class="pf-empty-text">Use the form on this page to connect your child's student account.</p>
-                    </div>
+                <div class="pf-empty" style="padding:26px 14px;border:1px dashed var(--pf-border-strong);border-radius:12px;">
+                    <p class="pf-empty-title" style="font-size:13.5px;">No students linked yet</p>
+                    <p class="pf-empty-text">Use the wizard beside this panel to connect your child's student account.</p>
                 </div>
             @endforelse
         </section>
@@ -248,6 +249,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnVerifyCode = document.getElementById('btn-verify-code');
     const instantCodeInput = document.getElementById('instant_code');
     const instantStudentNumberInput = document.getElementById('instant_student_number');
+    const otpCodeInput = document.getElementById('otp_code');
+    [instantCodeInput, otpCodeInput].forEach((input) => {
+        input?.addEventListener('input', () => {
+            input.value = input.value.replace(/\D/g, '').slice(0, 6);
+        });
+    });
     const step1 = document.getElementById('step1');
     const step2 = document.getElementById('step2');
     const dot1 = document.getElementById('dot1');

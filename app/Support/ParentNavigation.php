@@ -108,6 +108,35 @@ class ParentNavigation
     }
 
     /**
+     * Format notification copy for guardian display: strip unrenderable leading emoji glyphs
+     * and reframe mirrored student-addressed messages into guardian perspective.
+     */
+    public static function formatNotificationMessage(?string $message, bool $isMirroredChild = false, ?string $studentName = null): string
+    {
+        $text = trim((string) ($message ?? ''));
+        if ($text === '') {
+            return 'Attendance update.';
+        }
+
+        // Remove leading pictographs/emoji/variation selectors that render as tofu boxes in web fonts.
+        $text = trim((string) preg_replace('/^[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE00}-\x{FE0F}\x{200D}\x{FFFD}\s]+/u', '', $text));
+        if ($text === '') {
+            return 'Attendance update.';
+        }
+
+        if ($isMirroredChild) {
+            $subjectName = trim((string) $studentName) !== '' ? trim((string) $studentName) : 'Your child';
+            $text = (string) preg_replace('/^You were\b/i', $subjectName . ' was', $text);
+            $text = (string) preg_replace('/^You have\b/i', $subjectName . ' has', $text);
+            $text = (string) preg_replace('/^Your\b/i', $subjectName . '\'s', $text);
+            $text = (string) preg_replace('/\bIf you attended\b/i', 'If ' . $subjectName . ' attended', $text);
+            $text = (string) preg_replace('/\bcontact your instructor\b/i', 'contact the instructor', $text);
+        }
+
+        return $text;
+    }
+
+    /**
      * Restrict mirrored child notifications to non-private alerts that do not already
      * have a dedicated parent-addressed copy for the same child/event window.
      *

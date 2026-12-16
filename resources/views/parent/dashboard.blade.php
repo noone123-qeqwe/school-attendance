@@ -49,6 +49,10 @@
 
             $rateVal = (int) $data->rate;
             $rateTone = $data->total === 0 ? '' : ($rateVal >= 90 ? 'is-emerald' : ($rateVal >= 75 ? 'is-amber' : 'is-danger'));
+            $kpiBreakdown = $data->present . 'P · ' . $data->late . 'L'
+                . ((int) ($data->excused ?? 0) > 0 ? ' · ' . (int) $data->excused . 'E' : '');
+            $recordedAbsent = (int) ($data->recordedAbsent ?? $data->absent);
+            $missedSessions = (int) ($data->missedSessions ?? 0);
             $subjectStats = $data->subjectStats ?? collect();
             $upcomingSchedule = $data->upcomingSchedule ?? collect();
             $presenceLabel = $data->presenceLabel ?? 'Linked · Active enrollment';
@@ -117,7 +121,7 @@
                     <span class="pf-kpi-label">Attendance Rate</span>
                     <div class="pf-kpi-val-row">
                         <span class="pf-kpi-val {{ $rateTone }}">{{ $data->total === 0 ? '—' : $rateVal . '%' }}</span>
-                        <span class="pf-kpi-sub pf-tabular">{{ $data->present }}P · {{ $data->late }}L@if(($data->excused ?? 0) > 0) · {{ $data->excused }}E@endif</span>
+                        <span class="pf-kpi-sub pf-tabular" title="Present · Late{{ ((int) ($data->excused ?? 0)) > 0 ? ' · Excused' : '' }}">{{ $kpiBreakdown }}</span>
                     </div>
                 </div>
 
@@ -133,7 +137,15 @@
                     <span class="pf-kpi-label">Absences</span>
                     <div class="pf-kpi-val-row">
                         <span class="pf-kpi-val {{ $data->absent === 0 ? 'is-emerald' : 'is-amber' }}">{{ $data->absent }}</span>
-                        <span class="pf-kpi-sub">{{ $data->absent === 0 ? 'Clear standing' : 'Needs review' }}</span>
+                        <span class="pf-kpi-sub pf-tabular" @if($missedSessions > 0) title="{{ $recordedAbsent }} recorded absences + {{ $missedSessions }} unlogged historical class sessions" @endif>
+                            @if($data->absent === 0)
+                                Clear standing
+                            @elseif($missedSessions > 0)
+                                {{ $recordedAbsent }} logged · {{ $missedSessions }} unlogged
+                            @else
+                                Needs review
+                            @endif
+                        </span>
                     </div>
                 </div>
 
@@ -168,7 +180,11 @@
                             <div class="pf-subject-list">
                                 @foreach($subjectStats as $sub)
                                     @php
-                                        $barTone = $sub->rate >= 95 ? 'is-emerald' : ($sub->rate >= 85 ? 'is-rose' : 'is-amber');
+                                        $hasLogs = (int) ($sub->total ?? 0) > 0 && $sub->rate !== null;
+                                        $barTone = !$hasLogs ? '' : ($sub->rate >= 95 ? 'is-emerald' : ($sub->rate >= 85 ? 'is-rose' : 'is-amber'));
+                                        $barWidth = $hasLogs ? max(0, min(100, (int) $sub->rate)) : 0;
+                                        $subCounts = $sub->present . ' Present · ' . $sub->late . ' Late · ' . $sub->absent . ' Absent'
+                                            . ((int) ($sub->excused ?? 0) > 0 ? ' · ' . (int) $sub->excused . ' Excused' : '');
                                     @endphp
                                     <a href="{{ route('parent.calendar', ['child_id' => $child->id, 'subject' => $sub->code]) }}#attendance-records" class="pf-subject-item">
                                         <div class="pf-subject-top">
@@ -176,15 +192,21 @@
                                                 <span class="pf-subject-code">{{ $sub->code }}</span>
                                                 <span class="pf-subject-name">{{ $sub->name }}</span>
                                             </div>
-                                            <span class="pf-subject-rate {{ $barTone }}">{{ $sub->rate }}%</span>
+                                            <span class="pf-subject-rate {{ $barTone }}">{{ $hasLogs ? $sub->rate . '%' : '—' }}</span>
                                         </div>
                                         <div class="pf-progress-track">
-                                            <div class="pf-progress-fill {{ $barTone }}" style="width: {{ max(0, min(100, (int) $sub->rate)) }}%;"></div>
+                                            <div class="pf-progress-fill {{ $barTone }}" style="width: {{ $barWidth }}%;"></div>
                                         </div>
                                         <div class="pf-subject-foot">
-                                            <span>{{ $sub->present }} Present · {{ $sub->late }} Late · {{ $sub->absent }} Absent</span>
+                                            <span>{{ $hasLogs ? $subCounts : 'No recorded sessions yet' }}</span>
                                             <span class="pf-subject-foot-status {{ $sub->absent > 0 ? 'is-warn' : '' }}">
-                                                {{ $sub->absent > 0 ? $sub->absent . ' ' . \Illuminate\Support\Str::plural('absence', $sub->absent) : 'On track' }}
+                                                @if(!$hasLogs)
+                                                    No logs
+                                                @elseif($sub->absent > 0)
+                                                    {{ $sub->absent }} {{ \Illuminate\Support\Str::plural('absence', $sub->absent) }}
+                                                @else
+                                                    On track
+                                                @endif
                                             </span>
                                         </div>
                                     </a>
@@ -231,7 +253,13 @@
                                             </div>
                                         </div>
                                         <div class="pf-list-row-actions">
-                                            @if(in_array($st, ['absent', 'late'], true) && !$att->excused && !$att->excuseSubmission)
+                                            @if($att->excuseSubmission)
+                                                @php
+                                                    $exSt = strtolower((string) $att->excuseSubmission->status);
+                                                    $exLabel = $exSt === 'rejected' ? 'Declined' : ucfirst($exSt);
+                                                @endphp
+                                                <a href="{{ route('parent.excuse.show', $att->excuseSubmission->id) }}" class="pf-link" style="font-size:11px;">Excuse: {{ $exLabel }}</a>
+                                            @elseif(in_array($st, ['absent', 'late'], true) && !$att->excused)
                                                 <a href="{{ route('parent.child.excuse', [$child, $att]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
                                             @endif
                                             <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
@@ -269,7 +297,7 @@
                                 @foreach($data->warnings->take(3) as $warning)
                                     <div class="pf-warning-box {{ $warning->type === 'warning_consecutive_3' ? 'is-severe' : '' }}">
                                         <div class="pf-warning-top">
-                                            <span class="pf-warning-sev">{{ $warning->type === 'warning_consecutive_3' ? 'OSAS Required' : 'Advisory' }}</span>
+                                            <span class="pf-warning-sev">{{ $warning->type === 'warning_consecutive_3' ? 'OSAS Required' : ($warning->type === 'warning' ? 'Warning' : 'Advisory') }}</span>
                                             <span class="pf-card-sub">{{ $warning->created_at->format('M d, Y') }}</span>
                                         </div>
                                         <div class="pf-warning-subj">{{ $warning->subject->name ?? $warning->subject_code }}</div>

@@ -47,7 +47,7 @@
             left: 0;
             right: 0;
             height: 4px;
-            background: {{ isset($status) && $status === 'success' ? 'linear-gradient(90deg, #45C997, #4E1C28)' : 'linear-gradient(90deg, #4E1C28, #D8BEC4)' }};
+            background: {{ isset($status) && $status === 'success' ? 'linear-gradient(90deg, #4E1C28, #45C997, #4E1C28)' : 'linear-gradient(90deg, #4E1C28, #D8BEC4, #4E1C28)' }};
         }
 
         .icon-circle {
@@ -70,23 +70,23 @@
         }
 
         .icon-info {
-            background: rgba(59, 130, 246, 0.15);
-            color: #60a5fa;
-            border: 2px solid rgba(59, 130, 246, 0.3);
-            box-shadow: 0 0 25px rgba(59, 130, 246, 0.25);
+            background: rgba(108, 182, 232, 0.14);
+            color: #6CB6E8;
+            border: 2px solid rgba(108, 182, 232, 0.30);
+            box-shadow: 0 0 25px rgba(108, 182, 232, 0.20);
         }
 
         .result-title {
             font-size: 1.45rem;
             font-weight: 700;
-            color: #ffffff;
+            color: #F3F0EC;
             letter-spacing: -0.02em;
             margin-bottom: 8px;
         }
 
         .result-desc {
             font-size: 0.92rem;
-            color: #94a3b8;
+            color: #B8AEAE;
             line-height: 1.5;
             margin-bottom: 24px;
         }
@@ -120,15 +120,22 @@
         }
 
         .summary-label {
-            color: #94a3b8;
+            color: #A39698;
             font-weight: 500;
         }
 
         .summary-val {
-            color: #f1f5f9;
+            color: #F3F0EC;
             font-weight: 600;
             text-align: right;
         }
+        .summary-val-ref {
+            color: #D8BEC4;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        .summary-val-ok { color: #45C997; }
+        .summary-val-warn { color: #EAB354; }
+        .summary-val-danger { color: #F07184; }
 
         .status-badge {
             display: inline-flex;
@@ -231,7 +238,7 @@
                     <div class="summary-box">
                         <div class="summary-row">
                             <span class="summary-label">Reference ID</span>
-                            <span class="summary-val text-primary">#EXC-{{ $excuse->id ?? 'SUB' }}-{{ $attendance->id }}</span>
+                            <span class="summary-val summary-val-ref">#EXC-{{ $excuse->id ?? 'SUB' }}-{{ $attendance->id }}</span>
                         </div>
                         <div class="summary-row">
                             <span class="summary-label">Student</span>
@@ -256,8 +263,8 @@
                         @if(isset($excuse) && !empty($excuse->attachments))
                             <div class="summary-row">
                                 <span class="summary-label">Attachment</span>
-                                <span class="summary-val text-success">
-                                    <i class="bi bi-paperclip me-1"></i> Document Attached
+                                <span class="summary-val summary-val-ok">
+                                    <i class="bi bi-paperclip me-1" aria-hidden="true"></i> Document Attached
                                 </span>
                             </div>
                         @endif
@@ -310,9 +317,14 @@
                             </span>
                         </div>
                         @if($excuse->admin_notes)
+                            @php
+                                $noteToneClass = $excuse->status === 'approved'
+                                    ? 'summary-val-ok'
+                                    : ($excuse->status === 'rejected' ? 'summary-val-danger' : 'summary-val-warn');
+                            @endphp
                             <div class="summary-row">
                                 <span class="summary-label">Teacher Note</span>
-                                <span class="summary-val text-warning">{{ $excuse->admin_notes }}</span>
+                                <span class="summary-val {{ $noteToneClass }}">{{ $excuse->admin_notes }}</span>
                             </div>
                         @endif
                     </div>

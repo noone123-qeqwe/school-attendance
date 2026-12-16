@@ -990,4 +990,145 @@ class ParentBackendHardeningTest extends TestCase
         $this->assertFileDoesNotExist(resource_path('views/partials/parent-navigation.blade.php'));
         $this->assertFileDoesNotExist(resource_path('views/partials/parent-child-context.blade.php'));
     }
+
+    public function test_guardian_audit_fixes_cover_blade_leak_excused_view_data_profile_scopes_closed_thread_and_alerts(): void
+    {
+        $parent = $this->createParent([
+            'notification_preferences' => [
+                'email_notifications' => true,
+                'push_notifications' => true,
+            ],
+        ]);
+        $teacher = $this->createTeacher();
+        $subject = $this->createSubject($teacher);
+        $child = $this->createStudent(['name' => 'Elena Cruz']);
+        $stranger = $this->createStudent();
+        $parent->children()->attach($child->id);
+
+        $excusedAtt = Attendance::create([
+            'user_id' => $child->id,
+            'subject_id' => $subject->id,
+            'subject_code' => $subject->code,
+            'subject_name' => $subject->name,
+            'date' => now('Asia/Manila')->subDays(2)->toDateString(),
+            'status' => 'Absent',
+            'excused' => true,
+        ]);
+        $lateAtt = Attendance::create([
+            'user_id' => $child->id,
+            'subject_id' => $subject->id,
+            'subject_code' => $subject->code,
+            'subject_name' => $subject->name,
+            'date' => now('Asia/Manila')->subDay()->toDateString(),
+            'status' => 'Late',
+            'excused' => false,
+        ]);
+        $approvedExcuse = ExcuseSubmission::create([
+            'user_id' => $child->id,
+            'attendance_id' => $excusedAtt->id,
+            'reason' => 'Medical checkup',
+            'description' => 'Clinic visit',
+            'admin_notes' => 'Verified certificate.',
+            'status' => 'approved',
+        ]);
+
+        // 1. Dashboard: zero raw Blade @if/@endif leak
+        $dashHtml = $this->actingAs($parent)->get(route('parent.dashboard'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('@if(', $dashHtml);
+        $this->assertStringNotContainsString('@endif', $dashHtml);
+        $this->assertStringContainsString('1E', $dashHtml);
+
+        // 2. Calendar passes `excused` count to view
+        $calRes = $this->actingAs($parent)->get(route('parent.calendar', ['child_id' => $child->id]))->assertOk();
+        $this->assertSame(1, $calRes->viewData('excused'));
+
+        // 3. Single excuse form uses amber tone for Late status
+        $singleFormHtml = $this->actingAs($parent)->get(route('parent.child.excuse', [$child, $lateAtt]))->assertOk()->getContent();
+        $this->assertStringContainsString('pf-pill-amber', $singleFormHtml);
+
+        // 4. Approved excuse hides comment form and displays closed-thread notice
+        $approvedHtml = $this->actingAs($parent)->get(route('parent.excuse.show', $approvedExcuse))->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="excuseCommentForm"', $approvedHtml);
+        $this->assertStringContainsString('Comments are closed for finalized submissions.', $approvedHtml);
+
+        // 5. Excuses page exposes per-status counts
+        $excusesRes = $this->actingAs($parent)->get(route('parent.excuses'))->assertOk();
+        $counts = $excusesRes->viewData('statusCounts');
+        $this->assertSame(1, $counts['all']);
+        $this->assertSame(1, $counts['approved']);
+        $this->assertSame(0, $counts['pending']);
+
+        // 6. Mirrored child notification strips emoji & reframes copy; single-alert read works & blocks foreign alerts
+        $childMirrored = Notification::create([
+            'user_id' => $child->id,
+            'type' => 'absence',
+            'message' => '📋 You were marked absent in ' . $subject->code . ' on Oct 5, 2026.',
+            'is_read' => false,
+        ]);
+        $foreignNotif = Notification::create([
+            'user_id' => $stranger->id,
+            'type' => 'absence',
+            'message' => 'Foreign student alert',
+            'is_read' => false,
+        ]);
+
+        $alertsHtml = $this->actingAs($parent)->get(route('parent.notifications', ['unread' => 1]))->assertOk()->getContent();
+        $this->assertStringNotContainsString('📋', $alertsHtml);
+        $this->assertStringContainsString('Elena Cruz was marked absent in ' . $subject->code, $alertsHtml);
+
+        $this->actingAs($parent)
+            ->postJson(route('parent.notifications.read'), ['notification_id' => $foreignNotif->id])
+            ->assertStatus(403);
+
+        $this->actingAs($parent)
+            ->postJson(route('parent.notifications.read'), ['notification_id' => $childMirrored->id])
+            ->assertOk()
+            ->assertJson(['success' => true, 'unread_count' => 0]);
+
+        // 7. Profile passes recovery code counts & respects update_scope without clobbering fields
+        \App\Models\RecoveryCode::create([
+            'user_id' => $parent->id,
+            'code' => Hash::make('ABCD-1234'),
+            'used' => false,
+        ]);
+        $profileRes = $this->actingAs($parent)->get(route('parent.profile'))->assertOk();
+        $this->assertSame(1, $profileRes->viewData('unusedRecoveryCodesCount'));
+        $this->assertNotNull($profileRes->viewData('lastRecoveryGeneratedAt'));
+
+        $this->actingAs($parent)
+            ->post(route('parent.profile.update'), [
+                'update_scope' => 'preferences',
+                'email_notifications' => '1',
+            ])
+            ->assertRedirect(route('parent.profile') . '#tab-preferences');
+        $parent->refresh();
+        $this->assertTrue((bool) $parent->notification_preferences['email_notifications']);
+        $this->assertFalse((bool) $parent->notification_preferences['push_notifications']);
+
+        $this->actingAs($parent)
+            ->post(route('parent.profile.update'), [
+                'update_scope' => 'profile',
+                'name' => 'Guardian Scoped Name',
+                'phone' => '09171234567',
+            ])
+            ->assertRedirect(route('parent.profile') . '#tab-profile');
+        $parent->refresh();
+        $this->assertSame('Guardian Scoped Name', $parent->name);
+        $this->assertTrue((bool) $parent->notification_preferences['email_notifications']);
+        $this->assertFalse((bool) $parent->notification_preferences['push_notifications']);
+
+        // 8. Guest Excuse & Result views contain no raw Bootstrap foreign color classes
+        $guestFormUrl = URL::temporarySignedRoute('guest.excuse', now()->addHour(), ['attendance' => $lateAtt->id]);
+        $guestFormHtml = $this->get($guestFormUrl)->assertOk()->getContent();
+        $this->assertStringNotContainsString('text-primary', $guestFormHtml);
+        $this->assertStringNotContainsString('small text-muted', $guestFormHtml);
+
+        $guestResultHtml = view('parent.guest-excuse-result', [
+            'status' => 'info',
+            'attendance' => $excusedAtt,
+            'excuse' => $approvedExcuse,
+        ])->render();
+        $this->assertStringNotContainsString('text-warning', $guestResultHtml);
+        $this->assertStringNotContainsString('text-primary', $guestResultHtml);
+    }
 }

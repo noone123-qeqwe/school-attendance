@@ -5,12 +5,13 @@
 @php
     $activeStatus = (string) request('status', '');
     $activeChild = (string) request('child_id', '');
+    $counts = $statusCounts ?? ['all' => $excuses->total(), 'pending' => null, 'approved' => null, 'rejected' => null];
 @endphp
 
 <div class="pf-stack">
     <div class="pf-filter-row">
         <div class="pf-filter-pills" role="group" aria-label="Filter excuse requests by status">
-            @foreach(['' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Declined'] as $val => $lbl)
+            @foreach(['' => ['All', $counts['all'] ?? null], 'pending' => ['Pending', $counts['pending'] ?? null], 'approved' => ['Approved', $counts['approved'] ?? null], 'rejected' => ['Declined', $counts['rejected'] ?? null]] as $val => [$lbl, $cnt])
                 @php
                     $params = array_filter([
                         'status' => $val ?: null,
@@ -18,12 +19,17 @@
                     ]);
                 @endphp
                 <a href="{{ route('parent.excuses', $params) }}"
-                   class="pf-filter-pill {{ $activeStatus === $val ? 'active' : '' }}">{{ $lbl }}</a>
+                   class="pf-filter-pill {{ $activeStatus === $val ? 'active' : '' }}">
+                    <span>{{ $lbl }}</span>
+                    @if($cnt !== null)
+                        <span class="pf-mono" style="font-size:10.5px;opacity:0.8;">({{ $cnt }})</span>
+                    @endif
+                </a>
             @endforeach
         </div>
 
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            @if($children->count() > 1)
+        @if($children->count() > 1)
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <form method="GET" action="{{ route('parent.excuses') }}" style="display:inline-flex;align-items:center;gap:6px;">
                     @if($activeStatus)
                         <input type="hidden" name="status" value="{{ $activeStatus }}">
@@ -35,12 +41,8 @@
                         @endforeach
                     </select>
                 </form>
-            @endif
-            <a href="{{ route('parent.excuses.create_general', $activeChild ? ['child_id' => $activeChild] : []) }}" class="pf-btn pf-btn-primary is-sm">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                <span>New Excuse Letter</span>
-            </a>
-        </div>
+            </div>
+        @endif
     </div>
 
     @if($excuses->count() > 0)

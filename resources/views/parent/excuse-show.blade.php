@@ -32,6 +32,21 @@
                 <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
             </div>
 
+            <div class="pf-lifecycle" aria-label="Excuse request progress">
+                <div class="pf-lifecycle-step is-done">
+                    <span class="pf-lifecycle-dot" aria-hidden="true"></span>
+                    <span>Submitted</span>
+                </div>
+                <div class="pf-lifecycle-step {{ $status === 'pending' ? 'is-current' : 'is-done' }}">
+                    <span class="pf-lifecycle-dot" aria-hidden="true"></span>
+                    <span>Review</span>
+                </div>
+                <div class="pf-lifecycle-step {{ $status === 'approved' ? 'is-done' : ($status === 'rejected' ? 'is-rejected' : '') }}">
+                    <span class="pf-lifecycle-dot" aria-hidden="true"></span>
+                    <span>{{ $status === 'approved' ? 'Approved' : ($status === 'rejected' ? 'Declined' : 'Decision') }}</span>
+                </div>
+            </div>
+
             <div class="pf-list-divide">
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Student</span>
@@ -98,7 +113,9 @@
                         $commentAuthor = $comment->user?->name ?? 'Account User';
                         $isMine = (int) $comment->user_id === (int) Auth::id();
                         $cParts = preg_split('/\s+/', trim((string) $commentAuthor)) ?: [];
-                        $cInit = mb_strtoupper(mb_substr($cParts[0] ?? 'U', 0, 1)) . mb_strtoupper(mb_substr($cParts[count($cParts) - 1] ?? '', 0, 1));
+                        $cInit = count($cParts) > 1
+                            ? mb_strtoupper(mb_substr($cParts[0], 0, 1) . mb_substr($cParts[count($cParts) - 1], 0, 1))
+                            : mb_strtoupper(mb_substr($cParts[0] ?? 'US', 0, 2));
                     @endphp
                     <div class="pf-chat-msg {{ $isMine ? 'is-mine' : '' }}">
                         <span class="pf-avatar" style="width:30px;height:30px;font-size:10px;">
@@ -119,16 +136,29 @@
                 @empty
                     <div class="pf-empty" style="padding:26px 12px;">
                         <p class="pf-empty-title" style="font-size:13px;">No comments yet</p>
-                        <p class="pf-empty-text">Use this thread to communicate directly with the teacher about this excuse submission.</p>
+                        <p class="pf-empty-text">
+                            @if($status === 'pending')
+                                Use this thread to communicate directly with the teacher while this request is under review.
+                            @else
+                                No messages were exchanged on this excuse submission.
+                            @endif
+                        </p>
                     </div>
                 @endforelse
             </div>
 
-            <form id="excuseCommentForm" action="{{ route('parent.excuse.comment', $excuseSubmission->id) }}" method="POST" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);display:flex;gap:8px;">
-                @csrf
-                <input type="text" name="body" aria-label="Message to the teacher" class="pf-input" value="{{ old('body') }}" placeholder="Type a message to the instructor..." maxlength="1000" required>
-                <button type="submit" id="excuseCommentSubmitBtn" class="pf-btn pf-btn-primary">Send</button>
-            </form>
+            @if($status === 'pending')
+                <form id="excuseCommentForm" action="{{ route('parent.excuse.comment', $excuseSubmission->id) }}" method="POST" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);display:flex;gap:8px;">
+                    @csrf
+                    <input type="text" name="body" aria-label="Message to the teacher" class="pf-input" value="{{ old('body') }}" placeholder="Type a message to the instructor..." maxlength="1000" required>
+                    <button type="submit" id="excuseCommentSubmitBtn" class="pf-btn pf-btn-primary">Send</button>
+                </form>
+            @else
+                <div class="pf-note-box" style="margin-top:14px;" role="status">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ $status === 'approved' ? 'var(--pf-emerald)' : 'var(--pf-rose)' }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span>This excuse request has been <strong style="color:var(--pf-text);">{{ strtolower($statusLabel) }}</strong>. Comments are closed for finalized submissions.</span>
+                </div>
+            @endif
         </section>
     </div>
 </div>

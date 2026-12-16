@@ -100,7 +100,7 @@
     <div class="container">
         <div class="header">
             <h1>Daily Attendance Digest</h1>
-            <p style="color: #64748b; margin-top: 5px;">{{ \Carbon\Carbon::today()->format('l, F j, Y') }}</p>
+            <p style="color: #64748b; margin-top: 5px;">{{ now('Asia/Manila')->format('l, F j, Y') }}</p>
         </div>
 
         <p>Dear {{ $parentUser->name }},</p>
@@ -124,7 +124,7 @@
                                 <td>
                                     <strong>{{ $attendance->subject_code }}</strong><br>
                                     <span style="font-size: 12px; color: #64748b;">
-                                        {{ $attendance->subject ? $attendance->subject->name : '' }}
+                                        {{ $attendance->subject?->name ?? $attendance->subject_name ?? '' }}
                                     </span>
                                 </td>
                                 <td>

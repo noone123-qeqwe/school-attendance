@@ -93,8 +93,9 @@ class User extends Authenticatable
         }
 
         $initials = urlencode($this->name ?: 'User');
-        $bg = $this->isTeacher() ? '4E1C28' : ($this->isAdmin() ? '800000' : '800000');
-        $fg = $this->isTeacher() ? 'F3F0EC' : 'fff';
+        $useMedallion = $this->isTeacher() || $this->isParent();
+        $bg = $useMedallion ? '4E1C28' : ($this->isAdmin() ? '800000' : '800000');
+        $fg = $useMedallion ? 'F3F0EC' : 'fff';
         return "https://ui-avatars.com/api/?name={$initials}&background={$bg}&color={$fg}&size=256";
     }
 

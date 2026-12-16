@@ -197,15 +197,30 @@
         .form-label {
             font-size: 0.85rem;
             font-weight: 600;
-            color: #e2e8f0;
+            color: var(--text-main);
             margin-bottom: 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 8px;
+        }
+        .form-label-main {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .req-star {
+            color: #F07184;
+            font-weight: 700;
+        }
+        .label-hint {
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-muted);
         }
 
         .form-control, .form-select {
-            background: var(--card-surface);
+            background-color: var(--card-surface);
             border: 1px solid rgba(219, 207, 207, 0.16);
             border-radius: var(--border-radius-md);
             color: #F3F0EC;
@@ -213,9 +228,13 @@
             font-size: 16px;
             transition: border-color 0.2s ease, background-color 0.2s ease;
         }
+        .form-select {
+            --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23D8BEC4' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+            padding-right: 36px;
+        }
 
         .form-control:focus, .form-select:focus {
-            background: #2A161D;
+            background-color: #2A161D;
             border-color: var(--rose-accent);
             box-shadow: 0 0 0 3px rgba(216, 190, 196, 0.22);
             color: #F3F0EC;
@@ -238,7 +257,7 @@
             padding: 22px 18px;
             text-align: center;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
             position: relative;
         }
 
@@ -269,8 +288,8 @@
         /* Attachment Preview Card */
         .attachment-preview {
             display: none;
-            background: rgba(15, 23, 42, 0.7);
-            border: 1px solid rgba(59, 130, 246, 0.3);
+            background: var(--card-surface);
+            border: 1px solid rgba(216, 190, 196, 0.28);
             border-radius: var(--border-radius-md);
             padding: 12px 16px;
             margin-top: 12px;
@@ -319,13 +338,13 @@
         }
 
         .btn-remove-attachment {
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            color: #fca5a5;
+            background: rgba(240, 113, 132, 0.14);
+            border: 1px solid rgba(240, 113, 132, 0.30);
+            color: #F07184;
             border-radius: 8px;
             padding: 6px 10px;
             font-size: 0.8rem;
-            transition: all 0.2s;
+            transition: background-color 0.2s ease, color 0.2s ease;
         }
 
         .btn-remove-attachment:hover {
@@ -366,7 +385,7 @@
             margin-top: 24px;
             text-align: center;
             font-size: 0.75rem;
-            color: #64748b;
+            color: var(--text-muted);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -485,8 +504,7 @@
                     <!-- Reason Category -->
                     <div class="mb-3">
                         <label class="form-label" for="reasonCategory">
-                            <span>Primary Reason Category</span>
-                            <span class="text-danger small">*</span>
+                            <span class="form-label-main">Primary Reason Category <span class="req-star" aria-hidden="true">*</span></span>
                         </label>
                         <select name="reason_category" id="reasonCategory" class="form-select" required>
                             <option value="" disabled @selected(!old('reason_category'))>Select the primary reason...</option>
@@ -501,8 +519,8 @@
                     <!-- Reason Description -->
                     <div class="mb-3">
                         <label class="form-label" for="reasonText">
-                            <span>Explanation &amp; Details</span>
-                            <span class="small" style="color:var(--text-muted);" id="charCount">0 / 1000</span>
+                            <span class="form-label-main">Explanation &amp; Details <span class="req-star" aria-hidden="true">*</span></span>
+                            <span class="label-hint" id="charCount">0 / 1000</span>
                         </label>
                         <textarea name="reason" id="reasonText" class="form-control" rows="4" maxlength="1000" required placeholder="Please provide specific details explaining why the student was absent or late, including symptoms, recovery dates, or emergency circumstances...">{{ old('reason') }}</textarea>
                     </div>
@@ -512,10 +530,11 @@
                         <div class="col-sm-6">
                             <label class="form-label" for="parentName">
                                 <span>Parent / Guardian Name</span>
+                                <span class="label-hint">Optional</span>
                             </label>
                             <div class="input-group">
                                 <span class="input-group-text" style="background: #2A161D; border-color: rgba(219, 207, 207, 0.16); color: var(--text-muted);">
-                                    <i class="bi bi-person"></i>
+                                    <i class="bi bi-person" aria-hidden="true"></i>
                                 </span>
                                 <input type="text" name="parent_name" id="parentName" class="form-control" value="{{ old('parent_name') }}" autocomplete="name" placeholder="e.g. Maria Santos">
                             </div>
@@ -523,10 +542,11 @@
                         <div class="col-sm-6">
                             <label class="form-label" for="parentPhone">
                                 <span>Contact Phone Number</span>
+                                <span class="label-hint">Optional</span>
                             </label>
                             <div class="input-group">
                                 <span class="input-group-text" style="background: #2A161D; border-color: rgba(219, 207, 207, 0.16); color: var(--text-muted);">
-                                    <i class="bi bi-telephone"></i>
+                                    <i class="bi bi-telephone" aria-hidden="true"></i>
                                 </span>
                                 <input type="tel" name="parent_phone" id="parentPhone" class="form-control" value="{{ old('parent_phone') }}" autocomplete="tel" inputmode="tel" placeholder="e.g. 0917-123-4567">
                             </div>
@@ -535,9 +555,9 @@
 
                     <!-- Attachment Upload Zone -->
                     <div class="mb-4">
-                        <label class="form-label">
+                        <label class="form-label" for="attachmentInput">
                             <span>Supporting Document / Medical Certificate</span>
-                            <span class="small text-muted">Optional (Max 5MB)</span>
+                            <span class="label-hint">Optional (Max 5MB)</span>
                         </label>
 
                         <div id="dropzone" class="dropzone">
@@ -574,7 +594,7 @@
                 </form>
 
                 <div class="portal-security-footer">
-                    <i class="bi bi-shield-lock-fill text-primary"></i>
+                    <i class="bi bi-shield-lock-fill" style="color: var(--rose-accent);" aria-hidden="true"></i>
                     <span>Secure single-use verified portal. Submissions are delivered directly to the instructor.</span>
                 </div>
             </div>

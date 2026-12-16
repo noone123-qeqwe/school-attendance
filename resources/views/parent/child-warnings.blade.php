@@ -30,7 +30,7 @@
             @if(isset($children) && $children->count() > 1)
                 <button type="button" class="pf-btn pf-btn-ghost is-sm d-md-none" data-open-child-picker>Switch Child</button>
             @endif
-            <a href="{{ route('parent.excuses.create_general', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-primary is-sm">Submit Excuse</a>
+            <a href="{{ route('parent.excuses.create_general', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-primary is-sm d-md-none">Submit Excuse</a>
         </div>
     </section>
 
@@ -51,7 +51,7 @@
                                 @elseif($warning->type === 'warning')
                                     Warning
                                 @else
-                                    Notice
+                                    Advisory
                                 @endif
                             </span>
                             <span class="pf-card-sub">{{ $warning->created_at->format('M d, Y · g:i A') }}</span>

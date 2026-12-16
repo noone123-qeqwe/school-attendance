@@ -587,7 +587,7 @@ class HomeController extends Controller
 
             $unreadCount = \App\Support\ParentNavigation::unreadCount($user, $childIds);
 
-            $notifications = \App\Models\Notification::with(['user', 'sender', 'subject', 'parentReads' => fn ($q) => $q->where('parent_id', $user->id)])
+            $notifications = \App\Models\Notification::with(['user', 'relatedStudent', 'sender', 'subject', 'parentReads' => fn ($q) => $q->where('parent_id', $user->id)])
                 ->where(function ($q) use ($user, $childIdArray, $mirrorChildAlerts) {
                     $q->where('user_id', $user->id);
                     if ($mirrorChildAlerts) {
@@ -613,11 +613,17 @@ class HomeController extends Controller
         }
 
         $formatted = $notifications->toBase()->map(function ($notif) use ($user) {
+            $isMirroredChild = $user->isParent() && (int) $notif->user_id !== (int) $user->id;
+            $studentName = $notif->relatedStudent?->name ?? ($isMirroredChild ? $notif->user?->name : null);
+            $displayMessage = $user->isParent()
+                ? \App\Support\ParentNavigation::formatNotificationMessage($notif->message, $isMirroredChild, $studentName)
+                : $notif->message;
+
             return [
                 'id' => $notif->id,
                 'type' => $notif->type,
-                'message' => $notif->message,
-                'is_read' => $user->isParent() && (int) $notif->user_id !== (int) $user->id
+                'message' => $displayMessage,
+                'is_read' => $isMirroredChild
                     ? ((bool) $notif->is_read || $notif->parentReads->isNotEmpty())
                     : (bool) $notif->is_read,
                 'created_at_human' => $notif->created_at->diffForHumans(),

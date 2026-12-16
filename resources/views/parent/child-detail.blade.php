@@ -21,7 +21,15 @@
                    data-calendar-month-link>{{ $lbl }}</a>
             @endforeach
         </div>
-        <span class="pf-card-sub" id="attendanceRecordsTitle">{{ $records->total() }} {{ \Illuminate\Support\Str::plural('record', $records->total()) }} · {{ $rate }}% rate</span>
+        <span class="pf-card-sub pf-tabular" id="attendanceRecordsTitle">
+            {{ $records->total() }} {{ \Illuminate\Support\Str::plural('record', $records->total()) }}
+            @if(($total ?? 0) > 0)
+                · Overall {{ $rate }}%
+                @if(($excused ?? 0) > 0)
+                    · {{ $excused }} excused
+                @endif
+            @endif
+        </span>
     </div>
 
     {{-- Detailed Filters Form --}}
@@ -91,7 +99,13 @@
                             </div>
                         </div>
                         <div class="pf-list-row-actions">
-                            @if(in_array($record->status, ['Absent', 'Late'], true) && !$record->excused && !$record->excuseSubmission)
+                            @if($record->excuseSubmission)
+                                @php
+                                    $recExSt = strtolower((string) $record->excuseSubmission->status);
+                                    $recExLbl = $recExSt === 'rejected' ? 'Declined' : ucfirst($recExSt);
+                                @endphp
+                                <a href="{{ route('parent.excuse.show', $record->excuseSubmission->id) }}" class="pf-link" style="font-size:11px;">Excuse: {{ $recExLbl }}</a>
+                            @elseif(in_array($record->status, ['Absent', 'Late'], true) && !$record->excused)
                                 <a href="{{ route('parent.child.excuse', [$child, $record]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
                             @endif
                             <span class="pf-pill {{ $pillCls }}">{{ $statusText }}</span>

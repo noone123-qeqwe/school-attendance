@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\Auth;
 
 class ParentApiController extends Controller
 {
-    private function authorizeChild(User $child): void
+    private function authorizeChild(Request $request, User $child): void
     {
-        $parent = Auth::user();
-        if (!$parent->children()->where('student_id', $child->id)->exists()) {
+        $parent = $request->user() ?? Auth::user();
+        if (!$parent || !$parent->children()->where('student_id', $child->id)->exists()) {
             abort(403, 'You do not have access to this student\'s records.');
         }
     }
@@ -231,7 +231,7 @@ class ParentApiController extends Controller
 
     public function childDetail(ParentAttendanceIndexRequest $request, User $child)
     {
-        $this->authorizeChild($child);
+        $this->authorizeChild($request, $child);
         $filters = $request->validated();
 
         $query = Attendance::query()

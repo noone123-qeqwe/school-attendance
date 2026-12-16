@@ -321,10 +321,53 @@
                 });
                 const feedback = document.getElementById('parentNotificationFeedback');
                 if (feedback) feedback.textContent = 'All alerts are marked as read.';
+                document.querySelectorAll('[data-mark-alert-read]').forEach((btn) => {
+                    btn.remove();
+                });
                 window.showToast('All alerts marked as read', 'success', 2600);
             }
         } catch (e) {
             window.showToast('Could not mark alerts as read', 'error');
+        }
+    };
+
+    window.markSingleAlertRead = async function (notificationId, triggerEl) {
+        const readUrl = document.body.dataset.notifReadUrl;
+        if (!readUrl || !notificationId) return;
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        if (triggerEl) {
+            triggerEl.disabled = true;
+            triggerEl.textContent = 'Saving...';
+        }
+        try {
+            const res = await fetch(readUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({ notification_id: Number(notificationId) }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.message || 'Failed');
+            if (typeof data.unread_count === 'number') {
+                syncUnreadBadges(data.unread_count);
+            }
+            const card = triggerEl?.closest('[data-parent-alert-unread]');
+            if (card) {
+                card.dataset.parentAlertUnread = 'false';
+                card.querySelectorAll('[data-parent-alert-new]').forEach((dot) => { dot.hidden = true; });
+            }
+            triggerEl?.remove();
+            window.showToast('Alert marked as read', 'success', 2000);
+        } catch (e) {
+            if (triggerEl) {
+                triggerEl.disabled = false;
+                triggerEl.textContent = 'Mark read';
+            }
+            window.showToast('Could not mark alert as read', 'error');
         }
     };
 
@@ -447,7 +490,10 @@
                 const sel = document.getElementById('globalChildSelect');
                 if (sel) sel.value = id;
                 document.querySelectorAll('[data-pf-pick-child]').forEach((btn) => {
-                    btn.classList.toggle('is-active', btn.dataset.pfPickChild === id);
+                    const isMatch = btn.dataset.pfPickChild === id;
+                    btn.classList.toggle('is-active', isMatch);
+                    const check = btn.querySelector('.pf-child-picker-check');
+                    if (check) check.hidden = !isMatch;
                 });
                 window.closePfModal('pfChildPickerModal');
                 return;
@@ -554,6 +600,12 @@
 
         document.querySelectorAll('[data-action="mark-all-read"]').forEach((btn) => {
             btn.addEventListener('click', () => window.markAllRead());
+        });
+
+        document.querySelectorAll('[data-mark-alert-read]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                window.markSingleAlertRead(btn.dataset.markAlertRead, btn);
+            });
         });
 
         document.getElementById('pfMobileAvatarBtn')?.addEventListener('click', () => {
