@@ -137,6 +137,7 @@ test('locks initial full height and static safe-area insets and ignores Android 
 
     assert.equal(api.isSafeAreaLocked(), true);
     assert.equal(env.doc.documentElement.classList.contains('oc-mobile-shell'), true);
+    assert.equal(env.doc.documentElement.classList.contains('oc-immersive'), false);
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
     assert.equal(env.cssVars['--oc-sat-static'], '28px');
     assert.equal(env.cssVars['--oc-sab-static'], '16px');
@@ -158,6 +159,28 @@ test('locks initial full height and static safe-area insets and ignores Android 
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
     assert.equal(env.cssVars['--oc-sat-static'], '28px');
     assert.equal(env.cssVars['--oc-sab-static'], '16px');
+});
+
+test('fullscreen PWA keeps its login height through bar swipes while an input has focus', () => {
+    const env = createMockEnv(384, 854);
+    const media = env.win.matchMedia;
+    let onChange;
+    const fullscreen = { matches: true, addEventListener: (_, fn) => { onChange = fn; } };
+    env.win.matchMedia = query => query === '(display-mode: fullscreen)' ? fullscreen : media(query);
+    env.bodyClasses.delete('sf-body');
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+    env.doc.activeElement = { tagName: 'INPUT', type: 'text' };
+    const classes = env.doc.documentElement.classList;
+    for (const h of [813, 765, 806, 854]) {
+        env.fireResize(384, h);
+        assert.equal(classes.contains('oc-immersive'), true);
+        assert.equal(classes.contains('oc-kb-open'), false);
+        assert.equal(api.getLockedHeight(), 854);
+    }
+    fullscreen.matches = false;
+    onChange();
+    assert.equal(classes.contains('oc-immersive'), false);
 });
 
 test('a height-only resize cannot turn a portrait WebView into a landscape layout', () => {
@@ -197,6 +220,7 @@ test('uses AndroidDeviceBridge static cutout insets and supports live native ins
 
     assert.equal(api.isNativeApp(), true);
     assert.equal(env.doc.documentElement.classList.contains('oc-native-app'), true);
+    assert.equal(env.doc.documentElement.classList.contains('oc-immersive'), true);
     assert.equal(env.doc.documentElement.classList.contains('oc-vh-locked'), true);
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
     assert.equal(env.cssVars['--oc-sat-static'], '34px');

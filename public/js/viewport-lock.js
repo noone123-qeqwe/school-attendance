@@ -18,9 +18,20 @@
         var ua = (win.navigator && typeof win.navigator.userAgent === 'string') ? win.navigator.userAgent : '';
         var nativeBridge = win.AndroidDeviceBridge || null;
         var isNativeApp = Boolean(nativeBridge) || /SmartAttendanceApp/i.test(ua);
+        var fullscreen = typeof win.matchMedia === 'function' && win.matchMedia('(display-mode: fullscreen)');
+
+        function syncImmersiveMode() {
+            if (docEl.classList) {
+                docEl.classList.toggle('oc-immersive', isNativeApp || Boolean(fullscreen && fullscreen.matches));
+            }
+        }
 
         if (docEl.classList && isNativeApp) {
             docEl.classList.add('oc-native-app');
+        }
+        syncImmersiveMode();
+        if (fullscreen && fullscreen.addEventListener) {
+            fullscreen.addEventListener('change', syncImmersiveMode);
         }
 
         function shouldLockHeight(width) {

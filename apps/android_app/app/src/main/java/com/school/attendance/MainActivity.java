@@ -206,9 +206,9 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        // Only physical display cutouts need a reserved safe area while system bars are hidden.
-        // Keeping these insets static prevents a transient swipe reveal from moving the WebView.
-        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+        // Handle insets before DecorView or AppCompat can turn a bar reveal into
+        // margins around the entire WebView. The page reserves the cutout itself.
+        ViewCompat.setOnApplyWindowInsetsListener(decor, (view, insets) -> {
             Insets stable = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout());
             boolean insetsChanged = !stable.equals(displayCutoutInsets);
             displayCutoutInsets = stable;
@@ -217,14 +217,17 @@ public class MainActivity extends AppCompatActivity {
             }
 
             int ime = WindowInsetsCompat.Type.ime();
-            boolean imeVisible = insets.isVisible(ime);
-            int keyboard = imeVisible ? Math.max(0, insets.getInsets(ime).bottom) : 0;
+            // Some devices report the navigation strip as an IME inset on swipe.
+            // A docked keyboard covers more than that strip, including its height.
+            int navBottom = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom;
+            int imeBottom = insets.getInsets(ime).bottom;
+            boolean imeVisible = insets.isVisible(ime) && imeBottom > navBottom;
+            int keyboard = imeVisible ? imeBottom : 0;
             boolean imeJustClosed = wasImeVisible && !imeVisible;
             wasImeVisible = imeVisible;
 
-            if (view.getPaddingLeft() != 0 || view.getPaddingTop() != 0
-                    || view.getPaddingRight() != 0 || view.getPaddingBottom() != keyboard) {
-                view.setPadding(0, 0, 0, keyboard);
+            if (root.getPaddingBottom() != keyboard) {
+                root.setPadding(0, 0, 0, keyboard);
             }
 
             if (imeJustClosed) {
@@ -240,10 +243,7 @@ public class MainActivity extends AppCompatActivity {
             return WindowInsetsCompat.CONSUMED;
         });
 
-        // Consume all insets on the WebView so Chromium never fluctuates env(safe-area-inset-*)
-        // when the user interacts with Android system bars.
-        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> WindowInsetsCompat.CONSUMED);
-        ViewCompat.requestApplyInsets(root);
+        ViewCompat.requestApplyInsets(decor);
     }
 
     private void pushSafeAreaInsetsToWebView() {
@@ -682,10 +682,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         scheduleImmersiveSystemBars();
-        View root = findViewById(R.id.rootContainer);
-        if (root != null) {
-            ViewCompat.requestApplyInsets(root);
-        }
+        ViewCompat.requestApplyInsets(getWindow().getDecorView());
         maybeAutoCheckForApkUpdate();
     }
 

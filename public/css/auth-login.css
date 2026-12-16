@@ -103,6 +103,23 @@
             -moz-osx-font-smoothing: grayscale;
         }
 
+        /* A temporary system bar must not turn the document into a scrollable
+           viewport. Keep scrolling inside the form page on shorter screens. */
+        html.oc-immersive.oc-vh-locked {
+            overflow: hidden;
+        }
+        html.oc-immersive.oc-vh-locked body {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: var(--oc-stable-h, 100lvh);
+            min-height: 0;
+            overflow-y: auto;
+        }
+        html.oc-immersive.oc-vh-locked.oc-kb-open body {
+            height: 100%;
+        }
+
         /* ── FULL-SCREEN PANORAMIC CAMPUS BACKGROUND ── */
         @keyframes cardEnter {
             0%   { opacity: 0; transform: translateY(18px) scale(0.985); }

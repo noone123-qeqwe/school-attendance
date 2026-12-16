@@ -26,9 +26,11 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringNotContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
         $this->assertStringContainsString('WindowInsetsCompat.Type.displayCutout()', $mainActivity);
         $this->assertStringContainsString('lp.setFitInsetsTypes(0)', $mainActivity);
-        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(root,', $mainActivity);
-        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> WindowInsetsCompat.CONSUMED)', $mainActivity);
-        $this->assertStringContainsString('view.setPadding(0, 0, 0, keyboard)', $mainActivity);
+        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(decor,', $mainActivity);
+        $this->assertStringContainsString('return WindowInsetsCompat.CONSUMED;', $mainActivity);
+        $this->assertStringContainsString('getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())', $mainActivity);
+        $this->assertStringContainsString('insets.isVisible(ime) && imeBottom > navBottom', $mainActivity);
+        $this->assertStringContainsString('root.setPadding(0, 0, 0, keyboard)', $mainActivity);
         $this->assertStringContainsString('pushSafeAreaInsetsToWebView()', $mainActivity);
         $this->assertStringContainsString('SYSTEM_UI_FLAG_IMMERSIVE_STICKY', $mainActivity);
         $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
