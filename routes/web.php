@@ -239,6 +239,12 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
 
     $versionData = Cache::remember($cacheKey, 60, $resolver);
 
+    // Older web clients interpret any APK metadata as an instruction to download.
+    // Filter after the cache lookup so native checks still see the Android release.
+    if ($request->query->has('_t') && !$request->query->has('_apk_check')) {
+        unset($versionData['apk_version_code'], $versionData['apk_version_name'], $versionData['apk_download_url']);
+    }
+
     return response()->json($versionData, 200, [
         'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0',
         'Pragma'        => 'no-cache',

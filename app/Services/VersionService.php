@@ -801,7 +801,7 @@ class VersionService
     }
 
     /**
-     * Synchronize version to version.json, package.json, and manifest.json.
+     * Synchronize the web release only. Android version codes belong to built APKs.
      */
     protected function syncVersionToDiskFiles(string $version, ?array $payload = null): void
     {
@@ -853,24 +853,6 @@ class VersionService
             }
         } catch (\Throwable $e) {
             Log::warning('VersionService: manifest.json write notice: ' . $e->getMessage());
-        }
-
-        // 4. Android build.gradle strictly inside workspace base_path()
-        $cleanDigits = (int) preg_replace('/[^\d]/', '', $version);
-        $vCode = $cleanDigits ? (20000 + $cleanDigits) : 20502;
-        $agPath = base_path('apps/android_app/app/build.gradle');
-        try {
-            if (File::exists($agPath)) {
-                $content = File::get($agPath);
-                $content = preg_replace_callback('/versionName\s+"[^"]+"/', static fn () => 'versionName "' . $version . '"', $content);
-                if (is_string($content)) {
-                    $content = preg_replace_callback('/versionCode\s+\d+/', static fn () => 'versionCode ' . $vCode, $content);
-                }
-                if (is_string($content)) {
-                    File::put($agPath, $content, true);
-                }
-            }
-        } catch (\Throwable $e) {
         }
     }
 
