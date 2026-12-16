@@ -186,10 +186,10 @@ test('recalculates locked height and safe-area insets cleanly on true orientatio
     assert.equal(env.cssVars['--oc-sal-static'], '28px');
 });
 
-test('uses AndroidDeviceBridge persistent system bar + cutout insets and supports live native inset push', () => {
+test('uses AndroidDeviceBridge static cutout insets and supports live native inset push', () => {
     const env = createMockEnv(390, 760, { top: 0, right: 0, bottom: 0, left: 0 });
     env.win.AndroidDeviceBridge = {
-        getStaticSafeAreaInsets: () => JSON.stringify({ top: 34, right: 0, bottom: 48, left: 0 }),
+        getStaticSafeAreaInsets: () => JSON.stringify({ top: 34, right: 0, bottom: 0, left: 0 }),
         getStableViewportHeight: () => 844,
     };
 
@@ -200,18 +200,18 @@ test('uses AndroidDeviceBridge persistent system bar + cutout insets and support
     assert.equal(env.doc.documentElement.classList.contains('oc-vh-locked'), true);
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
     assert.equal(env.cssVars['--oc-sat-static'], '34px');
-    assert.equal(env.cssVars['--oc-sab-static'], '48px');
+    assert.equal(env.cssVars['--oc-sab-static'], '0px');
 
-    // Native Android can push updated stable insets after cold-start layout or rotation
-    api.applyNativeInsets({ top: 36, right: 0, bottom: 24, left: 0 });
+    // Native Android can push updated cutout insets after cold-start layout or rotation
+    api.applyNativeInsets({ top: 36, right: 0, bottom: 0, left: 0 });
     assert.equal(env.cssVars['--oc-sat-static'], '36px');
-    assert.equal(env.cssVars['--oc-sab-static'], '24px');
+    assert.equal(env.cssVars['--oc-sab-static'], '0px');
 
     // Vertical resize when dragging system bars must not change locked height or insets
     env.fireResize(390, 700);
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
     assert.equal(env.cssVars['--oc-sat-static'], '36px');
-    assert.equal(env.cssVars['--oc-sab-static'], '24px');
+    assert.equal(env.cssVars['--oc-sab-static'], '0px');
 });
 
 test('handles virtual keyboard inset cleanly without triggering on system bar shifts', () => {

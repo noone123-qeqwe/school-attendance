@@ -134,7 +134,7 @@ public class MainActivity extends AppCompatActivity {
     private File pendingUpdateApkFile;
     private AlertDialog activeUpdateDialog;
     // The JavaScript bridge reads these snapshots off the UI thread.
-    private volatile Insets systemSafeInsets = Insets.NONE;
+    private volatile Insets displayCutoutInsets = Insets.NONE;
     private volatile int viewportHeightPx;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -143,7 +143,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         configureEdgeToEdge();
         setContentView(R.layout.activity_main);
-        applyPersistentSystemBars();
+        applyImmersiveSystemBars();
 
         webView = findViewById(R.id.webView);
         progressBar = findViewById(R.id.progressBar);
@@ -187,14 +187,12 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // True persistent edge-to-edge: status bar and navigation bar stay visible and transparent
-        // over our dark canvas so dragging the notification shade or using gesture/3-button nav
-        // never triggers an immersive-mode transition or shifts the WebView frame.
+        // Only physical display cutouts need a reserved safe area while system bars are hidden.
+        // Keeping these insets static prevents a transient swipe reveal from moving the WebView.
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
-            Insets stable = insets.getInsetsIgnoringVisibility(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            boolean insetsChanged = !stable.equals(systemSafeInsets);
-            systemSafeInsets = stable;
+            Insets stable = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout());
+            boolean insetsChanged = !stable.equals(displayCutoutInsets);
+            displayCutoutInsets = stable;
             if (insetsChanged) {
                 pushSafeAreaInsetsToWebView();
             }
@@ -218,7 +216,7 @@ public class MainActivity extends AppCompatActivity {
     private void pushSafeAreaInsetsToWebView() {
         if (webView == null) return;
         float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
-        Insets safe = systemSafeInsets;
+        Insets safe = displayCutoutInsets;
         int topDp = Math.round(safe.top / density);
         int rightDp = Math.round(safe.right / density);
         int bottomDp = Math.round(safe.bottom / density);
@@ -304,7 +302,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @SuppressWarnings("deprecation")
-    private void applyPersistentSystemBars() {
+    private void applyImmersiveSystemBars() {
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
@@ -312,13 +310,18 @@ public class MainActivity extends AppCompatActivity {
         if (controller != null) {
             controller.setAppearanceLightStatusBars(false);
             controller.setAppearanceLightNavigationBars(false);
-            controller.show(WindowInsetsCompat.Type.systemBars());
+            controller.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            controller.hide(WindowInsetsCompat.Type.systemBars());
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             window.getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             );
         }
     }
@@ -327,7 +330,7 @@ public class MainActivity extends AppCompatActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            applyPersistentSystemBars();
+            applyImmersiveSystemBars();
         }
     }
 
@@ -604,7 +607,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        applyPersistentSystemBars();
+        applyImmersiveSystemBars();
         View root = findViewById(R.id.rootContainer);
         if (root != null) {
             ViewCompat.requestApplyInsets(root);
@@ -1868,7 +1871,7 @@ public class MainActivity extends AppCompatActivity {
         public String getStaticSafeAreaInsets() {
             try {
                 float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
-                Insets safe = systemSafeInsets;
+                Insets safe = displayCutoutInsets;
                 JSONObject json = new JSONObject();
                 json.put("top", Math.round(safe.top / density));
                 json.put("right", Math.round(safe.right / density));
