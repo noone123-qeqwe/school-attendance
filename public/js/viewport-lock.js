@@ -17,6 +17,18 @@
         var lastSafeOrientation = '';
         var lastSafeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
         var lastFullscreenElement = doc.fullscreenElement || null;
+        var navScrimEl = null;
+        var navRippleEl = null;
+        var navRippleTimer = null;
+        var transientBarsTimer = null;
+        var safeReadyTimer = null;
+        var safeReadySeq = 0;
+        var domReady = false;
+        var activeEdge = '';
+        var edgePointerId = null;
+        var edgeStartY = 0;
+        var edgeLastY = 0;
+        var edgeFired = false;
         var orientTimer = null;
         var kbBlurTimer = null;
         var wasKbOpen = false;
@@ -32,12 +44,21 @@
         var fullscreen = typeof win.matchMedia === 'function' && win.matchMedia('(display-mode: fullscreen)');
         var standalone = typeof win.matchMedia === 'function' && win.matchMedia('(display-mode: standalone)');
 
+        function isTransientOverlayMode() {
+            return Boolean(doc.fullscreenElement) || Boolean(!isNativeApp && fullscreen && fullscreen.matches);
+        }
+
         function syncImmersiveMode() {
             if (docEl.classList) {
-                var isFullscreen = Boolean(doc.fullscreenElement || (fullscreen && fullscreen.matches));
+                var isDocFullscreen = Boolean(doc.fullscreenElement);
+                var isLegacyFullscreen = Boolean(!isNativeApp && !isDocFullscreen && fullscreen && fullscreen.matches);
+                var isFullscreen = Boolean(isDocFullscreen || (fullscreen && fullscreen.matches));
                 var isStandalone = Boolean((standalone && standalone.matches) || (win.navigator && win.navigator.standalone === true));
                 docEl.classList.toggle('oc-immersive', isNativeApp || isFullscreen);
                 docEl.classList.toggle('oc-edge-to-edge', isNativeApp || isFullscreen || isStandalone);
+                docEl.classList.toggle('oc-standalone', isStandalone);
+                docEl.classList.toggle('oc-doc-fullscreen', isDocFullscreen);
+                docEl.classList.toggle('oc-legacy-fullscreen', isLegacyFullscreen);
             }
         }
 
@@ -155,6 +176,10 @@
 
             lastSafeOrientation = currentOrientation;
             lastSafeInsets = { top: top, right: right, bottom: bottom, left: left };
+            if (docEl.classList) {
+                docEl.classList.toggle('oc-has-sat', top > 0);
+                docEl.classList.toggle('oc-has-sab', bottom > 0);
+            }
 
             var nextKey = top + ':' + right + ':' + bottom + ':' + left;
             if (nextKey === lastSafeAreaKey && safeAreaCaptured) return;
@@ -314,6 +339,10 @@
                 var keyboardClass = doc.body.classList.contains('af-body') ? 'af-keyboard-open' : 'keyboard-open';
                 doc.body.classList.toggle(keyboardClass, kbOpen);
             }
+            if (kbOpen) {
+                clearTransientBars();
+                clearNavRipple();
+            }
 
             // The first animation frame can leave the field visible while
             // the fully expanded keyboard would cover it.
@@ -371,11 +400,193 @@
             }, { passive: true });
         }
 
+        function scheduleSafeReady() {
+            if (!docEl.classList) return;
+            var seq = ++safeReadySeq;
+            if (safeReadyTimer) {
+                win.clearTimeout(safeReadyTimer);
+                safeReadyTimer = null;
+            }
+            if (typeof win.requestAnimationFrame === 'function') {
+                win.requestAnimationFrame(function () {
+                    if (seq === safeReadySeq && docEl.classList) {
+                        docEl.classList.add('oc-safe-ready');
+                    }
+                });
+            } else {
+                docEl.classList.add('oc-safe-ready');
+            }
+        }
+
+        function mountSystemBarScrims() {
+            if (!doc.body || typeof doc.createElement !== 'function' || typeof doc.body.appendChild !== 'function') {
+                return;
+            }
+            var existingNav = typeof doc.getElementById === 'function' ? doc.getElementById('ocSysNavScrim') : null;
+            if (existingNav) {
+                navScrimEl = existingNav;
+                navRippleEl = typeof existingNav.querySelector === 'function'
+                    ? existingNav.querySelector('.oc-sys-nav-ripple')
+                    : (existingNav.children && existingNav.children[0]) || null;
+                return;
+            }
+
+            var statusScrim = doc.createElement('div');
+            statusScrim.id = 'ocSysStatusScrim';
+            statusScrim.className = 'oc-sys-status-scrim';
+            if (typeof statusScrim.setAttribute === 'function') {
+                statusScrim.setAttribute('aria-hidden', 'true');
+            }
+            doc.body.appendChild(statusScrim);
+
+            var navScrim = doc.createElement('div');
+            navScrim.id = 'ocSysNavScrim';
+            navScrim.className = 'oc-sys-nav-scrim';
+            if (typeof navScrim.setAttribute === 'function') {
+                navScrim.setAttribute('aria-hidden', 'true');
+            }
+
+            var navRipple = doc.createElement('span');
+            navRipple.className = 'oc-sys-nav-ripple';
+            if (typeof navRipple.setAttribute === 'function') {
+                navRipple.setAttribute('aria-hidden', 'true');
+            }
+            if (typeof navScrim.appendChild === 'function') {
+                navScrim.appendChild(navRipple);
+            }
+            doc.body.appendChild(navScrim);
+
+            navScrimEl = navScrim;
+            navRippleEl = navRipple;
+        }
+
+        function clearNavRipple() {
+            if (navRippleTimer) {
+                win.clearTimeout(navRippleTimer);
+                navRippleTimer = null;
+            }
+            if (navRippleEl && navRippleEl.classList) {
+                navRippleEl.classList.remove('is-active');
+            }
+        }
+
+        function triggerNavRipple() {
+            if (!navRippleEl || !navRippleEl.classList || wasKbOpen || isTransientOverlayMode() || lastSafeInsets.bottom <= 0) {
+                return;
+            }
+            clearNavRipple();
+            navRippleEl.classList.add('is-active');
+            if (typeof win.setTimeout === 'function') {
+                navRippleTimer = win.setTimeout(function () {
+                    navRippleTimer = null;
+                    if (navRippleEl && navRippleEl.classList) {
+                        navRippleEl.classList.remove('is-active');
+                    }
+                }, 450);
+            }
+        }
+
+        function clearTransientBars() {
+            if (transientBarsTimer) {
+                win.clearTimeout(transientBarsTimer);
+                transientBarsTimer = null;
+            }
+            if (docEl.classList) {
+                docEl.classList.remove('oc-transient-bars');
+            }
+        }
+
+        function triggerTransientBars() {
+            if (!docEl.classList || wasKbOpen || !isTransientOverlayMode()) {
+                return;
+            }
+            if (transientBarsTimer) {
+                win.clearTimeout(transientBarsTimer);
+                transientBarsTimer = null;
+            }
+            docEl.classList.add('oc-transient-bars');
+            if (typeof win.setTimeout === 'function') {
+                transientBarsTimer = win.setTimeout(function () {
+                    transientBarsTimer = null;
+                    if (docEl.classList) {
+                        docEl.classList.remove('oc-transient-bars');
+                    }
+                }, 2400);
+            }
+        }
+
+        function initEdgeBarFeedback() {
+            if (typeof doc.addEventListener !== 'function') return;
+
+            doc.addEventListener('pointerdown', function (e) {
+                if (!e || e.pointerType === 'mouse' || e.isPrimary === false) return;
+                var viewH = Number(win.innerHeight) || Number(docEl.clientHeight) || 0;
+                var y = Number(e.clientY);
+                if (viewH <= 0 || !Number.isFinite(y)) return;
+
+                var transient = isTransientOverlayMode();
+                if ((lastSafeInsets.bottom > 0 || transient) && y >= viewH - Math.max(lastSafeInsets.bottom, transient ? 48 : 24)) {
+                    activeEdge = 'bottom';
+                    edgePointerId = e.pointerId;
+                    edgeStartY = y;
+                    edgeLastY = y;
+                    edgeFired = false;
+                } else if (transient && y <= Math.max(lastSafeInsets.top, 44)) {
+                    activeEdge = 'top';
+                    edgePointerId = e.pointerId;
+                    edgeStartY = y;
+                    edgeLastY = y;
+                    edgeFired = false;
+                }
+            }, { passive: true });
+
+            doc.addEventListener('pointermove', function (e) {
+                if (!activeEdge || (e && e.pointerId !== edgePointerId)) return;
+                var moveY = Number(e.clientY);
+                if (!Number.isFinite(moveY)) return;
+                edgeLastY = moveY;
+
+                if (!edgeFired && activeEdge === 'bottom' && (edgeStartY - edgeLastY) >= 16) {
+                    edgeFired = true;
+                    if (isTransientOverlayMode()) {
+                        triggerTransientBars();
+                    } else {
+                        triggerNavRipple();
+                    }
+                } else if (!edgeFired && activeEdge === 'top' && (edgeLastY - edgeStartY) >= 20) {
+                    edgeFired = true;
+                    triggerTransientBars();
+                }
+            }, { passive: true });
+
+            function handleEdgePointerEnd(e) {
+                if (!activeEdge || (e && e.pointerId !== edgePointerId)) return;
+                if (e && e.clientY !== undefined && Number.isFinite(Number(e.clientY))) {
+                    edgeLastY = Number(e.clientY);
+                }
+                if (e && e.type === 'pointercancel' && !edgeFired && activeEdge === 'bottom' && (edgeStartY - edgeLastY) >= 8) {
+                    if (isTransientOverlayMode()) {
+                        triggerTransientBars();
+                    } else {
+                        triggerNavRipple();
+                    }
+                }
+                activeEdge = '';
+                edgePointerId = null;
+                edgeFired = false;
+            }
+
+            doc.addEventListener('pointerup', handleEdgePointerEnd, { passive: true });
+            doc.addEventListener('pointercancel', handleEdgePointerEnd, { passive: true });
+        }
+
         function lockAll() {
+            if (docEl.classList) docEl.classList.remove('oc-safe-ready');
             captureStableHeight();
             captureStaticSafeAreas({ force: true });
             syncMobileShellClass();
             syncKeyboardState();
+            if (domReady) scheduleSafeReady();
         }
 
         function handleResize() {
@@ -389,11 +600,17 @@
                 lockAll();
             } else {
                 syncKeyboardState();
+                if (isTransientOverlayMode() && !wasKbOpen) {
+                    triggerTransientBars();
+                }
             }
         }
 
         function handleFullscreenChange() {
             syncImmersiveMode();
+            if (!isTransientOverlayMode()) {
+                clearTransientBars();
+            }
             var currentFs = doc.fullscreenElement || null;
             if (currentFs !== lastFullscreenElement) {
                 lastFullscreenElement = currentFs;
@@ -415,10 +632,14 @@
         if (usableHeight) docEl.style.setProperty('--oc-usable-h', usableHeight + 'px');
         captureStaticSafeAreas();
         doc.addEventListener('DOMContentLoaded', function () {
+            domReady = true;
             if (!safeAreaCaptured) captureStaticSafeAreas();
             syncMobileShellClass();
+            mountSystemBarScrims();
             syncKeyboardState();
+            initEdgeBarFeedback();
             initMainScrollRestoration();
+            scheduleSafeReady();
         }, { once: true });
 
         doc.addEventListener('fullscreenchange', handleFullscreenChange);
@@ -477,6 +698,8 @@
             getLockedOrientation: function () { return lockedOrientation; },
             isSafeAreaLocked: function () { return safeAreaCaptured; },
             isNativeApp: function () { return isNativeApp; },
+            triggerNavRipple: triggerNavRipple,
+            triggerTransientBars: triggerTransientBars,
         };
 
         win.__ocViewportLock = api;

@@ -34,6 +34,8 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('hasAuthoritativeInsets', $mainActivity);
         $this->assertStringContainsString('onConfigurationChanged', $mainActivity);
         $this->assertStringContainsString('minKeyboardDeltaPx', $mainActivity);
+        $this->assertStringContainsString('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
+        $this->assertStringContainsString('firstAuthoritative', $mainActivity);
         $this->assertStringContainsString('SYSTEM_UI_FLAG_LAYOUT_STABLE', $mainActivity);
         $this->assertStringContainsString('return WindowInsetsCompat.CONSUMED;', $mainActivity);
         $this->assertStringContainsString('getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())', $mainActivity);
@@ -144,6 +146,13 @@ class MobileViewportStabilityTest extends TestCase
         $sharedCss = file_get_contents(public_path('css/pwa-ui.css'));
         $this->assertStringContainsString('html.oc-vh-locked.oc-scroll-page > body', $sharedCss);
         $this->assertStringContainsString('height: var(--oc-usable-h,', $sharedCss);
+        $this->assertStringContainsString('.oc-sys-nav-scrim', $sharedCss);
+        $this->assertStringContainsString('rgba(8, 6, 8, 0.22)', $sharedCss);
+        $this->assertStringContainsString('blur(8px)', $sharedCss);
+        $this->assertStringContainsString('.oc-sys-nav-ripple', $sharedCss);
+        $this->assertStringContainsString('.oc-sys-status-scrim', $sharedCss);
+        $this->assertStringContainsString('.oc-transient-bars', $sharedCss);
+        $this->assertStringContainsString('prefers-reduced-motion', $sharedCss);
 
         $loginCss = file_get_contents(public_path('css/auth-login.css'));
         $this->assertIsString($loginCss);
@@ -154,6 +163,12 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('@container login', $loginCss);
         $this->assertStringContainsString('html.oc-short-vh .glass-card-inner', $loginCss);
         $this->assertStringNotContainsString('@media (max-height: 760px) and (max-width: 600px)', $loginCss);
+        $this->assertStringNotContainsString('background: #10090C;', $loginCss);
+        $this->assertMatchesRegularExpression('/\.login-footer\s*\{[^}]*background:\s*transparent;/s', $loginCss);
+
+        $sidebarCss = file_get_contents(public_path('css/portal-sidebar.css'));
+        $this->assertIsString($sidebarCss);
+        $this->assertStringContainsString('html:is(.oc-native-app, .oc-edge-to-edge)', $sidebarCss);
 
         // Zero 100dvh fallbacks remain in public CSS stylesheets (100dvh shifts layout on system/browser bar changes)
         foreach (glob(public_path('css/*.css')) ?: [] as $stylesheetPath) {
@@ -200,5 +215,18 @@ class MobileViewportStabilityTest extends TestCase
                 "{$cssFile} must not top-offset bottom nav against 100lvh (which pushes it off-screen when system bars show)"
             );
         }
+
+        $teacherCss = file_get_contents(public_path('css/teacher-frontend.css'));
+        $parentCss = file_get_contents(public_path('css/parent-frontend.css'));
+        $this->assertDoesNotMatchRegularExpression('/\.tf-topbar\s*\{\s*padding:\s*0\s+16px;/', $teacherCss);
+        $this->assertDoesNotMatchRegularExpression('/\.pf-topbar\s*\{\s*padding:\s*0\s+14px;/', $parentCss);
+        $this->assertStringContainsString(
+            '.tf-topbar { padding: var(--sat, env(safe-area-inset-top, 0px)) max(16px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(16px, var(--sal, env(safe-area-inset-left, 0px)));',
+            $teacherCss
+        );
+        $this->assertStringContainsString(
+            'padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px)));',
+            $parentCss
+        );
     }
 }

@@ -23,8 +23,8 @@ android {
         buildConfigField 'String', 'ATTENDANCE_HOST', '"' + attendanceHost + '"'
         minSdk 24
         targetSdk 35
-        versionCode 20940
-        versionName "9.1.23"
+        versionCode 20941
+        versionName "9.1.24"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

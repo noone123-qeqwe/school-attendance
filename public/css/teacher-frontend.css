@@ -3695,7 +3695,7 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
 }
 
 @media (max-width: 960px) and (min-width: 768px) {
-    .tf-topbar { padding: 0 16px; gap: 10px; }
+    .tf-topbar { padding: var(--sat, env(safe-area-inset-top, 0px)) max(16px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(16px, var(--sal, env(safe-area-inset-left, 0px))); gap: 10px; }
     .tf-cmd-trigger { width: auto; padding: 0 9px; }
     .tf-cmd-trigger-left span { display: none; }
 }

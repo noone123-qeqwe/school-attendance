@@ -3873,7 +3873,7 @@ body.pf-body.pf-gate-route .pf-main-wrap {
 
 @media (max-width: 920px) and (min-width: 768px) {
     .pf-topbar {
-        padding: 0 14px;
+        padding: var(--sat, env(safe-area-inset-top, 0px)) max(14px, var(--sar, env(safe-area-inset-right, 0px))) 0 max(14px, var(--sal, env(safe-area-inset-left, 0px)));
         gap: 8px;
     }
     .pf-child-switcher-select {

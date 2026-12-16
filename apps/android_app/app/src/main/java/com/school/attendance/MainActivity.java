@@ -240,12 +240,13 @@ public class MainActivity extends AppCompatActivity {
                 );
             }
 
+            boolean firstAuthoritative = !hasAuthoritativeInsets;
             boolean changed = !next.equals(prev) || !sameOrientation;
             lastInsetOrientation = orientation;
             hasAuthoritativeInsets = true;
             systemSafeInsets = next;
             if (changed) {
-                pushSafeAreaInsetsToWebView(!sameOrientation);
+                pushSafeAreaInsetsToWebView(!sameOrientation || firstAuthoritative);
             }
 
             float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
@@ -369,6 +370,8 @@ public class MainActivity extends AppCompatActivity {
                 window, window.getDecorView());
         controller.setAppearanceLightStatusBars(false);
         controller.setAppearanceLightNavigationBars(false);
+        controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             window.getDecorView().setSystemUiVisibility(

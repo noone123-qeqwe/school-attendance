@@ -14,11 +14,61 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
     const configuredLargeViewportHeight = options && options.largeViewportHeight;
     let smallViewportHeight = configuredSmallViewportHeight || 0;
     let largeViewportHeight = configuredLargeViewportHeight || initialHeight;
+    const elementsById = new Map();
+    const bodyChildren = [];
+    let timerSeq = 0;
     let timeoutQueue = [];
     const flushTimers = () => {
-        while (timeoutQueue.length) timeoutQueue.shift()();
+        while (timeoutQueue.length) {
+            const item = timeoutQueue.shift();
+            if (item && !item.cancelled) item.fn();
+        }
     };
     let styleWrites = 0;
+
+    function createMockElement(tagName) {
+        const elClasses = new Set();
+        const children = [];
+        let idVal = '';
+        const element = {
+            tagName: String(tagName || 'DIV').toUpperCase(),
+            get id() { return idVal; },
+            set id(val) {
+                if (idVal && elementsById.get(idVal) === element) elementsById.delete(idVal);
+                idVal = String(val || '');
+                if (idVal) elementsById.set(idVal, element);
+            },
+            className: '',
+            children,
+            style: { cssText: '' },
+            setAttribute: () => {},
+            classList: {
+                add: (c) => elClasses.add(c),
+                remove: (c) => elClasses.delete(c),
+                toggle: (c, force) => (force === undefined
+                    ? (elClasses.has(c) ? (elClasses.delete(c), false) : (elClasses.add(c), true))
+                    : (force ? elClasses.add(c) : elClasses.delete(c))),
+                contains: (c) => elClasses.has(c),
+            },
+            appendChild: (child) => {
+                children.push(child);
+                return child;
+            },
+            querySelector: (selector) => {
+                if (!selector || selector[0] !== '.') return null;
+                const cls = selector.slice(1);
+                return children.find((ch) => (ch.className || '').split(/\s+/).includes(cls)
+                    || (ch.classList && ch.classList.contains(cls))) || null;
+            },
+            getBoundingClientRect: () => ({
+                height: element.style.cssText.includes('height:100svh')
+                    ? smallViewportHeight
+                    : (element.style.cssText.includes('height:100lvh') ? largeViewportHeight : 0),
+            }),
+            remove: () => {},
+        };
+        return element;
+    }
 
     const classes = new Set();
     const bodyClasses = new Set(['sf-body']);
@@ -42,7 +92,12 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
         documentElement: docEl,
         activeElement: null,
         body: {
-            appendChild: () => {},
+            children: bodyChildren,
+            appendChild: (el) => {
+                bodyChildren.push(el);
+                if (el && el.id) elementsById.set(el.id, el);
+                return el;
+            },
             classList: {
                 add: (c) => bodyClasses.add(c),
                 remove: (c) => bodyClasses.delete(c),
@@ -50,19 +105,8 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
                 contains: (c) => bodyClasses.has(c),
             },
         },
-        createElement: () => {
-            const element = {
-                setAttribute: () => {},
-                style: { cssText: '' },
-                getBoundingClientRect: () => ({
-                    height: element.style.cssText.includes('height:100svh')
-                        ? smallViewportHeight
-                        : (element.style.cssText.includes('height:100lvh') ? largeViewportHeight : 0),
-                }),
-                remove: () => {},
-            };
-            return element;
-        },
+        getElementById: (id) => elementsById.get(id) || null,
+        createElement: (tag) => createMockElement(tag),
         addEventListener: (event, fn) => {
             if (!docListeners[event]) docListeners[event] = [];
             docListeners[event].push(fn);
@@ -100,11 +144,16 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
             if (!listeners[event]) listeners[event] = [];
             listeners[event].push(fn);
         },
-        setTimeout: (fn) => {
-            timeoutQueue.push(fn);
-            return timeoutQueue.length;
+        setTimeout: (fn, delay) => {
+            const entry = { id: ++timerSeq, fn, delay: Number(delay) || 0, cancelled: false };
+            timeoutQueue.push(entry);
+            return entry.id;
         },
-        clearTimeout: () => {},
+        clearTimeout: (id) => {
+            for (const entry of timeoutQueue) {
+                if (entry.id === id) entry.cancelled = true;
+            }
+        },
     };
 
     return {
@@ -112,10 +161,16 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
         doc,
         cssVars,
         bodyClasses,
+        bodyChildren,
+        flushTimers,
         styleWrites: () => styleWrites,
         fireDocumentEvent: event => {
-            docListeners[event].forEach(fn => fn({ target: doc.activeElement }));
+            (docListeners[event] || []).forEach(fn => fn({ target: doc.activeElement }));
             flushTimers();
+        },
+        firePointer: (type, props) => {
+            const ev = Object.assign({ type, pointerType: 'touch', pointerId: 1, isPrimary: true, clientY: 0 }, props || {});
+            (docListeners[type] || []).forEach(fn => fn(ev));
         },
         setInsets: (next) => { currentInsets = Object.assign({}, currentInsets, next); },
         setSmallViewportHeight: (height) => { smallViewportHeight = height; },
@@ -546,4 +601,130 @@ test('ignores legacy Android bridge height changes during system-bar-only resize
     assert.equal(env.cssVars['--oc-sat-static'], '28px');
     assert.equal(env.cssVars['--oc-sab-static'], '16px');
     assert.equal(env.doc.documentElement.classList.contains('oc-kb-open'), false);
+});
+
+test('system bar scrims mount on DOMContentLoaded with inset flags and rAF-gated safe-ready', () => {
+    const env = createMockEnv(390, 844, { top: 36, right: 0, bottom: 0, left: 0 });
+    const rafQueue = [];
+    env.win.requestAnimationFrame = (fn) => {
+        rafQueue.push(fn);
+        return rafQueue.length;
+    };
+
+    const api = initViewportLock(env.win, env.doc);
+    assert.equal(env.doc.getElementById('ocSysNavScrim'), null);
+    assert.equal(env.doc.documentElement.classList.contains('oc-has-sat'), true);
+    assert.equal(env.doc.documentElement.classList.contains('oc-has-sab'), false);
+    assert.equal(env.doc.documentElement.classList.contains('oc-safe-ready'), false);
+
+    env.fireDomReady();
+    const statusScrim = env.doc.getElementById('ocSysStatusScrim');
+    const navScrim = env.doc.getElementById('ocSysNavScrim');
+    assert.ok(statusScrim);
+    assert.ok(navScrim);
+    const ripple = navScrim.querySelector('.oc-sys-nav-ripple');
+    assert.ok(ripple);
+    assert.equal(env.doc.documentElement.classList.contains('oc-safe-ready'), false);
+
+    while (rafQueue.length) rafQueue.shift()();
+    assert.equal(env.doc.documentElement.classList.contains('oc-safe-ready'), true);
+
+    api.applyNativeInsets({ top: 36, right: 0, bottom: 48, left: 0 });
+    assert.equal(env.doc.documentElement.classList.contains('oc-has-sab'), true);
+});
+
+test('Mode A passive bottom swipe triggers nav ripple with zero style writes and ignores invalid gestures', () => {
+    const env = createMockEnv(390, 844, { top: 36, right: 0, bottom: 48, left: 0 });
+    initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+
+    const ripple = env.doc.getElementById('ocSysNavScrim').querySelector('.oc-sys-nav-ripple');
+    const writesBefore = env.styleWrites();
+
+    // Valid touch swipe up from bottom inset
+    env.firePointer('pointerdown', { pointerType: 'touch', pointerId: 1, clientY: 830 });
+    env.firePointer('pointermove', { pointerType: 'touch', pointerId: 1, clientY: 805 });
+    env.firePointer('pointerup', { pointerType: 'touch', pointerId: 1, clientY: 805 });
+    assert.equal(ripple.classList.contains('is-active'), true);
+    assert.equal(env.styleWrites(), writesBefore);
+
+    env.flushTimers();
+    assert.equal(ripple.classList.contains('is-active'), false);
+
+    // pointercancel mid-swipe upward from bottom edge still activates ripple
+    env.firePointer('pointerdown', { pointerType: 'touch', pointerId: 2, clientY: 830 });
+    env.firePointer('pointercancel', { pointerType: 'touch', pointerId: 2, clientY: 818 });
+    assert.equal(ripple.classList.contains('is-active'), true);
+    env.flushTimers();
+    assert.equal(ripple.classList.contains('is-active'), false);
+
+    // Mid-screen scroll swipe is ignored
+    env.firePointer('pointerdown', { pointerType: 'touch', pointerId: 3, clientY: 500 });
+    env.firePointer('pointermove', { pointerType: 'touch', pointerId: 3, clientY: 400 });
+    env.firePointer('pointerup', { pointerType: 'touch', pointerId: 3, clientY: 400 });
+    assert.equal(ripple.classList.contains('is-active'), false);
+
+    // Mouse drag at bottom edge is ignored
+    env.firePointer('pointerdown', { pointerType: 'mouse', pointerId: 4, clientY: 830 });
+    env.firePointer('pointermove', { pointerType: 'mouse', pointerId: 4, clientY: 805 });
+    env.firePointer('pointerup', { pointerType: 'mouse', pointerId: 4, clientY: 805 });
+    assert.equal(ripple.classList.contains('is-active'), false);
+
+    // Blocked when keyboard is open
+    env.win.visualViewport.height = 500;
+    env.doc.activeElement = { tagName: 'INPUT', type: 'text' };
+    env.fireVisualViewportResize(500);
+    assert.equal(env.doc.documentElement.classList.contains('oc-kb-open'), true);
+    const writesWithKb = env.styleWrites();
+    env.firePointer('pointerdown', { pointerType: 'touch', pointerId: 5, clientY: 830 });
+    env.firePointer('pointermove', { pointerType: 'touch', pointerId: 5, clientY: 805 });
+    env.firePointer('pointerup', { pointerType: 'touch', pointerId: 5, clientY: 805 });
+    assert.equal(ripple.classList.contains('is-active'), false);
+    assert.equal(env.styleWrites(), writesWithKb);
+});
+
+test('Mode B fullscreen transient overlay responds to edge swipes and height bounces and clears on exit', () => {
+    const env = createMockEnv(390, 844, { top: 0, right: 0, bottom: 0, left: 0 });
+    const baseMedia = env.win.matchMedia;
+    let fsChange = null;
+    const fullscreenMq = { matches: true, addEventListener: (_, fn) => { fsChange = fn; } };
+    env.win.matchMedia = (q) => q === '(display-mode: fullscreen)' ? fullscreenMq : baseMedia(q);
+
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+    assert.equal(env.doc.documentElement.classList.contains('oc-legacy-fullscreen'), true);
+    assert.equal(env.doc.documentElement.classList.contains('oc-doc-fullscreen'), false);
+
+    const writesBefore = env.styleWrites();
+    env.firePointer('pointerdown', { pointerType: 'touch', pointerId: 10, clientY: 12 });
+    env.firePointer('pointermove', { pointerType: 'touch', pointerId: 10, clientY: 42 });
+    env.firePointer('pointerup', { pointerType: 'touch', pointerId: 10, clientY: 42 });
+    assert.equal(env.doc.documentElement.classList.contains('oc-transient-bars'), true);
+    assert.equal(env.styleWrites(), writesBefore);
+
+    env.flushTimers();
+    assert.equal(env.doc.documentElement.classList.contains('oc-transient-bars'), false);
+
+    // Height-only resize bounce in legacy fullscreen shows transient bars without re-locking height
+    env.fireResize(390, 760);
+    assert.equal(api.getLockedHeight(), 844);
+    assert.equal(env.doc.documentElement.classList.contains('oc-transient-bars'), true);
+    assert.equal(env.styleWrites(), writesBefore);
+
+    // Leaving legacy/DOM fullscreen clears transient bars immediately
+    fullscreenMq.matches = false;
+    fsChange();
+    assert.equal(env.doc.documentElement.classList.contains('oc-legacy-fullscreen'), false);
+    assert.equal(env.doc.documentElement.classList.contains('oc-transient-bars'), false);
+
+    // DOM fullscreenElement triggers oc-doc-fullscreen and transient bars
+    env.doc.fullscreenElement = env.doc.documentElement;
+    env.fireDocumentEvent('fullscreenchange');
+    assert.equal(env.doc.documentElement.classList.contains('oc-doc-fullscreen'), true);
+    api.triggerTransientBars();
+    assert.equal(env.doc.documentElement.classList.contains('oc-transient-bars'), true);
+    env.doc.fullscreenElement = null;
+    env.fireDocumentEvent('fullscreenchange');
+    assert.equal(env.doc.documentElement.classList.contains('oc-doc-fullscreen'), false);
+    assert.equal(env.doc.documentElement.classList.contains('oc-transient-bars'), false);
 });
