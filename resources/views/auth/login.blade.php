@@ -436,13 +436,12 @@ if (document.readyState === 'loading') {
 </main>
 
 <footer class="login-footer">
-    <small class="login-footer-copyright">&copy; {{ date('Y') }} Osme&ntilde;a Colleges. All rights reserved.</small>
+    <small class="login-footer-copyright"><span class="login-footer-copyright-main">&copy; {{ date('Y') }} Osme&ntilde;a Colleges.</span> <span class="login-footer-copyright-rights">All rights reserved.</span></small>
     <div class="login-footer-right">
         <nav class="login-footer-links" aria-label="Legal links">
-            <a href="{{ route('privacy') }}">Privacy Policy</a>
-            <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
+            <a href="{{ route('privacy') }}"><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Privacy Policy</span></a>
+            <a href="{{ route('terms') }}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Terms &amp; Conditions</span></a>
         </nav>
-        <span class="login-footer-version" data-app-version-tag>{{ $appInstalledVersionTag ?? $appVersionTag }}</span>
     </div>
 </footer>
 

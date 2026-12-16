@@ -705,11 +705,6 @@
             color: #ffffff;
             text-decoration: underline;
         }
-        .login-footer-version {
-            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-            color: #D8BEC4;
-            white-space: nowrap;
-        }
         @media (max-width: 600px) {
             .login-topbar {
                 padding: calc(var(--sat) + 10px) max(var(--sar), 16px) 6px max(var(--sal), 16px);
@@ -1891,7 +1886,7 @@
             }
         }
 
-        /* Mobile legal footer: keep identity, links, and version visually distinct. */
+        /* Mobile legal footer: keep copyright and legal links visually distinct. */
         @media (max-width: 600px) {
             .login-footer {
                 display: grid;
@@ -1936,16 +1931,5 @@
                 background: rgba(255, 255, 255, 0.045);
                 font-size: 12px;
                 white-space: nowrap;
-            }
-            .login-footer-version {
-                grid-column: 1;
-                grid-row: 3;
-                justify-self: center;
-                padding: 3px 8px;
-                border: 1px solid rgba(216, 190, 196, 0.24);
-                border-radius: 999px;
-                background: rgba(255, 255, 255, 0.05);
-                font-size: 10px;
-                letter-spacing: 0.04em;
             }
         }
