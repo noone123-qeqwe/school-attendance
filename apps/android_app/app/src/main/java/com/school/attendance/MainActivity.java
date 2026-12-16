@@ -370,8 +370,8 @@ public class MainActivity extends AppCompatActivity {
                 window, window.getDecorView());
         controller.setAppearanceLightStatusBars(false);
         controller.setAppearanceLightNavigationBars(false);
-        controller.setSystemBarsBehavior(
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
+        controller.show(WindowInsetsCompat.Type.systemBars());
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             window.getDecorView().setSystemUiVisibility(

@@ -22,7 +22,7 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('setNavigationBarContrastEnforced(false)', $mainActivity);
         $this->assertSame(1, substr_count($mainActivity, 'configureEdgeToEdge();'));
         $this->assertStringNotContainsString('scheduleTransparentSystemBars()', $mainActivity);
-        $this->assertStringNotContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertSame(1, substr_count($mainActivity, 'controller.show(WindowInsetsCompat.Type.systemBars());'));
         $this->assertStringContainsString('isDockedKeyboardVisible()', $mainActivity);
         $this->assertStringNotContainsString('controller.hide(WindowInsetsCompat.Type.systemBars())', $mainActivity);
         $this->assertStringNotContainsString('SYSTEM_UI_FLAG_IMMERSIVE_STICKY', $mainActivity);
@@ -34,7 +34,8 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('hasAuthoritativeInsets', $mainActivity);
         $this->assertStringContainsString('onConfigurationChanged', $mainActivity);
         $this->assertStringContainsString('minKeyboardDeltaPx', $mainActivity);
-        $this->assertStringContainsString('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
+        $this->assertStringContainsString('BEHAVIOR_DEFAULT', $mainActivity);
+        $this->assertStringNotContainsString('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE', $mainActivity);
         $this->assertStringContainsString('firstAuthoritative', $mainActivity);
         $this->assertStringContainsString('SYSTEM_UI_FLAG_LAYOUT_STABLE', $mainActivity);
         $this->assertStringContainsString('return WindowInsetsCompat.CONSUMED;', $mainActivity);

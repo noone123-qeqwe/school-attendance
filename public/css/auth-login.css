@@ -188,7 +188,7 @@
                 rgba(11, 6, 8, 0.18) 0%,
                 transparent 16%,
                 transparent 74%,
-                rgba(8, 6, 8, 0.48) 100%
+                rgba(8, 6, 8, 0.28) 100%
             );
             pointer-events: none;
         }
@@ -1920,7 +1920,7 @@
                 backdrop-filter: none;
                 text-align: center;
                 color: rgba(226, 232, 240, 0.88);
-                text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+                text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
             }
             .login-footer-copyright {
                 min-width: 0;
