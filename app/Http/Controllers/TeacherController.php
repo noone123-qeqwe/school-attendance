@@ -31,6 +31,7 @@ use App\Services\AnalyticsService;
 use App\Services\AttendanceReportService;
 use App\Services\ClassScheduleLock;
 use App\Services\SubjectRosterService;
+use App\Services\TeacherDashboardService;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\StudentsExport;
 use App\Exports\AttendanceExport;
@@ -41,36 +42,10 @@ class TeacherController extends Controller
     // ─────────────────────────────────────────
     // TEACHER DASHBOARD
     // ─────────────────────────────────────────
-    public function index(Request $request, AnalyticsService $analyticsService)
+    public function index(Request $request, TeacherDashboardService $dashboardService)
     {
-
         $teacher = Auth::user();
-        
-        // ── Holiday & Events Calendar Data ──
-        $nowManila = now('Asia/Manila');
-        $calYear = filter_var($request->input('hcal_year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 2200]]) ?: $nowManila->year;
-        $calMonth = filter_var($request->input('hcal_month'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: $nowManila->month;
-        $hcalData = $analyticsService->getHolidayCalendarData($calYear, $calMonth);
-        $hcalEventsMap = $hcalData['hcalEventsMap'];
-        $hcalUpcoming = $hcalData['hcalUpcoming'];
-
-
-        
-        $data = $analyticsService->getTeacherDashboardData($request, $teacher);
-        $data['calYear'] = $calYear;
-        $data['calMonth'] = $calMonth;
-        $data['hcalEventsMap'] = $hcalEventsMap;
-        $data['hcalUpcoming'] = $hcalUpcoming;
-
-        // Lightweight active QR subject lookup for Teaching Schedule live badge & greeting summary
-        $subjectCodes = collect($data['teacherSubjects'] ?? [])->pluck('code')->filter()->values();
-        $data['liveSubjectCode'] = $subjectCodes->isNotEmpty()
-            ? AttendanceSession::whereIn('subject_code', $subjectCodes)
-                ->where('active', true)
-                ->where('session_ends_at', '>', now())
-                ->latest('id')
-                ->value('subject_code')
-            : null;
+        $data = $dashboardService->buildFor($teacher, $request);
 
         return view('teacher.dashboard', $data);
     }

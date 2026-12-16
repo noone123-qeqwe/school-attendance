@@ -7045,3 +7045,862 @@ html.oc-kb-open .tf-content {
         min-height: 0;
     }
 }
+
+/* ==========================================================================
+   TEACHER DASHBOARD — OPTIMIZED DAILY WORKFLOW MODULES (Nocturne Medallion)
+   ========================================================================== */
+.tf-dash-stack [hidden] {
+    display: none !important;
+}
+
+/* 1. Greeting Eyebrow & Contextual Quick Actions */
+.tf-dash-greeting-eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--tf-text-muted);
+    margin-bottom: 4px;
+}
+
+.tf-dash-quick-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.tf-dash-sec-btn {
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.tf-btn-emerald .tf-pulse-dot {
+    background: #061810;
+    box-shadow: 0 0 0 3px rgba(6, 24, 16, 0.22);
+}
+
+.tf-excuse-compact-row .tf-link-accent,
+.tf-rail-head .tf-link-accent,
+.tf-sublist-label .tf-link-accent,
+.tf-assistant-alert-row .tf-link-accent {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* 2. Conditional Holiday Banner & Live QR Session Strip */
+.tf-dash-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--tf-border);
+    background: linear-gradient(180deg, rgba(26, 13, 17, 0.96) 0%, rgba(19, 9, 12, 0.98) 100%);
+    box-shadow: var(--tf-shadow-card);
+}
+
+.tf-dash-banner.is-holiday {
+    border-color: rgba(56, 189, 248, 0.30);
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.12) 0%, rgba(19, 19, 28, 0.92) 52%, rgba(19, 9, 12, 0.96) 100%);
+}
+
+.tf-dash-banner-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: #56CCF2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.tf-dash-banner-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.tf-dash-banner-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--tf-text);
+}
+
+.tf-dash-banner-sub {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--tf-text-secondary);
+    line-height: 1.45;
+}
+
+.tf-dash-live-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tf-dash-live-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(69, 201, 151, 0.36);
+    background: linear-gradient(90deg, rgba(60, 198, 138, 0.15) 0%, rgba(22, 34, 28, 0.92) 55%, rgba(19, 9, 12, 0.96) 100%);
+    box-shadow: var(--tf-shadow-card);
+}
+
+.tf-dash-live-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tf-dash-live-copy {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tf-dash-live-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--tf-text);
+}
+
+.tf-dash-live-sec {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--tf-text-secondary);
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(219, 207, 207, 0.08);
+}
+
+.tf-dash-live-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: var(--tf-text-secondary);
+}
+
+.tf-dash-live-meta strong {
+    color: #5CE0A8;
+    font-weight: 700;
+}
+
+.tf-dash-live-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+/* 3. Extended Badge Tones & Schedule Row States */
+.tf-kpi-badge.is-teal,
+.tf-mini-badge.is-teal {
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.30);
+    color: #56CCF2;
+}
+
+.tf-schedule-card .tf-schedule-row.is-needs-roll-row {
+    border-left-color: #EAB354;
+    background: linear-gradient(90deg, rgba(234, 179, 84, 0.11) 0%, rgba(36, 26, 16, 0.28) 55%, rgba(19, 9, 12, 0.10) 100%);
+}
+.tf-schedule-card .tf-schedule-row.is-needs-roll-row:hover {
+    background: linear-gradient(90deg, rgba(234, 179, 84, 0.16) 0%, rgba(36, 26, 16, 0.36) 55%, rgba(24, 12, 16, 0.22) 100%);
+}
+
+.tf-schedule-name-link {
+    color: var(--tf-text);
+    text-decoration: none;
+    transition: color 140ms ease;
+}
+.tf-schedule-name-link:hover {
+    color: var(--tf-rose);
+}
+
+.tf-sched-extra-slots {
+    color: #EAB354;
+    font-weight: 600;
+}
+
+.tf-empty-copy {
+    font-size: 12.5px;
+    max-width: 420px;
+    margin: 0 auto 14px;
+    color: var(--tf-text-secondary);
+}
+
+.tf-stage-total {
+    color: var(--tf-text-muted);
+}
+
+/* 4. Attendance Overview Card (Today Breakdown + 7-Day Trend + By Class) */
+.tf-analytics-card,
+.tf-activity-card {
+    background: linear-gradient(180deg, rgba(26, 13, 17, 0.96) 0%, rgba(19, 9, 12, 0.98) 100%);
+    border-radius: 15px;
+}
+
+.tf-today-breakdown {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--tf-border);
+}
+
+.tf-stat-pill {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid var(--tf-border);
+    background: rgba(219, 207, 207, 0.03);
+    text-decoration: none;
+    min-width: 0;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+.tf-stat-pill:hover {
+    border-color: var(--tf-brand-pill-border);
+    background: rgba(219, 207, 207, 0.06);
+}
+
+.tf-stat-pill-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--tf-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tf-stat-pill-val {
+    font-size: 18px;
+    font-weight: 750;
+    line-height: 1.15;
+    color: var(--tf-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.tf-stat-pill.is-emerald .tf-stat-pill-val { color: #45C997; }
+.tf-stat-pill.is-amber .tf-stat-pill-val { color: #EAB354; }
+.tf-stat-pill.is-sky .tf-stat-pill-val { color: #56CCF2; }
+.tf-stat-pill.is-danger .tf-stat-pill-val { color: #F07184; }
+.tf-stat-pill.is-rate {
+    background: rgba(180, 72, 96, 0.10);
+    border-color: rgba(180, 72, 96, 0.24);
+}
+
+.tf-analytics-panel {
+    padding: 16px 18px 18px;
+}
+
+.tf-analytics-empty {
+    padding: 20px 8px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--tf-text-muted);
+    line-height: 1.5;
+}
+
+/* 7-Day Interactive Stacked Bar Chart */
+.tf-trend-chart {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    align-items: end;
+}
+
+.tf-trend-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 4px 7px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    min-width: 0;
+    font: inherit;
+    color: inherit;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+.tf-trend-col:hover {
+    background: rgba(219, 207, 207, 0.05);
+}
+.tf-trend-col.is-selected {
+    background: rgba(180, 72, 96, 0.12);
+    border-color: rgba(226, 96, 121, 0.36);
+}
+
+.tf-trend-rate {
+    font-size: 10.5px;
+    font-weight: 650;
+    color: var(--tf-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+.tf-trend-col.is-selected .tf-trend-rate {
+    color: var(--tf-text);
+}
+
+.tf-trend-bar-track {
+    width: 100%;
+    max-width: 34px;
+    height: 92px;
+    border-radius: 8px;
+    background: rgba(219, 207, 207, 0.06);
+    border: 1px solid rgba(219, 207, 207, 0.08);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+    padding: 2px;
+}
+
+.tf-trend-bar-stack {
+    width: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 6px;
+}
+
+.tf-trend-bar-empty {
+    width: 100%;
+    height: 3px;
+    border-radius: 3px;
+    background: rgba(219, 207, 207, 0.14);
+}
+
+.tf-trend-seg {
+    display: block;
+    width: 100%;
+}
+.tf-trend-seg.is-present { background: #45C997; }
+.tf-trend-seg.is-late { background: #EAB354; }
+.tf-trend-seg.is-excused { background: #56CCF2; }
+.tf-trend-seg.is-absent { background: #F07184; }
+
+.tf-trend-day {
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--tf-text);
+}
+.tf-trend-col.is-today .tf-trend-day {
+    color: var(--tf-rose);
+}
+
+.tf-trend-date {
+    font-size: 10px;
+    color: var(--tf-text-muted);
+}
+
+.tf-trend-footer {
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px solid var(--tf-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    font-size: 11.5px;
+}
+
+.tf-trend-inspector {
+    color: var(--tf-text-secondary);
+}
+.tf-trend-inspector strong {
+    color: var(--tf-text);
+    font-weight: 650;
+}
+
+.tf-trend-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 11px;
+    color: var(--tf-text-muted);
+    font-size: 11px;
+}
+.tf-trend-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.tf-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+.tf-dot.is-present { background: #45C997; }
+.tf-dot.is-late { background: #EAB354; }
+.tf-dot.is-excused { background: #56CCF2; }
+.tf-dot.is-absent { background: #F07184; }
+
+/* Per-Class Attendance Comparison */
+.tf-class-compare-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tf-compare-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 13px;
+    border-radius: 11px;
+    border: 1px solid var(--tf-border);
+    background: rgba(219, 207, 207, 0.025);
+    text-decoration: none;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+.tf-compare-row:hover {
+    border-color: var(--tf-brand-pill-border);
+    background: rgba(219, 207, 207, 0.05);
+}
+
+.tf-compare-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.tf-compare-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tf-compare-name {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--tf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tf-compare-sec {
+    font-size: 11px;
+    color: var(--tf-text-muted);
+    flex-shrink: 0;
+}
+
+.tf-compare-rate {
+    font-size: 13px;
+    font-weight: 750;
+    flex-shrink: 0;
+}
+.tf-compare-rate.is-emerald { color: #45C997; }
+.tf-compare-rate.is-amber { color: #EAB354; }
+.tf-compare-rate.is-danger { color: #F07184; }
+.tf-compare-rate.is-muted { color: var(--tf-text-muted); }
+
+.tf-compare-bar-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(219, 207, 207, 0.10);
+    overflow: hidden;
+}
+
+.tf-compare-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+.tf-compare-bar-fill.is-emerald { background: #45C997; }
+.tf-compare-bar-fill.is-amber { background: #EAB354; }
+.tf-compare-bar-fill.is-danger { background: #F07184; }
+.tf-compare-bar-fill.is-muted { background: rgba(219, 207, 207, 0.25); }
+
+.tf-compare-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--tf-text-muted);
+}
+
+.is-danger-text {
+    color: #F07184;
+    font-weight: 600;
+}
+
+/* 5. Recent Attendance Activity Feed */
+.tf-activity-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.tf-activity-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 18px;
+    border-bottom: 1px solid var(--tf-border);
+    text-decoration: none;
+    transition: background-color 140ms ease;
+}
+.tf-activity-row:last-child { border-bottom: 0; }
+.tf-activity-row:hover { background: var(--tf-hover); }
+
+.tf-activity-main {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tf-activity-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.tf-activity-student {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--tf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tf-activity-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--tf-text-muted);
+}
+
+/* 6. Right Rail: Student Concerns, Unified Reviews & Announcements */
+.tf-concern-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.tf-concern-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--tf-border);
+    text-decoration: none;
+    transition: background-color 140ms ease;
+}
+.tf-concern-row:last-child { border-bottom: 0; }
+.tf-concern-row:hover { background: var(--tf-hover); }
+
+.tf-concern-info {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.tf-concern-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.tf-concern-name {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--tf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tf-concern-reason {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--tf-text-secondary);
+}
+
+.tf-concern-warned {
+    color: #EAB354;
+    font-weight: 600;
+}
+
+/* Excuse action bar with Details link */
+.tf-dash-stack .tf-excuse-actions {
+    grid-template-columns: 1fr 1fr auto;
+    align-items: center;
+}
+
+.tf-excuse-detail-link {
+    font-size: 11.5px;
+    padding: 0 4px;
+    white-space: nowrap;
+}
+
+/* Pending Corrections & Student Assistant Report Sub-lists */
+.tf-corrections-sublist {
+    border-top: 1px solid var(--tf-border);
+    display: flex;
+    flex-direction: column;
+}
+
+.tf-sublist-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 16px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--tf-text-muted);
+}
+
+.tf-correction-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 16px;
+    border-top: 1px solid rgba(219, 207, 207, 0.06);
+    text-decoration: none;
+    transition: background-color 140ms ease;
+}
+.tf-correction-row:hover { background: var(--tf-hover); }
+
+.tf-correction-copy { min-width: 0; flex: 1 1 auto; }
+.tf-correction-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.tf-correction-name {
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--tf-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tf-correction-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 5px;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--tf-text-secondary);
+}
+.tf-correction-meta .tf-mono {
+    white-space: nowrap;
+}
+.tf-row-chevron {
+    font-size: 12px;
+    color: var(--tf-text-muted);
+    flex-shrink: 0;
+}
+
+.tf-assistant-alert-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 16px;
+    border-top: 1px solid var(--tf-border);
+    background: rgba(234, 179, 84, 0.08);
+    text-decoration: none;
+    transition: background-color 140ms ease;
+}
+.tf-assistant-alert-row:hover {
+    background: rgba(234, 179, 84, 0.14);
+}
+.tf-assistant-alert-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #EAB354;
+}
+.tf-assistant-alert-sub {
+    font-size: 11px;
+    color: var(--tf-text-secondary);
+    margin-top: 2px;
+}
+
+/* Upcoming Events enhanced row */
+.tf-cal-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+/* Announcements Card */
+.tf-announce-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.tf-announce-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--tf-border);
+}
+.tf-announce-item:last-child { border-bottom: 0; }
+
+.tf-announce-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tf-announce-title {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--tf-text);
+    line-height: 1.35;
+}
+
+.tf-announce-body {
+    margin: 5px 0 0;
+    font-size: 11.5px;
+    color: var(--tf-text-secondary);
+    line-height: 1.45;
+}
+
+.tf-announce-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 10.5px;
+    color: var(--tf-text-muted);
+}
+
+/* 7. Responsive Adjustments for New Dashboard Modules */
+@media (max-width: 767.98px) {
+    .tf-dash-stack .tf-kpi-card-foot {
+        flex-wrap: wrap;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.35;
+        row-gap: 2px;
+    }
+
+    .tf-hero.tf-dash-greeting .tf-dash-quick-actions {
+        width: 100%;
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 8px;
+    }
+    .tf-hero.tf-dash-greeting .tf-dash-quick-actions .tf-take-att-btn {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+    }
+    .tf-hero.tf-dash-greeting .tf-dash-quick-actions .tf-dash-sec-btn {
+        flex: 0 0 auto;
+        min-height: 44px;
+        justify-content: center;
+        white-space: nowrap;
+    }
+
+    .tf-dash-banner,
+    .tf-dash-live-item {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .tf-dash-live-left {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .tf-dash-live-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+    }
+    .tf-dash-live-actions .tf-btn {
+        justify-content: center;
+    }
+
+    .tf-today-breakdown {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 12px 14px;
+    }
+    .tf-today-breakdown .tf-stat-pill.is-rate {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .tf-analytics-panel {
+        padding: 14px;
+    }
+
+    .tf-trend-chart {
+        gap: 4px;
+    }
+    .tf-trend-col {
+        padding: 6px 2px;
+    }
+    .tf-trend-date {
+        display: none;
+    }
+    .tf-trend-bar-track {
+        height: 76px;
+    }
+
+    .tf-activity-row {
+        padding: 11px 14px;
+    }
+}
+
