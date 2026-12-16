@@ -8,22 +8,30 @@
     --sab: var(--oc-sab-static, env(safe-area-inset-bottom, 0px));
     --sal: var(--oc-sal-static, env(safe-area-inset-left, 0px));
     --sar: var(--oc-sar-static, env(safe-area-inset-right, 0px));
-    --oc-stable-h: var(--oc-lvh-fallback, 100vh);
+    --oc-stable-h: var(--oc-shell-h, var(--oc-lvh-fallback, 100vh));
+    --oc-bg-h: var(--oc-bg-h-fallback, 100vh);
     --app-height: var(--oc-stable-h);
 }
 @supports (height: 100lvh) {
     :root {
-        --oc-stable-h: 100lvh;
-        --app-height: 100lvh;
+        --oc-bg-h: 100lvh;
+    }
+}
+@supports (height: 100svh) {
+    :root {
+        --oc-stable-h: 100svh;
+        --app-height: 100svh;
     }
 }
 html.oc-vh-locked {
-    --oc-stable-h: var(--oc-lvh-fallback, 100lvh);
+    --oc-stable-h: var(--oc-shell-h, var(--oc-lvh-fallback, 100svh));
+    --oc-bg-h: var(--oc-bg-h-fallback, 100lvh);
     --app-height: var(--oc-stable-h);
 }
 @media (pointer: coarse) {
     :root {
-        --oc-stable-h: var(--oc-lvh-fallback, 100lvh);
+        --oc-stable-h: var(--oc-shell-h, var(--oc-lvh-fallback, 100svh));
+        --oc-bg-h: var(--oc-bg-h-fallback, 100lvh);
         --app-height: var(--oc-stable-h);
     }
 }
@@ -69,7 +77,7 @@ body::before {
     content: '';
     position: fixed;
     inset: 0 0 auto;
-    height: var(--oc-stable-h, 100lvh);
+    height: var(--oc-bg-h, 100lvh);
     background:
         radial-gradient(720px circle at 50% -6%, rgba(119, 72, 82, 0.24), transparent 62%),
         radial-gradient(560px circle at 95% 98%, rgba(78, 28, 40, 0.24), transparent 58%),

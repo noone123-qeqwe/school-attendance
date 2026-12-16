@@ -126,13 +126,13 @@
     align-items: center;
     gap: 10px;
 }
-#modalImage { border-radius: 12px; max-height: calc(var(--oc-usable-h, 100dvh) - 220px); }
+#modalImage { border-radius: 12px; max-height: calc(var(--oc-usable-h, 100svh) - 220px); }
 .image-modal-body {
     display: flex;
     align-items: center;
     justify-content: center;
     min-height: 360px;
-    max-height: calc(var(--oc-usable-h, 100dvh) - 190px);
+    max-height: calc(var(--oc-usable-h, 100svh) - 190px);
     overflow-y: auto;
 }
 @media (max-width: 1200px) {
@@ -374,7 +374,7 @@
 <!-- View Excuse Modal -->
 <div class="modal fade" id="viewExcuseModal" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div class="modal-content" style="display: flex; flex-direction: column; max-height: calc(var(--oc-usable-h, 100dvh) - 30px); min-height: 0;">
+        <div class="modal-content" style="display: flex; flex-direction: column; max-height: calc(var(--oc-usable-h, 100svh) - 30px); min-height: 0;">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
                     <i class="bi bi-file-text" style="color: var(--tf-rose);" aria-hidden="true"></i>
@@ -563,7 +563,7 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body image-modal-body" style="padding: 12px; background: var(--tf-bg); text-align: center;">
-                <img id="modalImage" src="" alt="Attachment" style="max-width: 100%; max-height: calc(var(--oc-usable-h, 100dvh) - 240px); object-fit: contain;">
+                <img id="modalImage" src="" alt="Attachment" style="max-width: 100%; max-height: calc(var(--oc-usable-h, 100svh) - 240px); object-fit: contain;">
             </div>
             <div class="modal-footer" style="justify-content: center; flex-shrink: 0;">
                 <button type="button" class="tf-btn tf-btn-ghost" data-bs-dismiss="modal">

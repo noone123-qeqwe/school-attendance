@@ -327,7 +327,7 @@
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.95), 0 0 24px rgba(207, 164, 111, 0.22) !important;
     z-index: 99999 !important;
     padding: 8px;
-    max-height: min(340px, calc(var(--oc-usable-h, 100dvh) - 250px));
+    max-height: min(340px, calc(var(--oc-usable-h, 100svh) - 250px));
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
@@ -3287,7 +3287,7 @@
             right: 0 !important;
             width: 100% !important;
             min-width: 0 !important;
-            max-height: min(280px, calc(var(--oc-usable-h, 100dvh) - 260px)) !important;
+            max-height: min(280px, calc(var(--oc-usable-h, 100svh) - 260px)) !important;
             border-radius: 12px !important;
         }
         .settings-top-right {

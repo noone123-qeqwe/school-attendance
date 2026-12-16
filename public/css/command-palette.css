@@ -36,9 +36,9 @@
     width: min(640px, 100%);
     max-width: 100%;
     height: min(580px, calc(100vh - clamp(48px, 12vh, 104px)));
-    height: min(580px, calc(var(--oc-usable-h, 100dvh) - clamp(48px, calc(var(--oc-usable-h, 100vh) * 0.12), 104px)));
+    height: min(580px, calc(var(--oc-usable-h, 100svh) - clamp(48px, calc(var(--oc-usable-h, 100vh) * 0.12), 104px)));
     max-height: calc(100vh - 32px);
-    max-height: calc(var(--oc-usable-h, 100dvh) - 32px);
+    max-height: calc(var(--oc-usable-h, 100svh) - 32px);
     min-height: 0;
     background: #1E1515;
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -606,7 +606,7 @@ body.cmd-palette-open .af-bottom-nav {
         right: 0;
         bottom: auto;
         height: 100vh;
-        height: var(--cmd-vv-height, var(--oc-usable-h, 100dvh));
+        height: var(--cmd-vv-height, var(--oc-usable-h, 100svh));
         padding: max(12px, var(--sat, env(safe-area-inset-top, 0px))) 0 0;
         align-items: flex-end;
         justify-content: center;
@@ -615,8 +615,8 @@ body.cmd-palette-open .af-bottom-nav {
     #cmdPaletteOverlay .cmd-palette {
         width: 100%;
         max-width: 100%;
-        height: min(680px, calc(var(--cmd-vv-height, var(--oc-usable-h, 100dvh)) - max(14px, var(--sat, env(safe-area-inset-top, 0px)))));
-        max-height: calc(var(--cmd-vv-height, var(--oc-usable-h, 100dvh)) - max(8px, var(--sat, env(safe-area-inset-top, 0px))));
+        height: min(680px, calc(var(--cmd-vv-height, var(--oc-usable-h, 100svh)) - max(14px, var(--sat, env(safe-area-inset-top, 0px)))));
+        max-height: calc(var(--cmd-vv-height, var(--oc-usable-h, 100svh)) - max(8px, var(--sat, env(safe-area-inset-top, 0px))));
         min-height: 0;
         border-radius: 16px 16px 0 0;
         border-bottom: none;

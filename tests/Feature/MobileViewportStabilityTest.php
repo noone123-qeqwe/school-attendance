@@ -28,10 +28,16 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringNotContainsString('SYSTEM_UI_FLAG_IMMERSIVE_STICKY', $mainActivity);
         $this->assertStringContainsString('WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()', $mainActivity);
         $this->assertStringContainsString('lp.setFitInsetsTypes(0)', $mainActivity);
-        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(decor,', $mainActivity);
+        $this->assertStringContainsString('ViewCompat.setOnApplyWindowInsetsListener(root,', $mainActivity);
+        $this->assertStringNotContainsString('ViewCompat.setOnApplyWindowInsetsListener(decor,', $mainActivity);
+        $this->assertStringContainsString('seedInitialSystemSafeInsets', $mainActivity);
+        $this->assertStringContainsString('hasAuthoritativeInsets', $mainActivity);
+        $this->assertStringContainsString('onConfigurationChanged', $mainActivity);
+        $this->assertStringContainsString('minKeyboardDeltaPx', $mainActivity);
+        $this->assertStringContainsString('SYSTEM_UI_FLAG_LAYOUT_STABLE', $mainActivity);
         $this->assertStringContainsString('return WindowInsetsCompat.CONSUMED;', $mainActivity);
         $this->assertStringContainsString('getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())', $mainActivity);
-        $this->assertStringContainsString('insets.isVisible(ime) && imeBottom > navBottom', $mainActivity);
+        $this->assertStringContainsString('insets.isVisible(ime) && imeBottom > (navBottom + minKeyboardDeltaPx)', $mainActivity);
         $this->assertStringContainsString('root.setPadding(0, 0, 0, keyboard)', $mainActivity);
         $this->assertStringContainsString('pushSafeAreaInsetsToWebView()', $mainActivity);
         $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
@@ -80,6 +86,7 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertIsArray($webManifest);
         $this->assertSame('standalone', $webManifest['display'] ?? null);
         $this->assertSame('standalone', $webManifest['display_override'][0] ?? null);
+        $this->assertSame('any', $webManifest['orientation'] ?? null);
     }
 
     public function test_login_has_one_stable_layout_inside_the_keyboard_scroll_area(): void
@@ -126,7 +133,9 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertIsString($tokensCss);
         $this->assertStringContainsString('--oc-sat-static', $tokensCss);
         $this->assertStringContainsString('--oc-keyboard-inset', $tokensCss);
-        $this->assertStringContainsString('--oc-stable-h: 100lvh;', $tokensCss);
+        $this->assertStringContainsString('--oc-stable-h: 100svh;', $tokensCss);
+        $this->assertStringContainsString('--oc-bg-h: 100lvh;', $tokensCss);
+        $this->assertStringContainsString('height: var(--oc-stable-h, 100svh);', $tokensCss);
         $this->assertStringContainsString('--oc-topbar: rgba(14, 7, 9, 0.72);', $tokensCss);
         $this->assertStringContainsString('--oc-bottomnav: rgba(19, 9, 12, 0.76);', $tokensCss);
         $this->assertStringContainsString('--oc-bar-blur:', $tokensCss);
@@ -140,10 +149,18 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertIsString($loginCss);
         $this->assertStringContainsString('position: fixed;', $loginCss);
         $this->assertStringContainsString('inset: 0;', $loginCss);
-        $this->assertStringContainsString('var(--oc-stable-h, 100lvh)', $loginCss);
+        $this->assertStringContainsString('var(--oc-bg-h, 100lvh)', $loginCss);
+        $this->assertStringContainsString('var(--oc-stable-h)', $loginCss);
         $this->assertStringContainsString('@container login', $loginCss);
         $this->assertStringContainsString('html.oc-short-vh .glass-card-inner', $loginCss);
         $this->assertStringNotContainsString('@media (max-height: 760px) and (max-width: 600px)', $loginCss);
+
+        // Zero 100dvh fallbacks remain in public CSS stylesheets (100dvh shifts layout on system/browser bar changes)
+        foreach (glob(public_path('css/*.css')) ?: [] as $stylesheetPath) {
+            $cssContent = file_get_contents($stylesheetPath);
+            $this->assertIsString($cssContent);
+            $this->assertStringNotContainsString('100dvh', $cssContent, basename($stylesheetPath) . ' must not use dynamic 100dvh');
+        }
 
         foreach ([
             'css/student-frontend.css',
@@ -151,13 +168,15 @@ class MobileViewportStabilityTest extends TestCase
             'css/admin-frontend.css',
             'css/parent-frontend.css',
             'css/auth-register.css',
-            'css/auth-recovery.css',
             'css/biometric-flow.css',
         ] as $cssFile) {
             $css = file_get_contents(public_path($cssFile));
             $this->assertIsString($css, "Missing stylesheet {$cssFile}");
             $this->assertStringContainsString('var(--oc-stable-h, 100lvh)', $css, "{$cssFile} must preserve stable viewport fallback");
         }
+        $recoveryCss = file_get_contents(public_path('css/auth-recovery.css'));
+        $this->assertIsString($recoveryCss);
+        $this->assertStringContainsString('var(--oc-bg-h, 100lvh)', $recoveryCss);
 
         // All 4 portals must use the 3-zone fixed mobile shell (header + scrollable main + bottom nav)
         // and must NEVER push bottom nav off-screen via `top: calc(var(--oc-stable-h, 100lvh) - ...)`.

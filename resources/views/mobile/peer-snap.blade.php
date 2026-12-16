@@ -64,7 +64,7 @@
 .peer-camera-top{display:flex;align-items:center;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:12px;color:var(--sf-text-secondary)}
 .peer-live-dot{width:8px;height:8px;border-radius:50%;background:var(--sf-emerald)}
 .peer-countdown{margin-left:auto;color:var(--sf-rose);font-family:var(--sf-font-mono);font-variant-numeric:tabular-nums}
-.peer-viewport{position:relative;overflow:hidden;border-radius:14px;background:#080406;border:1px solid var(--sf-border-strong);aspect-ratio:4/5;max-height:calc(var(--oc-usable-h, 100dvh) * 0.46)}
+.peer-viewport{position:relative;overflow:hidden;border-radius:14px;background:#080406;border:1px solid var(--sf-border-strong);aspect-ratio:4/5;max-height:calc(var(--oc-usable-h, 100svh) * 0.46)}
 .peer-viewport video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .peer-oval{position:absolute;inset:15% 18%;border:2.5px solid var(--sf-rose-bright);border-radius:50%;box-shadow:0 0 0 999px rgba(11,4,6,.52);pointer-events:none}
 .peer-camera-note{text-align:center;color:var(--sf-text-secondary);font-size:12.5px;line-height:1.45;margin:14px 0 0}

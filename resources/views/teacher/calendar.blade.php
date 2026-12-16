@@ -388,7 +388,7 @@
         #eventDetailModal .modal-dialog-centered {
             margin: 0 !important;
             max-width: 100% !important;
-            height: var(--oc-usable-h, 100dvh) !important;
+            height: var(--oc-usable-h, 100svh) !important;
             display: flex !important;
             align-items: flex-end !important;
         }
@@ -397,7 +397,7 @@
             border-radius: 24px 24px 0 0 !important;
             margin: 0 !important;
             width: 100% !important;
-            max-height: calc(var(--oc-usable-h, 100dvh) * 0.8) !important;
+            max-height: calc(var(--oc-usable-h, 100svh) * 0.8) !important;
             padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
         }
 
@@ -427,7 +427,7 @@
 
         #eventDetailModal .event-modal-body {
             padding: 20px 24px 32px !important;
-            max-height: calc(var(--oc-usable-h, 100dvh) * 0.8 - 100px) !important;
+            max-height: calc(var(--oc-usable-h, 100svh) * 0.8 - 100px) !important;
             overflow-y: auto !important;
             -webkit-overflow-scrolling: touch !important;
         }

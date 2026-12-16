@@ -9,9 +9,14 @@
         var docEl = doc.documentElement;
         var lockedWidth = 0;
         var lockedHeight = 0;
+        var lastShellH = 0;
+        var lastBgH = 0;
         var lockedOrientation = '';
         var safeAreaCaptured = false;
         var lastSafeAreaKey = '';
+        var lastSafeOrientation = '';
+        var lastSafeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+        var lastFullscreenElement = doc.fullscreenElement || null;
         var orientTimer = null;
         var kbBlurTimer = null;
         var wasKbOpen = false;
@@ -78,7 +83,7 @@
             }
         }
 
-        function readLargeViewportHeight() {
+        function readViewportUnitHeight(unit) {
             if (!doc.createElement || !docEl.appendChild) return 0;
             var probe = doc.createElement('div');
             probe.setAttribute('aria-hidden', 'true');
@@ -87,8 +92,7 @@
                 'top:0',
                 'left:0',
                 'width:0',
-                'height:100vh',
-                'height:100lvh',
+                'height:' + unit,
                 'visibility:hidden',
                 'pointer-events:none'
             ].join(';');
@@ -124,18 +128,34 @@
                     right: Math.max(0, Math.round(Number(parsed.right) || 0)),
                     bottom: Math.max(0, Math.round(Number(parsed.bottom) || 0)),
                     left: Math.max(0, Math.round(Number(parsed.left) || 0)),
+                    force: Boolean(parsed.force),
                 };
             } catch (_) {
                 return null;
             }
         }
 
-        function applyStaticSafeAreas(insets) {
+        function applyStaticSafeAreas(insets, options) {
             if (!insets || typeof insets !== 'object') return;
+            var force = Boolean((options && options.force) || insets.force);
+            var currentOrientation = getOrientation();
             var top = Math.max(0, Math.round(Number(insets.top) || 0));
             var right = Math.max(0, Math.round(Number(insets.right) || 0));
             var bottom = Math.max(0, Math.round(Number(insets.bottom) || 0));
             var left = Math.max(0, Math.round(Number(insets.left) || 0));
+
+            // Guard against transient 0-inset collapses on the same orientation
+            // (e.g., OEM shade swipes), while allowing real non-zero changes (3-button <-> gesture).
+            if (!force && safeAreaCaptured && lastSafeOrientation === currentOrientation) {
+                if (lastSafeInsets.top > 0 && top === 0) top = lastSafeInsets.top;
+                if (lastSafeInsets.right > 0 && right === 0) right = lastSafeInsets.right;
+                if (lastSafeInsets.bottom > 0 && bottom === 0) bottom = lastSafeInsets.bottom;
+                if (lastSafeInsets.left > 0 && left === 0) left = lastSafeInsets.left;
+            }
+
+            lastSafeOrientation = currentOrientation;
+            lastSafeInsets = { top: top, right: right, bottom: bottom, left: left };
+
             var nextKey = top + ':' + right + ':' + bottom + ':' + left;
             if (nextKey === lastSafeAreaKey && safeAreaCaptured) return;
             lastSafeAreaKey = nextKey;
@@ -148,35 +168,48 @@
 
         function captureStableHeight() {
             var w = win.innerWidth || docEl.clientWidth || 0;
-            // The root may still have the previous orientation's CSS height.
-            // Android rounds to dp and Chromium rounds to CSS pixels. Cover the
-            // last pixel when their conversions differ on fractional densities.
-            // Prefer an Android window bound that includes system-bar areas, or CSS's large
-            // viewport on browsers/PWAs. innerHeight is only a fallback because it may be the
-            // smaller visible viewport while browser/system controls are expanded at startup.
             var nativeHeight = readNativeStableHeight();
-            var h = nativeHeight || Math.max(
-                readLargeViewportHeight(),
-                Number(win.innerHeight) || Number(docEl.clientHeight) || 0
-            );
+            var smallH = readViewportUnitHeight('100svh');
+            var largeH = readViewportUnitHeight('100lvh');
+            var innerH = Number(win.innerHeight) || Number(docEl.clientHeight) || 0;
+
+            var bgH = Math.round(nativeHeight || Math.max(largeH, innerH, smallH));
+            var shellH;
+            if (nativeHeight > 0) {
+                // Full edge-to-edge native window (reconcile 1-2dp fractional density rounding).
+                shellH = Math.round(innerH > 0 && Math.abs(nativeHeight - innerH) <= 2 ? innerH : nativeHeight);
+            } else {
+                // Web & PWA: lock interactive shell to 100svh (smallest stable viewport) so
+                // persistent Android/Chrome bars never clip bottom nav or login footer off-screen.
+                shellH = Math.round(smallH > 0 ? smallH : innerH);
+            }
+
             locked = shouldLockHeight(w);
-            if (h > 0) {
-                lockedHeight = Math.round(h);
-                docEl.style.setProperty('--oc-lvh-fallback', lockedHeight + 'px');
+            if (shellH > 0) {
+                lockedHeight = shellH;
+                if (shellH !== lastShellH) {
+                    lastShellH = shellH;
+                    docEl.style.setProperty('--oc-shell-h', shellH + 'px');
+                    docEl.style.setProperty('--oc-lvh-fallback', shellH + 'px');
+                }
                 if (docEl.classList) {
                     docEl.classList.toggle('oc-vh-locked', locked);
                     docEl.classList.toggle('oc-short-vh', lockedHeight <= 760);
                     docEl.classList.toggle('oc-xshort-vh', lockedHeight <= 640);
                 }
             }
+            if (bgH > 0 && bgH !== lastBgH) {
+                lastBgH = bgH;
+                docEl.style.setProperty('--oc-bg-h-fallback', bgH + 'px');
+            }
             lockedWidth = w;
             lockedOrientation = getOrientation();
         }
 
-        function captureStaticSafeAreas() {
+        function captureStaticSafeAreas(options) {
             var nativeInsets = readNativeStaticSafeAreas();
             if (nativeInsets) {
-                applyStaticSafeAreas(nativeInsets);
+                applyStaticSafeAreas(nativeInsets, options);
                 return true;
             }
             if (!doc.body || typeof win.getComputedStyle !== 'function') return false;
@@ -205,7 +238,7 @@
             var leftPx = parseFloat(cs.paddingLeft) || 0;
             probe.remove();
 
-            applyStaticSafeAreas({ top: topPx, right: rightPx, bottom: bottomPx, left: leftPx });
+            applyStaticSafeAreas({ top: topPx, right: rightPx, bottom: bottomPx, left: leftPx }, options);
             return true;
         }
 
@@ -340,7 +373,7 @@
 
         function lockAll() {
             captureStableHeight();
-            captureStaticSafeAreas();
+            captureStaticSafeAreas({ force: true });
             syncMobileShellClass();
             syncKeyboardState();
         }
@@ -361,7 +394,11 @@
 
         function handleFullscreenChange() {
             syncImmersiveMode();
-            handleOrientationChange();
+            var currentFs = doc.fullscreenElement || null;
+            if (currentFs !== lastFullscreenElement) {
+                lastFullscreenElement = currentFs;
+                handleOrientationChange();
+            }
         }
 
         function handleOrientationChange() {
@@ -434,6 +471,7 @@
             refresh: lockAll,
             applyNativeInsets: applyStaticSafeAreas,
             getLockedHeight: function () { return lockedHeight; },
+            getBackgroundHeight: function () { return lastBgH || lockedHeight; },
             getUsableHeight: function () { return usableHeight || lockedHeight; },
             isKeyboardOpen: function () { return wasKbOpen; },
             getLockedOrientation: function () { return lockedOrientation; },

@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.SigningInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Point;
@@ -136,7 +137,10 @@ public class MainActivity extends AppCompatActivity {
     private File pendingUpdateApkFile;
     private AlertDialog activeUpdateDialog;
     // The JavaScript bridge reads these snapshots off the UI thread.
+    private View rootContainer;
     private volatile Insets systemSafeInsets = Insets.NONE;
+    private volatile int lastInsetOrientation = Configuration.ORIENTATION_UNDEFINED;
+    private volatile boolean hasAuthoritativeInsets = false;
     private volatile boolean dockedKeyboardVisible;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -144,6 +148,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         configureEdgeToEdge();
+        seedInitialSystemSafeInsets();
         setContentView(R.layout.activity_main);
 
         webView = findViewById(R.id.webView);
@@ -178,26 +183,79 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @SuppressLint({"DiscouragedApi", "InternalInsetResource"})
+    private int readSystemDimenPx(String name) {
+        int resId = getResources().getIdentifier(name, "dimen", "android");
+        return resId > 0 ? Math.max(0, getResources().getDimensionPixelSize(resId)) : 0;
+    }
+
+    private void seedInitialSystemSafeInsets() {
+        lastInsetOrientation = getResources().getConfiguration().orientation;
+        hasAuthoritativeInsets = false;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                android.graphics.Insets sysInsets = getWindowManager()
+                        .getCurrentWindowMetrics()
+                        .getWindowInsets()
+                        .getInsetsIgnoringVisibility(
+                                android.view.WindowInsets.Type.systemBars()
+                                        | android.view.WindowInsets.Type.displayCutout()
+                        );
+                systemSafeInsets = Insets.of(sysInsets.left, sysInsets.top, sysInsets.right, sysInsets.bottom);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+
+        int statusPx = readSystemDimenPx("status_bar_height");
+        int navPx = readSystemDimenPx("navigation_bar_height");
+        if (lastInsetOrientation == Configuration.ORIENTATION_LANDSCAPE) {
+            systemSafeInsets = Insets.of(0, statusPx, navPx, 0);
+        } else {
+            systemSafeInsets = Insets.of(0, statusPx, 0, navPx);
+        }
+    }
+
     private void installViewportInsets(View root) {
-        View decor = getWindow().getDecorView();
-        // True persistent edge-to-edge: status bar and navigation bar stay visible and transparent
-        // over our web canvas. Consume insets at DecorView so system bar interactions never shift
-        // the WebView frame, while pushing stable system-bar + cutout safe areas into CSS variables.
-        ViewCompat.setOnApplyWindowInsetsListener(decor, (view, insets) -> {
+        this.rootContainer = root;
+        // Attach the inset listener to our content root rather than DecorView so Android
+        // system bar drawing and overlay animation on DecorView are never suppressed.
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets stable = insets.getInsetsIgnoringVisibility(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            boolean insetsChanged = !stable.equals(systemSafeInsets);
-            systemSafeInsets = stable;
-            if (insetsChanged) {
-                pushSafeAreaInsetsToWebView();
+            int orientation = getResources().getConfiguration().orientation;
+            boolean sameOrientation = lastInsetOrientation == orientation;
+            Insets prev = systemSafeInsets;
+            Insets next = stable;
+
+            if (sameOrientation && hasAuthoritativeInsets) {
+                // Guard against transient 0-inset reports on notification shade / bar swipes
+                // within the same orientation while preserving real non-zero changes (3-button <-> gesture).
+                next = Insets.of(
+                        (prev.left > 0 && stable.left == 0) ? prev.left : stable.left,
+                        (prev.top > 0 && stable.top == 0) ? prev.top : stable.top,
+                        (prev.right > 0 && stable.right == 0) ? prev.right : stable.right,
+                        (prev.bottom > 0 && stable.bottom == 0) ? prev.bottom : stable.bottom
+                );
             }
 
+            boolean changed = !next.equals(prev) || !sameOrientation;
+            lastInsetOrientation = orientation;
+            hasAuthoritativeInsets = true;
+            systemSafeInsets = next;
+            if (changed) {
+                pushSafeAreaInsetsToWebView(!sameOrientation);
+            }
+
+            float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
             int ime = WindowInsetsCompat.Type.ime();
             // Some devices report the navigation strip as an IME inset on swipe.
-            // A docked keyboard covers more than that strip, including its height.
+            // A real docked keyboard covers substantially more than the navigation strip.
             int navBottom = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom;
             int imeBottom = insets.getInsets(ime).bottom;
-            dockedKeyboardVisible = insets.isVisible(ime) && imeBottom > navBottom;
+            int minKeyboardDeltaPx = Math.round(64f * density);
+            dockedKeyboardVisible = insets.isVisible(ime) && imeBottom > (navBottom + minKeyboardDeltaPx);
             int keyboard = dockedKeyboardVisible ? imeBottom : 0;
             if (root.getPaddingBottom() != keyboard) {
                 root.setPadding(0, 0, 0, keyboard);
@@ -206,10 +264,14 @@ public class MainActivity extends AppCompatActivity {
             return WindowInsetsCompat.CONSUMED;
         });
 
-        ViewCompat.requestApplyInsets(decor);
+        ViewCompat.requestApplyInsets(root);
     }
 
     private void pushSafeAreaInsetsToWebView() {
+        pushSafeAreaInsetsToWebView(false);
+    }
+
+    private void pushSafeAreaInsetsToWebView(boolean forceReset) {
         if (webView == null) return;
         float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
         Insets safe = systemSafeInsets;
@@ -218,7 +280,8 @@ public class MainActivity extends AppCompatActivity {
         int bottomDp = Math.round(safe.bottom / density);
         int leftDp = Math.round(safe.left / density);
         String js = "window.__ocViewportLock&&window.__ocViewportLock.applyNativeInsets({"
-                + "top:" + topDp + ",right:" + rightDp + ",bottom:" + bottomDp + ",left:" + leftDp + "});";
+                + "top:" + topDp + ",right:" + rightDp + ",bottom:" + bottomDp + ",left:" + leftDp
+                + ",force:" + forceReset + "});";
         webView.post(() -> {
             if (webView != null) {
                 webView.evaluateJavascript(js, null);
@@ -306,6 +369,14 @@ public class MainActivity extends AppCompatActivity {
                 window, window.getDecorView());
         controller.setAppearanceLightStatusBars(false);
         controller.setAppearanceLightNavigationBars(false);
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            window.getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            );
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -577,8 +648,20 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        ViewCompat.requestApplyInsets(getWindow().getDecorView());
+        ViewCompat.requestApplyInsets(rootContainer != null ? rootContainer : getWindow().getDecorView());
         maybeAutoCheckForApkUpdate();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (newConfig.orientation != lastInsetOrientation) {
+            seedInitialSystemSafeInsets();
+            pushSafeAreaInsetsToWebView(true);
+        }
+        if (rootContainer != null) {
+            ViewCompat.requestApplyInsets(rootContainer);
+        }
     }
 
     private void maybeAutoCheckForApkUpdate() {
@@ -1866,7 +1949,8 @@ public class MainActivity extends AppCompatActivity {
 
         @android.webkit.JavascriptInterface
         public int getStableViewportHeight() {
-            return Math.round(getStableWindowHeightPx() / getResources().getDisplayMetrics().density);
+            float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
+            return Math.round(getStableWindowHeightPx() / density);
         }
     }
 

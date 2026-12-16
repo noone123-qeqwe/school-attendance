@@ -10,7 +10,9 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
     const docListeners = { DOMContentLoaded: [], focusin: [], focusout: [] };
     const vvListeners = { resize: [] };
     let currentInsets = Object.assign({ top: 32, right: 0, bottom: 24, left: 0 }, initialInsets || {});
+    const configuredSmallViewportHeight = options && options.smallViewportHeight;
     const configuredLargeViewportHeight = options && options.largeViewportHeight;
+    let smallViewportHeight = configuredSmallViewportHeight || 0;
     let largeViewportHeight = configuredLargeViewportHeight || initialHeight;
     let timeoutQueue = [];
     const flushTimers = () => {
@@ -53,7 +55,9 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
                 setAttribute: () => {},
                 style: { cssText: '' },
                 getBoundingClientRect: () => ({
-                    height: element.style.cssText.includes('height:100lvh') ? largeViewportHeight : 0,
+                    height: element.style.cssText.includes('height:100svh')
+                        ? smallViewportHeight
+                        : (element.style.cssText.includes('height:100lvh') ? largeViewportHeight : 0),
                 }),
                 remove: () => {},
             };
@@ -114,6 +118,7 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
             flushTimers();
         },
         setInsets: (next) => { currentInsets = Object.assign({}, currentInsets, next); },
+        setSmallViewportHeight: (height) => { smallViewportHeight = height; },
         setLargeViewportHeight: (height) => { largeViewportHeight = height; },
         fireDomReady: () => {
             docListeners.DOMContentLoaded.forEach((fn) => fn());
@@ -139,6 +144,7 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
             docEl.clientHeight = h;
             visualViewport.width = w;
             visualViewport.height = h;
+            if (!configuredSmallViewportHeight && smallViewportHeight > 0) smallViewportHeight = h;
             if (!configuredLargeViewportHeight) largeViewportHeight = h;
             win.screen.orientation.type = w > h ? 'landscape-primary' : 'portrait-primary';
             listeners.orientationchange.forEach((fn) => fn());
@@ -206,25 +212,35 @@ test('tablet keyboard changes the usable height while zoom and hardware keyboard
     assert.equal(env.bodyClasses.has('keyboard-open'), false);
 });
 
-test('captures the CSS large viewport instead of the smaller browser viewport on mobile startup', () => {
+test('captures CSS 100svh for interactive shell and 100lvh for backgrounds on mobile startup', () => {
     const env = createMockEnv(390, 724, { top: 28, right: 0, bottom: 16, left: 0 }, {
+        smallViewportHeight: 724,
         largeViewportHeight: 844,
     });
     const api = initViewportLock(env.win, env.doc);
     env.fireDomReady();
 
-    assert.equal(api.getLockedHeight(), 844);
-    assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
+    assert.equal(api.getLockedHeight(), 724);
+    assert.equal(api.getBackgroundHeight(), 844);
+    assert.equal(env.cssVars['--oc-shell-h'], '724px');
+    assert.equal(env.cssVars['--oc-lvh-fallback'], '724px');
+    assert.equal(env.cssVars['--oc-bg-h-fallback'], '844px');
 
-    // A focused input must not turn a system-bar viewport change into keyboard mode.
+    // A focused input must not turn a system-bar or browser-toolbar resize into keyboard mode.
     env.doc.activeElement = { tagName: 'INPUT', type: 'text' };
     env.fireResize(390, 744);
     assert.equal(env.doc.documentElement.classList.contains('oc-kb-open'), false);
-    assert.equal(api.getUsableHeight(), 844);
+    assert.equal(api.getUsableHeight(), 724);
 
     env.fireResize(390, 844);
-    assert.equal(api.getLockedHeight(), 844);
-    assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
+    assert.equal(api.getLockedHeight(), 724);
+    assert.equal(api.getBackgroundHeight(), 844);
+    assert.equal(env.cssVars['--oc-shell-h'], '724px');
+
+    env.fireResize(390, 680);
+    assert.equal(api.getLockedHeight(), 724);
+    assert.equal(env.cssVars['--oc-shell-h'], '724px');
+    assert.equal(env.cssVars['--oc-bg-h-fallback'], '844px');
 });
 
 test('locks initial full height and static safe-area insets and ignores Android status/nav bar vertical resizes', () => {
@@ -454,6 +470,60 @@ test('native bar, focus and IME events use the window and docked keyboard indepe
     assert.equal(api.getLockedHeight(), 808);
     assert.equal(api.getUsableHeight(), 808);
     assert.equal(api.isKeyboardOpen(), false);
+});
+
+test('transient zero native safe-area insets in the same orientation do not overwrite non-zero bars', () => {
+    const env = createMockEnv(390, 844, { top: 0, right: 0, bottom: 0, left: 0 });
+    env.setSmallViewportHeight(844);
+    env.win.AndroidDeviceBridge = {
+        getStableViewportHeight: () => 844,
+        getStaticSafeAreaInsets: () => JSON.stringify({ top: 32, right: 0, bottom: 48, left: 0 }),
+        isDockedKeyboardVisible: () => false,
+    };
+    const api = initViewportLock(env.win, env.doc);
+    assert.equal(env.cssVars['--oc-sat-static'], '32px');
+    assert.equal(env.cssVars['--oc-sab-static'], '48px');
+
+    // Transient zero-collapse during swipe within same orientation must be ignored
+    api.applyNativeInsets({ top: 0, right: 0, bottom: 0, left: 0 });
+    assert.equal(env.cssVars['--oc-sat-static'], '32px');
+    assert.equal(env.cssVars['--oc-sab-static'], '48px');
+
+    // Genuine non-zero change (e.g. 3-button 48px <-> gesture 16px) applies cleanly
+    api.applyNativeInsets({ top: 32, right: 0, bottom: 16, left: 0 });
+    assert.equal(env.cssVars['--oc-sat-static'], '32px');
+    assert.equal(env.cssVars['--oc-sab-static'], '16px');
+
+    // Explicit force reset (e.g. rotation to landscape cutout on left edge) allows top -> 0
+    env.setSmallViewportHeight(390);
+    env.fireOrientationChange(844, 390);
+    api.applyNativeInsets({ top: 0, right: 0, bottom: 16, left: 32, force: true });
+    assert.equal(env.cssVars['--oc-sat-static'], '0px');
+    assert.equal(env.cssVars['--oc-sal-static'], '32px');
+    assert.equal(env.cssVars['--oc-sab-static'], '16px');
+});
+
+test('transient display-mode matchMedia changes without document.fullscreenElement do not re-lock height', () => {
+    const env = createMockEnv(390, 844, { top: 28, right: 0, bottom: 16, left: 0 }, {
+        smallViewportHeight: 740,
+        largeViewportHeight: 844,
+    });
+    const baseMedia = env.win.matchMedia;
+    let fsChange = null;
+    const fullscreenMq = { matches: false, addEventListener: (_, fn) => { fsChange = fn; } };
+    env.win.matchMedia = (q) => q === '(display-mode: fullscreen)' ? fullscreenMq : baseMedia(q);
+
+    const api = initViewportLock(env.win, env.doc);
+    assert.equal(api.getLockedHeight(), 740);
+
+    // Simulate transient height change + display-mode matchMedia flap without fullscreenElement toggle
+    env.win.innerHeight = 680;
+    env.setSmallViewportHeight(680);
+    fullscreenMq.matches = true;
+    fsChange();
+
+    assert.equal(env.doc.documentElement.classList.contains('oc-immersive'), true);
+    assert.equal(api.getLockedHeight(), 740);
 });
 
 test('ignores legacy Android bridge height changes during system-bar-only resizes', () => {

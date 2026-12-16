@@ -24,7 +24,7 @@
     html.oc-vh-locked.oc-scroll-page > body {
         position: fixed;
         inset: 0 0 auto;
-        height: var(--oc-usable-h, var(--oc-stable-h, 100vh));
+        height: var(--oc-usable-h, var(--oc-stable-h, 100svh));
         min-height: 0;
         overflow-y: auto;
         scroll-padding-block: inherit;
@@ -785,7 +785,7 @@
         flex-direction: column !important;
         animation: pwaSlideUpEnterprise 0.38s cubic-bezier(0.16,1,0.3,1) !important;
         overflow: hidden !important;
-        max-height: calc(var(--oc-usable-h, 100dvh) - 48px) !important;
+        max-height: calc(var(--oc-usable-h, 100svh) - 48px) !important;
         box-sizing: border-box !important;
     }
     .pwa-update-banner.show {
@@ -800,7 +800,7 @@
         transform: translateX(-50%) !important;
         animation: none !important;
         border-radius: 16px !important;
-        max-height: calc(var(--oc-usable-h, 100dvh) - 180px) !important;
+        max-height: calc(var(--oc-usable-h, 100svh) - 180px) !important;
     }
     .pwa-update-banner[data-update-mode="announcement"] .pwa-update-inner { padding: 16px; gap: 14px; }
     .pwa-update-banner[data-update-mode="announcement"] .pwa-update-icon-container,

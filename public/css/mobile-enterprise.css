@@ -327,7 +327,7 @@
         right: 0 !important;
         max-width: 100% !important;
         width: 100% !important;
-        max-height: calc(var(--oc-usable-h, 100dvh) - var(--sat, env(safe-area-inset-top, 0px))) !important;
+        max-height: calc(var(--oc-usable-h, 100svh) - var(--sat, env(safe-area-inset-top, 0px))) !important;
         display: flex !important;
         flex-direction: column !important;
         transform: translateY(100%);
@@ -348,7 +348,7 @@
         padding-bottom: calc(var(--m-space-lg) + var(--sab, env(safe-area-inset-bottom, 16px))) !important;
         position: relative !important;
         box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45) !important;
-        max-height: calc(var(--oc-usable-h, 100dvh) - var(--sat, env(safe-area-inset-top, 0px)) - 20px) !important;
+        max-height: calc(var(--oc-usable-h, 100svh) - var(--sat, env(safe-area-inset-top, 0px)) - 20px) !important;
         display: flex !important;
         flex-direction: column !important;
         overflow: hidden !important;
@@ -385,7 +385,7 @@
         -webkit-overflow-scrolling: touch !important;
         overscroll-behavior: contain;
         flex: 1 1 auto !important;
-        max-height: calc(var(--oc-usable-h, 100dvh) - var(--sat, env(safe-area-inset-top, 0px)) - 140px) !important;
+        max-height: calc(var(--oc-usable-h, 100svh) - var(--sat, env(safe-area-inset-top, 0px)) - 140px) !important;
         padding: var(--m-space-lg) var(--m-card-pad) !important;
     }
 
@@ -2333,11 +2333,11 @@
         }
 
         .modal-content {
-            max-height: calc(var(--oc-usable-h, 100dvh) - 20px) !important;
+            max-height: calc(var(--oc-usable-h, 100svh) - 20px) !important;
         }
 
         .modal-body {
-            max-height: calc(var(--oc-usable-h, 100dvh) - 100px) !important;
+            max-height: calc(var(--oc-usable-h, 100svh) - 100px) !important;
         }
 
         .more-sheet {

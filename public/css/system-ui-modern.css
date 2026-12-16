@@ -219,7 +219,7 @@ body.student-portal .sp.student-settings[data-student-settings] :is(.sc-icon, .s
 }
 
 .top-notif-list {
-    max-height: min(360px, calc(var(--oc-usable-h, 100dvh) - 200px));
+    max-height: min(360px, calc(var(--oc-usable-h, 100svh) - 200px));
     overflow-y: auto;
     overscroll-behavior: contain;
 }
