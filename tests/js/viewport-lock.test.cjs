@@ -371,3 +371,52 @@ test('standalone PWA and transparent Android edge-to-edge bars expose both top a
     assert.equal(env.cssVars['--oc-sat-static'], '32px');
     assert.equal(env.cssVars['--oc-sab-static'], '48px');
 });
+
+test('native bar, focus and IME events use the window and docked keyboard independently', () => {
+    const env = createMockEnv(360, 808);
+    let windowHeight = 808;
+    let docked = false;
+    env.win.AndroidDeviceBridge = {
+        getStableViewportHeight: () => windowHeight,
+        isDockedKeyboardVisible: () => docked,
+        getStaticSafeAreaInsets: () => ({ top: 38, bottom: 48 }),
+    };
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+    let reveals = 0;
+    env.doc.activeElement = {
+        tagName: 'INPUT', type: 'password',
+        getBoundingClientRect: () => ({ top: 700, bottom: 746 }),
+        scrollIntoView: () => { reveals++; },
+    };
+    const writes = env.styleWrites();
+    env.fireResize(360, 650);
+    env.fireDocumentEvent('focusin');
+    env.fireDocumentEvent('visibilitychange');
+    env.fireResize(360, 808);
+    assert.equal(api.isKeyboardOpen(), false);
+    assert.equal(env.styleWrites(), writes);
+    assert.equal(reveals, 0);
+
+    // Even a compact keyboard is real. A visual-only resize is not a
+    // second keyboard, and must not produce a second scroll.
+    docked = true;
+    env.fireResize(360, 708);
+    env.fireVisualViewportResize(570);
+    assert.equal(api.isKeyboardOpen(), true);
+    assert.equal(api.getUsableHeight(), 708);
+    assert.equal(api.getLockedHeight(), 808);
+    assert.equal(env.cssVars['--oc-keyboard-inset'], '0px');
+    assert.equal(reveals, 1);
+
+    docked = false;
+    env.fireResize(360, 808);
+    assert.equal(api.isKeyboardOpen(), false);
+    assert.equal(api.getUsableHeight(), 808);
+    // A split-screen resize can keep the same width and focused field.
+    windowHeight = 690;
+    env.fireResize(360, 690);
+    assert.equal(api.getLockedHeight(), 690);
+    assert.equal(api.getUsableHeight(), 690);
+    assert.equal(api.isKeyboardOpen(), false);
+});

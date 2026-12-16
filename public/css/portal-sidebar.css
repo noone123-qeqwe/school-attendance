@@ -622,6 +622,26 @@ body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf
     width: 224px;
 }
 
+/* A landscape phone can use the sidebar layout with a cutout on one
+   edge and navigation buttons on the other. The fixed sidebar sits outside
+   the shell's padding, so give it the same starting edge. */
+@media screen and (min-width: 768px) {
+    html.oc-native-app :is(.sf-shell, .tf-shell, .af-shell, .pf-shell):has(> #sidebar) {
+        padding-left: var(--sal, 0px);
+        padding-right: var(--sar, 0px);
+    }
+    html.oc-native-app #sidebar.oc-sidebar {
+        left: var(--sal, 0px);
+        bottom: auto;
+        height: var(--oc-usable-h, 100%);
+    }
+    html.oc-native-app #sidebar ~ :is(.sf-main-wrap, .tf-main-wrap, .af-main-wrap, .pf-main-wrap) > #topHeader {
+        /* The shell already clears both edges. Keep the normal header gutters. */
+        --sal: 0px;
+        --sar: 0px;
+    }
+}
+
 /* ── Responsive Mobile Shell Breakpoint (<= 767.98px) ────────────────────── */
 @media (max-width: 767.98px) {
     #sidebar.oc-sidebar,

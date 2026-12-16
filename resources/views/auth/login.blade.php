@@ -26,6 +26,7 @@
     <div class="bg-scene-scrim-vertical"></div>
 </div>
 
+<div class="login-layout">
 <!-- Top Floating Glass Bar -->
 <header class="login-topbar">
     <div class="login-topbar-brand">
@@ -444,6 +445,7 @@ if (document.readyState === 'loading') {
         </nav>
     </div>
 </footer>
+</div>
 
 @php
     $loginFaceReady = app(\App\Services\FeatureFlagService::class)->enabled('feature.face_verification')

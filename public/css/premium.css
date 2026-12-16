@@ -76,10 +76,12 @@ body {
     overscroll-behavior-x: none !important;
 }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
+/* Keep the native overlay scrollbar on Android's page scroller. A custom
+   scrollbar takes space from the form as soon as the keyboard opens. */
+:where(:not(html.oc-native-app.oc-scroll-page > body))::-webkit-scrollbar { width: 6px; height: 6px; }
+:where(:not(html.oc-native-app.oc-scroll-page > body))::-webkit-scrollbar-track { background: transparent; }
+:where(:not(html.oc-native-app.oc-scroll-page > body))::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 99px; }
+:where(:not(html.oc-native-app.oc-scroll-page > body))::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
 
 
 /* ── 1. SIDEBAR & NAVIGATION ── */

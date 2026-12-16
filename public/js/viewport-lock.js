@@ -79,6 +79,17 @@
             }
         }
 
+        // The Android window already separates docked IME and bar insets.
+        // Only browsers and older wrappers need to infer this from a height delta.
+        function readNativeKeyboard() {
+            if (!nativeBridge || typeof nativeBridge.isDockedKeyboardVisible !== 'function') return null;
+            try {
+                return Boolean(nativeBridge.isDockedKeyboardVisible());
+            } catch (_) {
+                return null;
+            }
+        }
+
         function readNativeStaticSafeAreas() {
             if (!nativeBridge || typeof nativeBridge.getStaticSafeAreaInsets !== 'function') return null;
             try {
@@ -219,10 +230,14 @@
             var lockedDelta = lockedHeight > 0 ? Math.max(0, Math.round(lockedHeight - vvH)) : 0;
             // A small chrome delta, hardware-keyboard focus or pinch zoom alone
             // is not a virtual keyboard. WebViews may resize both viewports.
-            var kbOpen = locked && editable && (!vv || !vv.scale || vv.scale === 1)
-                && Math.max(visualDelta, lockedDelta) > chromeTolerance;
+            var nativeKeyboard = readNativeKeyboard();
+            var kbOpen = nativeKeyboard !== null ? nativeKeyboard
+                : locked && editable && (!vv || !vv.scale || vv.scale === 1)
+                    && Math.max(visualDelta, lockedDelta) > chromeTolerance;
             var extraInset = !isNativeApp && kbOpen && visualDelta > chromeTolerance ? visualDelta : 0;
-            var nextHeight = kbOpen ? Math.round(vvH) : lockedHeight;
+            // Native root padding already removes the IME from the WebView.
+            // Pinch zoom or a visual-only resize must not shrink it a second time.
+            var nextHeight = kbOpen ? Math.round(nativeKeyboard ? layoutH : vvH) : lockedHeight;
             var heightChanged = nextHeight !== usableHeight;
             if (heightChanged) {
                 usableHeight = nextHeight;
@@ -306,8 +321,11 @@
             if (!currentWidth || !win.innerHeight) return;
             // A real screen change (including a resized display) or a width
             // change starts a new baseline. Chrome and the IME share the old one.
-            var changedScreen = screenHeight && win.screen && !isEditableElement(doc.activeElement)
-                && Math.abs(screenHeight - win.screen.height) > chromeTolerance;
+            var nativeHeight = readNativeStableHeight();
+            var changedScreen = nativeHeight
+                ? Math.abs(nativeHeight - lockedHeight) > 1
+                : screenHeight && win.screen && !isEditableElement(doc.activeElement)
+                    && Math.abs(screenHeight - win.screen.height) > chromeTolerance;
             if (!locked || !lockedHeight || currentWidth !== lockedWidth || changedScreen) {
                 lockAll();
             } else {
@@ -362,7 +380,9 @@
                 }
                 syncKeyboardState();
                 var target = e && e.target;
-                if (isEditableElement(target)) {
+                // The native IME resize already schedules a visibility check.
+                // Don't scroll a focused input again on a system-bar interaction.
+                if (isEditableElement(target) && (readNativeKeyboard() === null || wasKbOpen)) {
                     win.setTimeout(function () {
                         if (doc.activeElement === target) {
                             var vv = win.visualViewport;

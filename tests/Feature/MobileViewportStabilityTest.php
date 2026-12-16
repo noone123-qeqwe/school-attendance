@@ -20,9 +20,10 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('window.setNavigationBarDividerColor(Color.TRANSPARENT)', $mainActivity);
         $this->assertStringContainsString('setStatusBarContrastEnforced(false)', $mainActivity);
         $this->assertStringContainsString('setNavigationBarContrastEnforced(false)', $mainActivity);
-        $this->assertStringContainsString('applyTransparentSystemBars()', $mainActivity);
-        $this->assertStringContainsString('scheduleTransparentSystemBars()', $mainActivity);
-        $this->assertStringContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertSame(1, substr_count($mainActivity, 'configureEdgeToEdge();'));
+        $this->assertStringNotContainsString('scheduleTransparentSystemBars()', $mainActivity);
+        $this->assertStringNotContainsString('controller.show(WindowInsetsCompat.Type.systemBars())', $mainActivity);
+        $this->assertStringContainsString('isDockedKeyboardVisible()', $mainActivity);
         $this->assertStringNotContainsString('controller.hide(WindowInsetsCompat.Type.systemBars())', $mainActivity);
         $this->assertStringNotContainsString('SYSTEM_UI_FLAG_IMMERSIVE_STICKY', $mainActivity);
         $this->assertStringContainsString('WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()', $mainActivity);
@@ -75,6 +76,21 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertIsArray($webManifest);
         $this->assertSame('standalone', $webManifest['display'] ?? null);
         $this->assertSame('standalone', $webManifest['display_override'][0] ?? null);
+    }
+
+    public function test_login_has_one_stable_layout_inside_the_keyboard_scroll_area(): void
+    {
+        $page = new \DOMDocument();
+        $page->loadHTML($this->get(route('login'))->assertOk()->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($page);
+        $layout = '//body/div[@class="login-layout"]';
+        $this->assertSame(1, $xpath->query($layout)->length);
+        foreach (['header', 'main', 'footer'] as $tag) {
+            $this->assertSame(1, $xpath->query($layout.'/'.$tag)->length);
+        }
+
+        $css = file_get_contents(public_path('css/auth-login.css'));
+        $this->assertMatchesRegularExpression('/html\.oc-vh-locked \.login-layout\s*\{[^}]*height: var\(--oc-stable-h\)/', $css);
     }
 
     public function test_auth_pages_and_global_shells_use_three_zone_fixed_mobile_app_shell(): void

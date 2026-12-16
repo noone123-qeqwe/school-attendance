@@ -137,8 +137,7 @@ public class MainActivity extends AppCompatActivity {
     // The JavaScript bridge reads these snapshots off the UI thread.
     private volatile Insets systemSafeInsets = Insets.NONE;
     private volatile int viewportHeightPx;
-    private boolean wasImeVisible = false;
-    private final Runnable transparentBarsReapplyRunnable = this::applyTransparentSystemBars;
+    private volatile boolean dockedKeyboardVisible;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -146,7 +145,6 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         configureEdgeToEdge();
         setContentView(R.layout.activity_main);
-        scheduleTransparentSystemBars();
 
         webView = findViewById(R.id.webView);
         progressBar = findViewById(R.id.progressBar);
@@ -180,7 +178,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    @SuppressWarnings("deprecation")
     private void installViewportInsets(View root) {
         View decor = getWindow().getDecorView();
         decor.addOnLayoutChangeListener((v, left, top, right, bottom, oldL, oldT, oldR, oldB) -> {
@@ -208,17 +205,10 @@ public class MainActivity extends AppCompatActivity {
             // A docked keyboard covers more than that strip, including its height.
             int navBottom = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom;
             int imeBottom = insets.getInsets(ime).bottom;
-            boolean imeVisible = insets.isVisible(ime) && imeBottom > navBottom;
-            int keyboard = imeVisible ? imeBottom : 0;
-            boolean imeJustClosed = wasImeVisible && !imeVisible;
-            wasImeVisible = imeVisible;
-
+            dockedKeyboardVisible = insets.isVisible(ime) && imeBottom > navBottom;
+            int keyboard = dockedKeyboardVisible ? imeBottom : 0;
             if (root.getPaddingBottom() != keyboard) {
                 root.setPadding(0, 0, 0, keyboard);
-            }
-
-            if (imeJustClosed) {
-                scheduleTransparentSystemBars();
             }
 
             return WindowInsetsCompat.CONSUMED;
@@ -317,60 +307,13 @@ public class MainActivity extends AppCompatActivity {
                     : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             window.setAttributes(lp);
         }
-    }
 
-    @SuppressWarnings("deprecation")
-    private void applyTransparentSystemBars() {
-        configureEdgeToEdge();
-        Window window = getWindow();
+        // Set appearance once. Focus, page loads and IME transitions must not
+        // issue new show/hide requests or rewrite the window layout flags.
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
                 window, window.getDecorView());
-        if (controller != null) {
-            controller.setAppearanceLightStatusBars(false);
-            controller.setAppearanceLightNavigationBars(false);
-            controller.show(WindowInsetsCompat.Type.systemBars());
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            window.getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            );
-        }
-    }
-
-    private void scheduleTransparentSystemBars() {
-        if (isFinishing() || isDestroyed()) return;
-        applyTransparentSystemBars();
-        Window window = getWindow();
-        if (window == null) return;
-        View decor = window.getDecorView();
-        if (!decor.isAttachedToWindow()) {
-            decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override
-                public void onViewAttachedToWindow(@NonNull View v) {
-                    v.removeOnAttachStateChangeListener(this);
-                    applyTransparentSystemBars();
-                    v.postDelayed(transparentBarsReapplyRunnable, 160L);
-                }
-
-                @Override
-                public void onViewDetachedFromWindow(@NonNull View v) {
-                    v.removeOnAttachStateChangeListener(this);
-                }
-            });
-        }
-        decor.removeCallbacks(transparentBarsReapplyRunnable);
-        decor.post(transparentBarsReapplyRunnable);
-        decor.postDelayed(transparentBarsReapplyRunnable, 160L);
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            scheduleTransparentSystemBars();
-        }
+        controller.setAppearanceLightStatusBars(false);
+        controller.setAppearanceLightNavigationBars(false);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -438,7 +381,6 @@ public class MainActivity extends AppCompatActivity {
                 progressBar.setVisibility(View.GONE);
                 super.onPageFinished(view, url);
                 pushSafeAreaInsetsToWebView();
-                scheduleTransparentSystemBars();
                 if (launchError.getVisibility() == View.VISIBLE) {
                     return;
                 }
@@ -490,18 +432,6 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onShowCustomView(View view, CustomViewCallback callback) {
-                super.onShowCustomView(view, callback);
-                scheduleTransparentSystemBars();
-            }
-
-            @Override
-            public void onHideCustomView() {
-                super.onHideCustomView();
-                scheduleTransparentSystemBars();
-            }
-
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 progressBar.setProgress(newProgress);
@@ -597,7 +527,6 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        scheduleTransparentSystemBars();
         
         if (requestCode == CAMERA_PERMISSION_REQUEST_CODE) {
             // Handle camera permission result for WebView
@@ -651,19 +580,11 @@ public class MainActivity extends AppCompatActivity {
         } else {
             super.onActivityResult(requestCode, resultCode, data);
         }
-        scheduleTransparentSystemBars();
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        // Keep webView state active without reloads when status bar or notification shade is opened
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        scheduleTransparentSystemBars();
         ViewCompat.requestApplyInsets(getWindow().getDecorView());
         maybeAutoCheckForApkUpdate();
     }
@@ -679,11 +600,6 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        Window window = getWindow();
-        if (window != null) {
-            View decor = window.getDecorView();
-            decor.removeCallbacks(transparentBarsReapplyRunnable);
-        }
         cancelPasskeyRequest();
         if (activeUpdateDialog != null && activeUpdateDialog.isShowing()) {
             activeUpdateDialog.dismiss();
@@ -1949,6 +1865,11 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception ex) {
                 return "{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}";
             }
+        }
+
+        @android.webkit.JavascriptInterface
+        public boolean isDockedKeyboardVisible() {
+            return dockedKeyboardVisible;
         }
 
         @android.webkit.JavascriptInterface

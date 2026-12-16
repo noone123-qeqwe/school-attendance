@@ -103,10 +103,21 @@
             -moz-osx-font-smoothing: grayscale;
         }
 
-        /* The fixed mobile body owns scrolling. Its size stays constant during
-           bar reveals, while desktop cards follow the actual window. */
+        /* The body scrolls in the available space above the keyboard.
+           Keep the flex layout and its height queries at the window size
+           so an already-visible input stays put as the keyboard opens. */
+        .login-layout {
+            display: contents;
+        }
+        html.oc-vh-locked .login-layout {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex: none;
+            height: var(--oc-stable-h);
+        }
         html:not(.oc-vh-locked),
-        html.oc-vh-locked > body {
+        html.oc-vh-locked .login-layout {
             container: login / size;
         }
 
