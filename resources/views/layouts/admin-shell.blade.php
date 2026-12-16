@@ -130,7 +130,7 @@
         </main>
     @else
         <div class="af-shell">
-            {{-- ── Desktop Sidebar (256px expanded / 72px mini — Unified Portal Sidebar) ── --}}
+            {{-- ── Desktop Sidebar (240px expanded / 72px mini — Unified Portal Sidebar) ── --}}
             <aside class="af-sidebar oc-sidebar" id="sidebar" aria-label="Admin workspace navigation">
                 @hasSection('role-sidebar')
                     @yield('role-sidebar')

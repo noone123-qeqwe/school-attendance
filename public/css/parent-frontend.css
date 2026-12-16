@@ -89,7 +89,7 @@ html[data-parent-theme="dark"] {
     --ent-text-muted: var(--pf-text-muted);
     --text-secondary: var(--pf-text-secondary);
 
-    --pf-sidebar-w: 256px;
+    --pf-sidebar-w: 240px;
     --pf-sidebar-mini-w: 72px;
     --pf-sidebar-head-h: 64px;
     --pf-topbar-h: 56px;
@@ -346,14 +346,14 @@ body.pf-body::-webkit-scrollbar-thumb:hover,
 @media (max-width: 1360px) and (min-width: 1081px) {
     :root,
     html[data-parent-theme="dark"] {
-        --pf-sidebar-w: 248px;
+        --pf-sidebar-w: 232px;
     }
 }
 
 @media (max-width: 1080px) and (min-width: 768px) {
     :root,
     html[data-parent-theme="dark"] {
-        --pf-sidebar-w: 248px;
+        --pf-sidebar-w: 232px;
     }
 }
 

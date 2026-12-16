@@ -7,7 +7,7 @@
    ========================================================================== */
 
 :root {
-    --oc-sidebar-w: 256px;
+    --oc-sidebar-w: 240px;
     --oc-sidebar-mini-w: 72px;
     --oc-sidebar-head-h: 64px;
     --oc-sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -15,7 +15,7 @@
 
 @media (max-width: 1360px) and (min-width: 768px) {
     :root {
-        --oc-sidebar-w: 248px;
+        --oc-sidebar-w: 232px;
     }
 }
 
