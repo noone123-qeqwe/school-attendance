@@ -36,6 +36,10 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('pushSafeAreaInsetsToWebView()', $mainActivity);
         $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
         $this->assertStringContainsString('getStableViewportHeight', $mainActivity);
+        $this->assertStringContainsString('getCurrentWindowMetrics().getBounds().height()', $mainActivity);
+        $this->assertStringContainsString('getDefaultDisplay().getRealSize(displaySize)', $mainActivity);
+        $this->assertStringNotContainsString('viewportHeightPx', $mainActivity);
+        $this->assertStringNotContainsString('decor.addOnLayoutChangeListener', $mainActivity);
         $this->assertStringNotContainsString('Math.max(imeHeight, navHeight)', $mainActivity);
 
         $manifest = file_get_contents(base_path('apps/android_app/app/src/main/AndroidManifest.xml'));

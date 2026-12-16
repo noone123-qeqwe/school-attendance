@@ -4,12 +4,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { initViewportLock } = require('../../public/js/viewport-lock.js');
 
-function createMockEnv(initialWidth, initialHeight, initialInsets) {
+function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
     const cssVars = {};
     const listeners = { resize: [], orientationchange: [], pagehide: [] };
     const docListeners = { DOMContentLoaded: [], focusin: [], focusout: [] };
     const vvListeners = { resize: [] };
     let currentInsets = Object.assign({ top: 32, right: 0, bottom: 24, left: 0 }, initialInsets || {});
+    const configuredLargeViewportHeight = options && options.largeViewportHeight;
+    let largeViewportHeight = configuredLargeViewportHeight || initialHeight;
     let timeoutQueue = [];
     const flushTimers = () => {
         while (timeoutQueue.length) timeoutQueue.shift()();
@@ -21,6 +23,7 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
     const docEl = {
         clientWidth: initialWidth,
         clientHeight: initialHeight,
+        appendChild: () => {},
         classList: {
             add: (c) => classes.add(c),
             remove: (c) => classes.delete(c),
@@ -45,11 +48,17 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
                 contains: (c) => bodyClasses.has(c),
             },
         },
-        createElement: () => ({
-            setAttribute: () => {},
-            style: {},
-            remove: () => {},
-        }),
+        createElement: () => {
+            const element = {
+                setAttribute: () => {},
+                style: { cssText: '' },
+                getBoundingClientRect: () => ({
+                    height: element.style.cssText.includes('height:100lvh') ? largeViewportHeight : 0,
+                }),
+                remove: () => {},
+            };
+            return element;
+        },
         addEventListener: (event, fn) => {
             if (!docListeners[event]) docListeners[event] = [];
             docListeners[event].push(fn);
@@ -105,6 +114,7 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
             flushTimers();
         },
         setInsets: (next) => { currentInsets = Object.assign({}, currentInsets, next); },
+        setLargeViewportHeight: (height) => { largeViewportHeight = height; },
         fireDomReady: () => {
             docListeners.DOMContentLoaded.forEach((fn) => fn());
         },
@@ -129,6 +139,7 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
             docEl.clientHeight = h;
             visualViewport.width = w;
             visualViewport.height = h;
+            if (!configuredLargeViewportHeight) largeViewportHeight = h;
             win.screen.orientation.type = w > h ? 'landscape-primary' : 'portrait-primary';
             listeners.orientationchange.forEach((fn) => fn());
             flushTimers();
@@ -168,6 +179,7 @@ test('fullscreen, window resize and orientation changes establish fresh bounds',
     env.fireDocumentEvent('fullscreenchange');
     assert.equal(api.getUsableHeight(), 760);
     env.win.screen.height = 520;
+    env.setLargeViewportHeight(520);
     env.fireResize(390, 520);
     assert.equal(api.getUsableHeight(), 520);
     env.fireOrientationChange(844, 390);
@@ -195,8 +207,30 @@ test('tablet keyboard changes the usable height while zoom and hardware keyboard
     assert.equal(env.bodyClasses.has('keyboard-open'), false);
 });
 
+test('captures the CSS large viewport instead of the smaller browser viewport on mobile startup', () => {
+    const env = createMockEnv(390, 724, { top: 28, right: 0, bottom: 16, left: 0 }, {
+        largeViewportHeight: 844,
+    });
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+
+    assert.equal(api.getLockedHeight(), 844);
+    assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
+
+    // A focused input must not turn a system-bar viewport change into keyboard mode.
+    env.doc.activeElement = { tagName: 'INPUT', type: 'text' };
+    env.fireResize(390, 744);
+    assert.equal(env.doc.documentElement.classList.contains('oc-kb-open'), false);
+    assert.equal(api.getUsableHeight(), 844);
+
+    env.fireResize(390, 844);
+    assert.equal(api.getLockedHeight(), 844);
+    assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
+});
+
 test('locks initial full height and static safe-area insets and ignores Android status/nav bar vertical resizes', () => {
     const env = createMockEnv(390, 844, { top: 28, right: 0, bottom: 16, left: 0 });
+    env.win.screen.height = 844;
     const api = initViewportLock(env.win, env.doc);
     env.fireDomReady();
 
@@ -209,7 +243,8 @@ test('locks initial full height and static safe-area insets and ignores Android 
 
     // Simulate user swiping down Android status bar & revealing bottom navigation bar:
     env.setInsets({ top: 44, bottom: 48 });
-    env.fireResize(390, 724);
+    env.win.screen.height = 680;
+    env.fireResize(390, 680);
 
     // Locked height, static safe-area insets, and keyboard state MUST NOT CHANGE
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
@@ -220,6 +255,7 @@ test('locks initial full height and static safe-area insets and ignores Android 
 
     // Simulate bars hiding back to 844px
     env.setInsets({ top: 28, bottom: 16 });
+    env.win.screen.height = 844;
     env.fireResize(390, 844);
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
     assert.equal(env.cssVars['--oc-sat-static'], '28px');

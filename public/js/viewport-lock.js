@@ -16,7 +16,6 @@
         var kbBlurTimer = null;
         var wasKbOpen = false;
         var locked = false;
-        var screenHeight = 0;
         // Reserve the existing chrome tolerance for keyboard detection and
         // window managers that also resize the reported display during a swipe.
         var chromeTolerance = 120;
@@ -79,6 +78,30 @@
             }
         }
 
+        function readLargeViewportHeight() {
+            if (!doc.createElement || !docEl.appendChild) return 0;
+            var probe = doc.createElement('div');
+            probe.setAttribute('aria-hidden', 'true');
+            probe.style.cssText = [
+                'position:fixed',
+                'top:0',
+                'left:0',
+                'width:0',
+                'height:100vh',
+                'height:100lvh',
+                'visibility:hidden',
+                'pointer-events:none'
+            ].join(';');
+
+            docEl.appendChild(probe);
+            var bounds = typeof probe.getBoundingClientRect === 'function'
+                ? probe.getBoundingClientRect()
+                : null;
+            var height = bounds ? Number(bounds.height) : 0;
+            probe.remove();
+            return Number.isFinite(height) && height > 0 ? Math.round(height) : 0;
+        }
+
         // The Android window already separates docked IME and bar insets.
         // Only browsers and older wrappers need to infer this from a height delta.
         function readNativeKeyboard() {
@@ -128,9 +151,15 @@
             // The root may still have the previous orientation's CSS height.
             // Android rounds to dp and Chromium rounds to CSS pixels. Cover the
             // last pixel when their conversions differ on fractional densities.
-            var h = Math.max(readNativeStableHeight(), Number(win.innerHeight) || Number(docEl.clientHeight) || 0);
+            // Prefer an Android window bound that includes system-bar areas, or CSS's large
+            // viewport on browsers/PWAs. innerHeight is only a fallback because it may be the
+            // smaller visible viewport while browser/system controls are expanded at startup.
+            var nativeHeight = readNativeStableHeight();
+            var h = nativeHeight || Math.max(
+                readLargeViewportHeight(),
+                Number(win.innerHeight) || Number(docEl.clientHeight) || 0
+            );
             locked = shouldLockHeight(w);
-            screenHeight = win.screen && win.screen.height;
             if (h > 0) {
                 lockedHeight = Math.round(h);
                 docEl.style.setProperty('--oc-lvh-fallback', lockedHeight + 'px');
@@ -319,14 +348,15 @@
         function handleResize() {
             var currentWidth = win.innerWidth || docEl.clientWidth || 0;
             if (!currentWidth || !win.innerHeight) return;
-            // A real screen change (including a resized display) or a width
-            // change starts a new baseline. Chrome and the IME share the old one.
+            // Only a changed width or stable viewport measurement starts a new
+            // baseline. screen.height and innerHeight can change as system bars
+            // or browser controls appear, so neither is a reliable screen-size signal.
             var nativeHeight = readNativeStableHeight();
-            var changedScreen = nativeHeight
-                ? Math.abs(nativeHeight - lockedHeight) > 1
-                : screenHeight && win.screen && !isEditableElement(doc.activeElement)
-                    && Math.abs(screenHeight - win.screen.height) > chromeTolerance;
-            if (!locked || !lockedHeight || currentWidth !== lockedWidth || changedScreen) {
+            var stableHeight = nativeHeight || readLargeViewportHeight();
+            var changedStableHeight = stableHeight > 0
+                && lockedHeight > 0
+                && Math.abs(stableHeight - lockedHeight) > 1;
+            if (!locked || !lockedHeight || currentWidth !== lockedWidth || changedStableHeight) {
                 lockAll();
             } else {
                 syncKeyboardState();

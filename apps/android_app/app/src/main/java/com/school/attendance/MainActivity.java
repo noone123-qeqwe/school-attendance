@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.SigningInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Point;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -136,7 +137,6 @@ public class MainActivity extends AppCompatActivity {
     private AlertDialog activeUpdateDialog;
     // The JavaScript bridge reads these snapshots off the UI thread.
     private volatile Insets systemSafeInsets = Insets.NONE;
-    private volatile int viewportHeightPx;
     private volatile boolean dockedKeyboardVisible;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -180,14 +180,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void installViewportInsets(View root) {
         View decor = getWindow().getDecorView();
-        decor.addOnLayoutChangeListener((v, left, top, right, bottom, oldL, oldT, oldR, oldB) -> {
-            // Track full physical window height (independent of transient IME resize).
-            int h = bottom - top;
-            if (h > 0) {
-                viewportHeightPx = h;
-            }
-        });
-
         // True persistent edge-to-edge: status bar and navigation bar stay visible and transparent
         // over our web canvas. Consume insets at DecorView so system bar interactions never shift
         // the WebView frame, while pushing stable system-bar + cutout safe areas into CSS variables.
@@ -1874,7 +1866,22 @@ public class MainActivity extends AppCompatActivity {
 
         @android.webkit.JavascriptInterface
         public int getStableViewportHeight() {
-            return Math.round(viewportHeightPx / getResources().getDisplayMetrics().density);
+            return Math.round(getStableWindowHeightPx() / getResources().getDisplayMetrics().density);
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private int getStableWindowHeightPx() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // WindowMetrics bounds include the status and navigation bar areas. Unlike the
+            // DecorView's laid-out height, they remain constant while those bars overlay the app.
+            return getWindowManager().getCurrentWindowMetrics().getBounds().height();
+        }
+
+        // On older Android versions, use the display's real bounds instead of the decor frame,
+        // which can be resized by system UI transitions. It updates naturally after rotation.
+        Point displaySize = new Point();
+        getWindowManager().getDefaultDisplay().getRealSize(displaySize);
+        return displaySize.y;
     }
 }
