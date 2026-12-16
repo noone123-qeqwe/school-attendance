@@ -4,8 +4,8 @@ plugins {
 
 // Local test builds can target a tunnel without changing the published origin.
 def tunnelHost = providers.gradleProperty('attendanceTunnelHost').orNull
-if (tunnelHost != null && !(tunnelHost ==~ /[a-z0-9-]+\.ngrok-free\.dev/)) {
-    throw new GradleException('Expected a bare ngrok-free.dev tunnel hostname')
+if (tunnelHost != null && !(tunnelHost ==~ /[a-z0-9-]+\.(ngrok-free\.dev|trycloudflare\.com)/)) {
+    throw new GradleException('Expected a bare ngrok-free.dev or trycloudflare.com tunnel hostname')
 }
 def attendanceHost = tunnelHost ?: 'school-attendance-oxk7.onrender.com'
 
@@ -23,7 +23,7 @@ android {
         buildConfigField 'String', 'ATTENDANCE_HOST', '"' + attendanceHost + '"'
         minSdk 24
         targetSdk 35
-        versionCode 20935
+        versionCode 20936
         versionName "9.1.19"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

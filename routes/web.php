@@ -61,7 +61,7 @@ Route::get('/manifest.json', function () {
 Route::get('/download/apk', function (\Illuminate\Http\Request $request) {
     $apkPath = public_path('downloads/SmartAttendance.apk');
     $apkHost = strtolower($request->getHost());
-    if (app()->environment('local') && preg_match('/\A[a-z0-9-]+\.ngrok-free\.dev\z/', $apkHost)) {
+    if (app()->environment('local') && preg_match('/\A[a-z0-9-]+\.(?:ngrok-free\.dev|trycloudflare\.com)\z/', $apkHost)) {
         $tunnelApkPath = storage_path('app/SmartAttendance-' . $apkHost . '.apk');
         if (is_file($tunnelApkPath)) {
             $apkPath = $tunnelApkPath;
@@ -167,7 +167,7 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
     $apkGradlePath = base_path('apps/android_app/app/build.gradle');
     $apkFilePath = public_path('downloads/SmartAttendance.apk');
     $apkHost = strtolower($request->getHost());
-    if (app()->environment('local') && preg_match('/\A[a-z0-9-]+\.ngrok-free\.dev\z/', $apkHost)) {
+    if (app()->environment('local') && preg_match('/\A[a-z0-9-]+\.(?:ngrok-free\.dev|trycloudflare\.com)\z/', $apkHost)) {
         $tunnelApkPath = storage_path('app/SmartAttendance-' . $apkHost . '.apk');
         if (is_file($tunnelApkPath)) {
             $apkFilePath = $tunnelApkPath;
@@ -185,6 +185,7 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
         }
     }
     $cacheKey = 'pwa_version_response_' . hash('sha256', implode("\0", [
+        $request->getSchemeAndHttpHost(),
         (string) $swMtime,
         $versionFingerprint,
         $apkFilePath,

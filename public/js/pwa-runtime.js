@@ -923,6 +923,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             if (button) button.style.setProperty('display', promptMode === 'critical' ? 'none' : '', 'important');
         }
         if (popup) {
+            delete popup.dataset.apkDownloadUrl;
+            delete popup.dataset.apkVersionCode;
             popup.dataset.updateMode = promptMode;
             popup.dataset.updateVersion = targetVersion;
             popup.setAttribute('role', promptMode === 'critical' ? 'dialog' : 'region');
@@ -950,6 +952,23 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         const targetVersion = version || latestDetectedVersion || getLatestVersion();
         const popup = document.getElementById('pwaSystemUpdatePopup');
         if (popup?.dataset.updateMode === 'critical' && popup.classList.contains('show')) return;
+        if (popup?.dataset.updateMode === 'apk-patch') {
+            const apkCode = popup.dataset.apkVersionCode || '';
+            if (apkCode) {
+                writeUpdatePreference('pwa_apk_patch_dismissed_' + apkCode, '1');
+            }
+            delete popup.dataset.apkDownloadUrl;
+            delete popup.dataset.apkVersionCode;
+            delete popup.dataset.updateMode;
+            popup.classList.remove('show');
+            popup.style.display = 'none';
+            const backdropEl = document.getElementById('pwaUpdateBackdrop');
+            if (backdropEl) {
+                backdropEl.classList.remove('show');
+                backdropEl.style.display = 'none';
+            }
+            return;
+        }
         if (popup) {
             popup.classList.remove('show');
             popup.style.display = 'none';
@@ -972,6 +991,27 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     }
 
     async function applySystemUpdate() {
+        const apkPopup = document.getElementById('pwaSystemUpdatePopup');
+        if (apkPopup && apkPopup.dataset.updateMode === 'apk-patch' && apkPopup.dataset.apkDownloadUrl) {
+            const dlUrl = apkPopup.dataset.apkDownloadUrl;
+            const apkCode = apkPopup.dataset.apkVersionCode || '';
+            const apkVerLabel = String(apkPopup.dataset.updateVersion || '').replace(/^[vV]/, '');
+            if (apkCode) {
+                writeUpdatePreference('pwa_apk_patch_dismissed_' + apkCode, '1');
+            }
+            try { localStorage.setItem('pwa_apk_downloaded', 'true'); } catch (e) {}
+            const apkBtnText = document.getElementById('pwaApplyUpdateBtnText');
+            if (apkBtnText) apkBtnText.textContent = 'Downloading...';
+            const apkSub = document.getElementById('pwaUpdateSubtitle');
+            if (apkSub) {
+                apkSub.textContent = 'Download started! Open SmartAttendance.apk from your notifications or Downloads to install fullscreen' + (apkVerLabel ? (' v' + apkVerLabel) : '') + '.';
+            }
+            window.location.assign(dlUrl);
+            setTimeout(() => {
+                if (apkBtnText) apkBtnText.textContent = 'Download Again';
+            }, 2500);
+            return true;
+        }
         const blocked = await updateBlockReason();
         if (blocked) {
             const subtitle = document.getElementById('pwaUpdateSubtitle');
@@ -1065,6 +1105,104 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
         // Fail-safe reload if caches.delete hangs
         setTimeout(doReload, 1200);
+    }
+
+    function maybePromptAndroidApkPatch(serverData, isManualCheck = false) {
+        if (!serverData || !/\bAndroid\b/i.test(navigator.userAgent || '') || navigator.webdriver) {
+            return false;
+        }
+        const remoteApkCode = Number(serverData.apk_version_code || 0);
+        if (!Number.isFinite(remoteApkCode) || remoteApkCode <= 0) {
+            return false;
+        }
+        const remoteApkName = String(serverData.apk_version_name || '').trim().replace(/^[vV]/, '');
+        const apkDownloadUrl = String(serverData.apk_download_url || '/download/apk').trim() || '/download/apk';
+
+        if (isNativeAndroidApp()) {
+            const bridge = window.AndroidDeviceBridge;
+            if (bridge && typeof bridge.getAppVersionCode === 'function') {
+                const installedApkCode = Number(bridge.getAppVersionCode() || 0);
+                if (installedApkCode >= remoteApkCode) {
+                    return false;
+                }
+                if (typeof bridge.checkForAppUpdate === 'function') {
+                    const nativePromptKey = 'pwa_native_apk_prompted_' + remoteApkCode;
+                    let alreadyPrompted = false;
+                    try { alreadyPrompted = sessionStorage.getItem(nativePromptKey) === '1'; } catch (e) {}
+                    if (isManualCheck || !alreadyPrompted) {
+                        try { sessionStorage.setItem(nativePromptKey, '1'); } catch (e) {}
+                        try { bridge.checkForAppUpdate(); return true; } catch (e) {}
+                    }
+                    return false;
+                }
+            }
+        }
+
+        const dismissKey = 'pwa_apk_patch_dismissed_' + remoteApkCode;
+        if (!isManualCheck && readUpdatePreference(dismissKey) === '1') {
+            return false;
+        }
+        if (!isManualCheck && activeAttendanceUpdateReason()) {
+            return false;
+        }
+
+        if (!document.body || !document.getElementById('pwaSystemUpdatePopup')) {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function() {
+                    maybePromptAndroidApkPatch(serverData, isManualCheck);
+                }, { once: true });
+            }
+            return false;
+        }
+
+        ensurePwaModalsInBody();
+        const installBanner = document.getElementById('pwaInstallBanner');
+        if (installBanner) installBanner.style.display = 'none';
+        hideUpdateFallbackPill();
+
+        const popup = document.getElementById('pwaSystemUpdatePopup');
+        if (!popup) return false;
+
+        const verTag = remoteApkName ? ('v' + remoteApkName) : ('Build ' + remoteApkCode);
+        const titleEl = document.getElementById('pwaUpdateTitle');
+        if (titleEl) titleEl.textContent = 'App Update Available';
+        const badge = document.getElementById('pwaUpdateVersionBadge');
+        if (badge) badge.textContent = verTag;
+        const subEl = document.getElementById('pwaUpdateSubtitle');
+        if (subEl) {
+            subEl.textContent = 'Smart Attendance ' + verTag + ' is ready — install to run fullscreen without status or navigation bars.';
+        }
+        const applyBtn = document.getElementById('pwaApplyUpdateBtn');
+        if (applyBtn) {
+            applyBtn.style.opacity = '';
+            applyBtn.style.pointerEvents = '';
+            const spinIcon = applyBtn.querySelector('.pwa-update-spin-icon');
+            if (spinIcon) spinIcon.style.display = 'none';
+        }
+        const btnText = document.getElementById('pwaApplyUpdateBtnText');
+        if (btnText) btnText.textContent = 'Update Now';
+
+        const backdrop = document.getElementById('pwaUpdateBackdrop');
+        if (backdrop) {
+            backdrop.classList.remove('show');
+            backdrop.style.setProperty('display', 'none', 'important');
+        }
+        for (const id of ['pwaLaterUpdateBtn', 'pwaDismissUpdatePopupBtn']) {
+            const button = document.getElementById(id);
+            if (button) button.style.setProperty('display', '', 'important');
+        }
+
+        popup.dataset.updateMode = 'apk-patch';
+        popup.dataset.apkDownloadUrl = apkDownloadUrl;
+        popup.dataset.apkVersionCode = String(remoteApkCode);
+        popup.dataset.updateVersion = remoteApkName || String(remoteApkCode);
+        popup.setAttribute('role', 'region');
+        popup.removeAttribute('aria-modal');
+        popup.setAttribute('aria-labelledby', 'pwaUpdateTitle');
+        popup.setAttribute('aria-describedby', 'pwaUpdateSubtitle');
+        popup.classList.add('show');
+        popup.style.setProperty('display', 'flex', 'important');
+        return true;
     }
 
     async function checkServerVersion(force = false, isManualCheck = false) {
@@ -1185,6 +1323,13 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
                     await showUpdateReadyPrompt(latestVer, isManualCheck, updateChangelog, isManualCheck);
                     return { upToDate: false, updateAvailable: true, version: latestVer };
+                } else if (maybePromptAndroidApkPatch(serverData, isManualCheck)) {
+                    return {
+                        upToDate: false,
+                        updateAvailable: true,
+                        apkUpdateAvailable: true,
+                        version: (serverData && serverData.apk_version_name) || installedVer
+                    };
                 } else {
                     // Up to date: close modal elements if currently showing, without writing false dismissal cooldown to storage
                     hideModalElementsIfUpToDate();
@@ -1238,19 +1383,21 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         }
     } catch(e) {}
 
-    // Defer initial background version check well past FCP/LCP/TTI so page loads never contend with /pwa/version.
+    // Defer initial background version check past FCP/LCP, checking promptly on Android for APK patch availability.
+    const INITIAL_VERSION_CHECK_DELAY_MS = /\bAndroid\b/i.test(navigator.userAgent || '') ? 1200 : 15000;
     setTimeout(() => {
         if (document.visibilityState !== 'visible') return;
-        if ('requestIdleCallback' in window) {
+        const forceAndroidCheck = /\bAndroid\b/i.test(navigator.userAgent || '');
+        if (!forceAndroidCheck && 'requestIdleCallback' in window) {
             window.requestIdleCallback(() => {
                 if (document.visibilityState === 'visible') {
                     checkServerVersion(false);
                 }
             }, { timeout: 5000 });
         } else {
-            checkServerVersion(false);
+            checkServerVersion(forceAndroidCheck);
         }
-    }, 15000);
+    }, INITIAL_VERSION_CHECK_DELAY_MS);
 
     // Light periodic check every 10 minutes while the tab is visible.
     setInterval(() => {
@@ -1266,7 +1413,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         if (resumeVersionCheckTimer) clearTimeout(resumeVersionCheckTimer);
         resumeVersionCheckTimer = setTimeout(() => {
             resumeVersionCheckTimer = null;
-            checkServerVersion(force);
+            const shouldForce = force || (/\bAndroid\b/i.test(navigator.userAgent || '') && (Date.now() - lastVersionCheckTime > 15000));
+            checkServerVersion(shouldForce);
         }, 250);
     }
 

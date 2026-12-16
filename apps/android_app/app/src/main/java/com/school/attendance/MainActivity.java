@@ -130,6 +130,7 @@ public class MainActivity extends AppCompatActivity {
     private BiometricPrompt activeBiometricPrompt;
     private volatile boolean apkUpdateCheckInFlight = false;
     private volatile boolean apkDownloadInFlight = false;
+    private long lastAutoApkCheckAtMs = 0L;
     private long dismissedApkVersionCode = -1L;
     private File pendingUpdateApkFile;
     private AlertDialog activeUpdateDialog;
@@ -161,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
 
         setupWebView();
         checkAndRequestPermissions();
-        checkForApkUpdate(false);
+        maybeAutoCheckForApkUpdate();
 
         // Modern back button navigation handling
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -685,6 +686,16 @@ public class MainActivity extends AppCompatActivity {
         if (root != null) {
             ViewCompat.requestApplyInsets(root);
         }
+        maybeAutoCheckForApkUpdate();
+    }
+
+    private void maybeAutoCheckForApkUpdate() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (lastAutoApkCheckAtMs > 0L && (now - lastAutoApkCheckAtMs) < 15000L) {
+            return;
+        }
+        lastAutoApkCheckAtMs = now;
+        checkForApkUpdate(false);
     }
 
     @Override
