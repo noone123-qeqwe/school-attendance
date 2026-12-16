@@ -560,15 +560,6 @@ class WebAuthnController extends Controller
             return $this->lockedAccountResponse($lockout->getRemainingSeconds($lockout->canonicalIdentifierForUser($user), $ip));
         }
 
-        if ($user->usesSharedStarterPassword()) {
-            $user->forceFill(['must_change_password' => true])->saveQuietly();
-            return response()->json([
-                'success' => false,
-                'code' => 'password_reset_required',
-                'message' => 'This account uses a shared starter password. Use Forgot Password to verify your email and set a new password.',
-            ], 403)->header('Cache-Control', 'private, no-store');
-        }
-
         try {
             $webauthn->verifyAssertion($user, (array) $request->input('assertion'), (string) $ceremony['challenge'], $dbCredential);
         } catch (\Throwable $e) {
@@ -713,15 +704,6 @@ class WebAuthnController extends Controller
                 'code' => 'FACE_VERIFICATION_FAILED',
                 'message' => 'Face sign-in is unavailable for those account details. Sign in with your password instead.',
             ], 401)->header('Cache-Control', 'private, no-store');
-        }
-
-        if ($user->usesSharedStarterPassword()) {
-            $user->forceFill(['must_change_password' => true])->saveQuietly();
-            return response()->json([
-                'success' => false,
-                'code' => 'password_reset_required',
-                'message' => 'This account uses a shared starter password. Use Forgot Password to verify your email and set a new password.',
-            ], 403)->header('Cache-Control', 'private, no-store');
         }
 
         $limiter = app(FaceVerificationAttemptLimiter::class);

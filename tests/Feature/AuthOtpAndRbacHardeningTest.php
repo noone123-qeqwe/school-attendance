@@ -317,7 +317,7 @@ class AuthOtpAndRbacHardeningTest extends TestCase
         $this->assertNull($response->headers->get('X-RateLimit-Limit'));
     }
 
-    public function test_login_and_password_change_prime_starter_password_cache_without_re_hashing(): void
+    public function test_shared_starter_passwords_no_longer_block_login_and_password_change_primes_cache(): void
     {
         Cache::flush();
 
@@ -345,10 +345,14 @@ class AuthOtpAndRbacHardeningTest extends TestCase
             $this->assertFalse((bool) Cache::get($strongCacheKey));
 
             $starterRes = $action->execute($starterUser->email, 'student123', $starterUser);
-            $this->assertSame('starter_password', $starterRes['status']);
+            $this->assertSame('ok', $starterRes['status']);
             $starterCacheKey = 'password-rotation-required:' . $starterUser->id . ':' . hash('sha256', (string) $starterUser->password);
             $this->assertTrue(Cache::has($starterCacheKey));
             $this->assertTrue((bool) Cache::get($starterCacheKey));
+
+            $starterUser->forceFill(['must_change_password' => true])->saveQuietly();
+            $this->assertFalse($starterUser->ensurePasswordChangeRequired());
+            $this->assertFalse((bool) $starterUser->fresh()->must_change_password);
         } finally {
             $this->app['env'] = $originalEnv;
         }

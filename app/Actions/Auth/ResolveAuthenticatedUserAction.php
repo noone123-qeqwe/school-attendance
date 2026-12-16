@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Hash;
 class ResolveAuthenticatedUserAction
 {
     /**
-     * @return array{status: 'ok'|'invalid'|'inactive'|'starter_password', user: ?User}
+     * @return array{status: 'ok'|'invalid'|'inactive', user: ?User}
      */
     public function execute(string $identifier, string $password, ?User $preResolvedUser = null): array
     {
@@ -38,15 +38,9 @@ class ResolveAuthenticatedUserAction
             return ['status' => 'inactive', 'user' => $user];
         }
 
-        // The submitted plaintext already matched $user->password via bcrypt above.
-        // Check starter passwords directly in O(1) and prime cache/session instead of
-        // burning 4 extra bcrypt hashes inside usesSharedStarterPassword().
-        $isStarterPlaintext = User::isSharedStarterPlaintext($password);
-        $user->rememberStarterPasswordStatus($isStarterPlaintext);
-
-        if ($isStarterPlaintext && !app()->environment(['local', 'testing'])) {
-            return ['status' => 'starter_password', 'user' => $user];
-        }
+        // Starter credentials authenticate like any other valid account password.
+        // Keep the cached verdict available to admin tooling without blocking sign-in.
+        $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext($password));
 
         return ['status' => 'ok', 'user' => $user];
     }

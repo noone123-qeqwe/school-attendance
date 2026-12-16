@@ -150,13 +150,20 @@ class User extends Authenticatable
     ];
 
     /**
-     * Force accounts that still use known shared starter passwords to reset them.
-     * The hash-derived cache key avoids repeating expensive password-hash checks
-     * on every authenticated request and automatically changes with the password.
+     * Enforce explicit administrator password resets. Legacy shared-starter
+     * password flags are cleared so those credentials no longer impose a gate.
      */
     public function ensurePasswordChangeRequired(): bool
     {
         if ($this->must_change_password) {
+            // Older releases persisted the starter-password gate into this flag.
+            // Release only that legacy gate for a starter credential. Admin
+            // resets for every other password remain enforced.
+            if ($this->usesSharedStarterPassword()) {
+                $this->forceFill(['must_change_password' => false])->saveQuietly();
+                return false;
+            }
+
             return true;
         }
 
@@ -168,11 +175,6 @@ class User extends Authenticatable
             if ($request->session()->get('pw_checked_hash') === $fingerprint) {
                 return false;
             }
-        }
-
-        if ($this->usesSharedStarterPassword()) {
-            $this->forceFill(['must_change_password' => true])->saveQuietly();
-            return true;
         }
 
         if ($fingerprint !== null && $request && $request->hasSession()) {

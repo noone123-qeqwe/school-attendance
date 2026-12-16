@@ -49,14 +49,6 @@ class RecoveryCodeController extends Controller
             return back()->withErrors(['identifier' => 'Your account has been deactivated. Please contact the school administrator.'])->withInput($request->only('identifier'));
         }
 
-        // Block shared starter-password accounts before consuming a one-time recovery code
-        if ($user->usesSharedStarterPassword()) {
-            $user->forceFill(['must_change_password' => true])->saveQuietly();
-            return back()->withErrors([
-                'identifier' => 'This account uses a shared starter password. Use Forgot Password to verify your email and set a new password.',
-            ])->withInput($request->only('identifier'));
-        }
-
         // Atomically verify and consume one-time recovery code under row lock
         $validCode = DB::transaction(function () use ($user, $request): ?RecoveryCode {
             $recoveryCodes = RecoveryCode::where('user_id', $user->id)

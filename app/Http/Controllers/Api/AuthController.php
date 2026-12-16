@@ -120,17 +120,6 @@ class AuthController extends Controller
             ], 403);
         }
 
-        if ($resolution['status'] === 'starter_password' && $user) {
-            Auth::logout();
-            $user->forceFill(['must_change_password' => true])->saveQuietly();
-            return response()->json([
-                'status' => 'error',
-                'code' => 'password_reset_required',
-                'password_change_required' => true,
-                'message' => 'This account uses a shared starter password. Verify your email through password recovery before signing in.',
-            ], 403);
-        }
-
         if ($resolution['status'] === 'ok' && $user) {
             if ($user->isStudent() && $user->student_registration_pending) {
                 Auth::logout();
