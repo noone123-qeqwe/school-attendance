@@ -1465,6 +1465,99 @@ a.af-kpi-card:hover {
     white-space: nowrap;
 }
 .af-kpi-meta.is-emerald { color: var(--af-emerald); }
+.af-kpi-daily-attendance .af-kpi-meta { white-space: normal; }
+
+.af-kpi-attendance-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    padding-top: 8px;
+    border-top: 1px solid var(--af-border);
+}
+.af-kpi-attendance-summary span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.af-kpi-attendance-summary b {
+    font-size: 12px;
+    color: var(--af-text);
+    font-variant-numeric: tabular-nums;
+}
+.af-kpi-attendance-summary small {
+    font-size: 9px;
+    color: var(--af-text-muted);
+}
+.af-kpi-review-links {
+    display: grid;
+    gap: 4px;
+    padding-top: 7px;
+    border-top: 1px solid var(--af-border);
+}
+.af-kpi-review-links a {
+    color: var(--af-text-secondary);
+    font-size: 10.5px;
+    line-height: 1.35;
+    text-decoration: none;
+}
+.af-kpi-review-links a:hover,
+.af-kpi-review-links a:focus-visible {
+    color: var(--af-rose);
+    text-decoration: underline;
+}
+
+.af-dashboard-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.af-dashboard-actions-label {
+    margin-right: 3px;
+    color: var(--af-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+.af-dashboard-actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 7px 11px;
+    border: 1px solid var(--af-border);
+    border-radius: 9px;
+    background: var(--af-surface-card);
+    color: var(--af-text-secondary);
+    font-size: 11px;
+    text-decoration: none;
+}
+.af-dashboard-actions a:hover,
+.af-dashboard-actions a:focus-visible {
+    border-color: var(--af-border-strong);
+    color: var(--af-text);
+}
+.af-dashboard-alert {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border: 1px solid var(--af-amber-border);
+    border-radius: 12px;
+    background: var(--af-amber-bg);
+    color: var(--af-text-secondary);
+    font-size: 12px;
+}
+.af-dashboard-alert-icon {
+    color: var(--af-amber-text);
+    flex: 0 0 auto;
+}
+.af-dashboard-alert > span:nth-child(2) {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.af-dashboard-alert .af-link {
+    flex: 0 0 auto;
+}
 
 /* Attendance by Year Level (4-col desktop, 2x2 mobile) */
 .af-year-grid {
@@ -1530,6 +1623,12 @@ a.af-kpi-card:hover {
     color: var(--af-text-muted);
     font-variant-numeric: tabular-nums;
 }
+.af-year-records {
+    margin-top: 6px;
+    color: var(--af-text-secondary);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+}
 
 /* Dashboard 2-Col Bento Grid */
 .af-bento-grid {
@@ -1552,6 +1651,91 @@ a.af-kpi-card:hover {
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 8px;
     align-items: end;
+}
+.af-trend-scroll {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+}
+.af-trend-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 0 0 10px;
+}
+.af-trend-controls > label {
+    color: var(--af-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+.af-trend-controls select,
+.af-trend-custom-dates input {
+    min-height: 36px;
+    padding: 6px 9px;
+    border: 1px solid var(--af-border);
+    border-radius: 8px;
+    background: var(--af-surface-2);
+    color: var(--af-text);
+    font: inherit;
+    font-size: 11.5px;
+}
+.af-trend-controls select:focus-visible,
+.af-trend-custom-dates input:focus-visible {
+    outline: 2px solid var(--af-rose);
+    outline-offset: 2px;
+}
+.af-trend-custom-dates {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+.af-trend-custom-dates[hidden],
+.af-trend-feedback[hidden],
+.af-trend-empty[hidden],
+.af-trend-scroll[hidden] {
+    display: none !important;
+}
+.af-trend-custom-dates label {
+    color: var(--af-text-muted);
+    font-size: 10.5px;
+}
+.af-trend-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 9px;
+    color: var(--af-text-muted);
+    font-size: 10.5px;
+}
+.af-trend-count b,
+.af-trend-total b {
+    color: var(--af-text);
+    font-variant-numeric: tabular-nums;
+}
+.af-trend-count.is-present b { color: var(--af-emerald); }
+.af-trend-count.is-late b { color: var(--af-amber-text); }
+.af-trend-count.is-excused b { color: var(--af-sky); }
+.af-trend-count.is-absent b { color: var(--af-danger); }
+.af-trend-feedback {
+    margin: 0 0 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--af-surface-2);
+    color: var(--af-text-secondary);
+    font-size: 11px;
+}
+.af-trend-feedback.is-error {
+    border: 1px solid var(--af-danger-border);
+    background: var(--af-danger-bg);
+    color: var(--af-danger);
+}
+.af-trend-empty {
+    margin-top: 8px;
 }
 .af-trend-bars li {
     display: flex;
@@ -3110,6 +3294,54 @@ body.af-body .sch-form-label {
     .af-year-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
+    }
+    .af-kpi-attendance-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        row-gap: 7px;
+    }
+    .af-dashboard-actions {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 3px;
+        overscroll-behavior-x: contain;
+    }
+    .af-dashboard-actions-label,
+    .af-dashboard-actions a {
+        flex: 0 0 auto;
+    }
+    .af-dashboard-alert {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+    .af-dashboard-alert .af-link {
+        margin-left: 26px;
+    }
+    .af-trend-controls {
+        align-items: flex-start;
+    }
+    .af-trend-controls > label {
+        flex: 0 0 100%;
+    }
+    .af-trend-controls select {
+        width: 100%;
+    }
+    .af-trend-custom-dates {
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr);
+        width: 100%;
+        gap: 7px;
+    }
+    .af-trend-custom-dates input {
+        width: 100%;
+        min-width: 0;
+    }
+    .af-trend-custom-dates button {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-height: 40px;
+    }
+    .af-trend-summary {
+        gap: 8px 11px;
     }
     .af-toast-container {
         top: calc(var(--af-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)) + 8px);

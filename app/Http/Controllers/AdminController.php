@@ -69,7 +69,7 @@ class AdminController extends Controller
     public function dashboardStats(Request $request)
     {
         $validated = $request->validate([
-            'range' => 'nullable|in:today,yesterday,this_week,this_month,custom',
+            'range' => 'nullable|in:today,yesterday,this_week,this_month,last_7_days,custom',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
@@ -90,6 +90,10 @@ class AdminController extends Controller
                 break;
             case 'this_month':
                 $startDate = $today->copy()->startOfMonth();
+                $endDate = $today->copy();
+                break;
+            case 'last_7_days':
+                $startDate = $today->copy()->subDays(6);
                 $endDate = $today->copy();
                 break;
             case 'custom':
@@ -116,6 +120,7 @@ class AdminController extends Controller
             ->join('users', 'attendances.user_id', '=', 'users.id')
             ->where('users.role', 'student')
             ->whereNull('users.deleted_at')
+            ->whereNull('attendances.deleted_at')
             ->whereBetween('attendances.date', [$startStr, $endStr])
             ->selectRaw("attendances.date, CASE WHEN attendances.status = 'Excused' OR attendances.excused = TRUE THEN 'Excused' WHEN attendances.status = 'Escaped' THEN 'Absent' ELSE attendances.status END as effective_status, COUNT(*) as total")
             ->groupBy('attendances.date', 'effective_status')
@@ -140,18 +145,24 @@ class AdminController extends Controller
         $rate = $total > 0 ? round((($present + $late + $excused) / $total) * 100) : 0;
 
         $chartLabels = [];
+        $chartDates = [];
         $chartPresent = [];
         $chartLate = [];
+        $chartExcused = [];
         $chartAbsent = [];
+        $chartRecorded = [];
 
         $period = \Carbon\CarbonPeriod::create($startDate, $endDate);
         foreach ($period as $day) {
             $dayKey = $day->toDateString();
             $chartLabels[] = $day->format('M d');
+            $chartDates[] = $dayKey;
             $dayData = $chartByDay[$dayKey] ?? [];
-            $chartPresent[] = ($dayData['Present'] ?? 0) + ($dayData['Excused'] ?? 0);
+            $chartPresent[] = $dayData['Present'] ?? 0;
             $chartLate[] = $dayData['Late'] ?? 0;
+            $chartExcused[] = $dayData['Excused'] ?? 0;
             $chartAbsent[] = $dayData['Absent'] ?? 0;
+            $chartRecorded[] = array_sum($dayData);
         }
 
         return response()->json([
@@ -161,11 +172,18 @@ class AdminController extends Controller
             'absent' => $absent,
             'total' => $total,
             'rate' => $rate,
+            'period' => [
+                'start_date' => $startStr,
+                'end_date' => $endStr,
+            ],
             'chart' => [
                 'labels' => $chartLabels,
+                'dates' => $chartDates,
                 'present' => $chartPresent,
                 'late' => $chartLate,
+                'excused' => $chartExcused,
                 'absent' => $chartAbsent,
+                'recorded' => $chartRecorded,
             ],
         ], 200, ['Cache-Control' => 'private, no-store']);
     }

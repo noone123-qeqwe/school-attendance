@@ -14,6 +14,7 @@ use App\Models\Subject;
 use App\Models\Holiday;
 use App\Models\Event;
 use App\Models\Announcement;
+use App\Models\Warning;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -40,15 +41,18 @@ class AnalyticsService
             ->get();
 
         if ($activeSessions->isNotEmpty()) {
-            $sessionSubjectCodes = $activeSessions->pluck('subject_code')->unique()->filter();
-            $checkInCounts = Attendance::whereIn('subject_code', $sessionSubjectCodes)
+            $checkInCounts = Attendance::query()
+                ->whereIn('session_id', $activeSessions->modelKeys())
                 ->where('date', $todayStr)
-                ->selectRaw('subject_code, count(*) as count')
-                ->groupBy('subject_code')
-                ->pluck('count', 'subject_code');
+                ->whereIn('status', ['Present', 'Late'])
+                ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
+                ->whereHas('user', static fn ($q) => $q->where('role', 'student'))
+                ->selectRaw('session_id, count(*) as count')
+                ->groupBy('session_id')
+                ->pluck('count', 'session_id');
 
             $activeSessions->each(function ($session) use ($checkInCounts) {
-                $session->checked_in_count = $checkInCounts->get($session->subject_code, 0);
+                $session->checked_in_count = $checkInCounts->get($session->id, 0);
                 $session->qr_status = $session->isTokenValid() ? 'Active' : 'Expired';
             });
         }
@@ -71,17 +75,17 @@ class AnalyticsService
             $countsRow = DB::selectOne(
                 "SELECT
                     (SELECT COUNT(*) FROM users WHERE role = 'student' AND deleted_at IS NULL) AS students_count,
+                    (SELECT COUNT(*) FROM users WHERE role = 'student' AND deleted_at IS NULL AND student_registration_pending = FALSE AND (is_active = TRUE OR is_active IS NULL)) AS active_students_count,
+                    (SELECT COUNT(*) FROM users WHERE role = 'student' AND deleted_at IS NULL AND student_registration_pending = TRUE AND (is_active = TRUE OR is_active IS NULL)) AS pending_students_count,
                     (SELECT COUNT(*) FROM users WHERE role = 'teacher' AND deleted_at IS NULL) AS teachers_count,
-                    (SELECT COUNT(*) FROM users WHERE role = 'teacher' AND is_active = TRUE AND deleted_at IS NULL) AS active_teachers_count,
-                    (SELECT COUNT(DISTINCT parent_id) FROM parent_student) AS linked_parents_count,
-                    (SELECT COUNT(*) FROM departments WHERE deleted_at IS NULL) AS departments_count"
+                    (SELECT COUNT(*) FROM users WHERE role = 'teacher' AND deleted_at IS NULL AND (is_active = TRUE OR is_active IS NULL)) AS active_teachers_count"
             );
 
             // Year-level student counts, section counts & 7-day attendance rates
             $studentByYear = User::query()
                 ->where('role', 'student')
                 ->whereNotNull('year_level')
-                ->selectRaw('year_level, COUNT(*) as student_count, COUNT(DISTINCT section) as section_count')
+                ->selectRaw("year_level, COUNT(*) as student_count, COUNT(DISTINCT NULLIF(TRIM(section), '')) as section_count")
                 ->groupBy('year_level')
                 ->toBase()
                 ->get()
@@ -111,17 +115,24 @@ class AnalyticsService
                     'label' => $label,
                     'students' => (int) ($stuRow->student_count ?? 0),
                     'sections' => (int) ($stuRow->section_count ?? 0),
+                    'recorded' => $tot,
+                    'attended' => $att,
                     'rate' => $tot > 0 ? (int) round(($att / $tot) * 100) : null,
                 ];
             }
 
-            // Faculty absence / excuse queue (aggregate counts across ALL teacher excuses, plus top 6 rows)
-            $teacherExcuseCounts = ExcuseSubmission::query()
-                ->whereHas('user', static fn ($q) => $q->where('role', 'teacher'))
-                ->selectRaw('status, COUNT(*) as total')
-                ->groupBy('status')
-                ->pluck('total', 'status');
+            $pendingExcusesCount = ExcuseSubmission::where('status', 'pending')->count();
+            $studentsWithRecentAbsenceWarnings = Warning::query()
+                ->where('type', 'chronic_absenteeism')
+                ->where('created_at', '>=', now('Asia/Manila')->subDays(30))
+                ->whereHas('user', static fn ($q) => $q
+                    ->where('role', 'student')
+                    ->where('student_registration_pending', false)
+                    ->where(fn ($active) => $active->where('is_active', true)->orWhereNull('is_active')))
+                ->distinct()
+                ->count('user_id');
 
+            // Faculty excuse queue (the six most relevant rows).
             $teacherAbsenceFeed = ExcuseSubmission::query()
                 ->with(['user:id,name,course', 'attendance.subject:id,code,name'])
                 ->whereHas('user', static fn ($q) => $q->where('role', 'teacher'))
@@ -129,11 +140,6 @@ class AnalyticsService
                 ->orderByDesc('created_at')
                 ->limit(6)
                 ->get();
-
-            $teachersPendingCount = (int) ($teacherExcuseCounts->get('pending', 0));
-            $teachersApprovedCount = (int) ($teacherExcuseCounts->get('approved', 0));
-            $teachersRejectedCount = (int) ($teacherExcuseCounts->get('rejected', 0));
-            $teachersTotalOut = $teachersPendingCount + $teachersApprovedCount + $teachersRejectedCount;
 
             $recentAuditLogs = Activity::query()
                 ->with('causer:id,name')
@@ -162,14 +168,12 @@ class AnalyticsService
             return [
                 'kpi' => [
                     'students' => (int) ($countsRow->students_count ?? 0),
-                    'departments' => (int) ($countsRow->departments_count ?? 0),
+                    'activeStudents' => (int) ($countsRow->active_students_count ?? 0),
+                    'pendingStudents' => (int) ($countsRow->pending_students_count ?? 0),
                     'teachers' => (int) ($countsRow->teachers_count ?? 0),
                     'activeTeachers' => (int) ($countsRow->active_teachers_count ?? 0),
-                    'teachersOut' => $teachersTotalOut,
-                    'teachersPending' => $teachersPendingCount,
-                    'teachersApproved' => $teachersApprovedCount,
-                    'teachersRejected' => $teachersRejectedCount,
-                    'linkedParents' => (int) ($countsRow->linked_parents_count ?? 0),
+                    'pendingExcuses' => $pendingExcusesCount,
+                    'studentsWithRecentAbsenceWarnings' => $studentsWithRecentAbsenceWarnings,
                     'backupLabel' => $backupLabel,
                     'backupTone' => $backupTone,
                 ],
@@ -181,7 +185,7 @@ class AnalyticsService
 
         $opsData = app()->runningUnitTests()
             ? $opsResolver()
-            : Cache::remember('admin_dashboard_ops_v1', now()->addSeconds(60), $opsResolver);
+            : Cache::remember('admin_dashboard_ops_v2', now()->addSeconds(60), $opsResolver);
 
         // Always merge live campusRate so it never contradicts the live dailyAttendance chart
         $opsData['kpi']['campusRate'] = $campusRate;
@@ -269,6 +273,7 @@ class AnalyticsService
     {
         Cache::forget('admin_core_counts');
         Cache::forget('admin_dashboard_ops_v1');
+        Cache::forget('admin_dashboard_ops_v2');
     }
 
     /**

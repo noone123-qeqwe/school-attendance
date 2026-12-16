@@ -709,6 +709,15 @@ class AdminBackendHardeningTest extends TestCase
             ]))
             ->assertStatus(422);
 
+        $this->actingAs($super)
+            ->getJson(route('admin.dashboard.stats', ['range' => 'last_7_days']))
+            ->assertOk()
+            ->assertJsonPath('present', 1)
+            ->assertJsonPath('rate', 100)
+            ->assertJsonPath('period.end_date', now('Asia/Manila')->toDateString())
+            ->assertJsonPath('chart.recorded.6', 1)
+            ->assertJsonPath('chart.dates.6', now('Asia/Manila')->toDateString());
+
         // exportReportsPdf renders class_summary and subject_summary cleanly with no-store.
         $this->actingAs($super)
             ->get(route('admin.reports.pdf', ['type' => 'class_summary']))
