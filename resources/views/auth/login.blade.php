@@ -302,7 +302,7 @@ if (document.readyState === 'loading') {
 
 <!-- Auth scene -->
 <main class="auth-scene" aria-labelledby="loginTitle">
-    <div id="authCard" class="glass-card auth-card-enter tilt-card">
+    <div id="authCard" class="glass-card auth-card-enter">
         <div class="glass-card-sheen" aria-hidden="true"></div>
 
         <div class="glass-card-inner">
@@ -2984,63 +2984,6 @@ if (forgotLinkElem) {
     }
 })();
 
-// ── Subtle 3D Tilt ──
-(function() {
-    function initAuthInteractions() {
-        // Subtle 3D perspective tilt on fine pointers
-        var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var hasFinePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-        if (!prefersReduced && hasFinePointer) {
-            var activeTiltEl = null;
-            var mouseMoveRaf = null;
-            var pendingMouseEvent = null;
-
-            function updateTilt() {
-                mouseMoveRaf = null;
-                var e = pendingMouseEvent;
-                if (!e) return;
-                var card = e.target && e.target.closest ? e.target.closest('.tilt-card') : null;
-                if (card) {
-                    var rect = card.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    var rx = ((y / rect.height) - 0.5) * -3.5;
-                    var ry = ((x / rect.width) - 0.5) * 3.5;
-                    card.style.transform = 'perspective(1200px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
-                    if (activeTiltEl && activeTiltEl !== card) activeTiltEl.style.transform = '';
-                    activeTiltEl = card;
-                } else if (activeTiltEl) {
-                    activeTiltEl.style.transform = '';
-                    activeTiltEl = null;
-                }
-            }
-
-            document.addEventListener('mousemove', function(e) {
-                pendingMouseEvent = e;
-                if (mouseMoveRaf === null) {
-                    mouseMoveRaf = window.requestAnimationFrame(updateTilt);
-                }
-            }, { passive: true });
-            document.addEventListener('mouseleave', function() {
-                pendingMouseEvent = null;
-                if (mouseMoveRaf !== null) {
-                    window.cancelAnimationFrame(mouseMoveRaf);
-                    mouseMoveRaf = null;
-                }
-                if (activeTiltEl) {
-                    activeTiltEl.style.transform = '';
-                    activeTiltEl = null;
-                }
-            });
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initAuthInteractions);
-    } else {
-        initAuthInteractions();
-    }
-})();
 </script>
 @include('partials.pwa-body')
 </body>
