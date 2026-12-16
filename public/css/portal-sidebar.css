@@ -571,6 +571,19 @@ body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf
     content: none;
 }
 
+/* Keep admin attention badges discoverable in its collapsed icon rail. */
+body.af-sidebar-collapsed #sidebar.oc-sidebar .af-nav-link[data-has-badge="1"]::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    right: 8px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--oc-accent, #D8BEC4);
+    box-shadow: 0 0 8px rgba(216, 190, 196, 0.75);
+}
+
 #sidebar.oc-sidebar.collapsed :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back),
 body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
     #sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back) {

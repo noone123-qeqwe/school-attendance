@@ -9,6 +9,7 @@
     const THEME_KEY = 'admin_portal_theme';
     const SIDEBAR_KEY = 'sidebarMini';
     const DESKTOP_MQ = '(min-width: 768px)';
+    const COMPACT_DESKTOP_MQ = '(min-width: 768px) and (max-width: 1023.98px)';
     const EXPORT_URL_RE = /\/(export|csv|xlsx|excel|pdf|download|template)(\b|\/|\?|$)/i;
     const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -207,6 +208,14 @@
         enforceDarkTheme();
 
         const isDesktop = () => window.matchMedia(DESKTOP_MQ).matches;
+        const readSidebarPreference = () => {
+            try {
+                const saved = localStorage.getItem(SIDEBAR_KEY);
+                if (saved === 'true' || saved === '1') return true;
+                if (saved === 'false' || saved === '0') return false;
+            } catch (e) {}
+            return window.matchMedia(COMPACT_DESKTOP_MQ).matches;
+        };
 
         // Wire confirm modal buttons
         document.getElementById('afConfirmAcceptBtn')?.addEventListener('click', () => finishConfirm(true));
@@ -314,24 +323,14 @@
             } catch (e) {}
         };
 
-        try {
-            const rawSaved = localStorage.getItem(SIDEBAR_KEY);
-            syncSidebarUi(rawSaved === 'true' || rawSaved === '1');
-        } catch (e) {
-            syncSidebarUi(false);
-        }
+        syncSidebarUi(readSidebarPreference());
 
         if (collapseBtn) {
             collapseBtn.addEventListener('click', () => window.toggleSidebar());
         }
 
         window.addEventListener('resize', () => {
-            try {
-                const rawSaved = localStorage.getItem(SIDEBAR_KEY);
-                syncSidebarUi(rawSaved === 'true' || rawSaved === '1');
-            } catch (e) {
-                syncSidebarUi(false);
-            }
+            syncSidebarUi(readSidebarPreference());
         }, { passive: true });
 
         // 2. Sidebar Account Popover (Desktop) with ARIA & keyboard navigation

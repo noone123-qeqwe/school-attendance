@@ -123,8 +123,8 @@ html[data-admin-theme="dark"] {
     --bs-card-border-color: var(--af-border);
     --bs-secondary-color: var(--af-text-secondary);
 
-    --af-sidebar-w: 256px;
-    --af-sidebar-mini-w: 72px;
+    --af-sidebar-w: var(--oc-sidebar-w, 256px);
+    --af-sidebar-mini-w: var(--oc-sidebar-mini-w, 72px);
     --af-sidebar-head-h: 64px;
     --af-topbar-h: 56px;
     --af-radius-xl: 16px;
@@ -492,20 +492,6 @@ body.af-sidebar-collapsed .af-sidebar {
     -webkit-box-orient: vertical;
     white-space: normal;
     overflow: hidden;
-}
-
-@media (max-width: 1360px) and (min-width: 1081px) {
-    :root,
-    html[data-admin-theme="dark"] {
-        --af-sidebar-w: 248px;
-    }
-}
-
-@media (max-width: 1080px) and (min-width: 768px) {
-    :root,
-    html[data-admin-theme="dark"] {
-        --af-sidebar-w: 248px;
-    }
 }
 
 .af-sidebar-collapse-btn {

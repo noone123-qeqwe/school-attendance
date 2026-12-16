@@ -148,7 +148,11 @@ function loadAdminFrontend(opts = {}) {
     const windowObj = {
         location: { origin: 'https://campus.test', pathname: '/admin/dashboard', search: '' },
         innerHeight: 800,
-        matchMedia: () => ({ matches: opts.isDesktop !== false }),
+        matchMedia: (query) => ({
+            matches: query === '(min-width: 768px) and (max-width: 1023.98px)'
+                ? Boolean(opts.isCompactDesktop)
+                : opts.isDesktop !== false,
+        }),
         getComputedStyle: () => ({ display: 'flex', visibility: 'visible' }),
         requestAnimationFrame: (cb) => cb(),
         setTimeout: (cb) => 1,
@@ -241,6 +245,17 @@ test('afConfirm opens accessible modal, resolves true on accept, and restores fo
 
 test('sidebarMini syncs aria-expanded and writes unified true/false on desktop', () => {
     const env = loadAdminFrontend({ storage: { sidebarMini: '1' }, isDesktop: true });
+    assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), true);
+    assert.equal(env.sidebarBtn.getAttribute('aria-expanded'), 'false');
+
+    env.sidebarBtn.dispatch('click');
+    assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), false);
+    assert.equal(env.sidebarBtn.getAttribute('aria-expanded'), 'true');
+    assert.equal(env.storage.get('sidebarMini'), 'false');
+});
+
+test('sidebar defaults to a compact rail on tablet widths and remains user-expandable', () => {
+    const env = loadAdminFrontend({ isDesktop: true, isCompactDesktop: true });
     assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), true);
     assert.equal(env.sidebarBtn.getAttribute('aria-expanded'), 'false');
 
