@@ -398,7 +398,11 @@ class FullStackFinalizationAuditTest extends TestCase
 
         $teacherQr = (string) file_get_contents(resource_path('views/teacher/qr.blade.php'));
         $this->assertStringContainsString('escapeHtml(rawName)', $teacherQr);
-        $this->assertStringContainsString('escapeHtml(clockin.student_number', $teacherQr);
+        $this->assertStringContainsString('js/live-attendance-monitor.js', $teacherQr);
+        $monitor = (string) file_get_contents(public_path('js/live-attendance-monitor.js'));
+        $this->assertStringContainsString('const safeId = escapeHtml(student.student_number);', $monitor);
+        $this->assertStringContainsString("ID: ' + safeId + '</div>'", $monitor);
+        $this->assertStringContainsString("ID: ' + safeId + '</span>'", $monitor);
     }
 
     private function hasNestedFormTags(string $html): bool

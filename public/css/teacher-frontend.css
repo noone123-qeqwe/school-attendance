@@ -817,7 +817,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 
 .tf-notif-dropdown {
     position: fixed;
-    top: calc(var(--tf-topbar-h) + env(safe-area-inset-top, 0px) + 8px);
+    top: calc(var(--tf-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)) + 8px);
     right: 24px;
     width: 340px;
     max-width: calc(100vw - 24px);
@@ -1617,7 +1617,7 @@ body.tf-body .adm-table tbody td {
 .tf-modal-card {
     width: 100%;
     max-width: 480px;
-    max-height: 82vh;
+    max-height: calc(var(--oc-usable-h, 100vh) * 0.82);
     overflow-y: auto;
     background: var(--tf-surface);
     border: 1px solid var(--tf-border-strong);

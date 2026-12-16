@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="oc-scroll-page">
 <head>
     @include('partials.alert-banner-assets')
     <meta charset="UTF-8">
@@ -11,6 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
+    <link rel="stylesheet" href="{{ asset('css/pwa-ui.css') }}?v={{ filemtime(public_path('css/pwa-ui.css')) }}">
+    <script @cspNonce src="{{ asset('js/viewport-lock.js') }}?v={{ filemtime(public_path('js/viewport-lock.js')) }}"></script>
     <style>
         :root {
             --primary-accent: #4E1C28;
@@ -30,11 +32,12 @@
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             background: radial-gradient(640px circle at 15% 0%, rgba(119, 72, 82, 0.28), transparent 60%), #0E0709;
             color: var(--text-main);
-            min-height: 100dvh;
+            min-height: var(--oc-lvh-fallback, 100lvh);
             display: flex;
-            align-items: center;
+            align-items: safe center;
             justify-content: center;
-            padding: 24px 16px;
+            padding: max(24px, var(--oc-sat-static, 0px)) max(16px, var(--oc-sar-static, 0px))
+                max(24px, var(--oc-sab-static, 0px)) max(16px, var(--oc-sal-static, 0px));
             margin: 0;
         }
 

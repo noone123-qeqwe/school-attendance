@@ -140,8 +140,8 @@ table th {
     .content-pad,
     .container-fluid,
     .p-4 {
-        padding-left: max(16px, env(safe-area-inset-left)) !important;
-        padding-right: max(16px, env(safe-area-inset-right)) !important;
+        padding-left: max(16px, var(--sal, env(safe-area-inset-left))) !important;
+        padding-right: max(16px, var(--sar, env(safe-area-inset-right))) !important;
     }
 
     .content-pad {
@@ -149,7 +149,7 @@ table th {
     }
 
     .top-header {
-        padding-inline: max(12px, env(safe-area-inset-left));
+        padding-inline: max(12px, var(--sal, env(safe-area-inset-left)));
     }
 
     .header-page-sub {
@@ -216,9 +216,9 @@ table th {
 
     /* Dedicated mobile shell */
     .mobile-app {
-        padding-left: max(16px, env(safe-area-inset-left));
-        padding-right: max(16px, env(safe-area-inset-right));
-        padding-bottom: calc(var(--bottom-nav-height, 64px) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 28px);
+        padding-left: max(16px, var(--sal, env(safe-area-inset-left)));
+        padding-right: max(16px, var(--sar, env(safe-area-inset-right)));
+        padding-bottom: calc(var(--bottom-nav-height, 64px) + var(--safe-bottom, var(--sab, env(safe-area-inset-bottom, 0px))) + 28px);
     }
 
     .mobile-header {
@@ -392,7 +392,7 @@ table th {
 }
 
 .modal-content {
-    max-height: calc(100dvh - 32px);
+    max-height: calc(var(--oc-usable-h, 100dvh) - 32px);
 }
 
 .modal-body {
@@ -415,7 +415,7 @@ table th {
 
 @media (max-width: 768px) {
     .main-content > .page-enter {
-        padding: 16px max(18px, env(safe-area-inset-right)) 28px max(18px, env(safe-area-inset-left)) !important;
+        padding: 16px max(18px, var(--sar, env(safe-area-inset-right))) 28px max(18px, var(--sal, env(safe-area-inset-left))) !important;
     }
 
     .header-left,
@@ -472,7 +472,7 @@ table th {
     }
 
     .modal-content {
-        max-height: calc(100dvh - 16px);
+        max-height: calc(var(--oc-usable-h, 100dvh) - 16px);
     }
 
     .modal-header,
@@ -512,7 +512,7 @@ table th {
     left: 0;
     bottom: 0;
     width: min(320px, calc(100vw - 36px));
-    padding: max(24px, env(safe-area-inset-top)) 16px 24px;
+    padding: max(24px, var(--sat, env(safe-area-inset-top))) 16px 24px;
     background: var(--bg-dark, #1a1a1a);
     border-right: 1px solid rgba(207, 164, 111, 0.2);
     box-shadow: 16px 0 40px rgba(0, 0, 0, 0.36);

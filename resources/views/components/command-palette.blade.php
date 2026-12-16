@@ -324,8 +324,8 @@
         var layoutHeight = window.innerHeight || document.documentElement.clientHeight || vvHeight;
         var keyboardOpen = (layoutHeight - vvHeight) > 120;
         overlay.style.setProperty('--cmd-vv-height', vvHeight + 'px');
-        overlay.style.setProperty('--cmd-vv-top', vvTop + 'px');
-        overlay.style.setProperty('--cmd-bottom-inset', keyboardOpen ? '8px' : 'max(12px, env(safe-area-inset-bottom, 12px))');
+        overlay.style.setProperty('--cmd-vv-top', (keyboardOpen ? vvTop : 0) + 'px');
+        overlay.style.setProperty('--cmd-bottom-inset', keyboardOpen ? '8px' : 'max(12px, var(--sab, env(safe-area-inset-bottom, 12px)))');
         document.body.classList.toggle('keyboard-open', keyboardOpen);
     }
 
@@ -338,6 +338,9 @@
     }
 
     function attachViewportListeners() {
+        // In the portal, CSS follows the shared viewport and keyboard state.
+        // Keep standalone embeds working when the shell script is absent.
+        if (window.__ocViewportLock) return;
         syncViewportMetrics();
         if (viewportListenersAttached) return;
         viewportListenersAttached = true;
@@ -364,7 +367,7 @@
         overlay.style.removeProperty('--cmd-vv-height');
         overlay.style.removeProperty('--cmd-vv-top');
         overlay.style.removeProperty('--cmd-bottom-inset');
-        document.body.classList.remove('keyboard-open');
+        if (!window.__ocViewportLock) document.body.classList.remove('keyboard-open');
     }
 
     function safePaletteUrl(raw) {

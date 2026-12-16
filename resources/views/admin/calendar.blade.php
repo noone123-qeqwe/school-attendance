@@ -576,7 +576,7 @@
     }
     .hcal-modal-body {
         padding: 18px 20px;
-        max-height: 62dvh;
+        max-height: calc(var(--oc-usable-h, 100dvh) * 0.62);
         overflow-y: auto;
     }
     .hcal-modal-footer {

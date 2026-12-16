@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="oc-scroll-page">
 <head>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
@@ -38,8 +38,8 @@
 </header>
 
 <!-- Footer Info Modals -->
-<div id="footerModalOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:99999;backdrop-filter:blur(6px);opacity:0;transition:opacity 0.25s;">
-    <div id="footerModalContent" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.95);background:linear-gradient(145deg,#1a1218 0%,#0d0a0f 100%);border:1px solid rgba(207,164,111,0.25);border-radius:20px;padding:32px;max-width:520px;width:92%;max-height:80vh;overflow-y:auto;color:#f3e7cd;box-shadow:0 25px 60px rgba(0,0,0,0.5);transition:transform 0.25s;">
+<div id="footerModalOverlay" style="display:none;position:fixed;inset:0;height:var(--oc-usable-h,auto);background:rgba(0,0,0,0.65);z-index:99999;backdrop-filter:blur(6px);opacity:0;transition:opacity 0.25s;">
+    <div id="footerModalContent" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.95);background:linear-gradient(145deg,#1a1218 0%,#0d0a0f 100%);border:1px solid rgba(207,164,111,0.25);border-radius:20px;padding:32px;max-width:520px;width:92%;max-height:80%;overflow-y:auto;color:#f3e7cd;box-shadow:0 25px 60px rgba(0,0,0,0.5);transition:transform 0.25s;">
         <button type="button" id="footerModalCloseBtn" aria-label="Close" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,0.08);border:none;color:#b39b82;width:32px;height:32px;border-radius:50%;font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
         <div id="footerModalBody"></div>
     </div>
@@ -2944,123 +2944,6 @@ if (forgotLinkElem) {
     forgotLinkElem.addEventListener('focus', updateForgotHref);
     forgotLinkElem.addEventListener('touchstart', updateForgotHref);
 }
-
-// ── Mobile Keyboard Stability Handler (Preserves Static Viewport & Safe-Area Lock) ──
-(function() {
-    var docEl = document.documentElement;
-    var baselineHeight = window.innerHeight || docEl.clientHeight;
-    var lastOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
-        (window.screen.orientation.type.includes('landscape') ? 'landscape' : 'portrait') :
-        (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait');
-
-    function isTextEntryFocused() {
-        var active = document.activeElement;
-        if (!active || !active.matches) return false;
-        return active.matches('textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"])');
-    }
-
-    function ensureFocusedInputVisible(el) {
-        if (!el || !isTextEntryFocused()) return;
-        var vv = window.visualViewport;
-        var visibleH = vv ? vv.height : window.innerHeight;
-        var rect = el.getBoundingClientRect();
-        if (rect.top < 16 || rect.bottom > visibleH - 16) {
-            try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (ex) {}
-        }
-    }
-
-    function syncViewportState() {
-        var vv = window.visualViewport;
-        var visibleH = vv ? vv.height : window.innerHeight;
-        var textFocused = isTextEntryFocused();
-
-        // Update baseline when no keyboard is active so bar show/hide stays calibrated
-        if (!textFocused && visibleH > 0) {
-            baselineHeight = Math.max(window.innerHeight || visibleH, visibleH);
-        }
-
-        var isKeyboard = textFocused && (baselineHeight - visibleH > 140);
-        document.body.classList.toggle('keyboard-open', isKeyboard);
-
-        if (isKeyboard && document.activeElement) {
-            setTimeout(function() {
-                ensureFocusedInputVisible(document.activeElement);
-            }, 80);
-        } else if (!textFocused && docEl.scrollHeight <= (window.innerHeight || visibleH) + 2 && window.scrollY > 0) {
-            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-        }
-    }
-
-    function onOrientationChange() {
-        setTimeout(function() {
-            var newOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
-                (window.screen.orientation.type.includes('landscape') ? 'landscape' : 'portrait') :
-                (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait');
-            if (newOrientation !== lastOrientation) {
-                lastOrientation = newOrientation;
-                baselineHeight = window.innerHeight || docEl.clientHeight;
-                syncViewportState();
-            }
-        }, 250);
-    }
-
-    // Track real document scroll so returning from Android notification shade restores cleanly
-    var savedScrollY = 0;
-    function trackScroll() {
-        savedScrollY = window.scrollY || docEl.scrollTop || 0;
-    }
-    window.addEventListener('scroll', trackScroll, { passive: true });
-
-    function restoreViewportAfterSystemPanel() {
-        syncViewportState();
-        var visibleH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-        if (!isTextEntryFocused() && docEl.scrollHeight <= (window.innerHeight || visibleH) + 2) {
-            if ((window.scrollY || docEl.scrollTop || 0) !== 0) {
-                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-            }
-            savedScrollY = 0;
-        } else if (savedScrollY > 0 && Math.abs((window.scrollY || docEl.scrollTop || 0) - savedScrollY) > 2) {
-            window.scrollTo({ top: savedScrollY, behavior: 'instant' });
-        }
-    }
-
-    document.addEventListener('focusin', function(e) {
-        if (e.target && e.target.matches && e.target.matches('textarea, select, input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="reset"])')) {
-            setTimeout(function() {
-                syncViewportState();
-                ensureFocusedInputVisible(e.target);
-            }, 220);
-        }
-    }, { passive: true });
-
-    document.addEventListener('focusout', function() {
-        setTimeout(syncViewportState, 140);
-    }, { passive: true });
-
-    window.addEventListener('orientationchange', onOrientationChange, { passive: true });
-    if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', syncViewportState, { passive: true });
-    }
-    window.addEventListener('resize', syncViewportState, { passive: true });
-
-    document.addEventListener('visibilitychange', function() {
-        if (!document.hidden) {
-            requestAnimationFrame(restoreViewportAfterSystemPanel);
-        } else {
-            trackScroll();
-        }
-    }, { passive: true });
-
-    window.addEventListener('focus', function() {
-        requestAnimationFrame(restoreViewportAfterSystemPanel);
-    }, { passive: true });
-
-    window.addEventListener('pageshow', function() {
-        requestAnimationFrame(restoreViewportAfterSystemPanel);
-    }, { passive: true });
-
-    syncViewportState();
-})();
 
 // ── Real-time Login Version Badge Synchronization ──
 (function() {

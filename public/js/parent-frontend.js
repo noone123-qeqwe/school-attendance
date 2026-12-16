@@ -2,7 +2,7 @@
  * Smart Classroom Attendance — Parent & Guardian Portal Frontend Runtime
  * Dark Oxblood Design System: collapsible desktop sidebar, global child switcher,
  * Linear Command Palette (Ctrl+K), accessible modals with focus trap & confirm dialog,
- * notification bell dropdown polling with Reverb backoff, keyboard detection,
+ * notification bell dropdown polling with Reverb backoff,
  * instant nav progress bar, and semantic toasts.
  */
 (function () {
@@ -534,51 +534,9 @@
 
     window.addEventListener('pageshow', clearNavBar);
 
-    /* ── 9. Mobile Virtual Keyboard Detection ─────────────────────────────── */
-    function initKeyboardDetection() {
-        const isMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
-        const isTextField = (el) => {
-            if (!el || !(el instanceof HTMLElement)) return false;
-            if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
-            if (el.tagName === 'INPUT') {
-                const t = (el.type || 'text').toLowerCase();
-                return !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'hidden'].includes(t);
-            }
-            return false;
-        };
-
-        let baselineHeight = window.innerHeight;
-        const syncKeyboardClass = () => {
-            if (!isMobile()) {
-                document.body.classList.remove('keyboard-open');
-                return;
-            }
-            const activeIsInput = isTextField(document.activeElement);
-            const vv = window.visualViewport;
-            const shrunk = vv ? (baselineHeight - vv.height > 120) : false;
-            document.body.classList.toggle('keyboard-open', activeIsInput && (shrunk || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)));
-        };
-
-        window.visualViewport?.addEventListener('resize', () => {
-            if (window.visualViewport.height > baselineHeight) {
-                baselineHeight = window.visualViewport.height;
-            }
-            syncKeyboardClass();
-        });
-        document.addEventListener('focusin', (e) => {
-            if (isMobile() && isTextField(e.target)) {
-                setTimeout(syncKeyboardClass, 80);
-            }
-        });
-        document.addEventListener('focusout', () => {
-            setTimeout(syncKeyboardClass, 120);
-        });
-    }
-
     /* ── 10. Initialization ───────────────────────────────────────────────── */
     document.addEventListener('DOMContentLoaded', function () {
         enforceDarkOxblood();
-        initKeyboardDetection();
 
         const isApple = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform || navigator.userAgent);
         const modKey = document.getElementById('headerSearchModKey');

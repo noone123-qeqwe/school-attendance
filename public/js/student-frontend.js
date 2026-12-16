@@ -742,35 +742,6 @@
             if (document.visibilityState === 'hidden') window.sfStopNavProgress();
         });
 
-        // Mobile Virtual Keyboard Guard (only when an editable field owns focus)
-        if (window.visualViewport) {
-            let baselineH = window.innerHeight;
-            const isEditableField = (el) => {
-                if (!el || !(el instanceof HTMLElement)) return false;
-                if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable) return true;
-                if (el.tagName === 'INPUT') {
-                    const t = (el.type || 'text').toLowerCase();
-                    return !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'hidden'].includes(t);
-                }
-                return false;
-            };
-            const syncSfKeyboard = () => {
-                const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
-                const activeEditable = isEditableField(document.activeElement);
-                const vvH = window.visualViewport.height;
-                if (!activeEditable && vvH > 0) {
-                    baselineH = Math.max(window.innerHeight || vvH, vvH);
-                }
-                document.body.classList.toggle('keyboard-open', Boolean(isMobile && activeEditable && (baselineH - vvH > 140)));
-            };
-            window.visualViewport.addEventListener('resize', syncSfKeyboard, { passive: true });
-            document.addEventListener('focusin', syncSfKeyboard, { passive: true });
-            document.addEventListener('focusout', () => setTimeout(syncSfKeyboard, 120), { passive: true });
-            document.addEventListener('visibilitychange', () => {
-                if (!document.hidden) requestAnimationFrame(syncSfKeyboard);
-            }, { passive: true });
-        }
-
         // Unread dot is already server-rendered by SidebarComposer, and opening the bell
         // fetches immediately; poll every 120s only while tab is visible and Reverb WS isn't connected.
         if (document.body.dataset.notifPollUrl) {

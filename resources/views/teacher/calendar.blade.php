@@ -172,7 +172,7 @@
         /* Mobile Calendar Header (offset cleanly below sticky .tf-topbar) */
         .holiday-dashboard .glass-card .adm-card-head {
             position: sticky !important;
-            top: calc(56px + env(safe-area-inset-top, 0px)) !important;
+            top: calc(56px + var(--sat, env(safe-area-inset-top, 0px))) !important;
             z-index: 100 !important;
             flex-direction: row !important;
             gap: 10px !important;
@@ -388,7 +388,7 @@
         #eventDetailModal .modal-dialog-centered {
             margin: 0 !important;
             max-width: 100% !important;
-            height: 100dvh !important;
+            height: var(--oc-usable-h, 100dvh) !important;
             display: flex !important;
             align-items: flex-end !important;
         }
@@ -397,8 +397,8 @@
             border-radius: 24px 24px 0 0 !important;
             margin: 0 !important;
             width: 100% !important;
-            max-height: 80dvh !important;
-            padding-bottom: env(safe-area-inset-bottom, 0px);
+            max-height: calc(var(--oc-usable-h, 100dvh) * 0.8) !important;
+            padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px));
         }
 
         #eventDetailModal .event-modal-header {
@@ -427,7 +427,7 @@
 
         #eventDetailModal .event-modal-body {
             padding: 20px 24px 32px !important;
-            max-height: calc(80dvh - 100px) !important;
+            max-height: calc(var(--oc-usable-h, 100dvh) * 0.8 - 100px) !important;
             overflow-y: auto !important;
             -webkit-overflow-scrolling: touch !important;
         }
@@ -455,7 +455,7 @@
         /* Swipe hint positioned cleanly above .tf-bottom-nav */
         .swipe-hint {
             position: fixed;
-            bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+            bottom: calc(92px + var(--sab, env(safe-area-inset-bottom, 0px)));
             left: 50%;
             transform: translateX(-50%);
             background: var(--tf-surface-2);

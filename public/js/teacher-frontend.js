@@ -2,7 +2,7 @@
  * Smart Classroom Attendance — Teacher Portal Frontend Runtime
  * Dark Oxblood single-theme runtime: collapsible desktop sidebar,
  * Linear Command Palette (Ctrl+K), notification bell polling & error recovery,
- * focus-trapped modals, reusable confirm/note dialog, Android keyboard guard,
+ * focus-trapped modals, reusable confirm/note dialog,
  * nav progress bar with safety timeout, and unified toast engine.
  */
 (function () {
@@ -484,39 +484,9 @@
 
     window.addEventListener('pageshow', resetNavProgress);
 
-    /* ── 8. Android Virtual Keyboard Guard ────────────────────────────────── */
-    function initKeyboardGuard() {
-        if (!window.visualViewport) return;
-        let baselineH = window.innerHeight;
-        const syncKeyboard = () => {
-            const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
-            const active = document.activeElement;
-            const isField = Boolean(active && (
-                /^(TEXTAREA|SELECT)$/.test(active.tagName) ||
-                active.isContentEditable ||
-                (active.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'hidden'].includes((active.type || 'text').toLowerCase()))
-            ));
-            const vvH = window.visualViewport.height;
-            const lockedH = window.__ocViewportLock && typeof window.__ocViewportLock.getLockedHeight === 'function'
-                ? window.__ocViewportLock.getLockedHeight()
-                : 0;
-            if (!isField && vvH > 0) {
-                baselineH = Math.max(window.innerHeight || vvH, vvH, lockedH || 0);
-            }
-            const refH = Math.max(baselineH, window.innerHeight || 0, lockedH || 0);
-            document.body.classList.toggle('keyboard-open', Boolean(isMobile && isField && (refH - vvH > 120)));
-        };
-        window.visualViewport.addEventListener('resize', syncKeyboard, { passive: true });
-        document.addEventListener('focusin', syncKeyboard, { passive: true });
-        document.addEventListener('focusout', () => {
-            setTimeout(syncKeyboard, 140);
-        }, { passive: true });
-    }
-
     /* ── 9. Global Boot & Event Wiring ────────────────────────────────────── */
     document.addEventListener('DOMContentLoaded', () => {
         enforceDarkOxblood();
-        initKeyboardGuard();
 
         try {
             if (!window.matchMedia('(max-width: 767.98px)').matches && localStorage.getItem(SIDEBAR_KEY) === 'true') {

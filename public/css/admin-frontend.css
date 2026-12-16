@@ -1807,7 +1807,7 @@ a.af-kpi-card:hover {
 .af-modal-card {
     width: 100%;
     max-width: 460px;
-    max-height: 82dvh;
+    max-height: calc(var(--oc-usable-h, 100vh) * 0.82);
     overflow-y: auto;
     background: var(--af-surface);
     border: 1px solid var(--af-border-strong);

@@ -752,7 +752,7 @@
     .outside-range-btn-text:hover { color: #ffffff; }
 
     @media (max-width: 600px) {
-        .verify-wrapper { padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+        .verify-wrapper { padding: max(12px, var(--sat, env(safe-area-inset-top))) max(12px, var(--sar, env(safe-area-inset-right))) max(18px, var(--sab, env(safe-area-inset-bottom))) max(12px, var(--sal, env(safe-area-inset-left))); }
         .verify-card { border-radius: 20px; }
         .camera-viewport-card { height: clamp(250px, 41svh, 380px); border-radius: 16px; }
         .face-oval-guide { width: clamp(145px, 44vw, 180px); height: clamp(185px, 30svh, 235px); }

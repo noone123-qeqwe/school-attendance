@@ -78,7 +78,7 @@
             inset: 0;
             width: 100%;
             height: 100%;
-            height: var(--oc-stable-h, 100lvh);
+            height: var(--oc-lvh-fallback, 100lvh);
             min-height: 100%;
             object-fit: cover;
             object-position: center center;

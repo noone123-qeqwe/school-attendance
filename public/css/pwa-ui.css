@@ -9,10 +9,24 @@
         overscroll-behavior-x: none !important;
     }
 
+    /* Authentication pages have a single scroll owner. A transient reduction
+       in the browser viewport must not create a second document scrollbar. */
+    html.oc-vh-locked.oc-scroll-page {
+        overflow: hidden;
+    }
+    html.oc-vh-locked.oc-scroll-page > body {
+        position: fixed;
+        inset: 0 0 auto;
+        height: var(--oc-usable-h, var(--oc-stable-h, 100vh));
+        min-height: 0;
+        overflow-y: auto;
+        scroll-padding-block: inherit;
+    }
+
     /* PWA Install Banners & Overlays — Option A Dark Oxblood */
     .pwa-install-banner {
         position: fixed;
-        bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(100% - var(--oc-usable-h, 100%) + 20px + var(--sab, env(safe-area-inset-bottom, 0px)));
         left: 14px;
         right: 14px;
         max-width: 440px;
@@ -106,6 +120,7 @@
     /* ── Redesigned Mobile App Download & Installation Modal ── */
     .pwa-ios-modal {
         position: fixed;
+        height: var(--oc-usable-h, auto);
         inset: 0;
         background: rgba(0, 0, 0, 0.78);
         backdrop-filter: blur(14px);
@@ -130,14 +145,14 @@
         border: 1.5px solid rgba(207, 164, 111, 0.35);
         border-bottom: none;
         border-radius: 26px 26px 0 0;
-        padding: 16px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+        padding: 16px 18px calc(24px + var(--sab, env(safe-area-inset-bottom, 0px)));
         max-width: 440px;
         width: 100%;
         color: #F3E7CD;
         text-align: center;
         box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.75);
         position: relative;
-        max-height: min(90dvh, 640px);
+        max-height: min(calc(var(--oc-usable-h, 100vh) * 0.9), 640px);
         overflow-y: auto;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
@@ -568,7 +583,7 @@
     /* Connectivity & Install Toast — Frosted Obsidian-Oxblood Card */
     .pwa-network-toast {
         position: fixed;
-        top: max(14px, env(safe-area-inset-top, 14px));
+        top: max(14px, var(--sat, env(safe-area-inset-top, 14px)));
         left: 50%;
         width: min(calc(100vw - 24px), 388px);
         transform: translateX(-50%) translateY(-24px) scale(0.96);
@@ -749,7 +764,7 @@
     @keyframes ptr-spin { to { transform: rotate(360deg); } }
     .pwa-update-banner {
         position: fixed !important;
-        top: 50% !important;
+        top: calc(var(--oc-usable-h, 100%) / 2) !important;
         left: 50% !important;
         transform: translate(-50%, -50%) !important;
         width: calc(100vw - 32px) !important;
@@ -763,7 +778,7 @@
         flex-direction: column !important;
         animation: pwaSlideUpEnterprise 0.38s cubic-bezier(0.16,1,0.3,1) !important;
         overflow: hidden !important;
-        max-height: calc(100dvh - 48px) !important;
+        max-height: calc(var(--oc-usable-h, 100dvh) - 48px) !important;
         box-sizing: border-box !important;
     }
     .pwa-update-banner.show {
@@ -774,11 +789,11 @@
     .pwa-update-banner[data-update-mode] { overflow-y: auto !important; overscroll-behavior: contain; }
     .pwa-update-banner[data-update-mode="announcement"] {
         top: auto !important;
-        bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important;
+        bottom: calc(100% - var(--oc-usable-h, 100%) + 100px + var(--sab, env(safe-area-inset-bottom, 0px))) !important;
         transform: translateX(-50%) !important;
         animation: none !important;
         border-radius: 16px !important;
-        max-height: calc(100dvh - 180px) !important;
+        max-height: calc(var(--oc-usable-h, 100dvh) - 180px) !important;
     }
     .pwa-update-banner[data-update-mode="announcement"] .pwa-update-inner { padding: 16px; gap: 14px; }
     .pwa-update-banner[data-update-mode="announcement"] .pwa-update-icon-container,
@@ -786,7 +801,7 @@
     .pwa-update-banner[data-update-mode="announcement"] .pwa-update-accent-bar { animation: none; }
     .pwa-update-banner[data-update-mode="announcement"] .pwa-update-title { font-size: 1rem; }
     @media (min-width: 769px) {
-        .pwa-update-banner[data-update-mode="announcement"] { bottom: 24px !important; }
+        .pwa-update-banner[data-update-mode="announcement"] { bottom: calc(100% - var(--oc-usable-h, 100%) + 24px) !important; }
     }
     .pwa-update-banner[data-update-mode="announcement"] .pwa-update-glow,
     .pwa-update-banner[data-update-mode="announcement"] .pwa-update-icon-glow-ring {
@@ -887,7 +902,7 @@
     .pwa-btn-arrow-icon { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
     .pwa-btn-update-apply:hover .pwa-btn-arrow-icon { transform: translateX(3px); }
     .pwa-update-pill {
-        position: fixed !important; top: max(16px, env(safe-area-inset-top, 16px)) !important;
+        position: fixed !important; top: max(16px, var(--sat, env(safe-area-inset-top, 16px))) !important;
         left: 50% !important; transform: translateX(-50%) translateY(-70px) !important;
         background: rgba(20,14,14,0.96) !important; border: 1px solid rgba(212,175,55,0.38) !important;
         border-radius: 99px !important; padding: 8px 16px !important; display: none;

@@ -11,6 +11,10 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
     const vvListeners = { resize: [] };
     let currentInsets = Object.assign({ top: 32, right: 0, bottom: 24, left: 0 }, initialInsets || {});
     let timeoutQueue = [];
+    const flushTimers = () => {
+        while (timeoutQueue.length) timeoutQueue.shift()();
+    };
+    let styleWrites = 0;
 
     const classes = new Set();
     const bodyClasses = new Set(['sf-body']);
@@ -24,7 +28,7 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
             contains: (c) => classes.has(c),
         },
         style: {
-            setProperty: (k, v) => { cssVars[k] = String(v); },
+            setProperty: (k, v) => { styleWrites++; cssVars[k] = String(v); },
             getPropertyValue: (k) => cssVars[k] || '',
         },
     };
@@ -95,6 +99,11 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
         doc,
         cssVars,
         bodyClasses,
+        styleWrites: () => styleWrites,
+        fireDocumentEvent: event => {
+            docListeners[event].forEach(fn => fn({ target: doc.activeElement }));
+            flushTimers();
+        },
         setInsets: (next) => { currentInsets = Object.assign({}, currentInsets, next); },
         fireDomReady: () => {
             docListeners.DOMContentLoaded.forEach((fn) => fn());
@@ -122,13 +131,69 @@ function createMockEnv(initialWidth, initialHeight, initialInsets) {
             visualViewport.height = h;
             win.screen.orientation.type = w > h ? 'landscape-primary' : 'portrait-primary';
             listeners.orientationchange.forEach((fn) => fn());
-            while (timeoutQueue.length) {
-                const fn = timeoutQueue.shift();
-                fn();
-            }
+            flushTimers();
         },
     };
 }
+
+test('repeated status, navigation and resume events leave the captured shell untouched', () => {
+    const env = createMockEnv(384, 854);
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+    env.doc.activeElement = { tagName: 'INPUT', type: 'text' };
+    const writes = env.styleWrites();
+    for (let i = 0; i < 20; i++) {
+        for (const h of [813, 765, 806, 854]) {
+            env.fireResize(384, h);
+            env.fireVisualViewportResize(h);
+            env.fireDocumentEvent('visibilitychange');
+            assert.equal(api.getUsableHeight(), 854);
+            assert.equal(api.isKeyboardOpen(), false);
+        }
+    }
+    assert.equal(env.styleWrites(), writes);
+});
+
+test('fullscreen, window resize and orientation changes establish fresh bounds', () => {
+    const env = createMockEnv(390, 760);
+    env.win.screen.height = 844;
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+    env.doc.fullscreenElement = env.doc.documentElement;
+    env.fireResize(390, 844);
+    env.fireDocumentEvent('fullscreenchange');
+    assert.equal(api.getUsableHeight(), 844);
+    env.doc.fullscreenElement = null;
+    env.fireResize(390, 760);
+    env.fireDocumentEvent('fullscreenchange');
+    assert.equal(api.getUsableHeight(), 760);
+    env.win.screen.height = 520;
+    env.fireResize(390, 520);
+    assert.equal(api.getUsableHeight(), 520);
+    env.fireOrientationChange(844, 390);
+    assert.equal(api.getUsableHeight(), 390);
+    assert.equal(api.getLockedOrientation(), 'landscape');
+});
+
+test('tablet keyboard changes the usable height while zoom and hardware keyboard focus do not', () => {
+    const env = createMockEnv(820, 1080);
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+    env.doc.activeElement = { tagName: 'TEXTAREA' };
+    env.fireDocumentEvent('focusin');
+    assert.equal(api.isKeyboardOpen(), false);
+    env.win.visualViewport.scale = 2;
+    env.fireVisualViewportResize(540);
+    assert.equal(api.isKeyboardOpen(), false);
+    env.win.visualViewport.scale = 1;
+    env.fireVisualViewportResize(680);
+    assert.equal(api.getUsableHeight(), 680);
+    assert.equal(api.getLockedHeight(), 1080);
+    env.doc.activeElement = null;
+    env.fireDocumentEvent('focusout');
+    assert.equal(api.getUsableHeight(), 1080);
+    assert.equal(env.bodyClasses.has('keyboard-open'), false);
+});
 
 test('locks initial full height and static safe-area insets and ignores Android status/nav bar vertical resizes', () => {
     const env = createMockEnv(390, 844, { top: 28, right: 0, bottom: 16, left: 0 });
@@ -270,6 +335,8 @@ test('handles virtual keyboard inset cleanly without triggering on system bar sh
         getBoundingClientRect: () => ({ top: 520, bottom: 554 }),
         scrollIntoView: () => { scrolledIntoView = true; },
     };
+    env.fireResize(390, 660);
+    assert.equal(scrolledIntoView, false);
     env.win.visualViewport.height = 500;
     env.fireResize(390, 500);
     assert.equal(env.doc.documentElement.classList.contains('oc-kb-open'), true);

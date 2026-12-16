@@ -195,9 +195,9 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/admin-frontend.js', $adminHtml);
         $adminFrontendCss = file_get_contents(public_path('css/admin-frontend.css'));
         $this->assertIsString($adminFrontendCss);
-        $this->assertStringContainsString('--af-sidebar-w: 280px;', $adminFrontendCss);
+        $this->assertStringContainsString('--af-sidebar-w: 256px;', $adminFrontendCss);
         $this->assertStringContainsString('--af-sidebar-w: 248px;', $adminFrontendCss);
-        $this->assertStringContainsString('--af-sidebar-mini-w: 64px;', $adminFrontendCss);
+        $this->assertStringContainsString('--af-sidebar-mini-w: 72px;', $adminFrontendCss);
         $this->assertStringContainsString('--af-topbar-h: 56px;', $adminFrontendCss);
 
         $this->flushSession();
@@ -207,9 +207,9 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/student-frontend.js', $studentHtml);
         $frontendCss = file_get_contents(public_path('css/student-frontend.css'));
         $this->assertIsString($frontendCss);
-        $this->assertStringContainsString('--sf-sidebar-w: 280px;', $frontendCss);
+        $this->assertStringContainsString('--sf-sidebar-w: 256px;', $frontendCss);
         $this->assertStringContainsString('--sf-sidebar-w: 248px;', $frontendCss);
-        $this->assertStringContainsString('--sf-sidebar-mini-w: 64px;', $frontendCss);
+        $this->assertStringContainsString('--sf-sidebar-mini-w: 72px;', $frontendCss);
         $this->assertStringContainsString('--sf-topbar-h: 56px;', $frontendCss);
 
         $this->flushSession();
@@ -219,9 +219,9 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/teacher-frontend.js', $teacherHtml);
         $teacherFrontendCss = file_get_contents(public_path('css/teacher-frontend.css'));
         $this->assertIsString($teacherFrontendCss);
-        $this->assertStringContainsString('--tf-sidebar-w: 280px;', $teacherFrontendCss);
+        $this->assertStringContainsString('--tf-sidebar-w: 256px;', $teacherFrontendCss);
         $this->assertStringContainsString('--tf-sidebar-w: 248px;', $teacherFrontendCss);
-        $this->assertStringContainsString('--tf-sidebar-mini-w: 64px;', $teacherFrontendCss);
+        $this->assertStringContainsString('--tf-sidebar-mini-w: 72px;', $teacherFrontendCss);
         $this->assertStringContainsString('--tf-topbar-h: 56px;', $teacherFrontendCss);
 
         $this->flushSession();
@@ -231,9 +231,9 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/parent-frontend.js', $parentHtml);
         $parentFrontendCss = file_get_contents(public_path('css/parent-frontend.css'));
         $this->assertIsString($parentFrontendCss);
-        $this->assertStringContainsString('--pf-sidebar-w: 280px;', $parentFrontendCss);
+        $this->assertStringContainsString('--pf-sidebar-w: 256px;', $parentFrontendCss);
         $this->assertStringContainsString('--pf-sidebar-w: 248px;', $parentFrontendCss);
-        $this->assertStringContainsString('--pf-sidebar-mini-w: 64px;', $parentFrontendCss);
+        $this->assertStringContainsString('--pf-sidebar-mini-w: 72px;', $parentFrontendCss);
         $this->assertStringContainsString('--pf-topbar-h: 56px;', $parentFrontendCss);
     }
 }

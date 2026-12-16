@@ -335,6 +335,19 @@ test('empty state hides 0-results header, presents recovery buttons, and restore
     assert.match(h.groupLabel.innerHTML, /Search Results/);
 });
 
+test('portal palette inherits the shared height and leaves keyboard state to the shell', () => {
+    const h = createHarness();
+    h.windowObj.__ocViewportLock = {};
+    h.windowObj.openCommandPalette();
+    h.visualViewport.emitResize(755, 18);
+    assert.equal(h.overlay.style.getPropertyValue('--cmd-vv-height'), '');
+    assert.equal(h.overlay.style.getPropertyValue('--cmd-vv-top'), '');
+    h.documentObj.body.classList.add('keyboard-open');
+    h.visualViewport.emitResize(480, 0);
+    h.windowObj.closeCommandPalette();
+    assert.equal(h.documentObj.body.classList.contains('keyboard-open'), true);
+});
+
 test('mobile visualViewport adjusts overlay height when software keyboard opens and cleans up on close', () => {
     const h = createHarness();
     h.windowObj.openCommandPalette();

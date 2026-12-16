@@ -12,6 +12,13 @@ body.biometric-flow-page {
         var(--bio-canvas);
 }
 
+/* Enrollment uses the student theme without the portal's scrollable main. */
+html.oc-vh-locked body.biometric-flow-page {
+    height: var(--oc-usable-h, var(--oc-stable-h, 100lvh));
+    min-height: 0;
+    overflow-y: auto;
+}
+
 .biometric-flow {
     width: min(100%, 1136px);
     min-width: 0;
@@ -719,7 +726,7 @@ body.biometric-flow-page {
 /* ── Login Biometric Verification Modal (#biometricModal) ─────────────────── */
 #biometricModal {
     box-sizing: border-box;
-    height: auto;
+    height: var(--oc-usable-h, auto);
     min-height: 0;
     padding: max(12px, var(--sat, env(safe-area-inset-top, 0px))) max(12px, var(--sar, env(safe-area-inset-right, 0px))) max(12px, var(--sab, env(safe-area-inset-bottom, 0px))) max(12px, var(--sal, env(safe-area-inset-left, 0px)));
     --bio-accent: #FAF8F5;
@@ -745,7 +752,7 @@ body.biometric-flow-page {
 
 #biometricModal .bio-modal-card {
     box-sizing: border-box;
-    max-height: calc(var(--oc-stable-h, 100lvh) - max(12px, var(--sat, env(safe-area-inset-top, 0px))) - max(12px, var(--sab, env(safe-area-inset-bottom, 0px))));
+    max-height: calc(var(--oc-usable-h, 100lvh) - max(12px, var(--sat, env(safe-area-inset-top, 0px))) - max(12px, var(--sab, env(safe-area-inset-bottom, 0px))));
     padding: clamp(20px, 5vw, 28px);
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 16px;
@@ -1466,7 +1473,7 @@ body.biometric-flow-page {
     #biometricModal .bio-dialog-icon { width: 44px; height: 44px; }
 }
 
-@media (max-height: 660px) and (min-width: 761px) {
+@container login (max-height: 660px) and (min-width: 761px) {
     #biometricModal .bio-auth-visual { display: none; }
     #biometricModal .bio-modal-card { min-height: 0; padding-left: 30px; }
 }

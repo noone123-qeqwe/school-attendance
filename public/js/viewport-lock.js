@@ -15,6 +15,13 @@
         var orientTimer = null;
         var kbBlurTimer = null;
         var wasKbOpen = false;
+        var locked = false;
+        var screenHeight = 0;
+        // Reserve the existing chrome tolerance for keyboard detection and
+        // window managers that also resize the reported display during a swipe.
+        var chromeTolerance = 120;
+        var usableHeight = 0;
+        var lastKeyboardInset = -1;
         var ua = (win.navigator && typeof win.navigator.userAgent === 'string') ? win.navigator.userAgent : '';
         var nativeBridge = win.AndroidDeviceBridge || null;
         var isNativeApp = Boolean(nativeBridge) || /SmartAttendanceApp/i.test(ua);
@@ -22,7 +29,7 @@
 
         function syncImmersiveMode() {
             if (docEl.classList) {
-                docEl.classList.toggle('oc-immersive', isNativeApp || Boolean(fullscreen && fullscreen.matches));
+                docEl.classList.toggle('oc-immersive', isNativeApp || Boolean(doc.fullscreenElement || (fullscreen && fullscreen.matches)));
             }
         }
 
@@ -31,7 +38,7 @@
         }
         syncImmersiveMode();
         if (fullscreen && fullscreen.addEventListener) {
-            fullscreen.addEventListener('change', syncImmersiveMode);
+            fullscreen.addEventListener('change', handleFullscreenChange);
         }
 
         function shouldLockHeight(width) {
@@ -40,6 +47,7 @@
             if (typeof win.matchMedia === 'function') {
                 try {
                     if (win.matchMedia('(pointer: coarse)').matches) return true;
+                    if (win.matchMedia('(pointer: fine)').matches) return false;
                 } catch (_) {}
             }
             return width > 0 && width <= 1024;
@@ -99,17 +107,17 @@
 
         function captureStableHeight() {
             var w = win.innerWidth || docEl.clientWidth || 0;
-            var h = Math.max(
-                Number(win.innerHeight) || 0,
-                Number(docEl.clientHeight) || 0,
-                readNativeStableHeight()
-            );
-            var lockActive = shouldLockHeight(w);
+            // The root may still have the previous orientation's CSS height.
+            // Android rounds to dp and Chromium rounds to CSS pixels. Cover the
+            // last pixel when their conversions differ on fractional densities.
+            var h = Math.max(readNativeStableHeight(), Number(win.innerHeight) || Number(docEl.clientHeight) || 0);
+            locked = shouldLockHeight(w);
+            screenHeight = win.screen && win.screen.height;
             if (h > 0) {
                 lockedHeight = Math.round(h);
                 docEl.style.setProperty('--oc-lvh-fallback', lockedHeight + 'px');
                 if (docEl.classList) {
-                    docEl.classList.toggle('oc-vh-locked', lockActive);
+                    docEl.classList.toggle('oc-vh-locked', locked);
                     docEl.classList.toggle('oc-short-vh', lockedHeight <= 760);
                     docEl.classList.toggle('oc-xshort-vh', lockedHeight <= 640);
                 }
@@ -157,7 +165,7 @@
         function isEditableElement(el) {
             if (!el || !el.tagName) return false;
             var tag = String(el.tagName).toUpperCase();
-            if (tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) return true;
+            if (tag === 'TEXTAREA' || el.isContentEditable) return true;
             if (tag === 'INPUT') {
                 var t = String(el.type || 'text').toLowerCase();
                 return ['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'hidden'].indexOf(t) === -1;
@@ -169,7 +177,7 @@
             if (!doc.body || !doc.body.classList || !docEl.classList) return;
             var cls = doc.body.classList;
             var isPortal = cls.contains('sf-body') || cls.contains('tf-body') || cls.contains('pf-body') || cls.contains('af-body');
-            var isScanner = cls.contains('sf-scanner-mode');
+            var isScanner = cls.contains('sf-scanner-mode') || cls.contains('biometric-flow-page');
             docEl.classList.toggle('oc-mobile-shell', Boolean(isPortal && !isScanner));
         }
 
@@ -195,16 +203,6 @@
 
         function syncKeyboardState() {
             if (!doc.body || !doc.body.classList) return;
-            var isMobile = typeof win.matchMedia === 'function'
-                ? win.matchMedia('(max-width: 767.98px)').matches
-                : ((win.innerWidth || docEl.clientWidth || 0) <= 767);
-            if (!isMobile) {
-                wasKbOpen = false;
-                docEl.style.setProperty('--oc-keyboard-inset', '0px');
-                if (docEl.classList) docEl.classList.remove('oc-kb-open');
-                return;
-            }
-
             var active = doc.activeElement;
             var editable = isEditableElement(active);
             var vv = win.visualViewport;
@@ -212,25 +210,33 @@
             var vvH = vv && Number(vv.height) > 0 ? Number(vv.height) : layoutH;
             var visualDelta = Math.max(0, Math.round(layoutH - vvH));
             var lockedDelta = lockedHeight > 0 ? Math.max(0, Math.round(lockedHeight - vvH)) : 0;
-            var kbOpen = Boolean(editable && (visualDelta > 120 || lockedDelta > 120));
-
-            // Only add bottom scroll clearance when the keyboard overlays the layout viewport
-            // (visualDelta > 120). When the browser or native WebView shrinks the layout container
-            // directly above the keyboard (visualDelta <= 120), the flex shell already fits cleanly.
-            var extraInset = (!isNativeApp && kbOpen && visualDelta > 120) ? visualDelta : 0;
-            docEl.style.setProperty('--oc-keyboard-inset', extraInset + 'px');
-            if (docEl.classList) docEl.classList.toggle('oc-kb-open', kbOpen);
-
-            if (doc.body.classList.contains('af-body')) {
-                doc.body.classList.toggle('af-keyboard-open', kbOpen);
-            } else if (doc.body.classList.contains('sf-body') || doc.body.classList.contains('tf-body') || doc.body.classList.contains('pf-body')) {
-                doc.body.classList.toggle('keyboard-open', kbOpen);
+            // A small chrome delta, hardware-keyboard focus or pinch zoom alone
+            // is not a virtual keyboard. WebViews may resize both viewports.
+            var kbOpen = locked && editable && (!vv || !vv.scale || vv.scale === 1)
+                && Math.max(visualDelta, lockedDelta) > chromeTolerance;
+            var extraInset = !isNativeApp && kbOpen && visualDelta > chromeTolerance ? visualDelta : 0;
+            var nextHeight = kbOpen ? Math.round(vvH) : lockedHeight;
+            var heightChanged = nextHeight !== usableHeight;
+            if (heightChanged) {
+                usableHeight = nextHeight;
+                docEl.style.setProperty('--oc-usable-h', usableHeight + 'px');
+            }
+            if (extraInset !== lastKeyboardInset) {
+                lastKeyboardInset = extraInset;
+                docEl.style.setProperty('--oc-keyboard-inset', extraInset + 'px');
+            }
+            if (kbOpen !== wasKbOpen) {
+                docEl.classList.toggle('oc-kb-open', kbOpen);
+                var keyboardClass = doc.body.classList.contains('af-body') ? 'af-keyboard-open' : 'keyboard-open';
+                doc.body.classList.toggle(keyboardClass, kbOpen);
             }
 
-            if (kbOpen && !wasKbOpen && active) {
+            // The first animation frame can leave the field visible while
+            // the fully expanded keyboard would cover it.
+            if (kbOpen && (heightChanged || !wasKbOpen)) {
                 var reveal = function () {
-                    if (doc.activeElement === active) {
-                        ensureEditableVisible(active, vvH);
+                    if (doc.activeElement === active && usableHeight === nextHeight) {
+                        ensureEditableVisible(active, nextHeight);
                     }
                 };
                 if (typeof win.requestAnimationFrame === 'function') {
@@ -290,13 +296,21 @@
 
         function handleResize() {
             var currentWidth = win.innerWidth || docEl.clientWidth || 0;
-            // A keyboard or transient bars can change viewport height without rotating.
-            // Recalculate locked dimensions only on genuine horizontal width changes.
-            if (lockedHeight && Math.abs(currentWidth - lockedWidth) <= 24) {
+            if (!currentWidth || !win.innerHeight) return;
+            // A real screen change (including a resized display) or a width
+            // change starts a new baseline. Chrome and the IME share the old one.
+            var changedScreen = screenHeight && win.screen && !isEditableElement(doc.activeElement)
+                && Math.abs(screenHeight - win.screen.height) > chromeTolerance;
+            if (!locked || !lockedHeight || currentWidth !== lockedWidth || changedScreen) {
+                lockAll();
+            } else {
                 syncKeyboardState();
-                return;
             }
-            lockAll();
+        }
+
+        function handleFullscreenChange() {
+            syncImmersiveMode();
+            handleOrientationChange();
         }
 
         function handleOrientationChange() {
@@ -309,21 +323,21 @@
 
         // Capture height and native insets synchronously in <head> before first paint
         captureStableHeight();
-        if (!captureStaticSafeAreas()) {
-            doc.addEventListener('DOMContentLoaded', function () {
-                if (!safeAreaCaptured) captureStaticSafeAreas();
-                syncMobileShellClass();
-                syncKeyboardState();
-                initMainScrollRestoration();
-            }, { once: true });
-        } else {
-            doc.addEventListener('DOMContentLoaded', function () {
-                syncMobileShellClass();
-                syncKeyboardState();
-                initMainScrollRestoration();
-            }, { once: true });
-        }
+        usableHeight = lockedHeight;
+        if (usableHeight) docEl.style.setProperty('--oc-usable-h', usableHeight + 'px');
+        captureStaticSafeAreas();
+        doc.addEventListener('DOMContentLoaded', function () {
+            if (!safeAreaCaptured) captureStaticSafeAreas();
+            syncMobileShellClass();
+            syncKeyboardState();
+            initMainScrollRestoration();
+        }, { once: true });
 
+        doc.addEventListener('fullscreenchange', handleFullscreenChange);
+        doc.addEventListener('visibilitychange', function () {
+            if (!doc.hidden) handleResize();
+        });
+        win.addEventListener('pageshow', handleResize);
         win.addEventListener('resize', handleResize, { passive: true });
         win.addEventListener('orientationchange', handleOrientationChange, { passive: true });
         if (win.screen && win.screen.orientation && win.screen.orientation.addEventListener) {
@@ -367,6 +381,8 @@
             refresh: lockAll,
             applyNativeInsets: applyStaticSafeAreas,
             getLockedHeight: function () { return lockedHeight; },
+            getUsableHeight: function () { return usableHeight || lockedHeight; },
+            isKeyboardOpen: function () { return wasKbOpen; },
             getLockedOrientation: function () { return lockedOrientation; },
             isSafeAreaLocked: function () { return safeAreaCaptured; },
             isNativeApp: function () { return isNativeApp; },

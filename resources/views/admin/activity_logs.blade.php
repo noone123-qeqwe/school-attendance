@@ -387,7 +387,7 @@
         border-radius: 20px;
         max-width: 680px;
         width: 100%;
-        max-height: 88vh;
+        max-height: calc(var(--oc-usable-h, 100vh) * 0.88);
         display: flex;
         flex-direction: column;
         box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 30px rgba(207, 164, 111, 0.15);

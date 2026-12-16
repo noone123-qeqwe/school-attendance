@@ -1,7 +1,7 @@
 /* ==========================================================================
    Smart Classroom Attendance — Admin Portal Frontend Runtime
    Dark Oxblood Studio: Accessible Modals, Non-Blocking Confirmations,
-   Sidebar Persistence, Notification Polling, Toasts, Keyboard & Nav Guard
+   Sidebar Persistence, Notification Polling, Toasts, Navigation
    ========================================================================== */
 (function () {
     'use strict';
@@ -637,39 +637,6 @@
             });
             window.addEventListener('pageshow', clearNavProgress);
         }
-
-        // 6. Mobile Virtual Keyboard Detection (Hide Bottom Nav only when typing, never on Android system panels)
-        let afBaselineHeight = window.innerHeight;
-        const syncKeyboardState = () => {
-            if (isDesktop()) {
-                document.body.classList.remove('af-keyboard-open');
-                return;
-            }
-            const active = document.activeElement;
-            const isEditable = Boolean(active && (
-                active.tagName === 'TEXTAREA' ||
-                active.tagName === 'SELECT' ||
-                (active.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'hidden'].includes((active.type || '').toLowerCase())) ||
-                active.isContentEditable
-            ));
-            const vvH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-            if (!isEditable && vvH > 0) {
-                afBaselineHeight = Math.max(window.innerHeight || vvH, vvH);
-            }
-            const viewportShrunk = window.visualViewport
-                ? (afBaselineHeight - vvH > 140)
-                : false;
-            document.body.classList.toggle('af-keyboard-open', Boolean(isEditable && viewportShrunk));
-        };
-
-        document.addEventListener('focusin', syncKeyboardState);
-        document.addEventListener('focusout', () => window.setTimeout(syncKeyboardState, 120));
-        if (window.visualViewport) {
-            window.visualViewport.addEventListener('resize', syncKeyboardState);
-        }
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) window.requestAnimationFrame(syncKeyboardState);
-        });
 
         // 7. Connectivity Toasts
         window.addEventListener('offline', () => {

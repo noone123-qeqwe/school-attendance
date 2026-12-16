@@ -114,10 +114,17 @@ html.oc-vh-locked,
     --oc-stable-h: var(--oc-lvh-fallback, 100lvh);
     --app-height: var(--oc-stable-h);
 }
+/* Center dialogs within the same bounds as the page beneath them. */
+html.oc-vh-locked :is(.sf-modal-backdrop, .tf-modal-backdrop, .af-modal-backdrop,
+                       .pf-modal-backdrop, .lam-modal-backdrop, .modal) {
+    height: var(--oc-usable-h, 100%);
+    box-sizing: border-box;
+}
+
 /* Hold all four portal shells at the captured height while bars overlay them.
    Let the shell fit the resized WebView when the keyboard opens. */
 @media (max-width: 767.98px) {
-    html.oc-mobile-shell.oc-immersive.oc-vh-locked:not(.oc-kb-open) > body {
+    html.oc-mobile-shell.oc-vh-locked:not(.oc-kb-open) > body {
         height: var(--oc-stable-h, 100lvh);
     }
 }

@@ -39,17 +39,18 @@ class LoginPageUiTest extends TestCase
         foreach ($controls as $control) {
             $order[] = strcasecmp(trim($control->textContent), 'OR') === 0 ? 'OR' : $control->getAttribute('id');
         }
-        $this->assertSame(['idInput', 'forgotPasswordLink', 'loginPassword', 'rememberMe', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
+        $this->assertSame(['idInput', 'loginPassword', 'forgotPasswordLink', 'rememberMe', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
     }
 
-    public function test_login_page_offers_fingerprint_face_and_password_methods(): void
+    public function test_login_page_offers_device_passkey_face_and_password_methods(): void
     {
         $response = $this->get(route('login'))->assertOk();
         $response->assertSee('id="bioModalMethodsWrap"', false);
         $response->assertSee('id="bioModalMethodsList"', false);
         $response->assertSee('id="bioModalFaceWrap"', false);
         $response->assertSee('id="bioFaceCameraVideo"', false);
-        $response->assertSee("name: 'Fingerprint verification'", false);
+        $response->assertSee("passkeyName: 'Device passkey'", false);
+        $response->assertSeeInOrder(["id: 'fingerprint'", 'name: copy.passkeyName', 'methods.push(devicePasskeyOption)'], false);
         $response->assertSee("name: 'Face verification'", false);
         $response->assertSee('data-face-login-enabled=', false);
         $response->assertDontSee('Checking biometric options', false);

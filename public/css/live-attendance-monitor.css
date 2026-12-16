@@ -1647,7 +1647,7 @@
 
 .lam-modal-card {
     width: min(100%, 440px);
-    max-height: 90dvh;
+    max-height: calc(var(--oc-usable-h, 100vh) * 0.9);
     overflow-y: auto;
     border-radius: 18px;
     background: linear-gradient(180deg, #1E0E13 0%, #12070A 100%);
@@ -1969,7 +1969,7 @@
 
     .lam-qr-dock:not([hidden]) .lam-qr-dock-card {
         width: min(100%, 440px);
-        max-height: 92dvh;
+        max-height: calc(var(--oc-usable-h, 100vh) * 0.92);
         overflow-y: auto;
     }
 

@@ -26,7 +26,7 @@
     aria-modal="true"
     aria-labelledby="{{ $titleId }}"
     tabindex="-1"
-    style="display: none; position: fixed; inset: 0; z-index: 1050; align-items: center; justify-content: center; padding: 20px; overflow-y: auto;"
+    style="display: none; position: fixed; inset: 0; height: var(--oc-usable-h, auto); box-sizing: border-box; z-index: 1050; align-items: center; justify-content: center; padding: 20px; overflow-y: auto;"
     @if(!$persistent)
         onkeydown="if(event.key==='Escape') closeDsModal('{{ $id }}')"
     @endif
@@ -72,7 +72,7 @@
         @endif
 
         {{-- Modal Body --}}
-        <div style="padding: 24px; max-height: calc(85vh - 140px); overflow-y: auto;">
+        <div style="padding: 24px; max-height: calc(var(--oc-usable-h, 100vh) * 0.85 - 140px); overflow-y: auto;">
             {{ $slot }}
         </div>
 

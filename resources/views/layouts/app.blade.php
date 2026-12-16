@@ -8,7 +8,7 @@
 @include('layouts.admin-shell')
 @else
 <!doctype html>
-<html lang="en">
+<html lang="en" @class(['oc-scroll-page' => !request()->routeIs('mobile.scan')])>
 <head>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
@@ -1242,80 +1242,6 @@
                 }
             });
 
-            // ── Mobile Keyboard Stability Handler (Preserves Static Viewport & Safe-Area Lock) ──
-            (function() {
-                var docEl = document.documentElement;
-                var baselineHeight = window.innerHeight || docEl.clientHeight;
-                var lastOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
-                    (window.screen.orientation.type.includes('landscape') ? 'landscape' : 'portrait') :
-                    (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait');
-
-                function isTextEntryFocused() {
-                    var active = document.activeElement;
-                    if (!active || !active.matches) return false;
-                    return active.matches('textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"])');
-                }
-
-                function syncViewportState() {
-                    var vv = window.visualViewport;
-                    var visibleH = vv ? vv.height : window.innerHeight;
-                    var textFocused = isTextEntryFocused();
-                    if (!textFocused && visibleH > 0) {
-                        baselineHeight = Math.max(window.innerHeight || visibleH, visibleH);
-                    }
-                    var isKeyboard = textFocused && (baselineHeight - visibleH > 140);
-                    document.body.classList.toggle('keyboard-open', isKeyboard);
-                }
-
-                function onOrientationChange() {
-                    setTimeout(function() {
-                        var newOrientation = (window.screen && window.screen.orientation && window.screen.orientation.type) ?
-                            (window.screen.orientation.type.includes('landscape') ? 'landscape' : 'portrait') :
-                            (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait');
-                        if (newOrientation !== lastOrientation) {
-                            lastOrientation = newOrientation;
-                            baselineHeight = window.innerHeight || docEl.clientHeight;
-                            syncViewportState();
-                        }
-                    }, 250);
-                }
-
-                var savedScrollY = 0;
-                function trackScroll() {
-                    savedScrollY = window.scrollY || docEl.scrollTop || 0;
-                }
-                window.addEventListener('scroll', trackScroll, { passive: true });
-
-                function restoreAfterSystemPanel() {
-                    syncViewportState();
-                    if (savedScrollY > 0 && Math.abs((window.scrollY || docEl.scrollTop || 0) - savedScrollY) > 2) {
-                        window.scrollTo({ top: savedScrollY, behavior: 'instant' });
-                    }
-                }
-
-                window.addEventListener('orientationchange', onOrientationChange, { passive: true });
-                if (window.visualViewport) {
-                    window.visualViewport.addEventListener('resize', syncViewportState, { passive: true });
-                }
-                window.addEventListener('resize', syncViewportState, { passive: true });
-                document.addEventListener('focusout', function() {
-                    setTimeout(syncViewportState, 140);
-                }, { passive: true });
-
-                document.addEventListener('visibilitychange', function() {
-                    if (!document.hidden) {
-                        requestAnimationFrame(restoreAfterSystemPanel);
-                    } else {
-                        trackScroll();
-                    }
-                }, { passive: true });
-
-                window.addEventListener('focus', function() {
-                    requestAnimationFrame(restoreAfterSystemPanel);
-                }, { passive: true });
-
-                syncViewportState();
-            })();
 
         });
     </script>

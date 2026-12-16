@@ -3689,7 +3689,7 @@ a.sf-minical-day:hover {
     align-items: center;
     justify-content: center;
     overflow-y: auto;
-    padding: max(20px, env(safe-area-inset-top, 0px)) 16px max(20px, env(safe-area-inset-bottom, 0px));
+    padding: max(20px, var(--sat, env(safe-area-inset-top, 0px))) 16px max(20px, var(--sab, env(safe-area-inset-bottom, 0px)));
     gap: 14px;
 }
 
@@ -3700,7 +3700,7 @@ a.sf-minical-day:hover {
 .sf-modal-card {
     width: 100%;
     max-width: 460px;
-    max-height: min(90dvh, 760px);
+    max-height: min(calc(var(--oc-usable-h, 100vh) * 0.9), 760px);
     background: var(--sf-surface);
     border: 1px solid var(--sf-border-strong);
     border-radius: 16px;
@@ -3822,7 +3822,7 @@ a.sf-minical-day:hover {
     overflow: hidden;
     align-self: center;
     margin-bottom: auto;
-    margin-top: min(11dvh, 92px);
+    margin-top: min(calc(var(--oc-usable-h, 100vh) * 0.11), 92px);
 }
 
 .sf-cmd-input-row {
@@ -4170,7 +4170,7 @@ a.sf-minical-day:hover {
 /* ── PRESENCE GUARDIAN FLOATING DOCK & KEYFRAMES ────────────────────────── */
 .presence-guardian-float {
     position: fixed;
-    right: max(20px, env(safe-area-inset-right, 0px));
+    right: max(20px, var(--sar, env(safe-area-inset-right, 0px)));
     bottom: 24px;
     left: auto;
     transform: none;
@@ -4202,7 +4202,7 @@ body.sf-scanner-mode .presence-guardian-float {
 /* ── LINEAR TOASTS ───────────────────────────────────────────────────────── */
 .sf-toast-container {
     position: fixed;
-    right: max(20px, env(safe-area-inset-right, 0px));
+    right: max(20px, var(--sar, env(safe-area-inset-right, 0px)));
     bottom: 20px;
     z-index: var(--sf-z-toast);
     display: flex;

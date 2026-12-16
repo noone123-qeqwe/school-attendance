@@ -68,7 +68,8 @@ body {
 body::before {
     content: '';
     position: fixed;
-    inset: 0;
+    inset: 0 0 auto;
+    height: var(--oc-stable-h, 100lvh);
     background:
         radial-gradient(720px circle at 50% -6%, rgba(119, 72, 82, 0.24), transparent 62%),
         radial-gradient(560px circle at 95% 98%, rgba(78, 28, 40, 0.24), transparent 58%),

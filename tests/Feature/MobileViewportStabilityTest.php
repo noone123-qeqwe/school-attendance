@@ -68,6 +68,8 @@ class MobileViewportStabilityTest extends TestCase
             $html = $this->get($url)->assertOk()->getContent();
             $this->assertStringContainsString('viewport-fit=cover', $html);
             $this->assertStringContainsString('js/viewport-lock.js', $html);
+            $this->assertStringContainsString('oc-scroll-page', $html);
+            $this->assertStringNotContainsString('function syncViewportState()', $html);
             $this->assertStringNotContainsString("docEl.style.removeProperty(prop)", $html);
             $this->assertStringNotContainsString('interactive-widget=resizes-content', $html);
         }
@@ -78,11 +80,17 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('--oc-keyboard-inset', $tokensCss);
         $this->assertStringContainsString('--oc-stable-h: 100lvh;', $tokensCss);
 
+        $this->assertStringContainsString('html.oc-mobile-shell.oc-vh-locked:not(.oc-kb-open) > body', $tokensCss);
+        $sharedCss = file_get_contents(public_path('css/pwa-ui.css'));
+        $this->assertStringContainsString('html.oc-vh-locked.oc-scroll-page > body', $sharedCss);
+        $this->assertStringContainsString('height: var(--oc-usable-h,', $sharedCss);
+
         $loginCss = file_get_contents(public_path('css/auth-login.css'));
         $this->assertIsString($loginCss);
         $this->assertStringContainsString('position: fixed;', $loginCss);
         $this->assertStringContainsString('inset: 0;', $loginCss);
         $this->assertStringContainsString('var(--oc-stable-h, 100lvh)', $loginCss);
+        $this->assertStringContainsString('@container login', $loginCss);
         $this->assertStringContainsString('html.oc-short-vh .glass-card-inner', $loginCss);
         $this->assertStringNotContainsString('@media (max-height: 760px) and (max-width: 600px)', $loginCss);
 
@@ -114,6 +122,8 @@ class MobileViewportStabilityTest extends TestCase
             $this->assertStringContainsString('overscroll-behavior-y: contain;', $css, "{$cssFile} must contain scroll inside main content");
             $this->assertStringContainsString('var(--oc-keyboard-inset, 0px)', $css, "{$cssFile} must reserve keyboard clearance");
             $this->assertStringContainsString($bodySelector, $css);
+            $script = file_get_contents(public_path('js/'.basename($cssFile, '.css').'.js'));
+            $this->assertStringNotContainsString('visualViewport', $script, "Use the shared keyboard state in {$cssFile}");
             $this->assertStringNotContainsString(
                 "html.oc-vh-locked {$bottomNavSelector} {",
                 $css,

@@ -973,8 +973,8 @@ body.pf-sidebar-collapsed .pf-main-wrap {
 
 .pf-notif-dropdown {
     position: fixed;
-    top: calc(var(--pf-topbar-h) + env(safe-area-inset-top, 0px) + 8px);
-    right: max(18px, env(safe-area-inset-right, 0px));
+    top: calc(var(--pf-topbar-h) + var(--sat, env(safe-area-inset-top, 0px)) + 8px);
+    right: max(18px, var(--sar, env(safe-area-inset-right, 0px)));
     width: 340px;
     max-width: calc(100vw - 24px);
     background: var(--pf-surface);
@@ -3297,7 +3297,7 @@ body.pf-body .ppm-btn-remove {
 .pf-modal-card {
     width: 100%;
     max-width: 480px;
-    max-height: 82dvh;
+    max-height: calc(var(--oc-usable-h, 100vh) * 0.82);
     overflow-y: auto;
     background: var(--pf-surface);
     border: 1px solid var(--pf-border-strong);
@@ -3463,7 +3463,7 @@ body.pf-body .ppm-btn-remove {
 .pf-cmd-card {
     width: 100%;
     max-width: 540px;
-    max-height: min(82dvh, 520px);
+    max-height: min(calc(var(--oc-usable-h, 100vh) * 0.82), 520px);
     display: flex;
     flex-direction: column;
     background: var(--pf-surface);

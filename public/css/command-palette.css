@@ -3,12 +3,13 @@
     display: none;
     position: fixed;
     inset: 0;
+    height: var(--oc-usable-h, auto);
     z-index: 99999;
     background: rgba(14, 10, 10, 0.84);
     align-items: flex-start;
     justify-content: center;
     padding: clamp(16px, 6vh, 56px) 16px clamp(16px, 4vh, 24px);
-    padding: clamp(16px, 6dvh, 56px) 16px clamp(16px, 4dvh, 24px);
+    padding: clamp(16px, calc(var(--oc-usable-h, 100vh) * 0.06), 56px) 16px clamp(16px, calc(var(--oc-usable-h, 100vh) * 0.04), 24px);
     opacity: 0;
     transition: opacity 0.18s ease;
     overscroll-behavior: none;
@@ -35,9 +36,9 @@
     width: min(640px, 100%);
     max-width: 100%;
     height: min(580px, calc(100vh - clamp(48px, 12vh, 104px)));
-    height: min(580px, calc(100dvh - clamp(48px, 12dvh, 104px)));
+    height: min(580px, calc(var(--oc-usable-h, 100dvh) - clamp(48px, calc(var(--oc-usable-h, 100vh) * 0.12), 104px)));
     max-height: calc(100vh - 32px);
-    max-height: calc(100dvh - 32px);
+    max-height: calc(var(--oc-usable-h, 100dvh) - 32px);
     min-height: 0;
     background: #1E1515;
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -595,14 +596,18 @@ body.cmd-palette-open .af-bottom-nav {
 }
 
 @media (max-width: 767.98px) {
+    html.oc-kb-open #cmdPaletteOverlay {
+        --cmd-bottom-inset: 8px;
+    }
+
     #cmdPaletteOverlay.cmd-palette-overlay {
         top: var(--cmd-vv-top, 0px);
         left: 0;
         right: 0;
         bottom: auto;
         height: 100vh;
-        height: var(--cmd-vv-height, 100dvh);
-        padding: max(12px, env(safe-area-inset-top, 0px)) 0 0;
+        height: var(--cmd-vv-height, var(--oc-usable-h, 100dvh));
+        padding: max(12px, var(--sat, env(safe-area-inset-top, 0px))) 0 0;
         align-items: flex-end;
         justify-content: center;
     }
@@ -610,15 +615,15 @@ body.cmd-palette-open .af-bottom-nav {
     #cmdPaletteOverlay .cmd-palette {
         width: 100%;
         max-width: 100%;
-        height: min(680px, calc(var(--cmd-vv-height, 100dvh) - max(14px, env(safe-area-inset-top, 0px))));
-        max-height: calc(var(--cmd-vv-height, 100dvh) - max(8px, env(safe-area-inset-top, 0px)));
+        height: min(680px, calc(var(--cmd-vv-height, var(--oc-usable-h, 100dvh)) - max(14px, var(--sat, env(safe-area-inset-top, 0px)))));
+        max-height: calc(var(--cmd-vv-height, var(--oc-usable-h, 100dvh)) - max(8px, var(--sat, env(safe-area-inset-top, 0px))));
         min-height: 0;
         border-radius: 16px 16px 0 0;
         border-bottom: none;
         border-left: none;
         border-right: none;
         box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.72);
-        padding-bottom: var(--cmd-bottom-inset, max(12px, env(safe-area-inset-bottom, 12px)));
+        padding-bottom: var(--cmd-bottom-inset, max(12px, var(--sab, env(safe-area-inset-bottom, 12px))));
         transform: translateY(100%);
     }
 

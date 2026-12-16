@@ -3,7 +3,7 @@
 @section('portal-title', 'Server Error (500)')
 
 @section('content')
-<div class="d-flex align-items-center justify-content-center" style="min-height: 65vh; padding: 20px;">
+<div class="d-flex align-items-center justify-content-center" style="min-height: calc(var(--oc-usable-h, 100vh) * 0.65); padding: 20px;">
     <div style="max-width: 480px; width: 100%; text-align: center; background: #1E1515; border: 1px solid rgba(255,255,255,0.14); border-top: 2px solid #7A1A1A; border-radius: 16px; padding: 36px 28px;">
         <div style="width: 56px; height: 56px; border-radius: 12px; background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.3); color: #F87171; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; margin: 0 auto 18px;">
             <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>

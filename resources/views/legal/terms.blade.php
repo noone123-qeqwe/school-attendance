@@ -5,7 +5,7 @@
 @section('content')
 <style>
     .legal-wrapper {
-        min-height: calc(100dvh - 70px);
+        min-height: calc(var(--oc-usable-h, 100dvh) - 70px);
         padding: 36px 20px 60px 20px;
         background: radial-gradient(circle at 10% 10%, rgba(216, 179, 92, 0.09), transparent 30%),
                     radial-gradient(circle at 90% 90%, rgba(138, 21, 21, 0.15), transparent 40%),
@@ -106,7 +106,7 @@
         position: sticky;
         top: 85px;
         backdrop-filter: blur(16px);
-        max-height: calc(100dvh - 120px);
+        max-height: calc(var(--oc-usable-h, 100dvh) - 120px);
         overflow-y: auto;
     }
     .legal-toc-title {
