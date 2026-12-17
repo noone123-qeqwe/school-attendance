@@ -290,9 +290,9 @@
         </a>
     </section>
 
-    {{-- ── 6. Asymmetric Two-Column Workspace (Left Main + Right Priority Rail) --}}
+    {{-- ── 6. Teaching Schedule and Support Card Grid ──────────────────────── --}}
     <div class="tf-dash-grid tf-dash-exec-grid">
-        {{-- LEFT MAIN COLUMN: Teaching Schedule --}}
+        {{-- PRIMARY CONTENT: Teaching Schedule --}}
         <div class="tf-dash-main">
             {{-- 6A. Teaching Schedule with Interactive Today / Upcoming / All Tabs --}}
             <section class="tf-card tf-schedule-card" aria-labelledby="teacherTodayHeading">
@@ -456,8 +456,8 @@
             </section>
         </div>
 
-        {{-- RIGHT PRIORITY RAIL: Student Concerns, Pending Reviews, Upcoming Events, Announcements --}}
-        <aside class="tf-dash-rail" aria-label="Teaching priorities">
+        {{-- PRIORITIES & UPDATES: Student Concerns, Reviews, Events, Announcements --}}
+        <aside class="tf-dash-rail" aria-label="Teaching priorities and updates">
             {{-- 6D. Students Requiring Follow-Up --}}
             <section class="tf-card tf-rail-card" id="studentConcernsCard" aria-labelledby="studentConcernsHeading">
                 @if($concernsList->isEmpty())
