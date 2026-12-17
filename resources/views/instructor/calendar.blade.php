@@ -166,7 +166,6 @@
                     <span class="tf-cal-legend-item"><span class="tf-cal-dot is-class"></span> Class</span>
                 </div>
                 <div class="tf-cal-foot-right">
-                    <span class="tf-cal-kbd-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> Days · <kbd>T</kbd> Today</span>
                     <div class="tf-cal-status-msg" id="tfCalStatusWrap" hidden>
                         <span id="tfCalStatusText" role="status"></span>
                         <button type="button" class="tf-btn tf-btn-ghost tf-btn-sm" id="tfCalRetryBtn" hidden>Retry</button>
