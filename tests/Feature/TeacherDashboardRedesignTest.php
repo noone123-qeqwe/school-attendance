@@ -624,6 +624,10 @@ class TeacherDashboardRedesignTest extends TestCase
 
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
             $this->assertStringContainsString('83.3%', $html);
+            $this->assertStringContainsString('tf-kpi-spark', $html);
+            $this->assertStringNotContainsString('id="classesBelowThresholdCard"', $html);
+            $this->assertStringContainsString('data-updates-tab="events"', $html);
+            $this->assertStringContainsString('data-updates-tab="announcements"', $html);
             $this->assertStringContainsString('25.0% vs prior 7d', $html);
             $this->assertStringContainsString('3 awaiting', $html);
             $this->assertStringContainsString('Medical appointment', $html);
@@ -692,6 +696,8 @@ class TeacherDashboardRedesignTest extends TestCase
         $response->assertOk();
 
         $html = $response->getContent();
+        $this->assertStringContainsString('tf-bento-top is-no-focus', $html);
+        $this->assertStringNotContainsString('tf-focus-tile', $html);
         $this->assertStringContainsString('No classes assigned yet', $html);
         $this->assertStringContainsString('Add First Class', $html);
         $this->assertStringNotContainsString('Attendance Overview', $html);
@@ -700,5 +706,84 @@ class TeacherDashboardRedesignTest extends TestCase
         $this->assertStringContainsString('All enrolled students are within attendance thresholds', $html);
         $this->assertStringContainsString('No upcoming meetings, exams, or school holidays in the next 30 days.', $html);
         $this->assertStringContainsString('All caught up', $html);
+    }
+
+    public function test_bento_focus_tile_low_class_watchlist_and_schedule_overflow_cap(): void
+    {
+        $frozenNow = Carbon::create(2026, 12, 14, 9, 30, 0, 'Asia/Manila'); // Monday
+        Carbon::setTestNow($frozenNow);
+
+        try {
+            $teacher = $this->createUser('teacher', ['name' => 'Prof. Bento Lead']);
+            $student = $this->createUser('student', ['name' => 'Marco Enrolled']);
+
+            $subjects = [];
+            for ($i = 1; $i <= 10; $i++) {
+                $code = sprintf('CS%03d', 500 + $i);
+                $sub = Subject::create([
+                    'code' => $code,
+                    'name' => "Course {$i}",
+                    'year_level' => 1,
+                    'semester' => 1,
+                    'instructor_id' => $teacher->id,
+                    'section' => 'A',
+                ]);
+                $sub->enrolledStudents()->attach($student->id);
+                Schedule::create([
+                    'subject_id' => $sub->id,
+                    'day' => 'Monday',
+                    'start_time' => sprintf('%02d:00', 7 + $i),
+                    'end_time' => sprintf('%02d:50', 7 + $i),
+                    'room' => 'Room ' . (100 + $i),
+                ]);
+                $subjects[$i] = $sub;
+            }
+
+            // Live QR on CS501 -> promotes to Focus Tile
+            AttendanceSession::create([
+                'subject_code' => $subjects[1]->code,
+                'created_by' => $teacher->id,
+                'token' => bin2hex(random_bytes(16)),
+                'session_code' => 'BEN501',
+                'expires_at' => $frozenNow->copy()->addMinutes(20),
+                'session_ends_at' => $frozenNow->copy()->addMinutes(20),
+                'active' => true,
+            ]);
+
+            // Low attendance (< 80%) on CS502 -> populates Classes Below 80% watchlist (33%)
+            foreach ([1, 2] as $d) {
+                Attendance::create([
+                    'user_id' => $student->id,
+                    'subject_id' => $subjects[2]->id,
+                    'subject_code' => $subjects[2]->code,
+                    'date' => $frozenNow->copy()->subDays($d)->toDateString(),
+                    'status' => 'Absent',
+                    'excused' => false,
+                ]);
+            }
+            Attendance::create([
+                'user_id' => $student->id,
+                'subject_id' => $subjects[2]->id,
+                'subject_code' => $subjects[2]->code,
+                'date' => $frozenNow->copy()->subDays(3)->toDateString(),
+                'status' => 'Present',
+                'excused' => false,
+            ]);
+
+            $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
+
+            $this->assertStringContainsString('tf-focus-tile is-live', $html);
+            $this->assertStringContainsString('Manage QR &rarr;', $html);
+            $this->assertStringContainsString('tf-kpi-spark', $html);
+            $this->assertStringContainsString('id="classesBelowThresholdCard"', $html);
+            $this->assertStringContainsString('CS502', $html);
+            $this->assertStringContainsString('33%', $html);
+            $this->assertStringContainsString('id="dashScheduleSearch"', $html);
+            $this->assertStringContainsString('id="dashScheduleToggleBtn"', $html);
+            $this->assertStringContainsString('Show 2 more classes', $html);
+            $this->assertSame(2, substr_count($html, 'data-sched-overflow="1"'));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }
