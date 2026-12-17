@@ -1,156 +1,1108 @@
-(function () {
+(function (globalScope) {
     'use strict';
+
+    const TARGET_LUMA = 122;
+    const ACTIVATE_LUMA = 92;
+    const HOLD_LOW_LUMA = 104;
+    const HOLD_HIGH_LUMA = 146;
+    const TRIM_LUMA = 188;
+    const TRIM_RELEASE_LUMA = 158;
+    const HIGHLIGHT_SOFT = 0.08;
+    const HIGHLIGHT_HARD = 0.14;
+    const MIN_BOOST = -0.25;
+    const MAX_BOOST = 1.0;
+
+    const SAMPLE_WIDTH = 64;
+    const SAMPLE_HEIGHT = 48;
+    const INITIAL_SAMPLE_DELAY_MS = 120;
+    const SAMPLE_INTERVAL_MS = 320;
+    const WARMUP_MS = 1000;
+    const MAX_WARMUP_BLANK_FRAMES = 3;
+
+    const EMA_LUMA_ALPHA = 0.32;
+    const EMA_HIGHLIGHT_ALPHA = 0.40;
+    const MIN_HARDWARE_INTERVAL_MS = 650;
+    const NATIVE_BRIGHTNESS_INTERVAL_MS = 450;
+    const FILL_FADE_MS = 420;
+
+    const MAX_EXPOSURE_LIFT_EV = 2.0;
+    const MAX_EXPOSURE_TRIM_EV = 1.0;
+    const MIN_EXPOSURE_DELTA = 0.15;
+    const MAX_HARDWARE_MISMATCHES = 2;
+
+    const NATIVE_FILL_ON_THRESHOLD = 0.22;
+    const NATIVE_FILL_OFF_THRESHOLD = 0.14;
+    const NATIVE_BRIGHTNESS_MIN = 0.55;
+    const NATIVE_BRIGHTNESS_MAX = 1.0;
+    const NATIVE_BRIGHTNESS_STEP = 0.05;
+
     const instances = new WeakMap();
+
+    function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    function round3(value) {
+        return Math.round(value * 1000) / 1000;
+    }
+
+    function normalizeRange(candidate) {
+        if (!candidate || !Number.isFinite(candidate.min) || !Number.isFinite(candidate.max) || candidate.max <= candidate.min) {
+            return null;
+        }
+        const span = candidate.max - candidate.min;
+        const step = Number.isFinite(candidate.step) && candidate.step > 0 ? candidate.step : span / 100;
+        return { min: candidate.min, max: candidate.max, step, span };
+    }
+
+    function quantize(value, range) {
+        const clamped = clamp(value, range.min, range.max);
+        const snapped = range.min + Math.round((clamped - range.min) / range.step) * range.step;
+        return round3(clamp(snapped, range.min, range.max));
+    }
+
+    /**
+     * Center-weighted Rec. 601 luminance metering tuned for a centered face oval.
+     * Tracks highlight clipping ratio inside the face oval to protect skin tones.
+     */
+    function meterImageData(data, width, height) {
+        if (!data || width <= 0 || height <= 0) return null;
+        const stridePx = (width >= 32 && height >= 24) ? 2 : 1;
+        const cx = width * 0.5;
+        const cy = height * 0.44;
+        const faceRx = Math.max(1, width * 0.22);
+        const faceRy = Math.max(1, height * 0.30);
+        const ringRx = Math.max(1, width * 0.40);
+        const ringRy = Math.max(1, height * 0.44);
+
+        let faceSum = 0;
+        let faceCount = 0;
+        let faceHighlights = 0;
+        let ringSum = 0;
+        let ringCount = 0;
+        let maxChannel = 0;
+
+        for (let y = 0; y < height; y += stridePx) {
+            const dyFace = (y - cy) / faceRy;
+            const dyRing = (y - cy) / ringRy;
+            const dyFace2 = dyFace * dyFace;
+            const dyRing2 = dyRing * dyRing;
+            if (dyRing2 > 1 && dyFace2 > 1) continue;
+
+            for (let x = 0; x < width; x += stridePx) {
+                const dxRing = (x - cx) / ringRx;
+                const inRing = (dxRing * dxRing + dyRing2) <= 1;
+                if (!inRing) continue;
+
+                const idx = (y * width + x) * 4;
+                const r = data[idx];
+                const g = data[idx + 1];
+                const b = data[idx + 2];
+                const peak = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                if (peak > maxChannel) maxChannel = peak;
+                const luma = r * 0.299 + g * 0.587 + b * 0.114;
+
+                const dxFace = (x - cx) / faceRx;
+                if ((dxFace * dxFace + dyFace2) <= 1) {
+                    faceSum += luma;
+                    faceCount++;
+                    if (luma >= 236 || peak >= 248) faceHighlights++;
+                } else {
+                    ringSum += luma;
+                    ringCount++;
+                }
+            }
+        }
+
+        if (faceCount === 0 && ringCount === 0) return null;
+        const faceLuma = faceCount > 0 ? faceSum / faceCount : ringSum / ringCount;
+        const surroundLuma = ringCount > 0 ? ringSum / ringCount : faceLuma;
+        const luma = (faceCount > 0 && ringCount > 0) ? (faceLuma * 0.78 + surroundLuma * 0.22) : faceLuma;
+        const highlightRatio = faceCount > 0 ? faceHighlights / faceCount : 0;
+
+        return {
+            luma,
+            faceLuma,
+            surroundLuma,
+            highlightRatio,
+            maxChannel,
+            isBlank: maxChannel <= 2 && luma <= 1,
+        };
+    }
+
+    /**
+     * Pure closed-loop update with EMA smoothing, hysteresis deadband,
+     * highlight protection, direction-reversal dwell, and slew-rate limiting.
+     */
+    function stepController(prev, sample) {
+        const smoothedLuma = prev.smoothedLuma === null
+            ? sample.luma
+            : prev.smoothedLuma + EMA_LUMA_ALPHA * (sample.luma - prev.smoothedLuma);
+        const smoothedHighlights = prev.smoothedHighlights === null
+            ? sample.highlightRatio
+            : prev.smoothedHighlights + EMA_HIGHLIGHT_ALPHA * (sample.highlightRatio - prev.smoothedHighlights);
+
+        let dir = 0;
+        let rawDelta = 0;
+        let urgent = false;
+
+        if (smoothedHighlights >= HIGHLIGHT_HARD) {
+            dir = -1;
+            rawDelta = -0.15;
+            urgent = true;
+        } else if (prev.boost > 0 && smoothedHighlights >= HIGHLIGHT_SOFT) {
+            dir = -1;
+            rawDelta = -0.07;
+            urgent = false;
+        } else if (prev.boost > 0) {
+            if (smoothedLuma < HOLD_LOW_LUMA) {
+                dir = 1;
+                const error = TARGET_LUMA - smoothedLuma;
+                const maxUp = (smoothedLuma < 50 && prev.boost < 0.45) ? 0.16 : 0.09;
+                rawDelta = Math.min(maxUp, Math.max(0.03, (error / TARGET_LUMA) * 0.22));
+                urgent = (HOLD_LOW_LUMA - smoothedLuma) >= 28;
+            } else if (smoothedLuma > HOLD_HIGH_LUMA) {
+                dir = -1;
+                const excess = smoothedLuma - TARGET_LUMA;
+                urgent = smoothedLuma >= 175;
+                const maxDown = smoothedLuma >= 195 ? 0.16 : (urgent ? 0.12 : 0.08);
+                rawDelta = -Math.min(maxDown, Math.max(0.03, (excess / 100) * 0.18));
+            }
+        } else if (prev.boost < 0) {
+            if (smoothedLuma > TRIM_LUMA) {
+                dir = -1;
+                rawDelta = -0.06;
+                urgent = smoothedLuma >= 210;
+            } else if (smoothedLuma < TRIM_RELEASE_LUMA) {
+                dir = 1;
+                rawDelta = 0.06;
+                urgent = smoothedLuma < 120;
+            }
+        } else {
+            if (smoothedLuma < ACTIVATE_LUMA) {
+                dir = 1;
+                const error = TARGET_LUMA - smoothedLuma;
+                const maxUp = smoothedLuma < 50 ? 0.16 : 0.09;
+                rawDelta = Math.min(maxUp, Math.max(0.04, (error / TARGET_LUMA) * 0.22));
+                urgent = smoothedLuma < 60;
+            } else if (smoothedLuma > TRIM_LUMA) {
+                dir = -1;
+                rawDelta = -0.06;
+                urgent = smoothedLuma >= 210;
+            }
+        }
+
+        let lastDirection = prev.lastDirection;
+        let pendingDirection = prev.pendingDirection;
+        let pendingDirectionCount = prev.pendingDirectionCount;
+        let idleTicks = prev.idleTicks || 0;
+        let appliedDelta = 0;
+
+        if (dir === 0) {
+            pendingDirection = 0;
+            pendingDirectionCount = 0;
+            idleTicks++;
+            if (prev.boost === 0 && idleTicks >= 3) {
+                lastDirection = 0;
+            }
+        } else {
+            idleTicks = 0;
+            if (lastDirection !== 0 && dir !== lastDirection && !urgent) {
+                if (pendingDirection === dir) {
+                    pendingDirectionCount++;
+                } else {
+                    pendingDirection = dir;
+                    pendingDirectionCount = 1;
+                }
+                if (pendingDirectionCount >= 2) {
+                    appliedDelta = rawDelta;
+                    lastDirection = dir;
+                    pendingDirection = 0;
+                    pendingDirectionCount = 0;
+                }
+            } else {
+                appliedDelta = rawDelta;
+                lastDirection = dir;
+                pendingDirection = 0;
+                pendingDirectionCount = 0;
+            }
+        }
+
+        let boost = clamp(prev.boost + appliedDelta, MIN_BOOST, MAX_BOOST);
+        if (prev.boost > 0 && boost > 0 && boost < 0.025 && dir === -1) {
+            boost = 0;
+        }
+        if (prev.boost > 0 && boost < 0 && smoothedLuma < TRIM_LUMA && smoothedHighlights < HIGHLIGHT_HARD) {
+            boost = 0;
+        }
+        if (prev.boost < 0 && boost > 0 && smoothedLuma > ACTIVATE_LUMA) {
+            boost = 0;
+        }
+        if (prev.boost < 0 && boost < 0 && boost > -0.02 && dir === 1) {
+            boost = 0;
+        }
+        boost = round3(boost);
+
+        return {
+            boost,
+            smoothedLuma,
+            smoothedHighlights,
+            lastDirection,
+            pendingDirection,
+            pendingDirectionCount,
+            idleTicks,
+        };
+    }
+
+    /**
+     * Stages normalized boost across exposure compensation, conservative camera brightness,
+     * warm-neutral screen fill, and optional native screen brightness.
+     */
+    function computeAllocation(boost, caps) {
+        const hasExposure = Boolean(caps.exposureRange);
+        const hasBrightness = Boolean(caps.brightnessRange);
+
+        let exposureTarget = null;
+        if (hasExposure) {
+            const range = caps.exposureRange;
+            const base = caps.baseExposure;
+            const maxEv = Math.min(range.max, base + MAX_EXPOSURE_LIFT_EV);
+            const minEv = Math.max(range.min, base - MAX_EXPOSURE_TRIM_EV);
+            let raw = base;
+            if (boost > 0) {
+                const frac = clamp(boost / 0.75, 0, 1);
+                raw = base + frac * (maxEv - base);
+            } else if (boost < 0) {
+                const frac = clamp(boost / Math.abs(MIN_BOOST), -1, 0);
+                raw = base + frac * (base - minEv);
+            }
+            exposureTarget = quantize(raw, range);
+        }
+
+        let brightnessTarget = null;
+        if (hasBrightness) {
+            const range = caps.brightnessRange;
+            const base = caps.baseBrightness;
+            const headroomUp = Math.max(0, range.max - base);
+            const headroomDown = Math.max(0, base - range.min);
+            const startThreshold = hasExposure ? 0.65 : 0.08;
+            const maxLiftRatio = hasExposure ? 0.18 : 0.28;
+            let raw = base;
+            if (boost > startThreshold && headroomUp > 0) {
+                const frac = clamp((boost - startThreshold) / (1 - startThreshold), 0, 1);
+                raw = base + frac * headroomUp * maxLiftRatio;
+            } else if (boost < -0.15 && headroomDown > 0) {
+                const frac = clamp((Math.abs(boost) - 0.15) / (Math.abs(MIN_BOOST) - 0.15), 0, 1);
+                raw = base - frac * headroomDown * 0.10;
+            }
+            brightnessTarget = quantize(raw, range);
+        }
+
+        let screenFill = 0;
+        if (boost > 0) {
+            const fillStart = hasExposure ? 0.25 : 0.04;
+            if (boost > fillStart) {
+                const linear = clamp((boost - fillStart) / (1 - fillStart), 0, 1);
+                screenFill = round3(Math.pow(linear, 1.15));
+            }
+        }
+
+        let nativeBrightness = null;
+        if (caps.nativeBrightness) {
+            if (screenFill >= NATIVE_FILL_ON_THRESHOLD || (caps.nativeBrightnessActive && screenFill >= NATIVE_FILL_OFF_THRESHOLD)) {
+                const frac = clamp((screenFill - NATIVE_FILL_OFF_THRESHOLD) / (1 - NATIVE_FILL_OFF_THRESHOLD), 0, 1);
+                const raw = NATIVE_BRIGHTNESS_MIN + frac * (NATIVE_BRIGHTNESS_MAX - NATIVE_BRIGHTNESS_MIN);
+                const snapped = Math.round(raw / NATIVE_BRIGHTNESS_STEP) * NATIVE_BRIGHTNESS_STEP;
+                nativeBrightness = round3(clamp(snapped, NATIVE_BRIGHTNESS_MIN, NATIVE_BRIGHTNESS_MAX));
+            }
+        }
+
+        return { exposureTarget, brightnessTarget, screenFill, nativeBrightness };
+    }
+
+    function nowMs() {
+        return Date.now();
+    }
+
+    function getNativeBridge() {
+        const win = globalScope.window || globalScope;
+        return win && win.AndroidDeviceBridge ? win.AndroidDeviceBridge : null;
+    }
+
+    function hasNativeBrightnessSupport() {
+        const bridge = getNativeBridge();
+        return Boolean(bridge && typeof bridge.setScreenBrightness === 'function');
+    }
+
+    function createInitialController() {
+        return {
+            boost: 0,
+            smoothedLuma: null,
+            smoothedHighlights: null,
+            lastDirection: 0,
+            pendingDirection: 0,
+            pendingDirectionCount: 0,
+            idleTicks: 0,
+        };
+    }
 
     function mount(root) {
         if (!root) return null;
         if (instances.has(root)) return instances.get(root);
-        const toggle = root.querySelector('[data-light-toggle]');
-        const level = root.querySelector('[data-light-level]');
-        const levelOutput = root.querySelector('[data-light-level-output]');
-        const exposureGroup = root.querySelector('[data-light-exposure-group]');
-        const exposure = root.querySelector('[data-light-exposure]');
-        const exposureOutput = root.querySelector('[data-light-exposure-output]');
-        const help = root.querySelector('[data-light-help]');
-        const fill = root.querySelector('[data-light-fill]');
-        document.body.appendChild(fill);
-        let track = null, enabled = false, locked = false, torch = false, range = null;
-        let epoch = 0, revision = 0, pending = Promise.resolve(), originalConstraints = {};
 
-        function settings(target) {
+        const doc = root.ownerDocument || globalScope.document;
+        const win = doc?.defaultView || globalScope.window || globalScope;
+        if (!doc) return null;
+
+        root.hidden = true;
+        root.setAttribute?.('aria-hidden', 'true');
+
+        let fill = root.querySelector?.('[data-light-fill]') || null;
+        function ensureFill() {
+            if (!fill) {
+                fill = doc.createElement('div');
+                fill.className = 'camera-light-fill';
+                fill.setAttribute('data-light-fill', '');
+                fill.setAttribute('aria-hidden', 'true');
+                fill.hidden = true;
+            }
+            if (doc.body && fill.parentNode !== doc.body) {
+                doc.body.appendChild(fill);
+            }
+            return fill;
+        }
+        ensureFill();
+
+        let track = null;
+        let activeStream = null;
+        let explicitVideo = null;
+        let cachedVideo = null;
+        let locked = false;
+        let suspended = false;
+        let epoch = 0;
+        let revision = 0;
+        let pending = Promise.resolve();
+        let originalConstraints = {};
+        let sampleTimer = null;
+        let fillHideTimer = null;
+        let fillShowFrame = null;
+        let sampleCanvas = null;
+        let sampleCtx = null;
+
+        let warmUpStartedAt = 0;
+        let blankFrames = 0;
+        let lastVideoTime = -1;
+        let lastHardwareApplyAt = 0;
+        let lastNativeApplyAt = 0;
+
+        let controller = createInitialController();
+        let currentFill = 0;
+
+        let exposureRange = null;
+        let supportsExposureMode = false;
+        let baseExposure = 0;
+        let appliedExposure = null;
+        let lastRequestedExposure = null;
+        let hardwareModifiedExposure = false;
+        let exposureMismatchCount = 0;
+
+        let brightnessRange = null;
+        let baseBrightness = 0;
+        let appliedBrightness = null;
+        let lastRequestedBrightness = null;
+        let hardwareModifiedBrightness = false;
+        let brightnessMismatchCount = 0;
+
+        let nativeBrightnessActive = false;
+        let appliedNativeBrightness = null;
+
+        function currentTimeMs() {
+            return (win && win.Date && typeof win.Date.now === 'function') ? win.Date.now() : nowMs();
+        }
+
+        function bridge() {
+            return (win && win.AndroidDeviceBridge) ? win.AndroidDeviceBridge : getNativeBridge();
+        }
+
+        function nativeBrightnessAvailable() {
+            const host = bridge();
+            return Boolean(host && typeof host.setScreenBrightness === 'function');
+        }
+
+        function readSettings(target) {
             try { return target?.getSettings?.() || {}; } catch (_) { return {}; }
         }
-        function render() {
-            toggle.disabled = !track || locked;
-            toggle.setAttribute('aria-pressed', String(enabled));
-            level.disabled = !track || !enabled || locked;
-            levelOutput.textContent = level.value + '%';
-            fill.style.setProperty('--camera-fill-opacity', String(Number(level.value) / 100));
-            fill.hidden = !track || !enabled;
-            exposureGroup.hidden = !range;
-            exposure.disabled = !track || !range || locked;
-            exposureOutput.textContent = range ? Number(exposure.value).toFixed(2) : '';
-            const message = enabled
-                ? (torch ? 'Screen light is adjustable. The camera flash has fixed brightness.' : 'Screen light is on. Adjust its strength for a clearer face capture.')
-                : 'Turn on the light in dim conditions.';
-            if (help.textContent !== message) help.textContent = message;
-        }
-        function queueAdjustment() {
-            const id = ++revision, session = epoch, target = track;
-            // Coalesce slider movements while keeping hardware changes in order.
-            pending = pending.catch(() => {}).then(async () => {
-                if (!target || target !== track || session !== epoch || id !== revision || (!torch && !range)) return;
-                const wanted = enabled;
-                const adjustment = {};
-                if (torch) adjustment.torch = wanted;
-                if (range) adjustment.exposureCompensation = Number(exposure.value);
-                // applyConstraints replaces the previous constraints, so retain both lighting settings and the original camera options.
-                const constraints = { ...originalConstraints, advanced: [...(originalConstraints.advanced || []), adjustment] };
-                try {
-                    await target.applyConstraints(constraints);
-                    if (target !== track || session !== epoch) return;
-                    if (torch && settings(target).torch === !wanted) throw new Error('Camera flash did not respond');
-                } catch (_) {
-                    if (target !== track || session !== epoch) return;
-                    if (torch) {
-                        try {
-                            await target.applyConstraints({ ...originalConstraints, advanced: [...(originalConstraints.advanced || []), { torch: false }] });
-                        } catch (_) {}
-                    }
-                    if (target !== track || session !== epoch) return;
-                    torch = false;
-                    range = null;
-                }
-                if (target === track && session === epoch) render();
-            });
-        }
-        function turnOff() {
-            if (!track || !enabled) return;
-            enabled = false;
-            render();
-            queueAdjustment();
-        }
-        function stop() {
-            const previous = track, hadTorch = torch, base = originalConstraints;
-            epoch++; revision++;
-            track = null; enabled = false; locked = false; torch = false; range = null;
-            root.hidden = true;
-            render();
-            // A late hardware response must be followed by off, never relight a closed camera.
-            if (previous && hadTorch) {
-                const cleanup = pending.catch(() => {}).then(async () => {
-                    try { await previous.applyConstraints({ ...base, advanced: [...(base.advanced || []), { torch: false }] }); } catch (_) {}
-                });
-                pending = cleanup;
+
+        function clearTimers() {
+            if (sampleTimer !== null) {
+                win.clearTimeout(sampleTimer);
+                sampleTimer = null;
             }
         }
-        const api = {
-            start(stream) {
+
+        function clearFillTimers() {
+            if (fillHideTimer !== null) {
+                win.clearTimeout(fillHideTimer);
+                fillHideTimer = null;
+            }
+            if (fillShowFrame !== null && typeof win.cancelAnimationFrame === 'function') {
+                win.cancelAnimationFrame(fillShowFrame);
+                fillShowFrame = null;
+            }
+        }
+
+        function setFillOpacity(nextOpacity, immediate) {
+            const el = ensureFill();
+            const rounded = round3(clamp(nextOpacity, 0, 1));
+            if (rounded <= 0) {
+                currentFill = 0;
+                if (fillShowFrame !== null && typeof win.cancelAnimationFrame === 'function') {
+                    win.cancelAnimationFrame(fillShowFrame);
+                    fillShowFrame = null;
+                }
+                el.style.setProperty('--camera-fill-opacity', '0');
+                if (immediate) {
+                    if (fillHideTimer !== null) {
+                        win.clearTimeout(fillHideTimer);
+                        fillHideTimer = null;
+                    }
+                    el.classList?.remove('is-active');
+                    el.hidden = true;
+                } else if (!el.hidden && fillHideTimer === null) {
+                    fillHideTimer = win.setTimeout(() => {
+                        fillHideTimer = null;
+                        if (currentFill === 0) {
+                            el.classList?.remove('is-active');
+                            el.hidden = true;
+                        }
+                    }, FILL_FADE_MS);
+                }
+                return;
+            }
+
+            if (fillHideTimer !== null) {
+                win.clearTimeout(fillHideTimer);
+                fillHideTimer = null;
+            }
+            currentFill = rounded;
+            el.classList?.add('is-active');
+            if (el.hidden) {
+                el.style.setProperty('--camera-fill-opacity', '0');
+                el.hidden = false;
+                if (!immediate && typeof win.requestAnimationFrame === 'function') {
+                    if (fillShowFrame !== null && typeof win.cancelAnimationFrame === 'function') {
+                        win.cancelAnimationFrame(fillShowFrame);
+                    }
+                    fillShowFrame = win.requestAnimationFrame(() => {
+                        fillShowFrame = null;
+                        if (currentFill > 0 && !el.hidden) {
+                            el.style.setProperty('--camera-fill-opacity', String(currentFill));
+                        }
+                    });
+                } else {
+                    el.style.setProperty('--camera-fill-opacity', String(currentFill));
+                }
+            } else {
+                el.style.setProperty('--camera-fill-opacity', String(currentFill));
+            }
+        }
+
+        function releaseNativeBrightness() {
+            if (!nativeBrightnessActive && appliedNativeBrightness === null) return;
+            nativeBrightnessActive = false;
+            appliedNativeBrightness = null;
+            const host = bridge();
+            try {
+                if (host && typeof host.clearScreenBrightness === 'function') {
+                    host.clearScreenBrightness();
+                }
+            } catch (_) {
+                // Ignore host bridge teardown errors.
+            }
+        }
+
+        function syncNativeBrightness(targetLevel, force) {
+            if (targetLevel === null) {
+                releaseNativeBrightness();
+                return;
+            }
+            const host = bridge();
+            if (!host || typeof host.setScreenBrightness !== 'function') return;
+            const ts = currentTimeMs();
+            if (!force && appliedNativeBrightness !== null && Math.abs(targetLevel - appliedNativeBrightness) < NATIVE_BRIGHTNESS_STEP * 0.5) {
+                return;
+            }
+            if (!force && nativeBrightnessActive && (ts - lastNativeApplyAt) < NATIVE_BRIGHTNESS_INTERVAL_MS) {
+                return;
+            }
+            try {
+                const accepted = host.setScreenBrightness(targetLevel);
+                if (accepted !== false) {
+                    nativeBrightnessActive = true;
+                    appliedNativeBrightness = targetLevel;
+                    lastNativeApplyAt = ts;
+                }
+            } catch (_) {
+                // Native screen brightness is unavailable on this host.
+            }
+        }
+
+        function resolveVideo() {
+            if (explicitVideo && (!activeStream || !explicitVideo.srcObject || explicitVideo.srcObject === activeStream)) {
+                return explicitVideo;
+            }
+            if (cachedVideo && activeStream && cachedVideo.srcObject === activeStream) {
+                return cachedVideo;
+            }
+            if (!activeStream || typeof doc.querySelectorAll !== 'function') return null;
+            const videos = doc.querySelectorAll('video');
+            for (let i = 0; i < videos.length; i++) {
+                if (videos[i] && videos[i].srcObject === activeStream) {
+                    cachedVideo = videos[i];
+                    return cachedVideo;
+                }
+            }
+            return null;
+        }
+
+        function captureSample() {
+            const video = resolveVideo();
+            if (!video) return null;
+            const readyState = typeof video.readyState === 'number' ? video.readyState : 0;
+            const vw = typeof video.videoWidth === 'number' ? video.videoWidth : 0;
+            const vh = typeof video.videoHeight === 'number' ? video.videoHeight : 0;
+            if (readyState < 2 || vw <= 0 || vh <= 0 || video.ended) return null;
+
+            const currentTime = typeof video.currentTime === 'number' ? video.currentTime : 0;
+            if (currentTime > 0 && currentTime === lastVideoTime) return null;
+
+            if (!sampleCanvas) {
+                sampleCanvas = doc.createElement('canvas');
+                sampleCanvas.width = SAMPLE_WIDTH;
+                sampleCanvas.height = SAMPLE_HEIGHT;
+                sampleCtx = sampleCanvas.getContext?.('2d', { willReadFrequently: true, alpha: false }) || null;
+            }
+            if (!sampleCtx) return null;
+
+            try {
+                sampleCtx.drawImage(video, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
+                const imageData = sampleCtx.getImageData(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
+                if (!imageData || !imageData.data) return null;
+                const sample = meterImageData(imageData.data, imageData.width || SAMPLE_WIDTH, imageData.height || SAMPLE_HEIGHT);
+                if (!sample) return null;
+                lastVideoTime = currentTime;
+                return sample;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        async function applyConstraintObject(target, adjustment) {
+            const constraints = {
+                ...originalConstraints,
+                advanced: [...(originalConstraints.advanced || []), adjustment],
+            };
+            await target.applyConstraints(constraints);
+        }
+
+        function buildCurrentAllocation() {
+            return computeAllocation(controller.boost, {
+                exposureRange,
+                baseExposure,
+                brightnessRange,
+                baseBrightness,
+                nativeBrightness: nativeBrightnessAvailable(),
+                nativeBrightnessActive,
+            });
+        }
+
+        function syncVisuals(allocation, immediateFill) {
+            if (suspended || !track) return;
+            setFillOpacity(allocation.screenFill, Boolean(immediateFill));
+            syncNativeBrightness(allocation.nativeBrightness, Boolean(immediateFill));
+        }
+
+        function queueHardwareUpdate(wantExposure, wantBrightness, force) {
+            if (!track || (!wantExposure && !wantBrightness)) return;
+            const id = ++revision;
+            const session = epoch;
+            const target = track;
+
+            pending = pending.catch(() => {}).then(async () => {
+                if (!target || target !== track || session !== epoch || id !== revision) return;
+                const ts = currentTimeMs();
+                if (!force && lastHardwareApplyAt > 0 && (ts - lastHardwareApplyAt) < MIN_HARDWARE_INTERVAL_MS) return;
+
+                const beforeSettings = readSettings(target);
+                const combined = {};
+                let sendingExposure = false;
+                let sendingBrightness = false;
+
+                if (wantExposure && exposureRange) {
+                    if (supportsExposureMode) combined.exposureMode = 'continuous';
+                    combined.exposureCompensation = wantExposure.value;
+                    sendingExposure = true;
+                }
+                if (wantBrightness && brightnessRange) {
+                    combined.brightness = wantBrightness.value;
+                    sendingBrightness = true;
+                }
+                if (!sendingExposure && !sendingBrightness) return;
+
+                let exposureAppliedOk = false;
+                let brightnessAppliedOk = false;
+                let capabilityDropped = false;
+
+                async function tryExposureAlone() {
+                    if (!sendingExposure || !exposureRange) return;
+                    if (supportsExposureMode) {
+                        try {
+                            await applyConstraintObject(target, {
+                                exposureMode: 'continuous',
+                                exposureCompensation: wantExposure.value,
+                            });
+                            exposureAppliedOk = true;
+                            return;
+                        } catch (_) {
+                            supportsExposureMode = false;
+                        }
+                    }
+                    try {
+                        await applyConstraintObject(target, {
+                            exposureCompensation: wantExposure.value,
+                        });
+                        exposureAppliedOk = true;
+                    } catch (_) {
+                        exposureRange = null;
+                        appliedExposure = null;
+                        lastRequestedExposure = null;
+                        hardwareModifiedExposure = false;
+                        capabilityDropped = true;
+                    }
+                }
+
+                async function tryBrightnessAlone() {
+                    if (!sendingBrightness || !brightnessRange) return;
+                    try {
+                        await applyConstraintObject(target, {
+                            brightness: wantBrightness.value,
+                        });
+                        brightnessAppliedOk = true;
+                    } catch (_) {
+                        brightnessRange = null;
+                        appliedBrightness = null;
+                        lastRequestedBrightness = null;
+                        hardwareModifiedBrightness = false;
+                        capabilityDropped = true;
+                    }
+                }
+
+                if (sendingExposure && sendingBrightness) {
+                    try {
+                        await applyConstraintObject(target, combined);
+                        exposureAppliedOk = true;
+                        brightnessAppliedOk = true;
+                    } catch (_) {
+                        if (target !== track || session !== epoch) return;
+                        await tryExposureAlone();
+                        if (target !== track || session !== epoch) return;
+                        await tryBrightnessAlone();
+                    }
+                } else if (sendingExposure) {
+                    await tryExposureAlone();
+                } else if (sendingBrightness) {
+                    await tryBrightnessAlone();
+                }
+
+                if (target !== track || session !== epoch) return;
+
+                const afterSettings = readSettings(target);
+
+                if (exposureAppliedOk && exposureRange) {
+                    const req = wantExposure.value;
+                    lastRequestedExposure = req;
+                    lastHardwareApplyAt = currentTimeMs();
+                    const reported = afterSettings.exposureCompensation;
+                    const previousReported = beforeSettings.exposureCompensation;
+                    if (Number.isFinite(reported)) {
+                        appliedExposure = round3(reported);
+                        const tolerance = Math.max(exposureRange.step, 0.15);
+                        const moved = !Number.isFinite(previousReported) || Math.abs(reported - previousReported) > exposureRange.step * 0.4;
+                        if (Math.abs(reported - req) <= tolerance || moved) {
+                            exposureMismatchCount = 0;
+                        } else if (Math.abs(req - reported) > exposureRange.step * 1.1) {
+                            exposureMismatchCount++;
+                            if (exposureMismatchCount >= MAX_HARDWARE_MISMATCHES) {
+                                exposureRange = null;
+                                appliedExposure = null;
+                                lastRequestedExposure = null;
+                                hardwareModifiedExposure = false;
+                                capabilityDropped = true;
+                            }
+                        }
+                    } else {
+                        appliedExposure = null;
+                    }
+                    if (exposureRange) {
+                        hardwareModifiedExposure = Math.abs(req - baseExposure) > exposureRange.step * 0.5;
+                    }
+                }
+
+                if (brightnessAppliedOk && brightnessRange) {
+                    const req = wantBrightness.value;
+                    lastRequestedBrightness = req;
+                    lastHardwareApplyAt = currentTimeMs();
+                    const reported = afterSettings.brightness;
+                    const previousReported = beforeSettings.brightness;
+                    if (Number.isFinite(reported)) {
+                        appliedBrightness = round3(reported);
+                        const tolerance = Math.max(brightnessRange.step, brightnessRange.span * 0.04);
+                        const moved = !Number.isFinite(previousReported) || Math.abs(reported - previousReported) > brightnessRange.step * 0.4;
+                        if (Math.abs(reported - req) <= tolerance || moved) {
+                            brightnessMismatchCount = 0;
+                        } else if (Math.abs(req - reported) > tolerance) {
+                            brightnessMismatchCount++;
+                            if (brightnessMismatchCount >= MAX_HARDWARE_MISMATCHES) {
+                                brightnessRange = null;
+                                appliedBrightness = null;
+                                lastRequestedBrightness = null;
+                                hardwareModifiedBrightness = false;
+                                capabilityDropped = true;
+                            }
+                        }
+                    } else {
+                        appliedBrightness = null;
+                    }
+                    if (brightnessRange) {
+                        hardwareModifiedBrightness = Math.abs(req - baseBrightness) > brightnessRange.step * 0.5;
+                    }
+                }
+
+                // If a hardware capability was rejected or ignored, immediately shift to remaining actuators.
+                if (capabilityDropped && target === track && session === epoch && !suspended && !locked) {
+                    syncVisuals(buildCurrentAllocation(), false);
+                }
+            });
+        }
+
+        function maybeQueueHardware(allocation) {
+            if (!track) return;
+            const ts = currentTimeMs();
+            if (lastHardwareApplyAt > 0 && (ts - lastHardwareApplyAt) < MIN_HARDWARE_INTERVAL_MS) return;
+
+            let wantExposure = null;
+            let exposureChanged = false;
+            if (exposureRange && allocation.exposureTarget !== null) {
+                const ref = lastRequestedExposure !== null ? lastRequestedExposure : baseExposure;
+                const minDelta = Math.max(exposureRange.step, MIN_EXPOSURE_DELTA, exposureRange.span * 0.06);
+                const returningToBase = allocation.exposureTarget === baseExposure && Math.abs(ref - baseExposure) > exposureRange.step * 0.5;
+                if (returningToBase || Math.abs(allocation.exposureTarget - ref) >= minDelta) {
+                    wantExposure = { value: allocation.exposureTarget };
+                    exposureChanged = true;
+                }
+            }
+
+            let wantBrightness = null;
+            let brightnessChanged = false;
+            if (brightnessRange && allocation.brightnessTarget !== null) {
+                const ref = lastRequestedBrightness !== null ? lastRequestedBrightness : baseBrightness;
+                const minDelta = Math.max(brightnessRange.step, brightnessRange.span * 0.06);
+                const returningToBase = allocation.brightnessTarget === baseBrightness && Math.abs(ref - baseBrightness) > brightnessRange.step * 0.5;
+                if (returningToBase || Math.abs(allocation.brightnessTarget - ref) >= minDelta) {
+                    wantBrightness = { value: allocation.brightnessTarget };
+                    brightnessChanged = true;
+                }
+            }
+
+            if (exposureChanged || brightnessChanged) {
+                // applyConstraints replaces prior advanced constraints, so retain the other active setting.
+                if (exposureChanged && !wantBrightness && brightnessRange && hardwareModifiedBrightness && lastRequestedBrightness !== null) {
+                    wantBrightness = { value: lastRequestedBrightness };
+                }
+                if (brightnessChanged && !wantExposure && exposureRange && hardwareModifiedExposure && lastRequestedExposure !== null) {
+                    wantExposure = { value: lastRequestedExposure };
+                }
+                queueHardwareUpdate(wantExposure, wantBrightness, false);
+            }
+        }
+
+        function scheduleSample(delay) {
+            clearTimers();
+            if (!track || suspended || doc.hidden) return;
+            const session = epoch;
+            sampleTimer = win.setTimeout(() => {
+                sampleTimer = null;
+                if (!track || session !== epoch || suspended || doc.hidden) return;
+                tick();
+                scheduleSample(SAMPLE_INTERVAL_MS);
+            }, delay);
+        }
+
+        function tick() {
+            if (!track || locked || suspended || doc.hidden) return;
+            if (track.readyState === 'ended') {
                 stop();
-                track = stream?.getVideoTracks?.()[0] || stream?.getTracks?.().find(item => item.kind === 'video') || null;
-                if (!track || track.readyState === 'ended') { track = null; return; }
+                return;
+            }
+            const sample = captureSample();
+            if (!sample) return;
+
+            if (sample.isBlank && blankFrames < MAX_WARMUP_BLANK_FRAMES && (currentTimeMs() - warmUpStartedAt) < WARMUP_MS) {
+                blankFrames++;
+                return;
+            }
+            blankFrames = 0;
+
+            controller = stepController(controller, sample);
+            const allocation = buildCurrentAllocation();
+            syncVisuals(allocation, false);
+            maybeQueueHardware(allocation);
+        }
+
+        function suspend() {
+            suspended = true;
+            clearTimers();
+            setFillOpacity(0, true);
+            releaseNativeBrightness();
+        }
+
+        function resume() {
+            if (!suspended) return;
+            suspended = false;
+            if (!track || track.readyState === 'ended' || doc.hidden) return;
+            warmUpStartedAt = currentTimeMs();
+            blankFrames = 0;
+            lastVideoTime = -1;
+            if (controller.boost > 0) {
+                syncVisuals(buildCurrentAllocation(), false);
+            }
+            scheduleSample(INITIAL_SAMPLE_DELAY_MS);
+        }
+
+        function turnOff() {
+            controller = createInitialController();
+            setFillOpacity(0, true);
+            releaseNativeBrightness();
+            if (track && (hardwareModifiedExposure || hardwareModifiedBrightness)) {
+                const wantExposure = exposureRange && hardwareModifiedExposure ? { value: baseExposure } : null;
+                const wantBrightness = brightnessRange && hardwareModifiedBrightness ? { value: baseBrightness } : null;
+                queueHardwareUpdate(wantExposure, wantBrightness, true);
+            }
+        }
+
+        function stop() {
+            const previous = track;
+            const base = originalConstraints;
+            const restore = {};
+            if (hardwareModifiedExposure && exposureRange) restore.exposureCompensation = baseExposure;
+            if (hardwareModifiedBrightness && brightnessRange) restore.brightness = baseBrightness;
+            const shouldRestore = Boolean(previous && previous.readyState !== 'ended' && Object.keys(restore).length > 0 && typeof previous.applyConstraints === 'function');
+
+            epoch++;
+            revision++;
+            clearTimers();
+            clearFillTimers();
+            track = null;
+            activeStream = null;
+            explicitVideo = null;
+            cachedVideo = null;
+            locked = false;
+            suspended = false;
+            originalConstraints = {};
+            sampleCanvas = null;
+            sampleCtx = null;
+            lastVideoTime = -1;
+            blankFrames = 0;
+            lastHardwareApplyAt = 0;
+            lastNativeApplyAt = 0;
+            controller = createInitialController();
+
+            exposureRange = null;
+            supportsExposureMode = false;
+            baseExposure = 0;
+            appliedExposure = null;
+            lastRequestedExposure = null;
+            hardwareModifiedExposure = false;
+            exposureMismatchCount = 0;
+
+            brightnessRange = null;
+            baseBrightness = 0;
+            appliedBrightness = null;
+            lastRequestedBrightness = null;
+            hardwareModifiedBrightness = false;
+            brightnessMismatchCount = 0;
+
+            setFillOpacity(0, true);
+            releaseNativeBrightness();
+            root.hidden = true;
+
+            if (shouldRestore) {
+                pending = pending.catch(() => {}).then(async () => {
+                    if (previous.readyState === 'ended') return;
+                    try {
+                        await previous.applyConstraints({
+                            ...base,
+                            advanced: [...(base.advanced || []), restore],
+                        });
+                    } catch (_) {
+                        // Track may have closed while restoring constraints.
+                    }
+                });
+            }
+        }
+
+        const api = {
+            start(stream, options) {
+                stop();
+                const found = stream?.getVideoTracks?.()[0]
+                    || stream?.getTracks?.().find(item => item.kind === 'video')
+                    || null;
+                if (!found || found.readyState === 'ended') return;
+
+                track = found;
+                activeStream = stream;
+                explicitVideo = (options && typeof options === 'object' && options.video)
+                    ? options.video
+                    : (options && typeof options === 'object' && 'readyState' in options ? options : null);
+                cachedVideo = null;
+
                 let capabilities = {};
                 try { capabilities = track.getCapabilities?.() || {}; } catch (_) {}
-                originalConstraints = track.getConstraints?.() || {};
+                try { originalConstraints = track.getConstraints?.() || {}; } catch (_) { originalConstraints = {}; }
+                const initialSettings = readSettings(track);
                 const canAdjust = typeof track.applyConstraints === 'function';
-                torch = canAdjust && (capabilities.torch === true || capabilities.torch?.includes?.(true) === true);
-                const candidate = capabilities.exposureCompensation;
-                if (canAdjust && candidate && Number.isFinite(candidate.min) && Number.isFinite(candidate.max) && candidate.max > candidate.min) {
-                    range = candidate;
-                    exposure.min = String(range.min); exposure.max = String(range.max);
-                    exposure.step = String(Number.isFinite(range.step) && range.step > 0 ? range.step : (range.max - range.min) / 100);
-                    const current = settings(track).exposureCompensation;
-                    exposure.value = String(Math.max(range.min, Math.min(range.max, Number.isFinite(current) ? current : 0)));
+
+                if (canAdjust) {
+                    const expRange = normalizeRange(capabilities.exposureCompensation);
+                    if (expRange) {
+                        exposureRange = expRange;
+                        supportsExposureMode = Array.isArray(capabilities.exposureMode)
+                            && capabilities.exposureMode.includes('continuous');
+                        const initialExp = Number.isFinite(initialSettings.exposureCompensation)
+                            ? initialSettings.exposureCompensation
+                            : (0 >= expRange.min && 0 <= expRange.max ? 0 : (expRange.min + expRange.max) / 2);
+                        baseExposure = quantize(initialExp, expRange);
+                        lastRequestedExposure = baseExposure;
+                        appliedExposure = Number.isFinite(initialSettings.exposureCompensation) ? round3(initialSettings.exposureCompensation) : null;
+                    }
+
+                    const briRange = normalizeRange(capabilities.brightness);
+                    if (briRange) {
+                        brightnessRange = briRange;
+                        const initialBri = Number.isFinite(initialSettings.brightness)
+                            ? initialSettings.brightness
+                            : (briRange.min + briRange.max) / 2;
+                        baseBrightness = quantize(initialBri, briRange);
+                        lastRequestedBrightness = baseBrightness;
+                        appliedBrightness = Number.isFinite(initialSettings.brightness) ? round3(initialSettings.brightness) : null;
+                    }
                 }
-                root.hidden = false;
-                const current = track;
-                current.addEventListener?.('ended', () => { if (track === current) stop(); }, { once: true });
-                render();
+
+                warmUpStartedAt = nowMs();
+                blankFrames = 0;
+                lastVideoTime = -1;
+                lastHardwareApplyAt = 0;
+                lastNativeApplyAt = 0;
+                controller = createInitialController();
+                suspended = Boolean(doc.hidden);
+
+                const currentTrack = track;
+                currentTrack.addEventListener?.('ended', () => {
+                    if (track === currentTrack) stop();
+                }, { once: true });
+
+                if (!suspended) {
+                    scheduleSample(INITIAL_SAMPLE_DELAY_MS);
+                }
             },
             stop,
             turnOff,
-            lock(value) { locked = value; render(); },
+            lock(value) {
+                locked = Boolean(value);
+            },
             async settle() {
-                // Include any last slider event queued before capture was locked.
                 let current;
-                do { current = pending; await current.catch(() => {}); } while (current !== pending);
-                // Let the screen fill paint before reading a live camera frame.
-                if (enabled && !document.hidden && window.requestAnimationFrame) {
+                do {
+                    current = pending;
+                    await current.catch(() => {});
+                } while (current !== pending);
+
+                if (currentFill > 0 && !doc.hidden && typeof win.requestAnimationFrame === 'function') {
                     await new Promise(resolve => {
-                        const timeout = window.setTimeout(resolve, 100);
-                        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-                            window.clearTimeout(timeout);
+                        const timeout = win.setTimeout(resolve, 100);
+                        win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+                            win.clearTimeout(timeout);
                             resolve();
                         }));
                     });
                 }
             },
+            getState() {
+                return {
+                    active: Boolean(track),
+                    locked,
+                    suspended,
+                    luminance: controller.smoothedLuma !== null ? round3(controller.smoothedLuma) : null,
+                    highlightRatio: controller.smoothedHighlights !== null ? round3(controller.smoothedHighlights) : null,
+                    boost: controller.boost,
+                    screenFill: currentFill,
+                    exposureCompensation: appliedExposure,
+                    brightness: appliedBrightness,
+                    nativeScreenBrightness: appliedNativeBrightness,
+                    capabilities: {
+                        exposureCompensation: Boolean(exposureRange),
+                        brightness: Boolean(brightnessRange),
+                        nativeScreenBrightness: nativeBrightnessAvailable(),
+                        screenFill: true,
+                    },
+                };
+            },
         };
-        toggle.addEventListener('click', () => {
-            if (!track || locked) return;
-            enabled = !enabled; render(); queueAdjustment();
+
+        win.addEventListener?.('pagehide', stop);
+        doc.addEventListener?.('visibilitychange', () => {
+            if (doc.hidden) suspend();
+            else resume();
         });
-        level.addEventListener('input', () => {
-            if (!track || locked) return;
-            level.value = String(Math.max(10, Math.min(100, Number(level.value) || 60)));
-            render();
-        });
-        exposure.addEventListener('input', () => {
-            if (!track || locked || !range) return;
-            const requested = Number(exposure.value);
-            const step = Number(exposure.step);
-            const value = Number.isFinite(requested) ? requested : 0;
-            exposure.value = String(Math.max(range.min, Math.min(range.max, range.min + Math.round((value - range.min) / step) * step)));
-            render(); queueAdjustment();
-        });
-        window.addEventListener('pagehide', stop);
-        // Release the fill and hardware torch when the app goes into the background.
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) turnOff();
-        });
+
         stop();
         instances.set(root, api);
         return api;
     }
-    window.CameraLighting = { mount };
-})();
+
+    const exported = {
+        mount,
+        _internals: {
+            meterImageData,
+            stepController,
+            computeAllocation,
+            createInitialController,
+            normalizeRange,
+            quantize,
+            constants: {
+                TARGET_LUMA,
+                ACTIVATE_LUMA,
+                HOLD_LOW_LUMA,
+                HOLD_HIGH_LUMA,
+                TRIM_LUMA,
+                TRIM_RELEASE_LUMA,
+                HIGHLIGHT_SOFT,
+                HIGHLIGHT_HARD,
+                INITIAL_SAMPLE_DELAY_MS,
+                SAMPLE_INTERVAL_MS,
+                MIN_HARDWARE_INTERVAL_MS,
+                FILL_FADE_MS,
+                WARMUP_MS,
+                NATIVE_FILL_ON_THRESHOLD,
+                NATIVE_FILL_OFF_THRESHOLD,
+            },
+        },
+    };
+
+    if (globalScope.window) {
+        globalScope.window.CameraLighting = exported;
+    }
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = exported;
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : window);

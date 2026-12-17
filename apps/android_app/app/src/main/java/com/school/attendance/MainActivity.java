@@ -136,6 +136,10 @@ public class MainActivity extends AppCompatActivity {
     private volatile int lastInsetOrientation = Configuration.ORIENTATION_UNDEFINED;
     private volatile boolean hasAuthoritativeInsets = false;
     private volatile boolean dockedKeyboardVisible;
+    private volatile boolean activityResumed = false;
+    private volatile boolean onAttendanceOrigin = false;
+    private volatile boolean screenBrightnessOverrideActive = false;
+    private final java.util.concurrent.atomic.AtomicInteger screenBrightnessGeneration = new java.util.concurrent.atomic.AtomicInteger(0);
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -436,6 +440,8 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                onAttendanceOrigin = isAttendanceOriginUrl(url);
+                clearWindowScreenBrightness();
                 cancelPasskeyRequest();
                 launchError.setVisibility(View.GONE);
                 view.setVisibility(View.VISIBLE);
@@ -445,6 +451,7 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                onAttendanceOrigin = isAttendanceOriginUrl(url);
                 progressBar.setVisibility(View.GONE);
                 super.onPageFinished(view, url);
                 pushSafeAreaInsetsToWebView();
@@ -649,10 +656,18 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         ViewCompat.requestApplyInsets(rootContainer != null ? rootContainer : getWindow().getDecorView());
         if (updateManager != null) {
             updateManager.checkForUpdate(false);
         }
+    }
+
+    @Override
+    protected void onPause() {
+        activityResumed = false;
+        clearWindowScreenBrightness();
+        super.onPause();
     }
 
     @Override
@@ -669,6 +684,8 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        activityResumed = false;
+        clearWindowScreenBrightness();
         cancelPasskeyRequest();
         if (updateManager != null) {
             updateManager.shutdown();
@@ -1720,6 +1737,75 @@ public class MainActivity extends AppCompatActivity {
             float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
             return Math.round(getStableWindowHeightPx() / density);
         }
+
+        @android.webkit.JavascriptInterface
+        public boolean setScreenBrightness(float level) {
+            if (!activityResumed || !onAttendanceOrigin
+                    || Float.isNaN(level) || Float.isInfinite(level)
+                    || level < 0.05f || level > 1.0f) {
+                return false;
+            }
+            applyWindowScreenBrightness(level);
+            return true;
+        }
+
+        @android.webkit.JavascriptInterface
+        public void clearScreenBrightness() {
+            clearWindowScreenBrightness();
+        }
+    }
+
+    private void applyWindowScreenBrightness(float requested) {
+        if (Float.isNaN(requested) || Float.isInfinite(requested)) return;
+        final float clamped = Math.max(0.05f, Math.min(1.0f, requested));
+        final int generation = screenBrightnessGeneration.incrementAndGet();
+        runOnUiThread(() -> {
+            if (generation != screenBrightnessGeneration.get()
+                    || !activityResumed || isFinishing() || isDestroyed()
+                    || webView == null || !isAttendanceOriginUrl(webView.getUrl())) {
+                return;
+            }
+            android.view.Window window = getWindow();
+            if (window == null) return;
+            float effective = clamped;
+            try {
+                int current = android.provider.Settings.System.getInt(
+                        getContentResolver(),
+                        android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                        -1
+                );
+                if (current >= 0 && current <= 255) {
+                    float currentRatio = Math.max(0.05f, Math.min(1.0f, current / 255.0f));
+                    if (effective < currentRatio) {
+                        effective = currentRatio;
+                    }
+                }
+            } catch (Exception ignored) {
+                // Keep the clamped requested brightness when the system value cannot be read.
+            }
+            WindowManager.LayoutParams lp = window.getAttributes();
+            if (screenBrightnessOverrideActive && Math.abs(lp.screenBrightness - effective) < 0.01f) {
+                return;
+            }
+            lp.screenBrightness = effective;
+            window.setAttributes(lp);
+            screenBrightnessOverrideActive = true;
+        });
+    }
+
+    private void clearWindowScreenBrightness() {
+        screenBrightnessGeneration.incrementAndGet();
+        if (!screenBrightnessOverrideActive) return;
+        screenBrightnessOverrideActive = false;
+        runOnUiThread(() -> {
+            android.view.Window window = getWindow();
+            if (window == null) return;
+            WindowManager.LayoutParams lp = window.getAttributes();
+            if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+                lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                window.setAttributes(lp);
+            }
+        });
     }
 
     @SuppressWarnings("deprecation")

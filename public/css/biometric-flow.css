@@ -419,12 +419,6 @@ html.oc-vh-locked body.biometric-flow-page {
     object-fit: cover;
     transform: scaleX(-1);
 }
-.bio-panel .camera-light-controls {
-    margin: 14px 0;
-    background: #ffffff05;
-    border-color: var(--bio-line);
-}
-.bio-panel .camera-light-controls input[type="range"] { accent-color: var(--bio-accent); }
 #cameraFaceEnrollment[data-phase="capture"] .biometric-flow-status { min-height: 3.1em; }
 
 .biometric-face-guide {
