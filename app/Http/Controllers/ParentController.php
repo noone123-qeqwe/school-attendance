@@ -291,13 +291,14 @@ class ParentController extends Controller
                 $timeStr = $todayCheckin->time_in ? Carbon::parse($todayCheckin->time_in)->format('g:i A') : 'Today';
                 $presenceLabel = "Checked in · {$subjCode} ({$timeStr})";
             } elseif ($upcomingSchedule->isNotEmpty()) {
-                $nextClass = $upcomingSchedule->first();
-                $shortDay = substr($nextClass->day, 0, 3);
-                $presenceLabel = "Next class · {$nextClass->code} ({$shortDay} · {$nextClass->time})";
+                // The weekly schedule can include classes that finished earlier today.
+                $slot = $upcomingSchedule->first();
+                $shortDay = substr($slot->day, 0, 3);
+                $presenceLabel = "Scheduled · {$slot->code} ({$shortDay} · {$slot->time})";
             } else {
                 $presenceLabel = $child->attendances->isNotEmpty()
-                    ? 'Last check-in · ' . Carbon::parse($child->attendances->first()->date)->format('M d, Y')
-                    : 'Linked · Active enrollment';
+                    ? 'Last attendance record · ' . Carbon::parse($child->attendances->first()->date)->format('M d, Y')
+                    : 'No attendance records yet';
             }
 
             return (object) [

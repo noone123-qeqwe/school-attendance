@@ -991,6 +991,58 @@ class ParentBackendHardeningTest extends TestCase
         $this->assertFileDoesNotExist(resource_path('views/partials/parent-child-context.blade.php'));
     }
 
+    public function test_family_dashboard_scopes_record_links_and_offers_only_eligible_excuses(): void
+    {
+        $parent = $this->createParent();
+        $child = $this->createStudent();
+        $sibling = $this->createStudent();
+        $other = $this->createStudent(['name' => 'Unlinked Student']);
+        $parent->children()->attach([$child->id, $sibling->id]);
+        $subject = $this->createSubject($this->createTeacher());
+        $child->enrolledSubjects()->attach($subject->id);
+        $today = today('Asia/Manila');
+        $record = fn (User $user, int $daysAgo, string $status) => Attendance::create([
+            'user_id' => $user->id,
+            'subject_code' => $subject->code,
+            'date' => $today->copy()->subDays($daysAgo)->toDateString(),
+            'status' => $status,
+            'excused' => false,
+        ]);
+        $eligible = $record($child, 0, 'Late');
+        $pending = $record($child, 1, 'Absent');
+        $future = $record($child, -1, 'Absent');
+        $unlinked = $record($other, 0, 'Absent');
+        $request = ExcuseSubmission::create([
+            'user_id' => $child->id,
+            'attendance_id' => $pending->id,
+            'reason' => 'Medical checkup',
+            'description' => 'Clinic appointment',
+            'status' => 'pending',
+        ]);
+        $day = $today->toDateString();
+        $calendar = route('parent.calendar', [
+            'child_id' => $child->id, 'subject' => $subject->code, 'date_from' => $day, 'date_to' => $day,
+        ]);
+
+        $this->actingAs($parent)->get(route('parent.dashboard', ['child_id' => $child->id]))
+            ->assertOk()
+            ->assertViewHas('selectedChild', fn (User $selected) => $selected->is($child))
+            ->assertSee('data-parent-child-panel="'.$sibling->id.'"', false)
+            ->assertDontSee($other->name)
+            ->assertSee('Eligible for an excuse request (1 of 3)')
+            ->assertSee($calendar.'#attendance-records')
+            ->assertSee(route('parent.excuses', ['child_id' => $child->id, 'status' => 'pending']))
+            ->assertSee(route('parent.excuse.show', $request))
+            ->assertSee(route('parent.child.excuse', [$child, $eligible]))
+            ->assertDontSee(route('parent.child.excuse', [$child, $pending]))
+            ->assertDontSee(route('parent.child.excuse', [$child, $future]))
+            ->assertDontSee(route('parent.child.excuse', [$other, $unlinked]));
+
+        $this->get($calendar)->assertOk()
+            ->assertViewHas('records', fn ($records) => $records->total() === 1 && $records->first()->is($eligible));
+        $this->get(route('parent.child.excuse', [$sibling, $eligible]))->assertForbidden();
+    }
+
     public function test_guardian_audit_fixes_cover_blade_leak_excused_view_data_profile_scopes_closed_thread_and_alerts(): void
     {
         $parent = $this->createParent([
@@ -1036,7 +1088,7 @@ class ParentBackendHardeningTest extends TestCase
         $dashHtml = $this->actingAs($parent)->get(route('parent.dashboard'))->assertOk()->getContent();
         $this->assertStringNotContainsString('@if(', $dashHtml);
         $this->assertStringNotContainsString('@endif', $dashHtml);
-        $this->assertStringContainsString('1E', $dashHtml);
+        $this->assertStringContainsString('<span class="is-excused"><b>1</b>Excused</span>', $dashHtml);
 
         // 2. Calendar passes `excused` count to view
         $calRes = $this->actingAs($parent)->get(route('parent.calendar', ['child_id' => $child->id]))->assertOk();
