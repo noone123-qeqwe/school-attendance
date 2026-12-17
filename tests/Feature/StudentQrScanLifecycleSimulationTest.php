@@ -236,6 +236,7 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             $aliceDeviceKey = 'dev-bio-alice-' . bin2hex(random_bytes(8));
 
             $setupOpts = $this->postJson(route('webauthn.setup.options'), [
+                'consent_accepted' => true,
                 'identifier' => $alice->email,
                 'password' => 'StudentPass#2026',
             ])->assertOk()->json();
@@ -248,6 +249,7 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             $attestation = $this->buildAttestationObject($key, $rpId, $rawCredId, 1);
 
             $this->postJson(route('webauthn.setup.register'), [
+                'consent_accepted' => true,
                 'credential_id' => $credIdB64Url,
                 'transports' => ['internal'],
                 'credential' => [

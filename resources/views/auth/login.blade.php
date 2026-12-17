@@ -1674,7 +1674,7 @@ async function openBiometricSetupModal(identifier, signal) {
         title: 'Register this device',
         headerIcon: capability.supportsFingerprintSpecificUi ? 'bi-fingerprint' : 'bi-shield-lock',
         identifier: activeSetupIdentifier,
-        message: 'Confirm your password and consent below. ' + (capability.disclaimer || 'Your operating system will verify you locally and share only a cryptographic public key.'),
+        message: 'Confirm your password and consent below. ' + (capability.disclaimer || 'Your device verifies you locally. The school saves a public key and device details.'),
         showPassword: true,
         showConsent: true,
         resetConsent: true,
@@ -1695,7 +1695,7 @@ async function handleSetupBiometricsClick() {
     
     var password = passInputInModal?.value || passInputInForm?.value || '';
 
-    if (consentBox && !consentBox.checked) {
+    if (!consentBox?.checked) {
         openBiometricModal({
             title: 'Consent required',
             identifier: activeSetupIdentifier,
@@ -1729,10 +1729,11 @@ async function handleSetupBiometricsClick() {
         return;
     }
 
-    await startBiometricRegistration(activeSetupIdentifier, password);
+    await startBiometricRegistration(activeSetupIdentifier, password, consentBox.checked);
 }
 
-async function startBiometricRegistration(identifier, password) {
+async function startBiometricRegistration(identifier, password, consentAccepted) {
+    if (consentAccepted !== true) return;
     if (window.location.hostname === '127.0.0.1') {
         const targetUrl = window.location.href.replace('//127.0.0.1', '//localhost');
         window.location.replace(targetUrl);
@@ -1761,7 +1762,7 @@ async function startBiometricRegistration(identifier, password) {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
             },
-            body: JSON.stringify({ identifier: identifier, password: password, consent_accepted: true })
+            body: JSON.stringify({ identifier: identifier, password: password, consent_accepted: consentAccepted })
         }, 15000, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
 
@@ -1842,7 +1843,7 @@ async function startBiometricRegistration(identifier, password) {
                 ...registration,
                 device_name: capability?.defaultDeviceName || undefined,
                 biometric_type: capability?.biometricType || 'device_lock',
-                consent_accepted: true,
+                consent_accepted: consentAccepted,
                 qr_token: biometricQrToken
             })
         }, 15000, attemptObj);
@@ -1852,6 +1853,7 @@ async function startBiometricRegistration(identifier, password) {
         var regResult = saveFetch.data;
 
         if (saveRes.ok && regResult && regResult.success) {
+            window.DevicePasskeys.confirmRegistration(registration);
             resetBiometricButton();
             try {
                 saveAccount({ identifier: identifier, name: identifier });

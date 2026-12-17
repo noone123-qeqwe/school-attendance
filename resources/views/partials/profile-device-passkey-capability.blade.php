@@ -389,7 +389,7 @@ function ensureProfileConsentControl() {
     checkbox.className = 'pk-consent-checkbox';
 
     const text = document.createElement('span');
-    text.textContent = 'I consent to linking this device\u2019s built-in biometric or screen-lock passkey to my account. Only a cryptographic public key is stored \u2014 never raw fingerprint or biometric data.';
+    text.textContent = 'I consent to linking this device\u2019s built-in biometric or screen-lock passkey to my account. The school saves a public key and device details. My fingerprint stays on my device.';
 
     wrapper.appendChild(checkbox);
     wrapper.appendChild(text);
@@ -418,8 +418,9 @@ function syncProfileRegisterButton() {
     if (!btn) return;
     const consent = ensureProfileConsentControl();
     const available = Boolean(profileLastCapability && profileLastCapability.available === true);
-    const consentOk = !consent || consent.checked === true;
+    const consentOk = consent?.checked === true;
     const isBusy = Boolean(profileRegistration);
+    if (consent) consent.disabled = isBusy;
     btn.disabled = isBusy || !available || !consentOk;
 
     const hint = document.getElementById('passkeyConsentHint');
@@ -511,8 +512,8 @@ async function registerDevicePasskey() {
     const button = document.getElementById('registerFpBtn');
     const consent = ensureProfileConsentControl();
     if (!button || button.disabled || profileRegistration) return;
-    if (consent && !consent.checked) {
-        consent.focus({ preventScroll: true });
+    if (!consent?.checked) {
+        consent?.focus({ preventScroll: true });
         return;
     }
 
@@ -564,7 +565,7 @@ async function registerDevicePasskey() {
                 ...registration,
                 device_name: chosenName,
                 biometric_type: profileLastCapability?.biometricType || 'device_lock',
-                consent_accepted: true
+                consent_accepted: consent.checked
             })
         });
         const result = await save.json().catch(() => ({}));
@@ -575,6 +576,9 @@ async function registerDevicePasskey() {
             throw saveErr;
         }
 
+        window.DevicePasskeys.confirmRegistration(registration);
+        consent.checked = false;
+        document.getElementById('profilePasskeyConsentWrap')?.classList.remove('is-checked');
         showPasskeyMessage('Device passkey verified and linked to your account.', 'success');
         if (typeof window.showToast === 'function') {
             window.showToast('Passkey registered successfully.', 'success');

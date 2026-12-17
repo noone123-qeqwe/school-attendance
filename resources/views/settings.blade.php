@@ -559,7 +559,7 @@
                                             <i class="bi bi-shield-lock" id="bioSensorPadIcon"></i>
                                         </div>
                                         <div class="bio-preview-title" id="bioCapabilityTitle">Add a device passkey</div>
-                                        <div class="bio-preview-sub" id="bioCapabilityDesc">Use your operating system’s built-in biometric sensor or screen lock to register a WebAuthn passkey. Only a cryptographic public key is stored.</div>
+                                        <div class="bio-preview-sub" id="bioCapabilityDesc">Use your operating system’s built-in biometric sensor or screen lock to register a WebAuthn passkey. The school saves a public key and device details.</div>
                                     </div>
                                 </div>
                                 <div style="max-width:460px;margin:14px auto;text-align:left;">

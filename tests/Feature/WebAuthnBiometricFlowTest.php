@@ -104,6 +104,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $credIdB64Url = $webauthn->base64UrlEncode($rawCredId);
 
         $setupOptions = $this->postJson(route('webauthn.setup.options'), [
+            'consent_accepted' => true,
             'identifier' => $student->student_number,
             'password' => 'StrongStudentPass123!',
         ])->assertOk()
@@ -120,6 +121,7 @@ class WebAuthnBiometricFlowTest extends TestCase
 
         $this->withHeaders(['User-Agent' => 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/125.0 Mobile'])
             ->postJson(route('webauthn.setup.register'), [
+                'consent_accepted' => true,
                 'credential_id' => $credIdB64Url,
                 'transports' => ['hybrid', 'internal'],
                 'credential' => [
@@ -255,6 +257,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $student->forceFill(['must_change_password' => true])->save();
 
         $this->postJson(route('webauthn.setup.options'), [
+            'consent_accepted' => true,
             'identifier' => $student->email,
             'password' => 'StrongStudentPass123!',
         ])->assertForbidden()
@@ -481,6 +484,31 @@ class WebAuthnBiometricFlowTest extends TestCase
         ])->assertStatus(401)
             ->assertJsonPath('code', 'BIOMETRIC_UNAVAILABLE');
         $this->assertGuest();
+    }
+
+    public function test_registration_requires_explicit_consent_on_every_entry_point(): void
+    {
+        $student = $this->createStudent();
+        $account = ['identifier' => $student->email, 'password' => 'StrongStudentPass123!'];
+        $missing = [[], ['consent_accepted' => null], ['consent_accepted' => false]];
+
+        foreach ($missing as $payload) {
+            $this->postJson(route('webauthn.setup.options'), $account + $payload)
+                ->assertStatus(422)->assertJsonPath('code', 'CONSENT_REQUIRED')
+                ->assertSessionMissing('webauthn.register_challenge');
+        }
+
+        $this->postJson(route('webauthn.setup.options'), $account + ['consent_accepted' => true])->assertOk();
+        $this->postJson(route('webauthn.setup.register'), [])
+            ->assertStatus(422)->assertJsonPath('code', 'CONSENT_REQUIRED');
+        $this->assertGuest();
+
+        $this->actingAs($student)->getJson(route('webauthn.register.options'))->assertOk();
+        foreach ($missing as $payload) {
+            $this->postJson(route('webauthn.register'), $payload)
+                ->assertStatus(422)->assertJsonPath('code', 'CONSENT_REQUIRED');
+        }
+        $this->assertSame(0, $student->webauthnCredentials()->count());
     }
 
     public function test_authenticated_registration_requires_consent_blocks_duplicates_and_prevents_cross_account_hijack(): void

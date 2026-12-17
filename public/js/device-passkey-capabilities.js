@@ -331,10 +331,6 @@
         var transports = response.transports || (typeof response.getTransports === 'function' ? response.getTransports() : []) || [];
         var attachment = credential.authenticatorAttachment || 'platform';
 
-        if (!android) {
-            rememberBrowserPasskey(id);
-        }
-
         return {
             credential_id: id,
             transports: transports,
@@ -351,6 +347,11 @@
                 }
             }
         };
+    }
+
+    // Creation can succeed locally even when the server rejects the registration.
+    function confirmRegistration(registration) {
+        if (!usesAndroid('create')) rememberBrowserPasskey(registration.credential_id);
     }
 
     async function verifyCredential(options, signal) {
@@ -1037,6 +1038,7 @@
         confirmOnClick: confirmOnClick,
         needsTap: needsTap,
         registerCredential: registerCredential,
+        confirmRegistration: confirmRegistration,
         verifyCredential: verifyCredential,
         registerFingerprint: registerCredential,
         verifyFingerprint: verifyCredential,

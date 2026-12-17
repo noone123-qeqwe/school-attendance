@@ -83,6 +83,10 @@ class WebauthnService
      */
     public function storeCredential(User $user, array $credential, array $metadata = []): WebauthnCredential
     {
+        if (($metadata['consent_given'] ?? false) !== true) {
+            throw new RuntimeException('Explicit consent is required before registering a device credential.');
+        }
+
         $challenge = session()->pull('webauthn.register_challenge');
         if (!is_array($challenge)
             || ($challenge['user_id'] ?? null) !== $user->id
@@ -182,7 +186,7 @@ class WebauthnService
             'authenticator_attachment' => $attachment,
             'backed_up' => $parsed['bs'],
             'user_agent_summary' => $userAgentSummary,
-            'consent_given_at' => ($metadata['consent_given'] ?? true) ? now() : null,
+            'consent_given_at' => now(),
             'last_used_at' => now(),
             'revoked_at' => null,
             'revoked_reason' => null,

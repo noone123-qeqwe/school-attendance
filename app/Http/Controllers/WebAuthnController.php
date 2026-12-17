@@ -53,7 +53,7 @@ class WebAuthnController extends Controller
             'transports.*' => ['string', 'max:32'],
         ]);
 
-        if ($request->has('consent_accepted') && !$request->boolean('consent_accepted')) {
+        if (!$request->boolean('consent_accepted')) {
             $audit->record($user, null, 'registration', 'failure', 'webauthn_registration', 'CONSENT_REQUIRED');
             return response()->json([
                 'success' => false,
@@ -135,7 +135,7 @@ class WebAuthnController extends Controller
                     'device_name' => $validated['device_name'] ?? null,
                     'biometric_type' => $biometricType,
                     'user_agent' => $request->userAgent(),
-                    'consent_given' => true,
+                    'consent_given' => $request->boolean('consent_accepted'),
                 ]);
 
                 $hasRecoveryCodes = RecoveryCode::where('user_id', $user->id)->exists();
@@ -245,7 +245,7 @@ class WebAuthnController extends Controller
             'consent_accepted' => ['nullable', 'boolean'],
         ]);
 
-        if ($request->has('consent_accepted') && !$request->boolean('consent_accepted')) {
+        if (!$request->boolean('consent_accepted')) {
             return response()->json([
                 'success' => false,
                 'code' => 'CONSENT_REQUIRED',
@@ -328,7 +328,7 @@ class WebAuthnController extends Controller
             'transports.*' => ['string', 'max:32'],
         ]);
 
-        if ($request->has('consent_accepted') && !$request->boolean('consent_accepted')) {
+        if (!$request->boolean('consent_accepted')) {
             $audit->record(null, null, 'registration', 'failure', 'webauthn_registration', 'CONSENT_REQUIRED');
             return response()->json([
                 'success' => false,
@@ -398,7 +398,7 @@ class WebAuthnController extends Controller
                     'device_name' => $validated['device_name'] ?? null,
                     'biometric_type' => $biometricType,
                     'user_agent' => $request->userAgent(),
-                    'consent_given' => true,
+                    'consent_given' => $request->boolean('consent_accepted'),
                 ]);
                 $audit->record($user, $stored->normalizedCredentialId(), 'registration', 'success', 'webauthn_registration');
 

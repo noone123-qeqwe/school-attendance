@@ -235,7 +235,7 @@ test('Android setup sends create message with residentKey required and completes
             excludeCredentials: []
         }]
     });
-    const regPromise = login.context.startBiometricRegistration(identifier, 'fixture-password');
+    const regPromise = login.context.startBiometricRegistration(identifier, 'fixture-password', true);
     await settle();
     await settle();
     assert.equal(login.modal.title, 'Confirm on your device');
@@ -262,6 +262,7 @@ test('Android setup sends create message with residentKey required and completes
     await regPromise;
     const saved = login.requests.find(({ url }) => url === '/webauthn.setup.register');
     assert.ok(saved, 'Expected setup registration submission');
+    assert.equal(saved.body.consent_accepted, true);
     assert.equal(saved.body.biometric_type, 'device_lock');
     assert.equal(saved.body.credential_id, credentialId);
 });
@@ -502,6 +503,14 @@ test('Face verification opens camera capture only AFTER database confirms regist
 
     assert.equal(login.requests.some(({ url }) => url === '/webauthn.face.options'), true);
     assert.equal(login.cameraRequests.length, 1);
+});
+
+test('setup cannot start without an explicit consent control', async () => {
+    const login = createLogin();
+    await login.context.handleSetupBiometricsClick();
+    assert.equal(login.modal.title, 'Consent required');
+    await login.context.startBiometricRegistration(identifier, 'fixture-password');
+    assert.equal(login.requests.length, 0);
 });
 
 test('first-time setup modal requires explicit consent checkbox before requesting setup options', async () => {

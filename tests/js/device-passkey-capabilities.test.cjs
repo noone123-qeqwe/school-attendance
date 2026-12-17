@@ -246,6 +246,8 @@ test('enrollment sends platform-only WebAuthn request, preserves signed response
     assert.equal(result.credential_id, 'AQI');
     assert.equal(result.credential.rawId, 'AQI');
     assert.equal(result.credential.response.attestationObject, 'AQI');
+    assert.equal(store.has('attendance_browser_passkeys'), false, 'unsaved credentials must not be remembered');
+    passkeys.confirmRegistration(result);
     assert.match(store.get('attendance_browser_passkeys'), /AQI/);
 
     passkeys.forgetBrowserPasskey('AQI');

@@ -94,7 +94,6 @@ import java.security.spec.ECGenParameterSpec;
 import java.security.spec.ECPoint;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
@@ -725,7 +724,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 JSONObject caps = new JSONObject()
                         .put("strongBiometric", biometricProfile().getBiometricStrength() == SensorCapabilityProfile.BiometricStrength.STRONG_CLASS_3)
-                        .put("hasLocalKeystorePasskey", findLatestKeystoreEntry(APP_ORIGIN.getHost()) != null);
+                        .put("hasLocalKeystorePasskey", hasLocalKeystorePasskey(APP_ORIGIN.getHost(), null));
                 JSONObject payload = new JSONObject().put("id", id).put("capabilities", caps);
                 reply.postMessage(payload.toString());
             } catch (JSONException ignored) {
@@ -795,15 +794,22 @@ public class MainActivity extends AppCompatActivity {
         passkeyRequestId = id;
         try {
             biometricEngine().beginVerification((subsystem, profile, guidance) -> {
-                if (registering) {
+                JSONArray descriptors = options.optJSONArray(registering ? "excludeCredentials" : "allowCredentials");
+                PreparedPasskey entry;
+                try {
+                    entry = descriptors == null ? null : preparePasskey(rpId, descriptors);
+                } catch (Exception unavailable) {
+                    // Don't create duplicates during a transient Keystore failure.
+                    finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.SENSOR_INITIALIZATION_FAILED);
+                    return;
+                }
+                if (registering && entry != null) {
+                    finishPasskeyRequest(cancellation, reply, id, null, "InvalidStateError");
+                } else if (registering) {
                     createWithAndroidKeystoreBiometric(cancellation, reply, id, options, rpId, guidance);
+                } else if (entry == null) {
+                    finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
                 } else {
-                    JSONArray allowed = options.optJSONArray("allowCredentials");
-                    JSONObject entry = findMatchingKeystoreEntry(rpId, allowed);
-                    if (entry == null) {
-                        finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
-                        return;
-                    }
                     getWithAndroidKeystoreBiometric(cancellation, reply, id, options, rpId, entry, guidance);
                 }
             });
@@ -955,26 +961,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void getWithAndroidKeystoreBiometric(CancellationSignal cancellation, JavaScriptReplyProxy reply,
-                                                  String id, JSONObject options, String rpId, JSONObject entry,
+                                                  String id, JSONObject options, String rpId, PreparedPasskey prepared,
                                                   String guidance) {
+        JSONObject entry = prepared.entry;
         String encodedId = entry.optString("credentialId");
         String alias = entry.optString("alias");
         String userHandle = entry.optString("userHandle");
         long nextCount = Math.max(1L, entry.optLong("signCount", 1L)) + 1L;
         try {
-            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
-            store.load(null);
-            PrivateKey key = (PrivateKey) store.getKey(alias, null);
-            if (key == null || !isBiometricKey(key)) {
-                removeKeystoreEntry(encodedId);
-                finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
-                return;
-            }
             byte[] clientData = buildClientDataJson("webauthn.get", options.getString("challenge"));
             byte[] authData = buildAssertionAuthData(rpId, nextCount);
-            Signature signature = Signature.getInstance("SHA256withECDSA");
-            signature.initSign(key);
-            authorizeSignature(cancellation, reply, id, signature, authData, clientData, guidance, null, signed -> {
+            authorizeSignature(cancellation, reply, id, prepared.signature, authData, clientData, guidance, null, signed -> {
                 JSONObject response = new JSONObject()
                         .put("clientDataJSON", base64UrlEncode(clientData))
                         .put("authenticatorData", base64UrlEncode(authData))
@@ -984,10 +981,6 @@ public class MainActivity extends AppCompatActivity {
                 saveKeystoreEntry(encodedId, alias, rpId, userHandle, nextCount);
                 return payload;
             });
-        } catch (KeyPermanentlyInvalidatedException e) {
-            deleteKeystoreAlias(alias);
-            removeKeystoreEntry(encodedId);
-            finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
         } catch (Exception e) {
             finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.SENSOR_INITIALIZATION_FAILED);
         }
@@ -1012,7 +1005,7 @@ public class MainActivity extends AppCompatActivity {
         prefs.edit().putString(KEYSTORE_ENTRIES_KEY, entries.toString()).apply();
     }
 
-    private void saveKeystoreEntry(String credIdB64, String alias, String rpId, String userHandle, long signCount) {
+    private synchronized void saveKeystoreEntry(String credIdB64, String alias, String rpId, String userHandle, long signCount) {
         try {
             JSONObject entries = readKeystoreEntries();
             JSONObject existing = entries.optJSONObject(credIdB64);
@@ -1031,22 +1024,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void removeKeystoreEntry(String credIdB64) {
-        JSONObject entries = readKeystoreEntries();
-        entries.remove(credIdB64);
-        writeKeystoreEntries(entries);
-    }
-
-    private boolean keystoreAliasExists(String alias) {
-        try {
-            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
-            return ks.containsAlias(alias);
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
     private void deleteKeystoreAlias(String alias) {
         try {
             KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
@@ -1056,62 +1033,71 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    @Nullable
-    private JSONObject findMatchingKeystoreEntry(String rpId, @Nullable JSONArray allowCredentials) {
-        if (allowCredentials == null || allowCredentials.length() == 0) return null;
-        JSONObject entries = readKeystoreEntries();
-        boolean dirty = false;
-        JSONObject match = null;
+    private static final class PreparedPasskey {
+        final JSONObject entry;
+        final Signature signature;
 
-        for (int i = 0; i < allowCredentials.length(); i++) {
-            JSONObject descriptor = allowCredentials.optJSONObject(i);
-            if (descriptor == null) continue;
-            String normalizedId = normalizeBase64Url(descriptor.optString("id", ""));
-            if (normalizedId.isEmpty()) continue;
-            JSONObject entry = entries.optJSONObject(normalizedId);
-            if (entry == null) continue;
-            if (!rpId.equalsIgnoreCase(entry.optString("rpId", ""))) continue;
-            if (!entry.optBoolean("strong", true)) continue;
-            if (!keystoreAliasExists(entry.optString("alias", ""))) {
-                entries.remove(normalizedId);
-                dirty = true;
-                continue;
-            }
-            match = entry;
-            break;
+        PreparedPasskey(JSONObject entry, Signature signature) {
+            this.entry = entry;
+            this.signature = signature;
         }
-        if (dirty) writeKeystoreEntries(entries);
-        return match;
     }
 
+    // Only local availability checks may omit the server allow-list. An empty list matches nothing.
     @Nullable
-    private JSONObject findLatestKeystoreEntry(String rpId) {
+    private synchronized PreparedPasskey preparePasskey(String rpId, @Nullable JSONArray allowed)
+            throws Exception {
         JSONObject entries = readKeystoreEntries();
-        Iterator<String> keys = entries.keys();
-        JSONObject best = null;
-        long bestCreated = -1L;
-        List<String> stale = new ArrayList<>();
+        JSONArray candidates = allowed == null ? entries.names() : allowed;
+        if (candidates == null || candidates.length() == 0) return null;
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        boolean dirty = false;
+        try {
+            for (int i = 0; i < candidates.length(); i++) {
+                JSONObject descriptor = candidates.optJSONObject(i);
+                String id = allowed == null ? candidates.optString(i)
+                        : descriptor == null ? "" : normalizeBase64Url(descriptor.optString("id", ""));
+                JSONObject entry = entries.optJSONObject(id);
+                if (entry == null || !rpId.equalsIgnoreCase(entry.optString("rpId", ""))
+                        || !entry.optBoolean("strong", true)) continue;
+                String alias = entry.optString("alias", "");
+                if (!alias.equals(KEYSTORE_ALIAS_PREFIX + id) || !id.equals(entry.optString("credentialId"))) continue;
 
-        while (keys.hasNext()) {
-            String key = keys.next();
-            JSONObject entry = entries.optJSONObject(key);
-            if (entry == null || !rpId.equalsIgnoreCase(entry.optString("rpId", ""))) continue;
-            if (!entry.optBoolean("strong", true)) continue;
-            if (!keystoreAliasExists(entry.optString("alias", ""))) {
-                stale.add(key);
-                continue;
+                try {
+                    PrivateKey key = (PrivateKey) store.getKey(alias, null);
+                    if (key != null && isBiometricKey(key)) {
+                        // An invalidated key may still have an alias. Initialization checks it
+                        // without signing anything or bypassing the biometric prompt.
+                        Signature signature = Signature.getInstance("SHA256withECDSA");
+                        signature.initSign(key);
+                        return new PreparedPasskey(entry, signature);
+                    }
+                    if (key == null && store.containsAlias(alias)) {
+                        throw new java.security.KeyStoreException("Device key temporarily unavailable");
+                    }
+                } catch (Exception error) {
+                    // Some providers wrap invalidation in an UnrecoverableKeyException.
+                    if (!(error instanceof KeyPermanentlyInvalidatedException)
+                            && !(error.getCause() instanceof KeyPermanentlyInvalidatedException)) throw error;
+                    deleteKeystoreAlias(alias);
+                }
+                entries.remove(id);
+                dirty = true;
             }
-            long createdAt = entry.optLong("createdAt", 0L);
-            if (createdAt >= bestCreated) {
-                bestCreated = createdAt;
-                best = entry;
-            }
+            return null;
+        } finally {
+            if (dirty) writeKeystoreEntries(entries);
         }
-        if (!stale.isEmpty()) {
-            for (String s : stale) entries.remove(s);
-            writeKeystoreEntries(entries);
+    }
+
+    private boolean hasLocalKeystorePasskey(String rpId, @Nullable JSONArray allowed) {
+        try {
+            return preparePasskey(rpId, allowed) != null;
+        } catch (Exception unavailable) {
+            // A transient Keystore failure must never erase a credential.
+            return false;
         }
-        return best;
     }
 
     private byte[] buildClientDataJson(String type, String challenge) throws JSONException {
@@ -1422,7 +1408,7 @@ public class MainActivity extends AppCompatActivity {
         @android.webkit.JavascriptInterface
         public boolean hasLocalPasskey() {
             String host = APP_ORIGIN.getHost();
-            return host != null && findLatestKeystoreEntry(host) != null;
+            return host != null && hasLocalKeystorePasskey(host, null);
         }
 
         /**
@@ -1437,8 +1423,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 JSONArray allow = (allowCredentialsJson == null || allowCredentialsJson.isEmpty())
                         ? new JSONArray() : new JSONArray(allowCredentialsJson);
-                if (allow.length() == 0) return findLatestKeystoreEntry(host) != null;
-                return findMatchingKeystoreEntry(host, allow) != null;
+                return hasLocalKeystorePasskey(host, allow.length() == 0 ? null : allow);
             } catch (JSONException ex) {
                 return false;
             }

@@ -5,7 +5,7 @@ let lastCapabilityResult = null;
 
 function isConsentSatisfied() {
     const consentBox = document.getElementById('bioConsentCheckbox');
-    return !consentBox || consentBox.checked === true;
+    return consentBox?.checked === true;
 }
 
 function syncRegistrationButtonState() {
@@ -96,7 +96,7 @@ function updateCapabilityPresentation(result) {
             ? (result?.usesNativeAndroidPrompt
                 ? 'Confirm with your fingerprint or another supported biometric to link this device for sign-in and attendance.'
                 : 'Use your device’s built-in verification prompt for sign-in and attendance. It may ask for a fingerprint, face scan, or screen lock.')
-            : result.disclaimer || 'Your operating system will verify you locally and share only a cryptographic public key.';
+            : result.disclaimer || 'Your device verifies you locally. The school saves a public key and device details.';
         if (btnText) btnText.textContent = 'Register this device';
         if (btnIcon) btnIcon.className = 'bi bi-shield-check';
         if (unsupportedPanel) unsupportedPanel.hidden = true;
@@ -218,6 +218,8 @@ function showDeviceActionStatus(message, isError = false) {
 function cancelBiometricRegistration() {
     bioAbortController?.abort();
     bioAbortController = null;
+    const consent = document.getElementById('bioConsentCheckbox');
+    if (consent) consent.checked = false;
     const confirmBtn = document.getElementById('confirmBioBtn');
     if (confirmBtn) confirmBtn.hidden = true;
     showRegistrationView('bioIdleView');
@@ -591,7 +593,7 @@ async function beginDevicePasskeyRegistration() {
                 ...registration,
                 device_name: chosenName,
                 biometric_type: lastCapabilityResult?.biometricType || 'device_lock',
-                consent_accepted: true
+                consent_accepted: isConsentSatisfied()
             })
         });
         const result = await saveRes.json().catch(() => ({}));
@@ -605,6 +607,7 @@ async function beginDevicePasskeyRegistration() {
         }
 
         // Only show registration success AFTER server-side cryptographic validation returns 200 OK.
+        window.DevicePasskeys.confirmRegistration(registration);
         setBioRegistrationStage(4);
         const successDesc = document.getElementById('bioSuccessDesc');
         if (successDesc && result.device?.device_name) {

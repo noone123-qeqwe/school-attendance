@@ -238,7 +238,7 @@ class FullBackendAuditRegressionTest extends TestCase
         $this->postJson(route('webauthn.setup.options'), [
             'identifier' => $admin->email,
             'password' => 'StrongPass#12345',
-            'consent' => true,
+            'consent_accepted' => true,
         ])->assertStatus(403)
             ->assertJson(['code' => 'ADMIN_2FA_REQUIRED']);
 
@@ -246,7 +246,7 @@ class FullBackendAuditRegressionTest extends TestCase
         $this->postJson(route('webauthn.setup.options'), [
             'identifier' => $student->student_number,
             'password' => 'StrongPass#12345',
-            'consent' => true,
+            'consent_accepted' => true,
             'biometric_type' => 'fingerprint',
         ])->assertOk()
             ->assertJson(['success' => true]);
