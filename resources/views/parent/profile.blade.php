@@ -35,8 +35,8 @@
         ],
         [
             'id' => 'fingerprint',
-            'label' => 'Device Sign-in',
-            'sub' => 'FIDO2 / WebAuthn passkeys',
+            'label' => 'Fingerprint & face sign-in',
+            'sub' => 'Device biometric registration',
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>',
         ],
         [
@@ -404,44 +404,44 @@
             </div>
         </section>
 
-        {{-- ── TAB 3: DEVICE SIGN-IN (PASSKEYS) ── --}}
+        {{-- ── TAB 3: DEVICE BIOMETRICS ── --}}
         <section id="tab-fingerprint" role="tabpanel" aria-labelledby="parentAccountTab-fingerprint" aria-hidden="{{ $initialTab === 'fingerprint' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'fingerprint' ? 'active' : '' }}">
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:16px;">Device Sign-in</h2>
-                <p class="pf-card-sub" style="margin:3px 0 0;">Set up a FIDO2 / WebAuthn passkey for faster sign-in on supported devices.</p>
+                <h2 class="pf-card-title" style="font-size:16px;">Fingerprint &amp; face registration</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Register this device to sign in with its fingerprint or face recognition. Your device keeps biometric data private.</p>
             </div>
 
             <div class="pf-settings-grid">
                 <section class="pf-card pf-stack">
                     <div id="webauthnUnsupported" role="status" class="pf-warning-box is-severe" style="display:none;">
-                        <span class="pf-warning-sev">Passkey Setup Unavailable</span>
-                        <p id="webauthnUnsupportedMsg" class="pf-warning-msg" style="color:var(--pf-text);">Passkey setup is unavailable on this device.</p>
+                        <span class="pf-warning-sev">Biometric Registration Unavailable</span>
+                        <p id="webauthnUnsupportedMsg" class="pf-warning-msg" style="color:var(--pf-text);">Fingerprint or face sign-in is unavailable on this device.</p>
                     </div>
 
                     <div>
                         <div class="pf-label">Registered Devices</div>
                         <div id="deviceList">
                             <div class="pf-empty" id="noDevices" style="padding:24px 12px;border:1px dashed var(--pf-border-strong);border-radius:12px;">
-                                <p class="pf-empty-title" style="font-size:13px;">No passkeys registered yet</p>
-                                <p class="pf-empty-text">Set up a passkey on a supported device to sign in with biometrics or device lock.</p>
+                                <p class="pf-empty-title" style="font-size:13px;">No biometric sign-in registered yet</p>
+                                <p class="pf-empty-text">Register this device to sign in with its fingerprint or face recognition.</p>
                             </div>
                         </div>
                     </div>
 
                     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
                         <button type="button" id="registerFpBtn" disabled class="pf-btn pf-btn-primary">
-                            Set up a passkey
+                            Register device biometrics
                         </button>
-                        <span class="pf-card-sub">FIDO2 / WebAuthn standard security</span>
+                        <span class="pf-card-sub">Device-managed biometric security</span>
                     </div>
                     <div id="fpMessage" style="display:none;font-size:12.5px;"></div>
                 </section>
 
                 <div class="pf-card is-tight">
-                    <h3 class="pf-card-title" style="margin-bottom:8px;">How Passkeys Work</h3>
+                    <h3 class="pf-card-title" style="margin-bottom:8px;">How device biometrics work</h3>
                     <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
-                        <p style="margin:0;">Passkeys use your phone or computer's built-in fingerprint, Face ID, or Windows Hello lock so you can sign in without typing your password.</p>
-                        <p style="margin:0;">Your biometric data never leaves your device — Osmeña Colleges only stores a cryptographic public key.</p>
+                        <p style="margin:0;">Your device verifies you with its enrolled fingerprint or face recognition when you sign in.</p>
+                        <p style="margin:0;">Your biometric data never leaves your device. Osmeña Colleges stores only a protected verification key and device details.</p>
                     </div>
                 </div>
             </div>
@@ -513,7 +513,7 @@
         <section id="tab-recovery" role="tabpanel" aria-labelledby="parentAccountTab-recovery" aria-hidden="{{ $initialTab === 'recovery' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'recovery' ? 'active' : '' }}">
             <div style="margin-bottom:14px;">
                 <h2 class="pf-card-title" style="font-size:16px;">Recovery Codes</h2>
-                <p class="pf-card-sub" style="margin:3px 0 0;">Single-use backup codes let you sign in if you lose access to your email or passkey.</p>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Single-use backup codes let you sign in if you lose access to your email or device biometrics.</p>
             </div>
 
             <div class="pf-settings-grid">

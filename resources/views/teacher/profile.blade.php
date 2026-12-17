@@ -516,15 +516,15 @@
             <div id="teacherAccountPasswordSlot"></div>
         </div>
 
-        <!-- ── PANEL 3: DEVICE PASSKEYS ── -->
-        <div id="tab-passkeys" class="spanel">
+        <!-- ── PANEL 3: DEVICE BIOMETRICS ── -->
+        <div id="tab-biometrics" class="spanel">
             <div class="ts-card">
                 <div class="ts-card-head">
                     <div class="ts-card-head-main">
                         <div class="ts-card-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></div>
                         <div class="ts-card-head-copy">
-                            <div class="ts-card-title">Registered Device Passkeys</div>
-                            <div class="ts-card-sub">Use your device&rsquo;s built-in biometrics or screen lock to sign in securely</div>
+                            <div class="ts-card-title">Fingerprint &amp; Face Registration</div>
+                            <div class="ts-card-sub">Register this device to sign in with its fingerprint or face recognition. Your device keeps biometric data private.</div>
                         </div>
                     </div>
                     <span class="ts-status-pill" id="passkeyCountBadge">Checking&hellip;</span>
@@ -532,14 +532,14 @@
                 <div class="ts-card-body">
                     <div id="webauthnUnsupported" role="status" class="ts-flash ts-flash-err" style="display:none;" data-alert-required>
                         <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-                        <div id="webauthnUnsupportedMsg">Passkey setup is unavailable on this device.</div>
+                        <div id="webauthnUnsupportedMsg">Fingerprint or face sign-in is unavailable on this device.</div>
                     </div>
 
                     <div id="deviceList" class="ts-passkey-list-wrap">
                         <div id="noDevices" class="pk-empty">
                             <span class="pk-empty-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></span>
-                            <div class="pk-empty-title">No passkeys registered yet</div>
-                            <div class="pk-empty-sub">Add Touch ID, Face ID, Windows Hello, or your phone&rsquo;s screen lock to sign in faster without typing a password.</div>
+                            <div class="pk-empty-title">No biometric sign-in registered yet</div>
+                            <div class="pk-empty-sub">Register this device to use its fingerprint or face recognition when signing in.</div>
                         </div>
                     </div>
 
@@ -561,9 +561,9 @@
                         <div class="ts-passkey-cta-row">
                             <button type="button" id="registerFpBtn" disabled class="ts-btn ts-btn-gold">
                                 <i class="bi bi-shield-lock" aria-hidden="true"></i>
-                                <span>Set up a passkey</span>
+                                <span>Register device biometrics</span>
                             </button>
-                            <span id="passkeyConsentHint" class="ts-passkey-cta-hint">Confirm the consent box above to enable passkey setup.</span>
+                            <span id="passkeyConsentHint" class="ts-passkey-cta-hint">Confirm the consent box above to enable biometric registration.</span>
                         </div>
                     </div>
 
@@ -712,7 +712,7 @@
                                 <div class="ts-pref-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></div>
                                 <div class="ts-pref-copy">
                                     <span class="ts-pref-title">Security &amp; Sign-in Alerts</span>
-                                    <div class="ts-pref-sub">One-time verification codes, email or password changes, and passkey updates</div>
+                                    <div class="ts-pref-sub">One-time verification codes, email or password changes, and biometric sign-in updates</div>
                                 </div>
                             </div>
                             <span class="ts-status-pill is-emerald">Always on</span>

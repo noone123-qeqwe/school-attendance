@@ -375,15 +375,15 @@
                     </div>
                 </div>
 
-                <!-- Device passkey -->
+                <!-- Device biometrics -->
                 <div class="adm-sec-block">
-                    <div class="adm-sec-heading">Device passkeys</div>
+                    <div class="adm-sec-heading">Fingerprint &amp; face registration</div>
 
                     <div id="webauthnUnsupported" role="status" style="display:none;background:var(--af-danger-bg);border:1px solid var(--af-danger-border);color:var(--af-danger);border-radius:12px;padding:13px 16px;font-size:.84rem;margin-bottom:14px;">
                         <div style="display:flex;align-items:flex-start;gap:10px;">
                             <i class="bi bi-exclamation-triangle" style="font-size:1.1rem;flex-shrink:0;margin-top:2px;"></i>
                             <div id="webauthnUnsupportedMsg" style="font-size:.8rem;line-height:1.4;">
-                                Passkey setup is unavailable on this device.
+                                Fingerprint or face sign-in is unavailable on this device.
                             </div>
                         </div>
                     </div>
@@ -392,13 +392,13 @@
                         <div id="deviceList">
                             <div style="text-align:center;padding:16px;color:var(--af-text-muted);font-size:.84rem;background:var(--af-surface-2);border-radius:10px;border:1px dashed var(--af-border-strong);" id="noDevices">
                                 <i class="bi bi-shield-lock" style="font-size:1.7rem;display:block;margin-bottom:6px;opacity:.55;color:var(--af-rose);"></i>
-                                No passkeys registered yet.
+                                No biometric sign-in registered yet.
                             </div>
                         </div>
                     </div>
 
                     <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="adm-save-btn" style="background:linear-gradient(135deg,#059669,#10b981);border-color:rgba(52,211,153,0.4);color:#ffffff;">
-                        <i class="bi bi-shield-lock me-2"></i>Set up a passkey
+                        <i class="bi bi-shield-lock me-2"></i>Register device biometrics
                     </button>
                     <div id="fpMessage" style="margin-top:12px;font-size:.82rem;display:none;"></div>
                 </div>
@@ -407,7 +407,7 @@
                 <div>
                     <div class="adm-sec-heading">Recovery Codes</div>
                     <p class="adm-sec-help">
-                        Recovery codes can be used to log in if you lose access to your email or passkey.
+                        Recovery codes can be used to log in if you lose access to your email or device biometrics.
                     </p>
                     <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="adm-save-btn" style="background:linear-gradient(135deg,#d97706,#b45309);border-color:rgba(251,191,36,0.4);color:#ffffff;">
                         <i class="bi bi-key-fill me-2"></i>Generate Recovery Codes

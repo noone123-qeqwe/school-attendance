@@ -389,7 +389,7 @@ function ensureProfileConsentControl() {
     checkbox.className = 'pk-consent-checkbox';
 
     const text = document.createElement('span');
-    text.textContent = 'I consent to linking this device\u2019s built-in biometric or screen-lock passkey to my account. The school saves a public key and device details. My fingerprint stays on my device.';
+    text.textContent = 'I consent to linking this device’s biometric sign-in to my account. It may use fingerprint or face recognition supported by my device. The school stores a verification key and device details; my biometric data stays on this device.';
 
     wrapper.appendChild(checkbox);
     wrapper.appendChild(text);
@@ -432,10 +432,10 @@ function syncProfileRegisterButton() {
             hint.textContent = 'Follow the prompt on your device to finish registration\u2026';
         } else if (!consentOk) {
             hint.hidden = false;
-            hint.textContent = 'Confirm the consent box above to enable passkey setup.';
+            hint.textContent = 'Confirm the consent box above to enable biometric registration.';
         } else {
             hint.hidden = false;
-            hint.textContent = 'Ready \u2014 your operating system will open its native security prompt.';
+            hint.textContent = 'Ready \u2014 your device will ask you to confirm with fingerprint or face recognition, or its supported unlock method.';
         }
     }
 }
@@ -472,7 +472,7 @@ async function refreshProfilePasskeyCapability() {
         if (message) {
             message.textContent = result.available
                 ? ''
-                : (passkeys?.message(result, 'create') ?? 'Passkey setup is unavailable in this browser.');
+                : (passkeys?.message(result, 'create') ?? 'Biometric registration is unavailable in this browser.');
         }
         const consentWrap = document.getElementById('profilePasskeyConsentWrap');
         if (consentWrap) consentWrap.style.display = result.available ? 'flex' : 'none';
@@ -579,9 +579,9 @@ async function registerDevicePasskey() {
         window.DevicePasskeys.confirmRegistration(registration);
         consent.checked = false;
         document.getElementById('profilePasskeyConsentWrap')?.classList.remove('is-checked');
-        showPasskeyMessage('Device passkey verified and linked to your account.', 'success');
+        showPasskeyMessage('Device biometrics are registered and linked to your account.', 'success');
         if (typeof window.showToast === 'function') {
-            window.showToast('Passkey registered successfully.', 'success');
+            window.showToast('Biometric sign-in registered successfully.', 'success');
         }
         @if($reloadAfterRegistration ?? false)
         setTimeout(() => location.reload(), 1500);
@@ -632,10 +632,10 @@ function requestPasskeyRevokePassword(deviceLabel) {
         const title = document.createElement('h3');
         title.id = 'pkReauthTitle';
         title.className = 'pk-reauth-title';
-        title.textContent = 'Revoke passkey';
+        title.textContent = 'Remove device biometrics';
         const desc = document.createElement('p');
         desc.className = 'pk-reauth-desc';
-        desc.textContent = `Enter your account password to revoke "${deviceLabel}". This device will stop working for passkey sign-in until registered again.`;
+        desc.textContent = `Enter your account password to remove "${deviceLabel}". This device will stop working for biometric sign-in until registered again.`;
         header.append(title, desc);
 
         const field = document.createElement('div');
@@ -661,7 +661,7 @@ function requestPasskeyRevokePassword(deviceLabel) {
         const confirmBtn = document.createElement('button');
         confirmBtn.type = 'submit';
         confirmBtn.className = 'pk-reauth-confirm';
-        confirmBtn.textContent = 'Verify & revoke';
+        confirmBtn.textContent = 'Verify & remove';
         actions.append(cancelBtn, confirmBtn);
 
         form.append(header, field, actions);
@@ -718,7 +718,7 @@ async function renameDevicePasskey(credentialId, nextName) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.success === false) {
-        throw new Error(data.message || 'Could not rename this passkey.');
+        throw new Error(data.message || 'Could not rename this device.');
     }
     return data;
 }
@@ -732,7 +732,7 @@ async function loadDevices() {
     const loading = document.createElement('div');
     loading.className = 'pk-loading';
     loading.setAttribute('role', 'status');
-    loading.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Checking registered passkeys\u2026</span>';
+    loading.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Checking registered devices\u2026</span>';
     list.appendChild(loading);
 
     try {
@@ -751,7 +751,7 @@ async function loadDevices() {
             const summary = document.createElement('div');
             summary.className = 'pk-summary';
             summary.innerHTML = '<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span></span>';
-            summary.querySelector('span').textContent = `${devices.length} active device passkey${devices.length === 1 ? '' : 's'} linked to this account.`;
+            summary.querySelector('span').textContent = `${devices.length} registered device${devices.length === 1 ? '' : 's'} linked to this account for biometric sign-in.`;
             list.appendChild(summary);
 
             const stack = document.createElement('div');
@@ -774,16 +774,16 @@ async function loadDevices() {
                 const titleRow = document.createElement('div');
                 titleRow.className = 'pk-device-title-row';
 
-                const displayName = d.name || d.device_name || 'Device Passkey';
+                const displayName = d.name || d.device_name || 'Registered device';
                 const nameEl = document.createElement('span');
                 nameEl.className = 'pk-device-name';
                 nameEl.textContent = displayName;
 
                 const typePill = document.createElement('span');
                 typePill.className = 'pk-device-pill';
-                typePill.textContent = d.backed_up
-                    ? 'Synced passkey'
-                    : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Platform passkey');
+                typePill.textContent = d.authenticator_attachment === 'cross-platform'
+                    ? 'Security key'
+                    : (d.biometric_type === 'fingerprint' ? 'Fingerprint' : 'Device biometrics');
 
                 titleRow.append(nameEl, typePill);
 
@@ -813,8 +813,8 @@ async function loadDevices() {
                 const revokeBtn = document.createElement('button');
                 revokeBtn.type = 'button';
                 revokeBtn.className = 'pk-btn-revoke';
-                revokeBtn.textContent = 'Revoke';
-                revokeBtn.setAttribute('aria-label', 'Revoke ' + displayName);
+                revokeBtn.textContent = 'Remove';
+                revokeBtn.setAttribute('aria-label', 'Remove ' + displayName);
                 revokeBtn.addEventListener('click', () => removeDevice(d.credential_id, revokeBtn, displayName));
 
                 renameBtn.addEventListener('click', () => {
@@ -827,7 +827,7 @@ async function loadDevices() {
                     input.className = 'pk-rename-input';
                     input.maxLength = 80;
                     input.value = nameEl.textContent || displayName;
-                    input.setAttribute('aria-label', 'New passkey name');
+                    input.setAttribute('aria-label', 'New device name');
                     input.required = true;
 
                     const saveBtn = document.createElement('button');
@@ -864,14 +864,14 @@ async function loadDevices() {
                             const resolvedName = updated?.device?.device_name || nextName;
                             nameEl.textContent = resolvedName;
                             renameBtn.setAttribute('aria-label', 'Rename ' + resolvedName);
-                            revokeBtn.setAttribute('aria-label', 'Revoke ' + resolvedName);
+                            revokeBtn.setAttribute('aria-label', 'Remove ' + resolvedName);
                             restore();
-                            showPasskeyMessage('Passkey renamed.', 'success');
-                            if (typeof window.showToast === 'function') window.showToast('Passkey renamed.', 'success');
+                            showPasskeyMessage('Device name updated.', 'success');
+                            if (typeof window.showToast === 'function') window.showToast('Device name updated.', 'success');
                         } catch (err) {
                             saveBtn.disabled = false;
                             saveBtn.textContent = 'Save';
-                            showPasskeyMessage(err.message || 'Could not rename this passkey.', 'error');
+                            showPasskeyMessage(err.message || 'Could not rename this device.', 'error');
                         }
                     });
 
@@ -896,8 +896,8 @@ async function loadDevices() {
             emptyDiv.className = 'pk-empty';
             emptyDiv.innerHTML =
                 '<span class="pk-empty-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></span>' +
-                '<div class="pk-empty-title">No passkeys registered yet</div>' +
-                '<div class="pk-empty-sub">Add Touch ID, Face ID, Windows Hello, or your phone\u2019s screen lock to sign in faster without typing a password.</div>';
+                '<div class="pk-empty-title">No biometric sign-in registered yet</div>' +
+                '<div class="pk-empty-sub">Register this device to use its fingerprint or face recognition when signing in.</div>';
             list.appendChild(emptyDiv);
         }
     } catch (err) {
@@ -913,7 +913,7 @@ async function loadDevices() {
 
         const copy = document.createElement('div');
         copy.className = 'pk-error-copy';
-        copy.innerHTML = '<i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i><span>Could not load your registered passkeys right now. Check your connection and try again.</span>';
+        copy.innerHTML = '<i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i><span>Could not load your registered devices right now. Check your connection and try again.</span>';
 
         const retryBtn = document.createElement('button');
         retryBtn.type = 'button';
@@ -927,7 +927,7 @@ async function loadDevices() {
 }
 
 async function removeDevice(credentialId, btn, deviceLabel) {
-    const label = deviceLabel || 'this passkey';
+    const label = deviceLabel || 'this device';
     const currentPassword = await requestPasskeyRevokePassword(label);
     if (!currentPassword) return;
 
@@ -956,19 +956,19 @@ async function removeDevice(credentialId, btn, deviceLabel) {
             throw new Error(data.message || 'Could not revoke credential.');
         }
         window.DevicePasskeys?.forgetBrowserPasskey?.(credentialId);
-        showPasskeyMessage(data.message || 'Device passkey revoked.', 'success');
+        showPasskeyMessage(data.message || 'Biometric sign-in removed from this device.', 'success');
         if (typeof window.showToast === 'function') {
-            window.showToast(data.message || 'Device passkey revoked.', 'info');
+            window.showToast(data.message || 'Biometric sign-in removed from this device.', 'info');
         }
         await loadDevices();
     } catch (err) {
         if (btn) {
             btn.disabled = false;
-            btn.textContent = 'Revoke';
+            btn.textContent = 'Remove';
         }
-        showPasskeyMessage(err.message || 'Could not revoke this passkey.', 'error');
+        showPasskeyMessage(err.message || 'Could not remove biometric sign-in from this device.', 'error');
         if (typeof window.showToast === 'function') {
-            window.showToast(err.message || 'Could not revoke this passkey.', 'error');
+            window.showToast(err.message || 'Could not remove biometric sign-in from this device.', 'error');
         }
     }
 }

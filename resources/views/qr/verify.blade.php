@@ -56,7 +56,7 @@
             </div>
             <div style="font-size:1.12rem;font-weight:800;color:#FAF8F5;margin-bottom:6px;">Biometric Verification Required</div>
             <p style="font-size:0.86rem;color:#D6CCC6;line-height:1.5;margin-bottom:18px;">
-                {{ $message ?? 'You must have a registered face profile or device passkey on this account before clocking in with QR attendance.' }}
+                {{ $message ?? 'You must have a registered face profile or device biometric sign-in on this account before clocking in with QR attendance.' }}
             </p>
             <div class="d-flex flex-column gap-2">
                 @if(app(\App\Services\FeatureFlagService::class)->enabled('feature.face_verification'))

@@ -10,14 +10,14 @@
         credentials: ['Password & email', 'Keep your sign-in details up to date. Changes require an email verification code.', 'credentials'],
         'change-email': ['Change email address', 'Verify a new Gmail address before it becomes your account email.', 'account-email'],
         'change-password': ['Change password', 'Confirm your email with a one-time code and choose a strong new password.', 'account-password'],
-        passkeys: ['Device passkeys', 'Register this device\u2019s built-in biometrics or screen lock for faster sign-in.', 'passkeys'],
+        biometrics: ['Fingerprint & face registration', 'Use fingerprint or face recognition supported by your device. Your biometric data stays on the device.', 'biometrics'],
         recovery: ['Recovery codes', 'Save one-time offline backup codes in case you lose access to your account.', 'recovery'],
         preferences: ['Notification preferences', 'Control how faculty alerts reach you across email and the portal.', 'preferences'],
     };
     const aliases = {
         security: 'credentials',
-        biometrics: 'passkeys',
-        fingerprint: 'passkeys',
+        passkeys: 'biometrics',
+        fingerprint: 'biometrics',
         notifications: 'preferences',
     };
 
@@ -196,7 +196,7 @@
         if (heading) heading.textContent = pages[page][0];
         if (description) description.textContent = pages[page][1];
 
-        if (page === 'passkeys' && typeof window.loadDevices === 'function') {
+        if (page === 'biometrics' && typeof window.loadDevices === 'function') {
             window.loadDevices();
         }
 
@@ -772,7 +772,7 @@
                     + '<h1 style="font-size:20px;margin:0 0 6px;">Faculty Account Recovery Codes</h1>'
                     + '<p style="margin:0 0 18px;color:#4b5563;font-size:13px;">Account: ' + escapeHtml(config.userEmail || '') + ' &middot; Generated: ' + escapeHtml(new Date().toLocaleString()) + '</p>'
                     + '<ul style="list-style:none;padding:0;margin:0 0 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">' + itemsHtml + '</ul>'
-                    + '<p style="font-size:12px;color:#6b7280;">Each code can be used once to regain access if you lose your email or passkey. Keep this sheet in a secure offline location.</p>'
+                    + '<p style="font-size:12px;color:#6b7280;">Each code can be used once to regain access if you lose your email or device biometrics. Keep this sheet in a secure offline location.</p>'
                     + '</body></html>'
                 );
                 win.document.close();

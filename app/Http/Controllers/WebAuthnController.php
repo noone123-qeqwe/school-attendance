@@ -100,7 +100,7 @@ class WebAuthnController extends Controller
             return response()->json([
                 'success' => false,
                 'code' => 'SECURE_FACE_CREDENTIAL_REQUIRED',
-                'message' => 'Face sign-in must be registered through your device passkey prompt on this account.',
+                'message' => 'Device biometric sign-in must be registered on this account first.',
             ], 422);
         }
 
@@ -171,7 +171,7 @@ class WebAuthnController extends Controller
         ]);
         return response()->json([
             'success' => true,
-            'message' => 'Device passkey registered successfully.',
+            'message' => 'Device biometric sign-in registered successfully.',
             'biometric_type' => $stored->biometric_type,
             'device' => $this->serializeDevice($stored),
             'recovery_codes' => $recoveryCodes,
@@ -420,7 +420,7 @@ class WebAuthnController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Device passkey enabled for your account.',
+            'message' => 'Device biometric sign-in enabled for your account.',
             'biometric_type' => $stored->biometric_type,
             'device' => $this->serializeDevice($stored),
             'redirect' => $redirectUrl,
@@ -515,7 +515,7 @@ class WebAuthnController extends Controller
                 ->first();
 
             if ($dbCredential && $dbCredential->revoked_at !== null) {
-                return $this->recordFailedWebauthnLogin($lockout, $audit, $lockoutKey, $ip, 'CREDENTIAL_REVOKED', 'This device credential was revoked. Register this device again or sign in with your password.', $dbCredential->user, $credentialId);
+                return $this->recordFailedWebauthnLogin($lockout, $audit, $lockoutKey, $ip, 'CREDENTIAL_REVOKED', 'This device biometric sign-in was removed. Register this device again or sign in with your password.', $dbCredential->user, $credentialId);
             }
 
             if (!$dbCredential || !$dbCredential->isActive()) {
@@ -623,7 +623,7 @@ class WebAuthnController extends Controller
             return response()->json([
                 'success' => false,
                 'code' => 'FACE_VERIFICATION_UNAVAILABLE',
-                'message' => 'Live face verification is unavailable on this server right now. Sign in with your device passkey or password.',
+                'message' => 'Live face verification is unavailable on this server right now. Sign in with device biometrics or your password.',
             ], 503);
         }
 
@@ -751,7 +751,7 @@ class WebAuthnController extends Controller
             return response()->json([
                 'success' => false,
                 'code' => 'FACE_VERIFICATION_UNAVAILABLE',
-                'message' => 'Live face verification is unavailable on this server right now. Sign in with your device passkey or password.',
+                'message' => 'Live face verification is unavailable on this server right now. Sign in with device biometrics or your password.',
             ], 503);
         }
 
@@ -887,7 +887,7 @@ class WebAuthnController extends Controller
         return response()->json([
             'success' => false,
             'code' => 'PASSKEY_REQUIRED',
-            'message' => 'Please sign in with a WebAuthn passkey or your password. After signing in, register this device in Settings.',
+            'message' => 'Please sign in with device biometrics or your password. After signing in, register this device in Settings.',
         ], 403);
     }
 
@@ -928,7 +928,7 @@ class WebAuthnController extends Controller
             return response()->json([
                 'success' => false,
                 'code' => 'REAUTHENTICATION_FAILED',
-                'message' => 'Your password could not be verified. The device credential was not removed.',
+                'message' => 'Your password could not be verified. Device biometric sign-in was not removed.',
             ], 422)->header('Cache-Control', 'private, no-store');
         }
 
@@ -944,7 +944,7 @@ class WebAuthnController extends Controller
             return response()->json([
                 'success' => false,
                 'code' => 'REVOCATION_FAILED',
-                'message' => 'The device credential could not be removed. Please try again.',
+                'message' => 'Device biometric sign-in could not be removed. Please try again.',
             ], 500)->header('Cache-Control', 'private, no-store');
         }
 
@@ -956,7 +956,7 @@ class WebAuthnController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Device credential revoked. You can register this device again at any time.',
+            'message' => 'Device biometric sign-in removed. You can register this device again at any time.',
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -1016,8 +1016,8 @@ class WebAuthnController extends Controller
 
         return [
             'credential_id' => $credential->normalizedCredentialId(),
-            'name' => $credential->device_name ?: 'Device Passkey',
-            'device_name' => $credential->device_name ?: 'Device Passkey',
+            'name' => $credential->device_name ?: 'Registered device',
+            'device_name' => $credential->device_name ?: 'Registered device',
             'biometric_type' => in_array($credential->biometric_type, ['face', 'fingerprint', 'device_lock'], true)
                 ? $credential->biometric_type
                 : 'device_lock',
@@ -1117,7 +1117,7 @@ class WebAuthnController extends Controller
         return response()->json([
             'success' => false,
             'code' => 'BIOMETRIC_UNAVAILABLE',
-            'message' => 'No passkey was found for those sign-in details. Check your account details or use your password.',
+            'message' => 'No biometric sign-in was found for those details. Check your account details or use your password.',
             'available_methods' => $this->availableMethodNames(),
             'face_login_enabled' => $this->faceLoginReady(),
         ], 404)->header('Cache-Control', 'private, no-store');

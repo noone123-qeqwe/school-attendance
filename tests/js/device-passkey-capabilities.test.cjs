@@ -67,7 +67,7 @@ test('supports confirmed platform authenticator on desktop browsers without misl
         assert.equal(result.platform.os, 'windows');
         assert.equal(result.platform.browser, 'chrome');
         assert.equal(result.defaultDeviceName, 'Chrome on Windows PC');
-        assert.match(result.disclaimer, /operating system/i);
+        assert.match(result.disclaimer, /supported unlock method/i);
     }
 });
 
@@ -158,7 +158,7 @@ test('Android native bridge reports platform-managed biometrics without guessing
     assert.equal(ready.sensorTechnology, 'UNKNOWN_OR_UNDISCLOSED');
     assert.equal(ready.nativeBiometricCapabilities.fingerprintFeatureReported, true);
     assert.equal(ready.nativeBiometricCapabilities.exposesRawAcquisition, false);
-    assert.match(ready.disclaimer, /fingerprint stays on your device/i);
+    assert.match(ready.disclaimer, /biometric data stays on your device/i);
 
     native.isBiometricAvailable = () => false;
     native.getBiometricCapabilities = () => JSON.stringify({
@@ -399,24 +399,24 @@ test('getDeviceSignInCopy tailors option labels and icons to Windows, macOS, iOS
     const winCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0'
     }).check('get');
-    assert.equal(winCap.signInCopy.passkeyName, 'Windows Hello / Passkey');
+    assert.equal(winCap.signInCopy.passkeyName, 'Fingerprint or face sign-in');
     assert.match(winCap.signInCopy.faceDesc, /webcam/i);
 
     const iosCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1'
     }).check('get');
     assert.equal(iosCap.signInCopy.passkeyName, 'Face ID / Touch ID');
-    assert.match(iosCap.signInCopy.passkeyDesc, /iPhone/);
+    assert.match(iosCap.signInCopy.passkeyDesc, /passcode if needed/i);
 
     const macCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Safari/605.1.15'
     }).check('get');
-    assert.equal(macCap.signInCopy.passkeyName, 'Touch ID / Mac Passkey');
+    assert.equal(macCap.signInCopy.passkeyName, 'Touch ID / Mac sign-in');
 
     const androidWebCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36'
     }).check('get');
-    assert.equal(androidWebCap.signInCopy.passkeyName, 'Android device verification');
+    assert.equal(androidWebCap.signInCopy.passkeyName, 'Android biometrics');
 });
 
 test('registerFingerprint falls back to non-discoverable platform credential on NotReadableError', async () => {

@@ -280,7 +280,7 @@ class WebauthnService
                 'user_id' => $user->id,
                 'credential_id' => $credential->id,
             ]);
-            throw new RuntimeException('This biometric credential has been revoked. Please register a new device credential.');
+            throw new RuntimeException('This device biometric sign-in was removed. Please register this device again.');
         }
 
         if (!$credential->isActive()) {
@@ -449,7 +449,7 @@ class WebauthnService
             return 'Mobile Device';
         }
 
-        return 'Device Passkey';
+        return 'Registered device';
     }
 
     public function summarizeUserAgent(?string $userAgent): ?string

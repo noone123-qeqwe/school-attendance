@@ -57,7 +57,7 @@ class LoginPageUiTest extends TestCase
         $response->assertSee('id="bioModalMethodsList"', false);
         $response->assertSee('id="bioModalFaceWrap"', false);
         $response->assertSee('id="bioFaceCameraVideo"', false);
-        $response->assertSee("passkeyName: 'Device passkey'", false);
+        $response->assertSee("passkeyName: 'Device biometrics'", false);
         $response->assertSeeInOrder(["id: 'fingerprint'", 'name: copy.passkeyName', 'methods.push(devicePasskeyOption)'], false);
         $response->assertSee("name: 'Face verification'", false);
         $response->assertSee('data-face-login-enabled=', false);

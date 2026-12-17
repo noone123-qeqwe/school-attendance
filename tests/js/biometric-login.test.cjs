@@ -156,7 +156,7 @@ test('browser verification waits for a fresh tap when account lookup consumes ac
     login.context.navigator.userActivation = { isActive: false };
     await login.context.startFingerprintWithIdentifier(identifier);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.primaryBtnText, 'Verify on this device');
+    assert.equal(login.modal.primaryBtnText, 'Verify with biometrics');
     login.context.navigator.userActivation.isActive = true;
     login.modal.onPrimaryClick();
     await settle();
@@ -351,7 +351,7 @@ test('selecting Fingerprint verification without an identifier always prompts fo
     login.select('fingerprint');
     await settle();
 
-    assert.equal(login.modal.title, 'Device biometric verification');
+    assert.equal(login.modal.title, 'Device biometric sign-in');
     assert.equal(login.modal.showIdentifier, true);
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
@@ -377,7 +377,7 @@ test('fingerprint lookup with no DB credentials never invokes device prompt and 
         loginOptionsReply: [404, {
             success: false,
             code: 'BIOMETRIC_UNAVAILABLE',
-            message: 'No passkey was found for those sign-in details.',
+            message: 'No biometric sign-in was found for those details.',
             face_login_enabled: true
         }]
     });
@@ -388,7 +388,7 @@ test('fingerprint lookup with no DB credentials never invokes device prompt and 
 
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.title, 'No credential registered on this device');
+    assert.equal(login.modal.title, 'No biometric sign-in registered on this device');
     assert.deepEqual(
         Array.from(login.modal.methods, method => method.id),
         ['setup_device', 'face', 'password']
@@ -546,7 +546,7 @@ test('revoked credential response during login clears remembered passkey and off
                 text: async () => JSON.stringify({
                     success: false,
                     code: 'CREDENTIAL_REVOKED',
-                    message: 'This device credential was revoked.'
+                    message: 'This device biometric sign-in was removed.'
                 })
             };
         }
@@ -599,7 +599,7 @@ test('sign-in choices adapt to user device hardware (Windows PC with/without cam
     });
     await winWithCam.context.handleBiometricLogin();
     assert.deepEqual(Array.from(winWithCam.modal.methods, m => m.id), ['fingerprint', 'face', 'password']);
-    assert.equal(winWithCam.modal.methods[0].name, 'Windows Hello / Passkey');
+    assert.equal(winWithCam.modal.methods[0].name, 'Fingerprint or face sign-in');
     assert.match(winWithCam.modal.methods[1].desc, /webcam/i);
     assert.match(winWithCam.modal.message, /Windows PC/);
 
@@ -612,7 +612,7 @@ test('sign-in choices adapt to user device hardware (Windows PC with/without cam
     });
     await winNoCam.context.handleBiometricLogin();
     assert.deepEqual(Array.from(winNoCam.modal.methods, m => m.id), ['fingerprint', 'password']);
-    assert.equal(winNoCam.modal.methods[0].name, 'Windows Hello / Passkey');
+    assert.equal(winNoCam.modal.methods[0].name, 'Fingerprint or face sign-in');
     assert.match(winNoCam.modal.message, /no camera detected/i);
 
     // 3. Desktop PC with webcam but NO Windows Hello / platform authenticator -> hides passkey option
@@ -656,7 +656,7 @@ test('sign-in choices adapt to user device hardware (Windows PC with/without cam
         mediaDevicesList: [{ kind: 'videoinput' }]
     });
     await mac.context.handleBiometricLogin();
-    assert.equal(mac.modal.methods[0].name, 'Touch ID / Mac Passkey');
+    assert.equal(mac.modal.methods[0].name, 'Touch ID / Mac sign-in');
 
     // 7. Android mobile browser with fingerprint/screen lock + camera
     const androidWeb = createLogin({
@@ -666,5 +666,5 @@ test('sign-in choices adapt to user device hardware (Windows PC with/without cam
         mediaDevicesList: [{ kind: 'videoinput' }]
     });
     await androidWeb.context.handleBiometricLogin();
-    assert.equal(androidWeb.modal.methods[0].name, 'Android device verification');
+    assert.equal(androidWeb.modal.methods[0].name, 'Android biometrics');
 });

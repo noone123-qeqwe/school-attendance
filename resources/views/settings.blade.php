@@ -532,10 +532,10 @@
                     </div>
                     <div class="flex-grow-1">
                         <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
-                            <div class="sc-title">{{ $user->isStudent() ? 'Biometrics' : 'Device passkeys' }}</div>
-                            <span class="sec-badge sec-badge-green"><i class="bi bi-patch-check-fill"></i> WebAuthn security</span>
+                            <div class="sc-title">{{ $user->isStudent() ? 'Biometrics' : 'Fingerprint & face registration' }}</div>
+                            <span class="sec-badge sec-badge-green"><i class="bi bi-patch-check-fill"></i> Device biometric security</span>
                         </div>
-                        <div class="sc-sub">{{ $user->isStudent() ? 'Register your face for attendance or register your fingerprint for sign-in and attendance.' : 'Set up a device passkey for sign-in.' }}</div>
+                        <div class="sc-sub">{{ $user->isStudent() ? 'Register your face for attendance or register your fingerprint for sign-in and attendance.' : 'Register this device to sign in with fingerprint or face recognition.' }}</div>
                     </div>
                 </div>
                 <div class="sc-body">
@@ -558,8 +558,8 @@
                                         <div class="bio-sensor-pad" id="bioSensorPad" aria-hidden="true" style="margin:0 auto 14px;">
                                             <i class="bi bi-shield-lock" id="bioSensorPadIcon"></i>
                                         </div>
-                                        <div class="bio-preview-title" id="bioCapabilityTitle">Add a device passkey</div>
-                                        <div class="bio-preview-sub" id="bioCapabilityDesc">Use your operating system’s built-in biometric sensor or screen lock to register a WebAuthn passkey. The school saves a public key and device details.</div>
+                                        <div class="bio-preview-title" id="bioCapabilityTitle">Register fingerprint or face sign-in</div>
+                                        <div class="bio-preview-sub" id="bioCapabilityDesc">Use fingerprint or face recognition supported by your device. Your device may request its own unlock method if needed. Biometric data stays on this device; the school stores a protected verification key and device details.</div>
                                     </div>
                                 </div>
                                 <div style="max-width:460px;margin:14px auto;text-align:left;">
@@ -567,7 +567,7 @@
                                     <input type="text" id="bioDeviceNameInput" class="si" maxlength="80" autocomplete="off" placeholder="e.g., Office Laptop or Phone" style="margin-bottom:12px;">
                                     <label for="bioConsentCheckbox" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:rgba(15,23,42,0.45);font-size:.8rem;line-height:1.45;color:#cbd5e1;cursor:pointer;">
                                         <input type="checkbox" id="bioConsentCheckbox" style="margin-top:3px;width:16px;height:16px;flex-shrink:0;">
-                                        <span>I consent to linking this device’s platform passkey to my account. My biometric data stays on my device and is never sent to the server.</span>
+                                        <span>I consent to linking this device’s fingerprint or face sign-in to my account. My biometric data stays on this device; the school stores a protected verification key and device details.</span>
                                     </label>
                                 </div>
                                 <div class="bio-action-row">
@@ -585,7 +585,7 @@
                                             <i class="bi bi-shield-lock"></i>
                                         </div>
                                         <div class="bio-scanning-title" id="fpScanningTitle">Preparing device prompt</div>
-                                        <div class="bio-scanning-sub" id="fpStatusSub" role="status">Setting up the passkey request.</div>
+                                        <div class="bio-scanning-sub" id="fpStatusSub" role="status">Preparing fingerprint or face verification.</div>
                                     </div>
                                 </div>
                                 <div class="bio-cancel-row">
@@ -605,9 +605,9 @@
                                             <path class="bio-success-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
                                         </svg>
                                     </div>
-                                    <div class="bio-success-title" id="bioSuccessTitle">Passkey registered</div>
+                                    <div class="bio-success-title" id="bioSuccessTitle">Biometric sign-in registered</div>
                                     <div class="bio-success-desc">
-                                        Your device passkey has been verified and linked to your account.
+                                        Fingerprint or face sign-in is now linked to your account on this device.
                                     </div>
                                     <div class="bio-success-actions">
                                         <button type="button" id="doneBioBtn" class="sbtn btn-emerald" style="padding:10px 24px;">
@@ -647,7 +647,7 @@
                         <div id="deviceList">
                             <div style="text-align:center;padding:32px 20px;color:#94a3b8;font-size:.85rem;background:rgba(255,255,255,0.02);border-radius:14px;border:1px dashed rgba(207,164,111,0.2);" id="noDevices">
                                 <i class="bi bi-shield-lock" style="font-size:2.6rem;display:block;margin-bottom:10px;opacity:.35;color:var(--gold,#CFA46F);"></i>
-                                <div style="font-weight:700;color:#f8fafc;margin-bottom:4px;">No device passkeys registered yet</div>
+                                <div style="font-weight:700;color:#f8fafc;margin-bottom:4px;">No biometric sign-in registered yet</div>
                                 <div style="font-size:.78rem;color:#94a3b8;">Use the registration button to add this device.</div>
                             </div>
                         </div>

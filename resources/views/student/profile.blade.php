@@ -99,22 +99,22 @@
         </section>
     </div>
 
-    {{-- Device Passkeys Card (preserves partials.profile-device-passkey-capability) --}}
+    {{-- Device Biometrics Card (preserves partials.profile-device-passkey-capability) --}}
     <section class="sf-card">
         <div class="sf-card-head">
-            <h2 class="sf-card-title">Device Passkeys &amp; Biometrics</h2>
+            <h2 class="sf-card-title">Fingerprint &amp; face sign-in</h2>
             <a href="{{ route('settings') }}#tab-biometrics" class="sf-link">Manage in Settings →</a>
         </div>
         <div class="sf-card-body">
             <div id="webauthnUnsupported" role="status" class="sf-flash is-warning" style="display:none;">
-                <span id="webauthnUnsupportedMsg">Passkey setup is unavailable on this device.</span>
+                <span id="webauthnUnsupportedMsg">Fingerprint or face sign-in is unavailable on this device.</span>
             </div>
             <div id="deviceList" style="margin-bottom:12px;">
-                <div id="noDevices" style="font-size:12.5px;color:var(--sf-text-muted);">No passkeys registered yet.</div>
+                <div id="noDevices" style="font-size:12.5px;color:var(--sf-text-muted);">No biometric sign-in registered yet.</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="sf-btn sf-btn-primary">
-                    Set up a passkey
+                    Register device biometrics
                 </button>
                 <a href="{{ route('settings.biometrics.face') }}" class="sf-btn sf-btn-secondary">Face Recognition Setup</a>
             </div>

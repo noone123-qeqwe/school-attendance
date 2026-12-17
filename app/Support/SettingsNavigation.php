@@ -61,10 +61,10 @@ class SettingsNavigation
                         'description' => 'Update your sign-in email and password',
                     ],
                     [
-                        'destination' => 'passkeys',
+                        'destination' => 'biometrics',
                         'icon' => 'bi-fingerprint',
-                        'label' => 'Device passkeys',
-                        'description' => 'Sign in faster with your device lock or biometrics',
+                        'label' => 'Fingerprint & face',
+                        'description' => 'Register this device for fingerprint or face sign-in',
                     ],
                     [
                         'destination' => 'recovery',

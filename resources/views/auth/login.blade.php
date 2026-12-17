@@ -955,23 +955,23 @@ function getActiveDeviceCopy(capability) {
         os: 'unknown',
         osLabel: 'This Device',
         isDesktop: false,
-        passkeyName: 'Device passkey',
-        passkeyShort: 'device passkey',
-        passkeyDesc: 'Use your device’s built-in biometric sensor, facial recognition, or screen lock/PIN (WebAuthn passkey).',
+        passkeyName: 'Device biometrics',
+        passkeyShort: 'biometric sign-in',
+        passkeyDesc: 'Use fingerprint or face recognition supported by your device. It may request its own unlock method if needed.',
         passkeyIcon: 'bi-shield-lock',
-        passkeyBtnLabel: 'Scan fingerprint',
-        passkeyUseBtn: 'Use device passkey',
+        passkeyBtnLabel: 'Verify with biometrics',
+        passkeyUseBtn: 'Use device biometrics',
         passkeyRetryName: 'Try device verification again',
-        passkeyPromptTitle: 'Device passkey verification',
-        passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this device.',
-        passkeyPromptBtn: 'Verify passkey',
-        passkeyNoCredTitle: 'No device passkey registered',
+        passkeyPromptTitle: 'Device biometric sign-in',
+        passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for biometric sign-in registered on this device.',
+        passkeyPromptBtn: 'Verify with biometrics',
+        passkeyNoCredTitle: 'No biometric sign-in registered on this device',
         passkeyLinkTitle: 'Link this device',
         passkeyIncompleteTitle: 'Device verification incomplete',
         passkeyUnavailableTitle: 'Device verification unavailable',
-        passkeyRegisterDesc: 'Verify your password once and confirm on this device to enable passkey sign-in.',
-        passkeyVerifyTitle: 'Verify on this device',
-        passkeyVerifyMessage: 'Follow your device unlock prompt to finish signing in.',
+        passkeyRegisterDesc: 'Verify your password once, then confirm with fingerprint or face recognition supported by this device.',
+        passkeyVerifyTitle: 'Verify with device biometrics',
+        passkeyVerifyMessage: 'Follow the fingerprint, face, or supported unlock prompt on your device.',
         faceDesc: 'Capture a live camera face scan to verify liveness and sign in.'
     };
 }
@@ -1271,8 +1271,8 @@ function passkeyAvailabilityMessage(result, operation) {
     }
     if (result && result.reason === 'unavailable') {
         return operation === 'create'
-            ? 'This browser couldn’t find an active biometric or device screen lock method. Check your device settings.'
-            : 'Set up fingerprint or screen lock on this device, then try again.';
+            ? 'This browser couldn’t find fingerprint or face sign-in on this device. Check your device settings.'
+            : 'Enable fingerprint or face recognition in your device settings, then try again.';
     }
     if (result && result.reason === 'unsupported') {
         return 'This browser does not support device biometric sign-in. Sign in with your password.';
@@ -1719,7 +1719,7 @@ async function handleSetupBiometricsClick() {
         openBiometricModal({
             title: 'Consent required',
             identifier: activeSetupIdentifier,
-            message: 'Please check the consent box below to confirm you want to link this device’s passkey to your account.',
+            message: 'Please check the consent box below to link this device’s fingerprint or face sign-in to your account.',
             showPassword: true,
             showConsent: true,
             badgeType: 'warning',
@@ -1736,7 +1736,7 @@ async function handleSetupBiometricsClick() {
         openBiometricModal({
             title: 'VERIFY YOUR ACCOUNT',
             identifier: activeSetupIdentifier,
-            message: 'Confirm your account password to register a passkey on this account for this device.',
+            message: 'Confirm your account password to register fingerprint or face sign-in for this device.',
             showPassword: true,
             showConsent: true,
             badgeType: 'warning',
@@ -1762,7 +1762,7 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
 
     var attemptObj = startNewBiometricAttempt();
     isBioPending = true;
-    showBiometricProgress('Preparing passkey setup', 'Checking biometric and screen lock support on this device.', identifier, 'Checking this browser…');
+    showBiometricProgress('Preparing biometric registration', 'Checking fingerprint and face sign-in support on this device.', identifier, 'Checking this browser…');
 
     try {
         var capability = await checkPasskeyAvailability('create');
@@ -1773,7 +1773,7 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
             return;
         }
 
-        showBiometricProgress('Checking your password', 'After this check, your device will ask you to confirm setup.', identifier, 'Step 1 of 2 · Checking account');
+        showBiometricProgress('Checking your password', 'After this check, your device will ask you to confirm biometric registration.', identifier, 'Step 1 of 2 · Checking account');
         var optFetch = await fetchJsonWithTimeout('{{ route("webauthn.setup.options") }}', {
             method: 'POST',
             credentials: 'same-origin',
@@ -1822,7 +1822,7 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
         }
 
         const scan = () => {
-            showBiometricProgress('Confirm on your device', 'Follow the biometric prompt provided by your device.', identifier, 'Waiting for your device…', { icon: 'bi-shield-lock' });
+            showBiometricProgress('Confirm on your device', 'Follow your fingerprint or face prompt to register this device.', identifier, 'Waiting for your device…', { icon: 'bi-shield-lock' });
             return runWithCredentialWatchdog(
                 () => window.DevicePasskeys.registerFingerprint(opts, attemptObj.signal), opts.timeout, attemptObj
             );
@@ -1835,8 +1835,8 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
                 openBiometricModal({
                     title: 'Ready to register',
                     identifier,
-                    message: 'Open the verification prompt on this device.',
-                    primaryBtnText: 'Register this device',
+                    message: 'Confirm fingerprint or face registration on this device.',
+                    primaryBtnText: 'Register biometrics',
                     secondaryBtnText: 'Enter password',
                     showCancelBtn: true,
                     onSecondaryClick: closeBiometricModalAndFocusPassword,
@@ -1887,7 +1887,7 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
                 title: 'Biometrics ready',
                 headerIcon: 'bi-shield-lock',
                 identifier: identifier,
-                message: 'Passkey registered on this account. You can now use biometrics on this device to sign in.',
+                message: 'Fingerprint or face sign-in is now registered on this device.',
                 badgeType: 'success',
                 primaryBtnText: 'Continue',
                 secondaryBtnText: false,
@@ -1909,7 +1909,7 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
             openBiometricModal({
                 title: 'Setup timed out',
                 identifier: identifier,
-                message: 'The passkey setup prompt timed out before finishing. Make sure your device screen lock or biometrics are active, then try again or sign in with your password.',
+                message: 'Biometric registration timed out. Make sure fingerprint or face recognition is enabled in your device settings, then try again or sign in with your password.',
                 badgeType: 'warning',
                 primaryBtnText: 'Try again',
                 secondaryBtnText: 'Enter password',
@@ -1938,9 +1938,9 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
         if (navigator.onLine === false) {
             msg = 'You appear to be offline. Reconnect to the internet and try again.';
         } else if (err.name === 'InvalidStateError') {
-            msg = 'A passkey from this device is already registered on this account.';
+            msg = 'Fingerprint or face sign-in from this device is already registered on this account.';
         } else if (err.name === 'SecurityError') {
-            msg = 'This page domain or HTTPS configuration does not allow passkey setup here.';
+            msg = 'This page domain or HTTPS configuration does not allow fingerprint or face registration here.';
         } else if (err.message) {
             msg = err.message;
         }
@@ -2558,7 +2558,7 @@ async function openBiometricSignInChoices(identifier) {
             }
         } else {
             choiceMessage = hasKnownDevice && !capability?.nativeErrorCode
-                ? 'No built-in passkey unlock was detected on your ' + osLabel + '. Use Face verification or your password.'
+                ? 'No fingerprint or face sign-in was detected on your ' + osLabel + '. Use Face verification or your password.'
                 : passkeyAvailabilityMessage(capability, 'get');
         }
 
@@ -2759,7 +2759,7 @@ function handleBiometricSignInError(err, studentNumber, opts) {
                 fallbackMethods.push({
                     id: 'retry_local',
                     name: copy.passkeyRetryName,
-                    desc: 'Open the ' + copy.passkeyShort + ' verification prompt again.',
+                    desc: 'Open the ' + copy.passkeyShort + ' prompt again.',
                     icon: copy.passkeyIcon,
                     accentClass: 'bio-method-icon-box--fingerprint'
                 });
@@ -2788,8 +2788,8 @@ function handleBiometricSignInError(err, studentNumber, opts) {
                 ? copy.passkeyLinkTitle
                 : copy.passkeyIncompleteTitle;
             var noLocalMsg = err.name === 'NotFoundError'
-                ? 'We couldn’t find a ' + copy.passkeyShort + ' registration for this account on this device. Register this device or choose another sign-in option.'
-                : copy.passkeyName + ' was cancelled or timed out. Try again, register this device' + (canRequestFaceSignIn(opts) ? ', use Face verification,' : '') + ' or sign in with your password.';
+                ? 'We couldn’t find ' + copy.passkeyShort + ' for this account on this device. Register this device or choose another sign-in option.'
+                : 'Device biometric verification was cancelled or timed out. Try again, register this device' + (canRequestFaceSignIn(opts) ? ', use Face verification,' : '') + ' or sign in with your password.';
             openBiometricModal({
                 title: noLocalTitle,
                 headerIcon: copy.passkeyIcon,

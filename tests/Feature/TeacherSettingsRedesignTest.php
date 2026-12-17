@@ -83,7 +83,7 @@ class TeacherSettingsRedesignTest extends TestCase
             'Profile & faculty details',
             'Security',
             'Password & email',
-            'Device passkeys',
+            'Fingerprint & face',
             'Recovery codes',
             'Preferences',
             'Notification preferences',
@@ -143,6 +143,7 @@ class TeacherSettingsRedesignTest extends TestCase
         // Modern Student-matching Settings structure & faculty fields preserved
         $response->assertSee('data-teacher-settings="' . $teacher->id . '"', false)
             ->assertSee('id="teacherSettingsContent"', false)
+            ->assertSee('id="tab-biometrics"', false)
             ->assertSee('id="teacherSettingsPageTitle" tabindex="-1">Settings</h1>', false)
             ->assertSee('class="ts-profile-hero"', false)
             ->assertSee('ts-user-information-grid', false)
@@ -157,6 +158,10 @@ class TeacherSettingsRedesignTest extends TestCase
             ->assertSee(route('otp.email.change'), false)
             ->assertSee(route('otp.change'), false)
             ->assertSee('id="registerFpBtn"', false)
+            ->assertSee('Register device biometrics')
+            ->assertSee('Fingerprint &amp; Face Registration', false)
+            ->assertDontSee('Device passkeys')
+            ->assertDontSee('Set up a passkey')
             ->assertSee('id="deviceList"', false)
             ->assertSee('id="webauthnUnsupported"', false)
             ->assertSee('id="generateCodesBtn"', false)
@@ -197,6 +202,11 @@ class TeacherSettingsRedesignTest extends TestCase
 
         // Access control: students cannot access teacher settings route
         $this->actingAs($student)->get(route('teacher.profile'))->assertRedirect();
+
+        // Camera face enrollment remains available to students only.
+        $this->actingAs($teacher)->get(route('settings.biometrics.face'))->assertRedirect();
+        $this->withoutMiddleware();
+        $this->postJson(route('profile.face.enroll'), [])->assertForbidden();
     }
 
     public function test_teacher_notification_preferences_persist_across_updates(): void
