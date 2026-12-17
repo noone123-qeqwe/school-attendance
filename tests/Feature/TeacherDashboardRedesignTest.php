@@ -639,9 +639,19 @@ class TeacherDashboardRedesignTest extends TestCase
             $this->assertStringContainsString('Department Faculty Sync', $html);
             $this->assertStringContainsString('Conference Room B', $html);
 
+            $detail = route('teacher.excuse.reviews', [
+                'status' => 'pending', 'student_id' => $student->id, 'subject' => $subject->code,
+            ]);
+            $this->assertStringContainsString('href="#pendingReviewsCard"', $html);
+            $this->assertStringContainsString(e($detail), $html);
+            $this->get($detail)->assertOk()->assertSee('Medical appointment')
+                ->assertViewHas('excuseSubmissions', fn ($requests) => $requests->total() === 1
+                    && $requests->first()->attendance_id === $attToday->id);
+
             // Verify dashboard action links return HTTP 200
             $this->actingAs($teacher)->get(route('teacher.reports', ['date' => $frozenNow->toDateString(), 'status' => 'present']))->assertOk();
-            $this->actingAs($teacher)->get(route('teacher.corrections'))->assertOk();
+            $this->actingAs($teacher)->get(route('teacher.corrections', ['status' => 'pending']))->assertOk()
+                ->assertSee('QR scan failed due to Wi-Fi drop');
             $this->actingAs($teacher)->get(route('teacher.classroom.assistant-attendance.index', $subject->code))->assertOk();
         } finally {
             Carbon::setTestNow();
