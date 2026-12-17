@@ -33,8 +33,6 @@ html.oc-vh-locked body.biometric-flow-page {
 .biometric-flow :where(button, a) { touch-action: manipulation; }
 .biometric-flow .sf-flash { margin-bottom: 18px; }
 .biometric-flow-topbar,
-.bio-methods,
-.bio-methods a,
 .bio-back {
     display: flex;
     align-items: center;
@@ -56,34 +54,6 @@ html.oc-vh-locked body.biometric-flow-page {
 
 .bio-back i { font-size: 20px; }
 .bio-back:hover { color: white; }
-.bio-methods {
-    padding: 4px;
-    gap: 3px;
-    background: rgba(255, 255, 255, .025);
-    border: 1px solid var(--bio-line);
-    border-radius: 14px;
-}
-
-.bio-methods a {
-    justify-content: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 18px;
-    border-radius: 10px;
-    color: var(--bio-soft);
-    font-weight: 580;
-    font-size: 13px;
-    transition: background-color .2s, color .2s;
-}
-
-.bio-methods a:hover { color: white; background: var(--sf-hover); }
-.bio-methods i { font-size: 17px; }
-.bio-methods [aria-current] {
-    background: #42212b;
-    box-shadow: inset 0 0 0 1px rgba(250, 202, 196, .16), 0 2px 4px #0003;
-    color: #fff1ed;
-}
-.bio-methods [aria-current] i { color: var(--bio-accent); }
 
 /* The visual and the form share one frame. */
 .biometric-flow-card {
@@ -641,7 +611,6 @@ html.oc-vh-locked body.biometric-flow-page {
     .biometric-flow-topbar { margin-bottom: 14px; }
     .bio-back { justify-content: center; width: 44px; min-height: 44px; border-radius: 12px; background: #ffffff09; border: 1px solid var(--bio-line); }
     .bio-back span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; white-space: nowrap; overflow: hidden; }
-    .bio-methods a { padding: 0 clamp(10px, 3.5vw, 16px); min-height: 44px; font-size: 13px; gap: 6px; }
     .biometric-flow-card { grid-template-columns: minmax(0, 1fr); min-height: auto; }
     .bio-visual {
         border-radius: var(--bio-radius) var(--bio-radius) 0 0;
@@ -678,7 +647,6 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 
 @media (max-width: 370px) {
-    .bio-methods a { padding: 0 9px; font-size: 12px; }
     .bio-panel { padding: 20px 16px; }
     .bio-steps { padding-inline: 18px; }
     .bio-steps li { gap: 4px; }

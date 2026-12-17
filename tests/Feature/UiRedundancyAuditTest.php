@@ -60,6 +60,7 @@ class UiRedundancyAuditTest extends TestCase
         $this->assertStringContainsString('Back to Biometrics', $html);
         $this->assertStringContainsString('Set up Face Verification', $html);
         $this->assertStringNotContainsString('Back to Settings', $html);
+        $this->assertStringNotContainsString('bio-methods', $html);
     }
 
     public function test_role_bottom_navigation_stays_synchronized_without_repeating_primary_links(): void

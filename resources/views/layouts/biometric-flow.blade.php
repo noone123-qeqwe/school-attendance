@@ -29,20 +29,12 @@
     @stack('styles')
 </head>
 <body class="sf-body biometric-flow-page @yield('pageClass')">
-    <main class="biometric-flow">
+    <main class="biometric-flow" aria-label="Biometric Verification">
         <div class="biometric-flow-topbar">
             <a class="bio-back" href="{{ route('settings') }}#tab-biometrics" title="Back to Biometrics">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
                 <span>Back to Biometrics</span>
             </a>
-            <nav class="bio-methods" aria-label="Biometric Verification">
-                <a href="{{ route('settings.biometrics.face') }}" @if(request()->routeIs('settings.biometrics.face')) aria-current="page" @endif>
-                    <i class="bi bi-person-bounding-box" aria-hidden="true"></i> Face
-                </a>
-                <a href="{{ route('settings.biometrics.fingerprint') }}" @if(request()->routeIs('settings.biometrics.fingerprint')) aria-current="page" @endif>
-                    <i class="bi bi-fingerprint" aria-hidden="true"></i> Fingerprint
-                </a>
-            </nav>
         </div>
         @if(session('success'))
             <div class="sf-flash is-success" role="status">{{ session('success') }}</div>
