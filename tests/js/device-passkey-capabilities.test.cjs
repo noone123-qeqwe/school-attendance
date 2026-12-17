@@ -21,10 +21,18 @@ function loadPasskeys(PublicKeyCredential, {
         removeItem: key => store.delete(key)
     };
     const window = { isSecureContext: secure, PublicKeyCredential, AndroidDeviceBridge: native, localStorage };
-    if (native) window.AttendancePasskey = androidPasskeyBridge || { postMessage() {}, addEventListener() {} };
+    if (native && androidPasskeyBridge !== null) {
+        window.AttendancePasskey = androidPasskeyBridge || { postMessage() {}, addEventListener() {} };
+    }
     vm.runInNewContext(script, {
         window,
-        navigator: { credentials, userAgent, onLine: true, mediaDevices: arguments[1]?.mediaDevices },
+        navigator: {
+            credentials,
+            userAgent,
+            onLine: true,
+            mediaDevices: arguments[1]?.mediaDevices,
+            userActivation: arguments[1]?.userActivation
+        },
         DOMException,
         atob,
         btoa,
@@ -409,4 +417,186 @@ test('getDeviceSignInCopy tailors option labels and icons to Windows, macOS, iOS
         userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36'
     }).check('get');
     assert.equal(androidWebCap.signInCopy.passkeyName, 'Android device verification');
+});
+
+test('registerFingerprint falls back to non-discoverable platform credential on NotReadableError', async () => {
+    const calls = [];
+    const rawId = Uint8Array.of(3, 4);
+    const passkeys = loadPasskeys(platform(true), {
+        userAgent: 'Mozilla/5.0 (Linux; Android 14; 23127PN0CG) Chrome/128.0.0.0 Mobile Safari/537.36',
+        credentials: {
+            async create(options) {
+                calls.push(options);
+                if (calls.length === 1) {
+                    throw new DOMException('An unknown error occurred while talking to the credential manager.', 'NotReadableError');
+                }
+                return {
+                    rawId,
+                    authenticatorAttachment: 'platform',
+                    response: { clientDataJSON: rawId, attestationObject: rawId, getTransports: () => ['internal'] }
+                };
+            }
+        }
+    });
+
+    const result = await passkeys.registerFingerprint({
+        challenge: 'AQI',
+        rp: { id: 'example.test', name: 'Attendance' },
+        user: { id: 'AQI', name: 'student', displayName: 'Student' },
+        excludeCredentials: []
+    });
+
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].publicKey.authenticatorSelection.residentKey, 'preferred');
+    assert.deepEqual(Array.from(calls[0].publicKey.hints), ['client-device']);
+    assert.equal(calls[1].publicKey.authenticatorSelection.authenticatorAttachment, 'platform');
+    assert.equal(calls[1].publicKey.authenticatorSelection.userVerification, 'required');
+    assert.equal(calls[1].publicKey.authenticatorSelection.residentKey, 'discouraged');
+    assert.equal(calls[1].publicKey.authenticatorSelection.requireResidentKey, false);
+    assert.equal('hints' in calls[1].publicKey, false);
+    assert.equal('excludeCredentials' in calls[1].publicKey, false);
+    assert.equal(result.credential_id, 'AwQ');
+});
+
+test('registerFingerprint preserves NotReadableError when fallback loses user activation, and keeps user cancellation', async () => {
+    let attempts = 0;
+    const lostActivation = loadPasskeys(platform(true), {
+        userActivation: { isActive: false },
+        credentials: {
+            async create() {
+                attempts += 1;
+                if (attempts === 1) {
+                    throw new DOMException('An unknown error occurred while talking to the credential manager.', 'NotReadableError');
+                }
+                throw new DOMException('User gesture is required.', 'NotAllowedError');
+            }
+        }
+    });
+    await assert.rejects(
+        lostActivation.registerFingerprint({ challenge: 'AQI', rp: { id: 'example.test', name: 'Attendance' }, user: { id: 'AQI' } }),
+        { name: 'NotReadableError' }
+    );
+
+    let cancelAttempts = 0;
+    const userCancelled = loadPasskeys(platform(true), {
+        credentials: {
+            async create() {
+                cancelAttempts += 1;
+                if (cancelAttempts === 1) {
+                    throw new DOMException('An unknown error occurred while talking to the credential manager.', 'NotReadableError');
+                }
+                throw new DOMException('The operation was cancelled.', 'NotAllowedError');
+            }
+        }
+    });
+    await assert.rejects(
+        userCancelled.registerFingerprint({ challenge: 'AQI', rp: { id: 'example.test', name: 'Attendance' }, user: { id: 'AQI' } }),
+        { name: 'NotAllowedError' }
+    );
+});
+
+test('verifyFingerprint retries without hints on NotReadableError while keeping allowCredentials and userVerification', async () => {
+    const calls = [];
+    const store = new Map([['attendance_browser_passkeys', JSON.stringify(['AQI'])]]);
+    const passkeys = loadPasskeys(platform(true), {
+        storage: store,
+        credentials: {
+            async get(options) {
+                calls.push(options);
+                if (calls.length === 1) {
+                    throw new DOMException('An unknown error occurred while talking to the credential manager.', 'NotReadableError');
+                }
+                return {
+                    rawId: Uint8Array.of(1, 2),
+                    response: {
+                        clientDataJSON: Uint8Array.of(3),
+                        authenticatorData: Uint8Array.of(4),
+                        signature: Uint8Array.of(5)
+                    }
+                };
+            }
+        }
+    });
+
+    const signed = await passkeys.verifyFingerprint({
+        rpId: 'example.test',
+        challenge: 'Bwg',
+        allowCredentials: [{ id: 'AQI' }]
+    });
+
+    assert.equal(calls.length, 2);
+    assert.deepEqual(Array.from(calls[0].publicKey.hints), ['client-device']);
+    assert.equal('hints' in calls[1].publicKey, false);
+    assert.equal(calls[1].publicKey.userVerification, 'required');
+    assert.deepEqual(Array.from(calls[1].publicKey.allowCredentials[0].transports), ['internal']);
+    assert.equal(signed.id, 'AQI');
+});
+
+test('native Android APK reports update-app instead of falling back to WebView WebAuthn when bridge is incomplete', async () => {
+    let webCreateCalls = 0;
+    let webGetCalls = 0;
+    const credentials = {
+        async create() { webCreateCalls += 1; },
+        async get() { webGetCalls += 1; }
+    };
+
+    const withoutLocalHelper = loadPasskeys(platform(true), {
+        native: { isNativeApp: () => true, isBiometricAvailable: () => true },
+        credentials
+    });
+    const oldCreate = await withoutLocalHelper.check('create');
+    assert.equal(oldCreate.available, false);
+    assert.equal(oldCreate.reason, 'update-app');
+    await assert.rejects(
+        withoutLocalHelper.registerFingerprint({ challenge: 'AQI', rp: { id: 'example.test', name: 'Attendance' }, user: { id: 'AQI' } }),
+        err => err.name === 'NotSupportedError' && /update the smart attendance android app/i.test(err.message)
+    );
+
+    const store = new Map([['attendance_browser_passkeys', JSON.stringify(['AQI'])]]);
+    const withoutBridge = loadPasskeys(platform(true), {
+        native: { isNativeApp: () => true, hasLocalPasskey: () => true, isBiometricAvailable: () => true },
+        androidPasskeyBridge: null,
+        storage: store,
+        credentials
+    });
+    assert.equal((await withoutBridge.check('create')).reason, 'update-app');
+    assert.equal((await withoutBridge.check('get')).reason, 'update-app');
+    await assert.rejects(
+        withoutBridge.registerFingerprint({ challenge: 'AQI', rp: { id: 'example.test', name: 'Attendance' }, user: { id: 'AQI' } }),
+        { name: 'NotSupportedError' }
+    );
+    await assert.rejects(
+        withoutBridge.verifyFingerprint({ rpId: 'example.test', challenge: 'Bwg', allowCredentials: [{ id: 'AQI' }] }),
+        { name: 'NotSupportedError' }
+    );
+    assert.equal(webCreateCalls, 0);
+    assert.equal(webGetCalls, 0);
+});
+
+test('classifyError makes browser NotReadableError retryable with clear guidance while keeping NotSupportedError non-retryable', () => {
+    const androidWeb = loadPasskeys(platform(true), {
+        userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36'
+    });
+    const credErr = new DOMException('An unknown error occurred while talking to the credential manager.', 'NotReadableError');
+    const classified = androidWeb.classifyError(credErr, 'register');
+    assert.equal(classified.state, androidWeb.STATES.FAILED);
+    assert.equal(classified.retryable, true);
+    assert.doesNotMatch(classified.message, /unknown error occurred while talking to the credential manager/i);
+    assert.doesNotMatch(classified.message, /passkey/i);
+    assert.match(classified.message, /screen lock/i);
+
+    const nativeApp = loadPasskeys(platform(true), {
+        native: { isNativeApp: () => true }
+    });
+    const nativeClassified = nativeApp.classifyError(credErr, 'register');
+    assert.equal(nativeClassified.retryable, true);
+    assert.match(nativeClassified.message, /update or restart/i);
+
+    const nativeCoded = new DOMException('raw', 'NotReadableError');
+    nativeCoded.nativeBiometricCode = 'SENSOR_COMMUNICATION_FAILED';
+    assert.equal(nativeApp.classifyError(nativeCoded, 'register').title, 'Sensor connection interrupted');
+
+    const unsupported = androidWeb.classifyError(new DOMException('no hw', 'NotSupportedError'), 'register');
+    assert.equal(unsupported.state, androidWeb.STATES.UNSUPPORTED);
+    assert.equal(unsupported.retryable, false);
 });

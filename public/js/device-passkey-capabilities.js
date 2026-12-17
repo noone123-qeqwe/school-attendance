@@ -306,19 +306,40 @@
             }
             credential = await requestAndroidPasskey('create', publicKey, signal);
         } else {
+            if (window.AndroidDeviceBridge?.isNativeApp?.()) {
+                throw new DOMException(message({ reason: 'update-app' }, 'create'), 'NotSupportedError');
+            }
             if (typeof navigator === 'undefined' || typeof navigator.credentials?.create !== 'function') {
                 throw new DOMException('WebAuthn registration is not supported in this browser.', 'NotSupportedError');
             }
             try {
                 credential = await navigator.credentials.create({ publicKey: publicKey, signal: signal });
             } catch (error) {
-                if (signal?.aborted || !['NotSupportedError', 'ConstraintError'].includes(error.name)) {
+                if (signal?.aborted || !['NotSupportedError', 'ConstraintError', 'NotReadableError', 'UnknownError'].includes(error.name)) {
                     throw error;
                 }
-                // Fallback for older platform authenticators that reject residentKey: 'preferred'.
-                publicKey.authenticatorSelection.residentKey = 'discouraged';
-                publicKey.authenticatorSelection.requireResidentKey = false;
-                credential = await navigator.credentials.create({ publicKey: publicKey, signal: signal });
+                // Fallback for platform authenticators (including Android Credential Manager on
+                // some devices) that reject discoverable keys or hints with NotReadableError.
+                var fallback = Object.assign({}, publicKey, {
+                    authenticatorSelection: Object.assign({}, publicKey.authenticatorSelection, {
+                        residentKey: 'discouraged',
+                        requireResidentKey: false
+                    })
+                });
+                delete fallback.hints;
+                if (!fallback.excludeCredentials || fallback.excludeCredentials.length === 0) {
+                    delete fallback.excludeCredentials;
+                }
+                try {
+                    credential = await navigator.credentials.create({ publicKey: fallback, signal: signal });
+                } catch (fallbackError) {
+                    if (fallbackError && fallbackError.name === 'NotAllowedError'
+                        && navigator.userActivation?.isActive === false
+                        && /user (gesture|activation)/i.test(fallbackError.message || '')) {
+                        throw error;
+                    }
+                    throw fallbackError;
+                }
             }
         }
 
@@ -387,12 +408,25 @@
         }
 
         if (!assertion) {
+            if (window.AndroidDeviceBridge?.isNativeApp?.()) {
+                throw new DOMException(message({ reason: 'update-app' }, 'get'), 'NotSupportedError');
+            }
             if (typeof navigator === 'undefined' || typeof navigator.credentials?.get !== 'function') {
                 throw new DOMException('WebAuthn verification is not supported in this browser.', 'NotSupportedError');
             }
             publicKey.challenge = decodeBase64Url(options.challenge);
             publicKey.allowCredentials = localCredentials(options.allowCredentials, true);
-            assertion = await navigator.credentials.get({ publicKey: publicKey, signal: signal });
+            try {
+                assertion = await navigator.credentials.get({ publicKey: publicKey, signal: signal });
+            } catch (error) {
+                if (signal?.aborted || !publicKey.hints
+                    || !['NotSupportedError', 'ConstraintError', 'NotReadableError', 'UnknownError'].includes(error.name)) {
+                    throw error;
+                }
+                var fallbackGet = Object.assign({}, publicKey);
+                delete fallbackGet.hints;
+                assertion = await navigator.credentials.get({ publicKey: fallbackGet, signal: signal });
+            }
             if (!assertion) {
                 throw new DOMException('Verification was cancelled.', 'NotAllowedError');
             }
@@ -756,8 +790,7 @@
         }
 
         var native = window.AndroidDeviceBridge;
-        if (native?.isNativeApp?.() && operation === 'create'
-            && typeof native.hasLocalPasskey !== 'function' && !navigator.credentials?.create) {
+        if (native?.isNativeApp?.() && !usesAndroid(operation)) {
             return unavailable('update-app');
         }
 
@@ -824,7 +857,9 @@
         var messages = {
             insecure: 'Device biometric authentication requires a secure (HTTPS) connection.',
             unsupported: 'This browser does not support WebAuthn platform authenticators.',
-            'update-app': 'Update the Smart Attendance Android app to register biometric credentials on this device.',
+            'update-app': settingUp
+                ? 'Update the Smart Attendance Android app to register biometric credentials on this device.'
+                : 'Update the Smart Attendance Android app to verify with biometrics on this device.',
             'sensor-unavailable': 'No usable biometric authentication is available on this Android device. Check Android Settings or use another sign-in method.',
             unavailable: settingUp
                 ? 'No compatible platform authenticator was detected on this device. Enable biometric unlock or a device screen lock/PIN in your operating system settings, or use another sign-in method.'
@@ -959,7 +994,26 @@
             };
         }
 
-        if (name === 'NotSupportedError' || name === 'NotReadableError' || name === 'SecurityError') {
+        if (name === 'NotReadableError') {
+            var isNative = Boolean(window.AndroidDeviceBridge?.isNativeApp?.());
+            var isAndroid = detectPlatform().os === 'android';
+            var credentialManagerError = /credential manager/i.test(rawMsg);
+            return {
+                state: STATES.FAILED,
+                title: 'Device authentication could not start',
+                message: isNative
+                    ? 'The app could not connect to your device’s biometric service. Update or restart the Smart Attendance app and try again.'
+                    : (credentialManagerError
+                        ? (isAndroid
+                            ? 'Android’s credential service did not respond. Confirm a screen lock and fingerprint are enabled, check that Google Play services and a preferred credential service are enabled in Settings, then try again or open this page in Chrome.'
+                            : 'Your device’s credential service did not respond. Confirm a screen lock and biometrics are enabled in device settings, then try again.')
+                        : 'Your device could not complete biometric authentication right now. Check your screen lock and biometric settings, then try again.'),
+                retryable: true,
+                suggestPassword: !isRegister
+            };
+        }
+
+        if (name === 'NotSupportedError' || name === 'SecurityError') {
             return {
                 state: STATES.UNSUPPORTED,
                 title: 'Device authentication unavailable',
