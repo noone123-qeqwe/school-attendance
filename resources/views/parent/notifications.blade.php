@@ -18,6 +18,7 @@
                 ['label' => 'Warnings', 'type' => 'warning', 'unread' => false],
                 ['label' => 'Absences', 'type' => 'absence', 'unread' => false],
                 ['label' => 'Excuses', 'type' => 'excuse', 'unread' => false],
+                ['label' => 'Announcements', 'type' => 'announcement', 'unread' => false],
             ] as $pill)
                 @php
                     $isPillActive = $pill['unread']
@@ -78,6 +79,7 @@
                     $isExcuse = str_starts_with($t, 'excuse');
                     $isCheckin = in_array($t, ['checkin', 'attendance', 'present'], true);
                     $isSystemUpdate = $t === 'system_update';
+                    $isAnnouncement = $t === 'announcement';
 
                     $iconTone = match (true) {
                         $isWarning => 'is-warning',
@@ -103,6 +105,7 @@
                         $isExcuse => 'Excuse Update',
                         $isCheckin => 'Attendance Check-in',
                         $isSystemUpdate => 'System Update',
+                        $isAnnouncement => 'Announcement',
                         (bool) $notif->subject?->name => 'Class Notice — ' . $notif->subject->code,
                         default => 'School Notification',
                     };
@@ -139,6 +142,8 @@
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
                             @elseif($isExcuse && !$isExcuseApproved)
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                            @elseif($isAnnouncement)
+                                <i class="bi bi-megaphone-fill" aria-hidden="true"></i>
                             @else
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
                             @endif

@@ -64,6 +64,7 @@
                     <option value="warning_3" {{ request('type') == 'warning_3' ? 'selected' : '' }}>Final Notice</option>
                     <option value="warning_consecutive_3" {{ request('type') == 'warning_consecutive_3' ? 'selected' : '' }}>OSAS Warning</option>
                     <option value="custom" {{ request('type') == 'custom' ? 'selected' : '' }}>Custom</option>
+                    <option value="announcement" {{ request('type') == 'announcement' ? 'selected' : '' }}>Announcement</option>
                 </select>
             </div>
             <div class="col-md-4">
@@ -118,6 +119,8 @@
                                 <span class="tf-pill tf-pill-danger">Final Notice</span>
                             @elseif($notification->type === 'warning_consecutive_3')
                                 <span class="tf-pill tf-pill-danger">OSAS Warning</span>
+                            @elseif($notification->type === 'announcement')
+                                <span class="tf-pill tf-pill-sky">Announcement</span>
                             @else
                                 <span class="tf-pill tf-pill-sky">Custom</span>
                             @endif

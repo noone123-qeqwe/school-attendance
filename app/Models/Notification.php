@@ -11,6 +11,7 @@ class Notification extends Model
     protected $fillable = [
         'user_id',
         'related_user_id',
+        'announcement_id',
         'sent_by',
         'type',
         'subject_code',
@@ -22,6 +23,7 @@ class Notification extends Model
     protected $casts = [
         'user_id' => 'integer',
         'related_user_id' => 'integer',
+        'announcement_id' => 'integer',
         'sent_by' => 'integer',
         'archived_at' => 'datetime',
         'is_read' => 'boolean',
@@ -49,6 +51,12 @@ class Notification extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /** @return BelongsTo<Announcement, $this> */
+    public function announcement(): BelongsTo
+    {
+        return $this->belongsTo(Announcement::class);
     }
 
     /** @return BelongsTo<Subject, $this> */

@@ -8,7 +8,7 @@
         $search = request()->query('q');
         $search = is_string($search) ? $search : '';
         $status = request('status') === 'archived' ? 'archived' : 'active';
-        $types = ['system' => 'System alert', 'system_update' => 'System update', 'excuse' => 'Excuse letter', 'security' => 'Security alert'];
+        $types = ['system' => 'System alert', 'system_update' => 'System update', 'announcement' => 'Announcement', 'excuse' => 'Excuse letter', 'security' => 'Security alert'];
         $type = request('type');
         if (is_string($type) && $type !== '' && !array_key_exists($type, $types)) {
             $types[$type] = Str::headline($type);
@@ -69,7 +69,7 @@
             <ol class="admin-inbox">
                 @foreach($notifications as $notification)
                     <li @class(['is-unread' => !$notification->is_read])>
-                        <i class="bi {{ $notification->type === 'excuse' ? 'bi-envelope-paper' : 'bi-bell' }}" aria-hidden="true"></i>
+                        <i class="bi {{ $notification->type === 'announcement' ? 'bi-megaphone-fill' : ($notification->type === 'excuse' ? 'bi-envelope-paper' : 'bi-bell') }}" aria-hidden="true"></i>
                         <div class="admin-inbox-message">
                             <div class="admin-inbox-title">
                                 <strong>{{ $types[$notification->type] ?? 'Notification' }}</strong>

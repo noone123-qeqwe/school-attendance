@@ -32,6 +32,11 @@ Schedule::call(function () {
     app(\App\Services\ReleaseNotificationService::class)->announceCurrentRelease();
 })->everyMinute()->name('app-release-notifications')->onOneServer()->withoutOverlapping();
 
+// Deliver role and class-targeted announcements when their scheduled publish time arrives.
+Schedule::call(function () {
+    app(\App\Services\AnnouncementNotificationService::class)->dispatchDueAnnouncements();
+})->everyMinute()->name('announcement-notifications')->onOneServer()->withoutOverlapping();
+
 // Send daily attendance digest to parents
 Schedule::command('app:send-parent-digests')->dailyAt('18:00')->onOneServer()->withoutOverlapping(); // Evening digest
 

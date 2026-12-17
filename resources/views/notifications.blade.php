@@ -8,6 +8,9 @@
         if ($type === 'system_update') {
             return ['pill' => 'is-emerald', 'label' => 'System Update'];
         }
+        if ($type === 'announcement') {
+            return ['pill' => 'is-sky', 'label' => 'Announcement'];
+        }
         if ($type === 'warning_3' || $type === 'warning_consecutive_3') {
             return ['pill' => 'is-danger', 'label' => 'Critical Warning'];
         }
@@ -81,6 +84,8 @@
            class="sf-filter-pill {{ request('type') === 'warning' ? 'active' : '' }}">Warnings ({{ $counts['warnings'] ?? 0 }})</a>
         <a href="{{ route('notifications', array_filter(['status' => request('status'), 'type' => 'system'])) }}"
            class="sf-filter-pill {{ request('type') === 'system' ? 'active' : '' }}">System Updates</a>
+        <a href="{{ route('notifications', array_filter(['status' => request('status'), 'type' => 'announcement'])) }}"
+           class="sf-filter-pill {{ request('type') === 'announcement' ? 'active' : '' }}">Announcements</a>
     </div>
 
     {{-- Notification Cards --}}

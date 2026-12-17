@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Services\AnalyticsService;
+use App\Services\AnnouncementNotificationService;
 use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class AnnouncementController extends Controller
 {
@@ -83,6 +86,15 @@ class AnnouncementController extends Controller
             'scheduled_for' => now(),
         ]);
 
+        try {
+            app(AnnouncementNotificationService::class)->dispatch((int) $announcement->id);
+        } catch (Throwable $exception) {
+            Log::warning('Announcement was saved but could not be sent to notification inboxes.', [
+                'announcement_id' => $announcement->id,
+                'exception' => $exception->getMessage(),
+            ]);
+        }
+
         AnalyticsService::forgetCalendarCache();
         SidebarComposer::forgetAllAdminCaches();
 
@@ -126,6 +138,15 @@ class AnnouncementController extends Controller
             'target_id' => $targetId,
         ]);
 
+        try {
+            app(AnnouncementNotificationService::class)->syncAfterEdit((int) $announcement->id);
+        } catch (Throwable $exception) {
+            Log::warning('Announcement was updated but its notification inbox entries could not be synchronized.', [
+                'announcement_id' => $announcement->id,
+                'exception' => $exception->getMessage(),
+            ]);
+        }
+
         AnalyticsService::forgetCalendarCache();
         SidebarComposer::forgetAllAdminCaches();
 
@@ -142,6 +163,7 @@ class AnnouncementController extends Controller
     {
         $title = $announcement->title;
         $id = $announcement->id;
+        app(AnnouncementNotificationService::class)->archive((int) $announcement->id);
         $announcement->delete();
 
         AnalyticsService::forgetCalendarCache();

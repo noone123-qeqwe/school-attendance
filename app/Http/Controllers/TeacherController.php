@@ -138,7 +138,7 @@ class TeacherController extends Controller
         // Verify teacher owns the subject
         $subject = Subject::where('id', $request->target_id)->where('instructor_id', $teacher->id)->firstOrFail();
 
-        \App\Models\Announcement::create([
+        $announcement = \App\Models\Announcement::create([
             'title' => $request->title,
             'content' => $request->content,
             'target_audience' => 'Subject',
@@ -146,6 +146,15 @@ class TeacherController extends Controller
             'author_id' => $teacher->id,
             'scheduled_for' => $request->scheduled_for,
         ]);
+
+        try {
+            app(\App\Services\AnnouncementNotificationService::class)->dispatch((int) $announcement->id);
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Log::warning('Teacher announcement was saved but could not be sent to notification inboxes.', [
+                'announcement_id' => $announcement->id,
+                'exception' => $exception->getMessage(),
+            ]);
+        }
 
         return redirect()->back()->with('success', 'Announcement posted successfully.');
     }
@@ -1175,7 +1184,12 @@ class TeacherController extends Controller
         $query = Notification::with(['user', 'sender', 'subject'])
             ->where(function ($q) use ($teacher, $subjectCodes) {
                 $q->where('user_id', $teacher->id)
-                  ->orWhere('sent_by', $teacher->id)
+                  ->orWhere(function ($sent) use ($teacher) {
+                      // An announcement creates one inbox row per recipient. Do not
+                      // duplicate the teacher's broadcast once for every student.
+                      $sent->where('sent_by', $teacher->id)
+                          ->where('type', '!=', 'announcement');
+                  })
                   ->orWhere(function ($classScoped) use ($subjectCodes) {
                       $classScoped->whereIn('subject_code', $subjectCodes)
                           ->where('type', '!=', 'faculty_excuse')

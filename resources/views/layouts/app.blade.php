@@ -801,6 +801,7 @@
                 } else if (listEl && Array.isArray(data.notifications)) {
                     const iconMap = {
                         system_update: 'bi-rocket-takeoff-fill',
+                        announcement: 'bi-megaphone-fill',
                         warning_3: 'bi-exclamation-octagon-fill',
                         warning_2: 'bi-exclamation-triangle-fill',
                         warning_consecutive_3: 'bi-exclamation-triangle-fill',
@@ -808,6 +809,7 @@
                     };
                     const colorMap = {
                         system_update: 'background:rgba(16, 185, 129, 0.18);color:#34d399;border:1px solid rgba(16, 185, 129, 0.3);',
+                        announcement: 'background:rgba(59, 130, 246, 0.15);color:#60a5fa;border:1px solid rgba(59, 130, 246, 0.3);',
                         warning_3: 'background:rgba(239, 68, 68, 0.15);color:#f87171;',
                         warning_2: 'background:rgba(245, 158, 11, 0.15);color:#fbbf24;',
                         warning_consecutive_3: 'background:rgba(245, 158, 11, 0.15);color:#fbbf24;',
