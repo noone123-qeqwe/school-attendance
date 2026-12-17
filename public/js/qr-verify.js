@@ -715,7 +715,8 @@ async function submitAttendance(payload, signal) {
     if (isFace) {
         reqData.biometric_method = 'face';
         reqData.face_challenge = payload.face_challenge;
-        reqData.live_frames = payload.live_frames;
+        if (payload.frames_by_index) reqData.frames_by_index = payload.frames_by_index;
+        else reqData.live_frames = payload.live_frames;
         if (payload.credential) reqData.credential = payload.credential;
     } else {
         reqData.credential = payload;
@@ -938,6 +939,15 @@ function warmFaceGuidance() {
     loadFaceGuidance().then(mod => mod?.warmupDetector?.()).catch(() => {});
 }
 
+// Start fetching & compiling MediaPipe WASM/TFLite while GPS check runs (no camera access).
+if (HAS_FACE_METHOD && FACE_GUIDANCE_URL && __QR_CFG__.pageStatus !== 'setup') {
+    if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(warmFaceGuidance, { timeout: 1500 });
+    } else {
+        setTimeout(warmFaceGuidance, 150);
+    }
+}
+
 function showFaceIntro() {
     fingerprintController?.abort();
     stopCamera();
@@ -1031,6 +1041,22 @@ async function startFaceScan() {
         if (!response.ok || !challenge?.id || challenge.poses?.length !== 5 || !challenge.expires_in) {
             throw new Error(options.message || 'Unable to start the camera check. Please scan the QR again.');
         }
+        const chunkUrl = __QR_CFG__.routes?.verifyFaceChunk || null;
+        const streamer = (chunkUrl && typeof guidance.createChunkStreamer === 'function')
+            ? guidance.createChunkStreamer({
+                url: chunkUrl,
+                signal,
+                headers: {
+                    'X-CSRF-TOKEN': getVerifyCsrfToken(),
+                    ...(devKey ? { 'X-Device-Key': devKey, 'X-Device-Fingerprint': devKey } : {}),
+                },
+                buildBody: framesByIndex => ({
+                    token: QR_TOKEN,
+                    face_challenge: challenge.id,
+                    frames_by_index: framesByIndex,
+                }),
+            })
+            : null;
         const frames = await guidance.captureSequence({
             video,
             canvas: document.getElementById('faceCaptureCanvas'),
@@ -1049,6 +1075,9 @@ async function startFaceScan() {
                 confirmation.textContent = { front: 'Front', left: 'Left', right: 'Right', up: 'Upward', down: 'Downward' }[pose] + ' view captured.';
                 window.triggerHaptic?.('light');
             },
+            onPoseComplete({ startIndex, frames: chunkFrames, isLast }) {
+                if (!isLast) streamer?.enqueue(startIndex, chunkFrames);
+            },
         });
         signal.throwIfAborted();
         closeFaceStream();
@@ -1062,10 +1091,11 @@ async function startFaceScan() {
         document.getElementById('btnCancelFace').hidden = true;
         document.querySelectorAll('#methodSelector button').forEach(button => button.disabled = true);
         status.textContent = 'Checking liveness and identity…';
+        const framePayload = streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames };
         await submitAttendance({
             biometric_method: 'face',
             face_challenge: challenge.id,
-            live_frames: frames,
+            ...framePayload,
             credential,
         }, signal);
     } catch (error) {

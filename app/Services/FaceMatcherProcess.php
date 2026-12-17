@@ -27,17 +27,19 @@ class FaceMatcherProcess
 
         $socketPath = trim((string) config('face_match.daemon_socket', ''));
         if ($socketPath !== '' && DIRECTORY_SEPARATOR === '/' && @file_exists($socketPath)) {
-            $daemonResult = $this->runViaDaemon($socketPath, $line, $timeoutSeconds);
-            if ($daemonResult !== null) {
-                return $daemonResult;
+            $daemon = $this->runViaDaemon($socketPath, $line, $timeoutSeconds);
+            if ($daemon['connected']) {
+                // Do not spawn a duplicate one-shot Python process if the warm daemon
+                // already accepted the request and timed out (avoids 2x wait & OOM).
+                return $daemon['result'];
             }
         }
 
         return $this->runOneShot($line, $timeoutSeconds);
     }
 
-    /** @return array<string, mixed>|null */
-    private function runViaDaemon(string $socketPath, string $line, int $timeoutSeconds): ?array
+    /** @return array{connected: bool, result: array<string, mixed>|null} */
+    private function runViaDaemon(string $socketPath, string $line, int $timeoutSeconds): array
     {
         $errno = 0;
         $errstr = '';
@@ -48,7 +50,7 @@ class FaceMatcherProcess
             min(2.0, (float) max(1, $timeoutSeconds))
         );
         if (!is_resource($stream)) {
-            return null;
+            return ['connected' => false, 'result' => null];
         }
 
         try {
@@ -60,7 +62,7 @@ class FaceMatcherProcess
             while ($written < $length) {
                 $chunk = @fwrite($stream, substr($line, $written));
                 if (!is_int($chunk) || $chunk <= 0) {
-                    return null;
+                    return ['connected' => $written > 0, 'result' => null];
                 }
                 $written += $chunk;
             }
@@ -69,11 +71,11 @@ class FaceMatcherProcess
             $response = @stream_get_line($stream, self::MAX_RESPONSE_BYTES, "\n");
             $meta = stream_get_meta_data($stream);
             if (!is_string($response) || $response === '' || !empty($meta['timed_out'])) {
-                return null;
+                return ['connected' => true, 'result' => null];
             }
 
             $decoded = json_decode(trim($response), true);
-            return is_array($decoded) ? $decoded : null;
+            return ['connected' => true, 'result' => is_array($decoded) ? $decoded : null];
         } finally {
             @fclose($stream);
         }

@@ -2822,6 +2822,8 @@ class QrAttendanceController extends Controller
             'live_frame'       => 'prohibited',
             'live_frames'      => 'nullable|list|max:'.FaceAttendanceChallenge::FRAME_COUNT,
             'live_frames.*'    => 'required|string|max:'.FaceAttendanceChallenge::MAX_FRAME_LENGTH,
+            'frames_by_index'  => 'nullable|array|max:'.FaceAttendanceChallenge::FRAME_COUNT,
+            'frames_by_index.*' => 'required|string|max:'.FaceAttendanceChallenge::MAX_FRAME_LENGTH,
             'face_challenge'   => 'nullable|string|size:64',
             'biometric_method' => 'nullable|string',
         ]);
@@ -2834,7 +2836,7 @@ class QrAttendanceController extends Controller
 
         $user    = $request->user();
         $isFaceMethod = $request->input('biometric_method') === 'face' || $request->filled('face_descriptor')
-            || $request->filled('face_challenge') || $request->filled('live_frames')
+            || $request->filled('face_challenge') || $request->filled('live_frames') || $request->filled('frames_by_index')
             || (is_array($credential) && (($credential['type'] ?? '') === 'face' || isset($credential['face_descriptor'])))
             || (is_string($rawCredential) && str_starts_with($rawCredential, 'face_desc_'));
         $scanKey = "webauthn_qr_scan_{$user->id}_" . hash('sha256', $request->token);
@@ -3312,8 +3314,11 @@ class QrAttendanceController extends Controller
         Cache::forget($scanKey);
         if ($isFaceMethod) {
             $liveFrames = $request->input('live_frames', []);
-            if (is_array($liveFrames) && isset($liveFrames[0]) && is_string($liveFrames[0])) {
-                app(\App\Services\AttendanceSelfieService::class)->storeFromDataUri($attendance, $liveFrames[0]);
+            $selfieFrame = (is_array($liveFrames) && isset($liveFrames[0]) && is_string($liveFrames[0]))
+                ? $liveFrames[0]
+                : $request->attributes->get('_face_selfie_frame0');
+            if (is_string($selfieFrame) && $selfieFrame !== '') {
+                app(\App\Services\AttendanceSelfieService::class)->storeFromDataUri($attendance, $selfieFrame);
             }
             app(FaceVerificationAttemptLimiter::class)->clear($user, (int) $session->id);
             app(BiometricVerificationAuditService::class)->record($user, $request, (int) $session->id, true, '');
@@ -3383,6 +3388,76 @@ class QrAttendanceController extends Controller
             ->header('Retry-After', (string) $limiter->secondsUntilRetry($user, (int) $session->id));
     }
 
+    public function uploadFaceChunk(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $request->validate([
+            'token' => 'required|string|max:512',
+            'face_challenge' => 'required|string|size:64',
+            'frames_by_index' => 'required|array|min:1|max:3',
+            'frames_by_index.*' => 'required|string|max:'.FaceAttendanceChallenge::MAX_FRAME_LENGTH,
+        ]);
+
+        $user = $request->user();
+        if (!$user || !$this->faceAttendanceAvailable($user)) {
+            return response()->json(['ok' => false, 'code' => 'FACE_VERIFICATION_UNAVAILABLE'], 403);
+        }
+
+        $token = (string) $request->input('token');
+        $challengeService = app(FaceAttendanceChallenge::class);
+        $sessionId = $challengeService->admittedSession($request, $token);
+        if ($sessionId <= 0) {
+            $sessionId = (int) Cache::get("webauthn_qr_scan_{$user->id}_" . hash('sha256', $token), 0);
+        }
+        $session = $sessionId > 0 ? AttendanceSession::find($sessionId) : null;
+        if (!$session || !$session->active || now()->gt($session->session_ends_at)) {
+            return response()->json(['ok' => false, 'code' => 'FACE_CHALLENGE_INVALID'], 422);
+        }
+        if (app(FaceVerificationAttemptLimiter::class)->isLocked($user, (int) $session->id)) {
+            return response()->json(['ok' => false, 'code' => 'FACE_ATTEMPTS_EXHAUSTED'], 429);
+        }
+
+        $info = $challengeService->inspect($request, $session);
+        if ($info === null) {
+            return response()->json(['ok' => false, 'code' => 'FACE_CHALLENGE_INVALID'], 422);
+        }
+
+        $rawMap = [];
+        foreach ((array) $request->input('frames_by_index', []) as $k => $v) {
+            if (!is_numeric($k) || !is_string($v)) {
+                return response()->json(['ok' => false, 'code' => 'INVALID_LIVE_FRAME'], 422);
+            }
+            $idx = (int) $k;
+            if ($idx < 0 || $idx >= FaceAttendanceChallenge::FRAME_COUNT) {
+                return response()->json(['ok' => false, 'code' => 'INVALID_LIVE_FRAME'], 422);
+            }
+            $rawMap[$idx] = $v;
+        }
+
+        $challengeId = (string) $request->input('face_challenge');
+        $store = app(\App\Services\FaceChallengeChunkStore::class);
+        $cached = $store->peekAll((int) $user->id, $info['binding'], $challengeId);
+        $extracted = app(LiveProfileFaceMatcher::class)->extractAttendanceChunk($rawMap, $info['poses'], $cached);
+        if (($extracted['ok'] ?? false) !== true) {
+            return response()->json([
+                'ok' => false,
+                'code' => (string) ($extracted['code'] ?? 'MATCHER_UNAVAILABLE'),
+                'message' => (string) ($extracted['message'] ?? ''),
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        $stored = [];
+        foreach ($extracted['hashes'] as $idx => $sha256) {
+            $sample = $extracted['samples'][(string) $idx] ?? null;
+            if (is_array($sample)) {
+                $frame0 = ((int) $idx === 0) ? ($rawMap[0] ?? null) : null;
+                $store->put((int) $user->id, $info['binding'], $challengeId, (int) $idx, $sample, (string) $sha256, $info['remaining_seconds'], $frame0);
+                $stored[] = (int) $idx;
+            }
+        }
+
+        return response()->json(['ok' => true, 'stored' => $stored])->header('Cache-Control', 'private, no-store');
+    }
+
     private function verifyAttendanceFace(Request $request, User $user, AttendanceSession $session, mixed $credential, string $challenge, WebauthnService $webauthn, array $allowedCredentialIds = []): string|\Illuminate\Http\JsonResponse
     {
         $limiter = app(FaceVerificationAttemptLimiter::class);
@@ -3392,9 +3467,16 @@ class QrAttendanceController extends Controller
             return $this->faceCooldown($limiter, $user, $session);
         }
 
-        $poses = app(FaceAttendanceChallenge::class)->consume($request, $session);
+        $challengeService = app(FaceAttendanceChallenge::class);
+        $challengeId = (string) $request->input('face_challenge', '');
+        $binding = $challengeService->bindingForAttendance($request);
+        $chunkStore = app(\App\Services\FaceChallengeChunkStore::class);
+        $poses = $challengeService->consume($request, $session);
         $frames = $request->input('live_frames', []);
-        if (!$poses || count($frames ?? []) !== FaceAttendanceChallenge::FRAME_COUNT) {
+        $rawIndexed = $request->input('frames_by_index');
+        $useChunked = is_array($rawIndexed) && $rawIndexed !== [] && (!is_array($frames) || count($frames) !== FaceAttendanceChallenge::FRAME_COUNT);
+        if (!$poses || (!$useChunked && count($frames ?? []) !== FaceAttendanceChallenge::FRAME_COUNT)) {
+            $chunkStore->forgetAll((int) $user->id, $binding, $challengeId);
             $audit->record($user, $request, $sessionId, false, 'invalid_challenge_or_capture');
             $limiter->recordFailure($user, $sessionId);
 
@@ -3402,7 +3484,26 @@ class QrAttendanceController extends Controller
                 'message' => 'The camera check expired or was incomplete. Start a new scan.'], 422);
         }
 
-        $result = app(LiveProfileFaceMatcher::class)->verifyAttendance($user, $frames, $poses);
+        try {
+            if ($useChunked) {
+                $rawMap = [];
+                foreach ($rawIndexed as $k => $v) {
+                    if (is_numeric($k) && is_string($v)) {
+                        $rawMap[(int) $k] = $v;
+                    }
+                }
+                $cached = $chunkStore->peekAll((int) $user->id, $binding, $challengeId);
+                $frame0 = $rawMap[0] ?? ($cached[0]['frame0'] ?? null);
+                if (is_string($frame0) && $frame0 !== '') {
+                    $request->attributes->set('_face_selfie_frame0', $frame0);
+                }
+                $result = app(LiveProfileFaceMatcher::class)->verifyAttendanceChunked($user, $rawMap, $cached, $poses);
+            } else {
+                $result = app(LiveProfileFaceMatcher::class)->verifyAttendance($user, $frames, $poses);
+            }
+        } finally {
+            $chunkStore->forgetAll((int) $user->id, $binding, $challengeId);
+        }
         if (($result['liveness_passed'] ?? false) !== true || ($result['match'] ?? false) !== true) {
             $code = $result['code'] ?? 'MATCHER_UNAVAILABLE';
             $audit->record($user, $request, $sessionId, false, $code);

@@ -143,6 +143,100 @@ class FaceMatcherOptimizationTests(unittest.TestCase):
             self.assertEqual(payload["code"], "MATCHER_UNAVAILABLE")
             self.assertEqual(code, 2)
 
+    def test_best_reference_score_clamps_tiny_float32_overshoot_and_rejects_invalid(self):
+        rec = mock.MagicMock()
+        rec.match.return_value = 1.0000001
+        self.assertEqual(matcher.best_reference_score(["r"], "f", rec), 1.0)
+        rec.match.return_value = -1.0000001
+        self.assertEqual(matcher.best_reference_score(["r"], "f", rec), -1.0)
+        rec.match.return_value = 1.01
+        with self.assertRaises(RuntimeError):
+            matcher.best_reference_score(["r"], "f", rec)
+
+    def test_two_stage_detection_accepts_high_confidence_fast_pass_and_falls_back_when_low(self):
+        if matcher.np is None:
+            self.skipTest("NumPy not installed")
+        np = matcher.np
+        img = np.zeros((640, 640, 3), dtype=np.uint8)
+        high_face = [np.array([10, 10, 100, 100] + [0] * 10 + [0.95], dtype=np.float32)]
+        low_face = [np.array([10, 10, 100, 100] + [0] * 10 + [0.905], dtype=np.float32)]
+        two_faces = high_face + high_face
+
+        det = mock.MagicMock()
+        state = [None]
+        with mock.patch.object(matcher, "_detect_at_scale", side_effect=[high_face]) as dm:
+            face, _, _ = matcher.detect_primary_face(img, det, "LIVE", size_state=state, fast_max_side=320)
+            self.assertEqual(dm.call_count, 1, "high-confidence fast pass must skip 640px pass")
+            self.assertAlmostEqual(float(face[0]), 20.0, places=3)
+
+        with mock.patch.object(matcher, "_detect_at_scale", side_effect=[low_face, high_face]) as dm:
+            face, _, _ = matcher.detect_primary_face(img, det, "LIVE", size_state=state, fast_max_side=320)
+            self.assertEqual(dm.call_count, 2, "low-confidence fast pass must fall back to full 640px")
+            self.assertAlmostEqual(float(face[0]), 10.0, places=3)
+
+        with mock.patch.object(matcher, "_detect_at_scale", side_effect=[two_faces]) as dm:
+            with self.assertRaisesRegex(ValueError, "LIVE_MULTIPLE_FACES"):
+                matcher.detect_primary_face(img, det, "LIVE", size_state=state, fast_max_side=320)
+            self.assertEqual(dm.call_count, 1)
+
+    def test_thumb_roundtrip_and_precomputed_attendance_skips_streamed_frames(self):
+        if matcher.np is None:
+            self.skipTest("NumPy not installed")
+        np = matcher.np
+        thumb = np.arange(32 * 32, dtype=np.uint8).reshape(32, 32).astype(np.float32)
+        self.assertTrue(np.array_equal(thumb, matcher.decode_thumb(matcher.encode_thumb(thumb))))
+
+        vec = np.ones((1, 128), dtype=np.float32)
+        emb = matcher.encode_embedding(vec)
+        precomputed = {
+            str(i): {
+                "pose": [0.0, 0.5],
+                "box": [0.5, 0.5, 0.4, 0.5],
+                "pad_score": 0.98,
+                "embedding_b64": emb,
+                "thumb_b64": matcher.encode_thumb(np.full((32, 32), i * 10, dtype=np.float32)),
+            }
+            for i in range(11)
+        }
+        raw_remaining = {11: b"f11", 12: b"f12", 13: b"f13"}
+
+        rt = mock.MagicMock()
+        det = mock.MagicMock()
+        rec = mock.MagicMock()
+        pad = mock.MagicMock()
+        rt.detector.return_value = (det, [None])
+        rt.recognizer.return_value = rec
+        rt.pad.return_value = pad
+        rec.feature.return_value = vec
+        rec.match.return_value = 0.85
+
+        with mock.patch.object(
+            matcher,
+            "inspect_attendance_frame",
+            return_value=((0.0, 0.5), (0.5, 0.5, 0.4, 0.5), np.zeros((128, 128, 3), np.uint8), np.zeros((112, 112, 3), np.uint8), np.full((32, 32), 200, dtype=np.float32)),
+        ) as insp, mock.patch.object(matcher, "_score_pad_crop", return_value=0.97) as pad_m, \
+             mock.patch.object(matcher, "check_attendance_motion_step", return_value=True):
+            out = matcher._run_attendance_pipeline(
+                raw_remaining,
+                ["front", "left", "right", "up", "down"],
+                [emb],
+                None,
+                rt,
+                "y.onnx",
+                "s.onnx",
+                "p.onnx",
+                0.363,
+                0.90,
+                False,
+                precomputed_samples=precomputed,
+            )
+
+        self.assertTrue(out["match"])
+        self.assertEqual(out["code"], "MATCH")
+        self.assertEqual(insp.call_count, 3, "only remaining 3 unstreamed frames should be detected")
+        self.assertEqual(pad_m.call_count, 3, "only remaining 3 unstreamed frames should run PAD")
+        self.assertEqual(rec.feature.call_count, 3, "only remaining 3 unstreamed frames should run SFace")
+
 
 if __name__ == "__main__":
     unittest.main()

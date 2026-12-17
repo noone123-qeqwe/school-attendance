@@ -455,6 +455,7 @@ if (document.readyState === 'loading') {
 <div id="biometricModal" class="bio-modal-overlay" style="display:none;" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="bioModalTitle" aria-describedby="bioModalDesc"
      data-face-guidance-url="{{ Vite::asset('resources/js/attendance-face-guidance.js') }}"
      data-face-options-url="{{ route('webauthn.face.options') }}"
+     data-face-chunk-url="{{ route('webauthn.face.chunk') }}"
      data-face-login-url="{{ route('webauthn.face.login') }}"
      data-face-login-enabled="{{ $loginFaceReady ? 'true' : 'false' }}"
      data-apk-download-url="{{ \Illuminate\Support\Facades\Route::has('pwa.download.apk') ? route('pwa.download.apk') : url('/download/apk') }}">
@@ -2344,6 +2345,22 @@ async function startFaceVerificationLogin(identifier) {
         var guidance = loadedGuidance.guidance;
         bioFaceDetector = loadedGuidance.detector;
 
+        var faceChunkUrl = modalEl?.dataset?.faceChunkUrl || null;
+        var streamer = (faceChunkUrl && typeof guidance.createChunkStreamer === 'function')
+            ? guidance.createChunkStreamer({
+                url: faceChunkUrl,
+                signal: attemptObj.signal,
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                buildBody: function(framesByIndex) {
+                    return {
+                        identifier: resolvedIdentifier,
+                        student_number: resolvedIdentifier,
+                        face_challenge: optData.face_challenge.id,
+                        frames_by_index: framesByIndex
+                    };
+                }
+            })
+            : null;
         var frames = await guidance.captureSequence({
             video: video,
             canvas: canvas,
@@ -2367,6 +2384,9 @@ async function startFaceVerificationLogin(identifier) {
                     confirmEl.textContent = (labels[pose] || 'View') + ' angle captured.';
                 }
                 window.triggerHaptic?.('light');
+            },
+            onPoseComplete: function(info) {
+                if (!info.isLast && streamer) streamer.enqueue(info.startIndex, info.frames);
             }
         });
         if (isStaleBiometricAttempt(attemptObj)) return;
@@ -2380,10 +2400,19 @@ async function startFaceVerificationLogin(identifier) {
             { icon: 'bi-person-bounding-box', dismissible: false }
         );
 
+        var framePayload = streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames };
+        if (isStaleBiometricAttempt(attemptObj)) return;
+
         var devKey = (typeof window.getOrCreateDeviceKey === 'function')
             ? window.getOrCreateDeviceKey()
             : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '');
 
+        var loginBody = Object.assign({
+            identifier: resolvedIdentifier,
+            student_number: resolvedIdentifier,
+            face_challenge: optData.face_challenge.id,
+            qr_token: biometricQrToken
+        }, framePayload);
         var loginFetch = await fetchJsonWithTimeout(faceLoginUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -2394,13 +2423,7 @@ async function startFaceVerificationLogin(identifier) {
                 'X-Device-Key': devKey,
                 'X-Device-Fingerprint': devKey
             },
-            body: JSON.stringify({
-                identifier: resolvedIdentifier,
-                student_number: resolvedIdentifier,
-                face_challenge: optData.face_challenge.id,
-                live_frames: frames,
-                qr_token: biometricQrToken
-            })
+            body: JSON.stringify(loginBody)
         }, 25000, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
 

@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\ProfileFacePhoto;
 use App\Models\User;
 use App\Services\FaceAttendanceChallenge;
+use App\Services\FaceChallengeChunkStore;
 use App\Services\FaceMatcherProcess;
 use App\Services\FaceReferenceEmbeddingCache;
 use App\Services\LiveProfileFaceMatcher;
@@ -102,7 +103,107 @@ class FaceMatcherOptimizationTest extends TestCase
         $this->assertNotNull($cache->get((int) $student->id, $meta2['version']));
         ProfileFacePhoto::find($student->id)?->delete();
         $this->assertNull(Cache::get('face_ref_emb:v1:' . $student->id));
-        $this->assertNull($cache->metadata((int) $student->id, true));
+        // Deleting via ProfileFacePhotoService::delete() (mass where->delete) also purges immediately.
+        $jpeg3 = $this->makeJpeg(3);
+        app(ProfileFacePhotoService::class)->saveCameraViews($student, [
+            'front' => $jpeg3,
+            'left' => $jpeg3,
+            'right' => $jpeg3,
+        ]);
+        $meta3 = $cache->metadata((int) $student->id, true);
+        $cache->put((int) $student->id, $meta3['version'], $embeddings);
+        app(ProfileFacePhotoService::class)->delete($student);
+        $this->assertNull(Cache::get('face_ref_emb:v1:' . $student->id));
+    }
+
+    public function test_chunk_store_and_chunked_attendance_verification_merge_and_enforce_replay(): void
+    {
+        $student = $this->makeStudent('2026-OPT3');
+        $jpeg = $this->makeJpeg(30);
+        app(ProfileFacePhotoService::class)->saveCameraViews($student, [
+            'front' => $jpeg,
+            'left' => $jpeg,
+            'right' => $jpeg,
+        ]);
+
+        $dummy = tempnam(sys_get_temp_dir(), 'mdl_');
+        file_put_contents($dummy, 'model');
+        config([
+            'face_match.detector_model' => $dummy,
+            'face_match.recognizer_model' => $dummy,
+            'face_match.attendance_pad_model' => $dummy,
+            'face_match.attendance_pad_threshold' => 0.90,
+            'face_match.threshold' => 0.363,
+        ]);
+
+        try {
+            $store = app(FaceChallengeChunkStore::class);
+            $challengeId = str_repeat('b', 64);
+            $binding = 'login_face:test-binding';
+            $emb = $this->makeEmbedding(5.0);
+            $thumb = base64_encode(str_repeat("\x10", 1024));
+
+            for ($i = 0; $i < 11; $i++) {
+                $store->put(
+                    (int) $student->id,
+                    $binding,
+                    $challengeId,
+                    $i,
+                    ['pose' => [0.0, 0.5], 'box' => [0.5, 0.5, 0.4, 0.5], 'pad_score' => 0.97, 'embedding_b64' => $emb, 'thumb_b64' => $thumb],
+                    hash('sha256', 'unique-raw-' . $i),
+                    60
+                );
+            }
+
+            // Different binding cannot read another challenge's chunks.
+            $this->assertSame([], $store->peekAll((int) $student->id, 'other-binding', $challengeId));
+            $cached = $store->peekAll((int) $student->id, $binding, $challengeId);
+            $this->assertCount(11, $cached);
+
+            $captured = null;
+            $this->mock(FaceMatcherProcess::class, function (MockInterface $mock) use (&$captured): void {
+                $mock->shouldReceive('run')->once()->andReturnUsing(function (array $payload) use (&$captured): array {
+                    $captured = $payload;
+                    return [
+                        'match' => true,
+                        'code' => 'MATCH',
+                        'similarity' => 0.81,
+                        'frame_count' => 14,
+                        'frame_consistent' => true,
+                        'liveness_passed' => true,
+                    ];
+                });
+            });
+
+            $remaining = [];
+            for ($i = 11; $i < 14; $i++) {
+                $remaining[$i] = 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(300 + $i));
+            }
+            $res = app(LiveProfileFaceMatcher::class)->verifyAttendanceChunked(
+                $student,
+                $remaining,
+                $cached,
+                ['front', 'left', 'right', 'up', 'down']
+            );
+            $this->assertTrue($res['match']);
+            $this->assertCount(11, $captured['precomputed_samples']);
+            $this->assertCount(3, $captured['frames_by_index']);
+
+            // Replaying the exact same 14 digests must fail closed with LIVENESS_FAILED.
+            $replay = app(LiveProfileFaceMatcher::class)->verifyAttendanceChunked(
+                $student,
+                $remaining,
+                $cached,
+                ['front', 'left', 'right', 'up', 'down']
+            );
+            $this->assertFalse($replay['match']);
+            $this->assertSame('LIVENESS_FAILED', $replay['code']);
+
+            $store->forgetAll((int) $student->id, $binding, $challengeId);
+            $this->assertSame([], $store->peekAll((int) $student->id, $binding, $challengeId));
+        } finally {
+            @unlink($dummy);
+        }
     }
 
     public function test_live_profile_face_matcher_populates_and_reuses_cached_reference_embeddings(): void

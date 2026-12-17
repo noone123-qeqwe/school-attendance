@@ -32,10 +32,18 @@ class ProfileFaceEnrollmentService
                 'detector_model' => (string) config('face_match.detector_model'),
                 'recognizer_model' => (string) config('face_match.recognizer_model'),
                 'threshold' => (float) $threshold,
+                'emit_reference_embeddings' => true,
             ], 20);
             if (!is_array($result)) return $this->failure('MATCHER_UNAVAILABLE');
             if (($result['valid'] ?? false) === true && ($result['code'] ?? '') === 'PROFILE_READY') {
-                return ['valid' => true, 'code' => 'PROFILE_READY', 'message' => ''];
+                return [
+                    'valid' => true,
+                    'code' => 'PROFILE_READY',
+                    'message' => '',
+                    'embeddings' => is_array($result['computed_reference_embeddings'] ?? null)
+                        ? $result['computed_reference_embeddings']
+                        : null,
+                ];
             }
             $allowed = ['PROFILE_IMAGE_UNREADABLE', 'PROFILE_IMAGE_QUALITY', 'PROFILE_FACE_NOT_FOUND',
                 'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY',
@@ -62,10 +70,18 @@ class ProfileFaceEnrollmentService
                 'image_b64' => base64_encode($normalizedJpeg),
                 'detector_model' => (string) config('face_match.detector_model'),
                 'recognizer_model' => (string) config('face_match.recognizer_model'),
+                'emit_reference_embeddings' => true,
             ], 12);
             $code = is_array($result) ? (string) ($result['code'] ?? '') : '';
             if ($code === 'PROFILE_READY' && ($result['valid'] ?? false) === true) {
-                return ['valid' => true, 'code' => 'PROFILE_READY', 'message' => ''];
+                return [
+                    'valid' => true,
+                    'code' => 'PROFILE_READY',
+                    'message' => '',
+                    'embeddings' => is_array($result['computed_reference_embeddings'] ?? null)
+                        ? $result['computed_reference_embeddings']
+                        : null,
+                ];
             }
 
             $allowedCodes = [

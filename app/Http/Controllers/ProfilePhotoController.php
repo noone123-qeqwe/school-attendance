@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use App\Models\PeerFaceEnrollment;
 use App\Models\User;
 use App\Services\FaceAttendanceConsent;
+use App\Services\FaceReferenceEmbeddingCache;
 use App\Services\FeatureFlagService;
 use App\Services\ProfileFaceEnrollmentService;
 use App\Services\ProfileFacePhotoService;
@@ -107,6 +108,13 @@ class ProfilePhotoController extends Controller
                         ->whereNotNull('revoked_at')
                         ->update(['revoked_at' => null, 'consented_at' => now()]);
                 });
+                if (is_array($quality['embeddings'] ?? null)) {
+                    $embCache = app(FaceReferenceEmbeddingCache::class);
+                    $meta = $embCache->metadata((int) $user->id, true);
+                    if ($meta !== null) {
+                        $embCache->put((int) $user->id, $meta['version'], $quality['embeddings']);
+                    }
+                }
                 activity('biometric')
                     ->causedBy($user)
                     ->withProperties(['mode' => 'multi_view', 'ip' => $request->ip()])
@@ -149,6 +157,13 @@ class ProfilePhotoController extends Controller
                     ->whereNotNull('revoked_at')
                     ->update(['revoked_at' => null, 'consented_at' => now()]);
             });
+            if (is_array($quality['embeddings'] ?? null)) {
+                $embCache = app(FaceReferenceEmbeddingCache::class);
+                $meta = $embCache->metadata((int) $user->id, true);
+                if ($meta !== null) {
+                    $embCache->put((int) $user->id, $meta['version'], $quality['embeddings']);
+                }
+            }
         } catch (\Throwable $e) {
             Log::error('Camera face enrollment storage failed', ['user_id' => $user->id, 'exception' => $e::class]);
             return response()->json(['success' => false, 'message' => 'The face enrollment could not be saved securely. Please try again.'], 500);

@@ -277,7 +277,7 @@
             try {
                 const opened = await navigator.mediaDevices.getUserMedia({
                     audio: false,
-                    video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+                    video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 640 } },
                 });
                 if (attempt !== requestId) {
                     opened.getTracks().forEach(track => track.stop());

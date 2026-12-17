@@ -13,6 +13,7 @@ Route::post('/webauthn/login-options', [App\Http\Controllers\WebAuthnController:
 Route::post('/webauthn/available-methods', [App\Http\Controllers\WebAuthnController::class, 'availableMethods'])->middleware('throttle:webauthn.options')->name('webauthn.available.methods');
 Route::post('/webauthn/login', [App\Http\Controllers\WebAuthnController::class, 'login'])->middleware('throttle:login')->block(10, 10)->name('webauthn.login');
 Route::post('/webauthn/face-login-options', [App\Http\Controllers\WebAuthnController::class, 'faceLoginOptions'])->middleware('throttle:webauthn.options')->block(10, 10)->name('webauthn.face.options');
+Route::post('/webauthn/face-login-chunk', [App\Http\Controllers\WebAuthnController::class, 'faceLoginChunk'])->middleware('throttle:120,1,face-login-chunk')->name('webauthn.face.chunk');
 Route::post('/webauthn/face-login', [App\Http\Controllers\WebAuthnController::class, 'faceLogin'])->middleware('throttle:login')->block(10, 10)->name('webauthn.face.login');
 Route::post('/webauthn/setup-options', [App\Http\Controllers\WebAuthnController::class, 'setupOptions'])->middleware(['throttle:login', 'bot.protect:honeypot'])->block(10, 10)->name('webauthn.setup.options');
 Route::post('/webauthn/setup-register', [App\Http\Controllers\WebAuthnController::class, 'setupRegister'])->middleware('throttle:login')->block(10, 10)->name('webauthn.setup.register');
@@ -518,6 +519,7 @@ Route::middleware(['auth', 'student'])->group(function () {
 
     // WebAuthn QR verification
     Route::post('/qr/verify-options', [App\Http\Controllers\QrAttendanceController::class, 'verificationOptions'])->middleware('throttle:30,1,qr-verify-options')->name('qr.verify.options');
+    Route::post('/qr/verify-face-chunk', [App\Http\Controllers\QrAttendanceController::class, 'uploadFaceChunk'])->middleware(['throttle:120,1,qr-verify-chunk', 'device.bound'])->name('qr.verify.chunk');
     Route::post('/qr/verify-complete', [App\Http\Controllers\QrAttendanceController::class, 'completeVerification'])->middleware(['throttle:30,1,qr-verify-complete', 'audit.attendance.qr', 'device.bound'])->name('qr.verify.complete');
     
     // Direct QR Scanner Processing

@@ -147,6 +147,7 @@ class ProfileFacePhotoService
     public function delete(User $user): void
     {
         ProfileFacePhoto::where('user_id', $user->id)->delete();
+        app(FaceReferenceEmbeddingCache::class)->forget((int) $user->id);
     }
 
     public function bytes(User $user): ?string

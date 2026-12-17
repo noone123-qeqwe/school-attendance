@@ -1,7 +1,11 @@
 @extends('layouts.app')
 @section('focused-attendance-verification', 'true')
+@php($qrFaceGuidanceUrl = !empty($hasFaceMethod) ? Vite::asset('resources/js/attendance-face-guidance.js') : null)
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/qr-verify.css') }}?v={{ filemtime(public_path('css/qr-verify.css')) }}">
+@if($qrFaceGuidanceUrl)
+<link rel="modulepreload" href="{{ $qrFaceGuidanceUrl }}">
+@endif
 @endpush
 @section('content')
 <div class="verify-wrapper">
@@ -241,11 +245,12 @@
         'hasFaceMethod' => !empty($hasFaceMethod),
         'hasFingerprint' => !empty($hasFingerprint),
         'activeMethod' => $defaultMethod ?? (!empty($hasFaceMethod) ? 'face' : 'fingerprint'),
-        'faceGuidanceUrl' => !empty($hasFaceMethod) ? Vite::asset('resources/js/attendance-face-guidance.js') : null,
+        'faceGuidanceUrl' => $qrFaceGuidanceUrl,
         'pageStatus' => $status ?? 'ready',
         'routes' => [
             'verifyComplete' => route('qr.verify.complete'),
             'verifyOptions' => route('qr.verify.options'),
+            'verifyFaceChunk' => route('qr.verify.chunk'),
             'fingerprintSetup' => route('settings.biometrics.fingerprint'),
         ],
     ];

@@ -20,6 +20,9 @@ class FaceReferenceEmbeddingCache
     private const EXPECTED_BYTE_LENGTH = 128 * 4;
     private const MAX_VIEWS = 3;
 
+    /** @var array<string, string> */
+    private static array $fingerprintCache = [];
+
     /**
      * Fetch lightweight metadata for a user's stored profile face photo without
      * transferring the multi-hundred-KB encrypted image payload over the DB link.
@@ -34,8 +37,7 @@ class FaceReferenceEmbeddingCache
 
         $query = ProfileFacePhoto::query()
             ->whereKey($userId)
-            ->select(['user_id', 'source_path', 'updated_at'])
-            ->selectRaw('LENGTH(image_ciphertext) as cipher_length');
+            ->select(['user_id', 'source_path', 'updated_at']);
 
         if ($cameraOnly) {
             $query->where('source_path', 'camera-face-enrollment');
@@ -53,7 +55,6 @@ class FaceReferenceEmbeddingCache
                 $userId,
                 (string) $row->source_path,
                 $row->updated_at ? $row->updated_at->format('Y-m-d H:i:s.u') : '',
-                (int) ($row->cipher_length ?? 0),
                 $this->modelFingerprint()
             ),
         ];
@@ -158,20 +159,26 @@ class FaceReferenceEmbeddingCache
 
     private function modelFingerprint(): string
     {
+        $detector = (string) config('face_match.detector_model', '');
+        $recognizer = (string) config('face_match.recognizer_model', '');
+        $cacheKey = $detector . '|' . $recognizer;
+        if (isset(self::$fingerprintCache[$cacheKey])) {
+            return self::$fingerprintCache[$cacheKey];
+        }
+
         $parts = [self::FORMAT_VERSION];
-        foreach (['detector_model', 'recognizer_model'] as $key) {
-            $path = (string) config('face_match.' . $key, '');
+        foreach ([$detector, $recognizer] as $path) {
             $stat = ($path !== '' && is_file($path)) ? @stat($path) : false;
             $parts[] = $path . ':' . ($stat ? ($stat['size'] . ':' . $stat['mtime']) : 'missing');
         }
 
-        return hash('sha256', implode('|', $parts));
+        return self::$fingerprintCache[$cacheKey] = hash('sha256', implode('|', $parts));
     }
 
-    private function versionStamp(int $userId, string $sourcePath, string $updatedAt, int $cipherLength, string $modelFp): string
+    private function versionStamp(int $userId, string $sourcePath, string $updatedAt, string $modelFp): string
     {
         $secret = (string) config('app.key');
-        $payload = $userId . '|' . $sourcePath . '|' . $updatedAt . '|' . $cipherLength . '|' . $modelFp;
+        $payload = $userId . '|' . $sourcePath . '|' . $updatedAt . '|' . $modelFp;
 
         return $secret !== '' ? hash_hmac('sha256', $payload, $secret) : hash('sha256', $payload);
     }

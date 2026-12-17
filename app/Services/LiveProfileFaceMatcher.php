@@ -40,6 +40,169 @@ class LiveProfileFaceMatcher
         return $this->compareFrameSet($user, $frames, true, $poses);
     }
 
+    /**
+     * Extract compact per-frame sample descriptors (pose, box, PAD score, SFace
+     * embedding, 32x32 thumb) for a 1-3 frame progressive chunk while the user is
+     * turning to the next pose.
+     *
+     * @param array<int, string> $rawFramesByIndex
+     * @param list<string> $poses
+     * @param array<int, array{sample: array<string, mixed>, sha256: string}> $cachedSamples
+     * @return array<string, mixed>
+     */
+    public function extractAttendanceChunk(array $rawFramesByIndex, array $poses, array $cachedSamples = []): array
+    {
+        if (!$this->attendanceReady() || $rawFramesByIndex === [] || count($rawFramesByIndex) > 3) {
+            return ['ok' => false, 'code' => 'MATCHER_UNAVAILABLE', 'message' => $this->message('MATCHER_UNAVAILABLE')];
+        }
+
+        $framesB64 = [];
+        $hashes = [];
+        foreach ($rawFramesByIndex as $idx => $uri) {
+            if (!is_int($idx) || $idx < 0 || $idx >= FaceAttendanceChallenge::FRAME_COUNT) {
+                return ['ok' => false, 'code' => 'INVALID_LIVE_FRAME', 'message' => $this->message('INVALID_LIVE_FRAME')];
+            }
+            $decoded = $this->decodeLiveFrame($uri);
+            if ($decoded === null) {
+                return ['ok' => false, 'code' => 'INVALID_LIVE_FRAME', 'message' => $this->message('INVALID_LIVE_FRAME')];
+            }
+            $framesB64[(string) $idx] = $decoded['b64'];
+            $hashes[$idx] = hash('sha256', $decoded['bytes']);
+        }
+
+        $prevSamples = [];
+        foreach ($cachedSamples as $idx => $entry) {
+            if (is_int($idx) && is_array($entry['sample'] ?? null)) {
+                $s = $entry['sample'];
+                if (isset($s['pose'], $s['box'], $s['thumb_b64'])) {
+                    $prevSamples[(string) $idx] = [
+                        'pose' => $s['pose'],
+                        'box' => $s['box'],
+                        'thumb_b64' => $s['thumb_b64'],
+                    ];
+                }
+            }
+        }
+
+        $payload = [
+            'mode' => 'extract_samples',
+            'detector_model' => (string) config('face_match.detector_model'),
+            'recognizer_model' => (string) config('face_match.recognizer_model'),
+            'pad_model' => (string) config('face_match.attendance_pad_model'),
+            'pad_threshold' => (float) config('face_match.attendance_pad_threshold'),
+            'poses' => array_values($poses),
+            'frames_by_index' => $framesB64,
+        ];
+        if (isset($cachedSamples[0]['sample']['pose'])) {
+            $payload['front_pose'] = $cachedSamples[0]['sample']['pose'];
+        }
+        if ($prevSamples !== []) {
+            $payload['prev_samples'] = $prevSamples;
+        }
+
+        $result = app(FaceMatcherProcess::class)->run($payload, 18);
+        if (!is_array($result)) {
+            return ['ok' => false, 'code' => 'MATCHER_UNAVAILABLE', 'message' => $this->message('MATCHER_UNAVAILABLE')];
+        }
+        if (($result['ok'] ?? false) === true && is_array($result['samples'] ?? null)) {
+            return ['ok' => true, 'samples' => $result['samples'], 'hashes' => $hashes];
+        }
+
+        $code = (string) ($result['code'] ?? 'MATCHER_UNAVAILABLE');
+        return ['ok' => false, 'code' => $code, 'message' => $this->message($code)];
+    }
+
+    /**
+     * Verify a 14-frame attendance/login challenge combining already-extracted
+     * server-cached samples with the remaining raw frames sent at completion.
+     *
+     * @param array<int, string> $rawFramesByIndex
+     * @param array<int, array{sample: array<string, mixed>, sha256: string}> $cachedSamples
+     * @param list<string> $poses
+     */
+    public function verifyAttendanceChunked(User $user, array $rawFramesByIndex, array $cachedSamples, array $poses): array
+    {
+        if (!$this->attendanceReady()) {
+            return $this->failure('MATCHER_UNAVAILABLE');
+        }
+
+        $embeddingCache = app(FaceReferenceEmbeddingCache::class);
+        $meta = $embeddingCache->metadata((int) $user->id, true);
+        if ($meta === null) {
+            return $this->failure('NO_PROFILE_PHOTO');
+        }
+        $cachedEmbeddings = $embeddingCache->get((int) $user->id, $meta['version']);
+        $references = [];
+        if ($cachedEmbeddings === null) {
+            $references = app(ProfileFacePhotoService::class)->cameraReferences($user);
+            if ($references === []) {
+                return $this->failure('NO_PROFILE_PHOTO');
+            }
+        }
+
+        $framesB64 = [];
+        $precomputed = [];
+        $frameHashes = [];
+        for ($i = 0; $i < FaceAttendanceChallenge::FRAME_COUNT; $i++) {
+            if (array_key_exists($i, $rawFramesByIndex)) {
+                $decoded = $this->decodeLiveFrame($rawFramesByIndex[$i]);
+                if ($decoded === null) {
+                    return $this->failure('INVALID_LIVE_FRAME');
+                }
+                $framesB64[(string) $i] = $decoded['b64'];
+                $frameHashes[] = hash('sha256', $decoded['bytes']);
+            } elseif (isset($cachedSamples[$i])) {
+                $precomputed[(string) $i] = $cachedSamples[$i]['sample'];
+                $frameHashes[] = $cachedSamples[$i]['sha256'];
+            } else {
+                return $this->failure('INCOMPLETE_MULTI_FRAME_CAPTURE');
+            }
+        }
+
+        if (!$this->freshEvidence($user, $frameHashes)) {
+            return $this->failure('LIVENESS_FAILED');
+        }
+
+        $threshold = filter_var(config('face_match.threshold'), FILTER_VALIDATE_FLOAT);
+        if ($threshold === false || !is_finite((float) $threshold) || $threshold <= 0 || $threshold > 1) {
+            return $this->failure('MATCHER_UNAVAILABLE');
+        }
+
+        try {
+            $payload = [
+                'mode' => 'attendance',
+                'detector_model' => (string) config('face_match.detector_model'),
+                'recognizer_model' => (string) config('face_match.recognizer_model'),
+                'threshold' => (float) $threshold,
+                'poses' => array_values($poses),
+                'pad_model' => (string) config('face_match.attendance_pad_model'),
+                'pad_threshold' => (float) config('face_match.attendance_pad_threshold'),
+                'frames_by_index' => $framesB64,
+                'precomputed_samples' => $precomputed,
+            ];
+            if ($cachedEmbeddings !== null) {
+                $payload['reference_embeddings'] = $cachedEmbeddings;
+            } else {
+                $payload['references_b64'] = array_map('base64_encode', $references);
+                $payload['emit_reference_embeddings'] = true;
+            }
+
+            $result = app(FaceMatcherProcess::class)->run($payload, 25);
+            return $this->interpretMatcherResult(
+                $result,
+                (float) $threshold,
+                true,
+                $poses,
+                $frameHashes,
+                $cachedEmbeddings === null ? $meta : null,
+                $embeddingCache,
+                (int) $user->id
+            );
+        } catch (\Throwable) {
+            return $this->failure('MATCHER_UNAVAILABLE');
+        }
+    }
+
     private function compareFrameSet(User $user, array $liveFrames, bool $requireConsistency, ?array $poses = null): array
     {
         $cameraOnly = $poses !== null;
@@ -113,62 +276,90 @@ class LiveProfileFaceMatcher
                 }
             }
 
-            $result = app(FaceMatcherProcess::class)->run($payload, 20);
-            if (!is_array($result) || !is_bool($result['match'] ?? null)) {
-                return $this->failure('MATCHER_UNAVAILABLE');
-            }
-
-            if ($cachedEmbeddings === null && $cacheEligible && $meta !== null
-                && is_array($result['computed_reference_embeddings'] ?? null)) {
-                $embeddingCache->put((int) $user->id, $meta['version'], $result['computed_reference_embeddings']);
-            }
-
-            $similarity = $result['similarity'] ?? null;
-            if (!is_numeric($similarity) || !is_finite((float) $similarity) ||
-                (float) $similarity < -1 || (float) $similarity > 1) {
-                return $this->failure('MATCHER_UNAVAILABLE');
-            }
-
-            $code = (string) ($result['code'] ?? 'MATCHER_UNAVAILABLE');
-            $allowedCodes = [
-                'MATCH', 'BIOMETRIC_MISMATCH', 'PROFILE_IMAGE_UNREADABLE',
-                'PROFILE_IMAGE_QUALITY', 'PROFILE_FACE_NOT_FOUND',
-                'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL',
-                'PROFILE_IMAGE_BLURRY', 'LIVE_IMAGE_UNREADABLE',
-                'LIVE_IMAGE_QUALITY', 'LIVE_FACE_NOT_FOUND',
-                'LIVE_MULTIPLE_FACES', 'LIVE_FACE_TOO_SMALL',
-                'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT',
-                'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH',
-                'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN', 'IDENTITY_UNCERTAIN',
-            ];
-            if (!in_array($code, $allowedCodes, true)) {
-                return $this->failure('MATCHER_UNAVAILABLE');
-            }
-
-            $similarity = (float) $similarity;
-            $frameConsistent = ($result['frame_consistent'] ?? ($poses === null)) === true;
-            $livenessPassed = $poses !== null && ($result['liveness_passed'] ?? null) === true
-                && ($result['frame_count'] ?? null) === FaceAttendanceChallenge::FRAME_COUNT;
-            $match = $result['match'] && $code === 'MATCH' && $similarity >= $threshold
-                && (!$requireConsistency || $frameConsistent) && ($poses === null || $livenessPassed);
-            if ($code === 'MATCH' && !$match) {
-                $code = 'BIOMETRIC_MISMATCH';
-            }
-
-            return [
-                'match' => $match,
-                'code' => $code,
-                'similarity' => $similarity,
-                'method' => 'opencv_yunet_sface',
-                'frame_count' => count($liveFrames),
-                'liveness_passed' => $livenessPassed,
-                // Identical samples are recorded only as a diagnostic; they are not proof of spoofing.
-                'frames_identical' => count(array_unique($frameHashes)) === 1,
-                'message' => $this->message($code),
-            ];
+            $result = app(FaceMatcherProcess::class)->run($payload, 25);
+            return $this->interpretMatcherResult(
+                $result,
+                (float) $threshold,
+                $requireConsistency,
+                $poses,
+                $frameHashes,
+                ($cachedEmbeddings === null && $cacheEligible) ? $meta : null,
+                $embeddingCache,
+                (int) $user->id
+            );
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
         }
+    }
+
+    /**
+     * @param array<string, mixed>|null $result
+     * @param list<string>|null $poses
+     * @param list<string> $frameHashes
+     * @param array{version: string}|null $cacheMetaToPopulate
+     */
+    private function interpretMatcherResult(
+        ?array $result,
+        float $threshold,
+        bool $requireConsistency,
+        ?array $poses,
+        array $frameHashes,
+        ?array $cacheMetaToPopulate,
+        FaceReferenceEmbeddingCache $embeddingCache,
+        int $userId
+    ): array {
+        if (!is_array($result) || !is_bool($result['match'] ?? null)) {
+            return $this->failure('MATCHER_UNAVAILABLE');
+        }
+
+        if ($cacheMetaToPopulate !== null && is_array($result['computed_reference_embeddings'] ?? null)) {
+            $embeddingCache->put($userId, $cacheMetaToPopulate['version'], $result['computed_reference_embeddings']);
+        }
+
+        $similarity = $result['similarity'] ?? null;
+        if (!is_numeric($similarity) || !is_finite((float) $similarity) ||
+            (float) $similarity < -1 || (float) $similarity > 1) {
+            return $this->failure('MATCHER_UNAVAILABLE');
+        }
+
+        $code = (string) ($result['code'] ?? 'MATCHER_UNAVAILABLE');
+        $allowedCodes = [
+            'MATCH', 'BIOMETRIC_MISMATCH', 'PROFILE_IMAGE_UNREADABLE',
+            'PROFILE_IMAGE_QUALITY', 'PROFILE_FACE_NOT_FOUND',
+            'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL',
+            'PROFILE_IMAGE_BLURRY', 'LIVE_IMAGE_UNREADABLE',
+            'LIVE_IMAGE_QUALITY', 'LIVE_FACE_NOT_FOUND',
+            'LIVE_MULTIPLE_FACES', 'LIVE_FACE_TOO_SMALL',
+            'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT',
+            'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH',
+            'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN', 'IDENTITY_UNCERTAIN',
+            'INCOMPLETE_MULTI_FRAME_CAPTURE',
+        ];
+        if (!in_array($code, $allowedCodes, true)) {
+            return $this->failure('MATCHER_UNAVAILABLE');
+        }
+
+        $similarity = (float) $similarity;
+        $frameConsistent = ($result['frame_consistent'] ?? ($poses === null)) === true;
+        $livenessPassed = $poses !== null && ($result['liveness_passed'] ?? null) === true
+            && ($result['frame_count'] ?? null) === FaceAttendanceChallenge::FRAME_COUNT;
+        $match = $result['match'] && $code === 'MATCH' && $similarity >= $threshold
+            && (!$requireConsistency || $frameConsistent) && ($poses === null || $livenessPassed);
+        if ($code === 'MATCH' && !$match) {
+            $code = 'BIOMETRIC_MISMATCH';
+        }
+
+        return [
+            'match' => $match,
+            'code' => $code,
+            'similarity' => $similarity,
+            'method' => 'opencv_yunet_sface',
+            'frame_count' => count($frameHashes),
+            'liveness_passed' => $livenessPassed,
+            // Identical samples are recorded only as a diagnostic; they are not proof of spoofing.
+            'frames_identical' => count(array_unique($frameHashes)) === 1,
+            'message' => $this->message($code),
+        ];
     }
 
     /** @param list<string> $hashes */

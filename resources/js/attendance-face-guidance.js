@@ -180,7 +180,96 @@ function waitWithSignal(ms, signal) {
     });
 }
 
-export async function captureSequence({ video, canvas, detector, poses, signal, expiresIn, onGuide, onProgress, startedAt }) {
+export function createChunkStreamer({ url, headers = {}, buildBody, signal, graceMs = 1500 } = {}) {
+    const storedIndices = new Set();
+    let disabled = !url || typeof fetch !== 'function';
+    let queue = Promise.resolve();
+    let activeAbort = null;
+
+    const enqueue = (startIndex, chunkFrames) => {
+        if (disabled || !Array.isArray(chunkFrames) || chunkFrames.length === 0 || signal?.aborted) return;
+        const framesByIndex = {};
+        for (let i = 0; i < chunkFrames.length; i++) {
+            framesByIndex[String(startIndex + i)] = chunkFrames[i];
+        }
+        queue = queue.then(async () => {
+            if (disabled || signal?.aborted) return;
+            const ctrl = new AbortController();
+            activeAbort = ctrl;
+            const onOuterAbort = () => ctrl.abort();
+            signal?.addEventListener('abort', onOuterAbort, { once: true });
+            try {
+                const body = typeof buildBody === 'function' ? buildBody(framesByIndex) : { frames_by_index: framesByIndex };
+                const res = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    signal: ctrl.signal,
+                    headers: Object.assign({ 'Accept': 'application/json', 'Content-Type': 'application/json' }, headers),
+                    body: JSON.stringify(body),
+                });
+                if (!res.ok) {
+                    if (res.status === 404 || res.status === 405 || res.status === 403 || res.status === 429) {
+                        disabled = true;
+                    }
+                    return;
+                }
+                const data = await res.json().catch(() => null);
+                if (data && data.ok === true && Array.isArray(data.stored)) {
+                    for (const idx of data.stored) {
+                        if (Number.isInteger(idx) && idx >= 0) storedIndices.add(idx);
+                    }
+                }
+            } catch (_) {
+                // Network hiccup or abort: remaining frames fall back cleanly to final POST.
+            } finally {
+                signal?.removeEventListener('abort', onOuterAbort);
+                if (activeAbort === ctrl) activeAbort = null;
+            }
+        });
+    };
+
+    const buildFinalPayload = async (allFrames) => {
+        if (!disabled && activeAbort) {
+            await Promise.race([
+                queue,
+                new Promise(resolve => setTimeout(resolve, Math.max(0, graceMs))),
+            ]);
+        } else if (!disabled) {
+            await queue;
+        }
+        if (activeAbort) {
+            try { activeAbort.abort(); } catch (_) {}
+            activeAbort = null;
+        }
+        disabled = true;
+        if (storedIndices.size === 0) {
+            return { live_frames: allFrames };
+        }
+        const remaining = {};
+        for (let i = 0; i < allFrames.length; i++) {
+            if (!storedIndices.has(i)) {
+                remaining[String(i)] = allFrames[i];
+            }
+        }
+        if (Object.keys(remaining).length === 0 && allFrames.length > 0) {
+            const lastIdx = allFrames.length - 1;
+            remaining[String(lastIdx)] = allFrames[lastIdx];
+        }
+        return { frames_by_index: remaining };
+    };
+
+    const abort = () => {
+        disabled = true;
+        if (activeAbort) {
+            try { activeAbort.abort(); } catch (_) {}
+            activeAbort = null;
+        }
+    };
+
+    return { enqueue, buildFinalPayload, abort, getStoredCount: () => storedIndices.size };
+}
+
+export async function captureSequence({ video, canvas, detector, poses, signal, expiresIn, onGuide, onProgress, onPoseComplete, startedAt }) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('Camera capture is unavailable. Use another verification method.');
     const sequenceStart = typeof startedAt === 'number' && Number.isFinite(startedAt) ? startedAt : performance.now();
@@ -200,6 +289,7 @@ export async function captureSequence({ video, canvas, detector, poses, signal, 
         onGuide(message, state, instruction);
     };
     const captures = [];
+    let poseChunkStart = 0;
     for (const step of captureSteps(poses)) {
         const holdMs = step.transition ? 120 : 220;
         let stableSince = 0;
@@ -261,6 +351,16 @@ export async function captureSequence({ video, canvas, detector, poses, signal, 
         if (!step.transition) {
             completed++;
             onProgress(completed, step.pose);
+            if (typeof onPoseComplete === 'function') {
+                onPoseComplete({
+                    startIndex: poseChunkStart,
+                    frames: captures.slice(poseChunkStart),
+                    poseIndex: completed - 1,
+                    pose: step.pose,
+                    isLast: completed === poses.length,
+                });
+            }
+            poseChunkStart = captures.length;
         }
     }
     const remainingFloor = SERVER_MIN_ELAPSED_MS - (performance.now() - sequenceStart);

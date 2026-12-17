@@ -67,12 +67,14 @@ RUN composer dump-autoload --optimize --no-dev \
     && mkdir -p public/face-guidance/v1 \
     && cp /tmp/attendance-face-assets/blaze-face-short-range.tflite public/face-guidance/v1/ \
     && cp node_modules/@mediapipe/tasks-vision/wasm/vision_wasm* public/face-guidance/v1/ \
+    && for f in public/face-guidance/v1/*.wasm public/face-guidance/v1/*.js public/face-guidance/v1/*.tflite; do gzip -c -9 "$f" > "$f.gz" && touch -r "$f" "$f.gz"; done \
     && npm run build \
     && npm cache clean --force \
     && rm -rf node_modules
 
 # Configure Nginx, PHP-FPM, PHP production settings, and Entrypoint
 COPY nginx.conf /etc/nginx/http.d/default.conf
+RUN nginx -t
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-docker.conf
 COPY docker/php-production.ini /usr/local/etc/php/conf.d/zz-production.ini
 COPY docker/start.sh /usr/local/bin/start.sh

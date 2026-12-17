@@ -654,6 +654,71 @@ class WebAuthnController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
+    public function faceLoginChunk(Request $request, AccountLockoutService $lockout): JsonResponse
+    {
+        $request->validate([
+            'identifier' => ['nullable', 'string', 'max:255'],
+            'student_number' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'string', 'max:255'],
+            'face_challenge' => ['required', 'string', 'size:64'],
+            'frames_by_index' => ['required', 'array', 'min:1', 'max:3'],
+            'frames_by_index.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
+        ]);
+
+        $identifier = $this->resolveRequestIdentifier($request);
+        if ($identifier === '' || $lockout->isLocked($identifier, (string) $request->ip()) || !$this->faceLoginReady()) {
+            return response()->json(['ok' => false, 'code' => 'FACE_CHALLENGE_INVALID'], 422);
+        }
+
+        $user = $this->findUserByIdentifier($identifier);
+        if (!$user || $lockout->isUserLocked($user) || !$this->canUseFaceLogin($user)) {
+            return response()->json(['ok' => false, 'code' => 'FACE_CHALLENGE_INVALID'], 422);
+        }
+        if (app(FaceVerificationAttemptLimiter::class)->isLocked($user, 0)) {
+            return response()->json(['ok' => false, 'code' => 'FACE_ATTEMPTS_EXHAUSTED'], 429);
+        }
+
+        $challengeId = (string) $request->input('face_challenge');
+        $info = app(FaceAttendanceChallenge::class)->inspectForLogin($request, $user);
+        if ($info === null) {
+            return response()->json(['ok' => false, 'code' => 'FACE_CHALLENGE_INVALID'], 422);
+        }
+
+        $rawMap = [];
+        foreach ((array) $request->input('frames_by_index', []) as $k => $v) {
+            if (!is_numeric($k) || !is_string($v)) {
+                return response()->json(['ok' => false, 'code' => 'INVALID_LIVE_FRAME'], 422);
+            }
+            $idx = (int) $k;
+            if ($idx < 0 || $idx >= FaceAttendanceChallenge::FRAME_COUNT) {
+                return response()->json(['ok' => false, 'code' => 'INVALID_LIVE_FRAME'], 422);
+            }
+            $rawMap[$idx] = $v;
+        }
+
+        $store = app(\App\Services\FaceChallengeChunkStore::class);
+        $cached = $store->peekAll((int) $user->id, $info['binding'], $challengeId);
+        $extracted = app(LiveProfileFaceMatcher::class)->extractAttendanceChunk($rawMap, $info['poses'], $cached);
+        if (($extracted['ok'] ?? false) !== true) {
+            return response()->json([
+                'ok' => false,
+                'code' => (string) ($extracted['code'] ?? 'MATCHER_UNAVAILABLE'),
+                'message' => (string) ($extracted['message'] ?? ''),
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        $stored = [];
+        foreach ($extracted['hashes'] as $idx => $sha256) {
+            $sample = $extracted['samples'][(string) $idx] ?? null;
+            if (is_array($sample)) {
+                $store->put((int) $user->id, $info['binding'], $challengeId, (int) $idx, $sample, (string) $sha256, $info['remaining_seconds']);
+                $stored[] = (int) $idx;
+            }
+        }
+
+        return response()->json(['ok' => true, 'stored' => $stored])->header('Cache-Control', 'private, no-store');
+    }
+
     public function faceLogin(Request $request, AccountLockoutService $lockout)
     {
         $request->validate([
@@ -661,8 +726,10 @@ class WebAuthnController extends Controller
             'student_number' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'string', 'max:255'],
             'face_challenge' => ['required', 'string', 'size:64'],
-            'live_frames' => ['required', 'array', 'size:' . FaceAttendanceChallenge::FRAME_COUNT],
+            'live_frames' => ['required_without:frames_by_index', 'nullable', 'array', 'size:' . FaceAttendanceChallenge::FRAME_COUNT],
             'live_frames.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
+            'frames_by_index' => ['required_without:live_frames', 'nullable', 'array', 'min:1', 'max:' . FaceAttendanceChallenge::FRAME_COUNT],
+            'frames_by_index.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
             'qr_token' => ['nullable', 'string', 'max:512'],
         ]);
 
@@ -727,9 +794,18 @@ class WebAuthnController extends Controller
                 return $this->faceCooldownResponse($limiter, $user);
             }
 
+            $challengeId = (string) $request->input('face_challenge');
+            $binding = $challengeService->bindingForLogin($request);
             $poses = $challengeService->consumeForLogin($request, $user);
             $frames = $request->input('live_frames', []);
-            if (!$poses || count($frames) !== FaceAttendanceChallenge::FRAME_COUNT) {
+            $rawIndexed = $request->input('frames_by_index');
+            $useChunked = is_array($rawIndexed) && $rawIndexed !== [] && (!is_array($frames) || count($frames) !== FaceAttendanceChallenge::FRAME_COUNT);
+            $chunkStore = app(\App\Services\FaceChallengeChunkStore::class);
+
+            if (!$poses || (!$useChunked && count((array) $frames) !== FaceAttendanceChallenge::FRAME_COUNT)) {
+                if ($binding !== null) {
+                    $chunkStore->forgetAll((int) $user->id, $binding, $challengeId);
+                }
                 $audit->record($user, $request, 0, false, 'login_invalid_challenge_or_capture');
                 $limiter->recordFailure($user, 0);
                 $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
@@ -744,7 +820,24 @@ class WebAuthnController extends Controller
                 ], 422);
             }
 
-            $result = app(LiveProfileFaceMatcher::class)->verifyAttendance($user, $frames, $poses);
+            try {
+                if ($useChunked && $binding !== null) {
+                    $rawMap = [];
+                    foreach ($rawIndexed as $k => $v) {
+                        if (is_numeric($k) && is_string($v)) {
+                            $rawMap[(int) $k] = $v;
+                        }
+                    }
+                    $cached = $chunkStore->peekAll((int) $user->id, $binding, $challengeId);
+                    $result = app(LiveProfileFaceMatcher::class)->verifyAttendanceChunked($user, $rawMap, $cached, $poses);
+                } else {
+                    $result = app(LiveProfileFaceMatcher::class)->verifyAttendance($user, (array) $frames, $poses);
+                }
+            } finally {
+                if ($binding !== null) {
+                    $chunkStore->forgetAll((int) $user->id, $binding, $challengeId);
+                }
+            }
             if (($result['liveness_passed'] ?? false) !== true || ($result['match'] ?? false) !== true) {
                 $code = $result['code'] ?? 'MATCHER_UNAVAILABLE';
                 $audit->record($user, $request, 0, false, 'login_' . strtolower($code));

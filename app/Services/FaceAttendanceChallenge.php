@@ -91,6 +91,20 @@ class FaceAttendanceChallenge
         );
     }
 
+    /**
+     * Non-consuming validation for progressive per-pose chunk uploads.
+     *
+     * @return array{poses: list<string>, remaining_seconds: int, binding: string}|null
+     */
+    public function inspect(Request $request, AttendanceSession $session): ?array
+    {
+        return $this->inspectTicket(
+            $this->key($request->user(), $session),
+            $this->scanKey($request, (string) $request->input('token', '')),
+            $request->input('face_challenge')
+        );
+    }
+
     /** Caller holds the per-account login verification lock. */
     public function consumeForLogin(Request $request, User $user): ?array
     {
@@ -105,6 +119,40 @@ class FaceAttendanceChallenge
             $request->input('face_challenge'),
             (int) $user->id
         );
+    }
+
+    /**
+     * Non-consuming validation for progressive login face chunk uploads.
+     *
+     * @return array{poses: list<string>, remaining_seconds: int, binding: string}|null
+     */
+    public function inspectForLogin(Request $request, User $user): ?array
+    {
+        $sessionState = $request->session()->get('webauthn.face_login');
+        if (!is_array($sessionState) || (int) ($sessionState['user_id'] ?? 0) !== (int) $user->id) {
+            return null;
+        }
+        $binding = $this->peekLoginBinding($request);
+        if ($binding === null) {
+            return null;
+        }
+
+        return $this->inspectTicket(
+            $this->loginKey($user),
+            $binding,
+            $request->input('face_challenge'),
+            (int) $user->id
+        );
+    }
+
+    public function bindingForAttendance(Request $request): string
+    {
+        return $this->scanKey($request, (string) $request->input('token', ''));
+    }
+
+    public function bindingForLogin(Request $request): ?string
+    {
+        return $this->peekLoginBinding($request);
     }
 
     public function lockKey(User $user, AttendanceSession $session): string
@@ -130,6 +178,39 @@ class FaceAttendanceChallenge
             'poses' => ['front', ...$poses],
             'expires_in' => $ttlSeconds,
         ];
+    }
+
+    /** @return array{poses: list<string>, remaining_seconds: int, binding: string}|null */
+    private function inspectTicket(string $key, string $expectedBinding, mixed $submittedId, ?int $expectedUserId = null): ?array
+    {
+        $ticket = Cache::get($key);
+        if (!is_string($submittedId) || !is_array($ticket)
+            || !hash_equals((string) ($ticket['binding'] ?? ''), $expectedBinding)
+            || !hash_equals((string) ($ticket['challenge']['id'] ?? ''), $submittedId)
+            || ($expectedUserId !== null && (int) ($ticket['user_id'] ?? 0) !== $expectedUserId)) {
+            return null;
+        }
+
+        $now = now()->getTimestampMs();
+        if ($now >= $ticket['expires_at']) {
+            return null;
+        }
+
+        return [
+            'poses' => $ticket['challenge']['poses'],
+            'remaining_seconds' => max(1, (int) ceil(($ticket['expires_at'] - $now) / 1000)),
+            'binding' => $expectedBinding,
+        ];
+    }
+
+    private function peekLoginBinding(Request $request): ?string
+    {
+        $token = $request->session()->get('webauthn.face_binding');
+        if (!is_string($token) || $token === '') {
+            return null;
+        }
+
+        return 'login_face:'.hash('sha256', $token);
     }
 
     private function consumeTicket(string $key, string $expectedBinding, mixed $submittedId, ?int $expectedUserId = null): ?array
