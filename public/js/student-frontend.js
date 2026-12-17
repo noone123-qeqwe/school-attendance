@@ -422,7 +422,6 @@
             });
             if (res.ok) {
                 window.refreshNotificationBell();
-                window.showToast('All notifications marked as read.', 'success', 2600);
             }
         } catch (e) {}
     };

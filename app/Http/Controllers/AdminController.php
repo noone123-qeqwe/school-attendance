@@ -1704,7 +1704,7 @@ class AdminController extends Controller
             ->where('is_read', false)
             ->update(['is_read' => true]);
         SidebarComposer::forgetAdminCache((int) auth()->id());
-        return back()->with('success', 'All notifications marked as read.');
+        return back();
     }
 
     private function forgetNotificationActorAndTargetCaches(int $actorId, int $targetUserId): void

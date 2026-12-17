@@ -341,7 +341,6 @@
             if (!res.ok) throw new Error('Failed to mark read');
             window.refreshNotificationBell();
             window.dispatchEvent(new CustomEvent('teacher:notifications-read'));
-            window.showToast('All notifications marked as read.', 'success', 2600);
         } catch (e) {
             window.showToast('Could not mark notifications as read. Please retry.', 'error', 3400);
         }

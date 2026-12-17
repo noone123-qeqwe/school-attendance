@@ -531,7 +531,6 @@
                             li.classList.remove('is-unread');
                             li.querySelector('.admin-inbox-title small')?.remove();
                         });
-                        showAfToast('All notifications marked as read.', 'success');
                     } catch (e) {
                         showAfToast('Unable to mark notifications as read. Please try again.', 'error');
                     } finally {

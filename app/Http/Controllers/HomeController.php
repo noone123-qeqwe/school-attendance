@@ -474,7 +474,7 @@ class HomeController extends Controller
             ]);
         }
 
-        return back()->with('success', 'All notifications marked as read.');
+        return back();
     }
 
     public function markSingleNotificationRead(\App\Models\Notification $notification)

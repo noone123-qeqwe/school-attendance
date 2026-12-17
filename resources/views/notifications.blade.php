@@ -262,7 +262,6 @@
             document.querySelectorAll('.notif-item-card.unread').forEach(c => { c.classList.remove('unread'); c.style.background = ''; });
             document.querySelectorAll('[id^="btnMarkRead_"], [id^="itemUnreadBadge_"]').forEach(el => el.remove());
             updateUnreadUi(0);
-            window.showToast?.('All notifications marked as read', 'success');
         })
         .catch(err => {
             if (btn) btn.disabled = false;
