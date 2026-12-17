@@ -1,0 +1,33 @@
+.tf-dash-stack { container-type: inline-size; overflow-wrap: anywhere; }
+.tf-dash-stack .tf-bento-top { grid-template-columns: minmax(0,1.85fr) minmax(320px,1fr); gap: 16px; }
+.tf-dash-stack .tf-kpi-card { min-width: 0; padding: 12px; gap: 6px; }
+.tf-dash-stack .tf-kpi-card-top, .tf-dash-stack .tf-kpi-rate-row,
+.tf-dash-stack .tf-kpi-card-foot, .tf-dash-stack .tf-focus-top,
+.tf-dash-stack .tf-rail-head, .tf-dash-stack .tf-sched-header-top { flex-wrap: wrap; }
+.tf-dash-stack .tf-kpi-card-label, .tf-dash-stack .tf-kpi-card-foot { white-space: normal; }
+.tf-dash-stack .tf-kpi-card-value { font-size: 21px; }
+.tf-dash-stack .tf-focus-title { font-size: clamp(21px, 2.4cqi, 30px); }
+.tf-dash-stack .tf-focus-tile { padding: clamp(16px, 2cqi, 26px); }
+.tf-dash-stack .tf-schedule-top { flex-wrap: wrap; }
+.tf-dash-stack .tf-schedule-name { min-width: 0; white-space: normal; line-height: 1.4; }
+.tf-dash-stack .tf-rail-title, .tf-dash-stack .tf-card-title { font-size: 15px; }
+.tf-dash-stack .tf-rail-card, .tf-dash-stack .tf-health-card { scroll-margin-top: 90px; }
+.tf-dash-stack .tf-announce-body { white-space: pre-line; display: block; font-size: 13px; }
+.tf-dash-stack .tf-dash-rail { position: static; }
+.tf-dash-stack .tf-dash-rail.has-reviews #pendingReviewsCard { order: -1; }
+.tf-dash-stack .tf-bento-top.is-no-focus { grid-template-columns: minmax(0,1fr); }
+@container (max-width: 990px) {
+    .tf-dash-stack .tf-bento-top, .tf-dash-stack .tf-dash-exec-grid { grid-template-columns: minmax(0,1fr); }
+    .tf-dash-stack .tf-kpi-strip { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .tf-dash-stack .tf-btn, .tf-dash-stack button { min-height: 40px; }
+}
+@container (max-width: 720px) {
+    .tf-dash-stack .tf-bento-top .tf-kpi-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .tf-dash-stack .tf-dash-rail { display: flex; }
+    .tf-dash-stack .tf-schedule-card .tf-schedule-row { grid-template-columns: 95px minmax(0,1fr); }
+    .tf-dash-stack .tf-schedule-actions { grid-column: 2; }
+    .tf-dash-stack .tf-kpi-card-top { gap: 5px; }
+    .tf-dash-stack .tf-kpi-card { padding: 10px; }
+    .tf-dash-stack .tf-kpi-card-foot { font-size: 11px; }
+    .tf-dash-stack .tf-sched-tabs, .tf-dash-stack [role=tablist] { flex-wrap: wrap; }
+}

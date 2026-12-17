@@ -2,6 +2,10 @@
 
 @section('page-title', 'School Operations')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/admin-overview.css') }}">
+@endpush
+
 @section('content')
 @php
     $kpi = $kpi ?? [
@@ -29,7 +33,7 @@
     $pendingReviewCount = $kpi['pendingStudents'] + $kpi['pendingExcuses'];
 @endphp
 
-<div class="af-stack">
+<div class="af-stack af-operations">
     <h1 class="visually-hidden">School Operations</h1>
     @if($expiredSessions > 0)
         <div role="status">
@@ -40,34 +44,7 @@
         </div>
     @endif
 
-    {{-- ── 5-Tile KPI Strip (5 cols Desktop / 2x2 + 1 Mobile) ── --}}
     <section class="af-kpi-grid" aria-label="School-wide overview">
-        <a href="{{ route('admin.students') }}" class="af-kpi-card">
-            <div class="af-kpi-top">
-                <span class="af-kpi-label">Active students</span>
-                <span class="af-kpi-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                </span>
-            </div>
-            <div class="af-kpi-bottom">
-                <span class="af-kpi-val">{{ number_format($kpi['activeStudents']) }}<small>/{{ number_format($kpi['students']) }}</small></span>
-                <span class="af-kpi-meta">active / total</span>
-            </div>
-        </a>
-
-        <a href="{{ route('admin.teachers') }}" class="af-kpi-card">
-            <div class="af-kpi-top">
-                <span class="af-kpi-label">Active faculty</span>
-                <span class="af-kpi-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
-                </span>
-            </div>
-            <div class="af-kpi-bottom">
-                <span class="af-kpi-val">{{ number_format($kpi['activeTeachers']) }}<small>/{{ number_format($kpi['teachers']) }}</small></span>
-                <span class="af-kpi-meta">active / total</span>
-            </div>
-        </a>
-
         <a href="{{ route('admin.reports') }}" class="af-kpi-card af-kpi-daily-attendance">
             <div class="af-kpi-top">
                 <span class="af-kpi-label">Today's attendance</span>
@@ -77,26 +54,13 @@
             </div>
             <div class="af-kpi-bottom">
                 <span class="af-kpi-val is-emerald" id="afTodayAttendanceRate">{{ $todaySummary['rate'] !== null ? $todaySummary['rate'] . '%' : '—' }}</span>
-                <span class="af-kpi-meta" id="afTodayAttendanceTotal" title="Excused records count as attended">{{ number_format($todaySummary['recorded']) }} records · excused included</span>
+                <span class="af-kpi-meta" id="afTodayAttendanceTotal" title="Excused records count as attended">{{ number_format($todaySummary['recorded']) }} {{ \Illuminate\Support\Str::plural('record', $todaySummary['recorded']) }} · excused included</span>
             </div>
             <div class="af-kpi-attendance-summary" aria-label="Today's attendance status counts">
                 <span><b>{{ number_format($todaySummary['present']) }}</b><small>Present</small></span>
                 <span><b>{{ number_format($todaySummary['late']) }}</b><small>Late</small></span>
                 <span><b>{{ number_format($todaySummary['absent']) }}</b><small>Absent</small></span>
                 <span><b>{{ number_format($todaySummary['excused']) }}</b><small>Excused</small></span>
-            </div>
-        </a>
-
-        <a href="{{ route('admin.reports') }}" class="af-kpi-card">
-            <div class="af-kpi-top">
-                <span class="af-kpi-label">7-day recorded attendance</span>
-                <span class="af-kpi-icon is-emerald" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-5 5"/></svg>
-                </span>
-            </div>
-            <div class="af-kpi-bottom">
-                <span class="af-kpi-val is-emerald">{{ $kpi['campusRate'] !== null ? $kpi['campusRate'] . '%' : '—' }}</span>
-                <span class="af-kpi-meta">{{ number_format($attendedRecorded7d) }} / {{ number_format($totalRecorded7d) }} attended</span>
             </div>
         </a>
 
@@ -109,12 +73,39 @@
             </div>
             <div class="af-kpi-bottom">
                 <span class="af-kpi-val is-amber">{{ number_format($pendingReviewCount) }}</span>
-                <span class="af-kpi-meta">need attention</span>
+                <span class="af-kpi-meta">{{ $pendingReviewCount ? 'awaiting review' : 'All caught up' }}</span>
             </div>
             <div class="af-kpi-review-links">
                 <a href="{{ route('admin.students', ['status' => 'pending']) }}">{{ number_format($kpi['pendingStudents']) }} student {{ \Illuminate\Support\Str::plural('registration', $kpi['pendingStudents']) }}</a>
                 <a href="{{ route('admin.excuses', ['status' => 'pending']) }}">{{ number_format($kpi['pendingExcuses']) }} excuse {{ \Illuminate\Support\Str::plural('request', $kpi['pendingExcuses']) }}</a>
             </div>
+        </div>
+        <div class="af-directory">
+            <a href="{{ route('admin.students') }}" class="af-kpi-card">
+                <div class="af-kpi-top">
+                    <span class="af-kpi-label">Active students</span>
+                    <span class="af-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                </div>
+                <div class="af-kpi-bottom">
+                    <span class="af-kpi-val">{{ number_format($kpi['activeStudents']) }}<small>/{{ number_format($kpi['students']) }}</small></span>
+                    <span class="af-kpi-meta">active / total</span>
+                </div>
+            </a>
+
+            <a href="{{ route('admin.teachers') }}" class="af-kpi-card">
+                <div class="af-kpi-top">
+                    <span class="af-kpi-label">Active faculty</span>
+                    <span class="af-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+                    </span>
+                </div>
+                <div class="af-kpi-bottom">
+                    <span class="af-kpi-val">{{ number_format($kpi['activeTeachers']) }}<small>/{{ number_format($kpi['teachers']) }}</small></span>
+                    <span class="af-kpi-meta">active / total</span>
+                </div>
+            </a>
         </div>
     </section>
 
@@ -136,41 +127,6 @@
             <a href="{{ route('admin.early-warnings') }}" class="af-link">Review warnings &rarr;</a>
         </div>
     @endif
-
-    {{-- ── Attendance by Year Level (Full-Width 4-Col Strip) ── --}}
-    <section class="af-card" aria-label="Attendance by Year Level">
-        <div class="af-card-head">
-            <div>
-                <h2 class="af-card-title">Attendance by Year Level</h2>
-                <p class="af-card-sub">Past 7 days · Rate of recorded check-ins; excused records count as attended.</p>
-            </div>
-            <a href="{{ route('admin.reports') }}" class="af-link">Full reports &rarr;</a>
-        </div>
-        <div class="af-year-grid">
-            @foreach($yearLevels as $yl)
-                @php
-                    $rate = $yl['rate'];
-                    $tone = $rate !== null && $rate >= 94 ? 'is-good' : ($rate !== null && $rate < 80 ? 'is-warn' : '');
-                @endphp
-                <div class="af-year-tile">
-                    <div class="af-year-head">
-                        <span class="af-year-name">{{ $yl['label'] }}</span>
-                        <span class="af-year-rate {{ $tone }}">{{ $rate !== null ? $rate . '%' : '—' }}</span>
-                    </div>
-                    <div class="af-year-track" aria-hidden="true">
-                        <div class="af-year-fill {{ $tone }}" style="width:{{ $rate ?? 0 }}%"></div>
-                    </div>
-                    <div class="af-year-records">
-                        {{ $yl['recorded'] > 0 ? number_format($yl['attended']) . ' / ' . number_format($yl['recorded']) . ' recorded' : 'No attendance records' }}
-                    </div>
-                    <div class="af-year-foot">
-                        <span>{{ number_format($yl['students']) }} {{ \Illuminate\Support\Str::plural('student', (int) $yl['students']) }}</span>
-                        <span>{{ $yl['sections'] }} {{ $yl['sections'] === 1 ? 'section' : 'sections' }}</span>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-    </section>
 
     {{-- ── Primary Operations Bento Grid: Filtered Attendance Trend + Live QR Sessions ── --}}
     <div class="af-bento-grid">
@@ -335,23 +291,20 @@
             @endif
         </section>
 
+        @if($canViewAudit)
         <section class="af-card af-col-6" aria-label="Recent audit activity and backup status">
             <div class="af-card-head">
                 <h2 class="af-card-title">
                     <span>Recent audit activity</span>
                     @if(auth()->user()?->isSuperAdmin() && !empty($kpi['backupLabel']))
-                        @php($backupPillClass = ($kpi['backupTone'] ?? 'amber') === 'emerald' ? 'af-pill-emerald' : 'af-pill-amber')
+                        @php $backupPillClass = ($kpi['backupTone'] ?? 'amber') === 'emerald' ? 'af-pill-emerald' : 'af-pill-amber'; @endphp
                         <span class="af-pill {{ $backupPillClass }}">{{ $kpi['backupLabel'] }}</span>
                     @endif
                 </h2>
-                @if($canViewAudit)
-                    <a href="{{ route('admin.activity.log') }}" class="af-link">Full logs &rarr;</a>
-                @endif
+                <a href="{{ route('admin.activity.log') }}" class="af-link">Full logs &rarr;</a>
             </div>
 
-            @if(!$canViewAudit)
-                <div class="af-empty-box">Audit activity is restricted to Super Admins and Auditors.</div>
-            @elseif($auditFeed->isEmpty())
+            @if($auditFeed->isEmpty())
                 <div class="af-empty-box">No recent system or audit activity logged yet.</div>
             @else
                 <div class="af-feed-list">
@@ -374,7 +327,44 @@
                 </div>
             @endif
         </section>
+        @endif
     </div>
+    {{-- ── Attendance by Year Level (Full-Width 4-Col Strip) ── --}}
+    <section class="af-card" aria-label="Attendance by Year Level">
+        <div class="af-card-head">
+            <div>
+                <h2 class="af-card-title">Attendance by Year Level</h2>
+                <p class="af-card-sub">7-day recorded attendance · {{ $kpi['campusRate'] !== null ? $kpi['campusRate'] . '%' : '—' }} · {{ number_format($attendedRecorded7d) }} / {{ number_format($totalRecorded7d) }} attended</p>
+                <p class="af-card-sub">Excused records count as attended.</p>
+            </div>
+            <a href="{{ route('admin.reports') }}" class="af-link">Full reports &rarr;</a>
+        </div>
+        <div class="af-year-grid">
+            @foreach($yearLevels as $yl)
+                @php
+                    $rate = $yl['rate'];
+                    $tone = $rate !== null && $rate >= 94 ? 'is-good' : ($rate !== null && $rate < 80 ? 'is-warn' : '');
+                @endphp
+                <div class="af-year-tile">
+                    <div class="af-year-head">
+                        <span class="af-year-name">{{ $yl['label'] }}</span>
+                        <span class="af-year-rate {{ $tone }}">{{ $rate !== null ? $rate . '%' : '—' }}</span>
+                    </div>
+                    <div class="af-year-track" aria-hidden="true">
+                        <div class="af-year-fill {{ $tone }}" style="width:{{ $rate ?? 0 }}%"></div>
+                    </div>
+                    <div class="af-year-records">
+                        {{ $yl['recorded'] > 0 ? number_format($yl['attended']) . ' / ' . number_format($yl['recorded']) . ' recorded' : 'No attendance records' }}
+                    </div>
+                    <div class="af-year-foot">
+                        <span>{{ number_format($yl['students']) }} {{ \Illuminate\Support\Str::plural('student', (int) $yl['students']) }}</span>
+                        <span>{{ $yl['sections'] }} {{ $yl['sections'] === 1 ? 'section' : 'sections' }}</span>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
 </div>
 
 @push('scripts')

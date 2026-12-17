@@ -1,0 +1,25 @@
+.pf-family { container-type: inline-size; overflow-wrap: anywhere; }
+.pf-family .pf-card-head, .pf-family .pf-list-row, .pf-family .pf-list-row-actions,
+.pf-family .pf-kpi-val-row, .pf-family .pf-announce-head { flex-wrap: wrap; }
+.pf-family .pf-kpi-card, .pf-family .pf-list-row-copy { min-width: 0; }
+.pf-family .pf-kpi-sub, .pf-family .pf-list-row-title span, .pf-family .pf-subject-name { white-space: normal; }
+.pf-family .pf-card-title { font-size: 15px; }
+.pf-family .pf-kpi-label, .pf-family .pf-list-row-meta { font-size: 12px; }
+.pf-family .pf-list-row { padding-block: 14px; }
+.pf-family .pf-list-row-copy { flex: 1 1 155px; }
+.pf-family .pf-list-row-actions { margin-inline-start: auto; }
+.pf-family .pf-child-hero { border-inline-start: 3px solid var(--pf-rose); }
+.pf-family .pf-child-hero > .pf-presence-line { display: none; }
+.pf-family .pf-announce-item summary { cursor: pointer; padding-block: 10px; font-weight: 600; }
+.pf-family .pf-announce-body { display: block; white-space: pre-line; line-height: 1.6; }
+.pf-family #parentAnnouncementsSection { scroll-margin-top: 95px; }
+@container (max-width: 830px) {
+    .pf-family .pf-bento-grid { grid-template-columns: minmax(0,1fr); }
+    .pf-family .pf-bento-col { display: contents; }
+    .pf-family .pf-active-warnings { order: -1; }
+    .pf-family .pf-link, .pf-family .pf-btn { display: inline-flex; align-items: center; min-height: 40px; }
+    .pf-family .pf-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 767px) {
+    .pf-family .pf-child-hero > .pf-presence-line { display: flex; }
+}

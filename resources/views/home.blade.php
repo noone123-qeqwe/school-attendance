@@ -2,6 +2,10 @@
 
 @section('page-title', 'Dashboard')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/student-overview.css') }}">
+@endpush
+
 @section('content')
 @php
     $user = Auth::user();
@@ -223,8 +227,74 @@
                 </div>
             </section>
 
-            {{-- Bottom 2-Column Sub-grid: Recent Attendance + Today’s Schedule --}}
+            {{-- Bottom 2-Column Sub-grid: Today’s Schedule + Recent Attendance --}}
             <div class="sf-dash-subgrid">
+                <section class="sf-card" id="today-schedule" aria-label="Today’s class schedule">
+                    <div class="sf-card-head">
+                        <h2 class="sf-card-title">Class schedule · Today</h2>
+                        <a href="{{ route('student.classes') }}" class="sf-link">Full timetable →</a>
+                    </div>
+                    @if($todaySchedule->isNotEmpty())
+                        <ul class="sf-schedule-list">
+                            @foreach($todaySchedule->take(4) as $slot)
+                                @php
+                                    $slotAttendance = $slot->attendance;
+                                    $slotStatus = $slotAttendance
+                                        ? ($slotAttendance->excused ? 'Excused' : ucfirst(strtolower((string) $slotAttendance->status)))
+                                        : match ($slot->schedule_status) {
+                                            'ended' => 'No record',
+                                            'ongoing' => 'In progress',
+                                            default => 'Upcoming',
+                                        };
+                                    $slotStatusClass = match ($slotStatus) {
+                                        'Present' => 'is-emerald',
+                                        'Late' => 'is-amber',
+                                        'Excused' => 'is-sky',
+                                        'Absent', 'No record' => 'is-danger',
+                                        default => '',
+                                    };
+                                    $slotRoom = trim((string) ($slot->schedule->room ?? ''));
+                                @endphp
+                                <li class="sf-schedule-row">
+                                    <div class="sf-schedule-time">{{ $slot->start_time->format('g:i A') }}–{{ $slot->end_time->format('g:i A') }}</div>
+                                    <div class="sf-schedule-copy">
+                                        <div class="sf-schedule-title">
+                                            <span class="sf-mono">{{ $slot->subject->code }}</span>
+                                            <span>{{ $slot->subject->name }}</span>
+                                        </div>
+                                        <div class="sf-schedule-meta">
+                                            {{ $slotRoom !== '' ? $slotRoom : 'Room TBA' }}
+                                            @if($slot->subject->instructorUser?->name || $slot->subject->instructor)
+                                                · {{ $slot->subject->instructorUser?->name ?: $slot->subject->instructor }}
+                                            @endif
+                                        </div>
+                                    </div>
+                                    @if($slot->active_session && !$slotAttendance)
+                                        <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary sf-btn-sm">Check in</a>
+                                    @else
+                                        <span class="sf-pill {{ $slotStatusClass }}">{{ $slotStatus }}</span>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if($todaySchedule->count() > 4)
+                            <a href="{{ route('student.classes') }}" class="sf-schedule-more">+{{ $todaySchedule->count() - 4 }} more {{ \Illuminate\Support\Str::plural('class', $todaySchedule->count() - 4) }}</a>
+                        @endif
+                    @else
+                        <div class="sf-empty-inline">
+                            <div class="sf-empty-inline-left">
+                                <span class="sf-empty-icon-box" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                                </span>
+                                <div>
+                                    <strong>No classes scheduled today</strong>
+                                    <p>Your timetable will show the next class day.</p>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                </section>
+
                 <section class="sf-card" aria-label="Recent attendance">
                     <div class="sf-card-head">
                         <h2 class="sf-card-title">Recent attendance</h2>
@@ -292,79 +362,13 @@
                         </div>
                     @endif
                 </section>
-
-                <section class="sf-card" id="today-schedule" aria-label="Today’s class schedule">
-                    <div class="sf-card-head">
-                        <h2 class="sf-card-title">Class schedule · Today</h2>
-                        <a href="{{ route('student.classes') }}" class="sf-link">Full timetable →</a>
-                    </div>
-                    @if($todaySchedule->isNotEmpty())
-                        <ul class="sf-schedule-list">
-                            @foreach($todaySchedule->take(4) as $slot)
-                                @php
-                                    $slotAttendance = $slot->attendance;
-                                    $slotStatus = $slotAttendance
-                                        ? ($slotAttendance->excused ? 'Excused' : ucfirst(strtolower((string) $slotAttendance->status)))
-                                        : match ($slot->schedule_status) {
-                                            'ended' => 'No record',
-                                            'ongoing' => 'In progress',
-                                            default => 'Upcoming',
-                                        };
-                                    $slotStatusClass = match ($slotStatus) {
-                                        'Present' => 'is-emerald',
-                                        'Late' => 'is-amber',
-                                        'Excused' => 'is-sky',
-                                        'Absent', 'No record' => 'is-danger',
-                                        default => '',
-                                    };
-                                    $slotRoom = trim((string) ($slot->schedule->room ?? ''));
-                                @endphp
-                                <li class="sf-schedule-row">
-                                    <div class="sf-schedule-time">{{ $slot->start_time->format('g:i A') }}–{{ $slot->end_time->format('g:i A') }}</div>
-                                    <div class="sf-schedule-copy">
-                                        <div class="sf-schedule-title">
-                                            <span class="sf-mono">{{ $slot->subject->code }}</span>
-                                            <span>{{ $slot->subject->name }}</span>
-                                        </div>
-                                        <div class="sf-schedule-meta">
-                                            {{ $slotRoom !== '' ? $slotRoom : 'Room TBA' }}
-                                            @if($slot->subject->instructorUser?->name || $slot->subject->instructor)
-                                                · {{ $slot->subject->instructorUser?->name ?: $slot->subject->instructor }}
-                                            @endif
-                                        </div>
-                                    </div>
-                                    @if($slot->active_session && !$slotAttendance)
-                                        <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary sf-btn-sm">Check in</a>
-                                    @else
-                                        <span class="sf-pill {{ $slotStatusClass }}">{{ $slotStatus }}</span>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                        @if($todaySchedule->count() > 4)
-                            <a href="{{ route('student.classes') }}" class="sf-schedule-more">+{{ $todaySchedule->count() - 4 }} more {{ \Illuminate\Support\Str::plural('class', $todaySchedule->count() - 4) }}</a>
-                        @endif
-                    @else
-                        <div class="sf-empty-inline">
-                            <div class="sf-empty-inline-left">
-                                <span class="sf-empty-icon-box" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                                </span>
-                                <div>
-                                    <strong>No classes scheduled today</strong>
-                                    <p>Your timetable will show the next class day.</p>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
-                </section>
             </div>
         </div>
 
         {{-- Right Rail --}}
         <div class="sf-dash-rail" aria-label="Attendance alerts, announcements, and upcoming activities">
             {{-- Needs Your Attention --}}
-            <section class="sf-card" aria-label="Needs your attention">
+            <section class="sf-card {{ $attentionCount ? 'has-alerts' : '' }}" aria-label="Needs your attention">
                 <div class="sf-card-head">
                     <h2 class="sf-card-title">Needs your attention</h2>
                     <span class="sf-pill sf-mono {{ $attentionCount === 0 ? 'is-emerald' : 'is-danger' }}">{{ $attentionCount }}</span>
@@ -436,6 +440,24 @@
                 </div>
             </section>
 
+            {{-- Announcements (shown when active announcements exist) --}}
+            @if($announcements->isNotEmpty())
+                <section class="sf-card" aria-label="School announcements">
+                    <div class="sf-card-head">
+                        <h2 class="sf-card-title">Announcements</h2>
+                        <span class="sf-pill sf-mono">{{ $announcements->count() }}</span>
+                    </div>
+                    <div class="sf-card-body" style="display:flex;flex-direction:column;gap:10px;">
+                        @foreach($announcements as $ann)
+                            <details class="sf-bulletin">
+                                <summary>{{ $ann->title }}<small>{{ ($ann->scheduled_for ?? $ann->created_at)?->diffForHumans() }}</small></summary>
+                                <p>{{ strip_tags((string) $ann->content) }}</p>
+                            </details>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
             <section class="sf-card" aria-label="Upcoming exams and school events">
                 <div class="sf-card-head">
                     <h2 class="sf-card-title">Upcoming</h2>
@@ -486,25 +508,6 @@
                     </div>
                 @endif
             </section>
-
-            {{-- Announcements (shown when active announcements exist) --}}
-            @if($announcements->isNotEmpty())
-                <section class="sf-card" aria-label="School announcements">
-                    <div class="sf-card-head">
-                        <h2 class="sf-card-title">Announcements</h2>
-                        <span class="sf-pill sf-mono">{{ $announcements->count() }}</span>
-                    </div>
-                    <div class="sf-card-body" style="display:flex;flex-direction:column;gap:10px;">
-                        @foreach($announcements->take(3) as $ann)
-                            <div style="padding:10px 12px;border-radius:10px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
-                                <div style="font-size:12.5px;font-weight:600;color:var(--sf-text);margin-bottom:3px;">{{ $ann->title }}</div>
-                                <div style="font-size:11.5px;color:var(--sf-text-secondary);line-height:1.45;">{{ \Illuminate\Support\Str::limit(strip_tags((string) $ann->content), 120) }}</div>
-                                <div class="sf-mono" style="font-size:10.5px;color:var(--sf-text-muted);margin-top:5px;">{{ $ann->created_at?->diffForHumans() }}</div>
-                            </div>
-                        @endforeach
-                    </div>
-                </section>
-            @endif
 
         </div>
     </div>

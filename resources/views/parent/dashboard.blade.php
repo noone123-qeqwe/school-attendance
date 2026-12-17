@@ -1,35 +1,12 @@
 @extends('layouts.app')
 @section('page-title', 'Family Overview')
 
-@section('content')
-<div class="pf-stack">
-    @if(isset($announcements) && $announcements->isNotEmpty())
-        <section class="pf-card is-tight" id="parentAnnouncementsSection" aria-label="School announcements">
-            <div class="pf-card-head">
-                <div class="pf-card-title-group">
-                    <h2 class="pf-card-title">School &amp; Class Announcements</h2>
-                    <span class="pf-card-sub">{{ $announcements->count() }} latest</span>
-                </div>
-            </div>
-            <div class="pf-announce-list">
-                @foreach($announcements as $announcement)
-                    <article class="pf-announce-item">
-                        <div class="pf-announce-head">
-                            <span class="pf-announce-title">{{ $announcement->title }}</span>
-                            <span class="pf-pill pf-pill-brand">{{ $announcement->target_audience ?? 'All' }}</span>
-                        </div>
-                        <p class="pf-announce-body">{{ $announcement->content }}</p>
-                        <div class="pf-announce-meta">
-                            <span>{{ $announcement->author->name ?? 'Administration' }}</span>
-                            <span>·</span>
-                            <span>{{ ($announcement->scheduled_for ?? $announcement->created_at)->diffForHumans() }}</span>
-                        </div>
-                    </article>
-                @endforeach
-            </div>
-        </section>
-    @endif
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/parent-overview.css') }}">
+@endpush
 
+@section('content')
+<div class="pf-stack pf-family">
     @forelse($childrenData as $data)
         @php
             $child = $data->child;
@@ -115,7 +92,9 @@
                 </div>
             </section>
 
-            {{-- Dense 4-Tile KPI Strip --}}
+            @if(isset($announcements) && $announcements->isNotEmpty())
+                <a class="pf-link" href="#parentAnnouncementsSection">Family announcements ({{ $announcements->count() }}) &darr;</a>
+            @endif
             <div class="pf-kpi-grid">
                 <div class="pf-kpi-card">
                     <span class="pf-kpi-label">Attendance Rate</span>
@@ -126,7 +105,7 @@
                 </div>
 
                 <div class="pf-kpi-card">
-                    <span class="pf-kpi-label">On-Time Streak</span>
+                    <span class="pf-kpi-label">Attendance streak</span>
                     <div class="pf-kpi-val-row">
                         <span class="pf-kpi-val">{{ $data->streak }} <span class="pf-kpi-unit">{{ $data->streak === 1 ? 'day' : 'days' }}</span></span>
                         <span class="pf-kpi-sub {{ $data->streak > 0 ? 'is-emerald' : '' }}">{{ $data->streak > 0 ? 'Consistent' : 'Starting' }}</span>
@@ -165,8 +144,63 @@
 
             {{-- Balanced Dense 2-Column Bento Grid (7 / 5) --}}
             <div class="pf-bento-grid">
-                {{-- Left Column: Subject Attendance Breakdown + Recent Check-ins --}}
+                {{-- Left Column: Subject Attendance Breakdown + Recent attendance --}}
                 <div class="pf-bento-col">
+                    <section class="pf-card is-tight">
+                        <div class="pf-card-head">
+                            <div class="pf-card-title-group">
+                                <h3 class="pf-card-title">Recent attendance</h3>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <a href="{{ route('parent.child.report', $child) }}" class="pf-link" style="color:var(--pf-text-secondary);" download>PDF Report</a>
+                                <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-link">View full log</a>
+                            </div>
+                        </div>
+
+                        @if($child->attendances->isNotEmpty())
+                            <div class="pf-list-divide">
+                                @foreach($child->attendances->take(5) as $att)
+                                    @php
+                                        $st = strtolower((string) ($att->status ?? 'absent'));
+                                        $pillCls = $att->excused
+                                            ? 'pf-pill-sky'
+                                            : ($st === 'present' ? 'pf-pill-emerald' : ($st === 'late' ? 'pf-pill-amber' : 'pf-pill-rose'));
+                                        $statusLabel = $att->excused ? 'Excused' : ucfirst($st);
+                                        $timeFmt = $att->time_in ? \Carbon\Carbon::parse($att->time_in)->format('g:i A') : '—';
+                                    @endphp
+                                    <div class="pf-list-row">
+                                        <div class="pf-list-row-copy">
+                                            <div class="pf-list-row-title">
+                                                <span class="pf-subject-code">{{ $att->subject->code ?? $att->subject_code }}</span>
+                                                <span>{{ $att->subject->name ?? $att->subject_code }}</span>
+                                            </div>
+                                            <div class="pf-list-row-meta">
+                                                {{ \Carbon\Carbon::parse($att->date)->format('M d, Y') }} · {{ $timeFmt }}
+                                            </div>
+                                        </div>
+                                        <div class="pf-list-row-actions">
+                                            @if($att->excuseSubmission)
+                                                @php
+                                                    $exSt = strtolower((string) $att->excuseSubmission->status);
+                                                    $exLabel = $exSt === 'rejected' ? 'Declined' : ucfirst($exSt);
+                                                @endphp
+                                                <a href="{{ route('parent.excuse.show', $att->excuseSubmission->id) }}" class="pf-link" style="font-size:11px;">Excuse: {{ $exLabel }}</a>
+                                            @elseif(in_array($st, ['absent', 'late'], true) && !$att->excused)
+                                                <a href="{{ route('parent.child.excuse', [$child, $att]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
+                                            @endif
+                                            <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="pf-empty" style="padding:24px 12px;">
+                                <p class="pf-empty-title" style="font-size:13px;">No attendance check-ins yet</p>
+                                <p class="pf-empty-text">Attendance logs for {{ $child->name }} will appear here once recorded.</p>
+                            </div>
+                        @endif
+                    </section>
+
                     <section class="pf-card is-tight">
                         <div class="pf-card-head">
                             <div class="pf-card-title-group">
@@ -219,66 +253,11 @@
                             </div>
                         @endif
                     </section>
-
-                    <section class="pf-card is-tight">
-                        <div class="pf-card-head">
-                            <div class="pf-card-title-group">
-                                <h3 class="pf-card-title">Recent Check-ins</h3>
-                            </div>
-                            <div style="display:flex;align-items:center;gap:12px;">
-                                <a href="{{ route('parent.child.report', $child) }}" class="pf-link" style="color:var(--pf-text-secondary);" download>PDF Report</a>
-                                <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-link">View full log</a>
-                            </div>
-                        </div>
-
-                        @if($child->attendances->isNotEmpty())
-                            <div class="pf-list-divide">
-                                @foreach($child->attendances->take(5) as $att)
-                                    @php
-                                        $st = strtolower((string) ($att->status ?? 'absent'));
-                                        $pillCls = $att->excused
-                                            ? 'pf-pill-sky'
-                                            : ($st === 'present' ? 'pf-pill-emerald' : ($st === 'late' ? 'pf-pill-amber' : 'pf-pill-rose'));
-                                        $statusLabel = $att->excused ? 'Excused' : ucfirst($st);
-                                        $timeFmt = $att->time_in ? \Carbon\Carbon::parse($att->time_in)->format('g:i A') : '—';
-                                    @endphp
-                                    <div class="pf-list-row">
-                                        <div class="pf-list-row-copy">
-                                            <div class="pf-list-row-title">
-                                                <span class="pf-subject-code">{{ $att->subject->code ?? $att->subject_code }}</span>
-                                                <span>{{ $att->subject->name ?? $att->subject_code }}</span>
-                                            </div>
-                                            <div class="pf-list-row-meta">
-                                                {{ \Carbon\Carbon::parse($att->date)->format('M d, Y') }} · {{ $timeFmt }}
-                                            </div>
-                                        </div>
-                                        <div class="pf-list-row-actions">
-                                            @if($att->excuseSubmission)
-                                                @php
-                                                    $exSt = strtolower((string) $att->excuseSubmission->status);
-                                                    $exLabel = $exSt === 'rejected' ? 'Declined' : ucfirst($exSt);
-                                                @endphp
-                                                <a href="{{ route('parent.excuse.show', $att->excuseSubmission->id) }}" class="pf-link" style="font-size:11px;">Excuse: {{ $exLabel }}</a>
-                                            @elseif(in_array($st, ['absent', 'late'], true) && !$att->excused)
-                                                <a href="{{ route('parent.child.excuse', [$child, $att]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
-                                            @endif
-                                            <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
-                        @else
-                            <div class="pf-empty" style="padding:24px 12px;">
-                                <p class="pf-empty-title" style="font-size:13px;">No attendance check-ins yet</p>
-                                <p class="pf-empty-text">Attendance logs for {{ $child->name }} will appear here once recorded.</p>
-                            </div>
-                        @endif
-                    </section>
                 </div>
 
                 {{-- Right Column: Warnings & Notices + Class Schedule --}}
                 <div class="pf-bento-col">
-                    <section class="pf-card is-tight">
+                    <section class="pf-card is-tight {{ $data->warnings->isNotEmpty() ? 'pf-active-warnings' : '' }}">
                         <div class="pf-card-head">
                             <h3 class="pf-card-title">Warnings &amp; Notices</h3>
                             <span class="pf-card-sub">{{ $data->warningsTotal ?? $data->warnings->count() }} active</span>
@@ -361,5 +340,31 @@
             </div>
         </section>
     @endforelse
+    @if(isset($announcements) && $announcements->isNotEmpty())
+        <section class="pf-card is-tight" id="parentAnnouncementsSection" aria-label="School announcements">
+            <div class="pf-card-head">
+                <div class="pf-card-title-group">
+                    <h2 class="pf-card-title">School &amp; Class Announcements</h2>
+                    <span class="pf-card-sub">{{ $announcements->count() }} latest</span>
+                </div>
+            </div>
+            <div class="pf-announce-list">
+                @foreach($announcements as $announcement)
+                    <details class="pf-announce-item">
+                        <summary>
+                            <span class="pf-announce-title">{{ $announcement->title }}</span>
+                            <span class="pf-pill pf-pill-brand">{{ $announcement->target_audience ?? 'All' }}</span>
+                        </summary>
+                        <p class="pf-announce-body">{{ $announcement->content }}</p>
+                        <div class="pf-announce-meta">
+                            <span>{{ $announcement->author->name ?? 'Administration' }}</span>
+                            <span>·</span>
+                            <span>{{ ($announcement->scheduled_for ?? $announcement->created_at)->diffForHumans() }}</span>
+                        </div>
+                    </details>
+                @endforeach
+            </div>
+        </section>
+    @endif
 </div>
 @endsection

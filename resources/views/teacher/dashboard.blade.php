@@ -1,6 +1,10 @@
 @extends('layouts.app')
 @section('page-title', 'Dashboard')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/teacher-overview.css') }}">
+@endpush
+
 @section('content')
 @php
     $teacherUser = Auth::user();
@@ -411,7 +415,7 @@
                         <span>{{ $totalClassesCountVal }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCountVal) }} assigned</span>
                     @elseif($todayCountVal > 0)
                         @if($needsAttendanceTodayVal > 0)
-                            <span>{{ $needsAttendanceTodayVal }} needs roll</span>
+                            <span>{{ $needsAttendanceTodayVal }} unrecorded</span>
                             <span aria-hidden="true">&middot;</span>
                             <span>{{ $remainingTodayCountVal }} left</span>
                         @elseif($remainingTodayCountVal > 0)
@@ -478,7 +482,7 @@
             </a>
 
             {{-- KPI 3: Needs Attention --}}
-            <a href="{{ $concernsCountVal > 0 ? '#studentConcernsCard' : route('teacher.reports') }}"
+            <a href="{{ $concernsCountVal > 0 ? '#studentConcernsCard' : ($lowClassesList->isNotEmpty() ? '#classesBelowThresholdCard' : route('teacher.reports')) }}"
                class="tf-kpi-card {{ $criticalConcernsVal > 0 ? 'is-accent-danger' : ($concernsCountVal > 0 || $lowClassesList->isNotEmpty() ? 'is-accent-amber' : '') }}">
                 <div class="tf-kpi-card-top">
                     <span class="tf-kpi-card-label">Needs Attention</span>
@@ -845,7 +849,7 @@
         </div>
 
         {{-- STICKY PRIORITY & UPDATES RAIL --}}
-        <aside class="tf-dash-rail" aria-label="Teaching priorities and updates">
+        <aside class="tf-dash-rail {{ $totalPendingVal ? 'has-reviews' : '' }}" aria-label="Teaching priorities and updates">
             {{-- 5C. Student Follow-Up --}}
             <section class="tf-card tf-rail-card" id="studentConcernsCard" aria-labelledby="studentConcernsHeading">
                 @if($concernsList->isEmpty())
@@ -1167,12 +1171,12 @@
                                         <span class="tf-mini-badge is-muted">{{ $audLabel }}</span>
                                     </div>
                                     @if(!empty($ann->content))
-                                        <p class="tf-announce-body">{{ \Illuminate\Support\Str::limit(strip_tags((string) $ann->content), 115) }}</p>
+                                        <p class="tf-announce-body">{{ strip_tags((string) $ann->content) }}</p>
                                     @endif
                                     <div class="tf-announce-meta">
                                         <span>{{ $ann->author?->name ?? 'Administration' }}</span>
                                         <span aria-hidden="true">&middot;</span>
-                                        <span>{{ $ann->created_at?->diffForHumans() }}</span>
+                                        <span>{{ ($ann->scheduled_for ?? $ann->created_at)?->diffForHumans() }}</span>
                                     </div>
                                 </article>
                             @endforeach
