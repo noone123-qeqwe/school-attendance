@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Compare two server-held images with OpenCV Zoo YuNet and SFace."""
+"""Compare server-held face images with OpenCV Zoo YuNet, SFace, and MiniFASNet/MN3."""
 
+import base64
+import gc
 import json
 import math
 import os
+import signal
+import socket
 import sys
+import time
 
 try:
     import cv2  # type: ignore  # Installed in the container runtime; script fails closed when absent.
@@ -12,39 +17,210 @@ except ImportError:
     print(json.dumps({"match": False, "code": "MATCHER_UNAVAILABLE"}))
     sys.exit(2)
 
+try:
+    import numpy as np  # type: ignore
+except ImportError:
+    np = None  # Allows unit tests stubbing only cv2 to import pure scoring helpers.
 
-def result(match, code, similarity=0.0, frame_count=1, frame_consistent=True, liveness_passed=False):
-    print(json.dumps({
-        "match": match,
+_PAD_MEAN = np.array((151.2405, 119.5950, 107.8395), dtype=np.float32) if np is not None else (151.2405, 119.5950, 107.8395)
+_PAD_INV_STD = (
+    np.array((1.0 / 63.0105, 1.0 / 56.4570, 1.0 / 55.0035), dtype=np.float32)
+    if np is not None
+    else None
+)
+_CLAHE = None
+_EMBEDDING_FLOATS = 128
+_EMBEDDING_BYTES = _EMBEDDING_FLOATS * 4
+_MAX_SOCKET_REQUEST_BYTES = 16 * 1024 * 1024
+_VALID_PEER_CHALLENGES = ("blink_twice", "turn_left", "turn_right")
+
+
+def build_result(match, code, similarity=0.0, frame_count=1, frame_consistent=True, liveness_passed=False, extra=None):
+    payload = {
+        "match": bool(match),
         "code": code,
         "similarity": round(float(similarity), 4),
-        "frame_count": frame_count,
-        "frame_consistent": frame_consistent,
-        "liveness_passed": liveness_passed,
-    }))
+        "frame_count": int(frame_count),
+        "frame_consistent": bool(frame_consistent),
+        "liveness_passed": bool(liveness_passed),
+    }
+    if extra:
+        payload.update(extra)
+    return payload
 
 
-def validate_profile_image(image_path, detector_path, recognizer_path):
-    """Check enrollment-photo quality with the same detector used during matching."""
-    if not all(os.path.isfile(path) for path in (image_path, detector_path, recognizer_path)):
-        print(json.dumps({"valid": False, "code": "MATCHER_UNAVAILABLE"}))
-        return 2
+def result(match, code, similarity=0.0, frame_count=1, frame_consistent=True, liveness_passed=False):
+    print(json.dumps(build_result(match, code, similarity, frame_count, frame_consistent, liveness_passed)))
 
+
+def _cgroup_cpu_quota():
+    """Return effective Linux container CPU quota when readable, else None."""
     try:
-        detector = cv2.FaceDetectorYN.create(
-            detector_path, "", (320, 320), score_threshold=0.9,
-            nms_threshold=0.3, top_k=10
-        )
-        recognizer = cv2.FaceRecognizerSF.create(recognizer_path, "")
-        face_feature(image_path, detector, recognizer, "PROFILE")
-        print(json.dumps({"valid": True, "code": "PROFILE_READY"}))
-        return 0
-    except ValueError as exc:
-        print(json.dumps({"valid": False, "code": str(exc)}))
-        return 0
-    except Exception:
-        print(json.dumps({"valid": False, "code": "MATCHER_UNAVAILABLE"}))
-        return 2
+        with open("/sys/fs/cgroup/cpu.max", encoding="utf-8") as handle:
+            parts = handle.read().strip().split()
+            if len(parts) == 2 and parts[0] != "max":
+                quota, period = int(parts[0]), int(parts[1])
+                if quota > 0 and period > 0:
+                    return quota / period
+    except OSError:
+        pass
+    try:
+        with open("/sys/fs/cgroup/cpu/cpu.cfs_quota_us", encoding="utf-8") as qh, open(
+            "/sys/fs/cgroup/cpu/cpu.cfs_period_us", encoding="utf-8"
+        ) as ph:
+            quota, period = int(qh.read().strip()), int(ph.read().strip())
+            if quota > 0 and period > 0:
+                return quota / period
+    except OSError:
+        pass
+    return None
+
+
+def configure_threads():
+    raw = os.environ.get("FACE_MATCH_THREADS", "1").strip().lower()
+    if raw == "auto":
+        quota = _cgroup_cpu_quota()
+        cpus = quota if quota is not None else float(os.cpu_count() or 1)
+        threads = 1 if cpus < 2.0 else min(4, max(1, int(cpus)))
+    else:
+        try:
+            threads = max(1, min(8, int(raw)))
+        except ValueError:
+            threads = 1
+    cv2.setNumThreads(threads)
+    return threads
+
+
+def _file_signature(path):
+    if not isinstance(path, str) or not path or not os.path.isfile(path):
+        raise RuntimeError("Model unavailable")
+    st = os.stat(path)
+    return (path, st.st_size, st.st_mtime_ns)
+
+
+class MatcherRuntime:
+    """Holds loaded OpenCV models across requests and frees them after idle periods."""
+
+    def __init__(self):
+        self._detector = None
+        self._detector_sig = None
+        self._detector_size_state = [None]
+        self._recognizer = None
+        self._recognizer_sig = None
+        self._pad = None
+        self._pad_sig = None
+        self._last_used = 0.0
+
+    def touch(self):
+        self._last_used = time.monotonic()
+
+    def detector(self, path):
+        sig = _file_signature(path)
+        if self._detector is None or self._detector_sig != sig:
+            self._detector = cv2.FaceDetectorYN.create(
+                path, "", (320, 320), score_threshold=0.9, nms_threshold=0.3, top_k=10
+            )
+            self._detector_sig = sig
+            self._detector_size_state = [(320, 320)]
+        self.touch()
+        return self._detector, self._detector_size_state
+
+    def recognizer(self, path):
+        sig = _file_signature(path)
+        if self._recognizer is None or self._recognizer_sig != sig:
+            self._recognizer = cv2.FaceRecognizerSF.create(path, "")
+            self._recognizer_sig = sig
+        self.touch()
+        return self._recognizer
+
+    def pad(self, path):
+        sig = _file_signature(path)
+        if self._pad is None or self._pad_sig != sig:
+            self._pad = cv2.dnn.readNetFromONNX(path)
+            self._pad_sig = sig
+        self.touch()
+        return self._pad
+
+    def unload(self):
+        had_models = any(obj is not None for obj in (self._detector, self._recognizer, self._pad))
+        self._detector = None
+        self._detector_sig = None
+        self._detector_size_state = [None]
+        self._recognizer = None
+        self._recognizer_sig = None
+        self._pad = None
+        self._pad_sig = None
+        if had_models:
+            gc.collect()
+
+    def maybe_unload(self, idle_seconds):
+        if idle_seconds > 0 and self._last_used > 0 and (time.monotonic() - self._last_used) >= idle_seconds:
+            self.unload()
+
+
+def _get_clahe():
+    global _CLAHE
+    if _CLAHE is None:
+        _CLAHE = cv2.createCLAHE(clipLimit=1.9, tileGridSize=(4, 4))
+    return _CLAHE
+
+
+def _decode_image(source, kind):
+    if isinstance(source, (bytes, bytearray, memoryview)):
+        if np is None:
+            raise RuntimeError("NumPy unavailable")
+        arr = np.frombuffer(source, dtype=np.uint8)
+        image = cv2.imdecode(arr, cv2.IMREAD_COLOR) if arr.size > 0 else None
+    elif isinstance(source, str):
+        image = cv2.imread(source, cv2.IMREAD_COLOR)
+    else:
+        image = None
+    if image is None:
+        raise ValueError(f"{kind}_IMAGE_UNREADABLE")
+    height, width = image.shape[:2]
+    if min(width, height) < 100 or max(width, height) > 2000:
+        raise ValueError(f"{kind}_IMAGE_QUALITY")
+    return image
+
+
+def _decode_b64_bytes(encoded, kind):
+    if not isinstance(encoded, str) or not encoded:
+        raise ValueError(f"{kind}_IMAGE_UNREADABLE")
+    try:
+        return base64.b64decode(encoded.encode("ascii"), validate=True)
+    except Exception as exc:
+        raise ValueError(f"{kind}_IMAGE_UNREADABLE") from exc
+
+
+def encode_embedding(feature):
+    if np is None:
+        raise RuntimeError("NumPy unavailable")
+    arr = np.asarray(feature, dtype="<f4").reshape(-1)
+    if arr.size != _EMBEDDING_FLOATS or not np.all(np.isfinite(arr)):
+        raise RuntimeError("Invalid embedding")
+    return base64.b64encode(arr.tobytes()).decode("ascii")
+
+
+def decode_embedding(encoded):
+    if np is None or not isinstance(encoded, str) or not encoded or len(encoded) > 1024:
+        raise RuntimeError("Invalid cached embedding")
+    raw = base64.b64decode(encoded.encode("ascii"), validate=True)
+    if len(raw) != _EMBEDDING_BYTES:
+        raise RuntimeError("Invalid cached embedding length")
+    arr = np.frombuffer(raw, dtype="<f4").astype(np.float32, copy=True).reshape(1, _EMBEDDING_FLOATS)
+    if not np.all(np.isfinite(arr)) or float(np.linalg.norm(arr)) <= 0.0:
+        raise RuntimeError("Invalid cached embedding values")
+    return arr
+
+
+def _set_detector_input_size(detector, size, size_state=None):
+    if size_state is not None:
+        if size_state[0] == size:
+            return
+        detector.setInputSize(size)
+        size_state[0] = size
+    else:
+        detector.setInputSize(size)
 
 
 def pose_offset(face):
@@ -76,16 +252,43 @@ def validate_pose_offsets(offsets):
         raise ValueError("PROFILE_POSE_VARIATION")
 
 
-def validate_views(paths, detector_path, recognizer_path, threshold_text):
+def _validate_profile_source(source, detector, recognizer, size_state=None):
     try:
-        threshold = float(threshold_text)
-        if not math.isfinite(threshold) or not 0 < threshold <= 1:
-            raise RuntimeError("Invalid threshold")
-        if not all(os.path.isfile(path) for path in (*paths, detector_path, recognizer_path)):
-            raise RuntimeError("Models unavailable")
-        detector = cv2.FaceDetectorYN.create(detector_path, "", (320, 320), score_threshold=0.9, nms_threshold=0.3, top_k=10)
+        face_feature(source, detector, recognizer, "PROFILE", size_state=size_state)
+        return {"valid": True, "code": "PROFILE_READY"}, 0
+    except ValueError as exc:
+        return {"valid": False, "code": str(exc)}, 0
+    except Exception:
+        return {"valid": False, "code": "MATCHER_UNAVAILABLE"}, 2
+
+
+def validate_profile_image(image_path, detector_path, recognizer_path):
+    """Check enrollment-photo quality with the same detector used during matching."""
+    if not all(os.path.isfile(path) for path in (image_path, detector_path, recognizer_path)):
+        print(json.dumps({"valid": False, "code": "MATCHER_UNAVAILABLE"}))
+        return 2
+    try:
+        configure_threads()
+        detector = cv2.FaceDetectorYN.create(
+            detector_path, "", (320, 320), score_threshold=0.9, nms_threshold=0.3, top_k=10
+        )
         recognizer = cv2.FaceRecognizerSF.create(recognizer_path, "")
-        captures = [face_feature(path, detector, recognizer, "PROFILE", include_pose=True) for path in paths]
+        payload, code = _validate_profile_source(image_path, detector, recognizer, [(320, 320)])
+        print(json.dumps(payload))
+        return code
+    except Exception:
+        print(json.dumps({"valid": False, "code": "MATCHER_UNAVAILABLE"}))
+        return 2
+
+
+def _validate_view_sources(sources, detector, recognizer, threshold, size_state=None):
+    try:
+        if len(sources) != 3 or not math.isfinite(threshold) or not 0 < threshold <= 1:
+            raise RuntimeError("Invalid validation parameters")
+        captures = [
+            face_feature(source, detector, recognizer, "PROFILE", include_pose=True, size_state=size_state)
+            for source in sources
+        ]
         validate_pose_offsets([capture[2] for capture in captures])
         for index, first in enumerate(captures):
             for second in captures[index + 1:]:
@@ -94,11 +297,26 @@ def validate_views(paths, detector_path, recognizer_path, threshold_text):
                     raise RuntimeError("Invalid match result")
                 if score < threshold:
                     raise ValueError("PROFILE_IDENTITY_MISMATCH")
-        print(json.dumps({"valid": True, "code": "PROFILE_READY"}))
-        return 0
+        return {"valid": True, "code": "PROFILE_READY"}, 0
     except ValueError as exc:
-        print(json.dumps({"valid": False, "code": str(exc)}))
-        return 0
+        return {"valid": False, "code": str(exc)}, 0
+    except Exception:
+        return {"valid": False, "code": "MATCHER_UNAVAILABLE"}, 2
+
+
+def validate_views(paths, detector_path, recognizer_path, threshold_text):
+    try:
+        threshold = float(threshold_text)
+        if not all(os.path.isfile(path) for path in (*paths, detector_path, recognizer_path)):
+            raise RuntimeError("Models unavailable")
+        configure_threads()
+        detector = cv2.FaceDetectorYN.create(
+            detector_path, "", (320, 320), score_threshold=0.9, nms_threshold=0.3, top_k=10
+        )
+        recognizer = cv2.FaceRecognizerSF.create(recognizer_path, "")
+        payload, code = _validate_view_sources(paths, detector, recognizer, threshold, [(320, 320)])
+        print(json.dumps(payload))
+        return code
     except Exception:
         print(json.dumps({"valid": False, "code": "MATCHER_UNAVAILABLE"}))
         return 2
@@ -119,17 +337,15 @@ def normalize_face_lighting(aligned):
     match threshold. Chroma is left untouched to avoid shifting skin colors.
     """
     lab = cv2.cvtColor(aligned, cv2.COLOR_BGR2LAB)
-    lightness, a_channel, b_channel = cv2.split(lab)
+    lightness = lab[:, :, 0]
     mean_l = float(lightness.mean())
     beta = max(-28.0, min(28.0, (128.0 - mean_l) * 0.35))
     balanced_l = cv2.convertScaleAbs(lightness, alpha=1.0, beta=beta) if abs(beta) >= 4.0 else lightness
-    clahe = cv2.createCLAHE(clipLimit=1.9, tileGridSize=(4, 4))
-    normalized_lightness = clahe.apply(balanced_l)
-    normalized = cv2.merge((normalized_lightness, a_channel, b_channel))
-    return cv2.cvtColor(normalized, cv2.COLOR_LAB2BGR)
+    lab[:, :, 0] = _get_clahe().apply(balanced_l)
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
 
 
-def detect_primary_face(image, detector, kind):
+def detect_primary_face(image, detector, kind, size_state=None):
     """Detect a single face using YuNet's optimal resolution window, then map boxes back."""
     height, width = image.shape[:2]
     max_side = max(width, height)
@@ -149,7 +365,7 @@ def detect_primary_face(image, detector, kind):
         det_w, det_h = width, height
         det_image = image
 
-    detector.setInputSize((det_w, det_h))
+    _set_detector_input_size(detector, (det_w, det_h), size_state)
     _, faces = detector.detect(det_image)
     if faces is None or len(faces) == 0:
         raise ValueError(f"{kind}_FACE_NOT_FOUND")
@@ -185,15 +401,9 @@ def scale_invariant_blur_variance(gray_crop):
     return float(cv2.Laplacian(sample, cv2.CV_64F).var())
 
 
-def face_feature(image_path, detector, recognizer, kind, include_pose=False):
-    image = cv2.imread(image_path, cv2.IMREAD_COLOR)
-    if image is None:
-        raise ValueError(f"{kind}_IMAGE_UNREADABLE")
-    height, width = image.shape[:2]
-    if min(width, height) < 100 or max(width, height) > 2000:
-        raise ValueError(f"{kind}_IMAGE_QUALITY")
-
-    face, width, height = detect_primary_face(image, detector, kind)
+def face_feature(image_source, detector, recognizer, kind, include_pose=False, size_state=None):
+    image = _decode_image(image_source, kind)
+    face, width, height = detect_primary_face(image, detector, kind, size_state=size_state)
     x, y, w, h = map(float, face[:4])
     if w < 60 or h < 60:
         raise ValueError(f"{kind}_FACE_TOO_SMALL")
@@ -217,6 +427,8 @@ def face_feature(image_path, detector, recognizer, kind, include_pose=False):
     # helps SFace compare faces captured under different indoor lighting while
     # keeping the configured similarity threshold and multi-frame rule intact.
     feature = recognizer.feature(normalize_face_lighting(aligned))
+    if hasattr(feature, "copy"):
+        feature = feature.copy()
     box = (
         float(face[0] + face[2] / 2) / width,
         float(face[1] + face[3] / 2) / height,
@@ -227,14 +439,29 @@ def face_feature(image_path, detector, recognizer, kind, include_pose=False):
     return (feature, box, pose_offset(face)) if include_pose else (feature, box)
 
 
-def attendance_sample(path, detector, recognizer, pad):
-    image = cv2.imread(path, cv2.IMREAD_COLOR)
-    if image is None:
-        raise ValueError("LIVE_IMAGE_UNREADABLE")
-    height, width = image.shape[:2]
-    if min(width, height) < 100 or max(width, height) > 2000:
-        raise ValueError("LIVE_IMAGE_QUALITY")
-    face, width, height = detect_primary_face(image, detector, "LIVE")
+def _score_pad_crop(pad_crop_128, pad):
+    # Raw RGB face crop, normalized exactly as specified by the ONNX model.
+    if np is not None:
+        rgb = cv2.cvtColor(pad_crop_128, cv2.COLOR_BGR2RGB).astype(np.float32)
+        rgb -= _PAD_MEAN
+        rgb *= _PAD_INV_STD
+        pad.setInput(rgb.transpose(2, 0, 1)[None])
+    else:
+        rgb = cv2.cvtColor(pad_crop_128, cv2.COLOR_BGR2RGB).astype("float32")
+        rgb = (rgb - (151.2405, 119.5950, 107.8395)) / (63.0105, 56.4570, 55.0035)
+        pad.setInput(rgb.transpose(2, 0, 1)[None].astype("float32"))
+    scores = pad.forward().reshape(-1)
+    if len(scores) != 2 or not all(math.isfinite(float(score)) and 0 <= score <= 1 for score in scores):
+        raise RuntimeError("Invalid PAD output")
+    if abs(float(scores.sum()) - 1) > 0.02:
+        raise RuntimeError("Invalid PAD probabilities")
+    return float(scores[0])
+
+
+def inspect_attendance_frame(source, detector, recognizer, size_state=None):
+    """Phase 1: detect, validate quality & pose, and return compact PAD/aligned crops."""
+    image = _decode_image(source, "LIVE")
+    face, width, height = detect_primary_face(image, detector, "LIVE", size_state=size_state)
     x, y, w, h = map(float, face[:4])
     if min(w, h) < 65 or w < width * 0.23 or h < height * 0.27:
         raise ValueError("LIVE_FACE_TOO_SMALL")
@@ -252,16 +479,6 @@ def attendance_sample(path, detector, recognizer, pad):
     if scale_invariant_blur_variance(gray) < 20.0:
         raise ValueError("LIVE_IMAGE_BLURRY")
 
-    # Raw RGB face crop, normalized exactly as specified by the ONNX model.
-    rgb = cv2.cvtColor(cv2.resize(crop, (128, 128)), cv2.COLOR_BGR2RGB).astype("float32")
-    rgb = (rgb - (151.2405, 119.5950, 107.8395)) / (63.0105, 56.4570, 55.0035)
-    pad.setInput(rgb.transpose(2, 0, 1)[None].astype("float32"))
-    scores = pad.forward().reshape(-1)
-    if len(scores) != 2 or not all(math.isfinite(float(score)) and 0 <= score <= 1 for score in scores):
-        raise RuntimeError("Invalid PAD output")
-    if abs(float(scores.sum()) - 1) > 0.02:
-        raise RuntimeError("Invalid PAD probabilities")
-
     # Order eyes in the unmirrored image. Use the perpendicular eye axis
     # and mouth height to measure a change in pitch relative to the front view.
     left, right = sorted([(float(face[4]), float(face[5])), (float(face[6]), float(face[7]))])
@@ -276,64 +493,93 @@ def attendance_sample(path, detector, recognizer, pad):
     if mouth_height < 12:
         raise ValueError("LIVE_POSE_MISMATCH")
     pose = ((nx * dx + ny * dy) / eye_length ** 2, (ny * dx - nx * dy) / eye_length / mouth_height)
+
+    pad_crop = cv2.resize(crop, (128, 128))
     aligned = recognizer.alignCrop(image, face)
+    thumb = cv2.resize(gray, (32, 32)).astype("float32")
+    return pose, box, pad_crop, aligned, thumb
+
+
+def attendance_sample(path, detector, recognizer, pad):
+    pose, box, pad_crop, aligned, thumb = inspect_attendance_frame(path, detector, recognizer)
+    pad_score = _score_pad_crop(pad_crop, pad)
     feature = recognizer.feature(normalize_face_lighting(aligned))
-    return pose, box, float(scores[0]), feature, cv2.resize(gray, (32, 32)).astype("float32")
+    if hasattr(feature, "copy"):
+        feature = feature.copy()
+    return pose, box, pad_score, feature, thumb
+
+
+def expected_attendance_poses(poses):
+    expected = ["front", "front"]
+    for pose in poses[1:]:
+        expected.extend(["front", pose, pose])
+    return expected
+
+
+def check_attendance_motion_step(index, pose, box, pixels, expected, front_yaw, front_pitch, prev):
+    yaw, pitch = pose
+    if index == 0:
+        return abs(yaw) <= 0.14 and 0.32 <= pitch <= 0.76
+    turn, tilt = yaw - front_yaw, pitch - front_pitch
+    role = expected[index]
+    if role == "front":
+        ok = abs(turn) <= 0.10 and abs(tilt) <= 0.075
+    elif role == "left":
+        ok = 0.13 <= turn <= 0.65 and abs(tilt) <= 0.16
+    elif role == "right":
+        ok = -0.65 <= turn <= -0.13 and abs(tilt) <= 0.16
+    elif role == "up":
+        ok = -0.36 <= tilt <= -0.095 and abs(turn) <= 0.19
+    elif role == "down":
+        ok = 0.095 <= tilt <= 0.36 and abs(turn) <= 0.19
+    else:
+        ok = False
+    if not ok:
+        return False
+
+    prev_pose, prev_box, prev_pixels = prev
+    if math.hypot(box[0] - prev_box[0], box[1] - prev_box[1]) > 0.20:
+        return False
+    if max(abs(box[i] - prev_box[i]) for i in (2, 3)) > 0.21:
+        return False
+    # Duplicate images sometimes differ only in metadata or compression.
+    if float(abs(pixels - prev_pixels).mean()) < 0.30:
+        return False
+    if expected[index] == expected[index - 1] and (
+        abs(yaw - prev_pose[0]) > 0.09 or abs(pitch - prev_pose[1]) > 0.075
+    ):
+        return False
+    return True
 
 
 def attendance_motion(samples, poses):
     """Check ordered movements and stable holds using server-detected landmarks."""
     front_yaw, front_pitch = samples[0][0]
-    if not abs(front_yaw) <= 0.14 or not 0.32 <= front_pitch <= 0.76:
-        return False
-    expected = ["front", "front"]
-    for pose in poses[1:]:
-        expected.extend(["front", pose, pose])
-
-    for index, ((yaw, pitch), box, _, _, pixels) in enumerate(samples):
-        turn, tilt = yaw - front_yaw, pitch - front_pitch
-        limits = {
-            "front": abs(turn) <= 0.10 and abs(tilt) <= 0.075,
-            "left": 0.13 <= turn <= 0.65 and abs(tilt) <= 0.16,
-            "right": -0.65 <= turn <= -0.13 and abs(tilt) <= 0.16,
-            "up": -0.36 <= tilt <= -0.095 and abs(turn) <= 0.19,
-            "down": 0.095 <= tilt <= 0.36 and abs(turn) <= 0.19,
-        }
-        if not limits[expected[index]]:
-            return False
-        if index == 0:
-            continue
-        prev_pose, prev_box, _, _, prev_pixels = samples[index - 1]
-        if math.hypot(box[0] - prev_box[0], box[1] - prev_box[1]) > 0.20:
-            return False
-        if max(abs(box[i] - prev_box[i]) for i in (2, 3)) > 0.21:
-            return False
-        # Duplicate images sometimes differ only in metadata or compression.
-        if float(abs(pixels - prev_pixels).mean()) < 0.30:
-            return False
-        if expected[index] == expected[index - 1] and (
-            abs(yaw - prev_pose[0]) > 0.09 or abs(pitch - prev_pose[1]) > 0.075
-        ):
+    expected = expected_attendance_poses(poses)
+    for index, (pose, box, _, _, pixels) in enumerate(samples):
+        prev = None if index == 0 else (samples[index - 1][0], samples[index - 1][1], samples[index - 1][4])
+        if not check_attendance_motion_step(index, pose, box, pixels, expected, front_yaw, front_pitch, prev):
             return False
     return True
 
 
-def verify_attendance(samples, poses, references, recognizer, threshold, pad_threshold):
-    count = len(samples)
-    if not attendance_motion(samples, poses):
-        result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
-        return
-    weakest_pad = min(sample[2] for sample in samples)
-    if weakest_pad < pad_threshold:
-        code = "LIVENESS_FAILED" if weakest_pad < 0.5 else "LIVENESS_UNCERTAIN"
-        result(False, code, frame_count=count)
-        return
+def _check_pad_fail_fast(pad_crops, pad, pad_threshold):
+    """Run anti-spoofing before SFace. Stop immediately on any score < 0.5."""
+    weakest = 1.0
+    for pad_crop in pad_crops:
+        score = _score_pad_crop(pad_crop, pad)
+        if score < weakest:
+            weakest = score
+        if score < 0.5:
+            return False, "LIVENESS_FAILED"
+    if weakest < pad_threshold:
+        return False, "LIVENESS_UNCERTAIN"
+    return True, None
 
-    expected = ["front", "front"]
-    for pose in poses[1:]:
-        expected.extend(["front", pose, pose])
 
-    features = [sample[3] for sample in samples]
+def _score_attendance_features(features, poses, references, recognizer, threshold):
+    count = len(features)
+    expected = expected_attendance_poses(poses)
     ref_scores = [best_reference_score(references, feature, recognizer) for feature in features]
 
     front_scores = [ref_scores[index] for index, role in enumerate(expected) if role == "front"]
@@ -347,10 +593,12 @@ def verify_attendance(samples, poses, references, recognizer, threshold, pad_thr
     # Adjacent checks: held same-pose frames (e.g. front->front or left->left) must match strictly,
     # while cross-pose transitions (front<->side/pitch) avoid penalizing natural head turns when
     # enrolled references and front anchors already confirm identity.
+    raw_adjacent = []
     adjacent_scores = []
     cross_pose_margin = 0.04
     for index in range(1, count):
         adj_s = best_reference_score([features[index - 1]], features[index], recognizer)
+        raw_adjacent.append(adj_s)
         same_pose = expected[index] == expected[index - 1]
         adjacent_scores.append(adj_s if same_pose else min(1.0, adj_s + cross_pose_margin))
 
@@ -362,7 +610,7 @@ def verify_attendance(samples, poses, references, recognizer, threshold, pad_thr
         if role not in ("up", "down"):
             continue
         ref_s = ref_scores[index]
-        adj_s = best_reference_score([features[index - 1]], features[index], recognizer)
+        adj_s = raw_adjacent[index - 1]
         if ref_s < pitch_floor:
             pitch_scores.append(ref_s)
         else:
@@ -372,20 +620,32 @@ def verify_attendance(samples, poses, references, recognizer, threshold, pad_thr
     # Leave a small rejection band above the ordinary matching threshold.
     matched = score >= min(1.0, threshold + 0.025)
     code = "MATCH" if matched else ("IDENTITY_UNCERTAIN" if score >= threshold else "BIOMETRIC_MISMATCH")
-    result(matched, code, score, count, liveness_passed=True)
+    return build_result(matched, code, score, count, liveness_passed=True)
 
 
-def verify_peer_snap(samples, challenge, references, recognizer, threshold, pad_threshold):
+def verify_attendance(samples, poses, references, recognizer, threshold, pad_threshold):
     count = len(samples)
-    if count != 5:
-        result(False, "INCOMPLETE_MULTI_FRAME_CAPTURE", frame_count=count, frame_consistent=False)
+    if not attendance_motion(samples, poses):
+        result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
         return
-
     weakest_pad = min(sample[2] for sample in samples)
     if weakest_pad < pad_threshold:
         code = "LIVENESS_FAILED" if weakest_pad < 0.5 else "LIVENESS_UNCERTAIN"
         result(False, code, frame_count=count)
         return
+    features = [sample[3] for sample in samples]
+    print(json.dumps(_score_attendance_features(features, poses, references, recognizer, threshold)))
+
+
+def _evaluate_peer_snap(samples, challenge, references, recognizer, threshold, pad_threshold):
+    count = len(samples)
+    if count != 5:
+        return build_result(False, "INCOMPLETE_MULTI_FRAME_CAPTURE", frame_count=count, frame_consistent=False)
+
+    weakest_pad = min(sample[2] for sample in samples)
+    if weakest_pad < pad_threshold:
+        code = "LIVENESS_FAILED" if weakest_pad < 0.5 else "LIVENESS_UNCERTAIN"
+        return build_result(False, code, frame_count=count)
 
     yaws = []
     boxes = []
@@ -400,45 +660,446 @@ def verify_peer_snap(samples, challenge, references, recognizer, threshold, pad_
         if index > 0:
             prev_box = boxes[index - 1]
             if math.hypot(box[0] - prev_box[0], box[1] - prev_box[1]) > 0.28:
-                result(False, "LIVE_FRAME_INCONSISTENT", frame_count=count, frame_consistent=False)
-                return
+                return build_result(False, "LIVE_FRAME_INCONSISTENT", frame_count=count, frame_consistent=False)
             if max(abs(box[i] - prev_box[i]) for i in (2, 3)) > 0.28:
-                result(False, "LIVE_FRAME_INCONSISTENT", frame_count=count, frame_consistent=False)
-                return
+                return build_result(False, "LIVE_FRAME_INCONSISTENT", frame_count=count, frame_consistent=False)
             diff = float(abs(gray_thumb - pixels[index - 1]).mean())
             if diff > max_pixel_diff:
                 max_pixel_diff = diff
 
     # Require non-identical dynamic motion across the 5 frames (blocks static photo replay).
     if max_pixel_diff < 0.20:
-        result(False, "LIVENESS_FAILED", frame_count=count, frame_consistent=False)
-        return
+        return build_result(False, "LIVENESS_FAILED", frame_count=count, frame_consistent=False)
 
     yaw_deltas = [y - yaws[0] for y in yaws]
     yaw_span = max(yaws) - min(yaws)
     if challenge == "turn_left" and max(yaw_deltas) < 0.08 and yaw_span < 0.10:
-        result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
-        return
+        return build_result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
     if challenge == "turn_right" and min(yaw_deltas) > -0.08 and yaw_span < 0.10:
-        result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
-        return
+        return build_result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
 
     adjacent_scores = [
         best_reference_score([features[i - 1]], features[i], recognizer)
         for i in range(1, count)
     ]
     if min(adjacent_scores) < max(0.24, threshold - 0.08):
-        result(False, "LIVE_FRAME_INCONSISTENT", min(adjacent_scores), count, frame_consistent=False)
-        return
+        return build_result(False, "LIVE_FRAME_INCONSISTENT", min(adjacent_scores), count, frame_consistent=False)
 
     ref_scores = [best_reference_score(references, feature, recognizer) for feature in features]
     similarity = min(ref_scores)
     matched = similarity >= threshold
     code = "MATCH" if matched else "BIOMETRIC_MISMATCH"
-    result(matched, code, similarity, count, frame_consistent=True, liveness_passed=True)
+    return build_result(matched, code, similarity, count, frame_consistent=True, liveness_passed=True)
+
+
+def verify_peer_snap(samples, challenge, references, recognizer, threshold, pad_threshold):
+    print(json.dumps(_evaluate_peer_snap(samples, challenge, references, recognizer, threshold, pad_threshold)))
+
+
+def _resolve_references(ref_embeddings_b64, ref_sources, detector, recognizer, size_state, emit_embeddings):
+    if ref_embeddings_b64 is not None:
+        if not isinstance(ref_embeddings_b64, list) or not 1 <= len(ref_embeddings_b64) <= 3:
+            raise RuntimeError("Invalid reference embeddings")
+        return [decode_embedding(item) for item in ref_embeddings_b64], None
+    if not isinstance(ref_sources, list) or not 1 <= len(ref_sources) <= 3:
+        raise RuntimeError("Invalid reference set")
+    references = [face_feature(src, detector, recognizer, "PROFILE", size_state=size_state)[0] for src in ref_sources]
+    emitted = [encode_embedding(feat) for feat in references] if emit_embeddings else None
+    return references, emitted
+
+
+def _run_attendance_pipeline(live_sources, poses, ref_embeddings_b64, ref_sources, runtime, detector_path, recognizer_path, pad_model, threshold, pad_threshold, emit_embeddings):
+    count = len(live_sources)
+    detector, size_state = runtime.detector(detector_path)
+    recognizer = runtime.recognizer(recognizer_path)
+    expected = expected_attendance_poses(poses)
+
+    # Phase 1: detection, quality, and incremental pose/motion checks (fail-fast).
+    pad_crops = []
+    aligned_crops = []
+    front_yaw = 0.0
+    front_pitch = 0.0
+    prev = None
+    for index, source in enumerate(live_sources):
+        pose, box, pad_crop, aligned, thumb = inspect_attendance_frame(source, detector, recognizer, size_state=size_state)
+        if index == 0:
+            front_yaw, front_pitch = pose
+        if not check_attendance_motion_step(index, pose, box, thumb, expected, front_yaw, front_pitch, prev):
+            return build_result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
+        prev = (pose, box, thumb)
+        pad_crops.append(pad_crop)
+        aligned_crops.append(aligned)
+
+    # Phase 2: anti-spoofing (fail-fast before extracting SFace embeddings).
+    pad = runtime.pad(pad_model)
+    pad_ok, pad_code = _check_pad_fail_fast(pad_crops, pad, pad_threshold)
+    del pad_crops
+    if not pad_ok:
+        return build_result(False, pad_code, frame_count=count)
+
+    # Phase 3: SFace reference loading/extraction + live embedding matching.
+    references, emitted = _resolve_references(
+        ref_embeddings_b64, ref_sources, detector, recognizer, size_state, emit_embeddings
+    )
+    features = []
+    for aligned in aligned_crops:
+        feat = recognizer.feature(normalize_face_lighting(aligned))
+        features.append(feat.copy() if hasattr(feat, "copy") else feat)
+    del aligned_crops
+
+    out = _score_attendance_features(features, poses, references, recognizer, threshold)
+    if emitted is not None:
+        out["computed_reference_embeddings"] = emitted
+    return out
+
+
+def _run_peer_snap_pipeline(live_sources, challenge, ref_embeddings_b64, ref_sources, runtime, detector_path, recognizer_path, pad_model, threshold, pad_threshold, emit_embeddings):
+    count = len(live_sources)
+    if count != 5:
+        return build_result(False, "INCOMPLETE_MULTI_FRAME_CAPTURE", frame_count=count, frame_consistent=False)
+
+    detector, size_state = runtime.detector(detector_path)
+    recognizer = runtime.recognizer(recognizer_path)
+
+    # Phase 1: detection, quality, geometry consistency, and motion (fail-fast).
+    pad_crops = []
+    aligned_crops = []
+    yaws = []
+    prev_box = None
+    prev_thumb = None
+    max_pixel_diff = 0.0
+    for index, source in enumerate(live_sources):
+        (yaw, _pitch), box, pad_crop, aligned, thumb = inspect_attendance_frame(
+            source, detector, recognizer, size_state=size_state
+        )
+        if index > 0:
+            if math.hypot(box[0] - prev_box[0], box[1] - prev_box[1]) > 0.28:
+                return build_result(False, "LIVE_FRAME_INCONSISTENT", frame_count=count, frame_consistent=False)
+            if max(abs(box[i] - prev_box[i]) for i in (2, 3)) > 0.28:
+                return build_result(False, "LIVE_FRAME_INCONSISTENT", frame_count=count, frame_consistent=False)
+            diff = float(abs(thumb - prev_thumb).mean())
+            if diff > max_pixel_diff:
+                max_pixel_diff = diff
+        yaws.append(yaw)
+        prev_box = box
+        prev_thumb = thumb
+        pad_crops.append(pad_crop)
+        aligned_crops.append(aligned)
+
+    if max_pixel_diff < 0.20:
+        return build_result(False, "LIVENESS_FAILED", frame_count=count, frame_consistent=False)
+
+    yaw_deltas = [y - yaws[0] for y in yaws]
+    yaw_span = max(yaws) - min(yaws)
+    if challenge == "turn_left" and max(yaw_deltas) < 0.08 and yaw_span < 0.10:
+        return build_result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
+    if challenge == "turn_right" and min(yaw_deltas) > -0.08 and yaw_span < 0.10:
+        return build_result(False, "LIVE_POSE_MISMATCH", frame_count=count, frame_consistent=False)
+
+    # Phase 2: anti-spoofing (fail-fast before SFace).
+    pad = runtime.pad(pad_model)
+    pad_ok, pad_code = _check_pad_fail_fast(pad_crops, pad, pad_threshold)
+    del pad_crops
+    if not pad_ok:
+        return build_result(False, pad_code, frame_count=count)
+
+    # Phase 3: SFace matching.
+    references, emitted = _resolve_references(
+        ref_embeddings_b64, ref_sources, detector, recognizer, size_state, emit_embeddings
+    )
+    features = []
+    for aligned in aligned_crops:
+        feat = recognizer.feature(normalize_face_lighting(aligned))
+        features.append(feat.copy() if hasattr(feat, "copy") else feat)
+    del aligned_crops
+
+    adjacent_scores = [best_reference_score([features[i - 1]], features[i], recognizer) for i in range(1, count)]
+    if min(adjacent_scores) < max(0.24, threshold - 0.08):
+        out = build_result(False, "LIVE_FRAME_INCONSISTENT", min(adjacent_scores), count, frame_consistent=False)
+        if emitted is not None:
+            out["computed_reference_embeddings"] = emitted
+        return out
+
+    ref_scores = [best_reference_score(references, feature, recognizer) for feature in features]
+    similarity = min(ref_scores)
+    matched = similarity >= threshold
+    code = "MATCH" if matched else "BIOMETRIC_MISMATCH"
+    out = build_result(matched, code, similarity, count, frame_consistent=True, liveness_passed=True)
+    if emitted is not None:
+        out["computed_reference_embeddings"] = emitted
+    return out
+
+
+def _run_compare_pipeline(live_sources, ref_embeddings_b64, ref_sources, runtime, detector_path, recognizer_path, threshold, emit_embeddings):
+    frame_count = len(live_sources)
+    detector, size_state = runtime.detector(detector_path)
+    recognizer = runtime.recognizer(recognizer_path)
+    live_features = [face_feature(src, detector, recognizer, "LIVE", size_state=size_state) for src in live_sources]
+    boxes = [box for _, box in live_features]
+    frame_consistent = True
+    for index, first in enumerate(boxes):
+        for second in boxes[index + 1:]:
+            center_distance = math.hypot(first[0] - second[0], first[1] - second[1])
+            size_delta = max(abs(first[2] - second[2]), abs(first[3] - second[3]))
+            if center_distance > 0.18 or size_delta > 0.20:
+                frame_consistent = False
+    references, emitted = _resolve_references(
+        ref_embeddings_b64, ref_sources, detector, recognizer, size_state, emit_embeddings
+    )
+    similarities = [best_reference_score(references, feature, recognizer) for feature, _ in live_features]
+    if not all(math.isfinite(value) and -1 <= value <= 1 for value in similarities):
+        raise RuntimeError("Invalid similarity")
+    # Report the weakest sample, matching the all-frames-must-pass decision.
+    similarity = min(similarities)
+    if not frame_consistent:
+        out = build_result(False, "LIVE_FRAME_INCONSISTENT", similarity, frame_count, False)
+    else:
+        matched = all(value >= threshold for value in similarities)
+        out = build_result(matched, "MATCH" if matched else "BIOMETRIC_MISMATCH", similarity, frame_count, True)
+    if emitted is not None:
+        out["computed_reference_embeddings"] = emitted
+    return out
+
+
+def _extract_sources(req, b64_key, path_key, kind):
+    if b64_key in req:
+        items = req.get(b64_key)
+        if not isinstance(items, list):
+            raise RuntimeError("Invalid payload list")
+        return [_decode_b64_bytes(item, kind) for item in items]
+    if path_key in req:
+        items = req.get(path_key)
+        if not isinstance(items, list) or not all(isinstance(p, str) and os.path.isfile(p) for p in items):
+            raise RuntimeError("Invalid path list")
+        return items
+    return None
+
+
+def handle_request(req, runtime):
+    """Execute one structured JSON request against a reusable MatcherRuntime."""
+    if not isinstance(req, dict):
+        return build_result(False, "MATCHER_UNAVAILABLE"), 2
+    mode = req.get("mode")
+    detector_path = req.get("detector_model")
+    recognizer_path = req.get("recognizer_model")
+
+    try:
+        if mode == "validate_profile":
+            detector, size_state = runtime.detector(detector_path)
+            recognizer = runtime.recognizer(recognizer_path)
+            if "image_b64" in req:
+                source = _decode_b64_bytes(req.get("image_b64"), "PROFILE")
+            elif isinstance(req.get("image_path"), str) and os.path.isfile(req["image_path"]):
+                source = req["image_path"]
+            else:
+                return {"valid": False, "code": "PROFILE_IMAGE_UNREADABLE"}, 0
+            return _validate_profile_source(source, detector, recognizer, size_state=size_state)
+
+        if mode == "validate_views":
+            threshold = float(req.get("threshold", 0))
+            detector, size_state = runtime.detector(detector_path)
+            recognizer = runtime.recognizer(recognizer_path)
+            sources = _extract_sources(req, "frames_b64", "frame_paths", "PROFILE")
+            if sources is None or len(sources) != 3:
+                return {"valid": False, "code": "PROFILE_IMAGE_QUALITY"}, 0
+            return _validate_view_sources(sources, detector, recognizer, threshold, size_state=size_state)
+
+        if mode not in ("attendance", "peer_snap", "compare"):
+            return build_result(False, "MATCHER_UNAVAILABLE"), 2
+
+        threshold = float(req.get("threshold", 0))
+        if not math.isfinite(threshold) or not 0 < threshold <= 1:
+            return build_result(False, "MATCHER_UNAVAILABLE"), 2
+
+        live_sources = _extract_sources(req, "frames_b64", "frame_paths", "LIVE")
+        if not live_sources:
+            return build_result(False, "MATCHER_UNAVAILABLE"), 2
+
+        ref_embeddings_b64 = req.get("reference_embeddings")
+        ref_sources = None
+        if ref_embeddings_b64 is None:
+            ref_sources = _extract_sources(req, "references_b64", "reference_paths", "PROFILE")
+            if not ref_sources or not 1 <= len(ref_sources) <= 3:
+                return build_result(False, "MATCHER_UNAVAILABLE"), 2
+        elif not isinstance(ref_embeddings_b64, list) or not 1 <= len(ref_embeddings_b64) <= 3:
+            return build_result(False, "MATCHER_UNAVAILABLE"), 2
+
+        emit_embeddings = bool(req.get("emit_reference_embeddings", False))
+
+        if mode == "attendance":
+            poses = req.get("poses")
+            pad_model = req.get("pad_model")
+            pad_threshold = float(req.get("pad_threshold", 0))
+            if (
+                not isinstance(poses, list)
+                or len(poses) != 5
+                or poses[0] != "front"
+                or set(poses[1:]) != {"left", "right", "up", "down"}
+                or not math.isfinite(pad_threshold)
+                or not 0.5 < pad_threshold <= 1
+                or len(live_sources) != 14
+            ):
+                return build_result(False, "MATCHER_UNAVAILABLE"), 2
+            return (
+                _run_attendance_pipeline(
+                    live_sources, poses, ref_embeddings_b64, ref_sources, runtime,
+                    detector_path, recognizer_path, pad_model, threshold, pad_threshold, emit_embeddings,
+                ),
+                0,
+            )
+
+        if mode == "peer_snap":
+            challenge = req.get("challenge")
+            pad_model = req.get("pad_model")
+            pad_threshold = float(req.get("pad_threshold", 0))
+            if (
+                challenge not in _VALID_PEER_CHALLENGES
+                or not math.isfinite(pad_threshold)
+                or not 0.5 < pad_threshold <= 1
+                or len(live_sources) != 5
+            ):
+                return build_result(False, "MATCHER_UNAVAILABLE"), 2
+            return (
+                _run_peer_snap_pipeline(
+                    live_sources, challenge, ref_embeddings_b64, ref_sources, runtime,
+                    detector_path, recognizer_path, pad_model, threshold, pad_threshold, emit_embeddings,
+                ),
+                0,
+            )
+
+        if len(live_sources) not in (1, 2, 3):
+            return build_result(False, "MATCHER_UNAVAILABLE"), 2
+        return (
+            _run_compare_pipeline(
+                live_sources, ref_embeddings_b64, ref_sources, runtime,
+                detector_path, recognizer_path, threshold, emit_embeddings,
+            ),
+            0,
+        )
+    except ValueError as exc:
+        if mode in ("validate_profile", "validate_views"):
+            return {"valid": False, "code": str(exc)}, 0
+        return build_result(False, str(exc)), 0
+    except Exception:
+        if mode in ("validate_profile", "validate_views"):
+            return {"valid": False, "code": "MATCHER_UNAVAILABLE"}, 2
+        return build_result(False, "MATCHER_UNAVAILABLE"), 2
+
+
+def _read_line_limited(conn, max_bytes):
+    chunks = []
+    total = 0
+    while total < max_bytes:
+        chunk = conn.recv(min(65536, max_bytes - total))
+        if not chunk:
+            break
+        nl = chunk.find(b"\n")
+        if nl != -1:
+            chunks.append(chunk[:nl])
+            return b"".join(chunks)
+        chunks.append(chunk)
+        total += len(chunk)
+    if total >= max_bytes:
+        raise RuntimeError("Request too large")
+    return b"".join(chunks)
+
+
+def serve_unix_socket(socket_path, idle_unload=300):
+    """Run a single-worker JSON-lines Unix socket server with idle model unloading."""
+    if not hasattr(socket, "AF_UNIX"):
+        sys.stderr.write("AF_UNIX sockets are unsupported on this platform.\n")
+        return 2
+
+    configure_threads()
+    runtime = MatcherRuntime()
+    running = True
+
+    def _stop(_signum, _frame):
+        nonlocal running
+        running = False
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+    parent = os.path.dirname(socket_path)
+    if parent:
+        os.makedirs(parent, mode=0o700, exist_ok=True)
+    if os.path.exists(socket_path):
+        os.unlink(socket_path)
+
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        server.bind(socket_path)
+        os.chmod(socket_path, 0o600)
+        server.listen(32)
+        server.settimeout(5.0)
+        while running:
+            try:
+                conn, _ = server.accept()
+            except socket.timeout:
+                runtime.maybe_unload(idle_unload)
+                continue
+            except OSError:
+                if not running:
+                    break
+                continue
+            try:
+                conn.settimeout(15.0)
+                raw = _read_line_limited(conn, _MAX_SOCKET_REQUEST_BYTES)
+                if raw:
+                    req = json.loads(raw.decode("utf-8"))
+                    payload, _ = handle_request(req, runtime)
+                    conn.sendall((json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8"))
+            except Exception:
+                try:
+                    conn.sendall((json.dumps(build_result(False, "MATCHER_UNAVAILABLE")) + "\n").encode("utf-8"))
+                except Exception:
+                    pass
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+    finally:
+        runtime.unload()
+        try:
+            server.close()
+        except Exception:
+            pass
+        try:
+            if os.path.exists(socket_path):
+                os.unlink(socket_path)
+        except OSError:
+            pass
+    return 0
 
 
 def main():
+    if len(sys.argv) == 2 and sys.argv[1] == "--stdin-json":
+        try:
+            configure_threads()
+            raw = sys.stdin.buffer.read(_MAX_SOCKET_REQUEST_BYTES + 1)
+            if not raw or len(raw) > _MAX_SOCKET_REQUEST_BYTES:
+                print(json.dumps(build_result(False, "MATCHER_UNAVAILABLE")))
+                return 2
+            req = json.loads(raw.decode("utf-8"))
+            payload, exit_code = handle_request(req, MatcherRuntime())
+            print(json.dumps(payload, separators=(",", ":")))
+            return exit_code
+        except Exception:
+            print(json.dumps(build_result(False, "MATCHER_UNAVAILABLE")))
+            return 2
+
+    if len(sys.argv) >= 3 and sys.argv[1] == "--serve":
+        socket_path = sys.argv[2]
+        idle_unload = 300
+        if len(sys.argv) == 5 and sys.argv[3] == "--idle-unload":
+            try:
+                idle_unload = max(0, int(sys.argv[4]))
+            except ValueError:
+                idle_unload = 300
+        return serve_unix_socket(socket_path, idle_unload=idle_unload)
+
     if len(sys.argv) == 5 and sys.argv[1] == "--validate-profile":
         return validate_profile_image(sys.argv[2], sys.argv[3], sys.argv[4])
 
@@ -474,7 +1135,7 @@ def main():
             pad_threshold = float(arguments[3])
         except ValueError:
             pad_threshold = 0
-        if peer_challenge not in ("blink_twice", "turn_left", "turn_right") or not 0.5 < pad_threshold <= 1:
+        if peer_challenge not in _VALID_PEER_CHALLENGES or not 0.5 < pad_threshold <= 1:
             result(False, "MATCHER_UNAVAILABLE")
             return 2
         arguments = arguments[4:]
@@ -507,12 +1168,7 @@ def main():
         return 2
 
     try:
-        cv2.setNumThreads(1)
-        detector = cv2.FaceDetectorYN.create(
-            detector_path, "", (320, 320), score_threshold=0.9,
-            nms_threshold=0.3, top_k=10
-        )
-        recognizer = cv2.FaceRecognizerSF.create(recognizer_path, "")
+        configure_threads()
         if reference_set:
             with open(reference_path, encoding="utf-8") as manifest:
                 reference_paths = json.load(manifest)
@@ -520,44 +1176,27 @@ def main():
                 raise RuntimeError("Invalid reference set")
         else:
             reference_paths = [reference_path]
-        references = [face_feature(path, detector, recognizer, "PROFILE")[0] for path in reference_paths]
+
+        req = {
+            "mode": "attendance" if poses else ("peer_snap" if peer_challenge else "compare"),
+            "detector_model": detector_path,
+            "recognizer_model": recognizer_path,
+            "threshold": threshold,
+            "frame_paths": live_paths,
+            "reference_paths": reference_paths,
+        }
         if poses:
-            pad = cv2.dnn.readNetFromONNX(pad_model)
-            samples = [attendance_sample(path, detector, recognizer, pad) for path in live_paths]
-            verify_attendance(samples, poses, references, recognizer, threshold, pad_threshold)
-            return 0
-        if peer_challenge:
-            pad = cv2.dnn.readNetFromONNX(pad_model)
-            samples = [attendance_sample(path, detector, recognizer, pad) for path in live_paths]
-            verify_peer_snap(samples, peer_challenge, references, recognizer, threshold, pad_threshold)
-            return 0
-        live_features = [face_feature(path, detector, recognizer, "LIVE") for path in live_paths]
-        similarities = [
-            best_reference_score(references, feature, recognizer)
-            for feature, _ in live_features
-        ]
-        if not all(math.isfinite(value) and -1 <= value <= 1 for value in similarities):
-            result(False, "MATCHER_UNAVAILABLE", 0.0, frame_count, False)
-            return 2
-        boxes = [box for _, box in live_features]
-        frame_consistent = True
-        for index, first in enumerate(boxes):
-            for second in boxes[index + 1:]:
-                center_distance = math.hypot(first[0] - second[0], first[1] - second[1])
-                size_delta = max(abs(first[2] - second[2]), abs(first[3] - second[3]))
-                if center_distance > 0.18 or size_delta > 0.20:
-                    frame_consistent = False
+            req["poses"] = poses
+            req["pad_model"] = pad_model
+            req["pad_threshold"] = pad_threshold
+        elif peer_challenge:
+            req["challenge"] = peer_challenge
+            req["pad_model"] = pad_model
+            req["pad_threshold"] = pad_threshold
 
-        # Report the weakest sample, matching the all-frames-must-pass decision.
-        # An average could hide one poor sample behind two stronger ones.
-        similarity = min(similarities)
-        if not frame_consistent:
-            result(False, "LIVE_FRAME_INCONSISTENT", similarity, frame_count, False)
-            return 0
-
-        matched = all(value >= threshold for value in similarities)
-        result(matched, "MATCH" if matched else "BIOMETRIC_MISMATCH", similarity, frame_count, True)
-        return 0
+        payload, exit_code = handle_request(req, MatcherRuntime())
+        print(json.dumps(payload))
+        return exit_code
     except ValueError as exc:
         result(False, str(exc))
         return 0

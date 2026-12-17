@@ -1068,7 +1068,19 @@ function getBioFaceLightControl() {
     return bioFaceLighting;
 }
 
-function stopFaceLoginCapture() {
+var bioFaceGuidancePromise = null;
+function loadBioFaceGuidance(url) {
+    if (!url) return Promise.reject(createWebAuthnError('NotSupportedError', 'Face detection assets are not available.'));
+    if (!bioFaceGuidancePromise) {
+        bioFaceGuidancePromise = import(url).catch(function(err) {
+            bioFaceGuidancePromise = null;
+            throw err;
+        });
+    }
+    return bioFaceGuidancePromise;
+}
+
+function stopFaceLoginCapture(disposeModel) {
     try { bioFaceLighting?.stop?.(); } catch (e) {}
     if (bioFaceStream && typeof bioFaceStream.getTracks === 'function') {
         bioFaceStream.getTracks().forEach(function(track) {
@@ -1076,14 +1088,21 @@ function stopFaceLoginCapture() {
         });
     }
     bioFaceStream = null;
-    if (bioFaceDetector && typeof bioFaceDetector.close === 'function') {
-        try { bioFaceDetector.close(); } catch (e) {}
+    if (disposeModel) {
+        if (bioFaceGuidancePromise) {
+            bioFaceGuidancePromise.then(function(mod) { mod?.disposeDetector?.(); }).catch(function() {});
+        } else if (bioFaceDetector && typeof bioFaceDetector.close === 'function') {
+            try { bioFaceDetector.close(); } catch (e) {}
+        }
+        bioFaceDetector = null;
     }
-    bioFaceDetector = null;
     var video = document.getElementById('bioFaceCameraVideo');
     if (video) video.srcObject = null;
     var canvas = document.getElementById('bioFaceCaptureCanvas');
     if (canvas) canvas.width = 0;
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', function() { stopFaceLoginCapture(true); });
 }
 
 function createWebAuthnError(name, message, extra) {
@@ -2232,7 +2251,20 @@ async function startFaceVerificationLogin(identifier) {
         { icon: 'bi-person-bounding-box' }
     );
 
+    // Preload the local detector module/WASM while checking the database (never touches the camera).
+    var guidanceWarmPromise = faceGuidanceUrl
+        ? loadBioFaceGuidance(faceGuidanceUrl).then(function(mod) {
+            return Promise.resolve(
+                typeof mod.acquireDetector === 'function' ? mod.acquireDetector() : mod.createDetector()
+            ).then(function(detector) {
+                return { guidance: mod, detector: detector };
+            });
+        })
+        : null;
+    if (guidanceWarmPromise) guidanceWarmPromise.catch(function() {});
+
     try {
+        var optionsIssuedAt = performance.now();
         var optFetch = await fetchJsonWithTimeout(faceOptionsUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -2307,10 +2339,10 @@ async function startFaceVerificationLogin(identifier) {
         getBioFaceLightControl()?.start?.(stream);
         updateFaceCaptureStatus('Preparing face detection…', 'Loading camera guidance');
 
-        var guidance = await import(faceGuidanceUrl);
+        var loadedGuidance = await guidanceWarmPromise;
         if (isStaleBiometricAttempt(attemptObj)) return;
-        bioFaceDetector = await guidance.createDetector();
-        if (isStaleBiometricAttempt(attemptObj)) return;
+        var guidance = loadedGuidance.guidance;
+        bioFaceDetector = loadedGuidance.detector;
 
         var frames = await guidance.captureSequence({
             video: video,
@@ -2319,6 +2351,7 @@ async function startFaceVerificationLogin(identifier) {
             poses: optData.face_challenge.poses,
             signal: attemptObj.signal,
             expiresIn: optData.face_challenge.expires_in,
+            startedAt: optionsIssuedAt,
             onGuide: function(message, state, direction) {
                 if (instructionEl && direction && instructionEl.textContent !== direction) {
                     instructionEl.textContent = direction;

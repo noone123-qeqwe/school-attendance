@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use Symfony\Component\Process\Process;
-
 class ProfileFaceEnrollmentService
 {
     /** Validate all views in one model process; do not trust pose labels from the browser. */
@@ -27,23 +25,15 @@ class ProfileFaceEnrollmentService
         if ($threshold === false || !is_finite($threshold) || $threshold <= 0 || $threshold > 1) {
             return $this->failure('MATCHER_UNAVAILABLE');
         }
-        $paths = [];
         try {
-            foreach ($views as $jpeg) {
-                $path = tempnam(sys_get_temp_dir(), 'face_pose_');
-                if ($path === false) return $this->failure('MATCHER_UNAVAILABLE');
-                $paths[] = $path;
-                if (file_put_contents($path, $jpeg) !== strlen($jpeg)) return $this->failure('MATCHER_UNAVAILABLE');
-            }
-            $process = new Process([
-                config('face_match.python'), base_path('scripts/match_profile_face.py'),
-                '--validate-views', ...$paths, config('face_match.detector_model'),
-                config('face_match.recognizer_model'), (string) $threshold,
-            ]);
-            $process->setTimeout(20);
-            $process->run(null, ['OMP_NUM_THREADS' => '1', 'OPENBLAS_NUM_THREADS' => '1']);
-            $result = json_decode(trim($process->getOutput()), true);
-            if (!$process->isSuccessful() || !is_array($result)) return $this->failure('MATCHER_UNAVAILABLE');
+            $result = app(FaceMatcherProcess::class)->run([
+                'mode' => 'validate_views',
+                'frames_b64' => array_values(array_map('base64_encode', $views)),
+                'detector_model' => (string) config('face_match.detector_model'),
+                'recognizer_model' => (string) config('face_match.recognizer_model'),
+                'threshold' => (float) $threshold,
+            ], 20);
+            if (!is_array($result)) return $this->failure('MATCHER_UNAVAILABLE');
             if (($result['valid'] ?? false) === true && ($result['code'] ?? '') === 'PROFILE_READY') {
                 return ['valid' => true, 'code' => 'PROFILE_READY', 'message' => ''];
             }
@@ -53,8 +43,6 @@ class ProfileFaceEnrollmentService
             return $this->failure(in_array($result['code'] ?? '', $allowed, true) ? $result['code'] : 'MATCHER_UNAVAILABLE');
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
-        } finally {
-            foreach ($paths as $path) @unlink($path);
         }
     }
 
@@ -68,30 +56,15 @@ class ProfileFaceEnrollmentService
             return $this->failure('PROFILE_IMAGE_UNREADABLE');
         }
 
-        $temporaryPath = tempnam(sys_get_temp_dir(), 'face_enroll_');
-        if ($temporaryPath === false) {
-            return $this->failure('MATCHER_UNAVAILABLE');
-        }
-
         try {
-            if (file_put_contents($temporaryPath, $normalizedJpeg) !== strlen($normalizedJpeg)) {
-                return $this->failure('MATCHER_UNAVAILABLE');
-            }
-
-            $process = new Process([
-                config('face_match.python'),
-                base_path('scripts/match_profile_face.py'),
-                '--validate-profile',
-                $temporaryPath,
-                config('face_match.detector_model'),
-                config('face_match.recognizer_model'),
-            ]);
-            $process->setTimeout(12);
-            $process->run(null, ['OMP_NUM_THREADS' => '1', 'OPENBLAS_NUM_THREADS' => '1']);
-
-            $result = json_decode(trim($process->getOutput()), true);
+            $result = app(FaceMatcherProcess::class)->run([
+                'mode' => 'validate_profile',
+                'image_b64' => base64_encode($normalizedJpeg),
+                'detector_model' => (string) config('face_match.detector_model'),
+                'recognizer_model' => (string) config('face_match.recognizer_model'),
+            ], 12);
             $code = is_array($result) ? (string) ($result['code'] ?? '') : '';
-            if ($code === 'PROFILE_READY' && $process->isSuccessful() && ($result['valid'] ?? false) === true) {
+            if ($code === 'PROFILE_READY' && ($result['valid'] ?? false) === true) {
                 return ['valid' => true, 'code' => 'PROFILE_READY', 'message' => ''];
             }
 
@@ -100,15 +73,13 @@ class ProfileFaceEnrollmentService
                 'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY',
                 'MATCHER_UNAVAILABLE',
             ];
-            if (!$process->isSuccessful() || !in_array($code, $allowedCodes, true)) {
+            if (!in_array($code, $allowedCodes, true)) {
                 $code = 'MATCHER_UNAVAILABLE';
             }
 
             return $this->failure($code);
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
-        } finally {
-            @unlink($temporaryPath);
         }
     }
 

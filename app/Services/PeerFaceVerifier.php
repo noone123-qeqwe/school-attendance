@@ -7,7 +7,6 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
-use Symfony\Component\Process\Process;
 
 /** Verifies classmate live frames using either a configured HTTPS microservice or local OpenCV models. */
 class PeerFaceVerifier
@@ -141,85 +140,70 @@ class PeerFaceVerifier
             return ['accepted' => false, 'reason' => 'face_mismatch'];
         }
 
-        $references = app(ProfileFacePhotoService::class)->cameraReferences($subject);
-        if ($references === []) {
+        $embeddingCache = app(FaceReferenceEmbeddingCache::class);
+        $meta = $embeddingCache->metadata((int) $subject->id, true);
+        if ($meta === null) {
             throw new RuntimeException('Subject camera face references unavailable.');
         }
 
-        $dir = storage_path('app/private/face-match-tmp/' . bin2hex(random_bytes(16)));
-        if (!@mkdir($dir, 0700, true) && !is_dir($dir)) {
-            throw new RuntimeException('Unable to prepare temporary verification directory.');
+        $cachedEmbeddings = $embeddingCache->get((int) $subject->id, $meta['version']);
+        $references = [];
+        if ($cachedEmbeddings === null) {
+            $references = app(ProfileFacePhotoService::class)->cameraReferences($subject);
+            if ($references === []) {
+                throw new RuntimeException('Subject camera face references unavailable.');
+            }
         }
 
-        try {
-            $refPaths = [];
-            foreach ($references as $index => $bytes) {
-                $path = $dir . '/ref-' . $index . '.jpg';
-                file_put_contents($path, $bytes);
-                @chmod($path, 0600);
-                $refPaths[] = $path;
-            }
-            $manifestPath = $dir . '/references.json';
-            file_put_contents($manifestPath, json_encode($refPaths));
-            @chmod($manifestPath, 0600);
-
-            $framePaths = [];
-            foreach (array_values($frames) as $i => $frame) {
-                $path = $dir . '/live-' . $i . '.jpg';
-                file_put_contents($path, $frame->get());
-                @chmod($path, 0600);
-                $framePaths[] = $path;
-            }
-
-            $threshold = (string) config('peer_snap.local_match_threshold', config('face_match.threshold', 0.363));
-            $padThreshold = (string) config('peer_snap.pad_threshold', 0.90);
-
-            $process = new Process([
-                (string) config('face_match.python'),
-                base_path('scripts/match_profile_face.py'),
-                '--peer-snap',
-                (string) $attempt->challenge,
-                (string) config('face_match.attendance_pad_model'),
-                $padThreshold,
-                '--reference-set',
-                $manifestPath,
-                ...$framePaths,
-                (string) config('face_match.detector_model'),
-                (string) config('face_match.recognizer_model'),
-                $threshold,
-            ]);
-            $process->setTimeout(25);
-            $process->run(null, ['OMP_NUM_THREADS' => '1', 'OPENBLAS_NUM_THREADS' => '1']);
-
-            $result = json_decode(trim($process->getOutput()), true);
-            if (!$process->isSuccessful() || !is_array($result) || !is_bool($result['match'] ?? null)) {
-                throw new RuntimeException('Local peer face matcher failed.');
-            }
-
-            $code = (string) ($result['code'] ?? 'MATCHER_UNAVAILABLE');
-            if ($code === 'MATCHER_UNAVAILABLE' || str_starts_with($code, 'PROFILE_')) {
-                throw new RuntimeException('Local peer face matcher unavailable: ' . $code);
-            }
-
-            if ($result['match'] === true && $code === 'MATCH' && ($result['liveness_passed'] ?? false) === true) {
-                return ['accepted' => true, 'reason' => null];
-            }
-
-            $reason = match ($code) {
-                'LIVE_FACE_NOT_FOUND', 'LIVE_MULTIPLE_FACES' => 'face_count',
-                'LIVE_IMAGE_UNREADABLE', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_TOO_SMALL',
-                'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION',
-                'INCOMPLETE_MULTI_FRAME_CAPTURE' => 'image_quality',
-                'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN', 'LIVE_POSE_MISMATCH', 'LIVE_FRAME_INCONSISTENT' => 'liveness',
-                default => 'face_mismatch',
-            };
-
-            return ['accepted' => false, 'reason' => $reason];
-        } finally {
-            foreach (glob($dir . '/*') ?: [] as $file) {
-                @unlink($file);
-            }
-            @rmdir($dir);
+        $framesB64 = [];
+        foreach (array_values($frames) as $frame) {
+            $framesB64[] = base64_encode($frame->get());
         }
+
+        $payload = [
+            'mode' => 'peer_snap',
+            'challenge' => (string) $attempt->challenge,
+            'pad_model' => (string) config('face_match.attendance_pad_model'),
+            'pad_threshold' => (float) config('peer_snap.pad_threshold', 0.90),
+            'detector_model' => (string) config('face_match.detector_model'),
+            'recognizer_model' => (string) config('face_match.recognizer_model'),
+            'threshold' => (float) config('peer_snap.local_match_threshold', config('face_match.threshold', 0.363)),
+            'frames_b64' => $framesB64,
+        ];
+        if ($cachedEmbeddings !== null) {
+            $payload['reference_embeddings'] = $cachedEmbeddings;
+        } else {
+            $payload['references_b64'] = array_map('base64_encode', $references);
+            $payload['emit_reference_embeddings'] = true;
+        }
+
+        $result = app(FaceMatcherProcess::class)->run($payload, 25);
+        if (!is_array($result) || !is_bool($result['match'] ?? null)) {
+            throw new RuntimeException('Local peer face matcher failed.');
+        }
+
+        if ($cachedEmbeddings === null && is_array($result['computed_reference_embeddings'] ?? null)) {
+            $embeddingCache->put((int) $subject->id, $meta['version'], $result['computed_reference_embeddings']);
+        }
+
+        $code = (string) ($result['code'] ?? 'MATCHER_UNAVAILABLE');
+        if ($code === 'MATCHER_UNAVAILABLE' || str_starts_with($code, 'PROFILE_')) {
+            throw new RuntimeException('Local peer face matcher unavailable: ' . $code);
+        }
+
+        if ($result['match'] === true && $code === 'MATCH' && ($result['liveness_passed'] ?? false) === true) {
+            return ['accepted' => true, 'reason' => null];
+        }
+
+        $reason = match ($code) {
+            'LIVE_FACE_NOT_FOUND', 'LIVE_MULTIPLE_FACES' => 'face_count',
+            'LIVE_IMAGE_UNREADABLE', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_TOO_SMALL',
+            'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION',
+            'INCOMPLETE_MULTI_FRAME_CAPTURE' => 'image_quality',
+            'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN', 'LIVE_POSE_MISMATCH', 'LIVE_FRAME_INCONSISTENT' => 'liveness',
+            default => 'face_mismatch',
+        };
+
+        return ['accepted' => false, 'reason' => $reason];
     }
 }

@@ -13,4 +13,17 @@ class ProfileFacePhoto extends Model
     protected $fillable = ['user_id', 'image_ciphertext', 'mime_type', 'source_path'];
 
     protected $hidden = ['image_ciphertext'];
+
+    protected static function booted(): void
+    {
+        $invalidate = static function (self $photo): void {
+            $userId = (int) $photo->getKey();
+            if ($userId > 0) {
+                app(\App\Services\FaceReferenceEmbeddingCache::class)->forget($userId);
+            }
+        };
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+    }
 }

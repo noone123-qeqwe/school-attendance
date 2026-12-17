@@ -8,13 +8,66 @@ export const directions = {
     down: 'Tilt your chin slightly down.',
 };
 
+let runtimePromise = null;
+let detectorPromise = null;
+let activeDetector = null;
+let lastVideoTimestampMs = 0;
+
+function getVisionRuntime() {
+    if (!runtimePromise) {
+        runtimePromise = FilesetResolver.forVisionTasks('/face-guidance/v1').catch(error => {
+            runtimePromise = null;
+            throw error;
+        });
+    }
+    return runtimePromise;
+}
+
 export async function createDetector() {
-    const runtime = await FilesetResolver.forVisionTasks('/face-guidance/v1');
+    const runtime = await getVisionRuntime();
     return FaceDetector.createFromOptions(runtime, {
         baseOptions: { modelAssetPath: '/face-guidance/v1/blaze-face-short-range.tflite' },
         runningMode: 'VIDEO',
         minDetectionConfidence: 0.70,
     });
+}
+
+export function acquireDetector() {
+    if (!detectorPromise) {
+        detectorPromise = createDetector().then(instance => {
+            activeDetector = instance;
+            return instance;
+        }).catch(error => {
+            detectorPromise = null;
+            activeDetector = null;
+            throw error;
+        });
+    }
+    return detectorPromise;
+}
+
+export function warmupDetector() {
+    acquireDetector().catch(() => {});
+}
+
+export function disposeDetector() {
+    const pending = detectorPromise;
+    detectorPromise = null;
+    if (activeDetector) {
+        try { activeDetector.close(); } catch (_) {}
+        activeDetector = null;
+        return;
+    }
+    if (pending) {
+        pending.then(instance => {
+            try { instance?.close?.(); } catch (_) {}
+        }).catch(() => {});
+    }
+}
+
+export function nextVideoTimestamp(now = performance.now()) {
+    lastVideoTimestampMs = Math.max(now, lastVideoTimestampMs + 1);
+    return lastVideoTimestampMs;
 }
 
 function poseFromEyes(keypoints, width, height) {
@@ -111,30 +164,69 @@ export function drawPreview(video, canvas, ctx) {
         width, height, 0, 0, targetWidth, targetHeight);
 }
 
-export async function captureSequence({ video, canvas, detector, poses, signal, expiresIn, onGuide, onProgress }) {
+function waitWithSignal(ms, signal) {
+    if (ms <= 0) return Promise.resolve();
+    if (signal?.aborted) return Promise.reject(signal.reason || new DOMException('Aborted', 'AbortError'));
+    return new Promise((resolve, reject) => {
+        const onAbort = () => {
+            clearTimeout(timer);
+            reject(signal.reason || new DOMException('Aborted', 'AbortError'));
+        };
+        const timer = setTimeout(() => {
+            signal?.removeEventListener('abort', onAbort);
+            resolve();
+        }, ms);
+        signal?.addEventListener('abort', onAbort, { once: true });
+    });
+}
+
+export async function captureSequence({ video, canvas, detector, poses, signal, expiresIn, onGuide, onProgress, startedAt }) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('Camera capture is unavailable. Use another verification method.');
-    const deadline = performance.now() + expiresIn * 1000;
+    const sequenceStart = typeof startedAt === 'number' && Number.isFinite(startedAt) ? startedAt : performance.now();
+    const deadline = sequenceStart + expiresIn * 1000;
+    const TARGET_INTERVAL_MS = 95;
+    const MIN_IDLE_MS = 35;
+    const MIN_FRAME_GAP_MS = 110;
+    const SERVER_MIN_ELAPSED_MS = 3600;
     let front = null;
     let completed = 0;
     let previousVideoTime = -1;
+    let lastGuideKey = '';
+    const emitGuide = (message, state, instruction) => {
+        const key = state + '|' + instruction + '|' + message;
+        if (key === lastGuideKey) return;
+        lastGuideKey = key;
+        onGuide(message, state, instruction);
+    };
     const captures = [];
     for (const step of captureSteps(poses)) {
+        const holdMs = step.transition ? 120 : 220;
         let stableSince = 0;
         let last = null;
         let lastCapture = 0;
+        let nextDelay = TARGET_INTERVAL_MS;
+        let firstCheck = true;
         const frames = [];
         const instruction = step.transition ? 'Return to the center.' : directions[step.pose];
-        onGuide('Looking for your face.', 'searching', instruction);
+        emitGuide('Looking for your face.', 'searching', instruction);
         while (frames.length < step.count) {
-            await new Promise(resolve => setTimeout(resolve, 135));
+            if (!firstCheck || video.readyState < 2 || video.currentTime === previousVideoTime) {
+                await waitWithSignal(nextDelay, signal);
+            }
+            firstCheck = false;
             signal.throwIfAborted();
             const now = performance.now();
             if (now >= deadline) throw new Error('The camera check timed out. Try again or ask your teacher for help.');
-            if (video.readyState < 2 || video.currentTime === previousVideoTime) continue;
+            if (video.readyState < 2 || video.currentTime === previousVideoTime) {
+                nextDelay = 50;
+                continue;
+            }
             previousVideoTime = video.currentTime;
             drawPreview(video, canvas, ctx);
-            const { detections } = detector.detectForVideo(canvas, now);
+            const { detections } = detector.detectForVideo(canvas, nextVideoTimestamp(now));
+            const detectElapsed = performance.now() - now;
+            nextDelay = Math.max(MIN_IDLE_MS, TARGET_INTERVAL_MS - detectElapsed);
             const sample = detections.length === 1 ? inspectFace(canvas, ctx, detections[0]) : {
                 message: detections.length > 1 ? 'Only one person should be in the frame.' : 'Center your face in the oval.',
             };
@@ -142,7 +234,7 @@ export async function captureSequence({ video, canvas, detector, poses, signal, 
                 stableSince = 0;
                 last = null;
                 frames.length = 0;
-                onGuide(sample.message || 'Face detected.', sample.message ? 'searching' : 'detected', instruction);
+                emitGuide(sample.message || 'Face detected.', sample.message ? 'searching' : 'detected', instruction);
                 continue;
             }
 
@@ -152,11 +244,11 @@ export async function captureSequence({ video, canvas, detector, poses, signal, 
                 frames.length = 0;
             }
             last = sample;
-            onGuide('Face detected. Hold steady.', 'detected', instruction);
-            if (now - stableSince < 430 || now - lastCapture < 190) continue;
-            let frame = canvas.toDataURL('image/jpeg', 0.86);
+            emitGuide('Face detected. Hold steady.', 'detected', instruction);
+            if (now - stableSince < holdMs || now - lastCapture < MIN_FRAME_GAP_MS) continue;
+            let frame = canvas.toDataURL('image/jpeg', 0.78);
             if (frame.length > 210000) {
-                frame = canvas.toDataURL('image/jpeg', 0.78);
+                frame = canvas.toDataURL('image/jpeg', 0.70);
             }
             if (!frame.startsWith('data:image/jpeg;base64,') || frame.length > 240000) {
                 throw new Error('The camera frame could not be captured. Try again or use device verification.');
@@ -170,6 +262,10 @@ export async function captureSequence({ video, canvas, detector, poses, signal, 
             completed++;
             onProgress(completed, step.pose);
         }
+    }
+    const remainingFloor = SERVER_MIN_ELAPSED_MS - (performance.now() - sequenceStart);
+    if (remainingFloor > 0 && performance.now() + remainingFloor < deadline) {
+        await waitWithSignal(remainingFloor, signal);
     }
     return captures;
 }

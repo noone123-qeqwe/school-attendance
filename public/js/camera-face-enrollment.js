@@ -104,7 +104,7 @@
                 captureFeedbackTimer = null;
             }, 400);
         }
-        function stopCamera() {
+        function stopCamera(disposeModel = false) {
             if (scanTimer !== null) window.clearTimeout(scanTimer);
             scanTimer = null;
             scanInFlight = false;
@@ -114,7 +114,13 @@
             if (stream) stream.getTracks().forEach(track => track.stop());
             stream = null;
             video.srcObject = null;
-            try { detector?.close(); } catch (_) { /* The detector may already have failed. */ }
+            if (disposeModel) {
+                if (typeof guidance?.disposeDetector === 'function') {
+                    guidance.disposeDetector();
+                } else {
+                    try { detector?.close(); } catch (_) { /* The detector may already have failed. */ }
+                }
+            }
             detector = null;
             context = null;
         }
@@ -214,7 +220,10 @@
                 if (video.readyState < 2 || video.currentTime === previousVideoTime) return;
                 previousVideoTime = video.currentTime;
                 guidance.drawPreview(video, canvas, context);
-                const { detections } = detector.detectForVideo(canvas, performance.now());
+                const ts = typeof guidance.nextVideoTimestamp === 'function'
+                    ? guidance.nextVideoTimestamp(performance.now())
+                    : performance.now();
+                const { detections } = detector.detectForVideo(canvas, ts);
                 const index = Object.keys(views).length;
                 const [pose, , poseLabel] = poses[index];
                 const sample = detections.length === 1 ? guidance.inspectFace(canvas, context, detections[0]) : {
@@ -258,6 +267,13 @@
             root.dataset.phase = 'opening';
             visible(cancel, true);
             setStatus('Requesting camera access…');
+            const guidanceReady = import(root.dataset.guidanceUrl).then(async module => ({
+                module,
+                loadedDetector: await (typeof module.acquireDetector === 'function'
+                    ? module.acquireDetector()
+                    : module.createDetector()),
+            }));
+            guidanceReady.catch(() => {});
             try {
                 const opened = await navigator.mediaDevices.getUserMedia({
                     audio: false,
@@ -292,13 +308,10 @@
             setStatus('Loading automatic face capture…');
             instruction.focus({ preventScroll: true });
             try {
-                const module = await import(root.dataset.guidanceUrl);
-                if (attempt !== requestId) return;
                 const canvasContext = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
                 if (!canvasContext) throw new Error('Camera capture is unavailable.');
-                const loadedDetector = await module.createDetector();
+                const { module, loadedDetector } = await guidanceReady;
                 if (attempt !== requestId) {
-                    loadedDetector.close();
                     return;
                 }
                 guidance = module;
@@ -377,6 +390,7 @@
             const captureInProgress = Boolean(stream) || start.disabled || Object.keys(views).length > 0;
             requestId++;
             reset();
+            stopCamera(true);
             if (captureInProgress) setStatus('Capture closed. Open the camera to begin again.');
         });
         progress();

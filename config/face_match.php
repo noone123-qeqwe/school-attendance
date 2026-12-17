@@ -5,6 +5,10 @@ return [
     'detector_model' => env('FACE_MATCH_DETECTOR_MODEL', '/opt/face-models/yunet.onnx'),
     'recognizer_model' => env('FACE_MATCH_RECOGNIZER_MODEL', '/opt/face-models/sface.onnx'),
     'attendance_pad_model' => env('FACE_ATTENDANCE_PAD_MODEL', '/opt/face-models/anti-spoof-mn3.onnx'),
+    'daemon_socket' => env('FACE_MATCH_DAEMON_SOCKET', ''),
+    'daemon_idle_unload' => max(30, (int) env('FACE_MATCH_IDLE_UNLOAD', 300)),
+    'threads' => (string) env('FACE_MATCH_THREADS', '1'),
+    'reference_cache_ttl' => max(0, (int) env('FACE_MATCH_REFERENCE_CACHE_TTL', 86400)),
     'attendance_enabled' => (bool) env('FACE_ATTENDANCE_LIVENESS_ENABLED', false),
     'attendance_pad_threshold' => env('FACE_ATTENDANCE_PAD_THRESHOLD', 0.90),
     'threshold' => (function () {

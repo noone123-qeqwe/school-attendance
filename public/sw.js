@@ -3,6 +3,8 @@ const CACHE_VERSION = 'v20261217005';
 const CACHE_NAME = `attendance-${CACHE_VERSION}`;
 const STATIC_CACHE_NAME = CACHE_NAME;
 const RUNTIME_CACHE_NAME = `attendance-runtime-${CACHE_VERSION}`;
+// Versioned MediaPipe WASM + TFLite assets (~3.4 MB gzipped) are immutable; keep across app bumps.
+const FACE_GUIDANCE_CACHE_NAME = 'attendance-face-guidance-v1';
 const FALLBACK_IMAGE = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24" fill="none" stroke="%23CFA46F" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
 
 // Core essential resources to pre-cache on install (lean footprint; heavy & role-specific assets cache on demand)
@@ -56,6 +58,7 @@ function isValidAssetResponse(url, networkResponse, { allowOpaque = true } = {})
         const contentType = getHeaderLower(networkResponse, 'Content-Type');
         const pathname = url && url.pathname ? url.pathname.toLowerCase() : '';
         if ((pathname.endsWith('.js') || pathname.endsWith('.mjs') || pathname.endsWith('.css')
+            || pathname.endsWith('.wasm') || pathname.endsWith('.tflite')
             || /\.(png|jpe?g|webp|gif|svg|ico)$/.test(pathname)) && contentType.startsWith('text/html')) {
             return false;
         }
@@ -199,6 +202,29 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // 1b. Immutable versioned face-guidance WASM/TFLite assets -> Cache-First (survives app updates)
+    if (url.pathname.startsWith('/face-guidance/v1/')) {
+        event.respondWith(
+            caches.match(request).then((cachedResponse) => {
+                if (cachedResponse) {
+                    return cachedResponse;
+                }
+                return fetch(request).then((networkResponse) => {
+                    if (isValidAssetResponse(url, networkResponse, { allowOpaque: false })) {
+                        const responseToCache = networkResponse.clone();
+                        caches.open(FACE_GUIDANCE_CACHE_NAME).then((cache) => cache.put(request, responseToCache)).catch(() => {});
+                    }
+                    return networkResponse;
+                }).catch(() => {
+                    return typeof Response !== 'undefined' && typeof Response.error === 'function'
+                        ? Response.error()
+                        : new Response('', { status: 503, statusText: 'Offline' });
+                });
+            })
+        );
+        return;
+    }
+
     // 2. Static Assets (CSS, JS, Web Fonts) -> Stale-While-Revalidate
     const isStyleOrScript = (
         url.pathname.startsWith('/css/') ||
@@ -286,7 +312,7 @@ self.addEventListener('message', (event) => {
     }
     if (action === 'clearCache' || action === 'CLEAR_CACHE') {
         const keepCurrent = event.data.keepCurrent === true;
-        const validCaches = [STATIC_CACHE_NAME, RUNTIME_CACHE_NAME];
+        const validCaches = [STATIC_CACHE_NAME, RUNTIME_CACHE_NAME, FACE_GUIDANCE_CACHE_NAME];
         caches.keys().then((keys) => {
             return Promise.all(
                 keys

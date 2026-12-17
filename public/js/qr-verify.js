@@ -764,10 +764,10 @@ async function submitAttendance(payload, signal) {
                 setCameraStatus(response.face_verified ? 'Liveness and identity verified' : 'Attendance already recorded', '');
                 showMsg('ok', response.face_verified ? 'Attendance recorded.' : 'Attendance was already recorded.');
 
+                stopCamera();
                 setTimeout(function() {
-                    stopCamera();
                     window.location.href = response.redirect || '/home';
-                }, 800);
+                }, 250);
             } else {
                 setIcon('#f0fdf4', 'bi bi-fingerprint', '#16a34a');
                 document.getElementById('vTitle').textContent = 'Identity Verified';
@@ -921,9 +921,27 @@ async function showFingerprintReady() {
     btn.style.display = 'flex';
 }
 
+let faceGuidanceModulePromise = null;
+function loadFaceGuidance() {
+    if (!FACE_GUIDANCE_URL) return Promise.reject(new Error('Face detection assets are not available.'));
+    if (!faceGuidanceModulePromise) {
+        faceGuidanceModulePromise = import(FACE_GUIDANCE_URL).catch(err => {
+            faceGuidanceModulePromise = null;
+            throw err;
+        });
+    }
+    return faceGuidanceModulePromise;
+}
+
+function warmFaceGuidance() {
+    if (!FACE_GUIDANCE_URL) return;
+    loadFaceGuidance().then(mod => mod?.warmupDetector?.()).catch(() => {});
+}
+
 function showFaceIntro() {
     fingerprintController?.abort();
     stopCamera();
+    warmFaceGuidance();
     document.getElementById('faceScanArea').style.display = 'block';
     document.getElementById('faceAttendanceNotice').hidden = false;
     document.getElementById('faceCapturePanel').hidden = true;
@@ -958,11 +976,35 @@ async function startFaceScan() {
     status.textContent = 'Liveness check pending';
     setCameraStatus('Starting camera…', 'searching');
 
-    let detector;
     try {
         if (!navigator.mediaDevices?.getUserMedia) {
             throw new Error('This browser cannot open the camera. Use device verification or ask your teacher for help.');
         }
+
+        // Overlap camera initialization, MediaPipe detector startup, and challenge fetch.
+        const devKey = typeof window.getOrCreateDeviceKey === 'function' ? window.getOrCreateDeviceKey() : '';
+        const guidanceReady = loadFaceGuidance().then(async mod => ({
+            guidance: mod,
+            detector: await (typeof mod.acquireDetector === 'function' ? mod.acquireDetector() : mod.createDetector()),
+        }));
+        const optionsIssuedAt = performance.now();
+        const optionsReady = fetch(__QR_CFG__.routes?.verifyOptions || '/qr/verify-options', {
+            method: 'POST',
+            credentials: 'same-origin',
+            signal,
+            headers: {
+                'X-CSRF-TOKEN': getVerifyCsrfToken(),
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                ...(devKey ? { 'X-Device-Key': devKey, 'X-Device-Fingerprint': devKey } : {}),
+            },
+            body: JSON.stringify({ token: QR_TOKEN, biometric_method: 'face' }),
+        }).then(async response => ({
+            response,
+            options: await response.json().catch(() => ({})),
+        }));
+        guidanceReady.catch(() => {});
+        optionsReady.catch(() => {});
 
         const stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
@@ -981,27 +1023,10 @@ async function startFaceScan() {
         signal.throwIfAborted();
         faceLighting?.start(stream);
         setCameraStatus('Preparing face detection…', 'searching');
-        const guidance = await import(FACE_GUIDANCE_URL);
-        signal.throwIfAborted();
-        detector = await guidance.createDetector();
-        signal.throwIfAborted();
 
-        const devKey = typeof window.getOrCreateDeviceKey === 'function' ? window.getOrCreateDeviceKey() : '';
-        const response = await fetch(__QR_CFG__.routes?.verifyOptions || '/qr/verify-options', {
-            method: 'POST',
-            credentials: 'same-origin',
-            signal,
-            headers: {
-                'X-CSRF-TOKEN': getVerifyCsrfToken(),
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                ...(devKey ? { 'X-Device-Key': devKey, 'X-Device-Fingerprint': devKey } : {}),
-            },
-            body: JSON.stringify({ token: QR_TOKEN, biometric_method: 'face' }),
-        });
-        const options = await response.json().catch(() => ({}));
-        if (options.gps_config) syncGeofenceConfig(options.gps_config);
+        const [{ guidance, detector }, { response, options }] = await Promise.all([guidanceReady, optionsReady]);
         signal.throwIfAborted();
+        if (options.gps_config) syncGeofenceConfig(options.gps_config);
         const challenge = options.face_challenge;
         if (!response.ok || !challenge?.id || challenge.poses?.length !== 5 || !challenge.expires_in) {
             throw new Error(options.message || 'Unable to start the camera check. Please scan the QR again.');
@@ -1013,6 +1038,7 @@ async function startFaceScan() {
             poses: challenge.poses,
             signal,
             expiresIn: challenge.expires_in,
+            startedAt: optionsIssuedAt,
             onGuide(message, state, direction) {
                 if (instruction.textContent !== direction) instruction.textContent = direction;
                 setCameraStatus(message, state);
@@ -1049,8 +1075,6 @@ async function startFaceScan() {
                 : (error instanceof TypeError ? 'The camera check could not connect. Try again or use device verification.' : error.message);
             handleFaceError(message || 'The camera check could not start. Try again or use device verification.');
         }
-    } finally {
-        detector?.close();
     }
 }
 
@@ -1074,7 +1098,8 @@ function setCameraStatus(text, state) {
     const message = document.getElementById('cameraStatusText');
     if (message && message.textContent !== text) message.textContent = text;
     const dot = document.getElementById('cameraStatusDot');
-    if (dot) dot.className = 'status-dot ' + (state || '');
+    const nextClass = 'status-dot ' + (state || '');
+    if (dot && dot.className !== nextClass) dot.className = nextClass;
 }
 
 function resetFaceSubmission() {
@@ -1100,7 +1125,12 @@ function handleFaceError(message, code) {
     document.getElementById('vMsg').textContent = message;
 }
 
-window.addEventListener('pagehide', stopCamera);
+window.addEventListener('pagehide', function () {
+    stopCamera();
+    if (faceGuidanceModulePromise) {
+        faceGuidanceModulePromise.then(mod => mod?.disposeDetector?.()).catch(() => {});
+    }
+});
 document.addEventListener('visibilitychange', function () {
     if (document.hidden && faceAttempt && activeStream && !faceSubmitting) {
         handleFaceError('The camera paused when you left this page. Start a new check to continue.');

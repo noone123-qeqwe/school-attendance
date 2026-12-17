@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
-use Symfony\Component\Process\Process;
 
 class LiveProfileFaceMatcher
 {
@@ -43,21 +42,47 @@ class LiveProfileFaceMatcher
 
     private function compareFrameSet(User $user, array $liveFrames, bool $requireConsistency, ?array $poses = null): array
     {
-        $photos = app(ProfileFacePhotoService::class);
-        $references = $poses === null ? $photos->referenceImages($user) : $photos->cameraReferences($user);
-        if ($references === []) {
-            return $this->failure('NO_PROFILE_PHOTO');
+        $cameraOnly = $poses !== null;
+        $embeddingCache = app(FaceReferenceEmbeddingCache::class);
+        $meta = $embeddingCache->metadata((int) $user->id, $cameraOnly);
+        $cacheEligible = $meta !== null && (
+            $cameraOnly
+            || $meta['source_path'] === 'camera-face-enrollment'
+            || hash_equals($meta['source_path'], (string) $user->profile_image)
+        );
+        $cachedEmbeddings = $cacheEligible ? $embeddingCache->get((int) $user->id, $meta['version']) : null;
+        $references = [];
+
+        if ($cachedEmbeddings === null) {
+            if ($cameraOnly && $meta === null) {
+                return $this->failure('NO_PROFILE_PHOTO');
+            }
+            $photos = app(ProfileFacePhotoService::class);
+            $references = $cameraOnly ? $photos->cameraReferences($user) : $photos->referenceImages($user);
+            if ($references === []) {
+                return $this->failure('NO_PROFILE_PHOTO');
+            }
+            if (!$cameraOnly && !$cacheEligible) {
+                $meta = $embeddingCache->metadata((int) $user->id, false);
+                $cacheEligible = $meta !== null && (
+                    $meta['source_path'] === 'camera-face-enrollment'
+                    || hash_equals($meta['source_path'], (string) $user->profile_image)
+                );
+            }
         }
 
         $liveBytes = [];
+        $liveBase64 = [];
         foreach ($liveFrames as $frame) {
-            $bytes = $this->decodeLiveFrame($frame);
-            if ($bytes === null) {
+            $decoded = $this->decodeLiveFrame($frame);
+            if ($decoded === null) {
                 return $this->failure('INVALID_LIVE_FRAME');
             }
-            $liveBytes[] = $bytes;
+            $liveBytes[] = $decoded['bytes'];
+            $liveBase64[] = $decoded['b64'];
         }
-        if ($poses !== null && !$this->freshEvidence($user, $liveBytes)) {
+        $frameHashes = array_map(static fn (string $bytes): string => hash('sha256', $bytes), $liveBytes);
+        if ($cameraOnly && !$this->freshEvidence($user, $frameHashes)) {
             return $this->failure('LIVENESS_FAILED');
         }
 
@@ -66,61 +91,36 @@ class LiveProfileFaceMatcher
             return $this->failure('MATCHER_UNAVAILABLE');
         }
 
-        $temporaryPaths = [];
         try {
-            $referencePaths = [];
-            foreach ($references as $reference) {
-                $path = tempnam(sys_get_temp_dir(), 'face_ref_');
-                if ($path === false) return $this->failure('MATCHER_UNAVAILABLE');
-                $temporaryPaths[] = $path;
-                $referencePaths[] = $path;
-                if (file_put_contents($path, $reference) !== strlen($reference)) return $this->failure('MATCHER_UNAVAILABLE');
-            }
-            $referencePath = $referencePaths[0];
-            $referenceOptions = [];
-            if (count($referencePaths) > 1) {
-                $referencePath = tempnam(sys_get_temp_dir(), 'face_refs_');
-                if ($referencePath === false) return $this->failure('MATCHER_UNAVAILABLE');
-                $temporaryPaths[] = $referencePath;
-                $manifest = json_encode($referencePaths, JSON_THROW_ON_ERROR);
-                if (file_put_contents($referencePath, $manifest) !== strlen($manifest)) return $this->failure('MATCHER_UNAVAILABLE');
-                $referenceOptions = ['--reference-set'];
-            }
-
-            $framePaths = [];
-            foreach ($liveBytes as $bytes) {
-                $framePath = tempnam(sys_get_temp_dir(), 'face_live_');
-                if ($framePath === false) {
-                    return $this->failure('MATCHER_UNAVAILABLE');
-                }
-                $temporaryPaths[] = $framePath;
-                $framePaths[] = $framePath;
-
-                if (file_put_contents($framePath, $bytes) !== strlen($bytes)) {
-                    return $this->failure('MATCHER_UNAVAILABLE');
-                }
-            }
-
-            $attendanceOptions = $poses === null ? [] : [
-                '--attendance', implode(',', $poses), config('face_match.attendance_pad_model'),
-                (string) config('face_match.attendance_pad_threshold'),
+            $payload = [
+                'mode' => $cameraOnly ? 'attendance' : 'compare',
+                'detector_model' => (string) config('face_match.detector_model'),
+                'recognizer_model' => (string) config('face_match.recognizer_model'),
+                'threshold' => (float) $threshold,
+                'frames_b64' => $liveBase64,
             ];
-            $process = new Process([
-                config('face_match.python'),
-                base_path('scripts/match_profile_face.py'),
-                ...$attendanceOptions,
-                ...$referenceOptions,
-                $referencePath,
-                ...$framePaths,
-                config('face_match.detector_model'),
-                config('face_match.recognizer_model'),
-                (string) $threshold,
-            ]);
-            $process->setTimeout(20);
-            $process->run(null, ['OMP_NUM_THREADS' => '1', 'OPENBLAS_NUM_THREADS' => '1']);
-            $result = json_decode(trim($process->getOutput()), true);
-            if (!$process->isSuccessful() || !is_array($result) || !is_bool($result['match'] ?? null)) {
+            if ($cameraOnly) {
+                $payload['poses'] = array_values($poses);
+                $payload['pad_model'] = (string) config('face_match.attendance_pad_model');
+                $payload['pad_threshold'] = (float) config('face_match.attendance_pad_threshold');
+            }
+            if ($cachedEmbeddings !== null) {
+                $payload['reference_embeddings'] = $cachedEmbeddings;
+            } else {
+                $payload['references_b64'] = array_map('base64_encode', $references);
+                if ($cacheEligible) {
+                    $payload['emit_reference_embeddings'] = true;
+                }
+            }
+
+            $result = app(FaceMatcherProcess::class)->run($payload, 20);
+            if (!is_array($result) || !is_bool($result['match'] ?? null)) {
                 return $this->failure('MATCHER_UNAVAILABLE');
+            }
+
+            if ($cachedEmbeddings === null && $cacheEligible && $meta !== null
+                && is_array($result['computed_reference_embeddings'] ?? null)) {
+                $embeddingCache->put((int) $user->id, $meta['version'], $result['computed_reference_embeddings']);
             }
 
             $similarity = $result['similarity'] ?? null;
@@ -163,21 +163,17 @@ class LiveProfileFaceMatcher
                 'frame_count' => count($liveFrames),
                 'liveness_passed' => $livenessPassed,
                 // Identical samples are recorded only as a diagnostic; they are not proof of spoofing.
-                'frames_identical' => count(array_unique(array_map('hash', array_fill(0, count($liveFrames), 'sha256'), $liveFrames))) === 1,
+                'frames_identical' => count(array_unique($frameHashes)) === 1,
                 'message' => $this->message($code),
             ];
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
-        } finally {
-            foreach ($temporaryPaths as $path) {
-                @unlink($path);
-            }
         }
     }
 
-    private function freshEvidence(User $user, array $frames): bool
+    /** @param list<string> $hashes */
+    private function freshEvidence(User $user, array $hashes): bool
     {
-        $hashes = array_map(fn (string $bytes) => hash('sha256', $bytes), $frames);
         if (count(array_unique($hashes)) !== count($hashes)) {
             return false;
         }
@@ -190,14 +186,30 @@ class LiveProfileFaceMatcher
         return Cache::add('qr_face_evidence:'.$key, true, 600);
     }
 
-    private function decodeLiveFrame(?string $frame): ?string
+    /** @return array{bytes: string, b64: string}|null */
+    private function decodeLiveFrame(?string $frame): ?array
     {
-        if (!is_string($frame) || strlen($frame) > 4 * 1024 * 1024 ||
-            !preg_match('#^data:image/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#D', $frame, $matches)) {
+        if (!is_string($frame) || strlen($frame) > 4 * 1024 * 1024) {
             return null;
         }
 
-        $bytes = base64_decode($matches[1], true);
+        $prefix = null;
+        foreach (['data:image/jpeg;base64,', 'data:image/png;base64,', 'data:image/webp;base64,'] as $candidate) {
+            if (str_starts_with($frame, $candidate)) {
+                $prefix = $candidate;
+                break;
+            }
+        }
+        if ($prefix === null) {
+            return null;
+        }
+
+        $b64 = substr($frame, strlen($prefix));
+        if ($b64 === '' || strspn($b64, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=') !== strlen($b64)) {
+            return null;
+        }
+
+        $bytes = base64_decode($b64, true);
         if (!is_string($bytes) || strlen($bytes) < 1024 || strlen($bytes) > 2 * 1024 * 1024) {
             return null;
         }
@@ -208,7 +220,7 @@ class LiveProfileFaceMatcher
             return null;
         }
 
-        return $bytes;
+        return ['bytes' => $bytes, 'b64' => $b64];
     }
 
     private function failure(string $code): array

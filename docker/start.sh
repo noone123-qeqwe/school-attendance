@@ -183,6 +183,16 @@ if [ "$APP_PROCESS_ROLE" = "migrate" ]; then
     exit 0
 fi
 
+# Configure warm local face-matcher worker socket before caching Laravel config
+# so PHP-FPM workers reuse loaded OpenCV models (with idle unload to stay lean).
+if [ "$APP_PROCESS_ROLE" = "all" ] || [ "$APP_PROCESS_ROLE" = "web" ]; then
+    if [ "${FACE_MATCH_DAEMON_ENABLED:-true}" != "false" ] \
+        && [ -f "${FACE_MATCH_DETECTOR_MODEL:-/opt/face-models/yunet.onnx}" ] \
+        && [ -f "${FACE_MATCH_RECOGNIZER_MODEL:-/opt/face-models/sface.onnx}" ]; then
+        export FACE_MATCH_DAEMON_SOCKET="${FACE_MATCH_DAEMON_SOCKET:-/var/www/html/storage/app/private/face-matcher.sock}"
+    fi
+fi
+
 # Optimize the framework once as www-data so cached config, routes, events, and
 # compiled views are owned by www-data rather than root.
 echo "⚡ Optimizing Laravel for production..."
@@ -245,6 +255,16 @@ case "$APP_PROCESS_ROLE" in
         esac
         ;;
 esac
+
+# Start warm lazy-loading face matcher worker when configured for web roles.
+if [ -n "${FACE_MATCH_DAEMON_SOCKET:-}" ] && [ -f /var/www/html/scripts/match_profile_face.py ]; then
+    mkdir -p "$(dirname "$FACE_MATCH_DAEMON_SOCKET")"
+    chown www-data:www-data "$(dirname "$FACE_MATCH_DAEMON_SOCKET")" 2>/dev/null || true
+    rm -f "$FACE_MATCH_DAEMON_SOCKET"
+    echo "🧠 Starting warm face-matcher worker on ${FACE_MATCH_DAEMON_SOCKET}..."
+    run_as_www_data sh -c 'umask 0077; while true; do OPENCV_LOG_LEVEL=ERROR FACE_MATCH_THREADS="${FACE_MATCH_THREADS:-1}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" "${FACE_MATCH_PYTHON:-/usr/bin/python3}" /var/www/html/scripts/match_profile_face.py --serve "$1" --idle-unload "$2" >> /var/www/html/storage/logs/face-matcher.log 2>&1 || true; sleep 2; done' \
+        sh "$FACE_MATCH_DAEMON_SOCKET" "${FACE_MATCH_IDLE_UNLOAD:-300}" &
+fi
 
 # Start PHP-FPM in daemon mode
 echo "🐘 Starting PHP-FPM..."

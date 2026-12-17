@@ -1,0 +1,148 @@
+import base64
+import json
+import os
+import struct
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import scripts.match_profile_face as matcher
+
+
+class DummyPixels:
+    def __init__(self, value):
+        self.value = float(value)
+
+    def __sub__(self, other):
+        return DummyPixels(abs(self.value - other.value))
+
+    def __abs__(self):
+        return self
+
+    def mean(self):
+        return self.value
+
+
+class FaceMatcherOptimizationTests(unittest.TestCase):
+    def test_detector_input_size_is_not_reapplied_when_unchanged(self):
+        det = mock.MagicMock()
+        state = [None]
+        matcher._set_detector_input_size(det, (640, 480), state)
+        matcher._set_detector_input_size(det, (640, 480), state)
+        matcher._set_detector_input_size(det, (640, 480), state)
+        matcher._set_detector_input_size(det, (480, 480), state)
+        self.assertEqual(det.setInputSize.call_count, 2)
+        det.setInputSize.assert_any_call((640, 480))
+        det.setInputSize.assert_any_call((480, 480))
+
+    def test_embedding_encode_decode_is_bit_exact_and_rejects_corrupt_inputs(self):
+        if matcher.np is None:
+            self.skipTest("NumPy not installed")
+        np = matcher.np
+        rng = np.random.default_rng(123)
+        vec = rng.standard_normal((1, 128)).astype(np.float32)
+        encoded = matcher.encode_embedding(vec)
+        decoded = matcher.decode_embedding(encoded)
+        self.assertEqual(decoded.shape, (1, 128))
+        self.assertEqual(decoded.dtype, np.float32)
+        self.assertTrue(np.array_equal(vec, decoded))
+
+        # Wrong length
+        with self.assertRaises(RuntimeError):
+            matcher.decode_embedding(base64.b64encode(b"\x00" * 16).decode("ascii"))
+        # Zero vector
+        with self.assertRaises(RuntimeError):
+            matcher.decode_embedding(base64.b64encode(b"\x00" * 512).decode("ascii"))
+        # NaN value
+        nan_bytes = struct.pack("<f", float("nan")) + b"\x00" * 508
+        with self.assertRaises(RuntimeError):
+            matcher.decode_embedding(base64.b64encode(nan_bytes).decode("ascii"))
+
+    def test_attendance_pipeline_fails_fast_on_motion_before_loading_pad_or_extracting_sface(self):
+        runtime = mock.MagicMock()
+        det = mock.MagicMock()
+        rec = mock.MagicMock()
+        runtime.detector.return_value = (det, [None])
+        runtime.recognizer.return_value = rec
+
+        # First frame has invalid front yaw (0.45 > 0.14) -> must stop on frame 0
+        with mock.patch.object(
+            matcher,
+            "inspect_attendance_frame",
+            return_value=((0.45, 0.5), (0.5, 0.5, 0.4, 0.5), "pad0", "aligned0", DummyPixels(10.0)),
+        ) as inspect_mock:
+            out = matcher._run_attendance_pipeline(
+                [b"f"] * 14,
+                ["front", "left", "right", "up", "down"],
+                None,
+                [b"r"] * 3,
+                runtime,
+                "y.onnx",
+                "s.onnx",
+                "p.onnx",
+                0.363,
+                0.90,
+                True,
+            )
+
+        self.assertFalse(out["match"])
+        self.assertEqual(out["code"], "LIVE_POSE_MISMATCH")
+        self.assertEqual(inspect_mock.call_count, 1, "should stop immediately on first failing motion frame")
+        runtime.pad.assert_not_called()
+        rec.feature.assert_not_called()
+
+    def test_pad_fail_fast_stops_immediately_below_half_and_preserves_uncertain_vs_failed(self):
+        pad = mock.MagicMock()
+        with mock.patch.object(matcher, "_score_pad_crop", side_effect=[0.98, 0.12, 0.99, 0.99]) as score_mock:
+            ok, code = matcher._check_pad_fail_fast(["c0", "c1", "c2", "c3"], pad, 0.90)
+        self.assertFalse(ok)
+        self.assertEqual(code, "LIVENESS_FAILED")
+        self.assertEqual(score_mock.call_count, 2)
+
+        # Uncertain (0.75) followed by hard spoof (0.20) must still yield LIVENESS_FAILED
+        with mock.patch.object(matcher, "_score_pad_crop", side_effect=[0.98, 0.75, 0.20, 0.99]) as score_mock:
+            ok, code = matcher._check_pad_fail_fast(["c0", "c1", "c2", "c3"], pad, 0.90)
+        self.assertFalse(ok)
+        self.assertEqual(code, "LIVENESS_FAILED")
+        self.assertEqual(score_mock.call_count, 3)
+
+        # Uncertain (0.75) with all remaining >= 0.50 yields LIVENESS_UNCERTAIN
+        with mock.patch.object(matcher, "_score_pad_crop", side_effect=[0.98, 0.75, 0.95, 0.99]) as score_mock:
+            ok, code = matcher._check_pad_fail_fast(["c0", "c1", "c2", "c3"], pad, 0.90)
+        self.assertFalse(ok)
+        self.assertEqual(code, "LIVENESS_UNCERTAIN")
+        self.assertEqual(score_mock.call_count, 4)
+
+    def test_runtime_reuses_models_until_idle_unload_and_reloads_when_file_changes(self):
+        with tempfile.NamedTemporaryFile(delete=False) as tf:
+            tf.write(b"v1")
+            model_path = tf.name
+        try:
+            rt = matcher.MatcherRuntime()
+            with mock.patch.object(matcher.cv2, "FaceDetectorYN") as det_cls:
+                det_cls.create.side_effect = [mock.MagicMock(name="d1"), mock.MagicMock(name="d2")]
+                d1, _ = rt.detector(model_path)
+                d1_again, _ = rt.detector(model_path)
+                self.assertIs(d1, d1_again)
+                self.assertEqual(det_cls.create.call_count, 1)
+
+                rt._last_used -= 400
+                rt.maybe_unload(300)
+                d2, _ = rt.detector(model_path)
+                self.assertIsNot(d1, d2)
+                self.assertEqual(det_cls.create.call_count, 2)
+        finally:
+            os.unlink(model_path)
+
+    def test_handle_request_rejects_malformed_requests_closed(self):
+        rt = matcher.MatcherRuntime()
+        for bad in (None, {}, {"mode": "unknown"}, {"mode": "attendance", "threshold": 2.0}):
+            payload, code = matcher.handle_request(bad, rt)
+            self.assertFalse(payload["match"])
+            self.assertEqual(payload["code"], "MATCHER_UNAVAILABLE")
+            self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

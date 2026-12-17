@@ -274,3 +274,75 @@ test('offline uncached static asset resolves to a valid Response instead of null
     const result = await responsePromise;
     assert.ok(result instanceof globalThis.Response, 'Offline fallback must be a Response object');
 });
+
+test('/face-guidance/v1/ WASM and TFLite assets cache-first into immutable bucket surviving version upgrades', async () => {
+    const version = worker.match(/const CACHE_VERSION = '([^']+)'/)[1];
+    const staticCache = 'attendance-' + version;
+    const runtimeCache = 'attendance-runtime-' + version;
+    const faceCache = 'attendance-face-guidance-v1';
+    const stored = new Map();
+    const removed = [];
+    let fetchCalls = 0;
+
+    const wasmResponse = {
+        ok: true,
+        status: 200,
+        type: 'basic',
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'application/wasm' : null) },
+        clone() { return this; },
+    };
+    const htmlWasmResponse = {
+        ok: true,
+        status: 200,
+        type: 'basic',
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'text/html' : null) },
+        clone() { return this; },
+    };
+
+    const { listeners } = loadWorker({
+        caches: {
+            keys: async () => [staticCache, runtimeCache, faceCache, 'attendance-v00000000000'],
+            delete: async (name) => removed.push(name),
+            match: async (req) => stored.get(req.url),
+            open: async (name) => ({
+                put: async (req, res) => stored.set(name + '::' + req.url, res) && stored.set(req.url, res),
+                delete: async () => {},
+            }),
+        },
+        fetch: async (req) => {
+            fetchCalls += 1;
+            return req.url.includes('broken') ? htmlWasmResponse : wasmResponse;
+        },
+        clients: { claim: async () => {}, matchAll: async () => [] },
+        registration: {},
+        Response: globalThis.Response,
+    });
+
+    const wasmReq = { method: 'GET', mode: 'cors', url: 'https://attendance.test/face-guidance/v1/vision_wasm_internal.wasm' };
+    let first;
+    listeners.get('fetch')({ request: wasmReq, respondWith: (p) => { first = p; } });
+    assert.equal(await first, wasmResponse);
+    assert.equal(fetchCalls, 1);
+    assert.ok(stored.has(faceCache + '::' + wasmReq.url));
+
+    let second;
+    listeners.get('fetch')({ request: wasmReq, respondWith: (p) => { second = p; } });
+    assert.equal(await second, wasmResponse);
+    assert.equal(fetchCalls, 1, 'second request should be served straight from immutable face-guidance cache');
+
+    const badReq = { method: 'GET', mode: 'cors', url: 'https://attendance.test/face-guidance/v1/broken.wasm' };
+    let bad;
+    listeners.get('fetch')({ request: badReq, respondWith: (p) => { bad = p; } });
+    assert.equal(await bad, htmlWasmResponse);
+    assert.equal(stored.has(faceCache + '::' + badReq.url), false);
+
+    let activateDone;
+    listeners.get('activate')({ waitUntil: (p) => { activateDone = p; } });
+    await activateDone;
+    assert.deepEqual(removed, ['attendance-v00000000000'], 'activate must preserve attendance-face-guidance-v1');
+
+    removed.length = 0;
+    listeners.get('message')({ data: { action: 'clearCache', keepCurrent: true } });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(removed, ['attendance-v00000000000']);
+});

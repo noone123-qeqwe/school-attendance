@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Models\ProfileFacePhoto;
+use App\Models\User;
+use App\Services\FaceAttendanceChallenge;
+use App\Services\FaceMatcherProcess;
+use App\Services\FaceReferenceEmbeddingCache;
+use App\Services\LiveProfileFaceMatcher;
+use App\Services\ProfileFacePhotoService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Mockery\MockInterface;
+use Tests\TestCase;
+
+class FaceMatcherOptimizationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeStudent(string $number = '2026-OPT1'): User
+    {
+        return User::forceCreate([
+            'name' => 'Opt Student',
+            'email' => strtolower($number) . '@example.test',
+            'student_number' => $number,
+            'role' => 'student',
+            'is_active' => true,
+            'password' => Hash::make('StrongPass#12345'),
+        ]);
+    }
+
+    private function makeJpeg(int $seed = 1): string
+    {
+        $img = imagecreatetruecolor(240, 240);
+        for ($y = 0; $y < 240; $y++) {
+            imageline($img, 0, $y, 239, $y, imagecolorallocate($img, (80 + $y + $seed * 3) % 255, (100 + $y) % 255, 140));
+        }
+        for ($i = 0; $i < 120; $i++) {
+            imagesetpixel($img, ($i * 37 + $seed * 13) % 240, ($i * 53 + $seed * 7) % 240, imagecolorallocate($img, 255, 255, 255));
+        }
+        ob_start();
+        imagejpeg($img, null, 90);
+        imagedestroy($img);
+        return (string) ob_get_clean();
+    }
+
+    private function makeEmbedding(float $seed): string
+    {
+        $floats = [];
+        for ($i = 0; $i < 128; $i++) {
+            $floats[] = sin($seed + $i * 0.1);
+        }
+        return base64_encode(pack('g128', ...$floats));
+    }
+
+    public function test_reference_embedding_cache_encrypts_validates_and_invalidates_on_model_events(): void
+    {
+        $student = $this->makeStudent();
+        $cache = app(FaceReferenceEmbeddingCache::class);
+        $this->assertNull($cache->metadata((int) $student->id, true));
+
+        $jpeg = $this->makeJpeg(1);
+        app(ProfileFacePhotoService::class)->saveCameraViews($student, [
+            'front' => $jpeg,
+            'left' => $jpeg,
+            'right' => $jpeg,
+        ]);
+
+        $meta = $cache->metadata((int) $student->id, true);
+        $this->assertNotNull($meta);
+        $this->assertNull($cache->get((int) $student->id, $meta['version']));
+
+        $embeddings = [$this->makeEmbedding(1.0), $this->makeEmbedding(2.0), $this->makeEmbedding(3.0)];
+        $cache->put((int) $student->id, $meta['version'], $embeddings);
+
+        // Raw cache payload must never contain the plaintext embedding string.
+        $rawEntry = Cache::get('face_ref_emb:v1:' . $student->id);
+        $this->assertIsArray($rawEntry);
+        $this->assertStringNotContainsString($embeddings[0], (string) ($rawEntry['ciphertext'] ?? ''));
+
+        $this->assertSame($embeddings, $cache->get((int) $student->id, $meta['version']));
+        $this->assertNull($cache->get((int) $student->id, 'wrong-version'));
+
+        // Corrupt / wrong-length embeddings are rejected.
+        $cache->put((int) $student->id, $meta['version'], ['not-512-bytes']);
+        $this->assertSame($embeddings, $cache->get((int) $student->id, $meta['version']));
+
+        // Saving a replacement photo invalidates cache automatically.
+        $jpeg2 = $this->makeJpeg(2);
+        app(ProfileFacePhotoService::class)->saveCameraViews($student, [
+            'front' => $jpeg2,
+            'left' => $jpeg2,
+            'right' => $jpeg2,
+        ]);
+        $this->assertNull(Cache::get('face_ref_emb:v1:' . $student->id));
+
+        // Deleting the row also invalidates cache automatically.
+        $meta2 = $cache->metadata((int) $student->id, true);
+        $cache->put((int) $student->id, $meta2['version'], $embeddings);
+        $this->assertNotNull($cache->get((int) $student->id, $meta2['version']));
+        ProfileFacePhoto::find($student->id)?->delete();
+        $this->assertNull(Cache::get('face_ref_emb:v1:' . $student->id));
+        $this->assertNull($cache->metadata((int) $student->id, true));
+    }
+
+    public function test_live_profile_face_matcher_populates_and_reuses_cached_reference_embeddings(): void
+    {
+        $student = $this->makeStudent('2026-OPT2');
+        $jpeg = $this->makeJpeg(10);
+        app(ProfileFacePhotoService::class)->saveCameraViews($student, [
+            'front' => $jpeg,
+            'left' => $jpeg,
+            'right' => $jpeg,
+        ]);
+
+        // Create temporary dummy model files so attendanceReady() passes.
+        $dummy = tempnam(sys_get_temp_dir(), 'mdl_');
+        file_put_contents($dummy, 'model');
+        config([
+            'face_match.detector_model' => $dummy,
+            'face_match.recognizer_model' => $dummy,
+            'face_match.attendance_pad_model' => $dummy,
+            'face_match.attendance_pad_threshold' => 0.90,
+            'face_match.threshold' => 0.363,
+        ]);
+
+        try {
+            $emitted = [$this->makeEmbedding(1.0), $this->makeEmbedding(2.0), $this->makeEmbedding(3.0)];
+            $payloads = [];
+
+            $this->mock(FaceMatcherProcess::class, function (MockInterface $mock) use (&$payloads, $emitted): void {
+                $mock->shouldReceive('run')->twice()->andReturnUsing(function (array $payload) use (&$payloads, $emitted): array {
+                    $payloads[] = $payload;
+                    return [
+                        'match' => true,
+                        'code' => 'MATCH',
+                        'similarity' => 0.72,
+                        'frame_count' => FaceAttendanceChallenge::FRAME_COUNT,
+                        'frame_consistent' => true,
+                        'liveness_passed' => true,
+                        ...(isset($payload['emit_reference_embeddings']) ? ['computed_reference_embeddings' => $emitted] : []),
+                    ];
+                });
+            });
+
+            $matcher = app(LiveProfileFaceMatcher::class);
+            $poses = ['front', 'left', 'right', 'up', 'down'];
+
+            $frames1 = array_map(fn ($i) => 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(100 + $i)), range(0, 13));
+            $res1 = $matcher->verifyAttendance($student, $frames1, $poses);
+            $this->assertTrue($res1['match']);
+            $this->assertArrayHasKey('references_b64', $payloads[0]);
+            $this->assertTrue($payloads[0]['emit_reference_embeddings']);
+            $this->assertArrayNotHasKey('reference_embeddings', $payloads[0]);
+
+            // Second call with fresh frames must pass cached reference_embeddings and omit raw references_b64.
+            $frames2 = array_map(fn ($i) => 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(200 + $i)), range(0, 13));
+            $res2 = $matcher->verifyAttendance($student, $frames2, $poses);
+            $this->assertTrue($res2['match']);
+            $this->assertSame($emitted, $payloads[1]['reference_embeddings']);
+            $this->assertArrayNotHasKey('references_b64', $payloads[1]);
+        } finally {
+            @unlink($dummy);
+        }
+    }
+}
