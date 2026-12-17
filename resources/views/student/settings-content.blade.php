@@ -410,7 +410,7 @@
         <div class="sf-settings-head">
             <div>
                 <h2>Biometrics</h2>
-                <p>Configure WebAuthn device passkeys and facial verification for classroom check-ins</p>
+                <p>Configure fingerprint and facial verification for sign-in and classroom check-ins</p>
             </div>
             <span class="sf-pill {{ $activeBioCount > 0 ? 'is-emerald' : '' }} sf-mono">{{ $activeBioCount }} of 2 active</span>
         </div>
@@ -426,22 +426,22 @@
                     </span>
                 </div>
                 <div>
-                    <h3 style="margin:0 0 4px;font-size:14.5px;font-weight:700;color:var(--sf-text);">Fingerprint / Device Passkey</h3>
+                    <h3 style="margin:0 0 4px;font-size:14.5px;font-weight:700;color:var(--sf-text);">Fingerprint Verification</h3>
                     <p style="margin:0;font-size:12px;color:var(--sf-text-secondary);line-height:1.5;">
-                        Use Touch ID, Face ID, or Android Biometrics via WebAuthn for fast passwordless sign-in and attendance checks.
+                        Use your device’s fingerprint or built-in biometric verification for fast sign-in and attendance checks.
                     </p>
                 </div>
                 @if(isset($activePasskeys) && $activePasskeys->isNotEmpty())
                     <div style="display:flex;flex-direction:column;gap:5px;">
                         @foreach($activePasskeys->take(3) as $pk)
                             <div style="font-size:11.5px;color:var(--sf-text-soft);padding:6px 9px;border-radius:7px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
-                                {{ $pk->device_name ?: 'Registered Passkey' }}
+                                {{ ($pk->device_name && !preg_match('/^device passkey$/i', trim($pk->device_name))) ? $pk->device_name : 'Registered Device' }}
                             </div>
                         @endforeach
                     </div>
                 @endif
                 <a id="studentFingerprintRegistrationLink" href="{{ route('settings.biometrics.fingerprint') }}" class="sf-btn sf-btn-primary sf-btn-block" style="margin-top:auto;">
-                    {{ $activePasskeysCount > 0 ? 'Manage Passkeys' : 'Register Fingerprint' }}
+                    {{ $activePasskeysCount > 0 ? 'Manage Fingerprint' : 'Register Fingerprint' }}
                 </a>
             </div>
 

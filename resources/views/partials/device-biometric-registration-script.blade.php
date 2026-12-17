@@ -1,3 +1,4 @@
+@php($isFingerprintOnly = !empty($fingerprintOnly))
 let bioAbortController = null;
 let passkeySupportCheck = 0;
 let lastCapabilityResult = null;
@@ -10,7 +11,7 @@ function isConsentSatisfied() {
 function syncRegistrationButtonState() {
     const button = document.getElementById('startBioBtn');
     const status = (!lastCapabilityResult?.available && document.getElementById('deviceUnavailableStatus'))
-        || document.getElementById('devicePasskeyStatus');
+        || document.getElementById(@json($isFingerprintOnly ? 'deviceBiometricStatus' : 'devicePasskeyStatus'));
     if (!button) return;
 
     const available = Boolean(lastCapabilityResult && lastCapabilityResult.available === true);
@@ -27,7 +28,7 @@ function syncRegistrationButtonState() {
     if (!available) {
         status.hidden = false;
         status.textContent = window.DevicePasskeys?.message(lastCapabilityResult, 'create')
-            || 'Device passkey registration is unavailable in this browser.';
+            || @json($isFingerprintOnly ? 'Fingerprint registration is unavailable in this browser.' : 'Device passkey registration is unavailable in this browser.');
         if (lastCapabilityResult.reason === 'update-app') {
             const update = document.createElement('a');
             update.href = '{{ route("pwa.download.apk") }}';
@@ -91,8 +92,8 @@ function updateCapabilityPresentation(result) {
         if (heroIcon) heroIcon.className = fpUi ? 'bi bi-fingerprint' : 'bi bi-shield-lock';
         if (capTitle) capTitle.textContent = result.authenticatorLabel || 'Platform authenticator ready';
         if (capDesc) capDesc.textContent = stage
-            ? (fpUi ? 'Create a passkey using your fingerprint or another biometric available on this device.'
-                : 'Create a passkey using your device’s unlock prompt. It may ask for a fingerprint, face scan or PIN.')
+            ? (fpUi ? 'Register your fingerprint or another biometric available on this device for sign-in and attendance.'
+                : 'Use your device’s built-in unlock prompt for sign-in and attendance. It may ask for a fingerprint, face scan, or PIN.')
             : result.disclaimer || 'Your operating system will verify you locally and share only a cryptographic public key.';
         if (btnText) btnText.textContent = fpUi ? 'Register fingerprint' : 'Register this device';
         if (btnIcon) btnIcon.className = fpUi ? 'bi bi-fingerprint' : 'bi bi-shield-check';
@@ -109,7 +110,7 @@ function updateCapabilityPresentation(result) {
         if (padIcon) padIcon.className = 'bi bi-exclamation-triangle';
         if (capTitle) capTitle.textContent = 'Platform authentication unavailable';
         const reasonMsg = window.DevicePasskeys?.message(result || { reason: 'unsupported' }, 'create')
-            || 'This browser cannot create a platform passkey.';
+            || @json($isFingerprintOnly ? 'This browser cannot register biometric authentication on this device.' : 'This browser cannot create a platform passkey.');
         if (capDesc) capDesc.textContent = stage ? 'You can still sign in with your password or set up face verification for attendance.' : reasonMsg;
         if (unsupportedDetail) unsupportedDetail.textContent = reasonMsg;
         if (unsupportedPanel) unsupportedPanel.hidden = false;
@@ -283,9 +284,10 @@ async function loadDevices() {
                     <button class="device-remove-btn" type="button" title="Revoke credential">
                         <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Revoke
                     </button>`;
-                const displayName = d.name || d.device_name || 'Device passkey';
+                const rawName = (d.name || d.device_name || '').trim();
+                const displayName = @if($isFingerprintOnly) (rawName && rawName.toLowerCase() !== 'device passkey') ? rawName : 'Registered device' @else rawName || 'Device passkey' @endif;
                 div.querySelector('[data-device-name]').textContent = displayName;
-                const attachmentLabel = d.authenticator_attachment === 'platform' ? 'Platform passkey' : 'Security key';
+                const attachmentLabel = @if($isFingerprintOnly) (d.authenticator_attachment === 'platform' ? (d.biometric_type === 'fingerprint' ? 'Fingerprint' : 'This device') : 'Security key') @else (d.authenticator_attachment === 'platform' ? 'Platform passkey' : 'Security key') @endif;
                 div.querySelector('[data-device-meta]').textContent = d.user_agent_summary
                     ? `${attachmentLabel} · ${d.user_agent_summary}`
                     : attachmentLabel;
@@ -408,9 +410,9 @@ function requestCredentialRemovalPassword() {
 async function removeDevice(credentialId, btn) {
     const confirmed = typeof window.sfConfirmAction === 'function'
         ? await window.sfConfirmAction({
-            title: 'Revoke Device Passkey',
-            message: 'This passkey will immediately stop working for sign-in and attendance until re-registered.',
-            confirmLabel: 'Revoke Passkey',
+            title: @json($isFingerprintOnly ? 'Remove Registered Device' : 'Revoke Device Passkey'),
+            message: @json($isFingerprintOnly ? 'This device will immediately stop working for sign-in and attendance until you register it again.' : 'This passkey will immediately stop working for sign-in and attendance until re-registered.'),
+            confirmLabel: @json($isFingerprintOnly ? 'Remove Device' : 'Revoke Passkey'),
             danger: true
         })
         : window.confirm('Revoke this device credential? It will immediately stop working for sign-in and attendance until re-registered.');
@@ -499,7 +501,7 @@ async function beginDevicePasskeyRegistration() {
         }
 
         if (activeLabel) activeLabel.textContent = 'Connecting…';
-        if (statusTitle) statusTitle.textContent = 'Preparing your passkey';
+        if (statusTitle) statusTitle.textContent = @json($isFingerprintOnly ? 'Preparing verification' : 'Preparing your passkey');
         if (statusText) statusText.textContent = 'Your device will ask you to verify your identity.';
         showRegistrationView('bioScanningView');
         setBioRegistrationStage(2);
@@ -550,7 +552,7 @@ async function beginDevicePasskeyRegistration() {
         setBioRegistrationStage(3);
         if (activeLabel) activeLabel.textContent = 'Saving…';
         if (statusTitle) statusTitle.textContent = 'Linking your device';
-        if (statusText) statusText.textContent = 'Keep this page open while we verify your passkey.';
+        if (statusText) statusText.textContent = @json($isFingerprintOnly ? 'Keep this page open while we verify your device.' : 'Keep this page open while we verify your passkey.');
 
         const chosenName = (deviceNameInput && deviceNameInput.value.trim())
             || lastCapabilityResult?.defaultDeviceName

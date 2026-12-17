@@ -847,9 +847,19 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->assertStringContainsString('id="bioConsentCheckbox"', $html);
         $this->assertStringContainsString('id="bioDeviceNameInput"', $html);
         $this->assertStringContainsString('id="bioUnsupportedPanel"', $html);
+        $this->assertStringContainsString('id="deviceBiometricStatus"', $html);
         $this->assertStringContainsString('requestCredentialRemovalPassword', $html);
         $this->assertStringContainsString('current_password: currentPassword', $html);
         $this->assertStringNotContainsString('bio-sensor-pad is-scanning', $html);
         $this->assertStringNotContainsString('bio-radar-ring', $html);
+        $this->assertStringNotContainsString('devicePasskeyStatus', $html);
+        $this->assertStringNotContainsString('Create a passkey', $html);
+        $this->assertStringNotContainsString('Platform passkey', $html);
+        $this->assertStringNotContainsString('Revoke Device Passkey', $html);
+        $this->assertStringNotContainsString('Preparing your passkey', $html);
+        $this->assertStringNotContainsString('verify your passkey', $html);
+
+        $visibleHtml = (string) preg_replace('#<script\b[^>]*>.*?</script>#is', '', $html);
+        $this->assertDoesNotMatchRegularExpression('/passkey/i', strip_tags($visibleHtml));
     }
 }

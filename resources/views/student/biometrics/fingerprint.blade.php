@@ -47,12 +47,12 @@
                     <input type="checkbox" id="bioConsentCheckbox">
                     <label for="bioConsentCheckbox">I agree to link this device to my account for sign-in and attendance verification.</label>
                 </div>
-                <button type="button" id="startBioBtn" class="flow-button flow-primary" aria-describedby="devicePasskeyStatus" disabled>
+                <button type="button" id="startBioBtn" class="flow-button flow-primary" aria-describedby="deviceBiometricStatus" disabled>
                     <i class="bi bi-fingerprint" id="startBioBtnIcon" aria-hidden="true"></i>
                     <span id="startBioBtnText">Register this device</span>
                 </button>
-                <p id="devicePasskeyStatus" class="sf-sr-only" role="status">Checking device compatibility…</p>
-                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your biometric data stays on your device. The school stores the public key for your passkey.</span></p>
+                <p id="deviceBiometricStatus" class="sf-sr-only" role="status">Checking device compatibility…</p>
+                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your biometric data stays on your device. Only a cryptographic public key is stored on the school server.</span></p>
             </div>
         </div>
         <div id="bioScanningView" style="display:none" aria-live="polite">
@@ -99,7 +99,7 @@
 @push('scripts')
 <script src="{{ asset('js/device-passkey-capabilities.js') }}?v={{ filemtime(public_path('js/device-passkey-capabilities.js')) }}" @cspNonce></script>
 <script @cspNonce>
-@include('partials.device-biometric-registration-script')
+@include('partials.device-biometric-registration-script', ['fingerprintOnly' => true])
 
 initializeDevicePasskeyRegistration();
 </script>
