@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
+use App\Models\AttendanceSession;
 use App\Models\ExcuseSubmission;
 use App\Models\Holiday;
 use App\Models\Schedule;
@@ -70,7 +71,10 @@ class StudentHomeActionsTest extends TestCase
         $response->assertViewHas('unresolvedAbsencesCount', 1);
         $this->assertSame([$open->id], $response->viewData('unresolvedAbsences')->modelKeys());
         $this->assertTrue($response->viewData('recentAttendance')->every(fn ($row) => $row->user_id === $student->id && $row->date->lte(today())));
-        $this->assertCount(2, $response->viewData('recentExcuseRequests'));
+        $recent = $response->viewData('recentExcuseRequests');
+        $this->assertCount(2, $recent);
+        $this->assertTrue($recent->every(fn ($request) => $request->attendance->user_id === $student->id));
+        $response->assertSee('Recent excuse updates')->assertDontSee('Clinic visit');
         $response->assertDontSee('Private reason')->assertSee(route('excuses.create', $open->id), false);
     }
 
@@ -101,6 +105,33 @@ class StudentHomeActionsTest extends TestCase
             ->assertSee('Happening now')->assertSee('Afternoon Lab')->assertSee('Morning Lab')
             ->assertSee('Late · day record')->assertSee('Attendance recorded for CS101 today.')
             ->assertDontSee('All classes completed today');
+    }
+
+    public function test_another_open_class_does_not_inherit_the_current_class_check_in(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 25)->setTime(10, 15));
+        $student = $this->student('one');
+        $teacher = User::forceCreate([
+            'name' => 'Test Faculty', 'employee_id' => 'FAC-101',
+            'email' => 'faculty@example.test', 'password' => 'password', 'role' => 'teacher', 'is_active' => true,
+        ]);
+        $current = $this->subject($student);
+        Schedule::create(['subject_id' => $current->id, 'day' => 'Wednesday', 'start_time' => '10:00:00', 'end_time' => '11:00:00']);
+        $this->record($student, $current, '2026-11-25', ['status' => 'Present', 'time_in' => '10:00:00']);
+
+        $other = Subject::create([
+            'code' => 'CS102', 'name' => 'Algorithms', 'instructor_id' => $teacher->id, 'year_level' => 1, 'semester' => 1,
+        ]);
+        $student->enrolledSubjects()->attach($other->id);
+        AttendanceSession::create([
+            'subject_code' => $other->code, 'created_by' => $teacher->id, 'token' => bin2hex(random_bytes(16)),
+            'active' => true, 'expires_at' => now()->addMinutes(5), 'session_ends_at' => now()->addHour(),
+        ]);
+
+        $this->actingAs($student)->get(route('home'))->assertOk()
+            ->assertViewHas('alreadyClockedIn', true)
+            ->assertViewHas('heroSlot', fn ($slot) => $slot->code === 'CS102' && !$slot->is_checked_in)
+            ->assertSee('Attendance open')->assertSee('Scan QR')->assertSee('Enter PIN');
     }
 
     public function test_recent_record_links_filter_calendar_to_the_record_subject_and_date(): void

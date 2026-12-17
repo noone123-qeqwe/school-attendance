@@ -98,6 +98,14 @@ class StudentHomeService
             ->get();
 
         $pendingExcusesCount = $allExcuses->where('status', 'pending')->count();
+        $recentExcuseRequests = $allExcuses->take(3)->values();
+        if ($recentExcuseRequests->isNotEmpty()) {
+            // Resolve only against this student's records, including historical subjects.
+            $attendanceById = $allAttendances->keyBy('id');
+            foreach ($recentExcuseRequests as $request) {
+                $request->setRelation('attendance', $attendanceById->get($request->attendance_id));
+            }
+        }
         // Exclude every attendance that already has an ExcuseSubmission (including rejected),
         // because excuse_submissions enforces UNIQUE(attendance_id) and cannot be re-submitted.
         $excusedAttendanceIds = $allExcuses
@@ -183,7 +191,7 @@ class StudentHomeService
             now: $now,
         );
 
-        $heroSlot = $this->buildHeroSlot($focusState, $openUncheckedSessions, $currentSlot, $upcomingClass, $alreadyClockedIn, $now);
+        $heroSlot = $this->buildHeroSlot($focusState, $openUncheckedSessions, $currentSlot, $upcomingClass);
 
         return compact(
             'currentClass',
@@ -208,6 +216,7 @@ class StudentHomeService
             'peerAvailable',
             'focusState',
             'pendingExcusesCount',
+            'recentExcuseRequests',
             'heroSlot',
         );
     }
@@ -283,8 +292,6 @@ class StudentHomeService
         Collection $openUncheckedSessions,
         ?object $currentSlot,
         ?object $upcomingClass,
-        bool $alreadyClockedIn,
-        Carbon $now,
     ): object {
         $targetSlot = null;
         $kicker = 'Your next class';
@@ -342,9 +349,9 @@ class StudentHomeService
             'kicker' => $kicker,
             'code' => $code,
             'title' => $title,
-            'status_label' => $alreadyClockedIn && $currentSlot !== null ? 'Checked In' : $statusLabel,
+            'status_label' => $focusState->mode === 'ongoing_checked_in' ? 'Checked In' : $statusLabel,
             'status_tone' => $statusTone,
-            'is_checked_in' => $alreadyClockedIn && $currentSlot !== null,
+            'is_checked_in' => $focusState->mode === 'ongoing_checked_in',
             'date_time_label' => $dateTimeLabel,
             'room' => $room,
             'instructor' => $instructor,

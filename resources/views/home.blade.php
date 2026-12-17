@@ -3,7 +3,8 @@
 @section('page-title', 'Dashboard')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/student-overview.css') }}">
+<link rel="stylesheet" href="{{ asset('css/dashboard-content.css') }}?v={{ filemtime(public_path('css/dashboard-content.css')) }}">
+<link rel="stylesheet" href="{{ asset('css/student-overview.css') }}?v={{ filemtime(public_path('css/student-overview.css')) }}">
 @endpush
 
 @section('content')
@@ -18,19 +19,15 @@
     $courseMeta = collect([
         $user->course,
         $user->year_level ? 'Year ' . $user->year_level : null,
+        $user->section ? 'Sec ' . $user->section : null,
         $user->semester ? 'Sem ' . $user->semester : null,
-    ])->filter()->implode(' · ');
-
-    $mobileCourseMeta = collect([
-        $user->student_number ? 'ID ' . $user->student_number : null,
-        trim(($user->course ?? '') . ' ' . ($user->year_level ?? '') . ($user->section ? '-' . $user->section : '')),
     ])->filter()->implode(' · ');
 
     $atRiskSubjects = $attendanceStanding['at_risk_subjects'] ?? [];
     $attentionCount = ($deviceLocked ? 1 : 0) + $activeWarnings->count() + $unresolvedAbsencesCount + count($atRiskSubjects);
 @endphp
 
-<div class="sf-dash-stack">
+<div class="sf-dash-stack dashboard-content">
     @include('partials.missing-section-notice')
 
     @if($assistantLiveSessions->isNotEmpty())
@@ -64,62 +61,33 @@
         </div>
     @endif
 
-    {{-- Desktop Identity & KPI Strip --}}
-    <section class="sf-card sf-identity-strip" aria-label="Student overview">
+    <header class="sf-identity-strip">
         <div class="sf-identity-left">
-            <span class="sf-avatar is-square is-lg">
+            <span class="sf-avatar is-square is-lg" aria-hidden="true">
                 @if($hasCustomAvatar)
-                    <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $user->name }}">
+                    <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="">
                 @else
                     {{ $shell['initials'] }}
                 @endif
             </span>
-            <div style="min-width:0;">
-                <div class="sf-identity-greeting">
-                    <span class="sf-spark">✦ {{ $greetingText }}</span>
-                    <span>·</span>
-                    <span id="studentDateDesktop">{{ now()->format('l, M j, Y') }}</span>
-                    <span class="sf-mono" id="studentClockDesktop">{{ now()->format('g:i:s A') }}</span>
-                </div>
-                <div class="sf-identity-name-row">
-                    <h1 class="sf-identity-name">{{ $user->name }}</h1>
+            <div>
+                <h1 class="sf-identity-name">{{ $greetingText }}, {{ $user->name }}</h1>
+                <div class="sf-identity-meta">
                     @if($user->student_number)
-                        <span class="sf-code-chip">ID {{ $user->student_number }}</span>
+                        <span>ID {{ $user->student_number }}</span>
                     @endif
                     @if($courseMeta !== '')
-                        <span class="sf-identity-meta">{{ $courseMeta }}</span>
+                        <span>{{ $courseMeta }}</span>
                     @endif
                 </div>
             </div>
         </div>
-
-        <div class="sf-kpi-row">
-            @include('partials.student-dashboard-stats')
+        <div class="sf-local-time">
+            <time id="studentDate">{{ now()->format('D, M j, Y') }}</time>
+            <span id="studentClock">{{ now()->format('g:i:s A') }}</span>
         </div>
-    </section>
+    </header>
 
-    {{-- Mobile Compact Greeting & 2x2 KPI Grid --}}
-    <div class="sf-mobile-greeting">
-        <div class="sf-mobile-greeting-left">
-            <div class="sf-identity-greeting" style="margin-bottom:0;">
-                <span class="sf-spark">✦ {{ $greetingText }}</span>
-            </div>
-            <div class="sf-mobile-greeting-name">{{ $shell['shortName'] }}</div>
-            @if($mobileCourseMeta !== '')
-                <div class="sf-identity-meta">{{ $mobileCourseMeta }}</div>
-            @endif
-        </div>
-        <div class="sf-mobile-greeting-date">
-            <strong id="studentDateMobile">{{ now()->format('D, M j') }}</strong>
-            <time id="studentClockMobile">{{ now()->format('g:i A') }}</time>
-        </div>
-    </div>
-
-    <div class="sf-mobile-kpi-grid" aria-label="Student overview">
-        @include('partials.student-dashboard-stats')
-    </div>
-
-    {{-- Asymmetric Desktop Grid (Main + Right Rail) --}}
     <div class="sf-dash-grid">
         <div class="sf-dash-main">
             {{-- Hero Spotlight Card --}}
@@ -138,14 +106,14 @@
                     <div class="sf-hero-badges">
                         <span class="sf-hero-kicker" style="{{ $heroIsLive ? 'color:var(--sf-emerald);' : '' }}">
                             <span class="sf-hero-kicker-dot" aria-hidden="true"></span>
-                            <span>{{ $heroSlot->kicker }}</span>
+                            <span>{{ $heroSlot->code ? $heroSlot->kicker : 'Today' }}</span>
                         </span>
 
                         @if($heroSlot->code)
                             <span class="sf-code-chip is-rose">{{ $heroSlot->code }}</span>
                         @endif
 
-                        @if($heroSlot->status_label)
+                        @if($heroSlot->status_label && $heroSlot->status_label !== $heroSlot->kicker)
                             <span class="sf-pill {{ $heroPillClass }}">
                                 @if($heroSlot->is_checked_in)
                                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -170,7 +138,7 @@
                             @if($heroSlot->date_time_label)
                                 <span class="sf-hero-meta-item">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                                    <span>{{ $heroSlot->date_time_label }}</span>
+                                    <span>{{ $heroSlot->date_time_label }}@if($heroSlot->duration_min) · {{ $heroSlot->duration_min }} min @endif</span>
                                 </span>
                             @endif
                             @if($heroSlot->room)
@@ -196,20 +164,16 @@
                                 <span class="sf-pill is-emerald" style="margin-left:4px;">{{ $heroSlot->confirmation_meta }}</span>
                             @endif
                         </p>
-                    @elseif($heroSlot->helper_text)
+                    @elseif($heroSlot->helper_text && !$todayHoliday)
                         <p class="sf-hero-helper">{{ $heroSlot->helper_text }}</p>
                     @endif
                 </div>
 
-                <div @class(['sf-hero-checkin', 'sf-desktop-only' => !$peerAvailable])>
+                <div class="sf-hero-checkin">
                     <div class="sf-hero-checkin-head">
-                        <strong>Record attendance</strong>
-                        @if($heroSlot->duration_min)
-                            <span>{{ $heroSlot->duration_min }} min</span>
-                        @endif
+                        <strong>{{ $heroSlot->is_checked_in ? 'Other check-ins' : 'Record attendance' }}</strong>
                     </div>
-                    <p>Scan your instructor's rotating QR or enter the 6-digit session PIN.</p>
-                    <div class="sf-hero-cta-row sf-desktop-only">
+                    <div class="sf-hero-cta-row">
                         <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
                             <span>Scan QR</span>
@@ -227,16 +191,36 @@
                 </div>
             </section>
 
-            {{-- Bottom 2-Column Sub-grid: Today’s Schedule + Recent Attendance --}}
+            @if($heroSlot->additional_open_count > 0)
+                <div class="sf-other-sessions">
+                    <strong>Also open for attendance</strong>
+                    @foreach($openUncheckedSessions->skip(1) as $session)
+                        <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}">
+                            {{ $session->subject_code }} · {{ $session->subject_name }}
+                            <span>Until {{ $session->ends_at->format('g:i A') }} →</span>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
+
+            @if($attentionCount)
+                <a href="#studentTasks" class="sf-alert-jump">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    {{ $deviceLocked ? 'Attendance device locked' : 'Needs your attention (' . $attentionCount . ')' }}
+                    <i class="bi bi-arrow-down" aria-hidden="true"></i>
+                </a>
+            @endif
+
+            {{-- Today's schedule and recent records --}}
             <div class="sf-dash-subgrid">
-                <section class="sf-card" id="today-schedule" aria-label="Today’s class schedule">
+                <section class="sf-card" id="today-schedule" tabindex="-1" aria-label="Today’s class schedule">
                     <div class="sf-card-head">
                         <h2 class="sf-card-title">Class schedule · Today</h2>
                         <a href="{{ route('student.classes') }}" class="sf-link">Full timetable →</a>
                     </div>
                     @if($todaySchedule->isNotEmpty())
-                        <ul class="sf-schedule-list">
-                            @foreach($todaySchedule->take(4) as $slot)
+                        <ul class="sf-schedule-list" id="sfTodaySlots">
+                            @foreach($todaySchedule as $slot)
                                 @php
                                     $slotAttendance = $slot->attendance;
                                     $slotStatus = $slotAttendance
@@ -255,8 +239,9 @@
                                     };
                                     $slotRoom = trim((string) ($slot->schedule->room ?? ''));
                                 @endphp
-                                <li class="sf-schedule-row">
-                                    <div class="sf-schedule-time">{{ $slot->start_time->format('g:i A') }}–{{ $slot->end_time->format('g:i A') }}</div>
+                                <li @class(['sf-schedule-row', 'is-current' => $slot->schedule_status === 'ongoing'])
+                                    @if($loop->iteration > 4 && $slot->schedule_status !== 'ongoing' && !$slot->active_session) data-extra-slot @endif>
+                                    <div class="sf-schedule-time"><strong>{{ $slot->start_time->format('g:i A') }}</strong> <span>to {{ $slot->end_time->format('g:i A') }}</span></div>
                                     <div class="sf-schedule-copy">
                                         <div class="sf-schedule-title">
                                             <span class="sf-mono">{{ $slot->subject->code }}</span>
@@ -269,16 +254,16 @@
                                             @endif
                                         </div>
                                     </div>
-                                    @if($slot->active_session && !$slotAttendance)
+                                    @if($slot->active_session && !$slot->active_session->checked_in && !$slotAttendance && $slot->active_session->slot === $slot)
                                         <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary sf-btn-sm">Check in</a>
                                     @else
-                                        <span class="sf-pill {{ $slotStatusClass }}">{{ $slotStatus }}</span>
+                                        <span class="sf-pill {{ $slotStatusClass }}">{{ $slotStatus }}{{ $slotAttendance && $slot->has_multiple_slots ? ' · day record' : '' }}</span>
                                     @endif
                                 </li>
                             @endforeach
                         </ul>
                         @if($todaySchedule->count() > 4)
-                            <a href="{{ route('student.classes') }}" class="sf-schedule-more">+{{ $todaySchedule->count() - 4 }} more {{ \Illuminate\Support\Str::plural('class', $todaySchedule->count() - 4) }}</a>
+                            <button type="button" class="sf-schedule-more" aria-controls="sfTodaySlots" aria-expanded="true" hidden>Show fewer classes</button>
                         @endif
                     @else
                         <div class="sf-empty-inline">
@@ -295,7 +280,7 @@
                     @endif
                 </section>
 
-                <section class="sf-card" aria-label="Recent attendance">
+                <section class="sf-card sf-recent-card" aria-label="Recent attendance">
                     <div class="sf-card-head">
                         <h2 class="sf-card-title">Recent attendance</h2>
                         <a href="{{ route('student.calendar') }}" class="sf-link">All records →</a>
@@ -366,9 +351,11 @@
         </div>
 
         {{-- Right Rail --}}
-        <div class="sf-dash-rail" aria-label="Attendance alerts, announcements, and upcoming activities">
+        <aside class="sf-dash-rail" aria-label="Attendance and campus updates">
+            @include('partials.student-dashboard-stats')
+
             {{-- Needs Your Attention --}}
-            <section class="sf-card {{ $attentionCount ? 'has-alerts' : '' }}" aria-label="Needs your attention">
+            <section id="studentTasks" tabindex="-1" class="sf-card {{ $attentionCount ? 'has-alerts' : '' }}" aria-label="Needs your attention">
                 <div class="sf-card-head">
                     <h2 class="sf-card-title">Needs your attention</h2>
                     <span class="sf-pill sf-mono {{ $attentionCount === 0 ? 'is-emerald' : 'is-danger' }}">{{ $attentionCount }}</span>
@@ -393,19 +380,6 @@
                             </div>
                         @endif
 
-                        @foreach($atRiskSubjects as $riskSubject)
-                            <div class="sf-attention-item" style="border-color:var(--sf-amber-border);background:var(--sf-amber-bg);">
-                                <div style="font-weight:600;color:var(--sf-amber-text);margin-bottom:3px;">
-                                    Attendance below 80%
-                                </div>
-                                <div style="color:var(--sf-text-soft);font-size:11.5px;">
-                                    <span class="sf-mono">{{ $riskSubject['code'] }}</span>
-                                    · {{ $riskSubject['rate'] }}% ({{ $riskSubject['attended'] }}/{{ $riskSubject['total'] }} recorded)
-                                </div>
-                                <a href="{{ route('student.calendar', ['q' => $riskSubject['code']]) }}" class="sf-link">Review records →</a>
-                            </div>
-                        @endforeach
-
                         @if($activeWarnings->isNotEmpty())
                             <div class="sf-attention-item" @include('partials.student-warning-alert-attributes')>
                                 <div style="font-weight:600;color:var(--sf-amber-text);margin-bottom:4px;">
@@ -417,30 +391,42 @@
                             </div>
                         @endif
 
-                        @foreach($unresolvedAbsences as $absence)
-                            @php
-                                $absName = $absence->subject?->name ?? $absence->subject_name ?? $absence->subject_code;
-                            @endphp
-                            <div class="sf-attention-item" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                                <div style="min-width:0;">
-                                    <div style="font-weight:600;color:var(--sf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                        <span class="sf-mono" style="color:var(--sf-danger);margin-right:4px;">{{ $absence->subject_code }}</span>
-                                        {{ $absName }}
-                                    </div>
-                                    <div class="sf-mono" style="font-size:11px;color:var(--sf-text-muted);">
-                                        Absent · {{ \Carbon\Carbon::parse($absence->date)->format('M j, Y') }}
-                                    </div>
-                                </div>
-                                <a href="{{ route('excuses.create', $absence->id) }}" class="sf-btn sf-btn-secondary sf-btn-sm">
-                                    Submit excuse
-                                </a>
+                        @if($unresolvedAbsencesCount)
+                            <div class="sf-task-group">
+                                <h3>{{ $unresolvedAbsencesCount }} {{ Str::plural('absence', $unresolvedAbsencesCount) }} without an excuse</h3>
+                                @foreach($unresolvedAbsences as $absence)
+                                    <a href="{{ route('excuses.create', $absence->id) }}" class="sf-absence-action">
+                                        <span>
+                                            <strong>{{ $absence->subject?->name ?? $absence->subject_name ?? $absence->subject_code }}</strong>
+                                            <small>{{ $absence->subject_code }} · {{ $absence->date->format('M j, Y') }}</small>
+                                        </span>
+                                        <span>Submit excuse <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+                                    </a>
+                                @endforeach
+                                @if($unresolvedAbsencesCount > $unresolvedAbsences->count())
+                                    <a class="sf-link" href="{{ route('excuses') }}">All absences without excuses →</a>
+                                @endif
                             </div>
-                        @endforeach
+                        @endif
+
+                        @if($atRiskSubjects)
+                            <div class="sf-task-group">
+                                <h3>Attendance below 80%</h3>
+                                @foreach($atRiskSubjects as $riskSubject)
+                                    <a class="sf-risk-action" href="{{ route('student.calendar', ['q' => $riskSubject['code']]) }}#attendance-records">
+                                        <strong>{{ $riskSubject['code'] }}</strong>
+                                        <span>{{ $riskSubject['attended'] }}/{{ $riskSubject['total'] }} attended</span>
+                                        <b>{{ $riskSubject['rate'] }}%</b>
+                                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                                    </a>
+                                @endforeach
+                            </div>
+                        @endif
                     @endif
                 </div>
             </section>
 
-            {{-- Announcements (shown when active announcements exist) --}}
+            {{-- Announcements --}}
             @if($announcements->isNotEmpty())
                 <section class="sf-card" aria-label="School announcements">
                     <div class="sf-card-head">
@@ -509,7 +495,7 @@
                 @endif
             </section>
 
-        </div>
+        </aside>
     </div>
 </div>
 @endsection
@@ -519,22 +505,26 @@
 (function () {
     'use strict';
 
-    // 1. Unified Live Clock & Hero Countdown (skips hidden viewport nodes)
-    const mqMobile = window.matchMedia('(max-width: 767.98px)');
+    const toggle = document.querySelector('#today-schedule .sf-schedule-more');
+    const extraSlots = document.querySelectorAll('#sfTodaySlots [data-extra-slot]');
+    if (toggle && extraSlots.length) {
+        function setExpanded(expanded) {
+            extraSlots.forEach(slot => { slot.hidden = !expanded; });
+            toggle.setAttribute('aria-expanded', String(expanded));
+            toggle.textContent = expanded ? 'Show fewer classes' : `Show ${extraSlots.length} more ${extraSlots.length === 1 ? 'class' : 'classes'}`;
+        }
+        setExpanded(false);
+        toggle.hidden = false;
+        toggle.addEventListener('click', () => setExpanded(toggle.getAttribute('aria-expanded') !== 'true'));
+    }
+
+    const date = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', second: '2-digit' });
     function tickLiveTimers() {
         if (document.hidden) return;
         const now = new Date();
-        if (mqMobile.matches) {
-            const dMob = document.getElementById('studentDateMobile');
-            const tMob = document.getElementById('studentClockMobile');
-            if (dMob) dMob.textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-            if (tMob) tMob.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-        } else {
-            const dDesk = document.getElementById('studentDateDesktop');
-            const tDesk = document.getElementById('studentClockDesktop');
-            if (dDesk) dDesk.textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
-            if (tDesk) tDesk.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
-        }
+        document.getElementById('studentDate').textContent = date.format(now);
+        document.getElementById('studentClock').textContent = clock.format(now);
 
         const el = document.getElementById('sfHeroCountdown');
         if (!el) return;
@@ -543,7 +533,7 @@
         const prefix = el.dataset.prefix || 'Starts in';
         const diffSec = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
         if (diffSec <= 0) {
-            el.textContent = 'Now active';
+            el.textContent = prefix === 'Starts in' ? 'Scheduled start reached' : 'End time reached';
             return;
         }
         const days = Math.floor(diffSec / 86400);
@@ -559,6 +549,7 @@
     }
 
     tickLiveTimers();
+    document.addEventListener('visibilitychange', tickLiveTimers);
     setInterval(tickLiveTimers, 1000);
 
 })();
