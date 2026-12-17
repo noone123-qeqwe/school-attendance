@@ -27,6 +27,11 @@ Schedule::command('attendance:warnings')->dailyAt('19:15')->onOneServer()->witho
 // Check students with low attendance rate
 Schedule::command('attendance:check-rate')->dailyAt('20:00')->onOneServer()->withoutOverlapping(); // Evening rate check
 
+// Announce each newly deployed app release once to active student, parent, teacher, and admin accounts.
+Schedule::call(function () {
+    app(\App\Services\ReleaseNotificationService::class)->announceCurrentRelease();
+})->everyMinute()->name('app-release-notifications')->onOneServer()->withoutOverlapping();
+
 // Send daily attendance digest to parents
 Schedule::command('app:send-parent-digests')->dailyAt('18:00')->onOneServer()->withoutOverlapping(); // Evening digest
 

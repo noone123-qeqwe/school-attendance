@@ -77,6 +77,7 @@
                     $isExcuseRejected = $t === 'excuse_rejected';
                     $isExcuse = str_starts_with($t, 'excuse');
                     $isCheckin = in_array($t, ['checkin', 'attendance', 'present'], true);
+                    $isSystemUpdate = $t === 'system_update';
 
                     $iconTone = match (true) {
                         $isWarning => 'is-warning',
@@ -101,6 +102,7 @@
                         $isExcuseRejected => 'Excuse Declined',
                         $isExcuse => 'Excuse Update',
                         $isCheckin => 'Attendance Check-in',
+                        $isSystemUpdate => 'System Update',
                         (bool) $notif->subject?->name => 'Class Notice — ' . $notif->subject->code,
                         default => 'School Notification',
                     };

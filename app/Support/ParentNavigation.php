@@ -20,6 +20,7 @@ class ParentNavigation
         'device_change',
         'device_alert',
         'device_binding',
+        'system_update',
     ];
 
     /** @return array<int, array{string, string, string, array<int, string>, string, string}> */

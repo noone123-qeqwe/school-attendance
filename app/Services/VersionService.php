@@ -1301,6 +1301,17 @@ class VersionService
 
         $this->refresh();
 
+        try {
+            app(ReleaseNotificationService::class)->announce($targetBuild, $targetVer, $cleanNotes);
+        } catch (\Throwable $e) {
+            // The scheduled release watcher retries delivery if the notification
+            // storage or realtime broadcaster is temporarily unavailable.
+            Log::warning('Could not create notifications for the new app release.', [
+                'release_id' => $targetBuild,
+                'exception' => $e->getMessage(),
+            ]);
+        }
+
         return [
             'previous_version'  => $currentLatest,
             'version'           => $targetVer,
