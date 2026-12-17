@@ -2,6 +2,10 @@
 @section('portal-title', 'Classes & Schedule')
 @section('page-title', 'Classes & Schedule')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/student-classes.css') }}?v={{ filemtime(public_path('css/student-classes.css')) }}">
+@endpush
+
 @section('content')
 @php
     $user = $user ?? auth()->user();
@@ -13,63 +17,68 @@
     $dayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
     $coursesData = [];
-    $hasSaturday = false;
+    $hasWeekend = false;
 
     foreach ($subjects as $subject) {
         $slots = collect($subject->schedules ?? []);
         $rawDays = array_values(array_intersect($dayOrder, $slots->pluck('day')->filter()->unique()->values()->all()));
-        if (in_array('Saturday', $rawDays, true)) {
-            $hasSaturday = true;
+        if (array_intersect(['Saturday', 'Sunday'], $rawDays)) {
+            $hasWeekend = true;
         }
-        $daysLabel = !empty($rawDays)
-            ? implode('/', array_map(fn ($d) => $shortDayMap[$d] ?? substr($d, 0, 3), $rawDays))
-            : 'TBA';
-
-        $firstSlot = $slots->sortBy('start_time')->first();
-        $timeRange = ($firstSlot && filled($firstSlot->start_time) && filled($firstSlot->end_time))
-            ? \Carbon\Carbon::parse($firstSlot->start_time)->format('g:i A') . ' – ' . \Carbon\Carbon::parse($firstSlot->end_time)->format('g:i A')
-            : 'Schedule TBA';
-
-        $rawRoom = trim((string) ($firstSlot?->room ?? ''));
-        $room = ($rawRoom !== '' && strtoupper($rawRoom) !== 'TBA') ? $rawRoom : 'Room TBA';
         $instructor = $subject->instructorUser?->name ?? $subject->instructor ?? 'Instructor TBA';
         $units = (float) ($subject->units ?: 3.0);
         $unitsText = fmod($units, 1.0) === 0.0 ? (string) (int) $units : number_format($units, 1);
         $attInfo = ($subjectAttendanceMap ?? [])[$subject->code] ?? ['count' => 0, 'total' => 0, 'recent' => []];
 
-        $slotList = $slots->map(function ($s) use ($shortDayMap) {
+        $slotList = $slots->sortBy(function ($s) use ($dayOrder) {
+            $dayIndex = array_search((string) $s->day, $dayOrder, true);
+            return sprintf('%02d-%s', $dayIndex === false ? 99 : $dayIndex, (string) ($s->start_time ?? '99:99:99'));
+        })->map(function ($s) use ($shortDayMap) {
+            $day = trim((string) ($s->day ?? ''));
+            $startTime = $s->start_time ? \Carbon\Carbon::parse($s->start_time)->format('g:i A') : '';
+            $endTime = $s->end_time ? \Carbon\Carbon::parse($s->end_time)->format('g:i A') : '';
             $r = trim((string) ($s->room ?? ''));
             return [
-                'day' => (string) $s->day,
-                'short_day' => $shortDayMap[$s->day] ?? substr((string) $s->day, 0, 3),
-                'start_time' => $s->start_time ? \Carbon\Carbon::parse($s->start_time)->format('g:i A') : 'TBA',
-                'end_time' => $s->end_time ? \Carbon\Carbon::parse($s->end_time)->format('g:i A') : '',
+                'day' => $day,
+                'short_day' => $day !== '' ? ($shortDayMap[$day] ?? substr($day, 0, 3)) : 'Day TBA',
+                'start_time' => $startTime !== '' ? $startTime : 'TBA',
+                'end_time' => $endTime,
+                'time_range' => $startTime !== '' && $endTime !== ''
+                    ? $startTime . ' – ' . $endTime
+                    : ($startTime !== '' ? 'Starts ' . $startTime : ($endTime !== '' ? 'Ends ' . $endTime : 'Time TBA')),
                 'sort_time' => (string) ($s->start_time ?? '99:99:99'),
                 'room' => ($r !== '' && strtoupper($r) !== 'TBA') ? $r : 'Room TBA',
             ];
         })->values()->all();
+
+        $section = (string) ($subject->section ?: ($user->section ?: 'Unassigned'));
+        $searchText = strtolower(implode(' ', array_filter([
+            (string) $subject->code,
+            (string) $subject->name,
+            (string) $instructor,
+            'section ' . $section,
+            implode(' ', array_column($slotList, 'room')),
+        ])));
 
         $coursesData[] = [
             'id' => $subject->id,
             'code' => (string) $subject->code,
             'name' => (string) $subject->name,
             'instructor' => $instructor,
-            'room' => $room,
-            'section' => (string) ($subject->section ?: ($user->section ?: 'Unassigned')),
+            'section' => $section,
             'units' => $unitsText,
-            'days_label' => $daysLabel,
             'raw_days' => $rawDays,
             'is_today' => in_array($todayName, $rawDays, true),
-            'time_range' => $timeRange,
+            'search_text' => $searchText,
             'slots' => $slotList,
-            'logged_count' => (int) ($attInfo['count'] ?? 0),
-            'total_records' => (int) ($attInfo['total'] ?? 0),
+            'credited_count' => (int) ($attInfo['count'] ?? 0),
+            'attendance_record_count' => (int) ($attInfo['total'] ?? 0),
             'recent_records' => $attInfo['recent'] ?? [],
         ];
     }
 
-    $weekColumns = $hasSaturday
-        ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    $weekColumns = $hasWeekend
+        ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
         : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
     $subtitleMeta = collect([
@@ -79,7 +88,7 @@
     ])->filter()->implode(' · ');
 @endphp
 
-<div>
+<div class="sf-classes-page">
     @include('partials.missing-section-notice')
 
     <header class="sf-page-head">
@@ -108,11 +117,11 @@
     </header>
 
     {{-- Filter Toolbar --}}
-    <div class="sf-toolbar">
+    <div class="sf-toolbar sf-classes-toolbar">
         <div class="sf-filter-pills" role="group" aria-label="Filter by day">
-            <button type="button" class="sf-filter-pill active" data-day-filter="all">All Days</button>
+            <button type="button" class="sf-filter-pill active" data-day-filter="all" aria-pressed="true">All Days</button>
             @foreach($weekColumns as $dayName)
-                <button type="button" class="sf-filter-pill" data-day-filter="{{ $dayName }}">{{ $shortDayMap[$dayName] }}</button>
+                <button type="button" class="sf-filter-pill" data-day-filter="{{ $dayName }}" aria-pressed="false">{{ $shortDayMap[$dayName] }}</button>
             @endforeach
         </div>
 
@@ -122,35 +131,52 @@
         </div>
     </div>
 
+    <div class="sf-classes-section-head">
+        <div>
+            <h2>Enrolled courses</h2>
+            <p>Select a course to view its schedule and attendance.</p>
+        </div>
+        <span class="sf-classes-result-count" id="sfClassesResultCount" role="status" aria-live="polite" aria-atomic="true">
+            {{ count($coursesData) }} {{ count($coursesData) === 1 ? 'course' : 'courses' }}
+        </span>
+    </div>
+
     {{-- Desktop Views (List + Weekly Grid) --}}
     <div class="sf-desktop-course-views">
         {{-- List View --}}
         <section class="sf-card" id="sfClassesListPanel" aria-label="Enrolled courses list">
             @forelse($coursesData as $course)
-                <div class="sf-course-row"
-                     role="button"
-                     tabindex="0"
+                <button type="button"
+                     class="sf-course-row"
                      data-course-code="{{ $course['code'] }}"
                      data-days="{{ implode(',', $course['raw_days']) }}"
-                     data-search="{{ strtolower($course['code'] . ' ' . $course['name'] . ' ' . $course['instructor'] . ' ' . $course['room']) }}">
+                     data-search="{{ $course['search_text'] }}">
                     <div class="sf-sched-left">
                         <span class="sf-code-chip is-rose">{{ $course['code'] }}</span>
                         <div class="sf-sched-copy">
                             <strong>{{ $course['name'] }}</strong>
-                            <span>{{ $course['instructor'] }} · {{ $course['room'] }} · {{ $course['units'] }} units</span>
+                            <span>{{ $course['instructor'] }} · {{ $course['section'] === 'Unassigned' ? 'Section TBA' : 'Section ' . $course['section'] }} · {{ $course['units'] }} units</span>
                         </div>
                     </div>
                     <div class="sf-course-meta-right">
-                        <div class="sf-course-time-stack">
-                            <strong>{{ $course['days_label'] }}</strong>
-                            <span>{{ $course['time_range'] }}</span>
+                        <div class="sf-course-meetings" aria-label="Meeting schedule">
+                            @forelse($course['slots'] as $slot)
+                                <span class="sf-course-meeting-line">
+                                    <span class="sf-course-meeting-day">{{ $slot['short_day'] }}</span>
+                                    <span>{{ $slot['time_range'] }}</span>
+                                    <span class="sf-course-meeting-room">{{ $slot['room'] }}</span>
+                                </span>
+                            @empty
+                                <span class="sf-course-meeting-tba">Schedule to be announced</span>
+                            @endforelse
                         </div>
-                        <span class="sf-pill sf-mono {{ $course['logged_count'] > 0 ? 'is-emerald' : '' }}">
-                            {{ $course['logged_count'] }} logged
+                        <span class="sf-pill sf-mono {{ $course['credited_count'] > 0 ? 'is-emerald' : '' }}"
+                              aria-label="{{ $course['credited_count'] }} credited attendance {{ $course['credited_count'] === 1 ? 'record' : 'records' }} out of {{ $course['attendance_record_count'] }} {{ $course['attendance_record_count'] === 1 ? 'record' : 'records' }}">
+                            {{ $course['credited_count'] }} credited
                         </span>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--sf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </div>
-                </div>
+                </button>
             @empty
                 <div class="sf-empty-state">
                     <span class="sf-empty-icon-box">
@@ -167,7 +193,7 @@
         </section>
 
         {{-- Weekly Grid View --}}
-        <section class="sf-weekly-grid {{ $hasSaturday ? 'has-sat' : '' }}" id="sfClassesWeeklyPanel" aria-label="Weekly schedule grid" hidden>
+        <section class="sf-weekly-grid {{ $hasWeekend ? 'has-weekend' : '' }}" id="sfClassesWeeklyPanel" aria-label="Weekly schedule grid" hidden>
             @foreach($weekColumns as $dayCol)
                 @php
                     $dayItems = collect($coursesData)
@@ -208,6 +234,10 @@
                 <h3>No matching classes in weekly grid</h3>
                 <p>Try clearing your day filter or searching for another code, room, or instructor.</p>
             </div>
+            <div class="sf-card sf-empty-state" id="sfWeeklyNoSchedule" style="grid-column:1/-1;" hidden>
+                <h3>No scheduled meeting times yet</h3>
+                <p>Courses with a confirmed timetable will appear here.</p>
+            </div>
         </section>
     </div>
 
@@ -218,17 +248,27 @@
                     class="sf-mobile-course-card"
                     data-course-code="{{ $course['code'] }}"
                     data-days="{{ implode(',', $course['raw_days']) }}"
-                    data-search="{{ strtolower($course['code'] . ' ' . $course['name'] . ' ' . $course['instructor'] . ' ' . $course['room']) }}">
+                    data-search="{{ $course['search_text'] }}">
                 <span class="sf-mobile-course-card-top">
                     <span style="display:inline-flex;align-items:center;gap:6px;">
                         <span class="sf-code-chip is-rose">{{ $course['code'] }}</span>
                         <span class="sf-pill sf-mono">{{ $course['units'] }}u</span>
                     </span>
-                    <span class="sf-pill sf-mono {{ $course['logged_count'] > 0 ? 'is-emerald' : '' }}">{{ $course['logged_count'] }} logged</span>
+                    <span class="sf-pill sf-mono {{ $course['credited_count'] > 0 ? 'is-emerald' : '' }}">{{ $course['credited_count'] }} credited</span>
                 </span>
                 <span class="sf-mobile-course-title">{{ $course['name'] }}</span>
-                <span class="sf-mobile-course-meta">{{ $course['room'] }} · {{ $course['instructor'] }}</span>
-                <span class="sf-mono" style="display:block;font-size:11.5px;color:var(--sf-text-muted);">{{ $course['days_label'] }} · {{ $course['time_range'] }}</span>
+                <span class="sf-mobile-course-meta">{{ $course['instructor'] }} · {{ $course['section'] === 'Unassigned' ? 'Section TBA' : 'Section ' . $course['section'] }}</span>
+                <span class="sf-course-meetings">
+                    @forelse($course['slots'] as $slot)
+                        <span class="sf-course-meeting-line">
+                            <span class="sf-course-meeting-day">{{ $slot['short_day'] }}</span>
+                            <span>{{ $slot['time_range'] }}</span>
+                            <span class="sf-course-meeting-room">{{ $slot['room'] }}</span>
+                        </span>
+                    @empty
+                        <span class="sf-course-meeting-tba">Schedule to be announced</span>
+                    @endforelse
+                </span>
             </button>
         @empty
             <div class="sf-card sf-empty-state">
@@ -262,15 +302,14 @@
         </div>
 
         <div class="sf-drawer-info-grid">
-            <div class="sf-info-tile">
+            <div class="sf-info-tile sf-course-detail-schedule">
                 <small>Schedule</small>
-                <strong id="sfDrawerDays">Mon/Wed</strong>
-                <span class="sf-mono" id="sfDrawerTime">8:00 AM – 9:30 AM</span>
+                <div class="sf-course-meetings" id="sfDrawerSchedule"></div>
             </div>
             <div class="sf-info-tile">
-                <small>Location</small>
-                <strong id="sfDrawerRoom">Room</strong>
-                <span id="sfDrawerSection">Section</span>
+                <small>Section</small>
+                <strong id="sfDrawerSection">Section TBA</strong>
+                <span id="sfDrawerAttendance">0 credited of 0 records</span>
             </div>
         </div>
 
@@ -287,7 +326,7 @@
 
         <div>
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-                <span style="font-size:11.5px;font-weight:600;color:var(--sf-text-secondary);" id="sfDrawerLogsHeading">Logged Check-ins (0)</span>
+                <span style="font-size:11.5px;font-weight:600;color:var(--sf-text-secondary);" id="sfDrawerLogsHeading">Recent attendance</span>
                 <a href="{{ route('student.calendar') }}" id="sfDrawerAllLogsLink" class="sf-link">View in calendar →</a>
             </div>
             <div id="sfDrawerLogsList" style="display:flex;flex-direction:column;gap:7px;"></div>
@@ -312,13 +351,12 @@
             <div class="sf-drawer-info-grid">
                 <div class="sf-info-tile">
                     <small>Schedule</small>
-                    <strong id="sfMobCourseDays">Mon/Wed</strong>
-                    <span class="sf-mono" id="sfMobCourseTime">Time</span>
+                    <div class="sf-course-meetings" id="sfMobCourseSchedule"></div>
                 </div>
                 <div class="sf-info-tile">
-                    <small>Room</small>
-                    <strong id="sfMobCourseRoom">Room</strong>
-                    <span id="sfMobCourseLogged">0 logged</span>
+                    <small>Section</small>
+                    <strong id="sfMobCourseSection">Section TBA</strong>
+                    <span id="sfMobCourseAttendance">0 credited of 0 records</span>
                 </div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -326,7 +364,7 @@
                 <a href="{{ route('mobile.scan', ['open_code' => 1]) }}" class="sf-btn sf-btn-secondary">Enter PIN</a>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;">
-                <span style="font-size:11.5px;font-weight:600;color:var(--sf-text-secondary);">Recent Check-ins</span>
+                <span style="font-size:11.5px;font-weight:600;color:var(--sf-text-secondary);">Recent attendance</span>
                 <a href="{{ route('student.calendar') }}" id="sfMobCourseAllLogsLink" class="sf-link">View in calendar →</a>
             </div>
             <div id="sfMobCourseLogs" style="display:flex;flex-direction:column;gap:6px;"></div>
@@ -352,6 +390,7 @@
     const listRows = Array.from(document.querySelectorAll('.sf-course-row'));
     const weekCards = Array.from(document.querySelectorAll('.sf-week-card'));
     const mobileCards = Array.from(document.querySelectorAll('.sf-mobile-course-card'));
+    const resultCount = document.getElementById('sfClassesResultCount');
 
     // View mode switcher (List | Weekly Grid)
     const listPanel = document.getElementById('sfClassesListPanel');
@@ -372,6 +411,7 @@
             gridBtn.setAttribute('aria-pressed', isWeekly ? 'true' : 'false');
         }
         try { localStorage.setItem('sfClassesView', isWeekly ? 'weekly' : 'list'); } catch (e) {}
+        applyFilter();
     }
 
     listBtn?.addEventListener('click', () => setClassesView('list'));
@@ -424,17 +464,28 @@
         const mobEmpty = document.getElementById('sfMobileFilterEmpty');
         if (mobEmpty) mobEmpty.hidden = mobileCards.length === 0 || mobileVisible > 0;
         const weeklyEmpty = document.getElementById('sfWeeklyFilterEmpty');
+        const weeklyNoSchedule = document.getElementById('sfWeeklyNoSchedule');
         if (weeklyEmpty) {
             const showWeeklyEmpty = weekCards.length > 0 && weekVisible === 0;
             weeklyEmpty.hidden = !showWeeklyEmpty;
-            document.querySelectorAll('[data-week-col]').forEach((col) => { col.hidden = showWeeklyEmpty; });
+            if (weeklyNoSchedule) weeklyNoSchedule.hidden = courses.length === 0 || weekCards.length > 0;
+            document.querySelectorAll('[data-week-col]').forEach((col) => { col.hidden = showWeeklyEmpty || (courses.length > 0 && weekCards.length === 0); });
         }
+
+        const useWeeklyCount = window.matchMedia('(min-width: 768px)').matches && weeklyPanel && !weeklyPanel.hidden;
+        const visibleCount = useWeeklyCount ? weekVisible : (window.matchMedia('(max-width: 767.98px)').matches ? mobileVisible : listVisible);
+        const noun = useWeeklyCount ? 'meeting' : 'course';
+        if (resultCount) resultCount.textContent = visibleCount + ' ' + noun + (visibleCount === 1 ? '' : 's');
     }
 
     dayBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
             activeDay = btn.getAttribute('data-day-filter') || 'all';
-            dayBtns.forEach((b) => b.classList.toggle('active', b === btn));
+            dayBtns.forEach((b) => {
+                const isActive = b === btn;
+                b.classList.toggle('active', isActive);
+                b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
             applyFilter();
         });
     });
@@ -460,7 +511,8 @@
             const left = document.createElement('div');
             left.className = 'sf-mono';
             left.style.color = 'var(--sf-text-soft)';
-            left.textContent = rec.date + (rec.time_in ? ' · ' + rec.time_in : '');
+            const recordTime = rec.time || rec.time_in || '';
+            left.textContent = rec.date + (recordTime && recordTime !== '—' ? ' · ' + recordTime : '');
             const pill = document.createElement('span');
             const tone = rec.status === 'Present' ? 'is-emerald' : (rec.status === 'Late' ? 'is-amber' : (rec.status === 'Excused' ? 'is-sky' : 'is-danger'));
             pill.className = 'sf-pill ' + tone;
@@ -468,6 +520,39 @@
             row.append(left, pill);
             container.appendChild(row);
         });
+    }
+
+    function renderScheduleNodes(container, slots) {
+        if (!container) return;
+        container.replaceChildren();
+        if (!slots || !slots.length) {
+            const empty = document.createElement('span');
+            empty.className = 'sf-course-meeting-tba';
+            empty.textContent = 'Schedule to be announced';
+            container.appendChild(empty);
+            return;
+        }
+
+        slots.forEach((slot) => {
+            const line = document.createElement('span');
+            line.className = 'sf-course-meeting-line';
+            const day = document.createElement('span');
+            day.className = 'sf-course-meeting-day';
+            day.textContent = slot.short_day || 'Day TBA';
+            const time = document.createElement('span');
+            time.textContent = slot.time_range || 'Time TBA';
+            const room = document.createElement('span');
+            room.className = 'sf-course-meeting-room';
+            room.textContent = slot.room || 'Room TBA';
+            line.append(day, time, room);
+            container.appendChild(line);
+        });
+    }
+
+    function attendanceSummary(course) {
+        const credited = Number(course.credited_count) || 0;
+        const total = Number(course.attendance_record_count) || 0;
+        return credited + ' credited of ' + total + (total === 1 ? ' record' : ' records');
     }
 
     function openCourseDetail(code) {
@@ -480,10 +565,9 @@
             document.getElementById('sfMobCourseUnits').textContent = course.units + ' units';
             document.getElementById('sfMobCourseTitle').textContent = course.name;
             document.getElementById('sfMobCourseInstructor').textContent = course.instructor;
-            document.getElementById('sfMobCourseDays').textContent = course.days_label;
-            document.getElementById('sfMobCourseTime').textContent = course.time_range;
-            document.getElementById('sfMobCourseRoom').textContent = course.room;
-            document.getElementById('sfMobCourseLogged').textContent = course.logged_count + ' logged';
+            document.getElementById('sfMobCourseSection').textContent = course.section === 'Unassigned' ? 'Section TBA' : ('Section ' + course.section);
+            document.getElementById('sfMobCourseAttendance').textContent = attendanceSummary(course);
+            renderScheduleNodes(document.getElementById('sfMobCourseSchedule'), course.slots);
             const mobLogsLink = document.getElementById('sfMobCourseAllLogsLink');
             if (mobLogsLink) mobLogsLink.href = calendarBaseUrl + '?q=' + encodeURIComponent(course.code) + '#attendance-records';
             renderLogNodes(document.getElementById('sfMobCourseLogs'), course.recent_records);
@@ -496,11 +580,10 @@
         document.getElementById('sfDrawerUnits').textContent = course.units + ' units';
         document.getElementById('sfDrawerTitle').textContent = course.name;
         document.getElementById('sfDrawerInstructor').textContent = course.instructor;
-        document.getElementById('sfDrawerDays').textContent = course.days_label;
-        document.getElementById('sfDrawerTime').textContent = course.time_range;
-        document.getElementById('sfDrawerRoom').textContent = course.room;
         document.getElementById('sfDrawerSection').textContent = course.section === 'Unassigned' ? 'Section TBA' : ('Section ' + course.section);
-        document.getElementById('sfDrawerLogsHeading').textContent = 'Logged Check-ins (' + course.logged_count + ')';
+        document.getElementById('sfDrawerAttendance').textContent = attendanceSummary(course);
+        renderScheduleNodes(document.getElementById('sfDrawerSchedule'), course.slots);
+        document.getElementById('sfDrawerLogsHeading').textContent = 'Recent attendance (' + course.attendance_record_count + (course.attendance_record_count === 1 ? ' record)' : ' records)');
         const logsLink = document.getElementById('sfDrawerAllLogsLink');
         if (logsLink) logsLink.href = calendarBaseUrl + '?q=' + encodeURIComponent(course.code) + '#attendance-records';
         renderLogNodes(document.getElementById('sfDrawerLogsList'), course.recent_records);
@@ -535,12 +618,6 @@
 
     document.querySelectorAll('[data-course-code]').forEach((el) => {
         el.addEventListener('click', () => openCourseDetail(el.getAttribute('data-course-code')));
-        el.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                openCourseDetail(el.getAttribute('data-course-code'));
-            }
-        });
     });
 
     // Deep-link from Command Palette (?course=CODE)

@@ -1,0 +1,248 @@
+/* Classes & Schedule page refinements. */
+.sf-classes-page {
+    min-width: 0;
+}
+
+.sf-classes-page .sf-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    align-items: center;
+}
+
+.sf-classes-page .sf-filter-pills {
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 1px 5px;
+}
+
+.sf-classes-page .sf-filter-pills::-webkit-scrollbar {
+    display: none;
+}
+
+.sf-classes-page .sf-filter-pill {
+    flex: 0 0 auto;
+}
+
+.sf-classes-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 2px 0 10px;
+}
+
+.sf-classes-section-head h2 {
+    margin: 0;
+    color: var(--sf-text);
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+}
+
+.sf-classes-section-head p {
+    margin: 2px 0 0;
+    color: var(--sf-text-muted);
+    font-size: 11.5px;
+}
+
+.sf-classes-result-count {
+    flex: 0 0 auto;
+    padding: 5px 9px;
+    border: 1px solid var(--sf-border);
+    border-radius: 999px;
+    background: var(--sf-surface-2);
+    color: var(--sf-text-secondary);
+    font-family: var(--sf-font-mono);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.sf-classes-page .sf-course-row {
+    width: 100%;
+    min-height: 78px;
+    appearance: none;
+    border: 0;
+    border-bottom: 1px solid var(--sf-border);
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    box-shadow: none;
+}
+
+.sf-classes-page .sf-course-row:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline-offset: -3px;
+}
+
+.sf-classes-page .sf-sched-left {
+    flex: 1 1 38%;
+}
+
+.sf-course-meta-right {
+    min-width: 0;
+    flex: 1 1 54%;
+    justify-content: flex-end;
+}
+
+.sf-course-meetings {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.sf-course-meeting-line {
+    display: grid;
+    grid-template-columns: 38px minmax(110px, auto) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 4px 7px;
+    min-width: 0;
+    color: var(--sf-text-secondary);
+    font-family: var(--sf-font-mono);
+    font-size: 10.5px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+}
+
+.sf-course-meeting-day {
+    color: var(--sf-rose);
+    font-weight: 600;
+}
+
+.sf-course-meeting-room {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--sf-text-muted);
+}
+
+.sf-course-meeting-tba {
+    color: var(--sf-text-muted);
+    font-size: 11px;
+}
+
+.sf-course-detail-schedule {
+    grid-column: 1 / -1;
+}
+
+.sf-info-tile .sf-course-meeting-line {
+    grid-template-columns: 38px minmax(110px, auto) minmax(0, 1fr);
+    font-size: 10.5px;
+}
+
+.sf-weekly-grid.has-weekend {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+    .sf-classes-page .sf-course-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .sf-classes-page .sf-sched-left,
+    .sf-course-meta-right {
+        flex: 1 1 100%;
+    }
+
+    .sf-course-meta-right {
+        padding-left: 46px;
+        justify-content: space-between;
+    }
+}
+
+@media (max-width: 1200px) and (min-width: 961px) {
+    .sf-weekly-grid.has-weekend {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 960px) {
+    .sf-weekly-grid.has-weekend {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .sf-classes-page .sf-page-head {
+        margin-bottom: 14px;
+    }
+
+    .sf-classes-page .sf-page-head h1 {
+        font-size: 21px;
+    }
+
+    .sf-classes-page .sf-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .sf-classes-page .sf-filter-pills {
+        margin-inline: -3px;
+        padding-inline: 3px;
+        scroll-snap-type: x proximity;
+    }
+
+    .sf-classes-page .sf-filter-pill {
+        scroll-snap-align: start;
+    }
+
+    .sf-classes-page .sf-search-wrap {
+        width: 100%;
+    }
+
+    .sf-classes-section-head {
+        align-items: flex-start;
+        margin-bottom: 9px;
+    }
+
+    .sf-classes-section-head p {
+        max-width: 230px;
+        line-height: 1.4;
+    }
+
+    .sf-classes-result-count {
+        margin-top: 1px;
+    }
+
+    .sf-mobile-course-card {
+        padding: 15px;
+        border-radius: 13px;
+        box-shadow: var(--sf-shadow-sm);
+    }
+
+    .sf-mobile-course-card .sf-course-meetings {
+        margin-top: 10px;
+        padding-top: 9px;
+        border-top: 1px solid var(--sf-border);
+    }
+
+    .sf-mobile-course-card .sf-course-meeting-line {
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 2px 8px;
+        font-family: var(--sf-font-sans);
+        font-size: 11.5px;
+    }
+
+    .sf-mobile-course-card .sf-course-meeting-room {
+        grid-column: 2;
+        font-size: 11px;
+    }
+
+    .sf-info-tile .sf-course-meeting-line {
+        grid-template-columns: 38px minmax(0, 1fr);
+        font-family: var(--sf-font-sans);
+        font-size: 11px;
+    }
+
+    .sf-info-tile .sf-course-meeting-room {
+        grid-column: 2;
+        font-size: 10.5px;
+    }
+}

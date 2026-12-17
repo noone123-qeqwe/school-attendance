@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
+use App\Models\Schedule;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -129,6 +132,62 @@ class UiRedundancyAuditTest extends TestCase
         $this->assertStringContainsString('id="sfClassesWeeklyPanel"', $html);
         $this->assertStringContainsString('id="sfMobileCoursesList"', $html);
         $this->assertStringContainsString('id="scheduleSearchInput"', $html);
+        $this->assertStringContainsString('id="sfClassesResultCount"', $html);
+        $this->assertStringContainsString('student-classes.css', $html);
+    }
+
+    public function test_student_classes_keeps_each_meeting_time_and_room_together(): void
+    {
+        $student = $this->createUser('student', ['section' => 'A']);
+        $subject = Subject::create([
+            'code' => 'CS204',
+            'name' => 'Algorithms and Complexity',
+            'year_level' => 1,
+            'semester' => 1,
+            'course' => 'BSCS',
+            'section' => 'A',
+            'units' => 3,
+        ]);
+        $student->enrolledSubjects()->attach($subject->id);
+
+        Schedule::create([
+            'subject_id' => $subject->id,
+            'day' => 'Monday',
+            'start_time' => '08:00:00',
+            'end_time' => '09:30:00',
+            'room' => 'Room 302',
+        ]);
+        Schedule::create([
+            'subject_id' => $subject->id,
+            'day' => 'Friday',
+            'start_time' => '13:00:00',
+            'end_time' => '14:30:00',
+            'room' => 'Room 502',
+        ]);
+        Attendance::create([
+            'user_id' => $student->id,
+            'subject_id' => $subject->id,
+            'subject_code' => 'CS204',
+            'date' => '2026-11-24',
+            'status' => 'Present',
+            'time_in' => '08:08:00',
+            'excused' => false,
+            'method' => 'QR',
+        ]);
+
+        $html = $this->actingAs($student)->get(route('student.classes'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Mon', $html);
+        $this->assertStringContainsString('Fri', $html);
+        $this->assertStringContainsString('8:00 AM – 9:30 AM', $html);
+        $this->assertStringContainsString('1:00 PM – 2:30 PM', $html);
+        $this->assertStringContainsString('Room 302', $html);
+        $this->assertStringContainsString('Room 502', $html);
+        $this->assertStringContainsString('room 302 room 502', $html);
+        $this->assertStringContainsString('aria-pressed="false"', $html);
+        $this->assertStringContainsString('8:08 AM', $html);
+        $this->assertStringContainsString('class="sf-course-row"', $html);
+        $this->assertDoesNotMatchRegularExpression('/<div[^>]*class="sf-course-row"/u', $html);
     }
 
     public function test_parent_profile_and_subpages_remove_redundant_controls(): void
