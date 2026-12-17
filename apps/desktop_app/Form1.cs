@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -11,12 +12,15 @@ namespace SmartAttendance;
 
 public partial class Form1 : Form
 {
-    private const string AppUrl = "https://school-attendance-oxk7.onrender.com";
+    private const string AppUrl = "https://school-attendance-j2h9.onrender.com";
     private WebView2? webView;
     private Panel? splashPanel;
     private Label? statusLabel;
     private ProgressBar? splashProgress;
+    private DesktopUpdateManager? updateManager;
+    private System.Threading.Timer? periodicUpdateTimer;
     private bool isFullscreen = false;
+    private bool applyingUpdateOnRestart = false;
     private FormWindowState previousWindowState = FormWindowState.Normal;
     private FormBorderStyle previousBorderStyle = FormBorderStyle.Sizable;
 
@@ -25,7 +29,17 @@ public partial class Form1 : Form
         InitializeComponent();
         ConfigureFormAppearance();
         BuildSplashUI();
+
+        updateManager = new DesktopUpdateManager(AppUrl);
+        updateManager.StateChanged += OnDesktopUpdateStateChanged;
+
         this.Shown += async (s, e) => await InitializeWebViewAsync();
+        this.FormClosing += Form1_FormClosing;
+        this.FormClosed += (s, e) =>
+        {
+            periodicUpdateTimer?.Dispose();
+            updateManager?.Dispose();
+        };
     }
 
     private void ConfigureFormAppearance()
@@ -150,10 +164,26 @@ public partial class Form1 : Form
 
             await webView.EnsureCoreWebView2Async(env);
 
-            ConfigureCoreWebView2();
+            await ConfigureCoreWebView2Async();
 
             if (statusLabel != null) statusLabel.Text = "Connecting to Smart Attendance...";
             webView.Source = new Uri(AppUrl);
+
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(5000);
+                if (updateManager != null && !IsDisposed)
+                {
+                    await updateManager.CheckForUpdateAsync(false);
+                }
+            });
+            periodicUpdateTimer = new System.Threading.Timer(_ =>
+            {
+                if (updateManager != null && !IsDisposed)
+                {
+                    _ = updateManager.CheckForUpdateAsync(false);
+                }
+            }, null, TimeSpan.FromHours(6), TimeSpan.FromHours(6));
         }
         catch (Exception ex)
         {
@@ -165,7 +195,7 @@ public partial class Form1 : Form
         }
     }
 
-    private void ConfigureCoreWebView2()
+    private async Task ConfigureCoreWebView2Async()
     {
         if (webView == null || webView.CoreWebView2 == null) return;
 
@@ -180,7 +210,11 @@ public partial class Form1 : Form
 
         // Customize User Agent to denote official Windows native desktop application
         string defaultUa = settings.UserAgent;
-        settings.UserAgent = defaultUa + " SmartAttendanceApp/1.0 (Windows Native Desktop)";
+        settings.UserAgent = defaultUa + $" SmartAttendanceApp/{DesktopUpdateManager.GetInstalledVersion()} (Windows Native Desktop)";
+
+        // Inject lightweight update bridge strictly on the official app origin
+        await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(BuildDesktopBridgeScript());
+        webView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
 
         // Handle permissions for camera (QR scanning), geolocation (GPS clock-in), and notifications
         webView.CoreWebView2.PermissionRequested += CoreWebView2_PermissionRequested;
@@ -219,7 +253,7 @@ public partial class Form1 : Form
             }
         };
 
-        webView.NavigationCompleted += (s, e) =>
+        webView.NavigationCompleted += async (s, e) =>
         {
             if (e.IsSuccess)
             {
@@ -229,13 +263,11 @@ public partial class Form1 : Form
                     pageTitle.Contains("waking up", StringComparison.OrdinalIgnoreCase))
                 {
                     if (statusLabel != null) statusLabel.Text = "Server waking up, retrying shortly...";
-                    Task.Delay(4000).ContinueWith(_ =>
+                    await Task.Delay(4000);
+                    if (!IsDisposed && IsHandleCreated)
                     {
-                        this.Invoke(new Action(() =>
-                        {
-                            webView?.Reload();
-                        }));
-                    });
+                        webView?.Reload();
+                    }
                     return;
                 }
 
@@ -245,6 +277,11 @@ public partial class Form1 : Form
                     splashPanel.Visible = false;
                 }
                 webView.Visible = true;
+
+                if (updateManager != null)
+                {
+                    PushUpdateStateToWebView(updateManager.GetStateJson());
+                }
             }
             else
             {
@@ -252,15 +289,121 @@ public partial class Form1 : Form
                 {
                     statusLabel.Text = "Loading failed: " + e.WebErrorStatus.ToString() + ". Retrying...";
                 }
-                Task.Delay(3000).ContinueWith(_ =>
+                await Task.Delay(3000);
+                if (!IsDisposed && IsHandleCreated)
                 {
-                    this.Invoke(new Action(() =>
-                    {
-                        webView?.Reload();
-                    }));
-                });
+                    webView?.Reload();
+                }
             }
         };
+    }
+
+    private string BuildDesktopBridgeScript()
+    {
+        return $$"""
+        (function() {
+            if (window.location.origin !== '{{AppUrl}}') return;
+            if (window.DesktopUpdateBridge) return;
+            var _latestState = '{}';
+            window.DesktopUpdateBridge = {
+                isDesktopApp: function() { return true; },
+                getAppVersion: function() { return '{{DesktopUpdateManager.GetInstalledVersion()}}'; },
+                getUpdateState: function() { return _latestState; },
+                checkForUpdate: function() { window.chrome.webview.postMessage({ type: 'check_update' }); },
+                installUpdate: function() { window.chrome.webview.postMessage({ type: 'install_update' }); },
+                dismissUpdate: function(ver) { window.chrome.webview.postMessage({ type: 'dismiss_update', version: ver || '' }); }
+            };
+            window.chrome.webview.addEventListener('message', function(ev) {
+                var msg = ev.data;
+                if (msg && msg.type === 'desktop_update_state' && msg.state) {
+                    _latestState = typeof msg.state === 'string' ? msg.state : JSON.stringify(msg.state);
+                    if (window.AppUpdater && typeof window.AppUpdater.onNativeState === 'function') {
+                        window.AppUpdater.onNativeState(_latestState);
+                    }
+                }
+            });
+        })();
+        """;
+    }
+
+    private void CoreWebView2_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (!IsAttendanceOrigin(e.Source) || updateManager == null) return;
+        try
+        {
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            if (!doc.RootElement.TryGetProperty("type", out var typeProp)) return;
+            string? msgType = typeProp.GetString();
+
+            switch (msgType)
+            {
+                case "check_update":
+                    _ = Task.Run(() => updateManager.CheckForUpdateAsync(true));
+                    break;
+                case "install_update":
+                    if (updateManager.TryApplyStagedUpdate(true, out string? applyErr))
+                    {
+                        applyingUpdateOnRestart = true;
+                        Application.Exit();
+                    }
+                    else if (!string.IsNullOrWhiteSpace(applyErr))
+                    {
+                        MessageBox.Show(this, applyErr, "Update Smart Attendance", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                    break;
+                case "dismiss_update":
+                    string? ver = doc.RootElement.TryGetProperty("version", out var vp) ? vp.GetString() : null;
+                    updateManager.DismissVersion(ver);
+                    break;
+            }
+        }
+        catch { }
+    }
+
+    private void OnDesktopUpdateStateChanged(string stateJson)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        try
+        {
+            BeginInvoke(new Action(() => PushUpdateStateToWebView(stateJson)));
+        }
+        catch { }
+    }
+
+    private void PushUpdateStateToWebView(string stateJson)
+    {
+        if (webView?.CoreWebView2 == null) return;
+        string currentSource = webView.CoreWebView2.Source;
+        if (!IsAttendanceOrigin(currentSource)) return;
+
+        try
+        {
+            string envelope = JsonSerializer.Serialize(new
+            {
+                type = "desktop_update_state",
+                state = stateJson
+            });
+            webView.CoreWebView2.PostWebMessageAsJson(envelope);
+        }
+        catch { }
+    }
+
+    private static bool IsAttendanceOrigin(string? uriString)
+    {
+        if (string.IsNullOrWhiteSpace(uriString)) return false;
+        if (!Uri.TryCreate(uriString, UriKind.Absolute, out var uri)) return false;
+        var origin = new Uri(AppUrl);
+        return string.Equals(uri.Scheme, origin.Scheme, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(uri.Host, origin.Host, StringComparison.OrdinalIgnoreCase)
+            && uri.Port == origin.Port;
+    }
+
+    private void Form1_FormClosing(object? sender, FormClosingEventArgs e)
+    {
+        if (!applyingUpdateOnRestart && updateManager != null && updateManager.HasStagedUpdateForExit())
+        {
+            updateManager.TryApplyStagedUpdate(false, out _);
+        }
     }
 
     private void CoreWebView2_PermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)

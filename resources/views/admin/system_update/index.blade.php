@@ -450,12 +450,16 @@
                     </div>
                 </div>
                 <div class="op-card-footer">
-                    <label for="releaseUpdateMode" class="d-block mb-2">How should users be notified?</label>
-                    <select id="releaseUpdateMode" class="form-select mb-3" aria-describedby="releaseModeHelp">
-                        <option value="silent" selected>Quiet — apply on the next visit</option>
-                        <option value="announcement">Announcement — optional banner once</option>
-                        <option value="critical">Critical — require an update when safe</option>
+                    <label for="releaseUpdateMode" class="d-block mb-2">Update priority &amp; delivery</label>
+                    <select id="releaseUpdateMode" class="form-select mb-2" aria-describedby="releaseModeHelp">
+                        <option value="silent" selected>Minor — Fully automatic &amp; silent when safe</option>
+                        <option value="announcement">Major — Background download + discreet banner</option>
+                        <option value="critical">Critical — Priority notification when safe</option>
                     </select>
+                    <label for="releaseReasonInput" class="d-block mb-1" style="font-size:0.78rem; color:var(--saas-text-muted, #ACA099);">Summary / reason (optional)</label>
+                    <input type="text" id="releaseReasonInput" class="form-control mb-2" maxlength="240" placeholder="e.g. Security patch or offline sync fix">
+                    <label for="releaseNotesInput" class="d-block mb-1" style="font-size:0.78rem; color:var(--saas-text-muted, #ACA099);">Release notes (one per line, optional)</label>
+                    <textarea id="releaseNotesInput" class="form-control mb-3" rows="2" placeholder="Optional highlights for release notes"></textarea>
                     <button type="button" onclick="bumpAppVersion()" class="saas-btn saas-btn-primary op-btn-full" id="publishReleaseBtn">Publish next release</button>
                 </div>
             </div>
@@ -1501,10 +1505,20 @@ async function bumpAppVersion() {
     if (publishBtn) publishBtn.disabled = true;
 
     try {
+        const modeVal = document.getElementById('releaseUpdateMode').value;
+        const priorityMap = { silent: 'minor', announcement: 'major', critical: 'critical' };
+        const reasonVal = (document.getElementById('releaseReasonInput')?.value || '').trim();
+        const notesRaw = (document.getElementById('releaseNotesInput')?.value || '').trim();
+        const notesArr = notesRaw ? notesRaw.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 10) : [];
         const res = await fetch('{{ route("admin.system-update.app-bump") }}', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-            body: JSON.stringify({ update_mode: document.getElementById('releaseUpdateMode').value })
+            body: JSON.stringify({
+                update_mode: modeVal,
+                priority: priorityMap[modeVal] || 'minor',
+                reason: reasonVal || null,
+                notes: notesArr,
+            })
         });
         const data = await res.json();
         if (data.success && data.app_version) {

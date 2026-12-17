@@ -19,7 +19,7 @@ class VersionController extends Controller
     /**
      * Get centralized application version, build, and compatibility metadata.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|\Illuminate\Http\Response
     {
         $sanctumUser = $request->user('sanctum');
         $webUser = $request->user();
@@ -34,37 +34,46 @@ class VersionController extends Controller
             $isSuperAdmin = \App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $webUser);
         }
 
-        $latest = $this->versionService->getLatestVersion();
+        $platformParam = is_string($request->query('platform')) ? strtolower(trim((string) $request->query('platform'))) : null;
+        $clientVersionParam = is_string($request->query('cv'))
+            ? (string) $request->query('cv')
+            : (is_string($request->query('client_version')) ? (string) $request->query('client_version') : null);
+        $rawClientCode = $request->query('v_code') ?? $request->query('client_version_code');
+        $clientCodeParam = is_numeric($rawClientCode) ? (int) $rawClientCode : null;
 
-        $payload = [
-            'success'         => true,
-            'name'            => config('version.name', 'Smart Classroom Attendance System'),
-            'version'         => $latest,
-            'version_tag'     => 'v' . $latest,
-            'version_display' => 'Version ' . $latest,
-            'build'           => $this->versionService->getBuild(),
-            'release_date'    => $this->versionService->getReleaseDate(),
-            'releaseDate'     => $this->versionService->getReleaseDate(),
-            'update'          => $this->versionService->getUpdatePolicy(),
+        $payload = $this->versionService->getReleaseManifest([
+            'base_url' => $request->getSchemeAndHttpHost(),
+            'platform' => $platformParam,
+            'client_version' => $clientVersionParam,
+            'client_version_code' => $clientCodeParam,
+            'include_legacy_apk_keys' => false,
+            'include_internals' => $isSuperAdmin,
+            'include_commit' => $isSuperAdmin,
+            'include_installed_state' => $isSuperAdmin,
+            'include_changelog' => false,
+            'version_prefix_v' => false,
+        ]);
+
+        $etag = $this->versionService->computeManifestEtag($payload);
+        $headers = [
+            'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+            'ETag' => $etag,
         ];
 
-        // Restrict internal environment, git commit, and migration counts to authenticated Super Admins
-        if ($isSuperAdmin) {
-            $metadata = $this->versionService->getFullMetadata();
-            $payload = array_merge($payload, [
-                'commit'            => $metadata['commit'],
-                'environment'       => $metadata['environment'],
-                'database_version'  => $metadata['database_migrations_count'],
-                'current_version'   => $metadata['installed_version'],
-                'installed_version' => $metadata['installed_version'],
-                'latest_version'    => $metadata['latest_version'],
-                'is_up_to_date'     => $metadata['is_up_to_date'],
-            ]);
+        $ifNoneMatch = (string) $request->header('If-None-Match', '');
+        if ($ifNoneMatch !== '') {
+            $stripWeak = static fn (string $tag): string => preg_replace('/^W\//i', '', trim($tag)) ?? trim($tag);
+            $targetTag = $stripWeak($etag);
+            foreach (explode(',', $ifNoneMatch) as $candidateTag) {
+                if (trim($candidateTag) === '*' || $stripWeak($candidateTag) === $targetTag) {
+                    return response('', 304, $headers);
+                }
+            }
         }
 
-        return response()->json($payload, 200, [
-            'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0',
-        ]);
+        return response()->json($payload, 200, $headers);
     }
 
     /**
@@ -117,17 +126,26 @@ class VersionController extends Controller
         abort_if(!$request->user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
 
         $validated = $request->validate([
-            'version'     => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
-            'type'        => ['sometimes', 'string', 'in:patch,minor,major'],
-            'install'     => ['sometimes', 'boolean'],
-            'update_mode' => ['sometimes', 'in:silent,announcement,critical'],
+            'version'                   => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
+            'type'                      => ['sometimes', 'string', 'in:patch,minor,major'],
+            'install'                   => ['sometimes', 'boolean'],
+            'update_mode'               => ['sometimes', 'in:silent,announcement,critical'],
+            'priority'                  => ['sometimes', 'in:minor,major,critical'],
+            'minimum_supported_version' => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
+            'reason'                    => ['nullable', 'string', 'max:280'],
+            'notes'                     => ['nullable', 'array', 'max:10'],
+            'notes.*'                   => ['string', 'max:240'],
         ]);
 
         $release = $this->versionService->createRelease(
             $validated['type'] ?? 'patch',
             $validated['version'] ?? null,
             (bool) ($validated['install'] ?? false),
-            $validated['update_mode'] ?? 'silent'
+            $validated['update_mode'] ?? 'silent',
+            $validated['priority'] ?? null,
+            $validated['minimum_supported_version'] ?? null,
+            $validated['reason'] ?? null,
+            $validated['notes'] ?? []
         );
 
         activity('system')

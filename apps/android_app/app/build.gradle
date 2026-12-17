@@ -23,16 +23,34 @@ android {
         buildConfigField 'String', 'ATTENDANCE_HOST', '"' + attendanceHost + '"'
         minSdk 24
         targetSdk 35
-        versionCode 20942
-        versionName "9.1.25"
+        versionCode 20943
+        versionName "9.1.26"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    def releaseStoreFilePath = providers.gradleProperty('RELEASE_STORE_FILE').orNull ?: System.getenv('ANDROID_KEYSTORE_PATH')
+    def releaseStorePassword = providers.gradleProperty('RELEASE_STORE_PASSWORD').orNull ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+    def releaseKeyAlias = providers.gradleProperty('RELEASE_KEY_ALIAS').orNull ?: System.getenv('ANDROID_KEY_ALIAS')
+    def releaseKeyPassword = providers.gradleProperty('RELEASE_KEY_PASSWORD').orNull ?: System.getenv('ANDROID_KEY_PASSWORD')
+    if (releaseStoreFilePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+        signingConfigs {
+            release {
+                storeFile file(releaseStoreFilePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingConfigs.findByName('release') != null) {
+                signingConfig signingConfigs.release
+            }
         }
         debug {
             applicationIdSuffix ""

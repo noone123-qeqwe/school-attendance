@@ -1,13 +1,62 @@
 {
-    "version": "9.1.187",
-    "build": "20261217.004",
-    "commit": "6a28add",
+    "version": "9.1.188",
+    "installed_version": "9.1.188",
+    "release_id": "20261217.005",
+    "build": "20261217.005",
+    "commit": "75061f4",
     "release_date": "2026-12-17",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
-    "installed_version": "9.1.187",
     "update": {
-        "version": "9.1.6",
-        "mode": "silent"
+        "version": "9.1.188",
+        "priority": "minor",
+        "mode": "silent",
+        "minimum_supported_version": null,
+        "reason": null,
+        "title": null,
+        "notes": [
+            "Unified automatic non-intrusive update system across Web, PWA, Android, and Windows Desktop."
+        ]
+    },
+    "platforms": {
+        "web": {
+            "version": "9.1.188",
+            "build": "20261217.005",
+            "min_supported_version": null
+        },
+        "pwa": {
+            "version": "9.1.188",
+            "build": "20261217.005",
+            "sw_version": "v20261217005",
+            "min_supported_version": null
+        },
+        "android": {
+            "version": "9.1.26",
+            "version_code": 20943,
+            "min_version_code": null,
+            "min_supported_version": null,
+            "priority": "minor",
+            "download_url": "/download/apk",
+            "sha256": "e92640034718bc04d160f82a11e8c420a14f3a7b30b511f624522bafab03ee6b",
+            "size_bytes": 5405480,
+            "signing_cert_sha256": "A9764C0152CE3110E79DE0DEA9F6AC32F19781F20E09E682A9D2F0C507109983",
+            "distribution": "direct",
+            "release_notes": [
+                "Background update detection, resumable verified downloads, and safe in-place updates."
+            ]
+        },
+        "desktop": {
+            "version": "2.4.0",
+            "min_supported_version": null,
+            "priority": "minor",
+            "download_url": null,
+            "sha256": null,
+            "size_bytes": null,
+            "package_type": "zip",
+            "distribution": "github-releases",
+            "release_notes": [
+                "Background update detection, resumable verified downloads, and safe in-place updates."
+            ]
+        }
     }
 }

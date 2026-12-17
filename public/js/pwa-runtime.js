@@ -254,6 +254,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
         var LIGHTWEIGHT_READONLY_PATHS = [
             '/pwa/version',
+            '/api/version',
             '/notifications/poll',
             '/api/ping',
             '/student/calendar/data',
@@ -336,6 +337,18 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                         }
                     }
                 } catch(err) {}
+                var m = String((init && init.method) || (input && typeof input === 'object' && input.method) || 'GET').toUpperCase();
+                if (isSameOriginUrl(input) && m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS') {
+                    window.__pwaInFlightMutations = (window.__pwaInFlightMutations || 0) + 1;
+                    var mutationPromise = _origFetch.call(this, input, init);
+                    if (mutationPromise && typeof mutationPromise.finally === 'function') {
+                        return mutationPromise.finally(function() {
+                            window.__pwaInFlightMutations = Math.max(0, (window.__pwaInFlightMutations || 1) - 1);
+                        });
+                    }
+                    window.__pwaInFlightMutations = Math.max(0, (window.__pwaInFlightMutations || 1) - 1);
+                    return mutationPromise;
+                }
                 return _origFetch.call(this, input, init);
             };
         }
@@ -424,7 +437,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         }, true);
     })();
 
-    // ── 1. Register Service Worker & Handle Real-Time Update Notifications ──
+    // ── 1. Unified Automatic & Non-Intrusive Update Engine ──
     let swRegistration = null;
     let deferredPrompt = null;
     let latestDetectedVersion = null;
@@ -432,12 +445,83 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     let latestDetectedBuildId = null;
     let latestDetectedCommitHash = null;
     let currentChangelogData = null;
-    let latestUpdatePolicy = { mode: 'silent', version: null };
+    let latestUpdatePolicy = { mode: 'silent', priority: 'minor', version: null, minimum_supported_version: null, reason: null, notes: [] };
     let isCheckingVersion = false;
     let checkVersionPromise = null;
     let lastVersionCheckTime = 0;
+    let isApplyingUpdate = false;
+    let lastUserActivityAt = Date.now();
+    let hiddenAt = null;
+    let idleActivateTimer = null;
+    let criticalRetryTimer = null;
+    let safeNavigationBound = false;
+    let lastKnownOfflinePending = 0;
     const VERSION_CHECK_POLL_MS = 600000; // 10 minutes
     const VERSION_CHECK_COOLDOWN_MS = 300000; // 5 minutes
+    const IDLE_ACTIVATE_MS = 60000; // 60 seconds idle before silent apply
+    const HIDDEN_ACTIVATE_MS = 15000; // 15 seconds backgrounded before return apply
+    const UPDATE_STATE_STORAGE_KEY = 'pwa_update_state_v1';
+
+    function detectUserAgent() {
+        return (typeof navigator !== 'undefined' && navigator.userAgent) ? String(navigator.userAgent) : '';
+    }
+
+    function isNativeDesktopApp() {
+        const ua = detectUserAgent();
+        return Boolean(
+            (window.DesktopUpdateBridge && typeof window.DesktopUpdateBridge.isDesktopApp === 'function' && window.DesktopUpdateBridge.isDesktopApp()) ||
+            (/SmartAttendanceApp/i.test(ua) && /Windows/i.test(ua))
+        );
+    }
+
+    function isNativeAndroidApp() {
+        if (isNativeDesktopApp()) return false;
+        const ua = detectUserAgent();
+        return Boolean(
+            (window.AndroidDeviceBridge && typeof window.AndroidDeviceBridge.isNativeApp === 'function' && window.AndroidDeviceBridge.isNativeApp()) ||
+            window.AttendancePasskey ||
+            (/SmartAttendanceApp/i.test(ua) && !/Windows/i.test(ua))
+        );
+    }
+
+    function checkIsStandalone() {
+        return isNativeAndroidApp() ||
+               isNativeDesktopApp() ||
+               (typeof window.matchMedia === 'function' && (
+                   window.matchMedia('(display-mode: standalone)').matches ||
+                   window.matchMedia('(display-mode: fullscreen)').matches ||
+                   window.matchMedia('(display-mode: minimal-ui)').matches
+               )) ||
+               window.navigator?.standalone === true ||
+               (document.referrer || '').includes('android-app://');
+    }
+
+    function detectPlatform() {
+        if (isNativeAndroidApp()) return 'android';
+        if (isNativeDesktopApp()) return 'desktop';
+        if (checkIsStandalone()) return 'pwa';
+        return 'web';
+    }
+
+    function getEffectiveCooldownMs() {
+        try {
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (conn && (conn.saveData || /^(2g|slow-2g)$/i.test(conn.effectiveType || ''))) {
+                return VERSION_CHECK_COOLDOWN_MS * 2;
+            }
+        } catch (e) {}
+        return VERSION_CHECK_COOLDOWN_MS;
+    }
+
+    function getEffectivePollMs() {
+        try {
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (conn && (conn.saveData || /^(2g|slow-2g)$/i.test(conn.effectiveType || ''))) {
+                return VERSION_CHECK_POLL_MS * 2;
+            }
+        } catch (e) {}
+        return VERSION_CHECK_POLL_MS;
+    }
 
     // ── Handle URL Version Query Sync & Parameter Cleanup ──
     try {
@@ -447,7 +531,9 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             // _v is only a cache-busting hint, never proof of installation.
             _url.searchParams.delete('_v');
             _url.searchParams.delete('_t');
-            window.history.replaceState({}, document.title, _url.toString());
+            if (window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState({}, document.title, _url.toString());
+            }
         }
     } catch(e) {}
 
@@ -459,6 +545,309 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     const DOC_SW_VER = document.querySelector('meta[name="sw-build-version"]')?.content || (__PWA_CFG__.swCacheVer || '');
     const DOC_SW_MTIME = parseInt(document.querySelector('meta[name="sw-build-mtime"]')?.content || String(__PWA_CFG__.swFileMtime || 0), 10);
     let latestServerTimestamp = DOC_SW_MTIME;
+
+    function loadPersistedUpdateState() {
+        try {
+            const raw = localStorage.getItem(UPDATE_STATE_STORAGE_KEY);
+            if (!raw) return {};
+            const parsed = JSON.parse(raw);
+            return (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    const _persistedUpdate = loadPersistedUpdateState();
+    const updaterState = {
+        status: 'idle',
+        platform: detectPlatform(),
+        installedVersion: DOC_INSTALLED_VER,
+        installedBuild: DOC_BUILD_ID,
+        nativeVersion: '',
+        nativeVersionCode: null,
+        latestVersion: DOC_LATEST_VER || DOC_INSTALLED_VER,
+        latestBuild: DOC_BUILD_ID,
+        latestNativeVersion: '',
+        latestNativeVersionCode: null,
+        priority: 'minor',
+        mode: 'silent',
+        minimumSupportedVersion: null,
+        reason: null,
+        releaseNotes: [],
+        releaseDate: '',
+        channel: 'stable',
+        lastCheckedAt: _persistedUpdate.lastCheckedAt || null,
+        lastUpdatedAt: _persistedUpdate.lastUpdatedAt || null,
+        lastUpdatedVersion: _persistedUpdate.lastUpdatedVersion || null,
+        downloadProgress: null,
+        error: null,
+        updateAvailable: false,
+        webUpdateAvailable: false,
+        nativeUpdateAvailable: false,
+        nativeStagedReady: false,
+        nativeCanInstall: false,
+        swWaiting: false,
+        etag: _persistedUpdate.etag || null,
+        cachedManifest: _persistedUpdate.cachedManifest || null,
+        failureCount: 0,
+        nextAllowedCheckAt: 0,
+    };
+
+    const stateSubscribers = new Set();
+    let nativeStateSnapshot = null;
+
+    function persistUpdateState() {
+        try {
+            localStorage.setItem(UPDATE_STATE_STORAGE_KEY, JSON.stringify({
+                lastCheckedAt: updaterState.lastCheckedAt,
+                lastUpdatedAt: updaterState.lastUpdatedAt,
+                lastUpdatedVersion: updaterState.lastUpdatedVersion,
+                etag: updaterState.etag,
+                cachedManifest: updaterState.cachedManifest,
+            }));
+        } catch (e) {}
+    }
+
+    function getPublicStateSnapshot() {
+        return {
+            status: updaterState.status,
+            platform: updaterState.platform,
+            installedVersion: updaterState.installedVersion,
+            installedBuild: updaterState.installedBuild,
+            nativeVersion: updaterState.nativeVersion,
+            nativeVersionCode: updaterState.nativeVersionCode,
+            latestVersion: updaterState.latestVersion,
+            latestBuild: updaterState.latestBuild,
+            latestNativeVersion: updaterState.latestNativeVersion,
+            latestNativeVersionCode: updaterState.latestNativeVersionCode,
+            priority: updaterState.priority,
+            mode: updaterState.mode,
+            minimumSupportedVersion: updaterState.minimumSupportedVersion,
+            reason: updaterState.reason,
+            releaseNotes: Array.isArray(updaterState.releaseNotes) ? updaterState.releaseNotes.slice() : [],
+            releaseDate: updaterState.releaseDate,
+            channel: updaterState.channel,
+            lastCheckedAt: updaterState.lastCheckedAt,
+            lastUpdatedAt: updaterState.lastUpdatedAt,
+            lastUpdatedVersion: updaterState.lastUpdatedVersion,
+            downloadProgress: updaterState.downloadProgress,
+            error: updaterState.error,
+            updateAvailable: updaterState.updateAvailable,
+            webUpdateAvailable: updaterState.webUpdateAvailable,
+            nativeUpdateAvailable: updaterState.nativeUpdateAvailable,
+            nativeStagedReady: updaterState.nativeStagedReady,
+            nativeCanInstall: updaterState.nativeCanInstall,
+            swWaiting: updaterState.swWaiting,
+        };
+    }
+
+    function emitUpdaterState() {
+        const snapshot = getPublicStateSnapshot();
+        stateSubscribers.forEach(fn => {
+            try { fn(snapshot); } catch (e) {}
+        });
+        try {
+            if (typeof window.CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('app-update:state', { detail: snapshot }));
+            }
+        } catch (e) {}
+        syncSettingsWidgets(snapshot);
+    }
+
+    function formatUpdateTimestamp(ms) {
+        if (!ms || !Number.isFinite(Number(ms))) return 'Not checked yet';
+        const diffSec = Math.max(0, Math.round((Date.now() - Number(ms)) / 1000));
+        if (diffSec < 45) return 'Just now';
+        if (diffSec < 3600) return Math.floor(diffSec / 60) + 'm ago';
+        if (diffSec < 86400) return Math.floor(diffSec / 3600) + 'h ago';
+        try {
+            return new Date(Number(ms)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        } catch (e) {
+            return 'Recently';
+        }
+    }
+
+    function syncSettingsWidgets(snapshot) {
+        if (!document.querySelectorAll) return;
+        const widgets = document.querySelectorAll('[data-app-updates-widget]');
+        if (!widgets || !widgets.length) return;
+
+        widgets.forEach(widget => {
+            const installedEl = widget.querySelector('[data-update-installed]');
+            if (installedEl) {
+                let verLabel = 'v' + String(snapshot.installedVersion || DOC_INSTALLED_VER).replace(/^v/i, '');
+                if (snapshot.platform === 'android' && snapshot.nativeVersion) {
+                    verLabel += ' · Android v' + String(snapshot.nativeVersion).replace(/^v/i, '') + (snapshot.nativeVersionCode ? ' (' + snapshot.nativeVersionCode + ')' : '');
+                } else if (snapshot.platform === 'desktop' && snapshot.nativeVersion) {
+                    verLabel += ' · Desktop v' + String(snapshot.nativeVersion).replace(/^v/i, '');
+                }
+                installedEl.textContent = verLabel;
+            }
+
+            const latestEl = widget.querySelector('[data-update-latest]');
+            if (latestEl) {
+                let latestText = 'v' + String(snapshot.latestVersion || snapshot.installedVersion || DOC_INSTALLED_VER).replace(/^v/i, '');
+                if (snapshot.platform === 'android' && snapshot.latestNativeVersion) {
+                    latestText += ' · APK v' + String(snapshot.latestNativeVersion).replace(/^v/i, '');
+                } else if (snapshot.platform === 'desktop' && snapshot.latestNativeVersion) {
+                    latestText += ' · Desktop v' + String(snapshot.latestNativeVersion).replace(/^v/i, '');
+                }
+                latestEl.textContent = latestText;
+            }
+
+            const badgeEl = widget.querySelector('[data-update-status-badge]');
+            const statusEl = widget.querySelector('[data-update-status]');
+            const applyBtn = widget.querySelector('[data-update-apply-btn]');
+
+            let badgeLabel = 'Automatic';
+            let badgeTone = 'is-neutral';
+            let statusLine = 'Automatic updates enabled — routine updates apply when safe.';
+
+            if (snapshot.status === 'checking') {
+                badgeLabel = 'Checking...';
+                badgeTone = 'is-info';
+                statusLine = 'Checking centralized release channel for updates...';
+            } else if (snapshot.status === 'downloading') {
+                const pct = snapshot.downloadProgress != null ? (' ' + snapshot.downloadProgress + '%') : '';
+                badgeLabel = 'Downloading' + pct;
+                badgeTone = 'is-info';
+                statusLine = 'Downloading update in the background without interrupting your session.';
+            } else if (snapshot.status === 'applying') {
+                badgeLabel = 'Applying...';
+                badgeTone = 'is-info';
+                statusLine = 'Activating verified update...';
+            } else if (snapshot.status === 'ready' || snapshot.updateAvailable) {
+                badgeLabel = snapshot.priority === 'critical' ? 'Action Needed' : 'Update Ready';
+                badgeTone = snapshot.priority === 'critical' ? 'is-danger' : 'is-amber';
+                statusLine = snapshot.nativeStagedReady
+                    ? (snapshot.platform === 'desktop'
+                        ? 'Desktop update verified and ready to install on restart or exit.'
+                        : 'Android update verified and ready for in-place installation.')
+                    : 'Update verified and staged — it will apply automatically at a safe time.';
+            } else if (snapshot.status === 'offline') {
+                badgeLabel = 'Offline';
+                badgeTone = 'is-danger';
+                statusLine = 'Offline mode — update checks resume automatically when reconnected.';
+            } else if (snapshot.status === 'error') {
+                badgeLabel = 'Retry Queued';
+                badgeTone = 'is-danger';
+                statusLine = snapshot.error || 'Temporary connection issue — retry scheduled automatically.';
+            } else if (snapshot.status === 'up_to_date') {
+                badgeLabel = 'Up to Date';
+                badgeTone = 'is-emerald';
+                statusLine = 'You are running the latest compatible release.';
+            }
+
+            if (badgeEl) {
+                badgeEl.textContent = badgeLabel;
+                badgeEl.dataset.tone = badgeTone;
+            }
+            if (statusEl) {
+                statusEl.textContent = statusLine;
+            }
+
+            const lastCheckedEl = widget.querySelector('[data-update-last-checked]');
+            if (lastCheckedEl) {
+                lastCheckedEl.textContent = formatUpdateTimestamp(snapshot.lastCheckedAt);
+            }
+
+            const lastUpdatedEl = widget.querySelector('[data-update-last-updated]');
+            if (lastUpdatedEl) {
+                lastUpdatedEl.textContent = snapshot.lastUpdatedAt
+                    ? (formatUpdateTimestamp(snapshot.lastUpdatedAt) + (snapshot.lastUpdatedVersion ? (' (v' + String(snapshot.lastUpdatedVersion).replace(/^v/i, '') + ')') : ''))
+                    : 'Initial install';
+            }
+
+            const notesWrap = widget.querySelector('[data-update-notes-wrap]');
+            const notesList = widget.querySelector('[data-update-notes-list]');
+            if (notesWrap && notesList) {
+                notesList.replaceChildren();
+                const notes = Array.isArray(snapshot.releaseNotes) ? snapshot.releaseNotes : [];
+                if (notes.length > 0) {
+                    notes.slice(0, 5).forEach(note => {
+                        const li = document.createElement('li');
+                        li.textContent = note;
+                        notesList.appendChild(li);
+                    });
+                    notesWrap.hidden = false;
+                } else {
+                    notesWrap.hidden = true;
+                }
+            }
+
+            if (applyBtn) {
+                const canApplyNow = Boolean(snapshot.webUpdateAvailable || (snapshot.nativeStagedReady && snapshot.nativeCanInstall !== false));
+                applyBtn.hidden = !canApplyNow;
+                if (canApplyNow) {
+                    applyBtn.textContent = snapshot.nativeStagedReady && !snapshot.webUpdateAvailable
+                        ? (snapshot.platform === 'desktop' ? 'Restart to Update' : 'Install Update')
+                        : 'Update Now';
+                }
+            }
+        });
+    }
+
+    function bindSettingsWidgets() {
+        if (!document.querySelectorAll) return;
+        const widgets = document.querySelectorAll('[data-app-updates-widget]');
+        if (!widgets || !widgets.length) return;
+
+        widgets.forEach(widget => {
+            const checkBtn = widget.querySelector('[data-update-check-btn]');
+            if (checkBtn && !checkBtn.__appUpdaterBound) {
+                checkBtn.__appUpdaterBound = true;
+                checkBtn.addEventListener('click', () => handleManualSettingsCheck(widget, checkBtn));
+            }
+            const applyBtn = widget.querySelector('[data-update-apply-btn]');
+            if (applyBtn && !applyBtn.__appUpdaterBound) {
+                applyBtn.__appUpdaterBound = true;
+                applyBtn.addEventListener('click', () => applySystemUpdate());
+            }
+        });
+        syncSettingsWidgets(getPublicStateSnapshot());
+    }
+
+    async function handleManualSettingsCheck(widget, btn) {
+        const feedback = widget.querySelector('[data-update-feedback]');
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Checking...';
+        if (feedback) {
+            feedback.style.display = 'block';
+            feedback.dataset.tone = 'info';
+            feedback.textContent = 'Checking server and platform update channels...';
+        }
+
+        try {
+            const result = await checkServerVersion(true, true);
+            const state = getPublicStateSnapshot();
+            if (!feedback) return;
+
+            if (result && result.checkFailed) {
+                feedback.dataset.tone = 'error';
+                feedback.textContent = (navigator.onLine === false)
+                    ? 'You are offline. Automatic checks will resume when reconnected.'
+                    : 'Unable to check for updates right now. Automatic retry is scheduled.';
+            } else if (result && (result.updateAvailable || result.apkUpdateAvailable) || state.updateAvailable) {
+                feedback.dataset.tone = 'amber';
+                feedback.textContent = state.nativeStagedReady
+                    ? 'A verified update is downloaded and ready to install.'
+                    : 'A compatible update is ready. Click Update Now or let it apply safely when idle.';
+            } else {
+                feedback.dataset.tone = 'success';
+                feedback.textContent = 'You are up to date (v' + String(state.installedVersion || DOC_INSTALLED_VER).replace(/^v/i, '') + ').';
+            }
+        } catch (err) {
+            if (feedback) {
+                feedback.dataset.tone = 'error';
+                feedback.textContent = 'Unable to complete update check: ' + (err?.message || 'Network error');
+            }
+        } finally {
+            btn.disabled = false;
+            btn.textContent = originalText || 'Check for Updates';
+            syncSettingsWidgets(getPublicStateSnapshot());
+        }
+    }
 
     function releaseKey(build, commit, swVersion) {
         return [build || '', commit || '', swVersion || ''].join('|');
@@ -496,18 +885,39 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         try { sessionStorage.setItem(key, value); } catch (e) {}
     }
 
+    function normalizePriority(rawPriority, rawMode) {
+        const p = String(rawPriority || '').trim().toLowerCase();
+        if (p === 'minor' || p === 'major' || p === 'critical') return p;
+        const m = String(rawMode || '').trim().toLowerCase();
+        if (m === 'critical') return 'critical';
+        if (m === 'announcement') return 'major';
+        return 'minor';
+    }
+
+    function priorityToPromptMode(priority) {
+        if (priority === 'critical') return 'critical';
+        if (priority === 'major') return 'announcement';
+        return 'silent';
+    }
+
     function updatePromptMode(version, isManualCheck = false) {
         const minimum = latestUpdatePolicy.minimum_supported_version;
         if (typeof minimum === 'string' && /^\d+(\.\d+)*$/.test(minimum)
                 && compareSemver(minimum, version) <= 0 && compareSemver(getInstalledVersion(), minimum) < 0) {
             return 'critical';
         }
-        if (latestUpdatePolicy.version !== version || !['announcement', 'critical'].includes(latestUpdatePolicy.mode)) {
+        const policyMatches = latestUpdatePolicy.version === version;
+        const priority = policyMatches
+            ? normalizePriority(latestUpdatePolicy.priority, latestUpdatePolicy.mode)
+            : 'minor';
+        if (priority === 'minor') {
             return isManualCheck ? 'announcement' : 'silent';
         }
         // Rebuilding the same release never repeats its announcement or critical prompt.
-        if (compareSemver(version, getInstalledVersion()) <= 0) return isManualCheck ? 'announcement' : 'silent';
-        return latestUpdatePolicy.mode;
+        if (compareSemver(version, getInstalledVersion()) <= 0) {
+            return isManualCheck ? 'announcement' : 'silent';
+        }
+        return priorityToPromptMode(priority);
     }
 
     // Cross-tab synchronization via BroadcastChannel
@@ -517,7 +927,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             pwaBroadcastChannel = new BroadcastChannel('pwa_update_channel');
             pwaBroadcastChannel.onmessage = function(e) {
                 if (e.data && e.data.type === 'APP_UPDATED') {
-                    checkServerVersion(true);
+                    // Refresh manifest state without interrupting an active sibling tab.
+                    checkServerVersion(false, false);
                 }
             };
         }
@@ -525,9 +936,47 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
     window.addEventListener('storage', function(e) {
         if (e.key === 'pwa_tab_updated_at' && e.newValue) {
-            checkServerVersion(true);
+            checkServerVersion(false, false);
         }
     });
+
+    function extractReleaseNotes(serverData, changelog) {
+        const notes = [];
+        const addItems = (list) => {
+            if (!Array.isArray(list)) return;
+            for (const item of list) {
+                if (typeof item === 'string' && item.trim() && !notes.includes(item.trim())) {
+                    notes.push(item.trim());
+                }
+            }
+        };
+        addItems(serverData?.release_notes);
+        addItems(serverData?.update?.notes);
+        if (notes.length === 0 && changelog) {
+            addItems(changelog.security);
+            addItems(changelog.features);
+            addItems(changelog.improvements);
+            addItems(changelog.bugFixes);
+        }
+        return notes.slice(0, 5);
+    }
+
+    function renderPopupReleaseNotes(notes) {
+        const notesEl = document.getElementById('pwaUpdateNotes');
+        if (!notesEl) return;
+        notesEl.replaceChildren();
+        const list = Array.isArray(notes) ? notes.filter(n => typeof n === 'string' && n.trim()) : [];
+        if (list.length === 0) {
+            notesEl.hidden = true;
+            return;
+        }
+        list.slice(0, 4).forEach(note => {
+            const li = document.createElement('li');
+            li.textContent = note;
+            notesEl.appendChild(li);
+        });
+        notesEl.hidden = false;
+    }
 
     function updateChangelogUI(changelog) {
         if (!changelog) return;
@@ -591,7 +1040,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
     function getInstalledVersion() {
         // Server-rendered HTML identifies the code this tab is actually running.
-        // Storage may be ahead after an interrupted update or another tab's update.
         return document.querySelector('meta[name="app-installed-version"]')?.content || DOC_INSTALLED_VER;
     }
 
@@ -609,10 +1057,10 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     }
 
     function getLatestVersion(serverData = null) {
-        if (serverData && serverData.installed_version) {
-            return serverData.installed_version;
+        if (serverData && (serverData.installed_version || serverData.latest_version)) {
+            return serverData.installed_version || serverData.latest_version;
         }
-        return DOC_INSTALLED_VER;
+        return DOC_LATEST_VER || DOC_INSTALLED_VER;
     }
 
     // ── 1.2 DOM Health: Ensure PWA Modals & Overlays live in document.body ──
@@ -624,46 +1072,19 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 document.body.appendChild(el);
             }
         });
-
-        // Ensure update popup buttons have direct listeners bound in addition to delegated listeners
-        const applyBtn = document.getElementById('pwaApplyUpdateBtn');
-        if (applyBtn && !applyBtn.__hasUpdateListener) {
-            applyBtn.__hasUpdateListener = true;
-            applyBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                applySystemUpdate();
-            });
-        }
-        const laterBtn = document.getElementById('pwaLaterUpdateBtn');
-        if (laterBtn && !laterBtn.__hasLaterListener) {
-            laterBtn.__hasLaterListener = true;
-            laterBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                hideAppUpdatePopup(latestDetectedVersion);
-            });
-        }
-        const dismissBtn = document.getElementById('pwaDismissUpdatePopupBtn');
-        if (dismissBtn && !dismissBtn.__hasDismissListener) {
-            dismissBtn.__hasDismissListener = true;
-            dismissBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                e.stopPropagation();
-                hideAppUpdatePopup(latestDetectedVersion);
-            });
-        }
-
         return true;
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', ensurePwaModalsInBody);
+        document.addEventListener('DOMContentLoaded', () => {
+            ensurePwaModalsInBody();
+            bindSettingsWidgets();
+        });
     } else {
         ensurePwaModalsInBody();
+        bindSettingsWidgets();
     }
 
-    // Initialize client stored version safely on initial visit without overwriting existing version records
     try {
         const _stored = localStorage.getItem('pwa_installed_version');
         if (!_stored) {
@@ -688,12 +1109,10 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         return false;
     }
 
-    // Legacy manual-update pill. Automatic announcements do not leave a floating reminder.
     function showUpdateFallbackPill(version = null) {
-        // Do not show pill if already up to date
         const installedVer = getInstalledVersion();
         const targetVer = version || latestDetectedVersion || getLatestVersion();
-        if (compareSemver(targetVer, installedVer) <= 0 && !hasUnappliedRelease()) {
+        if (compareSemver(targetVer, installedVer) <= 0 && !hasUnappliedRelease() && !updaterState.nativeStagedReady) {
             hideUpdateFallbackPill();
             return;
         }
@@ -764,10 +1183,29 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         }, 300);
     }
 
+    // ── Activity & Unsaved-Work Safety Tracking ──
     const dirtyUpdateForms = new Set();
+    const dirtyStandaloneFields = new Set();
+
+    function markUserActive() {
+        lastUserActivityAt = Date.now();
+        if (updaterState.webUpdateAvailable && updaterState.priority === 'minor') {
+            scheduleIdleActivation();
+        }
+    }
+
+    ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(evtName => {
+        try { document.addEventListener(evtName, markUserActive, { passive: true, capture: true }); } catch (e) {}
+    });
+
     document.addEventListener('input', trackUpdateFormChanges, true);
     document.addEventListener('change', trackUpdateFormChanges, true);
-    document.addEventListener('reset', event => dirtyUpdateForms.delete(event.target), true);
+    document.addEventListener('reset', event => {
+        dirtyUpdateForms.delete(event.target);
+        if (event.target && event.target.elements) {
+            Array.from(event.target.elements).forEach(el => dirtyStandaloneFields.delete(el));
+        }
+    }, true);
     document.addEventListener('keydown', event => {
         const popup = document.getElementById('pwaSystemUpdatePopup');
         if (event.key === 'Tab' && popup?.dataset.updateMode === 'critical' && popup.classList.contains('show')) {
@@ -777,9 +1215,17 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     });
 
     function trackUpdateFormChanges(event) {
+        markUserActive();
         const field = event.target;
-        if (!field.form || field.form.method.toLowerCase() === 'get' || field.type === 'search') return;
-        dirtyUpdateForms.add(field.form);
+        if (!field || field.type === 'search' || field.dataset?.updateSafe === 'true') return;
+        if (field.form) {
+            if (String(field.form.method || '').toLowerCase() === 'get') return;
+            dirtyUpdateForms.add(field.form);
+            return;
+        }
+        if (/^(INPUT|TEXTAREA|SELECT)$/i.test(field.tagName || '')) {
+            dirtyStandaloneFields.add(field);
+        }
     }
 
     function activeAttendanceUpdateReason() {
@@ -787,13 +1233,31 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             if (form.isConnected) return 'Save your changes or leave this page before updating.';
             dirtyUpdateForms.delete(form);
         }
-        const cameraActive = Array.from(document.querySelectorAll('video')).some(video =>
-            video.srcObject?.getVideoTracks?.().some(track => track.readyState === 'live')
-        );
-        if (cameraActive) return 'Finish using the camera before updating.';
+        for (const field of dirtyStandaloneFields) {
+            if (field.isConnected) return 'Finish editing your input before updating.';
+            dirtyStandaloneFields.delete(field);
+        }
+        if (document.activeElement && document.activeElement.isContentEditable) {
+            return 'Finish editing before updating.';
+        }
+        if ((window.__pwaInFlightMutations || 0) > 0) {
+            return 'Please wait for your current save to finish before updating.';
+        }
+        if (typeof document.querySelectorAll === 'function') {
+            const cameraActive = Array.from(document.querySelectorAll('video')).some(video =>
+                video.srcObject?.getVideoTracks?.().some(track => track.readyState === 'live')
+            );
+            if (cameraActive) return 'Finish using the camera before updating.';
+        }
         const scanner = document.getElementById('studentScannerModal');
         if (scanner && scanner.style.display === 'flex') {
             return 'Close the attendance scanner before updating.';
+        }
+        if (typeof document.querySelector === 'function') {
+            const openModal = document.querySelector('.modal.show, [role="dialog"][aria-modal="true"]:not(#pwaSystemUpdatePopup):not(#pwaIosModal)');
+            if (openModal && openModal.style?.display !== 'none') {
+                return 'Close the active dialog before updating.';
+            }
         }
         if (typeof window.attendanceUpdateGuard === 'function') {
             try { return window.attendanceUpdateGuard() || null; } catch (e) {
@@ -809,8 +1273,9 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         if (window.OfflineAttendance?.getPendingCount) {
             try {
                 const pending = await window.OfflineAttendance.getPendingCount();
-                if (pending > 0) {
-                    return pending + ' attendance record' + (pending === 1 ? ' is' : 's are') + ' waiting to sync. Sync them before updating.';
+                lastKnownOfflinePending = Number(pending) || 0;
+                if (lastKnownOfflinePending > 0) {
+                    return lastKnownOfflinePending + ' attendance record' + (lastKnownOfflinePending === 1 ? ' is' : 's are') + ' waiting to sync. Sync them before updating.';
                 }
             } catch (e) {
                 return 'Unable to verify offline attendance records. Please reconnect and try again.';
@@ -819,26 +1284,129 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         return null;
     }
 
-    // ── Toast/Prompt Helper: "Update Available" (When a newer version exists) ──
+    function hasActiveBlockingWorkSync() {
+        if (activeAttendanceUpdateReason()) return true;
+        if (lastKnownOfflinePending > 0) return true;
+        return false;
+    }
+
+    function isUserIdle(idleMs = IDLE_ACTIVATE_MS) {
+        return (Date.now() - lastUserActivityAt) >= idleMs;
+    }
+
+    // ── Safe Lifecycle Activation (Non-Intrusive by Default) ──
+    function clearIdleTimer() {
+        if (idleActivateTimer) {
+            clearTimeout(idleActivateTimer);
+            idleActivateTimer = null;
+        }
+    }
+
+    function scheduleIdleActivation() {
+        clearIdleTimer();
+        if (!updaterState.webUpdateAvailable || updaterState.priority !== 'minor') return;
+        const remaining = Math.max(0, IDLE_ACTIVATE_MS - (Date.now() - lastUserActivityAt));
+        idleActivateTimer = setTimeout(async () => {
+            idleActivateTimer = null;
+            if (!updaterState.webUpdateAvailable || updaterState.priority !== 'minor') return;
+            if (document.visibilityState === 'hidden') return;
+            if (navigator.onLine === false) return;
+            if (!isUserIdle(IDLE_ACTIVATE_MS)) {
+                scheduleIdleActivation();
+                return;
+            }
+            const blocked = await updateBlockReason();
+            if (!blocked) {
+                await applySystemUpdate({ silent: true });
+            } else {
+                scheduleIdleActivation();
+            }
+        }, remaining);
+    }
+
+    function installSafeNavigationActivation() {
+        if (safeNavigationBound) return;
+        safeNavigationBound = true;
+        document.addEventListener('click', (event) => {
+            if (!updaterState.webUpdateAvailable || updaterState.priority !== 'minor') return;
+            if (!swRegistration || !swRegistration.waiting) return;
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const anchor = event.target && typeof event.target.closest === 'function' ? event.target.closest('a[href]') : null;
+            if (!anchor) return;
+            if (anchor.target && anchor.target !== '_self') return;
+            if (anchor.hasAttribute('download')) return;
+            const rawHref = anchor.getAttribute('href') || '';
+            if (!rawHref || rawHref.startsWith('#')) return;
+
+            let targetUrl;
+            try {
+                targetUrl = new URL(anchor.href, window.location.href);
+            } catch (e) {
+                return;
+            }
+            if (targetUrl.origin !== window.location.origin) return;
+            if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search && targetUrl.hash) return;
+            if (/^\/(logout|download|downloads)\b/i.test(targetUrl.pathname)) return;
+            if (navigator.onLine === false || hasActiveBlockingWorkSync()) return;
+
+            event.preventDefault();
+            const targetVer = latestDetectedVersion || getLatestVersion();
+            try {
+                sessionStorage.setItem('pwa_pending_release_key', getLatestReleaseKey());
+                sessionStorage.setItem('pwa_pending_version', targetVer);
+                sessionStorage.setItem('pwa_updating', 'true');
+            } catch (e) {}
+
+            let navigated = false;
+            const proceed = () => {
+                if (navigated) return;
+                navigated = true;
+                try {
+                    window.location.assign(targetUrl.toString());
+                } catch (err) {
+                    window.location.href = targetUrl.toString();
+                }
+            };
+
+            if ('serviceWorker' in navigator && navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener === 'function') {
+                navigator.serviceWorker.addEventListener('controllerchange', proceed, { once: true });
+            }
+            try {
+                swRegistration.waiting.postMessage({ action: 'skipWaiting', type: 'SKIP_WAITING' });
+            } catch (e) {}
+            setTimeout(proceed, 250);
+        }, true);
+    }
+
+    function scheduleSafeActivation() {
+        if (!updaterState.webUpdateAvailable) return;
+        installSafeNavigationActivation();
+        if (updaterState.priority === 'minor') {
+            scheduleIdleActivation();
+        }
+    }
+
+    // ── Toast/Prompt Helper: Priority-aware Update Prompt ──
     async function showUpdateReadyPrompt(version = null, force = false, changelog = null, isManualCheck = false) {
         if (version) latestDetectedVersion = version;
 
-        const targetVersion = version || latestDetectedVersion || getLatestVersion();
+        const isNativeOnly = Boolean(updaterState.nativeStagedReady && !updaterState.webUpdateAvailable);
+        const targetVersion = version || (isNativeOnly ? (updaterState.latestNativeVersion || updaterState.installedVersion) : (latestDetectedVersion || getLatestVersion()));
         const installedVer = getInstalledVersion();
-        let promptMode = updatePromptMode(targetVersion, isManualCheck);
+        let promptMode = isNativeOnly
+            ? (updaterState.priority === 'critical' ? 'critical' : (updaterState.priority === 'major' || isManualCheck ? 'announcement' : 'silent'))
+            : updatePromptMode(targetVersion, isManualCheck);
 
-        if (promptMode === 'silent') {
+        if (promptMode === 'silent' && !isManualCheck) {
             hideModalElementsIfUpToDate();
             return;
         }
 
-        // A newer build can need applying even when the display version is unchanged.
-        if (!isManualCheck && compareSemver(targetVersion, installedVer) <= 0 && !hasUnappliedRelease()) {
+        if (!isManualCheck && !isNativeOnly && compareSemver(targetVersion, installedVer) <= 0 && !hasUnappliedRelease()) {
             hideModalElementsIfUpToDate();
             return;
         }
 
-        // If elements are not yet parsed into DOM, wait for DOMContentLoaded
         if (!document.body || !document.getElementById('pwaSystemUpdatePopup')) {
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', function() {
@@ -853,13 +1421,23 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         const activeWorkReason = await updateBlockReason();
         if (activeWorkReason && !isManualCheck) {
             hideModalElementsIfUpToDate();
+            if (promptMode === 'critical') {
+                if (criticalRetryTimer) clearTimeout(criticalRetryTimer);
+                criticalRetryTimer = setTimeout(() => {
+                    criticalRetryTimer = null;
+                    showUpdateReadyPrompt(targetVersion, false, changelog, false);
+                }, 5000);
+            }
             return;
+        }
+        if (criticalRetryTimer) {
+            clearTimeout(criticalRetryTimer);
+            criticalRetryTimer = null;
         }
         // A manual check during work can explain the update without trapping
         // the user in a required dialog that prevents saving that same work.
         if (activeWorkReason && isManualCheck) promptMode = 'announcement';
 
-        // Prevent duplicate popup if already visible on screen unless forced or targetVersion changed
         const popup = document.getElementById('pwaSystemUpdatePopup');
         if (popup && (popup.classList.contains('show') || popup.style.display === 'flex') && !force && !isManualCheck
                 && popup.dataset.updateMode === promptMode && popup.dataset.updateVersion === targetVersion) {
@@ -867,7 +1445,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         }
 
         const currentUpdateKey = getUpdateAnnouncementKey(targetVersion);
-        // Check dismiss state in sessionStorage (within tab) OR localStorage (across navigations)
         const dismissedTag = readUpdatePreference('pwa_update_dismissed_tag');
         const announcedTag = readUpdatePreference('pwa_update_announced_tag');
         if (!isManualCheck && promptMode !== 'critical' && (dismissedTag === currentUpdateKey || announcedTag === currentUpdateKey)) {
@@ -875,25 +1452,32 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             return;
         }
 
-        // Active prompt: hide pill if showing
         hideUpdateFallbackPill();
 
         if (changelog) {
             updateChangelogUI(changelog);
-        } else if (version) {
+        } else if (version && !isNativeOnly) {
             const verParam = '?v=' + encodeURIComponent(version);
             fetch('/pwa/version' + verParam, { cache: 'no-store' })
                 .then(function(r) { return r.json(); })
                 .then(function(d) {
                     if (d && d.changelog) {
                         updateChangelogUI(d.changelog);
+                        renderPopupReleaseNotes(extractReleaseNotes(d, d.changelog));
                     }
                 })
                 .catch(function() {});
         }
 
+        renderPopupReleaseNotes(updaterState.releaseNotes);
+
+        const tagEl = document.getElementById('pwaUpdateTag');
+        if (tagEl) {
+            tagEl.textContent = promptMode === 'critical' ? '! Required Update' : '\u2713 Update Ready';
+        }
+
         const titleEl = document.getElementById('pwaUpdateTitle');
-        if (titleEl) titleEl.textContent = promptMode === 'critical' ? 'Important update required' : 'Update Available';
+        if (titleEl) titleEl.textContent = promptMode === 'critical' ? 'Important Update Required' : 'Update Available';
 
         const badge = document.getElementById('pwaUpdateVersionBadge');
         if (badge) {
@@ -902,15 +1486,28 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         }
 
         const subEl = document.getElementById('pwaUpdateSubtitle');
-        if (subEl) subEl.textContent = promptMode === 'critical'
-            ? 'Please update to continue with this release. Your work will be protected before refreshing.'
-            : compareSemver(targetVersion, installedVer) > 0
-            ? 'A new version (Version ' + targetVersion + ') is available to install.'
-            : 'A new app update is ready to install.';
-        if (subEl && activeWorkReason) subEl.textContent = activeWorkReason;
+        if (subEl) {
+            if (activeWorkReason) {
+                subEl.textContent = activeWorkReason;
+            } else if (promptMode === 'critical') {
+                subEl.textContent = updaterState.reason || 'A critical update is required to stay compatible. Your session and data will be preserved.';
+            } else if (isNativeOnly) {
+                subEl.textContent = updaterState.platform === 'desktop'
+                    ? 'Smart Attendance Desktop ' + badge?.textContent + ' is downloaded and verified. Restart when ready to finish updating.'
+                    : 'Smart Attendance ' + badge?.textContent + ' is downloaded and verified. Tap Install Update to upgrade in-place.';
+            } else {
+                subEl.textContent = compareSemver(targetVersion, installedVer) > 0
+                    ? 'Version ' + String(targetVersion).replace(/^v/i, '') + ' is ready in the background.'
+                    : 'A new app update is ready to activate.';
+            }
+        }
 
         const btnText = document.getElementById('pwaApplyUpdateBtnText');
-        if (btnText) btnText.textContent = 'Update Now';
+        if (btnText) {
+            btnText.textContent = isNativeOnly
+                ? (updaterState.platform === 'desktop' ? 'Restart to Update' : 'Install Update')
+                : 'Update Now';
+        }
 
         const backdrop = document.getElementById('pwaUpdateBackdrop');
         if (backdrop) {
@@ -941,7 +1538,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         }
     }
 
-    // Alias for backward compatibility with existing tests and scripts
     function showAppUpdatePopup(version, force = false, changelog = null) {
         return showUpdateReadyPrompt(version, force, changelog, force);
     }
@@ -960,28 +1556,62 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             backdrop.classList.remove('show');
             backdrop.style.display = 'none';
         }
-        hideUpdateFallbackPill();
 
         const currentUpdateKey = getUpdateAnnouncementKey(targetVersion);
-        
-        // Suppress this exact release across reloads and browser restarts.
         const dismissNow = String(Date.now());
         writeUpdatePreference('pwa_update_dismissed_ver', targetVersion);
         writeUpdatePreference('pwa_update_dismissed_tag', currentUpdateKey);
         writeUpdatePreference('pwa_update_dismissed_at', dismissNow);
+
+        // Keep a subtle pill available if user explicitly dismissed a staged major/native update
+        if (updaterState.updateAvailable && (updaterState.priority === 'major' || updaterState.nativeStagedReady)) {
+            showUpdateFallbackPill(targetVersion);
+        } else {
+            hideUpdateFallbackPill();
+        }
     }
 
-    async function applySystemUpdate() {
+    async function applySystemUpdate({ silent = false } = {}) {
+        if (isApplyingUpdate) return false;
+
+        // If only a native wrapper update is staged, invoke the platform installer safely
+        if (updaterState.nativeStagedReady && !updaterState.webUpdateAvailable) {
+            if (updaterState.platform === 'android' && window.AndroidDeviceBridge && typeof window.AndroidDeviceBridge.installAppUpdate === 'function') {
+                hideModalElementsIfUpToDate();
+                window.AndroidDeviceBridge.installAppUpdate();
+                return true;
+            }
+            if (updaterState.platform === 'desktop' && window.DesktopUpdateBridge && typeof window.DesktopUpdateBridge.installUpdate === 'function') {
+                hideModalElementsIfUpToDate();
+                window.DesktopUpdateBridge.installUpdate();
+                return true;
+            }
+        }
+
+        if (navigator.onLine === false) {
+            return false;
+        }
+
         const blocked = await updateBlockReason();
         if (blocked) {
             const subtitle = document.getElementById('pwaUpdateSubtitle');
-            if (subtitle) subtitle.textContent = blocked;
+            if (subtitle && !silent) subtitle.textContent = blocked;
             return false;
         }
+
+        isApplyingUpdate = true;
+        clearIdleTimer();
+        if (criticalRetryTimer) {
+            clearTimeout(criticalRetryTimer);
+            criticalRetryTimer = null;
+        }
+        updaterState.status = 'applying';
+        emitUpdaterState();
+
         const btnText = document.getElementById('pwaApplyUpdateBtnText');
-        if (btnText) btnText.textContent = 'Updating...';
+        if (btnText && !silent) btnText.textContent = 'Updating...';
         const applyBtn = document.getElementById('pwaApplyUpdateBtn');
-        if (applyBtn) {
+        if (applyBtn && !silent) {
             const spinIcon = applyBtn.querySelector('.pwa-update-spin-icon');
             if (spinIcon) spinIcon.style.display = 'inline-block';
             applyBtn.style.opacity = '0.85';
@@ -990,88 +1620,200 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
         const targetVer = latestDetectedVersion || getLatestVersion();
         const targetKey = getLatestReleaseKey();
-        sessionStorage.setItem('pwa_pending_release_key', targetKey);
-        sessionStorage.setItem('pwa_pending_version', targetVer);
-        sessionStorage.setItem('pwa_updating', 'true');
-        // If activation fails, retain a quiet retry pill instead of a modal loop.
-        writeUpdatePreference('pwa_update_dismissed_tag', getUpdateAnnouncementKey(targetVer));
+        try {
+            sessionStorage.setItem('pwa_pending_release_key', targetKey);
+            sessionStorage.setItem('pwa_pending_version', targetVer);
+            sessionStorage.setItem('pwa_updating', 'true');
+            writeUpdatePreference('pwa_update_dismissed_tag', getUpdateAnnouncementKey(targetVer));
+        } catch (e) {}
 
-        // Cross-tab broadcast
         if (pwaBroadcastChannel) {
-            try { 
-                pwaBroadcastChannel.postMessage({ type: 'APP_UPDATED', version: targetVer }); 
+            try {
+                pwaBroadcastChannel.postMessage({ type: 'APP_UPDATED', version: targetVer });
                 pwaBroadcastChannel.postMessage({ type: 'VERSION_CHANGED', version: targetVer });
             } catch(e) {}
         }
         try { localStorage.setItem('pwa_tab_updated_at', String(Date.now())); } catch(e) {}
 
-        // Applying an update is a client/service-worker action. Public clients
-        // must never mutate the server's global release metadata.
-
-        // Hide modal and pill
         hideModalElementsIfUpToDate();
 
-        // Signal service worker to skip waiting and clear old caches
+        let swActivationPromise = Promise.resolve();
         if (swRegistration && swRegistration.waiting) {
-            try { swRegistration.waiting.postMessage({ action: 'skipWaiting', type: 'SKIP_WAITING' }); } catch(e) {}
-        } else if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-            try { navigator.serviceWorker.controller.postMessage({ action: 'skipWaiting', type: 'SKIP_WAITING' }); } catch(e) {}
+            swActivationPromise = new Promise(resolve => {
+                let done = false;
+                const finish = () => {
+                    if (!done) {
+                        done = true;
+                        resolve();
+                    }
+                };
+                if ('serviceWorker' in navigator && navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener === 'function') {
+                    navigator.serviceWorker.addEventListener('controllerchange', finish, { once: true });
+                }
+                try {
+                    swRegistration.waiting.postMessage({ action: 'skipWaiting', type: 'SKIP_WAITING' });
+                } catch(e) {
+                    finish();
+                }
+                setTimeout(finish, 900);
+            });
         }
 
-        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-            try { navigator.serviceWorker.controller.postMessage({ action: 'clearCache', type: 'CLEAR_CACHE' }); } catch(e) {}
-        }
-
-        // Clear browser caches and reload with cache busting query while preserving existing query params
         let reloaded = false;
         const doReload = async () => {
-            if (!reloaded) {
-                reloaded = true;
-                const reason = await updateBlockReason();
-                if (reason) {
+            if (reloaded) return;
+            const reason = await updateBlockReason();
+            if (reason || navigator.onLine === false) {
+                isApplyingUpdate = false;
+                updaterState.status = 'ready';
+                emitUpdaterState();
+                try {
                     sessionStorage.removeItem('pwa_updating');
                     sessionStorage.removeItem('pwa_pending_release_key');
                     sessionStorage.removeItem('pwa_pending_version');
-                    if (applyBtn) {
-                        applyBtn.style.opacity = '';
-                        applyBtn.style.pointerEvents = '';
-                        const spinIcon = applyBtn.querySelector('.pwa-update-spin-icon');
-                        if (spinIcon) spinIcon.style.display = 'none';
-                    }
+                } catch (e) {}
+                if (applyBtn) {
+                    applyBtn.style.opacity = '';
+                    applyBtn.style.pointerEvents = '';
+                    const spinIcon = applyBtn.querySelector('.pwa-update-spin-icon');
+                    if (spinIcon) spinIcon.style.display = 'none';
+                }
+                if (!silent && reason) {
                     await showUpdateReadyPrompt(targetVer, true, currentChangelogData, true);
                     const subtitle = document.getElementById('pwaUpdateSubtitle');
                     if (subtitle) subtitle.textContent = reason;
-                    return;
                 }
-                try {
-                    const currentUrl = new URL(window.location.href);
-                    currentUrl.searchParams.set('_v', targetVer);
-                    currentUrl.searchParams.set('_t', String(Date.now()));
-                    window.location.replace(currentUrl.toString());
-                } catch(e) {
-                    window.location.reload(true);
-                }
+                return;
+            }
+            reloaded = true;
+            try {
+                const currentUrl = new URL(window.location.href);
+                currentUrl.searchParams.set('_v', targetVer);
+                currentUrl.searchParams.set('_t', String(Date.now()));
+                window.location.replace(currentUrl.toString());
+            } catch(e) {
+                window.location.reload();
             }
         };
 
-        if ('caches' in window) {
-            caches.keys()
-                .then(keys => Promise.all(keys.filter(k => k.startsWith('attendance-')).map(k => caches.delete(k))))
-                .then(() => setTimeout(doReload, 300))
-                .catch(() => setTimeout(doReload, 200));
-        } else {
-            setTimeout(doReload, 200);
-        }
+        // Clean only retired caches (never wipe the active/new target SW cache)
+        const retiredCacheCleanup = ('caches' in window && latestDetectedSwVersion)
+            ? caches.keys()
+                .then(keys => Promise.all(
+                    keys
+                        .filter(k => (k.startsWith('attendance-v') || k.startsWith('attendance-runtime-v'))
+                            && k !== ('attendance-' + latestDetectedSwVersion)
+                            && k !== ('attendance-runtime-' + latestDetectedSwVersion))
+                        .map(k => caches.delete(k))
+                ))
+                .catch(() => {})
+            : Promise.resolve();
 
-        // Fail-safe reload if caches.delete hangs
+        Promise.all([swActivationPromise, retiredCacheCleanup])
+            .then(() => setTimeout(doReload, 200))
+            .catch(() => setTimeout(doReload, 200));
+
         setTimeout(doReload, 1200);
+        return true;
     }
 
-    // Android checks for native releases on launch and resume. Only an explicit
-    // settings check may also ask it to show its own in-app installer.
-    function requestNativeUpdate(serverData) {
+    function onNativeState(rawState) {
+        let state = rawState;
+        if (typeof rawState === 'string') {
+            try { state = JSON.parse(rawState); } catch (e) { return; }
+        }
+        if (!state || typeof state !== 'object') return;
+        nativeStateSnapshot = state;
+
+        if (state.platform === 'android' || state.platform === 'desktop') {
+            updaterState.platform = state.platform;
+        }
+        if (state.installedVersion) updaterState.nativeVersion = String(state.installedVersion);
+        if (state.installedVersionCode != null) updaterState.nativeVersionCode = Number(state.installedVersionCode);
+        if (state.latestVersion) updaterState.latestNativeVersion = String(state.latestVersion);
+        if (state.latestVersionCode != null) updaterState.latestNativeVersionCode = Number(state.latestVersionCode);
+        if (state.downloadProgress != null) updaterState.downloadProgress = Number(state.downloadProgress);
+        if (state.lastCheckedAt && (!updaterState.lastCheckedAt || Number(state.lastCheckedAt) > updaterState.lastCheckedAt)) {
+            updaterState.lastCheckedAt = Number(state.lastCheckedAt);
+        }
+        if (state.lastUpdatedAt && (!updaterState.lastUpdatedAt || Number(state.lastUpdatedAt) > updaterState.lastUpdatedAt)) {
+            updaterState.lastUpdatedAt = Number(state.lastUpdatedAt);
+            updaterState.lastUpdatedVersion = state.lastUpdatedVersion || updaterState.nativeVersion;
+            persistUpdateState();
+        }
+        if (Array.isArray(state.releaseNotes) && state.releaseNotes.length > 0 && (!updaterState.releaseNotes || updaterState.releaseNotes.length === 0)) {
+            updaterState.releaseNotes = state.releaseNotes.slice(0, 5);
+        }
+        if (state.reason && !updaterState.reason) updaterState.reason = state.reason;
+
+        updaterState.nativeUpdateAvailable = Boolean(state.requiresNativeUpdate);
+        updaterState.nativeStagedReady = Boolean(state.stagedReady);
+        updaterState.nativeCanInstall = state.canInstall !== false;
+        updaterState.updateAvailable = Boolean(updaterState.webUpdateAvailable || updaterState.nativeStagedReady);
+
+        if (state.justUpdated && state.installedVersion) {
+            try {
+                const shownNativeVer = sessionStorage.getItem('pwa_native_updated_toast_ver');
+                if (shownNativeVer !== String(state.installedVersion)) {
+                    sessionStorage.setItem('pwa_native_updated_toast_ver', String(state.installedVersion));
+                    showSystemUpdatedToast(state.installedVersion);
+                }
+            } catch (e) {
+                showSystemUpdatedToast(state.installedVersion);
+            }
+        }
+
+        const nativePriority = normalizePriority(state.priority, null);
+        if (updaterState.nativeStagedReady && !updaterState.webUpdateAvailable) {
+            updaterState.priority = nativePriority;
+            updaterState.mode = priorityToPromptMode(nativePriority);
+            updaterState.status = 'ready';
+            if (nativePriority === 'critical' || nativePriority === 'major') {
+                showUpdateReadyPrompt(state.latestVersion || updaterState.latestNativeVersion, false, null, false);
+            } else {
+                showUpdateFallbackPill(state.latestVersion || updaterState.latestNativeVersion);
+            }
+        } else if (state.status === 'downloading' && !updaterState.webUpdateAvailable) {
+            updaterState.status = 'downloading';
+        } else if (state.status === 'error' && !updaterState.webUpdateAvailable) {
+            updaterState.error = state.error || 'Native update check encountered an issue.';
+        }
+
+        emitUpdaterState();
+    }
+
+    function hydrateNativeBridgeState() {
+        try {
+            if (isNativeAndroidApp() && window.AndroidDeviceBridge) {
+                if (typeof window.AndroidDeviceBridge.getUpdateState === 'function') {
+                    onNativeState(window.AndroidDeviceBridge.getUpdateState());
+                } else if (typeof window.AndroidDeviceBridge.getAppVersionCode === 'function') {
+                    updaterState.nativeVersionCode = Number(window.AndroidDeviceBridge.getAppVersionCode()) || null;
+                }
+            } else if (isNativeDesktopApp() && window.DesktopUpdateBridge && typeof window.DesktopUpdateBridge.getUpdateState === 'function') {
+                onNativeState(window.DesktopUpdateBridge.getUpdateState());
+            }
+        } catch (e) {}
+    }
+
+    // Android & Desktop check natively in the background on launch/resume.
+    // Manual checks and staged-native notifications route cleanly through the bridge.
+    function requestNativeUpdate(serverData, isManualCheck = false) {
+        if (isNativeDesktopApp() && window.DesktopUpdateBridge) {
+            try {
+                if (isManualCheck && typeof window.DesktopUpdateBridge.checkForUpdate === 'function') {
+                    window.DesktopUpdateBridge.checkForUpdate();
+                }
+                const desktopMeta = serverData?.platforms?.desktop;
+                if (desktopMeta && desktopMeta.version && updaterState.nativeVersion && compareSemver(desktopMeta.version, updaterState.nativeVersion) > 0) {
+                    return Boolean(desktopMeta.download_url);
+                }
+            } catch (e) {}
+            return false;
+        }
+
         const bridge = window.AndroidDeviceBridge;
-        const available = Number(serverData?.apk_version_code);
+        const available = Number(serverData?.apk_version_code || serverData?.platforms?.android?.version_code);
         if (!Number.isSafeInteger(available) || available <= 0 ||
                 typeof bridge?.getAppVersionCode !== 'function' ||
                 typeof bridge.checkForAppUpdate !== 'function') return false;
@@ -1079,7 +1821,9 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         try {
             const installed = Number(bridge.getAppVersionCode());
             if (!Number.isSafeInteger(installed) || installed <= 0 || installed >= available) return false;
-            bridge.checkForAppUpdate();
+            if (isManualCheck) {
+                bridge.checkForAppUpdate();
+            }
             return true;
         } catch (e) {
             return false;
@@ -1088,18 +1832,33 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
     async function checkServerVersion(force = false, isManualCheck = false) {
         const now = Date.now();
+        const cooldownMs = getEffectiveCooldownMs();
         if (!force && !isManualCheck) {
-            if (now - lastVersionCheckTime < VERSION_CHECK_COOLDOWN_MS) {
+            if (now < updaterState.nextAllowedCheckAt) {
+                return { upToDate: true, throttled: true };
+            }
+            if (now - lastVersionCheckTime < cooldownMs) {
                 return { upToDate: true };
             }
             try {
-                const lastTabCheck = Number(sessionStorage.getItem('pwa_last_version_check_at') || 0);
-                if (lastTabCheck > 0 && (now - lastTabCheck < VERSION_CHECK_COOLDOWN_MS)) {
-                    lastVersionCheckTime = lastTabCheck;
+                const lastSharedCheck = Math.max(
+                    Number(sessionStorage.getItem('pwa_last_version_check_at') || 0),
+                    Number(localStorage.getItem('pwa_last_version_check_at') || 0)
+                );
+                if (lastSharedCheck > 0 && (now - lastSharedCheck < cooldownMs)) {
+                    lastVersionCheckTime = lastSharedCheck;
                     return { upToDate: true };
                 }
             } catch(e) {}
         }
+
+        if (navigator.onLine === false) {
+            updaterState.status = 'offline';
+            updaterState.error = 'Device is offline.';
+            emitUpdaterState();
+            return { upToDate: null, checkFailed: true, offline: true };
+        }
+
         if (isCheckingVersion && checkVersionPromise) {
             if (isManualCheck) {
                 return checkVersionPromise.then(async result => {
@@ -1113,111 +1872,170 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         }
         lastVersionCheckTime = now;
         isCheckingVersion = true;
+        updaterState.status = 'checking';
+        updaterState.error = null;
+        emitUpdaterState();
 
         checkVersionPromise = (async () => {
             try {
-                // Trigger Service Worker update check asynchronously in background WITHOUT blocking
-                if (swRegistration) {
+                if (swRegistration && typeof swRegistration.update === 'function') {
                     try { swRegistration.update().catch(() => {}); } catch(e) {}
                 }
 
                 const installedVer = getInstalledVersion();
                 let latestVer = getLatestVersion();
-
                 let isUpdateAvailable = false;
                 let updateChangelog = currentChangelogData;
                 let serverData = null;
                 let serverChecked = false;
 
-                // Fetch server version with AbortController timeout (6 seconds)
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 6000);
 
                 try {
                     const query = isManualCheck && window.AndroidDeviceBridge ? '_apk_check' : '_t';
-                    const res = await fetch('/pwa/version?' + query + '=' + now, {
+                    const platformParam = detectPlatform();
+                    const url = '/pwa/version?' + query + '=' + now + '&platform=' + encodeURIComponent(platformParam);
+                    const headers = { 'Accept': 'application/json' };
+                    if (updaterState.etag && updaterState.cachedManifest) {
+                        headers['If-None-Match'] = updaterState.etag;
+                    }
+
+                    const res = await fetch(url, {
                         cache: 'no-store',
-                        headers: { 'Accept': 'application/json' },
+                        headers,
                         signal: controller.signal
                     });
                     clearTimeout(timeoutId);
 
-                    if (res.ok) {
+                    if (res.status === 304 && updaterState.cachedManifest) {
+                        serverData = updaterState.cachedManifest;
+                        serverChecked = true;
+                    } else if (res.ok) {
                         serverData = await res.json();
                         if (serverData) {
                             serverChecked = true;
-                            try { sessionStorage.setItem('pwa_last_version_check_at', String(Date.now())); } catch(e) {}
-                            // A published future version is not installable by a
-                            // browser refresh. Compare only the deployed build.
-                            latestVer = getLatestVersion(serverData);
-                            latestDetectedVersion = latestVer;
-                            latestUpdatePolicy = serverData.update || { mode: 'silent', version: latestVer };
-                            if (serverData.sw_version) {
-                                latestDetectedSwVersion = serverData.sw_version;
-                            }
-                            if (serverData.build) latestDetectedBuildId = serverData.build;
-                            if (serverData.commit) latestDetectedCommitHash = serverData.commit;
-                            if (serverData.timestamp) {
-                                latestServerTimestamp = serverData.timestamp;
-                            }
-                            if (serverData.changelog && compareSemver(serverData.changelog.version, latestVer) === 0) {
-                                updateChangelog = serverData.changelog;
-                                updateChangelogUI(updateChangelog);
-                            }
-
-                            // The server's installed_version is a shared release baseline,
-                            // not this browser's installed version. Never downgrade local state.
-                            const currentActiveVer = installedVer || serverData.installed_version || latestVer;
-                            if (currentActiveVer) {
-                                const liveVerTag = 'v' + String(currentActiveVer).replace(/^v/i, '');
-                                document.querySelectorAll('[data-app-version-tag], #loginAppVersionDesktop, #loginAppVersionMobile, #currentAppReleaseBadge, #pwaCurrentVersionBadge').forEach(el => {
-                                    el.textContent = liveVerTag;
-                                });
-                            }
-
-                            isUpdateAvailable = compareSemver(latestVer, installedVer) > 0 || hasUnappliedRelease();
+                            const nextEtag = res.headers && typeof res.headers.get === 'function' ? res.headers.get('ETag') : null;
+                            if (nextEtag) updaterState.etag = nextEtag;
+                            updaterState.cachedManifest = serverData;
                         }
+                    }
+
+                    if (serverData) {
+                        const checkedAt = Date.now();
+                        updaterState.lastCheckedAt = checkedAt;
+                        updaterState.failureCount = 0;
+                        updaterState.nextAllowedCheckAt = 0;
+                        try {
+                            sessionStorage.setItem('pwa_last_version_check_at', String(checkedAt));
+                            localStorage.setItem('pwa_last_version_check_at', String(checkedAt));
+                        } catch(e) {}
+                        persistUpdateState();
+
+                        latestVer = getLatestVersion(serverData);
+                        latestDetectedVersion = latestVer;
+                        latestUpdatePolicy = serverData.update || { mode: 'silent', priority: 'minor', version: latestVer };
+                        if (serverData.sw_version) latestDetectedSwVersion = serverData.sw_version;
+                        if (serverData.build) latestDetectedBuildId = serverData.build;
+                        if (serverData.commit) latestDetectedCommitHash = serverData.commit;
+                        if (serverData.timestamp) latestServerTimestamp = serverData.timestamp;
+                        if (serverData.changelog && compareSemver(serverData.changelog.version, latestVer) === 0) {
+                            updateChangelog = serverData.changelog;
+                            updateChangelogUI(updateChangelog);
+                        }
+
+                        const currentActiveVer = installedVer || serverData.installed_version || latestVer;
+                        if (currentActiveVer) {
+                            const liveVerTag = 'v' + String(currentActiveVer).replace(/^v/i, '');
+                            document.querySelectorAll('[data-app-version-tag], #loginAppVersionDesktop, #loginAppVersionMobile, #currentAppReleaseBadge, #pwaCurrentVersionBadge').forEach(el => {
+                                el.textContent = liveVerTag;
+                            });
+                        }
+
+                        const priority = normalizePriority(
+                            serverData.priority || latestUpdatePolicy.priority,
+                            latestUpdatePolicy.mode
+                        );
+                        const minSupported = serverData.minimum_supported_version || latestUpdatePolicy.minimum_supported_version || null;
+                        const forcedCritical = typeof minSupported === 'string' && /^\d+(\.\d+)*$/.test(minSupported)
+                            && compareSemver(installedVer, minSupported) < 0;
+
+                        updaterState.latestVersion = latestVer;
+                        updaterState.latestBuild = serverData.build || updaterState.latestBuild;
+                        updaterState.releaseDate = serverData.release_date || updaterState.releaseDate;
+                        updaterState.channel = serverData.channel || updaterState.channel;
+                        updaterState.minimumSupportedVersion = minSupported;
+                        updaterState.priority = forcedCritical ? 'critical' : priority;
+                        updaterState.mode = priorityToPromptMode(updaterState.priority);
+                        updaterState.reason = latestUpdatePolicy.reason || null;
+                        updaterState.releaseNotes = extractReleaseNotes(serverData, updateChangelog);
+
+                        if (serverData.platforms?.android && updaterState.platform === 'android') {
+                            updaterState.latestNativeVersion = serverData.platforms.android.version || '';
+                            updaterState.latestNativeVersionCode = serverData.platforms.android.version_code || null;
+                        } else if (serverData.platforms?.desktop && updaterState.platform === 'desktop') {
+                            updaterState.latestNativeVersion = serverData.platforms.desktop.version || '';
+                        }
+
+                        isUpdateAvailable = compareSemver(latestVer, installedVer) > 0 || hasUnappliedRelease();
+                        updaterState.webUpdateAvailable = isUpdateAvailable;
                     }
                 } catch (fetchErr) {
                     clearTimeout(timeoutId);
-                    // Network failure or abort — fail gracefully without breaking UI
                 }
 
-                // A waiting worker is not proof of a new release. It may be a
-                // previously installed worker for the same server build.
-
                 if (!serverChecked && !isUpdateAvailable) {
-                    // A failed/offline check is not evidence that the app is current.
+                    updaterState.failureCount += 1;
+                    const backoffMs = Math.min(900000, 60000 * Math.pow(2, updaterState.failureCount - 1));
+                    updaterState.nextAllowedCheckAt = Date.now() + backoffMs;
+                    updaterState.status = navigator.onLine === false ? 'offline' : 'error';
+                    updaterState.error = navigator.onLine === false ? 'Device is offline.' : 'Server unreachable; retry scheduled.';
+                    emitUpdaterState();
                     return { upToDate: null, checkFailed: true };
                 }
 
+                updaterState.updateAvailable = Boolean(isUpdateAvailable || updaterState.nativeStagedReady);
+
                 if (isUpdateAvailable) {
-                    const targetKey = getLatestReleaseKey();
-                    const alreadyAutoReloaded = sessionStorage.getItem('pwa_auto_reloaded_key') === targetKey;
-                    const alreadyUpdating = sessionStorage.getItem('pwa_updating') === 'true';
+                    const swInstalling = Boolean(swRegistration && swRegistration.installing && !swRegistration.waiting);
+                    updaterState.status = swInstalling ? 'downloading' : 'ready';
+                    updaterState.swWaiting = Boolean(swRegistration && swRegistration.waiting);
+                    emitUpdaterState();
 
-                    if (!isManualCheck && !alreadyAutoReloaded && !alreadyUpdating) {
-                        const blockedReason = await updateBlockReason();
-                        if (!blockedReason) {
-                            try { sessionStorage.setItem('pwa_auto_reloaded_key', targetKey); } catch(e) {}
-                            await applySystemUpdate();
-                            return { upToDate: false, updateAvailable: true, autoApplied: true, version: latestVer };
-                        }
+                    scheduleSafeActivation();
+
+                    if (isManualCheck || updaterState.priority === 'major' || updaterState.priority === 'critical') {
+                        await showUpdateReadyPrompt(latestVer, isManualCheck, updateChangelog, isManualCheck);
                     }
-
-                    await showUpdateReadyPrompt(latestVer, isManualCheck, updateChangelog, isManualCheck);
-                    return { upToDate: false, updateAvailable: true, version: latestVer };
-                } else if (isManualCheck && requestNativeUpdate(serverData)) {
                     return {
                         upToDate: false,
                         updateAvailable: true,
-                        apkUpdateAvailable: true,
-                        version: (serverData && serverData.apk_version_name) || installedVer
+                        staged: true,
+                        priority: updaterState.priority,
+                        version: latestVer,
+                    };
+                } else if (isManualCheck && requestNativeUpdate(serverData, true)) {
+                    updaterState.nativeUpdateAvailable = true;
+                    updaterState.updateAvailable = true;
+                    updaterState.status = updaterState.nativeStagedReady ? 'ready' : 'downloading';
+                    emitUpdaterState();
+                    return {
+                        upToDate: false,
+                        updateAvailable: true,
+                        apkUpdateAvailable: updaterState.platform === 'android',
+                        desktopUpdateAvailable: updaterState.platform === 'desktop',
+                        version: (serverData && (serverData.apk_version_name || serverData.platforms?.desktop?.version)) || installedVer
                     };
                 } else {
-                    // Up to date: close modal elements if currently showing, without writing false dismissal cooldown to storage
-                    hideModalElementsIfUpToDate();
-                    return { upToDate: true, version: installedVer };
+                    if (updaterState.platform === 'android' || updaterState.platform === 'desktop') {
+                        requestNativeUpdate(serverData, isManualCheck);
+                    }
+                    if (!updaterState.nativeStagedReady) {
+                        updaterState.status = 'up_to_date';
+                        hideModalElementsIfUpToDate();
+                    }
+                    emitUpdaterState();
+                    return { upToDate: !updaterState.nativeStagedReady, version: installedVer };
                 }
             } finally {
                 isCheckingVersion = false;
@@ -1238,12 +2056,32 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             if (pendingKey === releaseKey(DOC_BUILD_ID, DOC_COMMIT_HASH, DOC_SW_VER)
                     && compareSemver(getInstalledVersion(), pendingVer) >= 0) {
                 localStorage.setItem('pwa_applied_release_key', pendingKey);
+                updaterState.lastUpdatedAt = Date.now();
+                updaterState.lastUpdatedVersion = pendingVer || DOC_INSTALLED_VER;
+                persistUpdateState();
                 setTimeout(() => showSystemUpdatedToast(pendingVer), 400);
             }
         }
     } catch(e) {}
 
-    // Expose helpers globally
+    window.AppUpdater = {
+        check: (opts = {}) => checkServerVersion(Boolean(opts?.force || opts?.manual), Boolean(opts?.manual)),
+        apply: (opts = {}) => applySystemUpdate(opts),
+        dismiss: (version = null) => hideAppUpdatePopup(version),
+        getState: () => getPublicStateSnapshot(),
+        subscribe: (fn) => {
+            if (typeof fn !== 'function') return () => {};
+            stateSubscribers.add(fn);
+            try { fn(getPublicStateSnapshot()); } catch (e) {}
+            return () => stateSubscribers.delete(fn);
+        },
+        onNativeState,
+        bindSettingsWidgets,
+        detectPlatform,
+        isSafeToApply: async () => !(await updateBlockReason()),
+    };
+
+    // Backward-compatible global helpers
     window.showSystemUpdatedToast = showSystemUpdatedToast;
     window.hideSystemUpdatedToast = hideSystemUpdatedToast;
     window.showUpdateReadyPrompt = showUpdateReadyPrompt;
@@ -1256,117 +2094,142 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     window.hideUpdateFallbackPill = hideUpdateFallbackPill;
 
     // ── Universal Background Lifecycle Triggers Across Desktop & Mobile ──
-    // Sync stale localStorage installed version: if the server-rendered meta says we're at the latest,
-    // update localStorage so checkInstantUpdateAvailable() doesn't produce a false positive.
     try {
         if (DOC_INSTALLED_VER && DOC_LATEST_VER && compareSemver(DOC_INSTALLED_VER, DOC_LATEST_VER) >= 0) {
-            // Server confirms we are up to date — align localStorage with actual installed version
             localStorage.setItem('app_installed_version', DOC_INSTALLED_VER);
             localStorage.setItem('pwa_installed_version', DOC_INSTALLED_VER);
             localStorage.setItem('pwa_app_version', DOC_INSTALLED_VER);
         }
     } catch(e) {}
 
-    // Check web releases after first paint, respecting the per-tab cooldown.
+    hydrateNativeBridgeState();
+
     setTimeout(() => {
-        if (document.visibilityState !== 'visible') return;
+        if (document.visibilityState && document.visibilityState !== 'visible') return;
         if ('requestIdleCallback' in window) {
             window.requestIdleCallback(() => {
-                if (document.visibilityState === 'visible') checkServerVersion();
+                if (!document.visibilityState || document.visibilityState === 'visible') checkServerVersion(false, false);
             }, { timeout: 5000 });
         } else {
-            checkServerVersion();
+            checkServerVersion(false, false);
         }
-    }, /\bAndroid\b/i.test(navigator.userAgent || '') ? 1200 : 15000);
+    }, /\bAndroid\b/i.test(detectUserAgent()) ? 1200 : 15000);
 
-    // Light periodic check every 10 minutes while the tab is visible.
     setInterval(() => {
-        if (document.visibilityState === 'visible') {
-            checkServerVersion(false);
+        if (!document.visibilityState || document.visibilityState === 'visible') {
+            checkServerVersion(false, false);
         }
-    }, VERSION_CHECK_POLL_MS);
+    }, getEffectivePollMs());
 
-    // Coalesce focus/visibility signals with a 5-minute cooldown instead of forcing on every tab switch.
     let resumeVersionCheckTimer = null;
     function checkVersionOnResume(force = false) {
-        if (document.visibilityState !== 'visible') return;
+        if (document.visibilityState && document.visibilityState !== 'visible') return;
         if (resumeVersionCheckTimer) clearTimeout(resumeVersionCheckTimer);
         resumeVersionCheckTimer = setTimeout(() => {
             resumeVersionCheckTimer = null;
-            checkServerVersion(force);
+            checkServerVersion(force, false);
         }, 250);
     }
 
-    // 4. Tab visibility change (enforces 5-minute cooldown)
-    document.addEventListener('visibilitychange', () => checkVersionOnResume(false));
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            hiddenAt = Date.now();
+            return;
+        }
+        if (document.visibilityState === 'visible') {
+            const wasHiddenMs = hiddenAt ? (Date.now() - hiddenAt) : 0;
+            hiddenAt = null;
+            if (wasHiddenMs >= HIDDEN_ACTIVATE_MS && updaterState.webUpdateAvailable && updaterState.priority === 'minor') {
+                updateBlockReason().then(blocked => {
+                    if (!blocked && navigator.onLine !== false) {
+                        applySystemUpdate({ silent: true });
+                    }
+                });
+                return;
+            }
+            checkVersionOnResume(false);
+        }
+    });
 
-    // 5. Window focus (enforces 5-minute cooldown)
     window.addEventListener('focus', () => checkVersionOnResume(false));
-
-    // 6. Page show — only re-check when restored from bfcache (persisted === true), respecting cooldown
     window.addEventListener('pageshow', (event) => {
         if (event && event.persisted) {
             checkVersionOnResume(false);
         }
     });
-
-    // 7. Network reconnect
-    window.addEventListener('online', () => checkVersionOnResume(true));
-
-    // 8. Navigation state changes
+    window.addEventListener('online', () => {
+        updaterState.failureCount = 0;
+        updaterState.nextAllowedCheckAt = 0;
+        checkVersionOnResume(true);
+    });
     window.addEventListener('popstate', () => {
-        checkServerVersion(false);
+        checkServerVersion(false, false);
     });
 
-    // ── 2. Service Worker Registration & Real-Time Sync ──
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-            // Only the explicit apply action owns a guarded reload. A worker
-            // activation, including one from another tab, never refreshes this page.
-            if (sessionStorage.getItem('pwa_updating') !== 'true') {
-                checkServerVersion(true);
-            }
-        });
+    // ── 2. Service Worker Registration & Real-Time Lifecycle Sync ──
+    if ('serviceWorker' in navigator && navigator.serviceWorker) {
+        if (typeof navigator.serviceWorker.addEventListener === 'function') {
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                // Only the explicit apply action owns a guarded reload. A worker
+                // activation, including one from another tab, never refreshes this page.
+                if (sessionStorage.getItem('pwa_updating') !== 'true') {
+                    checkServerVersion(false, false);
+                }
+            });
+        }
 
         const initServiceWorker = async () => {
             try {
-                const reg = await navigator.serviceWorker.register('/sw.js?v=' + encodeURIComponent(__PWA_CFG__.swQueryVer || ''), { 
+                const reg = await navigator.serviceWorker.register('/sw.js', {
                     scope: '/',
                     updateViaCache: 'none'
                 });
                 swRegistration = reg;
 
-                // If an update is waiting:
                 if (reg.waiting) {
-                    checkServerVersion(true);
+                    updaterState.swWaiting = true;
+                    scheduleSafeActivation();
+                    checkServerVersion(false, false);
                 }
 
-                // When new update finishes installing:
                 reg.addEventListener('updatefound', () => {
                     const newWorker = reg.installing;
                     if (newWorker) {
+                        if (updaterState.webUpdateAvailable) {
+                            updaterState.status = 'downloading';
+                            emitUpdaterState();
+                        }
                         newWorker.addEventListener('statechange', () => {
                             if (newWorker.state === 'installed') {
-                                checkServerVersion(true);
+                                updaterState.swWaiting = Boolean(reg.waiting);
+                                if (updaterState.webUpdateAvailable) {
+                                    updaterState.status = 'ready';
+                                    scheduleSafeActivation();
+                                    emitUpdaterState();
+                                } else {
+                                    checkServerVersion(false, false);
+                                }
+                            } else if (newWorker.state === 'redundant' && updaterState.webUpdateAvailable) {
+                                updaterState.status = 'error';
+                                updaterState.error = 'Background update verification failed; continuing on current version.';
+                                emitUpdaterState();
                             }
                         });
                     }
                 });
 
-                // Listen for broadcast messages from service worker
                 navigator.serviceWorker.addEventListener('message', (event) => {
-                    if (event.data && (event.data.type === 'UPDATE_AVAILABLE' || event.data.type === 'SW_UPDATED' || event.data.type === 'UPDATE_WAITING')) {
-                        console.log('[PWA] Automatic update signal received:', event.data.version);
-                        checkServerVersion(true);
+                    if (!event.data) return;
+                    if (event.data.type === 'SW_UPDATE_READY' || event.data.type === 'UPDATE_AVAILABLE' || event.data.type === 'UPDATE_WAITING') {
+                        updaterState.swWaiting = Boolean(swRegistration && swRegistration.waiting);
+                        checkServerVersion(false, false);
                     }
                 });
-
             } catch (err) {
                 console.warn('PWA service worker registration notice:', err);
             }
         };
 
-        // Defer service worker registration until after window load so critical page resources win bandwidth.
         if (document.readyState === 'complete') {
             initServiceWorker();
         } else {
@@ -1375,22 +2238,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     }
 
     // ── 3. Standalone State & Universal Install Display Logic ──
-    function isNativeAndroidApp() {
-        return Boolean(
-            (window.AndroidDeviceBridge && typeof window.AndroidDeviceBridge.isNativeApp === 'function' && window.AndroidDeviceBridge.isNativeApp()) ||
-            window.AttendancePasskey ||
-            /SmartAttendanceApp/i.test(navigator.userAgent || '')
-        );
-    }
-
-    function checkIsStandalone() {
-        return isNativeAndroidApp() ||
-               window.matchMedia('(display-mode: standalone)').matches ||
-               window.navigator.standalone === true ||
-               document.referrer.includes('android-app://') ||
-               window.matchMedia('(display-mode: fullscreen)').matches ||
-               window.matchMedia('(display-mode: minimal-ui)').matches;
-    }
 
     async function checkIsAppInstalled() {
         if (checkIsStandalone()) return true;
@@ -2204,7 +3051,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             e.preventDefault();
             e.stopPropagation();
             hideUpdateFallbackPill();
-            showUpdateReadyPrompt(latestDetectedVersion, true, currentChangelogData, true);
+            showUpdateReadyPrompt(latestDetectedVersion || updaterState.latestNativeVersion, true, currentChangelogData, true);
             return;
         }
 
@@ -2315,10 +3162,16 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     }
 
     window.addEventListener('offline', () => {
+        updaterState.status = 'offline';
+        emitUpdaterState();
         showNetworkToast('You are offline', 'offline', 'Offline mode is active. Changes will sync when reconnected.', 4500);
     });
 
     window.addEventListener('online', () => {
+        if (updaterState.status === 'offline') {
+            updaterState.status = updaterState.updateAvailable ? 'ready' : 'idle';
+            emitUpdaterState();
+        }
         showNetworkToast('Back online', 'online', 'Connection restored.', 3500);
     });
 

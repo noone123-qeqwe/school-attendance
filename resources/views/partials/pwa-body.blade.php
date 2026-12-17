@@ -181,11 +181,12 @@
             </div>
             <div class="pwa-update-text-area">
                 <div class="pwa-update-meta">
-                    <span class="pwa-update-tag">&#10003; Update Ready</span>
+                    <span class="pwa-update-tag" id="pwaUpdateTag">&#10003; Update Ready</span>
                     <span class="pwa-update-version-badge" id="pwaUpdateVersionBadge">{{ $initialChangelog['version_display'] ?? ('v' . $latestVersion) }}</span>
                 </div>
                 <div class="pwa-update-title" id="pwaUpdateTitle">New Version Available</div>
                 <div class="pwa-update-subtitle" id="pwaUpdateSubtitle">Improvements and fixes are ready to install.</div>
+                <ul class="pwa-update-notes" id="pwaUpdateNotes" hidden></ul>
                 <span style="display:none;" aria-hidden="true">Update Ready Refresh Now</span>
             </div>
             <button type="button" class="alert-dismiss-button" id="pwaDismissUpdatePopupBtn" aria-label="Dismiss update notice">

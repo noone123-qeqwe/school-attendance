@@ -367,10 +367,9 @@
             </div>
             </details>
 
-            <button type="button" id="adminCheckUpdateBtn" onclick="checkAdminUpdates()" class="saas-btn saas-btn-secondary" style="width:100%; justify-content:center; font-size:0.82rem; padding:8px 12px;">
-                <i class="bi bi-cloud-arrow-down me-1"></i> Check for Updates
-            </button>
-            <div id="adminUpdateFeedback" style="display:none; margin-top:10px; padding:10px 12px; border-radius:8px; font-size:0.8rem; line-height:1.4;"></div>
+            <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:14px; margin-top:4px;">
+                @include('partials.app-updates-card', ['variant' => 'admin'])
+            </div>
         </div>
 
         <div class="saas-card" style="padding:20px;">
@@ -381,80 +380,4 @@
     </div>
 </div>
 </div>
-
-<script @cspNonce>
-async function checkAdminUpdates() {
-    const btn = document.getElementById('adminCheckUpdateBtn');
-    const feedback = document.getElementById('adminUpdateFeedback');
-    if (!btn || !feedback) return;
-
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" style="width:12px;height:12px;"></span> Checking...';
-    feedback.style.display = 'block';
-    feedback.style.background = 'var(--af-sky-bg)';
-    feedback.style.border = '1px solid var(--af-sky-border)';
-    feedback.style.color = 'var(--af-sky)';
-    feedback.innerHTML = '<i class="bi bi-arrow-repeat spin me-1"></i> Checking service worker & server version...';
-
-    if (!navigator.onLine) {
-        feedback.style.background = 'var(--af-danger-bg)';
-        feedback.style.border = '1px solid var(--af-danger-border)';
-        feedback.style.color = 'var(--af-danger)';
-        feedback.innerHTML = '<i class="bi bi-wifi-off me-1"></i> Offline. Connect to the internet to check.';
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-cloud-arrow-down me-1"></i> Check for Updates';
-        return;
-    }
-
-    try {
-        let result = null;
-        if (typeof checkServerVersion === 'function') {
-            result = await checkServerVersion(true, true);
-        } else if ('serviceWorker' in navigator) {
-            const reg = await navigator.serviceWorker.getRegistration();
-            if (reg) {
-                await reg.update();
-                if (reg.waiting && typeof showAppUpdatePopup === 'function') {
-                    showAppUpdatePopup(null, true);
-                    feedback.style.display = 'none';
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Update Ready';
-                    return;
-                }
-            }
-        }
-
-        await new Promise(r => setTimeout(r, 400));
-
-        const popup = document.getElementById('pwaSystemUpdatePopup');
-        const popupVisible = popup && window.getComputedStyle(popup).display !== 'none';
-
-        if (result && result.checkFailed) {
-            feedback.style.background = 'var(--af-danger-bg)';
-            feedback.style.border = '1px solid var(--af-danger-border)';
-            feedback.style.color = 'var(--af-danger)';
-            feedback.textContent = 'Unable to check for updates right now. Please try again when connected.';
-        } else if (popupVisible || (result && result.updateAvailable)) {
-            feedback.style.background = 'var(--af-brand-pill-bg)';
-            feedback.style.border = '1px solid var(--af-brand-pill-border)';
-            feedback.style.color = 'var(--af-rose)';
-            feedback.innerHTML = '<i class="bi bi-stars me-2"></i>A new software update is ready! Tap "Update Now" on the notification to activate.';
-            btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Update Ready';
-        } else {
-            feedback.style.background = 'var(--af-emerald-bg)';
-            feedback.style.border = '1px solid var(--af-emerald-border)';
-            feedback.style.color = 'var(--af-emerald)';
-            feedback.innerHTML = '<div style="display:flex; align-items:flex-start; gap:8px;"><i class="bi bi-check-circle-fill me-1" style="font-size:1.1rem; color:var(--af-emerald);"></i><div><strong>You’re up to date ✓</strong><div style="font-size:0.85em; opacity:0.9; margin-top:2px;">Your system is running the deployed version (v{{ app(\App\Services\VersionService::class)->getInstalledVersion() }}).</div></div></div>';
-        }
-    } catch (e) {
-        feedback.style.background = 'var(--af-danger-bg)';
-        feedback.style.border = '1px solid var(--af-danger-border)';
-        feedback.style.color = 'var(--af-danger)';
-        feedback.textContent = 'Check failed: ' + (e.message || 'Error');
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-cloud-arrow-down me-1"></i> Check for Updates';
-    }
-}
-</script>
 @endsection

@@ -756,6 +756,21 @@
                     </label>
                 </div>
             </div>
+
+            <div class="ts-card">
+                <div class="ts-card-head">
+                    <div class="ts-card-head-main">
+                        <div class="ts-card-icon"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i></div>
+                        <div class="ts-card-head-copy">
+                            <div class="ts-card-title">Software &amp; Platform Updates</div>
+                            <div class="ts-card-sub">Updates download quietly and apply at a safe time</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="ts-card-body">
+                    @include('partials.app-updates-card', ['variant' => 'teacher'])
+                </div>
+            </div>
         </div>
     </section>
 </div>

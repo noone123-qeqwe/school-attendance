@@ -502,6 +502,10 @@
                         <p style="margin:0;">Keep email notifications enabled to receive daily digests and instant excuse submission links.</p>
                     </div>
                 </div>
+
+                <div class="pf-card is-tight">
+                    @include('partials.app-updates-card', ['variant' => 'parent'])
+                </div>
             </div>
         </section>
 

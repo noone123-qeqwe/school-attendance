@@ -6,13 +6,14 @@
  * Increments the web release version after the release workflow has passed its checks.
  * Single source of truth: version.json
  * Synchronizes:
- *   - version.json
+ *   - version.json (preserving native platforms.android / platforms.desktop entries)
  *   - package.json
+ *   - package-lock.json
  *   - public/manifest.json
  *   - public/sw.js (Service Worker cache version)
  *
  * Usage:
- *   php scripts/version-bump.php [--type=patch|minor|major] [--set=2.4.7] [--ci --release] [--dry-run]
+ *   php scripts/version-bump.php [--type=patch|minor|major] [--set=2.4.7] [--priority=minor|major|critical] [--min-version=<ver>] [--reason=<text>] [--notes=<text>] [--ci --release] [--dry-run]
  */
 
 $rootDir = dirname(__DIR__);
@@ -23,27 +24,57 @@ $manifestJsonPath = $rootDir . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARA
 $swJsPath = $rootDir . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'sw.js';
 
 // Parse CLI arguments
-$options = getopt('', ['type:', 'set:', 'ci', 'release', 'dry-run', 'help']);
+$options = getopt('', ['type:', 'set:', 'priority:', 'mode:', 'min-version:', 'reason:', 'notes:', 'ci', 'release', 'dry-run', 'help']);
 
 if (isset($options['help'])) {
     echo "Smart Attendance - Automated Application Versioning\n";
     echo "Usage:\n";
     echo "  php scripts/version-bump.php [options]\n\n";
     echo "Options:\n";
-    echo "  --type=patch|minor|major  Increment type (default: patch)\n";
-    echo "  --set=<version>           Explicitly set semantic version (e.g. 2.4.7)\n";
-    echo "  --ci                      Populate GitHub Actions \$GITHUB_OUTPUT\n";
-    echo "  --release                 Authorize a version bump from a release workflow\n";
-    echo "  --dry-run                 Compute version changes without writing to disk\n";
-    echo "  --help                    Show this help message\n";
+    echo "  --type=patch|minor|major     Increment type (default: patch)\n";
+    echo "  --set=<version>              Explicitly set semantic version (e.g. 2.4.7)\n";
+    echo "  --priority=minor|major|critical  Update priority (default: minor, or major when --type=major)\n";
+    echo "  --mode=silent|announcement|critical  Legacy alias for priority\n";
+    echo "  --min-version=<version>      Minimum supported client version\n";
+    echo "  --reason=<text>              Explanation for major/critical update\n";
+    echo "  --notes=<text>               Release notes separated by '|' or newlines\n";
+    echo "  --ci                         Populate GitHub Actions \$GITHUB_OUTPUT\n";
+    echo "  --release                    Authorize a version bump from a release workflow\n";
+    echo "  --dry-run                    Compute version changes without writing to disk\n";
+    echo "  --help                       Show this help message\n";
     exit(0);
 }
 
-$type = isset($options['type']) ? strtolower(trim((string)$options['type'])) : 'patch';
-$explicitVersion = isset($options['set']) ? trim((string)$options['set']) : null;
+$type = isset($options['type']) ? strtolower(trim((string) $options['type'])) : 'patch';
+$explicitVersion = isset($options['set']) ? trim((string) $options['set']) : null;
+$rawPriority = isset($options['priority']) ? strtolower(trim((string) $options['priority'])) : null;
+$rawMode = isset($options['mode']) ? strtolower(trim((string) $options['mode'])) : null;
+$minVersion = isset($options['min-version']) ? ltrim(trim((string) $options['min-version']), 'vV ') : null;
+$reason = isset($options['reason']) ? trim((string) $options['reason']) : null;
+$rawNotes = isset($options['notes']) ? trim((string) $options['notes']) : null;
 $isCi = isset($options['ci']);
 $isRelease = isset($options['release']);
 $isDryRun = isset($options['dry-run']);
+
+$modeToPriority = ['silent' => 'minor', 'announcement' => 'major', 'critical' => 'critical'];
+$priorityToMode = ['minor' => 'silent', 'major' => 'announcement', 'critical' => 'critical'];
+
+if ($rawPriority !== null && $rawPriority !== '') {
+    if (!isset($priorityToMode[$rawPriority])) {
+        fwrite(STDERR, "Invalid --priority '{$rawPriority}'. Expected minor, major, or critical.\n");
+        exit(1);
+    }
+    $priority = $rawPriority;
+} elseif ($rawMode !== null && $rawMode !== '') {
+    if (!isset($modeToPriority[$rawMode])) {
+        fwrite(STDERR, "Invalid --mode '{$rawMode}'. Expected silent, announcement, or critical.\n");
+        exit(1);
+    }
+    $priority = $modeToPriority[$rawMode];
+} else {
+    $priority = $type === 'major' ? 'major' : 'minor';
+}
+$updateMode = $priorityToMode[$priority];
 
 // GitHub Actions may publish a version only after verification succeeds and
 // the release workflow explicitly supplies --release. Local CLI usage is
@@ -67,7 +98,7 @@ if (file_exists($versionJsonPath)) {
         if (is_array($decoded)) {
             $versionData = $decoded;
             if (!empty($decoded['version'])) {
-                $currentVersion = ltrim(trim((string)$decoded['version']), 'vV ');
+                $currentVersion = ltrim(trim((string) $decoded['version']), 'vV ');
             }
         }
     }
@@ -77,18 +108,17 @@ if (file_exists($versionJsonPath)) {
 if (!empty($explicitVersion)) {
     $newVersion = ltrim(trim($explicitVersion), 'vV ');
 } else {
-    // Support plain integers (1 -> 2 -> 3)
     if (is_numeric($currentVersion) && !str_contains($currentVersion, '.')) {
-        $newVersion = (string)((int)$currentVersion + 1);
+        $newVersion = (string) ((int) $currentVersion + 1);
     } else {
         $parts = explode('.', $currentVersion);
         while (count($parts) < 3) {
             $parts[] = '0';
         }
 
-        $major = (int)$parts[0];
-        $minor = (int)$parts[1];
-        $patch = (int)$parts[2];
+        $major = (int) $parts[0];
+        $minor = (int) $parts[1];
+        $patch = (int) $parts[2];
 
         switch ($type) {
             case 'major':
@@ -102,7 +132,6 @@ if (!empty($explicitVersion)) {
                 break;
             case 'patch':
             default:
-                // Strict integer increment: 2.4.9 -> 2.4.10 (never 2.4.91)
                 $patch++;
                 break;
         }
@@ -117,7 +146,7 @@ if (version_compare($newVersion, $currentVersion, '<=')) {
     while (count($parts) < 3) {
         $parts[] = '0';
     }
-    $parts[2] = ((int)$parts[2]) + 1;
+    $parts[2] = ((int) $parts[2]) + 1;
     $newVersion = implode('.', $parts);
 }
 
@@ -126,20 +155,19 @@ $todayPrefix = date('Ymd');
 $currentBuild = $versionData['build'] ?? '';
 $buildSeq = 1;
 if (str_starts_with($currentBuild, $todayPrefix . '.')) {
-    $buildSeq = ((int)substr($currentBuild, strlen($todayPrefix) + 1)) + 1;
+    $buildSeq = ((int) substr($currentBuild, strlen($todayPrefix) + 1)) + 1;
 }
 $newBuild = sprintf('%s.%03d', $todayPrefix, $buildSeq);
 $releaseDate = date('Y-m-d');
 
-// Attempt to read short git commit
 $gitCommit = $versionData['commit'] ?? 'prod';
 $headFile = $rootDir . DIRECTORY_SEPARATOR . '.git' . DIRECTORY_SEPARATOR . 'HEAD';
 if (file_exists($headFile)) {
-    $headContent = trim((string)@file_get_contents($headFile));
+    $headContent = trim((string) @file_get_contents($headFile));
     if (str_starts_with($headContent, 'ref:')) {
         $refPath = $rootDir . DIRECTORY_SEPARATOR . '.git' . DIRECTORY_SEPARATOR . trim(substr($headContent, 4));
         if (file_exists($refPath)) {
-            $gitCommit = substr(trim((string)@file_get_contents($refPath)), 0, 7);
+            $gitCommit = substr(trim((string) @file_get_contents($refPath)), 0, 7);
         }
     } elseif (strlen($headContent) >= 7) {
         $gitCommit = substr($headContent, 0, 7);
@@ -148,9 +176,8 @@ if (file_exists($headFile)) {
 
 // 4. Service Worker cache version derives from the release build identifier.
 $newSwVersion = 'v' . preg_replace('/\D/', '', $newBuild);
-$swBumped = false;
 if (file_exists($swJsPath)) {
-    $swContent = (string)@file_get_contents($swJsPath);
+    $swContent = (string) @file_get_contents($swJsPath);
     if (!$isDryRun) {
         $swContent = preg_replace(
             '/const\s+APP_VERSION\s*=\s*[\'"][^\'"]+[\'"];/',
@@ -164,20 +191,78 @@ if (file_exists($swJsPath)) {
         );
         $swContent = preg_replace('/\/\*\s*BUMP_TIMESTAMP:.*?\*\/\s*/s', '', $swContent);
         @file_put_contents($swJsPath, $swContent);
-        $swBumped = true;
     }
 }
 
-// 5. Update version.json
-$newVersionData = array_merge($versionData, [
-    'version'      => $newVersion,
+// 5. Parse notes & minimum supported version
+$notes = [];
+if ($rawNotes !== null && $rawNotes !== '') {
+    $decodedNotes = @json_decode($rawNotes, true);
+    if (is_array($decodedNotes)) {
+        $candidates = $decodedNotes;
+    } else {
+        $candidates = preg_split('/\r?\n|\|/', $rawNotes) ?: [];
+    }
+    foreach ($candidates as $item) {
+        if (is_string($item) && trim($item) !== '') {
+            $notes[] = trim($item);
+        }
+    }
+    $notes = array_values(array_slice(array_unique($notes), 0, 10));
+}
+
+$existingMin = $versionData['update']['minimum_supported_version'] ?? null;
+$resolvedMin = null;
+if ($minVersion !== null && $minVersion !== '' && preg_match('/^\d+(\.\d+){0,3}$/', $minVersion) && version_compare($minVersion, $newVersion, '<=')) {
+    $resolvedMin = $minVersion;
+} elseif ($priority === 'critical') {
+    $resolvedMin = $newVersion;
+} elseif (is_string($existingMin) && preg_match('/^\d+(\.\d+){0,3}$/', $existingMin) && version_compare($existingMin, $newVersion, '<=')) {
+    $resolvedMin = $existingMin;
+}
+
+// Preserve native platforms while updating web and pwa
+$existingPlatforms = is_array($versionData['platforms'] ?? null) ? $versionData['platforms'] : [];
+$platformsPayload = [
+    'web' => [
+        'version' => $newVersion,
+        'build' => $newBuild,
+        'min_supported_version' => $resolvedMin,
+    ],
+    'pwa' => [
+        'version' => $newVersion,
+        'build' => $newBuild,
+        'sw_version' => $newSwVersion,
+        'min_supported_version' => $resolvedMin,
+    ],
+];
+if (isset($existingPlatforms['android']) && is_array($existingPlatforms['android'])) {
+    $platformsPayload['android'] = $existingPlatforms['android'];
+}
+if (isset($existingPlatforms['desktop']) && is_array($existingPlatforms['desktop'])) {
+    $platformsPayload['desktop'] = $existingPlatforms['desktop'];
+}
+
+$newVersionData = [
+    'version' => $newVersion,
     'installed_version' => $newVersion,
-    'build'        => $newBuild,
-    'commit'       => $gitCommit,
+    'release_id' => $newBuild,
+    'build' => $newBuild,
+    'commit' => $gitCommit,
     'release_date' => $releaseDate,
-    'channel'      => $versionData['channel'] ?? 'stable',
-    'name'         => $versionData['name'] ?? 'Smart Classroom Attendance System',
-]);
+    'channel' => $versionData['channel'] ?? 'stable',
+    'name' => $versionData['name'] ?? 'Smart Classroom Attendance System',
+    'update' => [
+        'version' => $newVersion,
+        'priority' => $priority,
+        'mode' => $updateMode,
+        'minimum_supported_version' => $resolvedMin,
+        'reason' => $reason !== '' ? $reason : null,
+        'title' => null,
+        'notes' => $notes,
+    ],
+    'platforms' => $platformsPayload,
+];
 
 if (!$isDryRun) {
     file_put_contents(
@@ -188,22 +273,27 @@ if (!$isDryRun) {
 
 // 6. Update package.json
 if (file_exists($packageJsonPath) && !$isDryRun) {
-    $pkg = (string)file_get_contents($packageJsonPath);
+    $pkg = (string) file_get_contents($packageJsonPath);
     $pkg = preg_replace('/"version"\s*:\s*"[^"]+"/', "\"version\": \"{$newVersion}\"", $pkg);
     file_put_contents($packageJsonPath, $pkg);
 }
 
-// 7. Update manifest.json
+// 7. Update package-lock.json
 if (file_exists($packageLockPath) && !$isDryRun) {
-    $lockContents = (string)file_get_contents($packageLockPath);
+    $lockContents = (string) file_get_contents($packageLockPath);
     $lock = json_decode($lockContents, true);
     if (!is_array($lock) || !isset($lock['packages'][''])) {
         fwrite(STDERR, "Cannot update invalid package-lock.json\n");
         exit(1);
     }
-    $updatedLock = preg_replace_callback('/"version"\s*:\s*"[^"]+"/',
-        static fn () => '"version": "' . $newVersion . '"', $lockContents, 2, $replacements);
-    $updatedData = json_decode((string)$updatedLock, true);
+    $updatedLock = preg_replace_callback(
+        '/"version"\s*:\s*"[^"]+"/',
+        static fn () => '"version": "' . $newVersion . '"',
+        $lockContents,
+        2,
+        $replacements
+    );
+    $updatedData = json_decode((string) $updatedLock, true);
     if ($replacements !== 2 || ($updatedData['version'] ?? null) !== $newVersion
         || ($updatedData['packages']['']['version'] ?? null) !== $newVersion) {
         fwrite(STDERR, "Cannot update package-lock.json root versions\n");
@@ -212,20 +302,21 @@ if (file_exists($packageLockPath) && !$isDryRun) {
     file_put_contents($packageLockPath, $updatedLock);
 }
 
-// 7. Update manifest.json
+// 8. Update manifest.json
 if (file_exists($manifestJsonPath) && !$isDryRun) {
-    $manifest = (string)file_get_contents($manifestJsonPath);
+    $manifest = (string) file_get_contents($manifestJsonPath);
     $manifest = preg_replace('/"version"\s*:\s*"[^"]+"/', "\"version\": \"{$newVersion}\"", $manifest);
     file_put_contents($manifestJsonPath, $manifest);
 }
 
-// 8. Output Summary & Results
+// 9. Output Summary & Results
 echo "\n==================================================\n";
 echo "   AUTOMATIC APPLICATION VERSION BUMP APPLIED    \n";
 echo "==================================================\n";
 echo "  Previous Version : v{$currentVersion}\n";
 echo "  New Version      : v{$newVersion}\n";
-echo "  Build ID         : {$newBuild}\n";
+echo "  Priority / Mode  : {$priority} ({$updateMode})\n";
+echo "  Build / Release  : {$newBuild}\n";
 echo "  Git Commit       : {$gitCommit}\n";
 echo "  SW Cache Version : {$newSwVersion}\n";
 echo "  Release Date     : {$releaseDate}\n";
@@ -238,7 +329,7 @@ echo "  [✓] " . basename($packageLockPath) . "\n";
 echo "  [✓] public/" . basename($manifestJsonPath) . "\n";
 echo "  [✓] public/" . basename($swJsPath) . "\n\n";
 
-// 9. If in GitHub Actions CI mode, output to GITHUB_OUTPUT environment file
+// 10. If in GitHub Actions CI mode, output to GITHUB_OUTPUT environment file
 if ($isCi || getenv('GITHUB_ACTIONS') === 'true') {
     $githubOutput = getenv('GITHUB_OUTPUT');
     if ($githubOutput && file_exists($githubOutput)) {
@@ -248,6 +339,7 @@ if ($isCi || getenv('GITHUB_ACTIONS') === 'true') {
             "new_version_tag=v{$newVersion}",
             "new_build={$newBuild}",
             "new_sw_version={$newSwVersion}",
+            "priority={$priority}",
             "bumped=true",
         ];
         @file_put_contents($githubOutput, implode("\n", $lines) . "\n", FILE_APPEND);

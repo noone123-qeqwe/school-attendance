@@ -75,17 +75,11 @@ class SystemUpdateController extends Controller
             $dbLatencyMs = 0;
         }
 
-        // Service Worker Version
-        $swPath = public_path('sw.js');
-        $swVersion = 'v8';
-        if (File::exists($swPath)) {
-            $content = File::get($swPath);
-            if (preg_match('/CACHE_VERSION\s*=\s*[\'"]v?(\d+)[\'"]/', $content, $matches)) {
-                $swVersion = 'v' . $matches[1];
-            } elseif (preg_match('/CACHE_NAME\s*=\s*[`\'"][^`\'"]*v(\d+)[`\'"]/', $content, $matches)) {
-                $swVersion = 'v' . $matches[1];
-            }
-        }
+        // Service Worker Version (via centralized VersionService)
+        $versionService = app(\App\Services\VersionService::class);
+        $swVersion = $versionService->getSwVersion();
+        $updatePolicy = $versionService->getUpdatePolicy();
+        $platformMetadata = $versionService->getPlatformMetadata($request->getSchemeAndHttpHost());
 
         // Storage & Directory Write Permissions
         $storageWritable = is_writable(storage_path());
@@ -173,6 +167,8 @@ class SystemUpdateController extends Controller
                 'dbTableCount',
                 'dbSizeBytes',
                 'swVersion',
+                'updatePolicy',
+                'platformMetadata',
                 'storageWritable',
                 'bootstrapCacheWritable',
                 'backupsWritable',
@@ -612,15 +608,36 @@ class SystemUpdateController extends Controller
     {
         abort_if(!Auth::user()?->isSuperAdmin(), 403);
         $validated = $request->validate([
-            'version'     => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
-            'type'        => ['sometimes', 'string', 'in:patch,minor,major'],
-            'update_mode' => ['sometimes', 'in:silent,announcement,critical'],
+            'version'                   => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
+            'type'                      => ['sometimes', 'string', 'in:patch,minor,major'],
+            'update_mode'               => ['sometimes', 'in:silent,announcement,critical'],
+            'priority'                  => ['sometimes', 'in:minor,major,critical'],
+            'minimum_supported_version' => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
+            'reason'                    => ['nullable', 'string', 'max:280'],
+            'notes'                     => ['nullable'],
         ]);
 
         try {
             $specified = $validated['version'] ?? null;
             $type = $validated['type'] ?? 'patch';
-            $release = app(\App\Services\VersionService::class)->createRelease($type, $specified, true, $validated['update_mode'] ?? 'silent');
+            $rawNotes = $validated['notes'] ?? [];
+            if (is_string($rawNotes)) {
+                $notes = preg_split('/\r?\n|\|/', $rawNotes) ?: [];
+            } elseif (is_array($rawNotes)) {
+                $notes = array_filter($rawNotes, static fn ($n) => is_string($n));
+            } else {
+                $notes = [];
+            }
+            $release = app(\App\Services\VersionService::class)->createRelease(
+                $type,
+                $specified,
+                true,
+                $validated['update_mode'] ?? 'silent',
+                $validated['priority'] ?? null,
+                $validated['minimum_supported_version'] ?? null,
+                $validated['reason'] ?? null,
+                array_slice(array_values($notes), 0, 10)
+            );
             $newAppVer = $release['version'];
 
             try { Artisan::call('view:clear'); } catch (\Throwable $ex) {}

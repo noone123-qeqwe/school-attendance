@@ -1,5 +1,5 @@
-const APP_VERSION = '9.1.187';
-const CACHE_VERSION = 'v20261217004';
+const APP_VERSION = '9.1.188';
+const CACHE_VERSION = 'v20261217005';
 const CACHE_NAME = `attendance-${CACHE_VERSION}`;
 const STATIC_CACHE_NAME = CACHE_NAME;
 const RUNTIME_CACHE_NAME = `attendance-runtime-${CACHE_VERSION}`;
@@ -17,7 +17,6 @@ const PRECACHE_ASSETS = [
     '/js/gps-sampler.js',
 ];
 
-
 // Maximum items to keep in runtime cache
 const MAX_RUNTIME_ITEMS = 100;
 
@@ -34,30 +33,95 @@ async function trimCache(cacheName, maxItems) {
     }
 }
 
-// Install: precache essential offline assets and activate immediately
-self.addEventListener('install', (event) => {
-    self.skipWaiting();
+function getHeaderLower(response, name) {
+    if (!response || !response.headers || typeof response.headers.get !== 'function') {
+        return '';
+    }
+    return String(response.headers.get(name) || '').toLowerCase();
+}
 
-    event.waitUntil(
-        caches.open(STATIC_CACHE_NAME).then((cache) => {
-            return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-                console.warn('[PWA SW] Pre-cache partial warning:', err);
-            });
-        }).then(() => {
-            // Instantly notify all open window clients that an update is installed and ready
-            return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+function isValidAssetResponse(url, networkResponse, { allowOpaque = true } = {}) {
+    if (!networkResponse || networkResponse.type === 'error') return false;
+    if (networkResponse.status !== 200 && (!allowOpaque || networkResponse.status !== 0)) {
+        return false;
+    }
+
+    const cc = getHeaderLower(networkResponse, 'Cache-Control');
+    if (cc.includes('no-store') || cc.includes('private')) return false;
+
+    if (networkResponse.status === 200) {
+        const contentLength = getHeaderLower(networkResponse, 'Content-Length');
+        if (contentLength === '0') return false;
+
+        const contentType = getHeaderLower(networkResponse, 'Content-Type');
+        const pathname = url && url.pathname ? url.pathname.toLowerCase() : '';
+        if ((pathname.endsWith('.js') || pathname.endsWith('.mjs') || pathname.endsWith('.css')
+            || /\.(png|jpe?g|webp|gif|svg|ico)$/.test(pathname)) && contentType.startsWith('text/html')) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+async function fetchPrecacheAsset(assetUrl, attempt = 0) {
+    const req = typeof Request === 'function' ? new Request(assetUrl, { cache: 'reload' }) : assetUrl;
+    try {
+        const response = await fetch(req);
+        const resolvedUrl = new URL(assetUrl, self.location.origin);
+        if (!isValidAssetResponse(resolvedUrl, response, { allowOpaque: false })) {
+            throw new Error(`Invalid precache response for ${assetUrl}`);
+        }
+        return response;
+    } catch (err) {
+        if (attempt < 1) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            return fetchPrecacheAsset(assetUrl, attempt + 1);
+        }
+        throw err;
+    }
+}
+
+// Install: download & verify core assets in background, then wait for a safe activation boundary.
+// Never force skipWaiting() during install while active tabs may be running older code.
+self.addEventListener('install', (event) => {
+    event.waitUntil((async () => {
+        const existingKeys = await caches.keys().catch(() => []);
+        const isFreshCache = !existingKeys.includes(STATIC_CACHE_NAME);
+
+        const cache = await caches.open(STATIC_CACHE_NAME);
+        try {
+            const fetchedPairs = await Promise.all(
+                PRECACHE_ASSETS.map(async (assetUrl) => ({
+                    assetUrl,
+                    response: await fetchPrecacheAsset(assetUrl),
+                }))
+            );
+            await Promise.all(
+                fetchedPairs.map(({ assetUrl, response }) => cache.put(assetUrl, response))
+            );
+        } catch (err) {
+            if (isFreshCache) {
+                await caches.delete(STATIC_CACHE_NAME).catch(() => {});
+            }
+            throw err;
+        }
+
+        if (self.clients && typeof self.clients.matchAll === 'function') {
+            try {
+                const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
                 windowClients.forEach((client) => {
                     client.postMessage({
-                        type: 'SW_UPDATED',
+                        type: 'SW_UPDATE_READY',
                         version: CACHE_VERSION,
-                        timestamp: Date.now()
+                        appVersion: APP_VERSION,
+                        timestamp: Date.now(),
                     });
                 });
-            }).catch(() => {});
-        })
-    );
+            } catch (e) {}
+        }
+    })());
 });
-
 
 // Activate: retire old caches and stop preloading navigations previously handled here.
 self.addEventListener('activate', (event) => {
@@ -68,16 +132,29 @@ self.addEventListener('activate', (event) => {
                 cacheName.startsWith('attendance-v') || cacheName.startsWith('attendance-runtime-v')
             );
             return Promise.all([
-                ...ownedCaches.filter(cacheName => !validCaches.includes(cacheName)).map(cacheName => caches.delete(cacheName)),
+                ...ownedCaches.filter((cacheName) => !validCaches.includes(cacheName)).map((cacheName) => caches.delete(cacheName)),
                 // Remove the retired fallback even on an update with the same cache version.
-                caches.open(STATIC_CACHE_NAME).then(cache => cache.delete('/offline')),
+                caches.open(STATIC_CACHE_NAME).then((cache) => cache.delete('/offline')),
             ]);
         }).then(() => {
-            if (self.registration.navigationPreload) {
+            if (self.registration && self.registration.navigationPreload) {
                 return self.registration.navigationPreload.disable();
             }
         }).then(() => {
             return self.clients.claim();
+        }).then(() => {
+            if (self.clients && typeof self.clients.matchAll === 'function') {
+                return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+                    windowClients.forEach((client) => {
+                        client.postMessage({
+                            type: 'SW_ACTIVATED',
+                            version: CACHE_VERSION,
+                            appVersion: APP_VERSION,
+                            timestamp: Date.now(),
+                        });
+                    });
+                }).catch(() => {});
+            }
         })
     );
 });
@@ -87,7 +164,7 @@ self.addEventListener('activate', (event) => {
 // 2. Static Assets (CSS, JS, Fonts): Stale-While-Revalidate
 // 3. Media/Images: Cache-First with network fallback
 // 4. API & Non-GET requests: Direct network pass-through
-// 5. Connectivity probes: Always bypass cache (network-only)
+// 5. Connectivity & version probes: Always bypass cache (network-only)
 self.addEventListener('fetch', (event) => {
     const request = event.request;
 
@@ -98,8 +175,9 @@ self.addEventListener('fetch', (event) => {
 
     const url = new URL(request.url);
 
-    // 5. Connectivity probes — always bypass SW cache (network-only)
+    // 5. Connectivity & release manifest probes — always bypass SW cache (network-only)
     if (url.pathname === '/api/ping' ||
+        url.pathname === '/api/version' ||
         url.pathname === '/up' ||
         url.pathname === '/manifest.json') {
         event.respondWith(
@@ -108,26 +186,18 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Never intercept or cache private authenticated attachments/endpoints
+    // Never intercept or cache private authenticated attachments/endpoints or binary installers
     if (url.pathname.startsWith('/excuse-attachments/') ||
         url.pathname.startsWith('/qr/') ||
         url.pathname.startsWith('/admin/') ||
         url.pathname.startsWith('/teacher/') ||
         url.pathname.startsWith('/parent/') ||
         url.pathname.startsWith('/student/') ||
-        url.pathname.startsWith('/pwa/')) {
+        url.pathname.startsWith('/pwa/') ||
+        url.pathname.startsWith('/download/') ||
+        url.pathname.startsWith('/downloads/')) {
         return;
     }
-
-    const isCacheableResponse = (networkResponse) => {
-        if (!networkResponse || networkResponse.type === 'error') return false;
-        if (networkResponse.status !== 200 && networkResponse.status !== 0) return false;
-        const cc = (networkResponse.headers && typeof networkResponse.headers.get === 'function')
-            ? String(networkResponse.headers.get('Cache-Control') || '').toLowerCase()
-            : '';
-        if (cc.includes('no-store') || cc.includes('private')) return false;
-        return true;
-    };
 
     // 2. Static Assets (CSS, JS, Web Fonts) -> Stale-While-Revalidate
     const isStyleOrScript = (
@@ -153,7 +223,7 @@ self.addEventListener('fetch', (event) => {
                 }
 
                 const fetchPromise = fetch(request).then((networkResponse) => {
-                    if (isCacheableResponse(networkResponse)) {
+                    if (isValidAssetResponse(url, networkResponse, { allowOpaque: true })) {
                         const responseToCache = networkResponse.clone();
                         caches.open(RUNTIME_CACHE_NAME).then((cache) => {
                             return cache.put(request, responseToCache).then(() => trimCache(RUNTIME_CACHE_NAME, MAX_RUNTIME_ITEMS));
@@ -186,7 +256,7 @@ self.addEventListener('fetch', (event) => {
                     return cachedResponse;
                 }
                 return fetch(request).then((networkResponse) => {
-                    if (isCacheableResponse(networkResponse)) {
+                    if (isValidAssetResponse(url, networkResponse, { allowOpaque: true })) {
                         const responseToCache = networkResponse.clone();
                         caches.open(RUNTIME_CACHE_NAME).then((cache) => {
                             return cache.put(request, responseToCache).then(() => trimCache(RUNTIME_CACHE_NAME, MAX_RUNTIME_ITEMS));
@@ -206,17 +276,37 @@ self.addEventListener('fetch', (event) => {
     // 4. All other requests pass through natively to the browser
 });
 
-// Message Listener (skipWaiting, clearCache)
+// Message Listener (skipWaiting, clearCache, getVersion)
 self.addEventListener('message', (event) => {
     if (!event.data) return;
     const action = event.data.action || event.data.type;
     if (action === 'skipWaiting' || action === 'SKIP_WAITING') {
         self.skipWaiting();
+        return;
     }
     if (action === 'clearCache' || action === 'CLEAR_CACHE') {
+        const keepCurrent = event.data.keepCurrent === true;
+        const validCaches = [STATIC_CACHE_NAME, RUNTIME_CACHE_NAME];
         caches.keys().then((keys) => {
-            return Promise.all(keys.filter((key) => key.startsWith('attendance-')).map((key) => caches.delete(key)));
+            return Promise.all(
+                keys
+                    .filter((key) => key.startsWith('attendance-') && (!keepCurrent || !validCaches.includes(key)))
+                    .map((key) => caches.delete(key))
+            );
         });
+        return;
+    }
+    if (action === 'getVersion' || action === 'GET_VERSION') {
+        const reply = {
+            type: 'SW_VERSION',
+            version: APP_VERSION,
+            cacheVersion: CACHE_VERSION,
+        };
+        if (event.ports && event.ports[0] && typeof event.ports[0].postMessage === 'function') {
+            event.ports[0].postMessage(reply);
+        } else if (event.source && typeof event.source.postMessage === 'function') {
+            event.source.postMessage(reply);
+        }
     }
 });
 

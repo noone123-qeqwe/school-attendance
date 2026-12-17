@@ -7,86 +7,16 @@ function escapeSettingsHtml(value) {
 async function checkForAppUpdates() {
     const btn = document.getElementById('checkUpdateBtn');
     const feedback = document.getElementById('updateFeedbackArea');
-    const statusText = document.getElementById('updateStatusText');
-
-    if (!btn || !feedback) return;
-
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" style="width:14px;height:14px;"></span> Checking...';
-    feedback.style.display = 'block';
-    feedback.style.background = 'rgba(59, 130, 246, 0.1)';
-    feedback.style.border = '1px solid rgba(59, 130, 246, 0.3)';
-    feedback.style.color = '#93c5fd';
-    feedback.innerHTML = '<i class="bi bi-arrow-repeat spin me-2"></i>Connecting to server and checking for updates...';
-
-    if (!navigator.onLine) {
-        feedback.style.background = 'rgba(239, 68, 68, 0.1)';
-        feedback.style.border = '1px solid rgba(239, 68, 68, 0.3)';
-        feedback.style.color = '#fca5a5';
-        feedback.innerHTML = '<i class="bi bi-wifi-off me-2"></i>You are currently offline. Please connect to the internet to check for updates.';
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-cloud-arrow-down me-1"></i> Check for Updates';
-        return;
-    }
-
-    try {
-        let result = null;
-        if (typeof checkServerVersion === 'function') {
-            result = await checkServerVersion(true, true);
-        } else if ('serviceWorker' in navigator) {
-            const reg = await navigator.serviceWorker.getRegistration();
-            if (reg) {
-                await reg.update();
-                if (reg.waiting && typeof showAppUpdatePopup === 'function') {
-                    showAppUpdatePopup(null, true);
-                }
-            }
+    if (window.AppUpdater && typeof window.AppUpdater.check === 'function') {
+        if (btn) {
+            btn.click();
+            return;
         }
-
-        await new Promise(r => setTimeout(r, 600));
-
-        const popup = document.getElementById('pwaSystemUpdatePopup');
-        const popupVisible = popup && window.getComputedStyle(popup).display !== 'none';
-
-        if (result && result.checkFailed) {
-            feedback.style.background = 'rgba(239, 68, 68, 0.1)';
-            feedback.style.border = '1px solid rgba(239, 68, 68, 0.3)';
-            feedback.style.color = '#fca5a5';
-            feedback.textContent = 'Unable to check for updates right now. Please try again when connected.';
-        } else if (popupVisible || (result && result.updateAvailable)) {
-            feedback.style.background = 'rgba(207, 164, 111, 0.12)';
-            feedback.style.border = '1px solid rgba(207, 164, 111, 0.35)';
-            feedback.style.color = '#f3e7cd';
-            feedback.innerHTML = '<i class="bi bi-stars me-2"></i>A new software update is ready! Tap "Update Now" on the notification to use it.';
-        } else {
-            feedback.style.background = 'rgba(16, 185, 129, 0.1)';
-            feedback.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-            feedback.style.color = '#6ee7b7';
-            feedback.innerHTML = '<div style="display:flex; align-items:flex-start; gap:8px;"><i class="bi bi-check-circle-fill me-1" style="font-size:1.1rem; color:#22c55e;"></i><div><strong>You’re up to date ✓</strong><div style="font-size:0.85em; opacity:0.9; margin-top:2px;">Your system is running the deployed version (v' + escapeSettingsHtml((window.__SETTINGS_CONFIG__ || {}).installedVersion || '') + ').</div></div></div>';
-        }
-        if (statusText) statusText.textContent = 'Last checked: Just now';
-    } catch (e) {
-        feedback.style.background = 'rgba(239, 68, 68, 0.1)';
-        feedback.style.border = '1px solid rgba(239, 68, 68, 0.3)';
-        feedback.style.color = '#fca5a5';
-        feedback.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Unable to complete update check: ' + escapeSettingsHtml(e.message || 'Network error');
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-cloud-arrow-down me-1"></i> Check for Updates';
+        return window.AppUpdater.check({ manual: true });
     }
-}
-
-function applySwUpdate() {
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistration().then(reg => {
-            if (reg && reg.waiting) {
-                reg.waiting.postMessage({ action: 'skipWaiting' });
-            } else {
-                window.location.reload();
-            }
-        });
-    } else {
-        window.location.reload();
+    if (feedback) {
+        feedback.style.display = 'block';
+        feedback.textContent = 'Updater is still initializing. Please try again in a moment.';
     }
 }
 

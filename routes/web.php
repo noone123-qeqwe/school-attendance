@@ -58,7 +58,7 @@ Route::get('/manifest.json', function () {
 })->name('pwa.manifest');
 
 // Direct Download for Native Android App (.apk)
-Route::get('/download/apk', function (\Illuminate\Http\Request $request) {
+Route::get('/download/apk', function (\Illuminate\Http\Request $request, \App\Services\VersionService $versionService) {
     $apkPath = public_path('downloads/SmartAttendance.apk');
     $apkHost = strtolower($request->getHost());
     if (app()->environment('local') && preg_match('/\A[a-z0-9-]+\.(?:ngrok-free\.dev|trycloudflare\.com)\z/', $apkHost)) {
@@ -70,12 +70,20 @@ Route::get('/download/apk', function (\Illuminate\Http\Request $request) {
     if (!file_exists($apkPath)) {
         abort(404, 'APK file not found. Please ensure SmartAttendance.apk exists in public/downloads.');
     }
-    return response()->download($apkPath, 'SmartAttendance.apk', [
+    $meta = $versionService->getApkArtifactMeta($apkPath);
+    $headers = [
         'Content-Type' => 'application/vnd.android.package-archive',
         'Cache-Control' => 'no-cache, no-store, must-revalidate',
         'Pragma' => 'no-cache',
         'Expires' => '0',
-    ]);
+        'Accept-Ranges' => 'bytes',
+        'X-Content-Type-Options' => 'nosniff',
+    ];
+    if (!empty($meta['sha256'])) {
+        $headers['X-Content-SHA256'] = $meta['sha256'];
+        $headers['ETag'] = '"' . substr($meta['sha256'], 0, 24) . '"';
+    }
+    return response()->download($apkPath, 'SmartAttendance.apk', $headers);
 })->name('pwa.download.apk');
 
 // Digital Asset Links for Android Native App WebAuthn / Passkey Support
@@ -158,8 +166,8 @@ Route::get('/SmartAttendance.apk', function () {
     return redirect()->route('pwa.download.apk');
 });
 
-// Fast PWA version checks with a short cache to avoid stale release metadata.
-Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Services\ChangelogService $changelogService, \App\Services\VersionService $versionService) {
+// Fast PWA & Centralized Client Version Checks with ETag + short cache
+Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Services\VersionService $versionService) {
     $swPath = public_path('sw.js');
     $swMtime = file_exists($swPath) ? filemtime($swPath) : time();
     $versionPath = base_path('version.json');
@@ -173,7 +181,9 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
             $apkFilePath = $tunnelApkPath;
         }
     }
-    $apkMtime = (file_exists($apkGradlePath) ? filemtime($apkGradlePath) : 0) . ':' . (file_exists($apkFilePath) ? filemtime($apkFilePath) : 0);
+    $apkMtime = (file_exists($apkGradlePath) ? filemtime($apkGradlePath) : 0)
+        . ':' . (file_exists($apkFilePath) ? filemtime($apkFilePath) : 0)
+        . ':' . (file_exists($apkFilePath) ? filesize($apkFilePath) : 0);
     $cachedSwVersion = (string) Cache::get('pwa_sw_version', '');
     $rawRequestedVer = $request->query('v');
     $requestedVer = null;
@@ -184,8 +194,10 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
             $requestedVer = $candidateVer;
         }
     }
-    $cacheKey = 'pwa_version_response_' . hash('sha256', implode("\0", [
-        $request->getSchemeAndHttpHost(),
+
+    $baseUrl = $request->getSchemeAndHttpHost();
+    $cacheKey = 'pwa_version_manifest_v2_' . hash('sha256', implode("\0", [
+        $baseUrl,
         (string) $swMtime,
         $versionFingerprint,
         $apkFilePath,
@@ -194,62 +206,70 @@ Route::get('/pwa/version', function (\Illuminate\Http\Request $request, \App\Ser
         $requestedVer !== null ? 'query:' . $requestedVer : 'default',
     ]));
 
-    $resolver = function () use ($swMtime, $requestedVer, $changelogService, $versionService, $apkGradlePath, $apkFilePath) {
-        $latestVersion = $versionService->getLatestVersion();
-        $installedVersion = $versionService->getInstalledVersion();
-        $ver = $versionService->getSwVersion();
-        $versionTag = 'v' . $latestVersion;
-        $targetVer = $requestedVer ?: $latestVersion;
-        $changelog = $changelogService->getRelease($targetVer);
+    $versionData = Cache::remember($cacheKey, 60, static function () use ($baseUrl, $requestedVer, $apkFilePath, $versionService): array {
+        return $versionService->getReleaseManifest([
+            'base_url' => $baseUrl,
+            'requested_changelog_version' => $requestedVer,
+            'apk_file_path' => $apkFilePath,
+            'include_legacy_apk_keys' => true,
+            'include_internals' => false,
+            'include_commit' => true,
+            'include_installed_state' => true,
+            'include_changelog' => true,
+            'version_prefix_v' => true,
+        ]);
+    });
 
-        $apkVersionCode = null;
-        $apkVersionName = null;
-        if (file_exists($apkFilePath) && file_exists($apkGradlePath)) {
-            $gradle = @file_get_contents($apkGradlePath) ?: '';
-            if (preg_match('/\bversionCode\s+(\d+)/', $gradle, $m)) {
-                $apkVersionCode = (int) $m[1];
-            }
-            if (preg_match('/\bversionName\s+["\']([^"\']+)["\']/', $gradle, $m)) {
-                $apkVersionName = $m[1];
-            }
-        }
+    $platformParam = is_string($request->query('platform')) ? strtolower(trim((string) $request->query('platform'))) : null;
+    $clientVersionParam = is_string($request->query('cv'))
+        ? (string) $request->query('cv')
+        : (is_string($request->query('client_version')) ? (string) $request->query('client_version') : null);
+    $rawClientCode = $request->query('v_code') ?? $request->query('client_version_code');
+    $clientCodeParam = is_numeric($rawClientCode) ? (int) $rawClientCode : null;
 
-        return [
-            'success'               => true,
-            'version'               => $versionTag,
-            'version_tag'           => $versionTag,
-            'installed_version_tag' => 'v' . ltrim($installedVersion, 'vV '),
-            'version_display'       => 'Version ' . $latestVersion,
-            'sw_version'            => (string)$ver,
-            'latest_version'        => $latestVersion,
-            'installed_version'     => $installedVersion,
-            'current_version'       => $installedVersion,
-            'build'                 => $versionService->getBuild(),
-            'commit'                => $versionService->getCommit(),
-            'release_date'          => $versionService->getReleaseDate(),
-            'is_up_to_date'         => $versionService->isUpToDate(),
-            'timestamp'             => $swMtime,
-            'changelog'             => $changelog,
-            'update'                => $versionService->getUpdatePolicy(),
-            'apk_version_code'      => $apkVersionCode,
-            'apk_version_name'      => $apkVersionName,
-            'apk_download_url'      => file_exists($apkFilePath) ? url('/download/apk') : null,
-        ];
-    };
-
-    $versionData = Cache::remember($cacheKey, 60, $resolver);
+    if ($platformParam !== null || $clientVersionParam !== null || $clientCodeParam !== null) {
+        $versionData['compatibility'] = $versionService->checkClientCompatibility(
+            $platformParam,
+            $clientVersionParam,
+            $clientCodeParam,
+            $versionData['platforms'] ?? [],
+            $versionData['update'] ?? []
+        );
+    }
 
     // Older web clients interpret any APK metadata as an instruction to download.
     // Filter after the cache lookup so native checks still see the Android release.
     if ($request->query->has('_t') && !$request->query->has('_apk_check')) {
-        unset($versionData['apk_version_code'], $versionData['apk_version_name'], $versionData['apk_download_url']);
+        unset(
+            $versionData['apk_version_code'],
+            $versionData['apk_version_name'],
+            $versionData['apk_download_url'],
+            $versionData['apk_sha256'],
+            $versionData['apk_size_bytes'],
+            $versionData['apk_signing_cert_sha256']
+        );
     }
 
-    return response()->json($versionData, 200, [
+    $etag = $versionService->computeManifestEtag($versionData);
+    $headers = [
         'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0',
         'Pragma'        => 'no-cache',
         'Expires'       => '0',
-    ]);
+        'ETag'          => $etag,
+    ];
+
+    $ifNoneMatch = (string) $request->header('If-None-Match', '');
+    if ($ifNoneMatch !== '') {
+        $stripWeak = static fn (string $tag): string => preg_replace('/^W\//i', '', trim($tag)) ?? trim($tag);
+        $targetTag = $stripWeak($etag);
+        foreach (explode(',', $ifNoneMatch) as $candidateTag) {
+            if (trim($candidateTag) === '*' || $stripWeak($candidateTag) === $targetTag) {
+                return response('', 304, $headers);
+            }
+        }
+    }
+
+    return response()->json($versionData, 200, $headers);
 })->middleware('throttle:60,1')->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,

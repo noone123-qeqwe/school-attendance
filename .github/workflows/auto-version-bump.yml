@@ -42,7 +42,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Confirm this verified commit is still the tip of main
+      - name: Confirm this verified commit is still the tip of main and derive release metadata
         id: release_check
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -70,12 +70,41 @@ jobs:
             exit 0
           fi
 
+          LOWER_MSG="$(printf '%s' "$COMMIT_MESSAGE" | tr '[:upper:]' '[:lower:]')"
+          BUMP_TYPE="patch"
+          PRIORITY="minor"
+          if [[ "$LOWER_MSG" == *"[critical]"* || "$LOWER_MSG" == *"security:"* || "$LOWER_MSG" == *"security("* ]]; then
+            PRIORITY="critical"
+          elif [[ "$COMMIT_MESSAGE" == *"BREAKING CHANGE"* || "$LOWER_MSG" == *"feat!:"* || "$LOWER_MSG" == *"[major]"* ]]; then
+            BUMP_TYPE="minor"
+            PRIORITY="major"
+          fi
+
+          PREV_TAG="$(git describe --tags --abbrev=0 "${TESTED_SHA}^" 2>/dev/null || true)"
+          if [[ -n "$PREV_TAG" ]]; then
+            RAW_NOTES="$(git log "${PREV_TAG}..${TESTED_SHA}" --no-merges --pretty=format:%s | grep -v 'chore(release):' | head -n 5 || true)"
+          else
+            RAW_NOTES="$(git log -n 5 "${TESTED_SHA}" --no-merges --pretty=format:%s | grep -v 'chore(release):' || true)"
+          fi
+          NOTES="$(printf '%s\n' "$RAW_NOTES" | paste -sd '|' - || true)"
+
           echo "should_release=true" >> "$GITHUB_OUTPUT"
+          echo "bump_type=$BUMP_TYPE" >> "$GITHUB_OUTPUT"
+          echo "priority=$PRIORITY" >> "$GITHUB_OUTPUT"
+          {
+            echo "notes<<__NOTES_EOF__"
+            printf '%s\n' "$NOTES"
+            echo "__NOTES_EOF__"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Increment the verified web release version
         id: bump
         if: steps.release_check.outputs.should_release == 'true'
-        run: php scripts/version-bump.php --ci --release
+        env:
+          BUMP_TYPE: ${{ steps.release_check.outputs.bump_type }}
+          BUMP_PRIORITY: ${{ steps.release_check.outputs.priority }}
+          BUMP_NOTES: ${{ steps.release_check.outputs.notes }}
+        run: php scripts/version-bump.php --ci --release --type="$BUMP_TYPE" --priority="$BUMP_PRIORITY" --notes="$BUMP_NOTES"
 
       - name: Set up Node
         if: steps.bump.outputs.bumped == 'true'
@@ -109,3 +138,19 @@ jobs:
           git commit -m "chore(release): bump version to ${NEW_VERSION} [skip ci]"
           git tag -a "v${NEW_VERSION}" -m "Release v${NEW_VERSION}"
           git push origin HEAD:main --follow-tags
+
+      - name: Verify live production manifest availability
+        if: steps.bump.outputs.bumped == 'true'
+        continue-on-error: true
+        env:
+          EXPECTED_VERSION: ${{ steps.bump.outputs.new_version }}
+        run: |
+          sleep 10
+          LIVE_JSON="$(curl -fsS --max-time 20 "https://school-attendance-j2h9.onrender.com/pwa/version" || true)"
+          if [[ -n "$LIVE_JSON" ]]; then
+            echo "Live manifest response received for release v${EXPECTED_VERSION} (Render deploys asynchronously)."
+            echo "$LIVE_JSON" | head -c 400
+            echo ""
+          else
+            echo "Live manifest endpoint did not respond during post-push check."
+          fi

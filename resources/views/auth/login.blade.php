@@ -2945,45 +2945,6 @@ if (forgotLinkElem) {
     forgotLinkElem.addEventListener('touchstart', updateForgotHref);
 }
 
-// ── Real-time Login Version Badge Synchronization ──
-(function() {
-    function syncLoginVersionBadge() {
-        // The badge describes this loaded page, not a newer build reported by
-        // /pwa/version. It advances only after the update reload succeeds.
-        const ver = document.querySelector('meta[name="app-installed-version"]')?.content;
-        if (!ver) return;
-        const tag = 'v' + String(ver).replace(/^v/i, '');
-        document.querySelectorAll('[data-app-version-tag], #loginAppVersionDesktop, #loginAppVersionMobile').forEach(function(el) {
-            el.textContent = tag;
-        });
-    }
-
-    syncLoginVersionBadge();
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', syncLoginVersionBadge);
-    }
-    document.addEventListener('visibilitychange', function() {
-        if (!document.hidden) syncLoginVersionBadge();
-    });
-    window.addEventListener('focus', syncLoginVersionBadge);
-    window.addEventListener('pageshow', syncLoginVersionBadge);
-
-    // BroadcastChannel sync across tabs
-    if ('BroadcastChannel' in window) {
-        try {
-            const ch = new BroadcastChannel('smart_attendance_pwa');
-            ch.addEventListener('message', function(e) {
-                if (e.data && (e.data.type === 'APP_UPDATED' || e.data.type === 'VERSION_CHANGED')) {
-                    syncLoginVersionBadge();
-                }
-            });
-        } catch(e) {}
-    }
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('controllerchange', syncLoginVersionBadge);
-    }
-})();
-
 // ── Subtle 3D Tilt ──
 (function() {
     function initAuthInteractions() {

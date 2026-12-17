@@ -1189,24 +1189,9 @@
 
                 <!-- App & System Software Updates -->
                 <div style="margin-bottom:10px;font-size:.75rem;font-weight:700;color:#ACA099;text-transform:uppercase;letter-spacing:.06em;">App &amp; System Updates</div>
-                <div class="pref-tile pref-tile-update" style="gap: 16px;">
-                    <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;">
-                        <div class="pref-tile-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
-                        <div style="flex:1;min-width:0;">
-                            <div class="tlabel" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                <span>App updates</span>
-                                <span class="badge" style="background:rgba(212,175,55,0.14);color:#D4AF37;border:1px solid rgba(212,175,55,0.3);font-size:0.72rem;font-weight:700;flex-shrink:0;">v{{ app(\App\Services\VersionService::class)->getInstalledVersion() }}</span>
-                            </div>
-                            <div class="tsub" id="updateStatusText">Check for latest software features, security patches, and offline assets.</div>
-                        </div>
-                    </div>
-                    <div class="pref-tile-btn-wrap">
-                        <button type="button" id="checkUpdateBtn" onclick="checkForAppUpdates()" class="sbtn btn-gold" style="padding:8px 18px;font-size:0.82rem;white-space:nowrap;">
-                            <i class="bi bi-cloud-arrow-down me-1" aria-hidden="true"></i> Check Updates
-                        </button>
-                    </div>
+                <div class="pref-tile pref-tile-update" style="display:block; padding:18px 20px;">
+                    @include('partials.app-updates-card', ['variant' => 'default'])
                 </div>
-                <div id="updateFeedbackArea" style="display:none;margin-top:12px;padding:14px 18px;border-radius:12px;font-size:0.85rem;line-height:1.5;"></div>
             </div>
         </div>
     </div>

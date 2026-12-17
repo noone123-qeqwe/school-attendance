@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\Log;
 
 class VersionService
 {
+    public const PRIORITY_MINOR = 'minor';
+    public const PRIORITY_MAJOR = 'major';
+    public const PRIORITY_CRITICAL = 'critical';
+
     protected ?array $fileData = null;
     protected ?string $latestVersionCache = null;
     protected ?string $installedVersionCache = null;
@@ -295,28 +299,527 @@ class VersionService
         return config('version.release_date') ?: ($file['release_date'] ?? date('Y-m-d'));
     }
 
+    public function normalizePriority(?string $priority, ?string $mode = null): string
+    {
+        $cleanPriority = $priority !== null ? strtolower(trim($priority)) : '';
+        if (in_array($cleanPriority, [self::PRIORITY_MINOR, self::PRIORITY_MAJOR, self::PRIORITY_CRITICAL], true)) {
+            return $cleanPriority;
+        }
+
+        return $this->modeToPriority((string) $mode);
+    }
+
+    public function priorityToMode(string $priority): string
+    {
+        return match (strtolower(trim($priority))) {
+            self::PRIORITY_CRITICAL => 'critical',
+            self::PRIORITY_MAJOR => 'announcement',
+            default => 'silent',
+        };
+    }
+
+    public function modeToPriority(string $mode): string
+    {
+        return match (strtolower(trim($mode))) {
+            'critical' => self::PRIORITY_CRITICAL,
+            'announcement' => self::PRIORITY_MAJOR,
+            default => self::PRIORITY_MINOR,
+        };
+    }
+
+    /**
+     * Get the shared release identifier across platforms.
+     */
+    public function getReleaseId(): string
+    {
+        $file = $this->getFileData();
+        if (!empty($file['release_id']) && is_string($file['release_id'])) {
+            return $file['release_id'];
+        }
+
+        return $this->getBuild();
+    }
+
     /**
      * A deployment is quiet unless its exact release explicitly announces an update.
      *
-     * @return array{version: string, mode: 'silent'|'announcement'|'critical', minimum_supported_version: ?string}
+     * @return array{
+     *   version: string,
+     *   priority: 'minor'|'major'|'critical',
+     *   mode: 'silent'|'announcement'|'critical',
+     *   minimum_supported_version: ?string,
+     *   reason: ?string,
+     *   title: ?string,
+     *   notes: list<string>
+     * }
      */
     public function getUpdatePolicy(): array
     {
         $version = $this->getLatestVersion();
         $policy = $this->getFileData()['update'] ?? [];
-        $mode = is_array($policy) && ($policy['version'] ?? null) === $version
-            ? ($policy['mode'] ?? 'silent')
-            : 'silent';
+        $isExactRelease = is_array($policy) && ($policy['version'] ?? null) === $version;
+        $rawMode = $isExactRelease ? ($policy['mode'] ?? null) : null;
+        $rawPriority = $isExactRelease ? ($policy['priority'] ?? null) : null;
+        $priority = $this->normalizePriority(
+            is_string($rawPriority) ? $rawPriority : null,
+            is_string($rawMode) ? $rawMode : null
+        );
+        $mode = $this->priorityToMode($priority);
+
         $minimum = is_array($policy) ? ($policy['minimum_supported_version'] ?? null) : null;
         if (!is_string($minimum) || !preg_match('/^\d+(\.\d+)*$/', $minimum) || version_compare($minimum, $version, '>')) {
             $minimum = null;
         }
 
+        $reason = ($isExactRelease && is_string($policy['reason'] ?? null) && trim($policy['reason']) !== '')
+            ? trim((string) $policy['reason'])
+            : null;
+        $title = ($isExactRelease && is_string($policy['title'] ?? null) && trim($policy['title']) !== '')
+            ? trim((string) $policy['title'])
+            : null;
+
+        $notes = [];
+        if ($isExactRelease && is_array($policy['notes'] ?? null)) {
+            foreach ($policy['notes'] as $note) {
+                if (is_string($note) && trim($note) !== '') {
+                    $notes[] = trim($note);
+                }
+            }
+        }
+
         return [
             'version' => $version,
-            'mode' => in_array($mode, ['silent', 'announcement', 'critical'], true) ? $mode : 'silent',
+            'priority' => $priority,
+            'mode' => $mode,
             'minimum_supported_version' => $minimum,
+            'reason' => $reason,
+            'title' => $title,
+            'notes' => array_slice($notes, 0, 10),
         ];
+    }
+
+    /**
+     * Resolve relative download paths against an explicit base URL when provided.
+     */
+    protected function resolveDownloadUrl(?string $url, ?string $baseUrl): ?string
+    {
+        if (!is_string($url)) {
+            return null;
+        }
+        $trimmed = trim($url);
+        if ($trimmed === '') {
+            return null;
+        }
+        if (str_starts_with($trimmed, 'https://') || str_starts_with($trimmed, 'http://')) {
+            return $trimmed;
+        }
+        if (str_starts_with($trimmed, '/') && is_string($baseUrl) && trim($baseUrl) !== '') {
+            return rtrim(trim($baseUrl), '/') . $trimmed;
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Compute and cache an APK file's SHA-256 checksum and byte size keyed by path, mtime, and size.
+     *
+     * @return array{sha256: ?string, size_bytes: int}|null
+     */
+    public function getApkArtifactMeta(string $apkPath): ?array
+    {
+        if (!is_file($apkPath)) {
+            return null;
+        }
+        $mtime = @filemtime($apkPath);
+        $size = @filesize($apkPath);
+        if ($mtime === false || $size === false) {
+            return null;
+        }
+
+        $cacheKey = 'apk_artifact_meta_v1:' . md5($apkPath) . ':' . $mtime . ':' . $size;
+        try {
+            return Cache::remember($cacheKey, 3600, static function () use ($apkPath, $size): array {
+                return [
+                    'sha256' => @hash_file('sha256', $apkPath) ?: null,
+                    'size_bytes' => (int) $size,
+                ];
+            });
+        } catch (\Throwable) {
+            return [
+                'sha256' => @hash_file('sha256', $apkPath) ?: null,
+                'size_bytes' => (int) $size,
+            ];
+        }
+    }
+
+    /**
+     * Return per-platform version, compatibility, and delivery metadata.
+     */
+    public function getPlatformMetadata(?string $baseUrl = null, ?string $apkFilePathOverride = null): array
+    {
+        $file = $this->getFileData();
+        $platforms = is_array($file['platforms'] ?? null) ? $file['platforms'] : [];
+        $policy = $this->getUpdatePolicy();
+        $latestVersion = $this->getLatestVersion();
+        $latestBuild = $this->getBuild();
+        $swVersion = $this->getSwVersion();
+
+        $webCfg = is_array($platforms['web'] ?? null) ? $platforms['web'] : [];
+        $pwaCfg = is_array($platforms['pwa'] ?? null) ? $platforms['pwa'] : [];
+        $androidCfg = is_array($platforms['android'] ?? null) ? $platforms['android'] : [];
+        $desktopCfg = is_array($platforms['desktop'] ?? null) ? $platforms['desktop'] : [];
+
+        // Web & PWA
+        $web = [
+            'version' => $latestVersion,
+            'build' => $latestBuild,
+            'min_supported_version' => $webCfg['min_supported_version'] ?? $policy['minimum_supported_version'],
+        ];
+        $pwa = [
+            'version' => $latestVersion,
+            'build' => $latestBuild,
+            'sw_version' => $swVersion,
+            'min_supported_version' => $pwaCfg['min_supported_version'] ?? $policy['minimum_supported_version'],
+        ];
+
+        // Android APK
+        $defaultApkPath = public_path('downloads/SmartAttendance.apk');
+        $apkPath = $apkFilePathOverride ?: $defaultApkPath;
+        $apkExists = is_file($apkPath);
+        $apkMeta = $apkExists ? $this->getApkArtifactMeta($apkPath) : null;
+
+        $androidVersionCode = isset($androidCfg['version_code']) && is_numeric($androidCfg['version_code'])
+            ? (int) $androidCfg['version_code']
+            : null;
+        $androidVersion = is_string($androidCfg['version'] ?? null) && $androidCfg['version'] !== ''
+            ? $androidCfg['version']
+            : null;
+
+        if (($androidVersionCode === null || $androidVersion === null) && $apkExists) {
+            $apkGradlePath = base_path('apps/android_app/app/build.gradle');
+            if (is_file($apkGradlePath)) {
+                $gradle = @file_get_contents($apkGradlePath) ?: '';
+                if ($androidVersionCode === null && preg_match('/\bversionCode\s+(\d+)/', $gradle, $m)) {
+                    $androidVersionCode = (int) $m[1];
+                }
+                if ($androidVersion === null && preg_match('/\bversionName\s+["\']([^"\']+)["\']/', $gradle, $m)) {
+                    $androidVersion = $m[1];
+                }
+            }
+        }
+
+        $signingCert = is_string($androidCfg['signing_cert_sha256'] ?? null) && $androidCfg['signing_cert_sha256'] !== ''
+            ? $androidCfg['signing_cert_sha256']
+            : null;
+        if ($signingCert === null) {
+            $assetLinksPath = public_path('.well-known/assetlinks.json');
+            if (is_file($assetLinksPath)) {
+                $links = @json_decode((string) @file_get_contents($assetLinksPath), true);
+                if (is_array($links) && !empty($links[0]['target']['sha256_cert_fingerprints'][0])) {
+                    $signingCert = (string) $links[0]['target']['sha256_cert_fingerprints'][0];
+                }
+            }
+        }
+
+        $rawAndroidDownload = is_string($androidCfg['download_url'] ?? null) && trim($androidCfg['download_url']) !== ''
+            ? trim($androidCfg['download_url'])
+            : '/download/apk';
+        $androidDownloadUrl = $apkExists ? $this->resolveDownloadUrl($rawAndroidDownload, $baseUrl) : null;
+
+        $androidNotes = [];
+        if (is_array($androidCfg['release_notes'] ?? null)) {
+            foreach ($androidCfg['release_notes'] as $note) {
+                if (is_string($note) && trim($note) !== '') {
+                    $androidNotes[] = trim($note);
+                }
+            }
+        }
+
+        $android = [
+            'version' => $androidVersion,
+            'version_code' => $androidVersionCode,
+            'min_version_code' => isset($androidCfg['min_version_code']) && is_numeric($androidCfg['min_version_code'])
+                ? (int) $androidCfg['min_version_code']
+                : null,
+            'min_supported_version' => is_string($androidCfg['min_supported_version'] ?? null)
+                ? $androidCfg['min_supported_version']
+                : null,
+            'priority' => $this->normalizePriority(
+                is_string($androidCfg['priority'] ?? null) ? $androidCfg['priority'] : null,
+                null
+            ),
+            'download_url' => $androidDownloadUrl,
+            'sha256' => $apkMeta['sha256'] ?? (is_string($androidCfg['sha256'] ?? null) ? $androidCfg['sha256'] : null),
+            'size_bytes' => $apkMeta['size_bytes'] ?? (isset($androidCfg['size_bytes']) && is_numeric($androidCfg['size_bytes']) ? (int) $androidCfg['size_bytes'] : null),
+            'signing_cert_sha256' => $signingCert,
+            'distribution' => is_string($androidCfg['distribution'] ?? null) ? $androidCfg['distribution'] : 'direct',
+            'release_notes' => array_slice($androidNotes, 0, 10),
+        ];
+
+        // Windows Desktop
+        $desktopEnv = config('version.desktop', []);
+        $desktopVersion = !empty($desktopEnv['version'])
+            ? (string) $desktopEnv['version']
+            : (is_string($desktopCfg['version'] ?? null) && $desktopCfg['version'] !== '' ? $desktopCfg['version'] : null);
+        if ($desktopVersion === null) {
+            $csprojPath = base_path('apps/desktop_app/SmartAttendance.csproj');
+            if (is_file($csprojPath)) {
+                $csproj = @file_get_contents($csprojPath) ?: '';
+                if (preg_match('/<Version>([^<]+)<\/Version>/i', $csproj, $m)) {
+                    $desktopVersion = trim($m[1]);
+                }
+            }
+        }
+
+        $rawDesktopUrl = !empty($desktopEnv['download_url'])
+            ? (string) $desktopEnv['download_url']
+            : (is_string($desktopCfg['download_url'] ?? null) ? $desktopCfg['download_url'] : null);
+        $desktopDownloadUrl = $this->resolveDownloadUrl($rawDesktopUrl, $baseUrl);
+        $desktopSha256 = !empty($desktopEnv['sha256'])
+            ? strtolower(trim((string) $desktopEnv['sha256']))
+            : (is_string($desktopCfg['sha256'] ?? null) && trim($desktopCfg['sha256']) !== '' ? strtolower(trim($desktopCfg['sha256'])) : null);
+        $desktopSize = isset($desktopEnv['size_bytes']) && is_numeric($desktopEnv['size_bytes'])
+            ? (int) $desktopEnv['size_bytes']
+            : (isset($desktopCfg['size_bytes']) && is_numeric($desktopCfg['size_bytes']) ? (int) $desktopCfg['size_bytes'] : null);
+        $desktopMinVer = !empty($desktopEnv['min_supported_version'])
+            ? (string) $desktopEnv['min_supported_version']
+            : (is_string($desktopCfg['min_supported_version'] ?? null) ? $desktopCfg['min_supported_version'] : null);
+        $desktopPriority = $this->normalizePriority(
+            !empty($desktopEnv['priority'])
+                ? (string) $desktopEnv['priority']
+                : (is_string($desktopCfg['priority'] ?? null) ? $desktopCfg['priority'] : null),
+            null
+        );
+        $desktopNotes = [];
+        if (is_array($desktopCfg['release_notes'] ?? null)) {
+            foreach ($desktopCfg['release_notes'] as $note) {
+                if (is_string($note) && trim($note) !== '') {
+                    $desktopNotes[] = trim($note);
+                }
+            }
+        }
+
+        $desktop = [
+            'version' => $desktopVersion,
+            'min_supported_version' => $desktopMinVer,
+            'priority' => $desktopPriority,
+            'download_url' => $desktopDownloadUrl,
+            'sha256' => $desktopSha256,
+            'size_bytes' => $desktopSize,
+            'package_type' => is_string($desktopCfg['package_type'] ?? null) ? $desktopCfg['package_type'] : 'zip',
+            'distribution' => is_string($desktopCfg['distribution'] ?? null) ? $desktopCfg['distribution'] : 'github-releases',
+            'release_notes' => array_slice($desktopNotes, 0, 10),
+        ];
+
+        return [
+            'web' => $web,
+            'pwa' => $pwa,
+            'android' => $android,
+            'desktop' => $desktop,
+        ];
+    }
+
+    /**
+     * Evaluate client compatibility and update requirements for the given platform.
+     */
+    public function checkClientCompatibility(
+        ?string $platform,
+        ?string $clientVersion,
+        ?int $clientVersionCode,
+        array $platforms,
+        array $policy
+    ): array {
+        $normalizedPlatform = in_array($platform, ['web', 'pwa', 'android', 'desktop'], true)
+            ? $platform
+            : 'web';
+
+        $cleanClientVer = null;
+        if (is_string($clientVersion)) {
+            $candidate = ltrim(trim($clientVersion), 'vV ');
+            if (preg_match('/^\d+(?:\.\d+){0,3}$/', $candidate)) {
+                $cleanClientVer = $candidate;
+            }
+        }
+
+        $webVersion = $platforms['web']['version'] ?? $policy['version'];
+        $webMin = $platforms['web']['min_supported_version'] ?? $policy['minimum_supported_version'];
+        $webUpdateAvailable = $cleanClientVer !== null && in_array($normalizedPlatform, ['web', 'pwa'], true)
+            ? version_compare($cleanClientVer, $webVersion, '<')
+            : false;
+
+        $nativeUpdateAvailable = false;
+        $belowMinimum = false;
+        $effectivePriority = $policy['priority'] ?? self::PRIORITY_MINOR;
+
+        if ($normalizedPlatform === 'android') {
+            $android = $platforms['android'] ?? [];
+            $remoteCode = $android['version_code'] ?? null;
+            $minCode = $android['min_version_code'] ?? null;
+            $minAndroidVer = $android['min_supported_version'] ?? null;
+            if ($clientVersionCode !== null && $remoteCode !== null) {
+                $nativeUpdateAvailable = $clientVersionCode < (int) $remoteCode;
+                if ($minCode !== null && $clientVersionCode < (int) $minCode) {
+                    $belowMinimum = true;
+                }
+            }
+            if ($cleanClientVer !== null && is_string($minAndroidVer) && preg_match('/^\d+(?:\.\d+)*$/', $minAndroidVer)) {
+                if (version_compare($cleanClientVer, $minAndroidVer, '<')) {
+                    $belowMinimum = true;
+                }
+            }
+            if ($nativeUpdateAvailable && !empty($android['priority'])) {
+                $effectivePriority = $this->normalizePriority((string) $android['priority']);
+            }
+        } elseif ($normalizedPlatform === 'desktop') {
+            $desktop = $platforms['desktop'] ?? [];
+            $remoteDesktopVer = $desktop['version'] ?? null;
+            $minDesktopVer = $desktop['min_supported_version'] ?? null;
+            if ($cleanClientVer !== null && is_string($remoteDesktopVer) && preg_match('/^\d+(?:\.\d+)*$/', $remoteDesktopVer)) {
+                $nativeUpdateAvailable = version_compare($cleanClientVer, $remoteDesktopVer, '<');
+            }
+            if ($cleanClientVer !== null && is_string($minDesktopVer) && preg_match('/^\d+(?:\.\d+)*$/', $minDesktopVer)) {
+                if (version_compare($cleanClientVer, $minDesktopVer, '<')) {
+                    $belowMinimum = true;
+                }
+            }
+            if ($nativeUpdateAvailable && !empty($desktop['priority'])) {
+                $effectivePriority = $this->normalizePriority((string) $desktop['priority']);
+            }
+        } else {
+            if ($cleanClientVer !== null && is_string($webMin) && preg_match('/^\d+(?:\.\d+)*$/', $webMin)) {
+                if (version_compare($cleanClientVer, $webMin, '<')) {
+                    $belowMinimum = true;
+                }
+            }
+        }
+
+        if ($belowMinimum) {
+            $effectivePriority = self::PRIORITY_CRITICAL;
+        }
+
+        return [
+            'platform' => $normalizedPlatform,
+            'compatible' => !$belowMinimum,
+            'update_available' => $webUpdateAvailable || $nativeUpdateAvailable,
+            'web_update_available' => $webUpdateAvailable,
+            'native_update_available' => $nativeUpdateAvailable,
+            'required' => $belowMinimum || $effectivePriority === self::PRIORITY_CRITICAL,
+            'priority' => $effectivePriority,
+        ];
+    }
+
+    /**
+     * Build the centralized release manifest consumed by /pwa/version and /api/version.
+     */
+    public function getReleaseManifest(array $options = []): array
+    {
+        $baseUrl = isset($options['base_url']) && is_string($options['base_url']) ? $options['base_url'] : null;
+        $platform = isset($options['platform']) && is_string($options['platform']) ? strtolower(trim($options['platform'])) : null;
+        $clientVersion = isset($options['client_version']) && is_string($options['client_version']) ? $options['client_version'] : null;
+        $clientVersionCode = isset($options['client_version_code']) && is_numeric($options['client_version_code']) ? (int) $options['client_version_code'] : null;
+        $requestedChangelogVer = isset($options['requested_changelog_version']) && is_string($options['requested_changelog_version']) ? $options['requested_changelog_version'] : null;
+        $apkFilePath = isset($options['apk_file_path']) && is_string($options['apk_file_path']) ? $options['apk_file_path'] : null;
+        $includeLegacyApk = (bool) ($options['include_legacy_apk_keys'] ?? false);
+        $includeInternals = (bool) ($options['include_internals'] ?? false);
+        $includeCommit = array_key_exists('include_commit', $options) ? (bool) $options['include_commit'] : $includeInternals;
+        $includeInstalledState = array_key_exists('include_installed_state', $options) ? (bool) $options['include_installed_state'] : true;
+        $includeChangelog = (bool) ($options['include_changelog'] ?? false);
+        $versionPrefixV = (bool) ($options['version_prefix_v'] ?? false);
+
+        $latestVersion = $this->getLatestVersion();
+        $installedVersion = $this->getInstalledVersion();
+        $releaseId = $this->getReleaseId();
+        $build = $this->getBuild();
+        $swVersion = $this->getSwVersion();
+        $releaseDate = $this->getReleaseDate();
+        $policy = $this->getUpdatePolicy();
+        $platforms = $this->getPlatformMetadata($baseUrl, $apkFilePath);
+        $compatibility = $this->checkClientCompatibility($platform, $clientVersion, $clientVersionCode, $platforms, $policy);
+
+        $swPath = public_path('sw.js');
+        $swMtime = file_exists($swPath) ? (int) filemtime($swPath) : time();
+
+        $changelogService = app(ChangelogService::class);
+        $changelog = $includeChangelog ? $changelogService->getRelease($requestedChangelogVer ?: $latestVersion) : null;
+
+        $releaseNotes = $policy['notes'];
+        if (empty($releaseNotes)) {
+            $knownReleases = config('changelog.releases', []);
+            if (is_array($knownReleases) && array_key_exists($latestVersion, $knownReleases)) {
+                $relEntry = $changelog ?? $changelogService->getRelease($latestVersion);
+                $combined = array_merge(
+                    (array) ($relEntry['security'] ?? []),
+                    (array) ($relEntry['features'] ?? []),
+                    (array) ($relEntry['improvements'] ?? []),
+                    (array) ($relEntry['bugFixes'] ?? [])
+                );
+                $releaseNotes = array_values(array_slice(array_filter(array_unique($combined), static fn ($v) => is_string($v) && trim($v) !== ''), 0, 5));
+            }
+        }
+
+        $versionTag = 'v' . ltrim($latestVersion, 'vV ');
+        $payload = [
+            'success'                   => true,
+            'name'                      => config('version.name', 'Smart Classroom Attendance System'),
+            'release_id'                => $releaseId,
+            'version'                   => $versionPrefixV ? $versionTag : $latestVersion,
+            'version_tag'               => $versionTag,
+            'version_display'           => 'Version ' . $latestVersion,
+            'build'                     => $build,
+            'sw_version'                => $swVersion,
+            'release_date'              => $releaseDate,
+            'releaseDate'               => $releaseDate,
+            'channel'                   => config('version.channel', 'stable'),
+            'priority'                  => $policy['priority'],
+            'minimum_supported_version' => $policy['minimum_supported_version'],
+            'release_notes'             => $releaseNotes,
+            'update'                    => $policy,
+            'platforms'                 => $platforms,
+            'compatibility'             => $compatibility,
+        ];
+
+        if ($includeInstalledState) {
+            $payload['installed_version_tag'] = 'v' . ltrim($installedVersion, 'vV ');
+            $payload['latest_version'] = $latestVersion;
+            $payload['installed_version'] = $installedVersion;
+            $payload['current_version'] = $installedVersion;
+            $payload['is_up_to_date'] = $this->isUpToDate();
+        }
+
+        if ($includeCommit) {
+            $payload['commit'] = $this->getCommit();
+        }
+
+        if ($includeChangelog) {
+            $payload['timestamp'] = $swMtime;
+            $payload['changelog'] = $changelog;
+        }
+
+        if ($includeLegacyApk) {
+            $android = $platforms['android'];
+            $payload['apk_version_code'] = $android['version_code'];
+            $payload['apk_version_name'] = $android['version'];
+            $payload['apk_download_url'] = $android['download_url'];
+            $payload['apk_sha256'] = $android['sha256'];
+            $payload['apk_size_bytes'] = $android['size_bytes'];
+            $payload['apk_signing_cert_sha256'] = $android['signing_cert_sha256'];
+        }
+
+        if ($includeInternals) {
+            $payload['environment'] = $this->getEnvironment();
+            $payload['database_version'] = $this->getMigrationsCount();
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Compute a stable weak ETag for a release manifest payload.
+     */
+    public function computeManifestEtag(array $payload): string
+    {
+        $encoded = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '';
+        return 'W/"' . substr(hash('sha256', $encoded), 0, 24) . '"';
     }
 
     /**
@@ -451,7 +954,7 @@ class VersionService
                 if (empty($data['version']) || version_compare($clean, (string)$data['version'], '>=')) {
                     $data['version'] = $clean;
                 }
-                File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), true);
+                File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n", true);
                 clearstatcache(true, $versionFile);
                 if ($oldMtime !== false) {
                     Cache::forget('version_file_data_v2:' . $oldMtime . ':' . ($oldSize === false ? 0 : $oldSize));
@@ -540,8 +1043,11 @@ class VersionService
      */
     public function getFullMetadata(): array
     {
+        $policy = $this->getUpdatePolicy();
+
         return [
             'name'                     => config('version.name', 'Smart Classroom Attendance System'),
+            'release_id'               => $this->getReleaseId(),
             'version'                  => $this->getLatestVersion(),
             'version_tag'              => $this->getVersionTag(),
             'version_display'          => $this->getVersionDisplay(),
@@ -551,11 +1057,13 @@ class VersionService
             'release_date_formatted'   => $this->getFormattedReleaseDate(),
             'environment'              => $this->getEnvironment(),
             'channel'                  => config('version.channel', 'stable'),
+            'priority'                 => $policy['priority'],
             'installed_version'        => $this->getInstalledVersion(),
             'current_version'          => $this->getInstalledVersion(),
             'latest_version'           => $this->getLatestVersion(),
             'is_up_to_date'            => $this->isUpToDate(),
-            'update'                   => $this->getUpdatePolicy(),
+            'update'                   => $policy,
+            'platforms'                => $this->getPlatformMetadata(),
             'database_migrations_count'=> $this->getMigrationsCount(),
         ];
     }
@@ -634,15 +1142,33 @@ class VersionService
      * @param string $updateMode 'silent' | 'announcement' | 'critical'
      * @return array Resulting release telemetry
      */
-    public function createRelease(string $type = 'patch', ?string $explicitVersion = null, bool $installImmediately = true, string $updateMode = 'silent'): array
-    {
+    public function createRelease(
+        string $type = 'patch',
+        ?string $explicitVersion = null,
+        bool $installImmediately = true,
+        string $updateMode = 'silent',
+        ?string $priority = null,
+        ?string $minimumSupportedVersion = null,
+        ?string $reason = null,
+        array $notes = []
+    ): array {
         if (!in_array($updateMode, ['silent', 'announcement', 'critical'], true)) {
             throw new \InvalidArgumentException('Invalid update notification mode.');
+        }
+        if ($priority !== null && !in_array(strtolower(trim($priority)), [self::PRIORITY_MINOR, self::PRIORITY_MAJOR, self::PRIORITY_CRITICAL], true)) {
+            throw new \InvalidArgumentException('Invalid update priority.');
         }
         if (!in_array($type, ['patch', 'minor', 'major', 'custom'], true)) {
             throw new \InvalidArgumentException('Invalid version bump type.');
         }
+
+        $resolvedPriority = $priority !== null
+            ? $this->normalizePriority($priority)
+            : $this->modeToPriority($updateMode);
+        $resolvedMode = $this->priorityToMode($resolvedPriority);
+
         $this->refresh();
+        $existingFileData = $this->getFileData();
         $currentLatest = $this->getLatestVersion();
         $previousPolicy = $this->getUpdatePolicy();
 
@@ -681,26 +1207,71 @@ class VersionService
 
         $currentInstalled = $this->getInstalledVersion();
         $targetInstalled = $installImmediately ? $targetVer : $currentInstalled;
+        $resolvedMin = $previousPolicy['minimum_supported_version'];
+        if (is_string($minimumSupportedVersion) && trim($minimumSupportedVersion) !== '') {
+            $cleanMin = $this->assertValidVersion($minimumSupportedVersion);
+            if (version_compare($cleanMin, $targetVer, '<=')) {
+                $resolvedMin = $cleanMin;
+            }
+        } elseif ($resolvedPriority === self::PRIORITY_CRITICAL) {
+            $resolvedMin = $targetVer;
+        }
 
-        // 2. Prepare payload
+        $cleanNotes = array_values(array_slice(array_filter(array_map(
+            static fn ($n) => is_string($n) ? trim($n) : '',
+            $notes
+        ), static fn ($n) => $n !== ''), 0, 10));
+
+        $existingPlatforms = is_array($existingFileData['platforms'] ?? null) ? $existingFileData['platforms'] : [];
+        $buildDigits = preg_replace('/\D/', '', $targetBuild) ?: '1';
+        $expectedSwVer = 'v' . $buildDigits;
+
+        $platformsPayload = [
+            'web' => [
+                'version' => $targetVer,
+                'build' => $targetBuild,
+                'min_supported_version' => $resolvedMin,
+            ],
+            'pwa' => [
+                'version' => $targetVer,
+                'build' => $targetBuild,
+                'sw_version' => $expectedSwVer,
+                'min_supported_version' => $resolvedMin,
+            ],
+        ];
+        if (isset($existingPlatforms['android']) && is_array($existingPlatforms['android'])) {
+            $platformsPayload['android'] = $existingPlatforms['android'];
+        }
+        if (isset($existingPlatforms['desktop']) && is_array($existingPlatforms['desktop'])) {
+            $platformsPayload['desktop'] = $existingPlatforms['desktop'];
+        }
+
+        // 2. Prepare payload (never place nested "commit" keys so start.sh sed only touches top-level commit)
         $versionPayload = [
             'version'           => $targetVer,
             'installed_version' => $targetInstalled,
+            'release_id'        => $targetBuild,
             'build'             => $targetBuild,
             'commit'            => $commit,
             'release_date'      => $targetDate,
-            'channel'           => 'stable',
+            'channel'           => $existingFileData['channel'] ?? 'stable',
             'name'              => config('version.name', 'Smart Classroom Attendance System'),
             'update'            => [
                 'version' => $targetVer,
-                'mode' => $updateMode,
-                'minimum_supported_version' => $updateMode === 'critical' ? $targetVer : $previousPolicy['minimum_supported_version'],
+                'priority' => $resolvedPriority,
+                'mode' => $resolvedMode,
+                'minimum_supported_version' => $resolvedMin,
+                'reason' => is_string($reason) && trim($reason) !== '' ? trim($reason) : null,
+                'title' => null,
+                'notes' => $cleanNotes,
             ],
+            'platforms'         => $platformsPayload,
         ];
 
         if (!app()->runningUnitTests()) {
             config([
                 'version.version'           => $targetVer,
+                'version.release_id'        => $targetBuild,
                 'version.build'             => $targetBuild,
                 'version.commit'            => $commit,
                 'version.release_date'      => $targetDate,
@@ -735,6 +1306,7 @@ class VersionService
             'version'           => $targetVer,
             'version_tag'       => 'v' . $targetVer,
             'version_display'   => 'Version ' . $targetVer,
+            'release_id'        => $targetBuild,
             'build'             => $targetBuild,
             'commit'            => $commit,
             'sw_version'        => $newSwVersion,
@@ -744,6 +1316,7 @@ class VersionService
             'latest_version'    => $targetVer,
             'is_up_to_date'     => $this->isUpToDate(),
             'update'            => $this->getUpdatePolicy(),
+            'platforms'         => $this->getPlatformMetadata(),
         ];
     }
 
@@ -761,14 +1334,23 @@ class VersionService
             ? ((int) substr($currentBuild, strlen($todayPrefix) + 1)) + 1
             : 1;
         $targetBuild = sprintf('%s.%03d', $todayPrefix, $buildSeq);
+        $expectedSwVer = 'v' . (preg_replace('/\D/', '', $targetBuild) ?: '1');
         $payload['build'] = $targetBuild;
+        $payload['release_id'] = $targetBuild;
         $payload['commit'] = $this->getCommit();
+        if (isset($payload['platforms']['web']) && is_array($payload['platforms']['web'])) {
+            $payload['platforms']['web']['build'] = $targetBuild;
+        }
+        if (isset($payload['platforms']['pwa']) && is_array($payload['platforms']['pwa'])) {
+            $payload['platforms']['pwa']['build'] = $targetBuild;
+            $payload['platforms']['pwa']['sw_version'] = $expectedSwVer;
+        }
 
         $versionFile = base_path('version.json');
         $oldMtime = @filemtime($versionFile);
         $oldSize = @filesize($versionFile);
         try {
-            File::put($versionFile, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), true);
+            File::put($versionFile, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n", true);
             clearstatcache(true, $versionFile);
             if ($oldMtime !== false) {
                 Cache::forget('version_file_data_v2:' . $oldMtime . ':' . ($oldSize === false ? 0 : $oldSize));
@@ -813,7 +1395,7 @@ class VersionService
             $oldMtime = @filemtime($versionFile);
             $oldSize = @filesize($versionFile);
             $data = $payload ?: array_merge($this->getFileData(), ['version' => $version]);
-            File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), true);
+            File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n", true);
             clearstatcache(true, $versionFile);
             if ($oldMtime !== false) {
                 Cache::forget('version_file_data_v2:' . $oldMtime . ':' . ($oldSize === false ? 0 : $oldSize));

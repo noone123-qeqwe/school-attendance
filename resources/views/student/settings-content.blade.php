@@ -642,21 +642,9 @@
 
         {{-- App Updates Bar --}}
         <div class="sf-card">
-            <div class="sf-card-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                <div>
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
-                        <strong style="font-size:13px;color:var(--sf-text);">App updates</strong>
-                        <span class="sf-pill is-rose sf-mono">v{{ $installedVer }}</span>
-                    </div>
-                    <div id="updateStatusText" style="font-size:11.5px;color:var(--sf-text-muted);">
-                        Check for the latest software features and offline assets.
-                    </div>
-                </div>
-                <button type="button" id="checkUpdateBtn" onclick="checkForAppUpdates()" class="sf-btn sf-btn-secondary sf-btn-sm">
-                    Check Updates
-                </button>
+            <div class="sf-card-body">
+                @include('partials.app-updates-card', ['variant' => 'student'])
             </div>
-            <div id="updateFeedbackArea" style="display:none;margin:0 16px 14px;padding:11px 13px;border-radius:10px;font-size:12px;line-height:1.45;"></div>
         </div>
     </section>
 </div>

@@ -43,17 +43,140 @@ class WebReleaseTest extends TestCase
         $native = $this->getJson('/pwa/version?_apk_check=1')->assertOk()->json();
         $this->assertGreaterThan(0, $native['apk_version_code']);
         $this->assertSame(url('/download/apk'), $native['apk_download_url']);
+        $this->assertNotEmpty($native['apk_sha256']);
+        $this->assertGreaterThan(0, $native['apk_size_bytes']);
 
         $this->getJson('/pwa/version?_t=2')->assertOk()
             ->assertJsonPath('installed_version', $native['installed_version'])
             ->assertJsonPath('sw_version', $native['sw_version'])
             ->assertJsonMissingPath('apk_version_code')
             ->assertJsonMissingPath('apk_version_name')
-            ->assertJsonMissingPath('apk_download_url');
+            ->assertJsonMissingPath('apk_download_url')
+            ->assertJsonMissingPath('apk_sha256')
+            ->assertJsonMissingPath('apk_size_bytes');
 
         $this->getJson('/pwa/version?_apk_check=3')->assertOk()
             ->assertJsonPath('apk_version_code', $native['apk_version_code'])
             ->assertJsonPath('apk_version_name', $native['apk_version_name'])
             ->assertJsonPath('apk_download_url', $native['apk_download_url']);
+    }
+
+    public function test_centralized_release_manifest_includes_platforms_priority_and_compatibility(): void
+    {
+        $androidCheck = $this->getJson('/pwa/version?_apk_check=1&platform=android&v_code=1')->assertOk()->json();
+
+        $this->assertArrayHasKey('release_id', $androidCheck);
+        $this->assertContains($androidCheck['priority'], ['minor', 'major', 'critical']);
+        $this->assertArrayHasKey('platforms', $androidCheck);
+        $this->assertArrayHasKey('web', $androidCheck['platforms']);
+        $this->assertArrayHasKey('pwa', $androidCheck['platforms']);
+        $this->assertArrayHasKey('android', $androidCheck['platforms']);
+        $this->assertArrayHasKey('desktop', $androidCheck['platforms']);
+        $this->assertSame('android', $androidCheck['compatibility']['platform']);
+        $this->assertTrue($androidCheck['compatibility']['native_update_available']);
+
+        $desktopCheck = $this->getJson('/pwa/version?_t=1&platform=desktop&cv=1.0.0')->assertOk()->json();
+        $this->assertSame('desktop', $desktopCheck['compatibility']['platform']);
+        $this->assertTrue($desktopCheck['compatibility']['native_update_available']);
+    }
+
+    public function test_version_endpoints_support_etag_and_304_not_modified(): void
+    {
+        $pwaResp = $this->getJson('/pwa/version?_t=1')->assertOk();
+        $pwaEtag = $pwaResp->headers->get('ETag');
+        $this->assertNotEmpty($pwaEtag);
+
+        $this->withHeader('If-None-Match', $pwaEtag)
+            ->get('/pwa/version?_t=1')
+            ->assertStatus(304);
+
+        $apiResp = $this->getJson('/api/version')->assertOk();
+        $apiEtag = $apiResp->headers->get('ETag');
+        $this->assertNotEmpty($apiEtag);
+        $apiData = $apiResp->json();
+        $this->assertArrayNotHasKey('environment', $apiData);
+        $this->assertArrayNotHasKey('commit', $apiData);
+        $this->assertArrayNotHasKey('database_version', $apiData);
+
+        $this->withHeader('If-None-Match', $apiEtag)
+            ->get('/api/version')
+            ->assertStatus(304);
+    }
+
+    public function test_apk_download_supports_range_requests_and_sha256_headers(): void
+    {
+        $apkPath = public_path('downloads/SmartAttendance.apk');
+        $this->assertFileExists($apkPath);
+        $expectedSha = hash_file('sha256', $apkPath);
+
+        $headOrFull = $this->get('/download/apk')->assertOk();
+        $this->assertSame('bytes', $headOrFull->headers->get('Accept-Ranges'));
+        $this->assertSame($expectedSha, $headOrFull->headers->get('X-Content-SHA256'));
+        $this->assertNotEmpty($headOrFull->headers->get('ETag'));
+
+        $partial = $this->withHeader('Range', 'bytes=0-63')->get('/download/apk');
+        $partial->assertStatus(206);
+        $this->assertSame(64, strlen($partial->streamedContent()));
+    }
+
+    public function test_create_release_preserves_native_platforms_and_sets_priority(): void
+    {
+        $filesToBackup = [
+            base_path('version.json'),
+            base_path('package.json'),
+            public_path('manifest.json'),
+            public_path('sw.js'),
+        ];
+        $backups = [];
+        foreach ($filesToBackup as $path) {
+            $backups[$path] = file_get_contents($path);
+        }
+
+        try {
+            $service = app(VersionService::class);
+            $before = json_decode($backups[base_path('version.json')], true);
+
+            $release = $service->createRelease(
+                'minor',
+                null,
+                true,
+                'announcement',
+                'major',
+                null,
+                'Major attendance workflow enhancement',
+                ['Faster offline sync']
+            );
+
+            $this->assertSame('major', $release['update']['priority']);
+            $this->assertSame('announcement', $release['update']['mode']);
+            $this->assertSame(['Faster offline sync'], $release['update']['notes']);
+            $this->assertSame($before['platforms']['android'], $release['platforms']['android']);
+            $this->assertSame($before['platforms']['desktop'], $release['platforms']['desktop']);
+        } finally {
+            foreach ($backups as $path => $content) {
+                file_put_contents($path, $content);
+            }
+            app(VersionService::class)->refresh();
+        }
+    }
+
+    public function test_settings_views_include_unified_app_updates_widget_without_legacy_duplicates(): void
+    {
+        $loginBlade = file_get_contents(resource_path('views/auth/login.blade.php')) ?: '';
+        $adminSettingsBlade = file_get_contents(resource_path('views/admin/settings.blade.php')) ?: '';
+        $teacherProfileBlade = file_get_contents(resource_path('views/teacher/profile.blade.php')) ?: '';
+        $parentProfileBlade = file_get_contents(resource_path('views/parent/profile.blade.php')) ?: '';
+        $studentSettingsBlade = file_get_contents(resource_path('views/student/settings-content.blade.php')) ?: '';
+        $settingsBlade = file_get_contents(resource_path('views/settings.blade.php')) ?: '';
+        $updatesCardBlade = file_get_contents(resource_path('views/partials/app-updates-card.blade.php')) ?: '';
+
+        $this->assertStringNotContainsString('smart_attendance_pwa', $loginBlade);
+        $this->assertStringNotContainsString('checkAdminUpdates', $adminSettingsBlade);
+        $this->assertStringContainsString('data-app-updates-widget', $updatesCardBlade);
+        $this->assertStringContainsString("partials.app-updates-card", $adminSettingsBlade);
+        $this->assertStringContainsString("partials.app-updates-card", $teacherProfileBlade);
+        $this->assertStringContainsString("partials.app-updates-card", $parentProfileBlade);
+        $this->assertStringContainsString("partials.app-updates-card", $studentSettingsBlade);
+        $this->assertStringContainsString("partials.app-updates-card", $settingsBlade);
     }
 }
