@@ -117,16 +117,26 @@
             </div>
             <div class="status">Error {{ $status }}</div>
             @yield('content')
+            @php
+                $appHomeUrl = \Illuminate\Support\Facades\Route::has('home') ? route('home') : url('/');
+                $canRetrySameUrl = !app()->bound('request') || in_array(strtoupper(request()->getMethod()), ['GET', 'HEAD'], true);
+            @endphp
             @if(in_array($status, [500, 503], true))
-                <a class="action" href="">
-                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 12a9 9 0 1 1-3-6.7L21 8m0-6v6h-6"/>
-                    </svg>
-                    {{ $status === 500 ? 'Try Again' : 'Check Again' }}
-                </a>
+                @if($canRetrySameUrl)
+                    <a class="action" href="">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12a9 9 0 1 1-3-6.7L21 8m0-6v6h-6"/>
+                        </svg>
+                        {{ $status === 500 ? 'Try Again' : 'Check Again' }}
+                    </a>
+                @else
+                    <a class="action" href="{{ $appHomeUrl }}">Return to App</a>
+                @endif
                 @if($status === 500)
                     <a class="action secondary" href="{{ url('/') }}">Back to Homepage</a>
                 @endif
+            @elseif($status === 405)
+                <a class="action" href="{{ $appHomeUrl }}">Return to App</a>
             @elseif($status === 419)
                 <a class="action" href="{{ route('login') }}">Return to Sign In</a>
             @else

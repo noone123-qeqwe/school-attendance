@@ -403,7 +403,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="approveExcuseForm">
+            <form id="approveExcuseForm" method="POST">
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
                     <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">Are you sure you want to approve this excuse? This will update the attendance record.</p>
@@ -531,7 +531,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="rejectExcuseForm">
+            <form id="rejectExcuseForm" method="POST">
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
                     <div class="mb-3">

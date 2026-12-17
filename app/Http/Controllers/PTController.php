@@ -225,6 +225,7 @@ class PTController extends Controller
                     $targetUrl = route('qr.scan', ['token' => $request->qr_token]);
                 } else {
                     $intended = $request->session()->pull('url.intended');
+                    $intendedPath = '/' . ltrim((string) (is_string($intended) ? (parse_url($intended, PHP_URL_PATH) ?: '/') : '/'), '/');
                     $isSafeIntended = is_string($intended)
                         && $intended !== ''
                         && !str_starts_with($intended, '//')
@@ -232,7 +233,16 @@ class PTController extends Controller
                             str_starts_with($intended, '/')
                             || strtolower((string) parse_url($intended, PHP_URL_HOST)) === strtolower((string) $request->getHost())
                         );
-                    if ($isSafeIntended && !str_contains($intended, '/admin') && !str_contains($intended, '/teacher') && !str_contains($intended, '/parent') && !str_contains($intended, '/login')) {
+                    $isGetIntended = false;
+                    if ($isSafeIntended && $intendedPath !== '/logout') {
+                        try {
+                            $matchedRoute = \Illuminate\Support\Facades\Route::getRoutes()->match(\Illuminate\Http\Request::create($intended, 'GET'));
+                            $isGetIntended = in_array('GET', $matchedRoute->methods(), true);
+                        } catch (\Throwable) {
+                            $isGetIntended = false;
+                        }
+                    }
+                    if ($isGetIntended && !str_contains($intendedPath, '/admin') && !str_contains($intendedPath, '/teacher') && !str_contains($intendedPath, '/parent') && !str_contains($intendedPath, '/login')) {
                         $targetUrl = $intended;
                     } else {
                         $targetUrl = route('home');

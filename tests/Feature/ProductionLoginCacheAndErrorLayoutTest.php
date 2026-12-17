@@ -154,6 +154,7 @@ class ProductionLoginCacheAndErrorLayoutTest extends TestCase
             ['view' => 'errors.500', 'data' => [], 'heading' => 'Something Went Wrong'],
             ['view' => 'errors.503', 'data' => [], 'heading' => 'Service Unavailable'],
             ['view' => 'errors.419', 'data' => [], 'heading' => 'Session Expired'],
+            ['view' => 'errors.405', 'data' => [], 'heading' => 'Method Not Allowed'],
             ['view' => 'errors.404', 'data' => [], 'heading' => 'Page Not Found'],
             ['view' => 'errors.403', 'data' => ['exception' => new AccessDeniedHttpException('')], 'heading' => "You don't have access to this page"],
         ];
@@ -166,6 +167,71 @@ class ProductionLoginCacheAndErrorLayoutTest extends TestCase
             $this->assertStringContainsString('apple-mobile-web-app-status-bar-style" content="black-translucent"', $html);
             $this->assertStringContainsString('backdrop-filter:', $html);
             $this->assertStringNotContainsString('guest-brand-crest', $html);
+        }
+    }
+
+    public function test_method_not_allowed_renders_branded_page_redirects_get_logout_and_blocks_non_get_intended_redirects(): void
+    {
+        config(['app.debug' => false]);
+
+        $webResponse = $this->get('/settings/update');
+        $webResponse->assertStatus(405);
+        $this->assertStringContainsString('POST', (string) $webResponse->headers->get('Allow'));
+        $webResponse->assertSee('Method Not Allowed', false);
+        $webResponse->assertSee('Return to App', false);
+        $webResponse->assertSee(route('home'), false);
+        $webResponse->assertDontSee('Oops! An Error Occurred', false);
+
+        $jsonResponse = $this->getJson('/settings/update');
+        $jsonResponse->assertStatus(405);
+        $this->assertStringContainsString('POST', (string) $jsonResponse->headers->get('Allow'));
+        $jsonResponse->assertJsonStructure(['message']);
+
+        $student = User::forceCreate([
+            'name' => 'Test Student',
+            'role' => 'student',
+            'student_number' => '0703251',
+            'email' => 'student0703251@example.com',
+            'password' => Hash::make('Str0ng!Pass2026'),
+            'course' => 'BSCS',
+            'year_level' => 4,
+            'semester' => 1,
+            'section' => 'A',
+            'is_active' => true,
+            'student_registration_pending' => false,
+            'must_change_password' => false,
+        ]);
+
+        $intendedLoginResponse = $this->withSession(['url.intended' => url('/settings/update')])
+            ->post(route('login.submit'), [
+                'identifier' => '0703251',
+                'password' => 'Str0ng!Pass2026',
+                'remember' => '1',
+                'website_hp' => '',
+                'device_key' => 'test-device-key-0703251',
+                'device_fingerprint' => 'test-device-fp-0703251',
+                'device_model' => 'Windows PC',
+                'device_metadata' => json_encode(['screen_res' => '1920x1080', 'cores' => 8]),
+            ]);
+
+        $intendedLoginResponse->assertRedirect(route('home'));
+        $this->assertAuthenticatedAs($student);
+
+        $logoutGetResponse = $this->actingAs($student)->get('/logout');
+        $logoutGetResponse->assertRedirect(route('home'));
+        $this->assertAuthenticatedAs($student);
+
+        $originalRequest = $this->app->make('request');
+        try {
+            $postRequest = \Illuminate\Http\Request::create(url('/settings/update'), 'POST');
+            $this->app->instance('request', $postRequest);
+
+            $html500 = view('errors.500')->render();
+            $this->assertStringContainsString('Return to App', $html500);
+            $this->assertStringContainsString('href="' . route('home') . '"', $html500);
+            $this->assertStringNotContainsString('href=""', $html500);
+        } finally {
+            $this->app->instance('request', $originalRequest);
         }
     }
 }

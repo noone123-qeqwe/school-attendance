@@ -97,6 +97,39 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->with('error', 'Your session expired. Please sign in again.');
         });
 
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException $e, Request $request) {
+            $headers = $e->getHeaders();
+            $rawReferer = $request->headers->get('referer');
+            $safeReferer = null;
+            if (is_string($rawReferer) && $rawReferer !== '') {
+                $parts = parse_url($rawReferer);
+                if (is_array($parts)) {
+                    $host = isset($parts['host']) ? strtolower((string) $parts['host']) : '';
+                    $path = (string) ($parts['path'] ?? '/');
+                    $safeReferer = $host !== '' ? $host . $path : $path;
+                }
+            }
+
+            \Illuminate\Support\Facades\Log::warning('Method not allowed.', [
+                'method' => $request->method(),
+                'path' => '/' . ltrim($request->path(), '/'),
+                'allowed' => $headers['Allow'] ?? null,
+                'referer' => $safeReferer,
+            ]);
+
+            if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
+                return response()->json([
+                    'message' => 'The requested method is not allowed for this endpoint.',
+                ], 405, $headers);
+            }
+
+            if (in_array($request->method(), ['GET', 'HEAD'], true) && trim($request->path(), '/') === 'logout') {
+                return redirect()->to(\Illuminate\Support\Facades\Route::has('home') ? route('home') : url('/'));
+            }
+
+            return response()->view('errors.405', ['exception' => $e], 405, $headers);
+        });
+
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, Request $request) {
             if ($e->getStatusCode() === 419) {
                 if ($request->expectsJson() || $request->ajax()) {
