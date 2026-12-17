@@ -7259,62 +7259,6 @@ html.oc-kb-open .tf-content {
     color: var(--tf-text-muted);
 }
 
-/* Recent Attendance Activity Feed */
-.tf-activity-card {
-    background: linear-gradient(180deg, rgba(26, 13, 17, 0.96) 0%, rgba(19, 9, 12, 0.98) 100%);
-    border-radius: 15px;
-}
-
-
-.tf-activity-list {
-    display: flex;
-    flex-direction: column;
-}
-
-.tf-activity-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 11px 18px;
-    border-bottom: 1px solid var(--tf-border);
-    text-decoration: none;
-    transition: background-color 140ms ease;
-}
-.tf-activity-row:last-child { border-bottom: 0; }
-.tf-activity-row:hover { background: var(--tf-hover); }
-
-.tf-activity-main {
-    min-width: 0;
-    flex: 1 1 auto;
-}
-
-.tf-activity-top {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.tf-activity-student {
-    font-size: 12.5px;
-    font-weight: 650;
-    color: var(--tf-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.tf-activity-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-top: 3px;
-    font-size: 11px;
-    color: var(--tf-text-muted);
-}
-
 /* 6. Right Rail: Student Concerns, Unified Reviews & Announcements */
 .tf-concern-list {
     display: flex;
@@ -7572,10 +7516,6 @@ html.oc-kb-open .tf-content {
     }
     .tf-dash-live-actions .tf-btn {
         justify-content: center;
-    }
-
-    .tf-activity-row {
-        padding: 11px 14px;
     }
 }
 

@@ -135,7 +135,9 @@ class TeacherDashboardRedesignTest extends TestCase
         $html = $response->getContent();
 
         $this->assertStringContainsString('CS201', $html);
-        $this->assertStringContainsString('Alice Mendoza', $html);
+        $this->assertStringNotContainsString('Recent Attendance Activity', $html);
+        $this->assertTrue($response->viewData('recentAttendance')->contains('user_id', $studentA->id));
+        $this->assertFalse($response->viewData('recentAttendance')->contains('user_id', $studentB->id));
 
         // Zero leakage from Teacher B
         $this->assertStringNotContainsString('IT399', $html);
@@ -693,7 +695,8 @@ class TeacherDashboardRedesignTest extends TestCase
         $this->assertStringContainsString('No classes assigned yet', $html);
         $this->assertStringContainsString('Add First Class', $html);
         $this->assertStringNotContainsString('Attendance Overview', $html);
-        $this->assertStringContainsString('No recent student attendance entries recorded yet.', $html);
+        $this->assertStringNotContainsString('Recent Attendance Activity', $html);
+        $this->assertStringNotContainsString('No recent student attendance entries recorded yet.', $html);
         $this->assertStringContainsString('All enrolled students are within attendance thresholds', $html);
         $this->assertStringContainsString('No upcoming meetings, exams, or school holidays in the next 30 days.', $html);
         $this->assertStringContainsString('All caught up', $html);

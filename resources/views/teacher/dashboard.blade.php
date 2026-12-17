@@ -49,7 +49,6 @@
     $concernsCountVal = (int) ($studentConcernsCount ?? 0);
     $criticalConcernsVal = (int) ($criticalConcernsCount ?? 0);
 
-    $recentAttendanceList = collect($recentAttendance ?? []);
     $announcementsList = collect($announcements ?? []);
     $upcomingEventsList = collect($upcomingEvents ?? []);
 
@@ -293,7 +292,7 @@
 
     {{-- ── 6. Asymmetric Two-Column Workspace (Left Main + Right Priority Rail) --}}
     <div class="tf-dash-grid tf-dash-exec-grid">
-        {{-- LEFT MAIN COLUMN: Teaching Schedule & Recent Activity --}}
+        {{-- LEFT MAIN COLUMN: Teaching Schedule --}}
         <div class="tf-dash-main">
             {{-- 6A. Teaching Schedule with Interactive Today / Upcoming / All Tabs --}}
             <section class="tf-card tf-schedule-card" aria-labelledby="teacherTodayHeading">
@@ -454,54 +453,6 @@
                         {{ $totalClassesCountVal }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCountVal) }} &middot; {{ $totalStudentsVal }} {{ \Illuminate\Support\Str::plural('student', $totalStudentsVal) }}
                     </span>
                 </div>
-            </section>
-
-            {{-- 6B. Recent Attendance Activity --}}
-            <section class="tf-card tf-activity-card" aria-labelledby="recentActivityHeading">
-                <div class="tf-rail-head">
-                    <h2 id="recentActivityHeading" class="tf-rail-title">Recent Attendance Activity</h2>
-                    <a href="{{ route('teacher.classroom.index', ['task' => 'records']) }}" class="tf-link-accent">View records &rarr;</a>
-                </div>
-                @if($recentAttendanceList->isNotEmpty())
-                    <div class="tf-activity-list">
-                        @foreach($recentAttendanceList as $rec)
-                            @php
-                                $recStatusRaw = ucfirst(strtolower(trim((string) $rec->status)));
-                                $recEffective = ($rec->excused || $recStatusRaw === 'Excused') ? 'Excused' : $recStatusRaw;
-                                $recTone = match ($recEffective) {
-                                    'Present' => 'emerald',
-                                    'Late' => 'amber',
-                                    'Excused' => 'teal',
-                                    default => 'danger',
-                                };
-                                $recDateCarbon = $rec->date instanceof \DateTimeInterface
-                                    ? \Carbon\Carbon::instance($rec->date)->timezone('Asia/Manila')
-                                    : \Carbon\Carbon::parse($rec->date, 'Asia/Manila');
-                                $recTimeLabel = $rec->time_in
-                                    ? \Carbon\Carbon::parse($rec->time_in)->format('g:i A')
-                                    : $rec->created_at?->timezone('Asia/Manila')->format('g:i A');
-                            @endphp
-                            <a href="{{ route('teacher.classroom.show', ['subjectCode' => $rec->subject_code, 'tab' => 'records', 'date' => $recDateCarbon->toDateString()]) }}" class="tf-activity-row">
-                                <div class="tf-activity-main">
-                                    <div class="tf-activity-top">
-                                        <span class="tf-activity-student">{{ $rec->user?->name ?? 'Student' }}</span>
-                                        <span class="tf-code-pill">{{ $rec->subject_code }}</span>
-                                    </div>
-                                    <div class="tf-activity-meta">
-                                        <span class="tf-mono">{{ $recDateCarbon->format('M j') }}@if($recTimeLabel) &middot; {{ $recTimeLabel }}@endif</span>
-                                        @if(!empty($rec->subject?->name))
-                                            <span aria-hidden="true">&middot;</span>
-                                            <span>{{ \Illuminate\Support\Str::limit($rec->subject->name, 34) }}</span>
-                                        @endif
-                                    </div>
-                                </div>
-                                <span class="tf-mini-badge is-{{ $recTone }}">{{ $recEffective }}</span>
-                            </a>
-                        @endforeach
-                    </div>
-                @else
-                    <div class="tf-cal-empty">No recent student attendance entries recorded yet.</div>
-                @endif
             </section>
         </div>
 
