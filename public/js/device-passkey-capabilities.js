@@ -232,6 +232,9 @@
         if (operation === 'create') {
             return !native?.isNativeApp?.() || typeof native.hasLocalPasskey === 'function';
         }
+        if (native?.isNativeApp?.()) {
+            return true;
+        }
         var allowed = options.allowCredentials || [];
         if (typeof navigator !== 'undefined' && typeof navigator.credentials?.get === 'function' && hasRememberedBrowserPasskey(allowed)) {
             return Boolean(native?.matchesLocalPasskey?.(JSON.stringify(allowed)));
@@ -248,8 +251,8 @@
         return window.AndroidDeviceBridge?.matchesLocalPasskey?.(JSON.stringify(allowed)) === false;
     }
 
-    function needsTap(operation, options, allowSavedPasskey) {
-        if (operation === 'get' && !allowSavedPasskey && needsRegistrationChoice(options)) return false;
+    function needsTap(operation, options) {
+        if (operation === 'get' && needsRegistrationChoice(options)) return false;
         return !usesAndroid(operation, options) && typeof navigator !== 'undefined' && navigator.userActivation?.isActive === false;
     }
 
@@ -342,7 +345,7 @@
         };
     }
 
-    async function verifyCredential(options, signal, allowSavedPasskey) {
+    async function verifyCredential(options, signal) {
         if (!options || !Array.isArray(options.allowCredentials) || options.allowCredentials.length === 0) {
             throw new DOMException('No registered credential was found for this account.', 'NotFoundError');
         }
@@ -356,10 +359,8 @@
             timeout: options.timeout || 60000
         };
 
-        if (!allowSavedPasskey && needsRegistrationChoice(options)) {
-            var error = new DOMException('No matching registration was recognized on this device.', 'NotFoundError');
-            error.canCheckSavedPasskey = true;
-            throw error;
+        if (needsRegistrationChoice(options)) {
+            throw new DOMException('No matching fingerprint registration was found on this device.', 'NotFoundError');
         }
 
         var assertion;
@@ -450,9 +451,9 @@
                 passkeyUseBtn: 'Use Android biometrics',
                 passkeyRetryName: 'Try Android biometrics again',
                 passkeyPromptTitle: 'Android biometric verification',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered passkey on this Android device.',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered fingerprint on this Android device.',
                 passkeyPromptBtn: 'Verify on Android',
-                passkeyNoCredTitle: 'No Android passkey registered',
+                passkeyNoCredTitle: 'No Android fingerprint registered',
                 passkeyLinkTitle: 'Link this Android device',
                 passkeyIncompleteTitle: 'Biometric verification incomplete',
                 passkeyUnavailableTitle: 'Biometric verification unavailable',

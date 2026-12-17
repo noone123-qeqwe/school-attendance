@@ -555,7 +555,7 @@ if (document.readyState === 'loading') {
             <div id="bioModalConsentWrap" style="display:none;margin-bottom:14px;">
                 <label for="bioModalConsentCheckbox" style="display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid rgba(255,255,255,0.16);background:rgba(28, 18, 18,0.52);font-size:0.78rem;line-height:1.45;color:#D6CCC6;cursor:pointer;text-align:left;">
                     <input type="checkbox" id="bioModalConsentCheckbox" style="margin-top:3px;width:16px;height:16px;flex-shrink:0;cursor:pointer;">
-                    <span>I consent to registering this device’s built-in biometric or screen-lock passkey on my account. Only a cryptographic public key is stored — never raw fingerprint or biometric data.</span>
+                    <span>I consent to registering this device’s built-in fingerprint or biometric verification on my account. Only a cryptographic public key is stored — never raw fingerprint or biometric data.</span>
                 </label>
             </div>
 
@@ -2093,7 +2093,7 @@ async function fetchFingerprintLoginOptions(identifier, attemptObj) {
     }, 15000, attemptObj);
 }
 
-async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = false) {
+async function startFingerprintWithIdentifier(identifier) {
     if (biometricRedirectStarted || isBioPending) return;
     var resolvedIdentifier = (identifier || (idInput ? idInput.value : '') || '').trim();
     if (!resolvedIdentifier) {
@@ -2103,7 +2103,7 @@ async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = fa
 
     var copy = getActiveDeviceCopy();
     var attemptObj = startNewBiometricAttempt();
-    showBiometricProgress('Checking account passkeys', 'Checking registered passkey credentials for your account.', resolvedIdentifier, 'Checking account…', { icon: copy.passkeyIcon });
+    showBiometricProgress('Checking fingerprint registration', 'Checking registered fingerprint credentials for your account.', resolvedIdentifier, 'Checking account…', { icon: copy.passkeyIcon });
     try {
         var optFetch = await fetchFingerprintLoginOptions(resolvedIdentifier, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
@@ -2127,8 +2127,8 @@ async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = fa
                 accentClass: 'bio-method-icon-box--password'
             });
             var noCredFallbackText = canRequestFaceSignIn(opts)
-                ? 'No passkey was found for those sign-in details. Register this device, use Face verification, or sign in with your password.'
-                : 'No passkey was found for those sign-in details. Register this device or sign in with your password.';
+                ? 'No fingerprint registration was found for those sign-in details. Register this device, use Face verification, or sign in with your password.'
+                : 'No fingerprint registration was found for those sign-in details. Register this device or sign in with your password.';
             openBiometricModal({
                 title: copy.passkeyNoCredTitle,
                 headerIcon: copy.passkeyIcon,
@@ -2156,7 +2156,7 @@ async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = fa
             }
             throw new Error((opts && opts.message) || 'Device sign-in could not be started.');
         }
-        if (window.DevicePasskeys.needsTap('get', opts, allowSavedPasskey)) {
+        if (window.DevicePasskeys.needsTap('get', opts)) {
             var readyAt = performance.now();
             openBiometricModal({
                 title: copy.passkeyVerifyTitle,
@@ -2167,14 +2167,14 @@ async function startFingerprintWithIdentifier(identifier, allowSavedPasskey = fa
                 secondaryBtnText: 'Enter password',
                 showCancelBtn: true,
                 onPrimaryClick: function() {
-                    if (performance.now() - readyAt > 45000) startFingerprintWithIdentifier(resolvedIdentifier, allowSavedPasskey);
-                    else performBiometricLogin(resolvedIdentifier, opts, allowSavedPasskey);
+                    if (performance.now() - readyAt > 45000) startFingerprintWithIdentifier(resolvedIdentifier);
+                    else performBiometricLogin(resolvedIdentifier, opts);
                 },
                 onSecondaryClick: closeBiometricModalAndFocusPassword
             });
             return;
         }
-        performBiometricLogin(resolvedIdentifier, opts, allowSavedPasskey);
+        performBiometricLogin(resolvedIdentifier, opts);
     } catch (err) {
         if (!isStaleBiometricAttempt(attemptObj)) handleBiometricSignInError(err, resolvedIdentifier, null);
     }
@@ -2533,7 +2533,7 @@ async function openBiometricSignInChoices(identifier) {
     }
 }
 
-async function performBiometricLogin(studentNumber, opts, allowSavedPasskey) {
+async function performBiometricLogin(studentNumber, opts) {
     if (biometricRedirectStarted || isBioPending) return;
     var copy = getActiveDeviceCopy();
     var attemptObj = startNewBiometricAttempt();
@@ -2542,7 +2542,7 @@ async function performBiometricLogin(studentNumber, opts, allowSavedPasskey) {
     try {
         showBiometricProgress(copy.passkeyVerifyTitle, copy.passkeyVerifyMessage, studentNumber, 'Waiting for your device…', { icon: copy.passkeyIcon });
         const assertionData = await runWithCredentialWatchdog(
-            () => window.DevicePasskeys.verifyFingerprint(opts, attemptObj.signal, allowSavedPasskey), opts.timeout, attemptObj
+            () => window.DevicePasskeys.verifyFingerprint(opts, attemptObj.signal), opts.timeout, attemptObj
         );
         if (isStaleBiometricAttempt(attemptObj)) return;
         const credentialId = assertionData.id;
@@ -2693,13 +2693,6 @@ function handleBiometricSignInError(err, studentNumber, opts) {
                     accentClass: 'bio-method-icon-box--fingerprint'
                 });
             }
-            if (err.canCheckSavedPasskey) {
-                fallbackMethods.push({
-                    id: 'saved_passkey', name: 'Use a previously saved passkey',
-                    desc: 'Open the device prompt for an earlier registration.',
-                    icon: 'bi-key', accentClass: 'bio-method-icon-box--fingerprint'
-                });
-            }
             if (canRequestFaceSignIn(opts)) {
                 fallbackMethods.push(buildFaceSignInOption());
             }
@@ -2730,8 +2723,6 @@ function handleBiometricSignInError(err, studentNumber, opts) {
                 onMethodSelect: function(selected) {
                     if (selected.id === 'retry_local') {
                         startFingerprintWithIdentifier(studentNumber);
-                    } else if (selected.id === 'saved_passkey') {
-                        startFingerprintWithIdentifier(studentNumber, true);
                     } else if (selected.id === 'setup_device') {
                         openBiometricSetupModal(studentNumber);
                     } else if (selected.id === 'face') {
@@ -2750,7 +2741,7 @@ function handleBiometricSignInError(err, studentNumber, opts) {
         } else if (err.name === 'SecurityError') {
             friendlyMsg = 'This domain or HTTPS configuration blocked biometric sign-in (' + window.location.hostname + ').';
         } else if (err.name === 'NotSupportedError' || err.name === 'InvalidStateError') {
-            friendlyMsg = 'This browser or device could not find or use a local passkey. Sign in with your password and register this device in Settings.';
+            friendlyMsg = 'This browser or device could not find a registered fingerprint credential. Sign in with your password and register this device.';
         } else {
             friendlyMsg = err.message || 'Device sign-in could not be completed.';
         }

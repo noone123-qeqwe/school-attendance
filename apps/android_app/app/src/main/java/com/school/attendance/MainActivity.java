@@ -54,25 +54,8 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
-import androidx.credentials.CreateCredentialResponse;
-import androidx.credentials.CreatePublicKeyCredentialRequest;
-import androidx.credentials.CreatePublicKeyCredentialResponse;
-import androidx.credentials.CredentialManager;
-import androidx.credentials.CredentialManagerCallback;
-import androidx.credentials.GetCredentialRequest;
-import androidx.credentials.GetCredentialResponse;
-import androidx.credentials.GetPublicKeyCredentialOption;
-import androidx.credentials.PublicKeyCredential;
-import androidx.credentials.exceptions.CreateCredentialCancellationException;
-import androidx.credentials.exceptions.CreateCredentialException;
-import androidx.credentials.exceptions.GetCredentialCancellationException;
-import androidx.credentials.exceptions.GetCredentialException;
-import androidx.credentials.exceptions.GetCredentialProviderConfigurationException;
-import androidx.credentials.exceptions.GetCredentialUnsupportedException;
-import androidx.credentials.exceptions.NoCredentialException;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebMessageCompat;
-import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
@@ -414,15 +397,6 @@ public class MainActivity extends AppCompatActivity {
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
-
-        // WebView disables WebAuthn by default. Enable its Credential Manager
-        // integration so the login page can show Android's biometric/passkey UI.
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
-            WebSettingsCompat.setWebAuthenticationSupport(
-                    settings,
-                    WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP
-            );
-        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                 && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -768,54 +742,9 @@ public class MainActivity extends AppCompatActivity {
             createWithAndroidKeystoreBiometric(cancellation, reply, id, normalized, rpHost);
             return;
         }
-
-        try {
-            CreatePublicKeyCredentialRequest createRequest = new CreatePublicKeyCredentialRequest(normalized.toString());
-            CredentialManager.create(this).createCredentialAsync(this, createRequest, cancellation,
-                    ContextCompat.getMainExecutor(this),
-                    new CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException>() {
-                        @Override
-                        public void onResult(@NonNull CreateCredentialResponse response) {
-                            if (passkeyCancellation != cancellation) return;
-                            if (response instanceof CreatePublicKeyCredentialResponse) {
-                                String rawJson = ((CreatePublicKeyCredentialResponse) response).getRegistrationResponseJson();
-                                try {
-                                    JSONObject credentialJson = new JSONObject(rawJson);
-                                    finishPasskeyRequest(cancellation, reply, id, credentialJson, null);
-                                    return;
-                                } catch (JSONException ignored) {
-                                }
-                            }
-                            if (canUseBiometricPrompt()) {
-                                createWithAndroidKeystoreBiometric(cancellation, reply, id, normalized, rpHost);
-                            } else {
-                                finishPasskeyRequest(cancellation, reply, id, null, "UnknownError");
-                            }
-                        }
-
-                        @Override
-                        public void onError(@NonNull CreateCredentialException error) {
-                            if (passkeyCancellation != cancellation) return;
-                            if (error instanceof CreateCredentialCancellationException) {
-                                finishPasskeyRequest(cancellation, reply, id, null, "NotAllowedError");
-                                return;
-                            }
-                            if (canUseBiometricPrompt()) {
-                                createWithAndroidKeystoreBiometric(cancellation, reply, id, normalized, rpHost);
-                                return;
-                            }
-                            finishPasskeyRequest(cancellation, reply, id, null, "NotSupportedError");
-                        }
-                    });
-        } catch (RuntimeException ex) {
-            if (passkeyCancellation != cancellation) return;
-            if (canUseBiometricPrompt()) {
-                createWithAndroidKeystoreBiometric(cancellation, reply, id, normalized, rpHost);
-            } else {
-                finishPasskeyRequest(cancellation, reply, id, null,
-                        ex instanceof UnsupportedOperationException ? "NotSupportedError" : "UnknownError");
-            }
-        }
+        // Never invoke Android CredentialManager (system passkey sheet); fingerprint registration
+        // runs strictly through AndroidKeyStore + native BiometricPrompt.
+        finishPasskeyRequest(cancellation, reply, id, null, "NotSupportedError");
     }
 
     private void handlePasskeyGet(@NonNull JavaScriptReplyProxy reply, @NonNull String id,
@@ -835,105 +764,25 @@ public class MainActivity extends AppCompatActivity {
         passkeyCancellation = cancellation;
         passkeyRequestId = id;
 
+        if (!canUseBiometricPrompt()) {
+            finishPasskeyRequest(cancellation, reply, id, null, "NotSupportedError");
+            return;
+        }
+
         JSONArray allowCredentials = options.optJSONArray("allowCredentials");
         boolean emptyAllowList = allowCredentials == null || allowCredentials.length() == 0;
         JSONObject matchedKeystore = findMatchingKeystoreEntry(rpHost, allowCredentials);
         if (matchedKeystore == null && emptyAllowList) {
             matchedKeystore = findLatestKeystoreEntry(rpHost);
         }
-        if (matchedKeystore != null && canUseBiometricPrompt()) {
+        if (matchedKeystore != null) {
             getWithAndroidKeystoreBiometric(cancellation, reply, id, options, rpHost, matchedKeystore);
             return;
         }
 
-        JSONObject localOptions = normalizeGetOptionsForLocalDevice(options);
-        try {
-            GetCredentialRequest credentialRequest = new GetCredentialRequest.Builder()
-                    .addCredentialOption(new GetPublicKeyCredentialOption(localOptions.toString()))
-                    .setPreferImmediatelyAvailableCredentials(true)
-                    .build();
-            CredentialManager.create(this).getCredentialAsync(this, credentialRequest, cancellation,
-                    ContextCompat.getMainExecutor(this),
-                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                        @Override
-                        public void onResult(@NonNull GetCredentialResponse response) {
-                            if (passkeyCancellation != cancellation) return;
-                            if (response.getCredential() instanceof PublicKeyCredential) {
-                                PublicKeyCredential credential = (PublicKeyCredential) response.getCredential();
-                                try {
-                                    JSONObject assertion = new JSONObject(credential.getAuthenticationResponseJson());
-                                    finishPasskeyRequest(cancellation, reply, id, assertion, null);
-                                    return;
-                                } catch (JSONException invalidResponse) {
-                                    // Credential providers must return a WebAuthn assertion as JSON.
-                                }
-                            }
-                            finishPasskeyRequest(cancellation, reply, id, null, "UnknownError");
-                        }
-
-                        @Override
-                        public void onError(@NonNull GetCredentialException error) {
-                            if (passkeyCancellation != cancellation) return;
-                            if (error instanceof GetCredentialCancellationException) {
-                                finishPasskeyRequest(cancellation, reply, id, null, "NotAllowedError");
-                                return;
-                            }
-                            JSONObject fallbackEntry = emptyAllowList ? findLatestKeystoreEntry(rpHost) : null;
-                            if (fallbackEntry != null && canUseBiometricPrompt()) {
-                                getWithAndroidKeystoreBiometric(cancellation, reply, id, options, rpHost, fallbackEntry);
-                                return;
-                            }
-
-                            String name = "UnknownError";
-                            if (error instanceof NoCredentialException) {
-                                name = "NotFoundError";
-                            } else if (error instanceof GetCredentialUnsupportedException
-                                    || error instanceof GetCredentialProviderConfigurationException) {
-                                // When the database returned specific credential IDs for this account
-                                // and this device has a working fingerprint sensor but neither local
-                                // KeyStore nor Credential Manager holds a matching passkey, report
-                                // NotFoundError so the user gets clear per-device registration guidance.
-                                name = (!emptyAllowList && canUseBiometricPrompt())
-                                        ? "NotFoundError"
-                                        : "NotSupportedError";
-                            }
-                            finishPasskeyRequest(cancellation, reply, id, null, name);
-                        }
-                    });
-        } catch (RuntimeException ex) {
-            if (passkeyCancellation != cancellation) return;
-            JSONObject fallbackEntry = emptyAllowList ? findLatestKeystoreEntry(rpHost) : null;
-            if (fallbackEntry != null && canUseBiometricPrompt()) {
-                getWithAndroidKeystoreBiometric(cancellation, reply, id, options, rpHost, fallbackEntry);
-            } else if (!emptyAllowList && canUseBiometricPrompt()) {
-                finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
-            } else {
-                finishPasskeyRequest(cancellation, reply, id, null,
-                        ex instanceof UnsupportedOperationException ? "NotSupportedError" : "UnknownError");
-            }
-        }
-    }
-
-    private JSONObject normalizeGetOptionsForLocalDevice(JSONObject source) {
-        try {
-            JSONObject copy = new JSONObject(source.toString());
-            copy.put("hints", new JSONArray().put("client-device"));
-            JSONArray allow = copy.optJSONArray("allowCredentials");
-            if (allow != null) {
-                JSONArray internalOnly = new JSONArray();
-                for (int i = 0; i < allow.length(); i++) {
-                    JSONObject item = allow.optJSONObject(i);
-                    if (item == null) continue;
-                    JSONObject normalizedItem = new JSONObject(item.toString());
-                    normalizedItem.put("transports", new JSONArray().put("internal"));
-                    internalOnly.put(normalizedItem);
-                }
-                copy.put("allowCredentials", internalOnly);
-            }
-            return copy;
-        } catch (JSONException ignored) {
-            return source;
-        }
+        // Never fall back to Android CredentialManager's system passkey chooser when this device
+        // holds no matching AndroidKeyStore fingerprint credential.
+        finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
     }
 
     private JSONObject normalizeCreateOptionsForAndroid(JSONObject source, String rpHost) {
@@ -1225,7 +1074,7 @@ public class MainActivity extends AppCompatActivity {
                 activeBiometricPrompt = prompt;
                 BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
                         .setTitle("Verify Your Fingerprint")
-                        .setSubtitle("Touch the fingerprint sensor to sign in")
+                        .setSubtitle("Touch the fingerprint sensor to verify")
                         .setAllowedAuthenticators(strongEntry
                                 ? BiometricManager.Authenticators.BIOMETRIC_STRONG
                                 : BiometricManager.Authenticators.BIOMETRIC_WEAK)

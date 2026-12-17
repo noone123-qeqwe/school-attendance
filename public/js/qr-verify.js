@@ -902,7 +902,7 @@ async function showFingerprintReady() {
         setIcon('#fef3c7', 'bi bi-exclamation-triangle', '#d97706');
         document.getElementById('vTitle').textContent = 'Device Authentication Unavailable';
         document.getElementById('vSub').textContent = window.DevicePasskeys?.message(capability, 'get')
-            || 'This device or browser does not support built-in biometric/passkey verification.';
+            || 'This device or browser does not support built-in fingerprint verification.';
         showMsg('err', (HAS_FACE_METHOD
             ? 'Switch to Live Face Match above or ask your instructor for assistance.'
             : 'Ask your instructor for an approved check-in fallback.'), 'bi bi-info-circle');
@@ -1029,7 +1029,7 @@ async function startFaceScan() {
         let credential = null;
         if (['fingerprint', 'fingerprint_and_device'].includes(FACE_ADDITIONAL_FACTOR)) {
             setCameraStatus('Confirm with your registered device.', 'pulsing');
-            credential = await window.DevicePasskeys.verifyFingerprint({ ...options, timeout: 20000 }, signal, true);
+            credential = await window.DevicePasskeys.verifyFingerprint({ ...options, timeout: 20000 }, signal);
         }
         signal.throwIfAborted();
         faceSubmitting = true;
@@ -1112,7 +1112,7 @@ window.addEventListener('pageshow', function (event) {
         showFaceIntro();
     }
 });
-async function doFingerprint(allowSavedPasskey = false) {
+async function doFingerprint() {
     if (fingerprintInProgress) return;
     fingerprintController?.abort();
     const controller = new AbortController();
@@ -1165,7 +1165,7 @@ async function doFingerprint(allowSavedPasskey = false) {
             document.getElementById('vTitle').textContent = 'Awaiting device verification';
             document.getElementById('vSub').textContent = 'Follow the native biometric or screen-lock prompt shown by your device.';
             try {
-                var credentialData = await window.DevicePasskeys.verifyFingerprint(opts, signal, allowSavedPasskey);
+                var credentialData = await window.DevicePasskeys.verifyFingerprint(opts, signal);
                 if (signal.aborted) return;
                 setIcon('#f0fdf4', 'bi bi-shield-check', '#16a34a');
                 document.getElementById('vTitle').textContent = 'Validating on server';
@@ -1174,25 +1174,18 @@ async function doFingerprint(allowSavedPasskey = false) {
                 await submitAttendance(credentialData, signal);
             } catch (err) {
                 if (signal.aborted) return;
-                if (err.canCheckSavedPasskey) {
-                    showFpError(
-                        'No matching credential was recognized on this device. Register this device or check your saved passkeys.',
-                        { href: __QR_CFG__.routes?.fingerprintSetup || '/settings/biometrics/fingerprint', label: 'Register this device' }
-                    );
-                    scanButton.textContent = 'Use a previously saved passkey';
-                    scanButton.onclick = () => doFingerprint(true);
-                } else {
-                    var classified = window.DevicePasskeys?.classifyError
-                        ? window.DevicePasskeys.classifyError(err, 'verify')
-                        : { message: 'Device verification could not finish. Try again.' };
-                    var extraAction = ['NotAllowedError', 'InvalidStateError', 'NotFoundError'].includes(err.name)
+                var classified = window.DevicePasskeys?.classifyError
+                    ? window.DevicePasskeys.classifyError(err, 'verify')
+                    : { message: 'Device verification could not finish. Try again.' };
+                var extraAction = err.name === 'NotFoundError'
+                    ? { href: __QR_CFG__.routes?.fingerprintSetup || '/settings/biometrics/fingerprint', label: 'Register this device' }
+                    : (['NotAllowedError', 'InvalidStateError'].includes(err.name)
                         ? { href: __QR_CFG__.routes?.fingerprintSetup || '/settings/biometrics/fingerprint', label: 'Manage registered devices' }
-                        : null;
-                    showFpError(classified.message, extraAction);
-                }
+                        : null);
+                showFpError(classified.message, extraAction);
             }
         };
-        if (window.DevicePasskeys.needsTap('get', opts, allowSavedPasskey)) {
+        if (window.DevicePasskeys.needsTap('get', opts)) {
             var readyAt = performance.now();
             fingerprintInProgress = false;
             document.getElementById('vTitle').textContent = 'Ready to verify';
@@ -1200,7 +1193,7 @@ async function doFingerprint(allowSavedPasskey = false) {
             scanButton.textContent = 'Open device prompt';
             scanButton.style.display = 'flex';
             scanButton.onclick = function() {
-                if (performance.now() - readyAt >= 45000) doFingerprint(allowSavedPasskey);
+                if (performance.now() - readyAt >= 45000) doFingerprint();
                 else requestScan();
             };
         } else {

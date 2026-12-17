@@ -377,7 +377,7 @@ test('fingerprint lookup with no DB credentials never invokes device prompt and 
     );
 });
 
-test('native app shows registration before consulting other providers for an unmatched fingerprint', async () => {
+test('native app shows registration and never offers or triggers a system saved-passkey lookup for an unmatched fingerprint', async () => {
     const login = createLogin({
         androidBridgeExtra: {
             isNativeApp: () => true,
@@ -393,26 +393,17 @@ test('native app shows registration before consulting other providers for an unm
 
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.title, 'Link this device’s fingerprint');
     assert.deepEqual(Array.from(login.modal.methods, method => method.id),
-        ['setup_device', 'saved_passkey', 'face', 'password']);
-    login.select('saved_passkey');
-    await settle();
-    assert.equal(login.nativeRequests.length, 1);
-    assert.equal(login.nativeRequests[0].publicKey.allowCredentials[0].id, credentialId);
-    assert.equal(login.requests.filter(request => request.url === '/webauthn.login.options').length, 2);
+        ['setup_device', 'face', 'password']);
 });
 
-test('an unfamiliar browser offers setup before asking the OS for a saved passkey', async () => {
+test('an unfamiliar browser offers setup without asking the OS for a saved passkey', async () => {
     const login = createLogin({ native: false, remembered: false });
     await login.context.startFingerprintWithIdentifier(identifier);
     await settle();
     assert.equal(login.browserRequests.length, 0);
     assert.equal(login.modal.methods.some(method => method.id === 'setup_device'), true);
-    login.select('saved_passkey');
-    await settle();
-    assert.equal(login.browserRequests.length, 1);
-    assert.equal(login.browserRequests[0].publicKey.allowCredentials.length, 1);
+    assert.equal(login.modal.methods.some(method => method.id === 'saved_passkey'), false);
 });
 
 test('retrying fingerprint after cancellation fetches a fresh database challenge instead of reusing stale options', async () => {

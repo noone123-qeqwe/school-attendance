@@ -175,6 +175,17 @@ test('enrollment sends platform-only WebAuthn request, preserves signed response
 test('an empty account credential list never opens cross-device discovery', async () => {
     const passkeys = loadPasskeys(platform(true), { credentials: { get() { assert.fail('unexpected prompt'); } } });
     await assert.rejects(passkeys.verifyFingerprint({ allowCredentials: [] }), { name: 'NotFoundError' });
+    let capturedErr = null;
+    try {
+        await passkeys.verifyFingerprint({ rpId: 'school.example', challenge: 'Bwg', allowCredentials: [{ id: 'AQI' }] }, undefined, true);
+    } catch (err) {
+        capturedErr = err;
+    }
+    assert.ok(capturedErr);
+    assert.equal(capturedErr.name, 'NotFoundError');
+    assert.equal(capturedErr.canCheckSavedPasskey, undefined);
+    const mainActivity = fs.readFileSync(path.resolve(__dirname, '../../apps/android_app/app/src/main/java/com/school/attendance/MainActivity.java'), 'utf8');
+    assert.doesNotMatch(mainActivity, /import androidx\.credentials\.|\bCredentialManager\.|GetPublicKeyCredentialOption|CreatePublicKeyCredentialRequest|WEB_AUTHENTICATION_SUPPORT_FOR_APP/);
 });
 
 test('classifyError maps all biometric states consistently (cancelled, duplicate, expired, revoked, unsupported, network, consent)', () => {
@@ -194,7 +205,8 @@ test('classifyError maps all biometric states consistently (cancelled, duplicate
 
 test('QR verification requires explicit user click (never auto-invokes biometric prompt) and supports Android bridge', async () => {
     const view = fs.readFileSync(path.resolve(__dirname, '../../public/js/qr-verify.js'), 'utf8');
-    assert.match(view, /DevicePasskeys\.verifyFingerprint\(opts, signal, allowSavedPasskey\)/);
+    assert.match(view, /DevicePasskeys\.verifyFingerprint\(opts, signal\)/);
+    assert.doesNotMatch(view, /canCheckSavedPasskey|Use a previously saved passkey|allowSavedPasskey/);
     assert.match(view, /showFingerprintReady\(\)/);
     assert.doesNotMatch(view, /else if \(HAS_FINGERPRINT\) \{\s*doFingerprint\(\);/);
 
