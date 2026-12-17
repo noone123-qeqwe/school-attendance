@@ -4047,7 +4047,7 @@ body.sf-gate-mode .sf-main-wrap {
     border-top: 1px solid var(--sf-border);
 }
 
-/* Signature Standalone Circular X Close Button Below Mobile Modals */
+/* Circular close buttons for mobile modal surfaces */
 .sf-modal-circle-close {
     width: 40px;
     height: 40px;
@@ -4061,6 +4061,22 @@ body.sf-gate-mode .sf-main-wrap {
     cursor: pointer;
     box-shadow: var(--sf-shadow-md);
     transition: transform 140ms ease, background-color 140ms ease;
+}
+
+#sfMobileAccountModal .sf-modal-card {
+    position: relative;
+}
+
+#sfMobileAccountModal .sf-account-menu-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 2;
+}
+
+#sfMobileAccountModal .sf-account-menu-close:focus-visible {
+    outline: 2px solid var(--sf-emerald);
+    outline-offset: 2px;
 }
 
 .sf-modal-circle-close:hover {

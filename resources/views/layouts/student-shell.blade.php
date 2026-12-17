@@ -372,7 +372,7 @@
     {{-- Mobile Centered Account Menu Modal --}}
     <div class="sf-modal-backdrop" id="sfMobileAccountModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Account menu">
         <div class="sf-modal-card is-sm">
-            <div style="padding:18px;border-bottom:1px solid var(--sf-border);display:flex;align-items:center;gap:12px;">
+            <div class="sf-account-menu-header" style="padding:18px 68px 18px 18px;border-bottom:1px solid var(--sf-border);display:flex;align-items:center;gap:12px;">
                 <span class="sf-avatar is-lg">
                     @if($hasCustomAvatar)
                         <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $studentUser->name }}">
@@ -385,6 +385,9 @@
                     <div class="sf-mono" style="font-size:11.5px;color:var(--sf-text-muted);">ID {{ $studentUser->student_number ?: $studentUser->email }}</div>
                 </div>
             </div>
+            <button type="button" class="sf-modal-circle-close sf-account-menu-close" data-close-modal="sfMobileAccountModal" aria-label="Close account menu">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
             <div style="padding:8px;display:flex;flex-direction:column;gap:4px;">
                 <a href="{{ route('profile') }}" class="sf-popover-item" style="padding:11px 12px;font-size:13.5px;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
@@ -407,9 +410,6 @@
                 </button>
             </div>
         </div>
-        <button type="button" class="sf-modal-circle-close" data-close-modal="sfMobileAccountModal" aria-label="Close account menu">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
     </div>
 
     {{-- Logout Confirmation Modal --}}
