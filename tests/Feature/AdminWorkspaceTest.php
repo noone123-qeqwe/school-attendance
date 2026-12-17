@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
+use App\Models\ExcuseSubmission;
 use App\Models\Notification;
 use App\Models\Subject;
 use App\Models\User;
@@ -88,6 +89,9 @@ class AdminWorkspaceTest extends TestCase
         $this->get(route('admin.dashboard'))->assertOk()
             ->assertSee('Attendance trend')
             ->assertSee('100%')
+            ->assertSee('data-counts="1,0,0,0"', false)
+            ->assertSee('data-counts="0,1,0,0"', false)
+            ->assertSee('data-counts="0,0,0,1"', false)
             ->assertSee('Live QR sessions')
             ->assertDontSee('class="admin-metrics"', false)
             ->assertDontSee('Items awaiting review')
@@ -151,6 +155,34 @@ class AdminWorkspaceTest extends TestCase
             $this->get(route($route))->assertRedirect(route('admin.system-update.index', ['tab' => $tab]));
             $this->get(route('admin.system-update.index', ['tab' => $tab]))->assertOk();
         }
+    }
+
+    public function test_operations_queue_and_audit_follow_admin_permissions(): void
+    {
+        $teacher = $this->user('teacher');
+        $attendance = Attendance::create([
+            'user_id' => $teacher->id, 'subject_code' => 'ART101', 'date' => today()->toDateString(),
+            'status' => 'Absent', 'time_in' => '08:00:00',
+        ]);
+        $excuse = ExcuseSubmission::create([
+            'user_id' => $teacher->id, 'attendance_id' => $attendance->id,
+            'status' => 'pending', 'reason' => 'Faculty workshop', 'description' => 'Faculty workshop',
+        ]);
+        $approve = route('admin.excuse.approve', $excuse);
+
+        $this->actingAs($this->user('admin', 'auditor'))->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Recent audit activity')->assertSee('Faculty workshop')
+            ->assertDontSee($approve)->assertDontSee(route('admin.system-health.index'));
+        $this->postJson($approve)->assertForbidden();
+        $this->assertSame('pending', $excuse->fresh()->status);
+
+        $this->flushSession();
+        $this->actingAs($this->user('admin', 'data_entry'))->get(route('admin.dashboard'))->assertOk()
+            ->assertDontSee('Recent audit activity')->assertSee($approve)
+            ->assertSee(route('admin.excuses', ['status' => 'pending']));
+        $this->post($approve)->assertSessionHas('success');
+        $this->assertSame('approved', $excuse->fresh()->status);
+        $this->assertTrue((bool) $attendance->fresh()->excused);
     }
 
     private function user(string $role, ?string $adminRole = null): User

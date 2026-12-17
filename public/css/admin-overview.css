@@ -1,43 +1,131 @@
-.af-operations { container-type: inline-size; overflow-wrap: anywhere; }
-.af-operations .af-kpi-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0,1fr) minmax(0,1fr); gap: 14px; }
-.af-operations .af-kpi-card { padding: 16px; min-width: 0; gap: 10px; }
-.af-operations .af-kpi-label { font-size: 13px; white-space: normal; }
-.af-operations .af-kpi-meta { font-size: 12px; white-space: normal; }
-.af-operations .af-kpi-daily-attendance .af-kpi-val { font-size: 31px; }
-.af-operations .af-kpi-attendance-summary { grid-template-columns: repeat(4,minmax(0,1fr)); }
-.af-operations .af-kpi-attendance-summary small { font-size: 11px; }
-.af-operations .af-kpi-review-links a { font-size: 13px; padding-block: 4px; }
-.af-directory { display: grid; gap: 10px; }
-.af-operations .af-directory .af-kpi-card { flex-direction: row; align-items: center; padding: 12px 16px; flex-wrap: wrap; }
-.af-directory .af-kpi-card .af-kpi-icon { order: -1; }
-.af-directory .af-kpi-card .af-kpi-meta { display: none; }
-.af-directory .af-kpi-card .af-kpi-val { font-size: 20px; }
-.af-operations .af-dashboard-actions, .af-operations .af-card-head, .af-operations .af-feed-row,
-.af-operations .af-filter-pills, .af-operations .af-kpi-bottom { flex-wrap: wrap; }
-.af-operations .af-card-title { font-size: 16px; }
-.af-operations .af-bento-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0,1fr); align-items: start; }
-.af-operations .af-bento-grid > .af-col-6 { grid-column: auto; min-width: 0; }
-.af-operations .af-bento-grid > :only-child { grid-column: 1 / -1; }
-.af-operations .af-year-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
-@container (max-width: 870px) {
-    .af-operations .af-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .af-operations .af-kpi-pending-review { grid-column: auto; }
-    .af-directory { grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .af-operations .af-bento-grid { grid-template-columns: minmax(0,1fr); }
-    .af-operations .af-year-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .af-operations .af-dashboard-actions a, .af-operations .af-link, .af-operations button,
-    .af-operations .af-kpi-review-links a, .af-operations select { min-height: 40px; display: inline-flex; align-items: center; }
+.af-operations { --pad: clamp(14px, 1.55vw, 22px); }
+.af-operations .af-card { min-width: 0; padding: var(--pad); }
+.af-operations .af-snapshot {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(265px, 1fr) minmax(200px, .78fr);
+    background: var(--af-hero-glow);
+    padding: 0;
+}
+.af-snapshot > * { padding: var(--pad); min-width: 0; }
+.af-snapshot > * + * { border-left: 1px solid var(--af-border); }
+.af-snapshot-head, .af-rate, .af-review a, .af-directory a, .af-shortcuts a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.af-snapshot-head { justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+.af-snapshot-head h2, .af-operations .af-card-title {
+    font-size: 16px;
+    letter-spacing: -.02em;
+    margin: 0;
+    font-weight: 650;
+    color: var(--af-text);
+    flex-wrap: wrap;
+}
+.af-snapshot-head time, .af-rate span, .af-operations .af-card-sub, .af-operations .af-feed-meta,
+.af-operations .af-feed-sub, .af-operations .af-trend-summary, .af-operations .af-trend-controls :is(label, select, input) {
+    color: var(--af-text-secondary);
+    font-size: 12px;
+    white-space: normal;
+}
+.af-today, .af-review, .af-directory { display: grid; align-content: space-between; gap: 10px; }
+.af-today { border-radius: inherit; }
+.af-rate { flex-wrap: wrap; gap: 4px 12px; }
+.af-rate strong { font-size: 34px; letter-spacing: -.04em; line-height: 1.15; color: var(--af-text); }
+.af-snapshot a, .af-shortcuts a { color: var(--af-text-soft); text-decoration: none; font-size: 13px; }
+.af-snapshot a:hover, .af-shortcuts a:hover { color: var(--af-text); background: var(--af-hover); }
+.af-review a, .af-directory a { min-height: 44px; border-radius: 8px; }
+.af-review b { margin-left: auto; font-size: 16px; }
+.af-review i, .af-directory i, .af-shortcuts i { color: var(--af-rose); font-size: 16px; }
+.af-snapshot .bi-chevron-right { font-size: 12px; }
+.af-directory { align-content: stretch; gap: 4px; }
+.af-directory a + a { border-top: 1px solid var(--af-border); border-radius: 0; }
+.af-directory span { flex: 1; }
+.af-directory strong { display: block; font-size: 20px; }
+.af-directory small { font-size: 13px; font-weight: 500; color: var(--af-text-secondary); }
+.af-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.af-shortcuts a {
+    flex: 1 1 auto;
+    min-height: 42px;
+    padding: 6px 10px;
+    justify-content: center;
+    border: 1px solid var(--af-border);
+    border-radius: 10px;
+    background: var(--af-surface);
+    font-weight: 550;
+}
+.af-operations .af-dashboard-alert { font-size: 13px; padding-block: 5px; }
+.af-workspace .af-card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.af-workspace .af-filter-pills { grid-column: 1 / -1; }
+.af-operations .af-link { min-height: 40px; font-size: 12px; }
+.af-workspace { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); gap: 14px; }
+.af-workspace .af-stack { min-width: 0; }
+.af-operations .af-trend-controls { align-items: center; }
+.af-operations .af-trend-controls :is(input, select, button) { min-height: 40px; color: var(--af-text); }
+.af-operations .af-trend-custom-dates { flex-basis: 100%; }
+.af-operations .af-trend-summary { gap: 5px 14px; }
+.af-operations .af-trend-bars { grid-template-columns: repeat(var(--days, 7), minmax(0, 1fr)); gap: 3px; }
+.af-operations .af-trend-bars.is-extended { grid-template-columns: repeat(var(--days), minmax(54px, 1fr)); }
+.af-day {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    background: none;
+    border: 0;
+    border-radius: 9px;
+    width: 100%;
+    padding: 8px 0;
+    color: var(--af-text);
+}
+.af-operations .af-day:focus-visible { outline-offset: -2px; }
+.af-day:hover, .af-day[aria-pressed="true"] { background: var(--af-hover); }
+.af-day[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--af-border-accent); }
+.af-day .af-trend-track { height: 100px; width: 65%; max-width: 40px; padding: 0; border: 0; }
+.af-day .af-trend-day, .af-day .af-trend-val { font-size: 12px; color: var(--af-text-soft); }
+.af-day .af-trend-val { font-family: inherit; }
+.af-operations .af-filter-pills { flex-basis: 100%; }
+.af-operations .af-filter-pill { height: auto; min-height: 40px; font-size: 12px; border-radius: 9px; }
+.af-operations .af-feed-title { font-size: 14px; }
+.af-operations .af-feed-right { flex-wrap: wrap; width: auto; }
+.af-operations .af-feed-right .af-btn { min-height: 40px; }
+.af-operations .af-year-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.af-operations :is(.af-year-head, .af-year-foot) { flex-wrap: wrap; }
+@container (max-width: 880px) {
+    .af-operations .af-snapshot { grid-template-columns: minmax(0, 1.25fr) minmax(250px, 1fr); }
+    .af-snapshot .af-directory { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; border-left: 0; border-top: 1px solid var(--af-border); padding-block: 8px; }
+    .af-directory a + a { border: 0; }
+    .af-directory span { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; justify-content: space-between; }
+    .af-workspace { grid-template-columns: minmax(0, 1fr); }
+    .af-work-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items: start; }
+    .af-operations .af-year-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .af-operations .af-link, .af-operations .af-filter-pill, .af-operations .af-feed-right .af-btn,
+    .af-operations .af-trend-controls :is(input, select, button), .af-shortcuts a { min-height: 44px; }
 }
 @container (max-width: 640px) {
-    .af-operations .af-kpi-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
-    .af-operations .af-kpi-card .af-kpi-bottom { flex-direction: row; align-items: center; }
-    .af-operations .af-kpi-review-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-    .af-operations .af-directory .af-kpi-card { padding: 10px; gap: 6px; }
-    .af-operations .af-directory .af-kpi-icon { display: none; }
-    .af-operations .af-dashboard-actions { gap: 6px; }
-    .af-operations .af-dashboard-actions-label { width: 100%; }
-    .af-operations .af-year-head, .af-operations .af-year-foot { flex-wrap: wrap; }
+    .af-operations .af-snapshot { grid-template-columns: minmax(0, 1fr); }
+    .af-snapshot .af-review { border: 0; border-top: 1px solid var(--af-border); gap: 0; padding-block: 12px 4px; }
+    .af-directory i:first-child { display: none; }
+    .af-directory a { gap: 4px; font-size: 12px; }
+    .af-operations .af-dashboard-alert { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; }
+    .af-operations .af-dashboard-alert .af-link { grid-column: 2; margin: 0; }
+    .af-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); order: 1; }
+    .af-shortcuts a { padding: 4px; gap: 6px; font-size: 12px; }
+    .af-shortcuts a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .af-operations .af-card-head { gap: 4px 10px; }
+    .af-operations .af-trend-controls > label { flex-basis: auto; }
+    .af-operations .af-trend-controls select { width: auto; flex: 1; }
+    .af-operations .af-trend-summary { gap: 5px 10px; }
+    .af-day .af-trend-val, .af-day .af-trend-day { font-size: 11px; }
+    .af-operations .af-filter-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .af-operations .af-feed-row { flex-wrap: wrap; gap: 8px; }
+    .af-operations .af-feed-main { flex-basis: min(100%, 164px); }
 }
 @container (max-width: 360px) {
-    .af-operations .af-year-grid { grid-template-columns: minmax(0,1fr); }
+    .af-operations .af-year-grid { grid-template-columns: minmax(0, 1fr); }
+    .af-operations .af-year-tile { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+    .af-operations .af-year-head, .af-operations .af-year-track { grid-column: 1 / -1; }
+    .af-operations .af-year-foot { margin: 0; }
+    .af-rate strong { font-size: 29px; }
+    .af-operations .af-shortcuts i { display: none; }
+    .af-operations .af-day .af-trend-val { letter-spacing: -.04em; }
 }

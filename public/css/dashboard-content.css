@@ -1,0 +1,31 @@
+/* Shared only by dashboard content. All colors come from the portal tokens. */
+.dashboard-content {
+    container-type: inline-size;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.dashboard-content :is(a, button, input, select, summary):focus-visible {
+    outline: 2px solid var(--oc-accent);
+    outline-offset: 2px;
+}
+.dashboard-content .overview-distribution {
+    display: flex;
+    gap: 2px;
+    height: 7px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: var(--oc-hover);
+}
+.dashboard-content .overview-counts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    color: var(--oc-text-secondary);
+    font-size: 12px;
+}
+.overview-counts b { display: block; font-size: 16px; color: var(--status); }
+.overview-distribution span { background: var(--status); }
+:is(.overview-distribution, .overview-counts) .is-present { --status: var(--oc-emerald); }
+:is(.overview-distribution, .overview-counts) .is-late { --status: var(--oc-amber-text); }
+:is(.overview-distribution, .overview-counts) .is-excused { --status: var(--oc-sky); }
+:is(.overview-distribution, .overview-counts) .is-absent { --status: var(--oc-danger); }
