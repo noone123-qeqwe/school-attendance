@@ -692,7 +692,8 @@ class TeacherDashboardRedesignTest extends TestCase
         $html = $response->getContent();
         $this->assertStringContainsString('No classes assigned yet', $html);
         $this->assertStringContainsString('Add First Class', $html);
-        $this->assertStringContainsString('No student attendance records logged in the last 7 days.', $html);
+        $this->assertStringNotContainsString('Attendance Overview', $html);
+        $this->assertStringContainsString('No recent student attendance entries recorded yet.', $html);
         $this->assertStringContainsString('All enrolled students are within attendance thresholds', $html);
         $this->assertStringContainsString('No upcoming meetings, exams, or school holidays in the next 30 days.', $html);
         $this->assertStringContainsString('All caught up', $html);

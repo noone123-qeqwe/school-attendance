@@ -35,19 +35,6 @@
         : ($overallRateVal >= 80 ? 'Healthy' : ($overallRateVal >= 65 ? 'Caution' : 'Low'));
     $trendDelta = $attendanceTrendDelta ?? null;
 
-    $todaySummary = $todayAttendanceSummary ?? [
-        'present' => 0,
-        'late' => 0,
-        'excused' => 0,
-        'absent' => 0,
-        'recorded' => 0,
-        'attended' => 0,
-        'rate' => null,
-    ];
-    $weeklyTrendList = collect($weeklyTrend ?? []);
-    $weeklyMaxVal = max(1, (int) ($weeklyMaxRecorded ?? 0));
-    $hasWeeklyData = (int) ($weeklyMaxRecorded ?? 0) > 0;
-    $classComparisonList = collect($classComparison ?? []);
     $lowClassesList = collect($lowAttendanceClasses ?? []);
 
     $pendingExcusesVal = (int) ($pendingExcuses ?? 0);
@@ -70,15 +57,6 @@
         ? route('teacher.corrections')
         : route('teacher.excuse.reviews');
 
-    // Pick initial selected day for 7-day trend inspector (latest day with data, else target day)
-    $selectedTrendIndex = $weeklyTrendList->count() - 1;
-    for ($ti = $weeklyTrendList->count() - 1; $ti >= 0; $ti--) {
-        if ((int) ($weeklyTrendList[$ti]['recorded'] ?? 0) > 0) {
-            $selectedTrendIndex = $ti;
-            break;
-        }
-    }
-    $initialTrendDay = $weeklyTrendList->get($selectedTrendIndex);
 @endphp
 
 <div class="tf-dash-stack" data-teacher-name="{{ $teacherUser->name }}">
@@ -315,7 +293,7 @@
 
     {{-- ── 6. Asymmetric Two-Column Workspace (Left Main + Right Priority Rail) --}}
     <div class="tf-dash-grid tf-dash-exec-grid">
-        {{-- LEFT MAIN COLUMN: Teaching Schedule, Attendance Overview & Trends, Recent Activity --}}
+        {{-- LEFT MAIN COLUMN: Teaching Schedule & Recent Activity --}}
         <div class="tf-dash-main">
             {{-- 6A. Teaching Schedule with Interactive Today / Upcoming / All Tabs --}}
             <section class="tf-card tf-schedule-card" aria-labelledby="teacherTodayHeading">
@@ -478,182 +456,7 @@
                 </div>
             </section>
 
-            {{-- 6B. Attendance Overview (Today's Breakdown + Tabbed 7-Day Trend / By Class) --}}
-            <section class="tf-card tf-analytics-card" aria-labelledby="attendanceOverviewHeading">
-                <div class="tf-sched-header">
-                    <div class="tf-sched-header-top">
-                        <h2 id="attendanceOverviewHeading" class="tf-card-title">Attendance Overview</h2>
-                        <a href="{{ route('teacher.reports') }}" class="tf-link-accent">Full reports &rarr;</a>
-                    </div>
-
-                    <div class="tf-sched-tabs" role="tablist" aria-label="Attendance analytics view">
-                        <button type="button"
-                                class="tf-sched-tab is-active"
-                                role="tab"
-                                aria-selected="true"
-                                data-analytics-tab="trend">
-                            7-Day Trend
-                        </button>
-                        <button type="button"
-                                class="tf-sched-tab"
-                                role="tab"
-                                aria-selected="false"
-                                data-analytics-tab="classes">
-                            By Class ({{ $totalClassesCountVal }})
-                        </button>
-                    </div>
-                </div>
-
-                {{-- Today's Attendance Breakdown Tiles --}}
-                <div class="tf-today-breakdown" aria-label="Today's attendance breakdown">
-                    <a href="{{ route('teacher.reports', ['date' => $targetDateStr, 'status' => 'present']) }}" class="tf-stat-pill is-emerald">
-                        <span class="tf-stat-pill-label">Present</span>
-                        <span class="tf-stat-pill-val tf-mono">{{ $todaySummary['present'] }}</span>
-                    </a>
-                    <a href="{{ route('teacher.reports', ['date' => $targetDateStr, 'status' => 'late']) }}" class="tf-stat-pill is-amber">
-                        <span class="tf-stat-pill-label">Late</span>
-                        <span class="tf-stat-pill-val tf-mono">{{ $todaySummary['late'] }}</span>
-                    </a>
-                    <a href="{{ route('teacher.reports', ['date' => $targetDateStr, 'status' => 'excused']) }}" class="tf-stat-pill is-sky">
-                        <span class="tf-stat-pill-label">Excused</span>
-                        <span class="tf-stat-pill-val tf-mono">{{ $todaySummary['excused'] }}</span>
-                    </a>
-                    <a href="{{ route('teacher.reports', ['date' => $targetDateStr, 'status' => 'absent']) }}" class="tf-stat-pill is-danger">
-                        <span class="tf-stat-pill-label">Absent</span>
-                        <span class="tf-stat-pill-val tf-mono">{{ $todaySummary['absent'] }}</span>
-                    </a>
-                    <a href="{{ route('teacher.reports', ['date' => $targetDateStr]) }}" class="tf-stat-pill is-rate">
-                        <span class="tf-stat-pill-label">{{ ($isViewingToday ?? true) ? "Today's Rate" : $targetCarbon->format('M j') . ' Rate' }}</span>
-                        <span class="tf-stat-pill-val tf-mono">{{ $todaySummary['rate'] !== null ? number_format($todaySummary['rate'], 1) . '%' : '—' }}</span>
-                    </a>
-                </div>
-
-                {{-- Panel 1: 7-Day Daily Attendance Trend --}}
-                <div class="tf-analytics-panel" data-analytics-panel="trend">
-                    @if($hasWeeklyData)
-                        <div class="tf-trend-chart" role="group" aria-label="Last 7 days attendance counts">
-                            @foreach($weeklyTrendList as $idx => $day)
-                                @php
-                                    $rec = (int) $day['recorded'];
-                                    $barPct = $rec > 0 ? max(10, (int) round(($rec / $weeklyMaxVal) * 100)) : 0;
-                                    $pPct = $rec > 0 ? ($day['present'] / $rec) * 100 : 0;
-                                    $lPct = $rec > 0 ? ($day['late'] / $rec) * 100 : 0;
-                                    $ePct = $rec > 0 ? ($day['excused'] / $rec) * 100 : 0;
-                                    $aPct = $rec > 0 ? ($day['absent'] / $rec) * 100 : 0;
-                                    $isSelectedDay = ($idx === $selectedTrendIndex);
-                                @endphp
-                                <button type="button"
-                                        class="tf-trend-col {{ $day['is_today'] ? 'is-today' : '' }} {{ $isSelectedDay ? 'is-selected' : '' }}"
-                                        data-trend-day
-                                        data-date-label="{{ $day['day_short'] }}, {{ $day['date_short'] }}"
-                                        data-rate="{{ $day['rate'] !== null ? $day['rate'] . '%' : 'No logs' }}"
-                                        data-present="{{ $day['present'] }}"
-                                        data-late="{{ $day['late'] }}"
-                                        data-excused="{{ $day['excused'] }}"
-                                        data-absent="{{ $day['absent'] }}"
-                                        data-recorded="{{ $rec }}"
-                                        aria-pressed="{{ $isSelectedDay ? 'true' : 'false' }}">
-                                    <span class="tf-trend-rate tf-mono">{{ $day['rate'] !== null ? $day['rate'] . '%' : '—' }}</span>
-                                    <span class="tf-trend-bar-track" aria-hidden="true">
-                                        @if($rec > 0)
-                                            <span class="tf-trend-bar-stack" style="height: {{ $barPct }}%;">
-                                                @if($day['absent'] > 0)
-                                                    <span class="tf-trend-seg is-absent" style="height: {{ number_format($aPct, 2) }}%;"></span>
-                                                @endif
-                                                @if($day['excused'] > 0)
-                                                    <span class="tf-trend-seg is-excused" style="height: {{ number_format($ePct, 2) }}%;"></span>
-                                                @endif
-                                                @if($day['late'] > 0)
-                                                    <span class="tf-trend-seg is-late" style="height: {{ number_format($lPct, 2) }}%;"></span>
-                                                @endif
-                                                @if($day['present'] > 0)
-                                                    <span class="tf-trend-seg is-present" style="height: {{ number_format($pPct, 2) }}%;"></span>
-                                                @endif
-                                            </span>
-                                        @else
-                                            <span class="tf-trend-bar-empty"></span>
-                                        @endif
-                                    </span>
-                                    <span class="tf-trend-day">{{ $day['day_short'] }}</span>
-                                    <span class="tf-trend-date tf-mono">{{ $day['date_short'] }}</span>
-                                </button>
-                            @endforeach
-                        </div>
-
-                        <div class="tf-trend-footer">
-                            <div class="tf-trend-inspector" id="trendDayInspector" aria-live="polite">
-                                @if($initialTrendDay)
-                                    <strong>{{ $initialTrendDay['day_short'] }}, {{ $initialTrendDay['date_short'] }}</strong>
-                                    <span aria-hidden="true">&middot;</span>
-                                    <span class="tf-mono">{{ $initialTrendDay['rate'] !== null ? $initialTrendDay['rate'] . '%' : 'No logs' }}</span>
-                                    <span aria-hidden="true">&middot;</span>
-                                    <span>{{ $initialTrendDay['present'] }} present, {{ $initialTrendDay['late'] }} late, {{ $initialTrendDay['excused'] }} excused, {{ $initialTrendDay['absent'] }} absent</span>
-                                @endif
-                            </div>
-                            <div class="tf-trend-legend" aria-hidden="true">
-                                <span><i class="tf-dot is-present"></i>Present</span>
-                                <span><i class="tf-dot is-late"></i>Late</span>
-                                <span><i class="tf-dot is-excused"></i>Excused</span>
-                                <span><i class="tf-dot is-absent"></i>Absent</span>
-                            </div>
-                        </div>
-                    @else
-                        <div class="tf-analytics-empty">
-                            No student attendance records logged in the last 7 days. Start a QR session or log class attendance to see daily trends.
-                        </div>
-                    @endif
-                </div>
-
-                {{-- Panel 2: Per-Class Attendance Comparison --}}
-                <div class="tf-analytics-panel" data-analytics-panel="classes" hidden>
-                    @if($classComparisonList->isNotEmpty())
-                        <div class="tf-class-compare-list">
-                            @foreach($classComparisonList as $clsComp)
-                                @php
-                                    $cRate = $clsComp['overall_rate'];
-                                    $cTone = $cRate === null
-                                        ? 'muted'
-                                        : ($cRate >= 80 ? 'emerald' : ($cRate >= 65 ? 'amber' : 'danger'));
-                                @endphp
-                                <a href="{{ route('teacher.classroom.show', ['subjectCode' => $clsComp['code'], 'tab' => 'records']) }}" class="tf-compare-row">
-                                    <div class="tf-compare-top">
-                                        <div class="tf-compare-title">
-                                            <span class="tf-code-pill">{{ $clsComp['code'] }}</span>
-                                            <span class="tf-compare-name">{{ $clsComp['name'] }}</span>
-                                            @if(!empty($clsComp['section']))
-                                                <span class="tf-compare-sec">Sec {{ $clsComp['section'] }}</span>
-                                            @endif
-                                        </div>
-                                        <div class="tf-compare-metrics">
-                                            <span class="tf-compare-rate tf-mono is-{{ $cTone }}">
-                                                {{ $cRate !== null ? $cRate . '%' : '—' }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div class="tf-compare-bar-track" aria-hidden="true">
-                                        <div class="tf-compare-bar-fill is-{{ $cTone }}" style="width: {{ $cRate !== null ? $cRate : 0 }}%;"></div>
-                                    </div>
-                                    <div class="tf-compare-meta">
-                                        <span>{{ $clsComp['roster_count'] }} {{ \Illuminate\Support\Str::plural('student', $clsComp['roster_count']) }}</span>
-                                        <span aria-hidden="true">&middot;</span>
-                                        <span>{{ $clsComp['session_days'] }} {{ \Illuminate\Support\Str::plural('session day', $clsComp['session_days']) }}</span>
-                                        @if($clsComp['unexcused_absent'] > 0)
-                                            <span aria-hidden="true">&middot;</span>
-                                            <span class="is-danger-text">{{ $clsComp['unexcused_absent'] }} unexcused {{ \Illuminate\Support\Str::plural('absence', $clsComp['unexcused_absent']) }}</span>
-                                        @endif
-                                    </div>
-                                </a>
-                            @endforeach
-                        </div>
-                    @else
-                        <div class="tf-analytics-empty">
-                            No classes assigned yet. Add a class to compare attendance performance across subjects.
-                        </div>
-                    @endif
-                </div>
-            </section>
-
-            {{-- 6C. Recent Attendance Activity --}}
+            {{-- 6B. Recent Attendance Activity --}}
             <section class="tf-card tf-activity-card" aria-labelledby="recentActivityHeading">
                 <div class="tf-rail-head">
                     <h2 id="recentActivityHeading" class="tf-rail-title">Recent Attendance Activity</h2>
@@ -1037,68 +840,6 @@
             applyTab(tabButtons[nextIdx].dataset.schedTab);
         });
     });
-})();
-
-// Attendance Overview tabs (7-Day Trend / By Class) + interactive day breakdown inspector
-(function () {
-    const tabBtns = Array.from(document.querySelectorAll('[data-analytics-tab]'));
-    const panels = Array.from(document.querySelectorAll('[data-analytics-panel]'));
-    if (tabBtns.length && panels.length) {
-        function selectPanel(target) {
-            tabBtns.forEach((btn) => {
-                const active = btn.dataset.analyticsTab === target;
-                btn.classList.toggle('is-active', active);
-                btn.setAttribute('aria-selected', active ? 'true' : 'false');
-            });
-            panels.forEach((panel) => {
-                panel.hidden = panel.dataset.analyticsPanel !== target;
-            });
-        }
-        tabBtns.forEach((btn, idx) => {
-            btn.addEventListener('click', () => selectPanel(btn.dataset.analyticsTab));
-            btn.addEventListener('keydown', (e) => {
-                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-                e.preventDefault();
-                const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabBtns.length) % tabBtns.length;
-                tabBtns[nextIdx].focus();
-                selectPanel(tabBtns[nextIdx].dataset.analyticsTab);
-            });
-        });
-    }
-
-    const dayBtns = Array.from(document.querySelectorAll('[data-trend-day]'));
-    const inspector = document.getElementById('trendDayInspector');
-    if (dayBtns.length && inspector) {
-        function showDay(btn) {
-            dayBtns.forEach((b) => {
-                const active = b === btn;
-                b.classList.toggle('is-selected', active);
-                b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-            const label = btn.dataset.dateLabel || '';
-            const rate = btn.dataset.rate || 'No logs';
-            const p = btn.dataset.present || '0';
-            const l = btn.dataset.late || '0';
-            const ex = btn.dataset.excused || '0';
-            const a = btn.dataset.absent || '0';
-            inspector.textContent = '';
-            const strong = document.createElement('strong');
-            strong.textContent = label;
-            const sep1 = document.createElement('span');
-            sep1.setAttribute('aria-hidden', 'true');
-            sep1.textContent = ' · ';
-            const rateSpan = document.createElement('span');
-            rateSpan.className = 'tf-mono';
-            rateSpan.textContent = rate;
-            const sep2 = document.createElement('span');
-            sep2.setAttribute('aria-hidden', 'true');
-            sep2.textContent = ' · ';
-            const detail = document.createElement('span');
-            detail.textContent = `${p} present, ${l} late, ${ex} excused, ${a} absent`;
-            inspector.append(strong, sep1, rateSpan, sep2, detail);
-        }
-        dayBtns.forEach((btn) => btn.addEventListener('click', () => showDay(btn)));
-    }
 })();
 
 // Guard inline Dashboard excuse Approve / Decline forms via AJAX (endpoints return JSON)
