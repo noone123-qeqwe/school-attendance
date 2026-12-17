@@ -148,10 +148,8 @@ function loadAdminFrontend(opts = {}) {
     const windowObj = {
         location: { origin: 'https://campus.test', pathname: '/admin/dashboard', search: '' },
         innerHeight: 800,
-        matchMedia: (query) => ({
-            matches: query === '(min-width: 768px) and (max-width: 1023.98px)'
-                ? Boolean(opts.isCompactDesktop)
-                : opts.isDesktop !== false,
+        matchMedia: () => ({
+            matches: opts.isDesktop !== false,
         }),
         getComputedStyle: () => ({ display: 'flex', visibility: 'visible' }),
         requestAnimationFrame: (cb) => cb(),
@@ -254,15 +252,15 @@ test('sidebarMini syncs aria-expanded and writes unified true/false on desktop',
     assert.equal(env.storage.get('sidebarMini'), 'false');
 });
 
-test('sidebar defaults to a compact rail on tablet widths and remains user-expandable', () => {
-    const env = loadAdminFrontend({ isDesktop: true, isCompactDesktop: true });
-    assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), true);
-    assert.equal(env.sidebarBtn.getAttribute('aria-expanded'), 'false');
-
-    env.sidebarBtn.dispatch('click');
+test('sidebar stays expanded by default on desktop and tablet widths unless saved collapsed', () => {
+    const env = loadAdminFrontend({ isDesktop: true });
     assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), false);
     assert.equal(env.sidebarBtn.getAttribute('aria-expanded'), 'true');
-    assert.equal(env.storage.get('sidebarMini'), 'false');
+
+    env.sidebarBtn.dispatch('click');
+    assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), true);
+    assert.equal(env.sidebarBtn.getAttribute('aria-expanded'), 'false');
+    assert.equal(env.storage.get('sidebarMini'), 'true');
 });
 
 test('nav progress bar skips CSV/PDF/export URLs so downloads never hang', () => {

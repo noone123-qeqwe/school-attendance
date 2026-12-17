@@ -234,9 +234,13 @@ class UnifiedPortalSidebarTest extends TestCase
             'font-size: 14px;',
             '--oc-nav-active-bg',
             'box-shadow: inset 2px 0 0 var(--oc-accent, #D8BEC4);',
+            '@media (pointer: coarse)',
+            '.sf-sidebar-toggle, .af-sidebar-collapse-btn, .tf-sidebar-toggle, .pf-sidebar-toggle',
             '@media (max-width: 767.98px)',
         ] as $needle) {
             $this->assertStringContainsString($needle, $css);
         }
+
+        $this->assertStringNotContainsString('body.af-sidebar-collapsed #sidebar.oc-sidebar .af-nav-link[data-has-badge="1"]::after', $css);
     }
 }

@@ -1,6 +1,7 @@
 /* ==========================================================================
    Smart Classroom Attendance — Unified Portal Sidebar Design System
-   Single Source of Truth derived from the Student Dashboard Sidebar.
+   Single Source of Truth matching the Teacher portal sidebar
+   (240px desktop, 232px at 768px–1360px, 72px collapsed).
    Standardizes sidebar layout, typography, colors, icons, hover/active states,
    collapsed mini rail, account footer/popover, and responsive behavior across
    Student, Admin, Teacher/Instructor, and Parent/Guardian portals.
@@ -148,6 +149,13 @@ body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf
     width: 16px;
     height: 16px;
     flex-shrink: 0;
+}
+
+@media (pointer: coarse) {
+    #sidebar.oc-sidebar :is(.sf-sidebar-toggle, .af-sidebar-collapse-btn, .tf-sidebar-toggle, .pf-sidebar-toggle) {
+        min-width: 44px;
+        min-height: 44px;
+    }
 }
 
 /* ── Settings Mode Back Link ─────────────────────────────────────────────── */
@@ -569,19 +577,6 @@ body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf
 body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf-sidebar-collapsed)
     #sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item)[data-has-badge]::after {
     content: none;
-}
-
-/* Keep admin attention badges discoverable in its collapsed icon rail. */
-body.af-sidebar-collapsed #sidebar.oc-sidebar .af-nav-link[data-has-badge="1"]::after {
-    content: "";
-    position: absolute;
-    top: 7px;
-    right: 8px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--oc-accent, #D8BEC4);
-    box-shadow: 0 0 8px rgba(216, 190, 196, 0.75);
 }
 
 #sidebar.oc-sidebar.collapsed :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back),

@@ -196,7 +196,8 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/admin-frontend.js', $adminHtml);
         $adminFrontendCss = file_get_contents(public_path('css/admin-frontend.css'));
         $this->assertIsString($adminFrontendCss);
-        $this->assertStringContainsString('--af-sidebar-w: var(--oc-sidebar-w, 256px);', $adminFrontendCss);
+        $this->assertStringContainsString('--af-sidebar-w: var(--oc-sidebar-w, 240px);', $adminFrontendCss);
+        $this->assertStringContainsString('--af-sidebar-w: var(--oc-sidebar-w, 232px);', $adminFrontendCss);
         $this->assertStringContainsString('--af-sidebar-mini-w: var(--oc-sidebar-mini-w, 72px);', $adminFrontendCss);
         $this->assertStringContainsString('--af-topbar-h: 56px;', $adminFrontendCss);
 
@@ -204,7 +205,7 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertIsString($portalSidebarCss);
         $this->assertStringContainsString('--oc-sidebar-w: 240px;', $portalSidebarCss);
         $this->assertStringContainsString('--oc-sidebar-w: 232px;', $portalSidebarCss);
-        $this->assertStringContainsString('body.af-sidebar-collapsed #sidebar.oc-sidebar .af-nav-link[data-has-badge="1"]::after', $portalSidebarCss);
+        $this->assertStringNotContainsString('body.af-sidebar-collapsed #sidebar.oc-sidebar .af-nav-link[data-has-badge="1"]::after', $portalSidebarCss);
 
         $this->flushSession();
         $student = $this->createSyntheticUser('student');

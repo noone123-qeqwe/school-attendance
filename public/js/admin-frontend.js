@@ -9,7 +9,6 @@
     const THEME_KEY = 'admin_portal_theme';
     const SIDEBAR_KEY = 'sidebarMini';
     const DESKTOP_MQ = '(min-width: 768px)';
-    const COMPACT_DESKTOP_MQ = '(min-width: 768px) and (max-width: 1023.98px)';
     const EXPORT_URL_RE = /\/(export|csv|xlsx|excel|pdf|download|template)(\b|\/|\?|$)/i;
     const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -211,10 +210,10 @@
         const readSidebarPreference = () => {
             try {
                 const saved = localStorage.getItem(SIDEBAR_KEY);
-                if (saved === 'true' || saved === '1') return true;
-                if (saved === 'false' || saved === '0') return false;
-            } catch (e) {}
-            return window.matchMedia(COMPACT_DESKTOP_MQ).matches;
+                return saved === 'true' || saved === '1';
+            } catch (e) {
+                return false;
+            }
         };
 
         // Wire confirm modal buttons
@@ -303,14 +302,6 @@
                 collapseBtn.setAttribute('aria-label', label);
                 collapseBtn.setAttribute('title', label);
             }
-            document.querySelectorAll('#sidebar .af-nav-link, #sidebar .af-nav-back').forEach((link) => {
-                const title = link.getAttribute('data-title') || link.textContent.trim();
-                if (applied && title) {
-                    link.setAttribute('title', title);
-                } else {
-                    link.removeAttribute('title');
-                }
-            });
         };
 
         window.applyMini = syncSidebarUi;
