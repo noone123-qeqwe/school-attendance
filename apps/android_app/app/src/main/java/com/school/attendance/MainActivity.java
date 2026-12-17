@@ -1651,6 +1651,17 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @android.webkit.JavascriptInterface
+        public String getFingerprintSensorCapabilities() {
+            try {
+                return new com.school.attendance.biometrics.enrollment.AndroidPublicBiometricSubsystem(MainActivity.this)
+                        .probeCapabilities()
+                        .toJsonString();
+            } catch (Exception ex) {
+                return "{\"technology\":\"UNKNOWN_OR_UNDISCLOSED\",\"hardware_present\":false,\"disclosed_by_platform\":false,\"exposes_multi_sample_enrollment\":false}";
+            }
+        }
+
+        @android.webkit.JavascriptInterface
         public boolean hasLocalPasskey() {
             String host = APP_ORIGIN.getHost();
             return host != null && findLatestKeystoreEntry(host) != null;
