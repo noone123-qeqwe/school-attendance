@@ -410,7 +410,7 @@
         <div class="sf-settings-head">
             <div>
                 <h2>Biometrics</h2>
-                <p>Configure fingerprint and facial verification for sign-in and classroom check-ins</p>
+                <p>Manage device unlock and face verification for sign-in and classroom check-ins.</p>
             </div>
             <span class="sf-pill {{ $activeBioCount > 0 ? 'is-emerald' : '' }} sf-mono">{{ $activeBioCount }} of 2 active</span>
         </div>
@@ -426,9 +426,9 @@
                     </span>
                 </div>
                 <div>
-                    <h3 style="margin:0 0 4px;font-size:14.5px;font-weight:700;color:var(--sf-text);">Fingerprint Verification</h3>
+                    <h3 style="margin:0 0 4px;font-size:14.5px;font-weight:700;color:var(--sf-text);">Fingerprint &amp; Device Unlock</h3>
                     <p style="margin:0;font-size:12px;color:var(--sf-text-secondary);line-height:1.5;">
-                        Use your device’s fingerprint or built-in biometric verification for fast sign-in and attendance checks.
+                        Confirm your identity with the unlock method supported by this device.
                     </p>
                 </div>
                 @if(isset($activePasskeys) && $activePasskeys->isNotEmpty())
@@ -441,7 +441,7 @@
                     </div>
                 @endif
                 <a id="studentFingerprintRegistrationLink" href="{{ route('settings.biometrics.fingerprint') }}" class="sf-btn sf-btn-primary sf-btn-block" style="margin-top:auto;">
-                    {{ $activePasskeysCount > 0 ? 'Manage Fingerprint' : 'Register Fingerprint' }}
+                    {{ $activePasskeysCount > 0 ? 'Manage devices' : 'Register this device' }}
                 </a>
             </div>
 

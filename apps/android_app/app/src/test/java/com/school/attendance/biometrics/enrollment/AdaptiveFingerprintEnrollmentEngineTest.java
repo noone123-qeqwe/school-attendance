@@ -32,6 +32,10 @@ public final class AdaptiveFingerprintEnrollmentEngineTest {
                 AdaptiveFingerprintEnrollmentEngineTest::testErrorHandlingAndSingleAbortOnInterruption,
                 AdaptiveFingerprintEnrollmentEngineTest::testRejectsUnconfirmedTemplateStorage,
                 AdaptiveFingerprintEnrollmentEngineTest::testNoRawBiometricByteArraysInPublicContracts,
+                AdaptiveFingerprintEnrollmentEngineTest::testVerificationAdapters,
+                AdaptiveFingerprintEnrollmentEngineTest::testVerificationUsesEnrolledReader,
+                AdaptiveFingerprintEnrollmentEngineTest::testBlockedVerification,
+                AdaptiveFingerprintEnrollmentEngineTest::testForeignSampleRejected,
                 AdaptiveFingerprintEnrollmentEngineTest::testCapabilityProfileJsonEscaping
         };
 
@@ -227,6 +231,11 @@ public final class AdaptiveFingerprintEnrollmentEngineTest {
         assertEquals(EnrollmentErrorCode.UNSUPPORTED_BY_APPLICATION_SANDBOX, result.getErrorCode(), "sandbox code");
         assertEquals(0, beginCalls.get(), "no session started");
         assertEquals(0, result.getSamplesAccepted(), "no fabricated samples");
+
+        EnrollmentResult firstSetup = new AdaptiveFingerprintEnrollmentEngine(
+                stubSandboxedSubsystem(true, EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED)).enroll(null, null);
+        assertEquals(EnrollmentResult.Status.DELEGATED_TO_OS_SUBSYSTEM, firstSetup.getStatus(),
+                "lack of enrollment should allow system setup");
     }
 
     private static void testEnginePrefersEnrollmentCapableAdapterOverSandboxedPlatform() {
@@ -307,6 +316,78 @@ public final class AdaptiveFingerprintEnrollmentEngineTest {
                 assertTrue(field.getType() != byte[].class, cls.getSimpleName() + "." + field.getName() + " must not store byte[]");
             }
         }
+    }
+
+    private static void testVerificationAdapters() {
+        Set<String> guidance = new HashSet<>();
+        for (FingerprintSensorTechnology technology : FingerprintSensorTechnology.values()) {
+            boolean known = technology != FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED;
+            SensorCapabilityProfile profile = SensorCapabilityProfile.builder(technology)
+                    .disclosedByPlatform(known).hardwarePresent(true).hasEnrolledBiometrics(true)
+                    .nativeAcquisitionMethod(known ? "driver-defined" : null).build();
+            AdaptiveFingerprintEnrollmentEngine engine = new AdaptiveFingerprintEnrollmentEngine(
+                    new ScriptedSubsystem(profile, Collections.emptyList(), Collections.emptyList(), false));
+            AtomicInteger calls = new AtomicInteger();
+            try {
+                engine.beginVerification((subsystem, selected, instruction) -> {
+                    assertEquals(profile, selected, "use the probed profile");
+                    assertTrue(!instruction.isEmpty(), "provide placement guidance");
+                    guidance.add(instruction);
+                    calls.incrementAndGet();
+                });
+            } catch (BiometricSubsystemException e) {
+                throw new AssertionError(e);
+            }
+            assertEquals(1, calls.get(), "one trusted prompt");
+        }
+        assertEquals(5, guidance.size(), "four technologies plus generic verification");
+    }
+
+    private static void testVerificationUsesEnrolledReader() {
+        TrustedBiometricSubsystem scanner = new ScriptedSubsystem(
+                profileFor(FingerprintSensorTechnology.OPTICAL_SURFACE, "glass", true),
+                Collections.emptyList(), Collections.emptyList(), false);
+        SensorCapabilityProfile enrolled = SensorCapabilityProfile.builder(FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED)
+                .hardwarePresent(true).hasEnrolledBiometrics(true).build();
+        TrustedBiometricSubsystem platform = new ScriptedSubsystem(
+                enrolled, Collections.emptyList(), Collections.emptyList(), false);
+        AdaptiveFingerprintEnrollmentEngine engine = new AdaptiveFingerprintEnrollmentEngine(
+                Arrays.asList(scanner, platform));
+        assertEquals(scanner, engine.inspectDeviceCapabilities().getSubsystem(), "enrollment provider");
+        AtomicInteger prompts = new AtomicInteger();
+        try {
+            engine.beginVerification((subsystem, profile, hint) -> {
+                assertEquals(platform, subsystem, "use the enrolled provider for verification");
+                assertEquals(enrolled, profile, "pass the same provider's profile");
+                prompts.incrementAndGet();
+            });
+        } catch (BiometricSubsystemException e) {
+            throw new AssertionError(e);
+        }
+        assertEquals(1, prompts.get(), "one prompt on the enrolled reader");
+    }
+
+    private static void testBlockedVerification() {
+        for (EnrollmentErrorCode error : Arrays.asList(EnrollmentErrorCode.LOCKOUT,
+                EnrollmentErrorCode.SECURITY_UPDATE_REQUIRED, EnrollmentErrorCode.STRONG_BIOMETRIC_REQUIRED,
+                EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED, EnrollmentErrorCode.HARDWARE_UNAVAILABLE)) {
+            try {
+                new AdaptiveFingerprintEnrollmentEngine(stubSandboxedSubsystem(true, error))
+                        .beginVerification((subsystem, profile, hint) -> { throw new AssertionError("unexpected prompt"); });
+                throw new AssertionError("Expected a readiness error");
+            } catch (BiometricSubsystemException e) {
+                assertEquals(error, e.getErrorCode(), "preserve recovery reason");
+            }
+        }
+    }
+
+    private static void testForeignSampleRejected() {
+        EnrollmentResult result = runScriptedEnrollment(FingerprintSensorTechnology.CAPACITIVE, "contact",
+                Collections.singletonList(TrustedBiometricSubsystem.AcquisitionOutcome.completedByHardware(
+                        sample(1, FingerprintSensorTechnology.OPTICAL_SURFACE, EnrollmentQualityCode.GOOD, 100, 0))),
+                Collections.emptyList(), true);
+        assertEquals(EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED, result.getErrorCode(), "wrong sensor");
+        assertEquals(0, result.getSamplesAccepted(), "never accept a foreign sample");
     }
 
     private static void testCapabilityProfileJsonEscaping() {

@@ -1,5 +1,8 @@
 package com.school.attendance.biometrics.enrollment;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -19,14 +22,17 @@ public final class SensorCapabilityProfile {
     private final FingerprintSensorTechnology technology;
     private final String nativeAcquisitionMethod;
     private final String sensorId;
+    private final List<String> supportedFormats;
+    private final Integer resolutionDpi;
     private final boolean hardwarePresent;
+    private final boolean fingerprintFeatureReported;
     private final boolean hasEnrolledBiometrics;
     private final BiometricStrength biometricStrength;
     private final boolean disclosedByPlatform;
     private final boolean exposesRawAcquisition;
     private final boolean exposesQualityFeedback;
     private final boolean exposesMultiSampleEnrollment;
-    private final boolean supportsHardwareBackedKey;
+    private final Boolean supportsHardwareBackedKey;
     private final EnrollmentErrorCode availabilityError;
     private final String vendorName;
     private final String modelName;
@@ -36,7 +42,10 @@ public final class SensorCapabilityProfile {
         this.technology = Objects.requireNonNull(builder.technology, "technology");
         this.nativeAcquisitionMethod = builder.nativeAcquisitionMethod;
         this.sensorId = builder.sensorId;
+        this.supportedFormats = Collections.unmodifiableList(new ArrayList<>(builder.supportedFormats));
+        this.resolutionDpi = builder.resolutionDpi;
         this.hardwarePresent = builder.hardwarePresent;
+        this.fingerprintFeatureReported = builder.fingerprintFeatureReported;
         this.hasEnrolledBiometrics = builder.hasEnrolledBiometrics;
         this.biometricStrength = Objects.requireNonNull(builder.biometricStrength, "biometricStrength");
         this.disclosedByPlatform = builder.disclosedByPlatform;
@@ -66,8 +75,22 @@ public final class SensorCapabilityProfile {
         return sensorId;
     }
 
+    /** Native format names only. No sample or template data crosses this boundary. */
+    public List<String> getSupportedFormats() { return supportedFormats; }
+
+    /** Null when the trusted driver does not report a spatial resolution. */
+    public Integer getResolutionDpi() { return resolutionDpi; }
+
     public boolean isHardwarePresent() {
         return hardwarePresent;
+    }
+
+    /**
+     * Whether Android reports a fingerprint feature at all. This does not disclose sensor type,
+     * sample data, quality metrics, or the fingerprint enrollment state.
+     */
+    public boolean isFingerprintFeatureReported() {
+        return fingerprintFeatureReported;
     }
 
     public boolean hasEnrolledBiometrics() {
@@ -95,7 +118,7 @@ public final class SensorCapabilityProfile {
     }
 
     public boolean supportsHardwareBackedKey() {
-        return supportsHardwareBackedKey;
+        return Boolean.TRUE.equals(supportsHardwareBackedKey);
     }
 
     public EnrollmentErrorCode getAvailabilityError() {
@@ -125,6 +148,7 @@ public final class SensorCapabilityProfile {
         sb.append("\"native_acquisition_method\":").append(jsonNullable(nativeAcquisitionMethod)).append(',');
         sb.append("\"sensor_id\":").append(jsonNullable(sensorId)).append(',');
         sb.append("\"hardware_present\":").append(hardwarePresent).append(',');
+        sb.append("\"fingerprint_feature_reported\":").append(fingerprintFeatureReported).append(',');
         sb.append("\"has_enrolled_biometrics\":").append(hasEnrolledBiometrics).append(',');
         sb.append("\"biometric_strength\":").append(jsonString(biometricStrength.name())).append(',');
         sb.append("\"disclosed_by_platform\":").append(disclosedByPlatform).append(',');
@@ -172,14 +196,17 @@ public final class SensorCapabilityProfile {
         private final FingerprintSensorTechnology technology;
         private String nativeAcquisitionMethod;
         private String sensorId;
+        private List<String> supportedFormats = Collections.emptyList();
+        private Integer resolutionDpi;
         private boolean hardwarePresent;
+        private boolean fingerprintFeatureReported;
         private boolean hasEnrolledBiometrics;
         private BiometricStrength biometricStrength = BiometricStrength.UNKNOWN;
         private boolean disclosedByPlatform;
         private boolean exposesRawAcquisition;
         private boolean exposesQualityFeedback;
         private boolean exposesMultiSampleEnrollment;
-        private boolean supportsHardwareBackedKey;
+        private Boolean supportsHardwareBackedKey;
         private EnrollmentErrorCode availabilityError;
         private String vendorName;
         private String modelName;
@@ -191,7 +218,17 @@ public final class SensorCapabilityProfile {
 
         public Builder nativeAcquisitionMethod(String value) { this.nativeAcquisitionMethod = value; return this; }
         public Builder sensorId(String value) { this.sensorId = value; return this; }
+        public Builder supportedFormats(List<String> formats) {
+            supportedFormats = Objects.requireNonNull(formats);
+            return this;
+        }
+        public Builder resolutionDpi(int value) {
+            if (value <= 0) throw new IllegalArgumentException("Resolution must be positive");
+            resolutionDpi = value;
+            return this;
+        }
         public Builder hardwarePresent(boolean value) { this.hardwarePresent = value; return this; }
+        public Builder fingerprintFeatureReported(boolean value) { this.fingerprintFeatureReported = value; return this; }
         public Builder hasEnrolledBiometrics(boolean value) { this.hasEnrolledBiometrics = value; return this; }
         public Builder biometricStrength(BiometricStrength value) { this.biometricStrength = value; return this; }
         public Builder disclosedByPlatform(boolean value) { this.disclosedByPlatform = value; return this; }

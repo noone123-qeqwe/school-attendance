@@ -1,8 +1,8 @@
-# Adaptive Multi-Sensor Fingerprint Registration Architecture
+# Adaptive fingerprint registration and verification
 
-This document defines the technically accurate, sensor-specific fingerprint enrollment workflows and centralized adaptive enrollment engine implemented under `apps/android_app/app/src/main/java/com/school/attendance/biometrics/enrollment/`.
+The Android implementation lives under `apps/android_app/app/src/main/java/com/school/attendance/biometrics/enrollment/`. The app links a public-key credential to an account. Android manages the biometric enrollment used to authorize that key. Browsers and installed PWAs use a platform WebAuthn authenticator with user verification required.
 
-It covers exclusively the technical and biometric operations occurring from hardware initialization and initial finger detection through confirmed enrollment in the trusted biometric environment.
+The stage tables describe responsibilities inside a compatible trusted sensor subsystem. They are design contracts, not measurements of a phone’s internal algorithms. The shipping app uses Android’s public biometric APIs. It includes no external scanner SDK or privileged driver.
 
 ---
 
@@ -27,7 +27,7 @@ Modern operating systems and silicon vendors isolate fingerprint hardware so ord
 
 ## 1. Capacitive Fingerprint Sensor Registration
 
-Implemented by `CapacitiveEnrollmentWorkflow` (9 stages).
+Implemented by `CapacitiveSensorAdapter` (9 stages).
 
 ### Sequential Workflow & Stage Details
 
@@ -75,7 +75,7 @@ flowchart TD
 
 ## 2. Optical In-Display Fingerprint Sensor Registration
 
-Implemented by `OpticalInDisplayEnrollmentWorkflow` (9 stages).
+Implemented by `OpticalInDisplayAdapter` (9 stages).
 
 ### Sequential Workflow & Stage Details
 
@@ -123,7 +123,7 @@ flowchart TD
 
 ## 3. Ultrasonic In-Display Fingerprint Sensor Registration
 
-Implemented by `UltrasonicInDisplayEnrollmentWorkflow` (10 stages).
+Implemented by `UltrasonicInDisplayAdapter` (10 stages).
 
 ### Sequential Workflow & Stage Details
 
@@ -173,7 +173,7 @@ flowchart TD
 
 ## 4. Optical Surface Fingerprint Sensor Registration
 
-Implemented by `OpticalSurfaceEnrollmentWorkflow` (9 stages). Typical of dedicated exposed-platen scanners (e.g., FTIR prism USB/desktop or kiosk readers).
+Implemented by `OpticalSurfaceAdapter` (9 stages). Typical of dedicated exposed-platen scanners (e.g., FTIR prism USB/desktop or kiosk readers).
 
 ### Sequential Workflow & Stage Details
 
@@ -221,7 +221,7 @@ flowchart TD
 
 ## 5. Other Fingerprint Sensor Technologies
 
-Implemented by `GenericSensorEnrollmentWorkflow` (8 stages). Covers additional hardware modalities such as thermal pyroelectric line-sweep sensors, RF/active-electric subsurface sensors, multispectral optical sensors, or TFT large-area sensors — **without assuming** capacitance, optical imaging, or ultrasonic reflection.
+Implemented by `GenericBiometricAdapter` (8 stages). Covers additional hardware modalities such as thermal pyroelectric line-sweep sensors, RF/active-electric subsurface sensors, multispectral optical sensors, or TFT large-area sensors — **without assuming** capacitance, optical imaging, or ultrasonic reflection.
 
 ### Sequential Workflow & Stage Details
 
@@ -236,7 +236,7 @@ Implemented by `GenericSensorEnrollmentWorkflow` (8 stages). Covers additional h
 | 7 | `GEN_TEMPLATE_GENERATION` | Template Generation | `TEE_OR_STRONGBOX` | Generate the biometric template through the trusted biometric subsystem. |
 | 8 | `GEN_SECURE_ENROLLMENT` | Secure Enrollment | `TEE_OR_STRONGBOX` | Store and protect the biometric template inside the trusted environment and confirm. |
 
-- **Actual Acquisition Mechanism**: Defined dynamically by `SensorCapabilityProfile.getNativeAcquisitionMethod()`. If blank or omitted, `GenericSensorEnrollmentWorkflow.supportsProfile` returns `false` and the engine fails cleanly with `UNSUPPORTED_SENSOR_TECHNOLOGY` rather than guessing.
+- **Actual Acquisition Mechanism**: Defined dynamically by `SensorCapabilityProfile.getNativeAcquisitionMethod()`. If blank or omitted, `GenericBiometricAdapter.supportsProfile` returns `false` and the engine fails cleanly with `UNSUPPORTED_SENSOR_TECHNOLOGY` rather than guessing.
 - **Processing, Quality & Registration**: Delegated to the sensor's native trusted subsystem; handles sweep-speed anomalies (`MOVEMENT_TOO_SLOW` / `MOVEMENT_TOO_FAST`) alongside standard quality and coverage codes.
 
 ```mermaid
@@ -259,7 +259,7 @@ flowchart TD
     L -- "No" --> N["Abort & ENROLLMENT_FAILED"]
 ```
 
-- **Extensibility**: New sensor modalities can either declare `technology = OTHER` with a `nativeAcquisitionMethod` or register a dedicated `FingerprintEnrollmentWorkflow` via `AdaptiveFingerprintEnrollmentEngine.registerWorkflow(...)`.
+- **Extensibility**: New sensor modalities can either declare `technology = OTHER` with a `nativeAcquisitionMethod` or register a dedicated `FingerprintSensorAdapter` via `AdaptiveFingerprintEnrollmentEngine.registerWorkflow(...)`.
 
 ---
 
@@ -286,7 +286,7 @@ flowchart TD
     P --> SEL["Prefer enrollable hardware adapter; else platform subsystem"]
     SEL --> HW{"Hardware present?"}
     HW -- "No" --> F1["FAILED (NO_HARDWARE)"]
-    HW -- "Yes" --> AV{"Availability error?"}
+    HW -- "Yes" --> AV{"Error blocking enrollment?"}
     AV -- "Yes" --> F2["FAILED (HARDWARE_UNAVAILABLE / SECURITY_UPDATE_REQUIRED)"]
     AV -- "No" --> EXP{"exposesMultiSampleEnrollment?"}
     EXP -- "No (e.g. Android public SDK)" --> DEL["DELEGATED_TO_OS_SUBSYSTEM (UNSUPPORTED_BY_APPLICATION_SANDBOX)"]
@@ -297,10 +297,22 @@ flowchart TD
     RUN --> RES["Emit EnrollmentResult (SUCCESS / INTERRUPTED / FAILED)"]
 ```
 
-### Android Integration
-- `AndroidPublicBiometricSubsystem` probes `PackageManager.FEATURE_FINGERPRINT` and `BiometricManager.canAuthenticate(BIOMETRIC_STRONG | BIOMETRIC_WEAK)` and maps `BiometricPrompt.ERROR_*` via `mapBiometricPromptError(int)`.
-- `MainActivity.AndroidDeviceBridge.getFingerprintSensorCapabilities()` exposes the resulting non-sensitive JSON capability snapshot (`technology`, `hardware_present`, `has_enrolled_biometrics`, `biometric_strength`, `disclosed_by_platform`, `exposes_multi_sample_enrollment`, `supports_hardware_backed_key`, `availability_error`, `disclosure_note`).
-- `AndroidPublicBiometricSubsystem.createSystemEnrollmentIntent(profile)` builds `Settings.ACTION_BIOMETRIC_ENROLL` on API 30+ for programmatic OS subsystem delegation.
+### Android integration
+
+1. `AndroidPublicBiometricSubsystem` queries the fingerprint feature and probes strong and weak biometrics separately. The feature flag alone cannot establish enrollment or reveal which sensor will verify the user. `getBiometricCapabilities()` returns this snapshot to the app. Hardware protection for a key stays unknown until the key exists.
+2. If setup is required, the student can open Android Settings from the registration page. The main-frame bridge checks the origin, foreground state and current readiness before opening strong biometric enrollment on API 30+ or Security Settings on older supported devices. Returning from Settings triggers another probe. Opening Settings never confirms registration.
+3. `AdaptiveFingerprintEnrollmentEngine.beginVerification` probes immediately before linking a device or signing a challenge. It selects a matching `FingerprintSensorAdapter` for a disclosed sensor. With undisclosed hardware the generic adapter delegates to the platform. A provider can report native format names, resolution in DPI and acquisition method through `SensorCapabilityProfile`. No sample bytes pass through that interface.
+4. The adapter passes the profile and placement guidance to a trusted operation. Android decides which eligible Class 3 biometric to use. A weak-only result cannot authorize the key. An inconclusive strength result on older devices allows an attempt only with confirmed enrollment and the same strong cryptographic requirements.
+5. `MainActivity` checks hardware enforcement of per-use biometric authentication using `KeyInfo` and requests a `BiometricPrompt` with the matching signature `CryptoObject`. A live request must sign the authenticator data and hashed client data. The app verifies the registration signature locally before saving the credential reference. WebAuthn uses attestation format `none`, so the server receives no remote hardware attestation. The app reports completion after the server accepts registration.
+6. For sign-in and attendance the server verifies a signed assertion against its challenge and registered public key. The private key remains in Android Keystore. A previous key without per-use hardware enforcement is ineligible. Students can sign in with a password and register again if the key is invalidated or ineligible.
+
+Android handles non-matching scans inside its own prompt and controls retries. Only a successful authorized signature can finish verification. Terminal failures send a stable error code to the page. Temporary lockout requires waiting, persistent lockout requires unlocking the device, and a security restriction can require an OS update. A canceled or expired request cannot submit a late result.
+
+### Verification on physical devices
+
+For each available sensor, start without an enrolled biometric, open Settings and cancel once. Verify that the app still requires setup. Complete enrollment, return, link the device, then test sign-in and attendance against fresh challenges. Check cancellation, unreadable samples, a non-matching finger, lockout and a changed biometric enrollment. Verify that failed or interrupted attempts never record attendance. Repeat the web flow in Chrome and the installed PWA. The JVM tests cover routing and status handling only. A connected device is required to confirm actual sensor behavior.
+
+See [Android biometric authentication](https://developer.android.com/identity/sign-in/biometric-auth), [Android fingerprint security](https://source.android.com/docs/security/features/authentication/fingerprint-hal) and [Keystore key properties](https://developer.android.com/reference/android/security/keystore/KeyInfo).
 
 ---
 

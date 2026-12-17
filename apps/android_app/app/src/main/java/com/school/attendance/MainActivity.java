@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -59,6 +60,12 @@ import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import com.school.attendance.biometrics.enrollment.AdaptiveFingerprintEnrollmentEngine;
+import com.school.attendance.biometrics.enrollment.AndroidPublicBiometricSubsystem;
+import com.school.attendance.biometrics.enrollment.BiometricSubsystemException;
+import com.school.attendance.biometrics.enrollment.EnrollmentErrorCode;
+import com.school.attendance.biometrics.enrollment.SensorCapabilityProfile;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -74,6 +81,7 @@ import java.math.BigInteger;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
@@ -88,7 +96,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
-import java.util.concurrent.Executor;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -694,10 +701,30 @@ public class MainActivity extends AppCompatActivity {
             sendPasskeyReply(reply, id, null, "AbortError");
             return;
         }
+        if ("enroll".equals(type)) {
+            // Use the origin-checked, main-frame message channel for actions outside WebView.
+            try {
+                boolean opened = false;
+                if (activityResumed && passkeyCancellation == null && !isFinishing() && !isDestroyed()) {
+                    Intent intent = AndroidPublicBiometricSubsystem.createSystemEnrollmentIntent(biometricProfile());
+                    if (intent != null) {
+                        try {
+                            startActivity(intent);
+                            opened = true;
+                        } catch (android.content.ActivityNotFoundException | SecurityException ignored) {
+                            // A device policy or custom settings app may block this action.
+                        }
+                    }
+                }
+                reply.postMessage(new JSONObject().put("id", id).put("opened", opened).toString());
+            } catch (JSONException ignored) {
+            }
+            return;
+        }
         if ("capabilities".equals(type)) {
             try {
                 JSONObject caps = new JSONObject()
-                        .put("strongBiometric", canUseStrongBiometricPrompt())
+                        .put("strongBiometric", biometricProfile().getBiometricStrength() == SensorCapabilityProfile.BiometricStrength.STRONG_CLASS_3)
                         .put("hasLocalKeystorePasskey", findLatestKeystoreEntry(APP_ORIGIN.getHost()) != null);
                 JSONObject payload = new JSONObject().put("id", id).put("capabilities", caps);
                 reply.postMessage(payload.toString());
@@ -733,24 +760,14 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        JSONObject normalized = normalizeCreateOptionsForAndroid(options, rpHost);
-        CancellationSignal cancellation = new CancellationSignal();
-        passkeyCancellation = cancellation;
-        passkeyRequestId = id;
-
-        if (canUseBiometricPrompt()) {
-            createWithAndroidKeystoreBiometric(cancellation, reply, id, normalized, rpHost);
-            return;
-        }
-        // Never invoke Android CredentialManager (system passkey sheet); fingerprint registration
-        // runs strictly through AndroidKeyStore + native BiometricPrompt.
-        finishPasskeyRequest(cancellation, reply, id, null, "NotSupportedError");
+        startBiometricRequest(reply, id, options, rpHost, true);
     }
 
     private void handlePasskeyGet(@NonNull JavaScriptReplyProxy reply, @NonNull String id,
                                   @Nullable JSONObject options) {
         String rpHost = APP_ORIGIN.getHost();
         if (options == null || rpHost == null || !rpHost.equalsIgnoreCase(options.optString("rpId"))
+                || options.optString("challenge", "").isEmpty()
                 || !"required".equals(options.optString("userVerification"))) {
             sendPasskeyReply(reply, id, null, "UnknownError");
             return;
@@ -760,336 +777,224 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        startBiometricRequest(reply, id, options, rpHost, false);
+    }
+
+    private AdaptiveFingerprintEnrollmentEngine biometricEngine() {
+        return new AdaptiveFingerprintEnrollmentEngine(new AndroidPublicBiometricSubsystem(this));
+    }
+
+    private SensorCapabilityProfile biometricProfile() {
+        return biometricEngine().inspectDeviceCapabilities().getProfile();
+    }
+
+    private void startBiometricRequest(JavaScriptReplyProxy reply, String id, JSONObject options,
+                                       String rpId, boolean registering) {
         CancellationSignal cancellation = new CancellationSignal();
         passkeyCancellation = cancellation;
         passkeyRequestId = id;
-
-        if (!canUseBiometricPrompt()) {
-            finishPasskeyRequest(cancellation, reply, id, null, "NotSupportedError");
-            return;
-        }
-
-        JSONArray allowCredentials = options.optJSONArray("allowCredentials");
-        boolean emptyAllowList = allowCredentials == null || allowCredentials.length() == 0;
-        JSONObject matchedKeystore = findMatchingKeystoreEntry(rpHost, allowCredentials);
-        if (matchedKeystore == null && emptyAllowList) {
-            matchedKeystore = findLatestKeystoreEntry(rpHost);
-        }
-        if (matchedKeystore != null) {
-            getWithAndroidKeystoreBiometric(cancellation, reply, id, options, rpHost, matchedKeystore);
-            return;
-        }
-
-        // Never fall back to Android CredentialManager's system passkey chooser when this device
-        // holds no matching AndroidKeyStore fingerprint credential.
-        finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
-    }
-
-    private JSONObject normalizeCreateOptionsForAndroid(JSONObject source, String rpHost) {
         try {
-            JSONObject copy = new JSONObject(source.toString());
-            JSONObject rp = copy.optJSONObject("rp");
-            if (rp == null) rp = new JSONObject();
-            rp.put("id", rpHost);
-            if (!rp.has("name")) rp.put("name", "School Attendance");
-            copy.put("rp", rp);
-
-            JSONObject selection = copy.optJSONObject("authenticatorSelection");
-            if (selection == null) selection = new JSONObject();
-            selection.put("authenticatorAttachment", "platform");
-            selection.put("userVerification", "required");
-            if (!selection.has("residentKey")) selection.put("residentKey", "required");
-            copy.put("authenticatorSelection", selection);
-
-            if (!copy.has("pubKeyCredParams")) {
-                JSONArray params = new JSONArray();
-                params.put(new JSONObject().put("type", "public-key").put("alg", -7));
-                params.put(new JSONObject().put("type", "public-key").put("alg", -257));
-                copy.put("pubKeyCredParams", params);
-            }
-            if (!copy.has("attestation")) copy.put("attestation", "none");
-            if (!copy.has("excludeCredentials")) copy.put("excludeCredentials", new JSONArray());
-            return copy;
-        } catch (JSONException ignored) {
-            return source;
-        }
-    }
-
-    private boolean canUseStrongBiometricPrompt() {
-        try {
-            return BiometricManager.from(this)
-                    .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    /**
-     * True when the device can show a fingerprint prompt at all. Many phones rate their
-     * fingerprint sensor as "weak" (Class 2) and canUseStrongBiometricPrompt() is false for
-     * them, which previously made the app skip the fingerprint prompt entirely.
-     */
-    private boolean canUseBiometricPrompt() {
-        try {
-            BiometricManager manager = BiometricManager.from(this);
-            int strong = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG);
-            int weak = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
-            if (strong == BiometricManager.BIOMETRIC_SUCCESS || weak == BiometricManager.BIOMETRIC_SUCCESS) {
-                return true;
-            }
-            // Only refuse when we know there is no usable fingerprint. Odd/unknown statuses
-            // (e.g. STATUS_UNKNOWN on Android 9-10, UNSUPPORTED, security update pending)
-            // are let through so BiometricPrompt itself decides and reports a real error.
-            return !isDefinitelyNoBiometric(strong) || !isDefinitelyNoBiometric(weak);
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private static boolean isDefinitelyNoBiometric(int status) {
-        return status == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
-                || status == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
-                || status == BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE;
-    }
-    private void createWithAndroidKeystoreBiometric(@NonNull CancellationSignal cancellation,
-                                                     @NonNull JavaScriptReplyProxy reply,
-                                                     @NonNull String id,
-                                                     @NonNull JSONObject options,
-                                                     @NonNull String rpId) {
-        runOnUiThread(() -> {
-            if (passkeyCancellation != cancellation || cancellation.isCanceled()) return;
-            String alias = null;
-            try {
-                byte[] credIdBytes = new byte[32];
-                new SecureRandom().nextBytes(credIdBytes);
-                String credIdB64 = base64UrlEncode(credIdBytes);
-                alias = KEYSTORE_ALIAS_PREFIX + credIdB64;
-
-                // Strong sensors bind the key to the fingerprint (crypto-backed). Weak (Class 2)
-                // sensors cannot unlock crypto-bound keys, so the key is gated by an app-level
-                // BiometricPrompt instead.
-                final boolean strongKey = canUseStrongBiometricPrompt();
-                KeyGenParameterSpec.Builder specBuilder = new KeyGenParameterSpec.Builder(
-                        alias, KeyProperties.PURPOSE_SIGN)
-                        .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
-                        .setDigests(KeyProperties.DIGEST_SHA256);
-                if (strongKey) {
-                    specBuilder.setUserAuthenticationRequired(true)
-                            .setInvalidatedByBiometricEnrollment(true);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        specBuilder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
-                    } else {
-                        @SuppressWarnings("deprecation")
-                        KeyGenParameterSpec.Builder ignored = specBuilder.setUserAuthenticationValidityDurationSeconds(-1);
-                    }
+            biometricEngine().beginVerification((subsystem, profile, guidance) -> {
+                if (registering) {
+                    createWithAndroidKeystoreBiometric(cancellation, reply, id, options, rpId, guidance);
                 } else {
-                    specBuilder.setUserAuthenticationRequired(false);
+                    JSONArray allowed = options.optJSONArray("allowCredentials");
+                    JSONObject entry = findMatchingKeystoreEntry(rpId, allowed);
+                    if (entry == null) {
+                        finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
+                        return;
+                    }
+                    getWithAndroidKeystoreBiometric(cancellation, reply, id, options, rpId, entry, guidance);
                 }
-
-                KeyPairGenerator kpg = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
-                kpg.initialize(specBuilder.build());
-                KeyPair keyPair = kpg.generateKeyPair();
-
-                ECPublicKey ecPub = (ECPublicKey) keyPair.getPublic();
-                ECPoint point = ecPub.getW();
-                byte[] xBytes = toFixed32UnsignedBytes(point.getAffineX());
-                byte[] yBytes = toFixed32UnsignedBytes(point.getAffineY());
-
-                Signature signature = Signature.getInstance("SHA256withECDSA");
-                signature.initSign(keyPair.getPrivate());
-
-                String challenge = options.optString("challenge", "");
-                JSONObject userObj = options.optJSONObject("user");
-                String userHandle = userObj != null ? userObj.optString("id", "") : "";
-                String finalAlias = alias;
-
-                Executor executor = ContextCompat.getMainExecutor(this);
-                BiometricPrompt prompt = new BiometricPrompt(this, executor, new BiometricPrompt.AuthenticationCallback() {
-                    @Override
-                    public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                        activeBiometricPrompt = null;
-                        if (passkeyCancellation != cancellation) {
-                            deleteKeystoreAlias(finalAlias);
-                            return;
-                        }
-                        try {
-                            byte[] coseKey = buildCoseEc2PublicKey(xBytes, yBytes);
-                            byte[] authData = buildAttestedAuthData(rpId, credIdBytes, coseKey);
-                            byte[] attestationObject = buildAttestationObject(authData);
-                            byte[] clientDataBytes = buildClientDataJson("webauthn.create", challenge);
-
-                            saveKeystoreEntry(credIdB64, finalAlias, rpId, userHandle, 1, strongKey);
-
-                            JSONArray transports = new JSONArray().put("internal");
-                            JSONObject responseObj = new JSONObject()
-                                    .put("clientDataJSON", base64UrlEncode(clientDataBytes))
-                                    .put("attestationObject", base64UrlEncode(attestationObject))
-                                    .put("transports", transports);
-                            JSONObject credentialPayload = new JSONObject()
-                                    .put("id", credIdB64)
-                                    .put("rawId", credIdB64)
-                                    .put("type", "public-key")
-                                    .put("response", responseObj);
-
-                            finishPasskeyRequest(cancellation, reply, id, credentialPayload, null);
-                        } catch (Exception ex) {
-                            deleteKeystoreAlias(finalAlias);
-                            finishPasskeyRequest(cancellation, reply, id, null, "UnknownError");
-                        }
-                    }
-
-                    @Override
-                    public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                        activeBiometricPrompt = null;
-                        deleteKeystoreAlias(finalAlias);
-                        boolean cancelled = errorCode == BiometricPrompt.ERROR_USER_CANCELED
-                                || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
-                                || errorCode == BiometricPrompt.ERROR_CANCELED;
-                        finishPasskeyRequest(cancellation, reply, id, null, cancelled ? "NotAllowedError" : "UnknownError");
-                    }
-
-                    @Override
-                    public void onAuthenticationFailed() {
-                        // BiometricPrompt continues waiting for a valid fingerprint scan.
-                    }
-                });
-
-                activeBiometricPrompt = prompt;
-                BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
-                        .setTitle("Enable Fingerprint Sign-In")
-                        .setSubtitle("Touch the fingerprint sensor to register this device")
-                        .setAllowedAuthenticators(strongKey
-                                ? BiometricManager.Authenticators.BIOMETRIC_STRONG
-                                : BiometricManager.Authenticators.BIOMETRIC_WEAK)
-                        .setNegativeButtonText("Cancel")
-                        .build();
-                if (strongKey) {
-                    prompt.authenticate(promptInfo, new BiometricPrompt.CryptoObject(signature));
-                } else {
-                    prompt.authenticate(promptInfo);
-                }
-            } catch (Exception ex) {
-                activeBiometricPrompt = null;
-                if (alias != null) deleteKeystoreAlias(alias);
-                finishPasskeyRequest(cancellation, reply, id, null, "NotSupportedError");
-            }
-        });
+            });
+        } catch (BiometricSubsystemException e) {
+            finishBiometricError(cancellation, reply, id, e.getErrorCode());
+        }
     }
 
-    private void getWithAndroidKeystoreBiometric(@NonNull CancellationSignal cancellation,
-                                                  @NonNull JavaScriptReplyProxy reply,
-                                                  @NonNull String id,
-                                                  @NonNull JSONObject options,
-                                                  @NonNull String rpId,
-                                                  @NonNull JSONObject entry) {
-        runOnUiThread(() -> {
-            if (passkeyCancellation != cancellation || cancellation.isCanceled()) return;
-            String credIdB64 = entry.optString("credentialId", "");
-            String alias = entry.optString("alias", "");
-            String userHandle = entry.optString("userHandle", "");
-            final boolean strongEntry = entry.optBoolean("strong", true);
-            long nextSignCount = Math.max(1L, entry.optLong("signCount", 1L)) + 1L;
-            String challenge = options.optString("challenge", "");
+    private void finishBiometricError(CancellationSignal cancellation, JavaScriptReplyProxy reply,
+                                      String id, EnrollmentErrorCode code) {
+        String name;
+        switch (code) {
+            case ENROLLMENT_INTERRUPTED:
+                name = "NotAllowedError";
+                break;
+            case TIMEOUT:
+                name = "TimeoutError";
+                break;
+            case NO_HARDWARE:
+            case STRONG_BIOMETRIC_REQUIRED:
+            case BIOMETRICS_NOT_ENROLLED:
+            case SECURITY_UPDATE_REQUIRED:
+                name = "NotSupportedError";
+                break;
+            default:
+                name = "NotReadableError";
+        }
+        finishPasskeyRequest(cancellation, reply, id, null, name, code.name());
+    }
 
-            try {
-                KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
-                keyStore.load(null);
-                PrivateKey privateKey = (PrivateKey) keyStore.getKey(alias, null);
-                if (privateKey == null) {
-                    removeKeystoreEntry(credIdB64);
-                    finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
+    @FunctionalInterface
+    private interface SignedResponse {
+        JSONObject build(byte[] signature) throws Exception;
+    }
+
+    private static boolean isBiometricKey(PrivateKey key) throws Exception {
+        KeyInfo info = KeyFactory.getInstance(key.getAlgorithm(), "AndroidKeyStore")
+                .getKeySpec(key, KeyInfo.class);
+        return info.isUserAuthenticationRequired()
+                && info.isUserAuthenticationRequirementEnforcedBySecureHardware()
+                && info.getUserAuthenticationValidityDurationSeconds() <= 0
+                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+                    || info.getUserAuthenticationType() == KeyProperties.AUTH_BIOMETRIC_STRONG);
+    }
+
+    /** Both registration and verification must use the signature unlocked by this prompt. */
+    private void authorizeSignature(CancellationSignal cancellation, JavaScriptReplyProxy reply, String id,
+                                    Signature signature, byte[] authData, byte[] clientData, String guidance,
+                                    @Nullable String newAlias, SignedResponse response) {
+        BiometricPrompt prompt = new BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+                new BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                if (passkeyCancellation != cancellation || cancellation.isCanceled()) {
+                    if (newAlias != null) deleteKeystoreAlias(newAlias);
                     return;
                 }
-
-                byte[] clientDataBytes = buildClientDataJson("webauthn.get", challenge);
-                byte[] authenticatorData = buildAssertionAuthData(rpId, nextSignCount);
-                byte[] clientDataHash = MessageDigest.getInstance("SHA-256").digest(clientDataBytes);
-                ByteArrayOutputStream signedOut = new ByteArrayOutputStream(authenticatorData.length + clientDataHash.length);
-                signedOut.write(authenticatorData);
-                signedOut.write(clientDataHash);
-                byte[] signedData = signedOut.toByteArray();
-
-                Signature signature = Signature.getInstance("SHA256withECDSA");
                 try {
-                    signature.initSign(privateKey);
-                } catch (KeyPermanentlyInvalidatedException invalidated) {
-                    deleteKeystoreAlias(alias);
-                    removeKeystoreEntry(credIdB64);
-                    finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
-                    return;
+                    BiometricPrompt.CryptoObject crypto = result.getCryptoObject();
+                    if (crypto == null || crypto.getSignature() != signature) {
+                        throw new SecurityException("Missing authorized signature");
+                    }
+                    signature.update(authData);
+                    signature.update(MessageDigest.getInstance("SHA-256").digest(clientData));
+                    JSONObject payload = response.build(signature.sign());
+                    finishPasskeyRequest(cancellation, reply, id, payload, null);
+                } catch (Exception ex) {
+                    if (newAlias != null) deleteKeystoreAlias(newAlias);
+                    finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED);
                 }
+            }
 
-                Executor executor = ContextCompat.getMainExecutor(this);
-                BiometricPrompt prompt = new BiometricPrompt(this, executor, new BiometricPrompt.AuthenticationCallback() {
-                    @Override
-                    public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                        activeBiometricPrompt = null;
-                        if (passkeyCancellation != cancellation) return;
-                        try {
-                            BiometricPrompt.CryptoObject crypto = result.getCryptoObject();
-                            Signature authedSig = crypto != null ? crypto.getSignature() : (strongEntry ? null : signature);
-                            if (authedSig == null) {
-                                finishPasskeyRequest(cancellation, reply, id, null, "UnknownError");
-                                return;
-                            }
-                            authedSig.update(signedData);
-                            byte[] sigBytes = authedSig.sign();
+            @Override
+            public void onAuthenticationError(int errorCode, @NonNull CharSequence ignored) {
+                if (newAlias != null) deleteKeystoreAlias(newAlias);
+                finishBiometricError(cancellation, reply, id,
+                        AndroidPublicBiometricSubsystem.mapBiometricPromptError(errorCode));
+            }
 
-                            saveKeystoreEntry(credIdB64, alias, rpId, userHandle, nextSignCount);
-
-                            JSONObject responseObj = new JSONObject()
-                                    .put("clientDataJSON", base64UrlEncode(clientDataBytes))
-                                    .put("authenticatorData", base64UrlEncode(authenticatorData))
-                                    .put("signature", base64UrlEncode(sigBytes));
-                            if (!userHandle.isEmpty()) {
-                                responseObj.put("userHandle", userHandle);
-                            }
-                            JSONObject assertion = new JSONObject()
-                                    .put("id", credIdB64)
-                                    .put("rawId", credIdB64)
-                                    .put("type", "public-key")
-                                    .put("response", responseObj);
-
-                            finishPasskeyRequest(cancellation, reply, id, assertion, null);
-                        } catch (Exception ex) {
-                            finishPasskeyRequest(cancellation, reply, id, null, "UnknownError");
-                        }
-                    }
-
-                    @Override
-                    public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                        activeBiometricPrompt = null;
-                        boolean cancelled = errorCode == BiometricPrompt.ERROR_USER_CANCELED
-                                || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
-                                || errorCode == BiometricPrompt.ERROR_CANCELED;
-                        finishPasskeyRequest(cancellation, reply, id, null, cancelled ? "NotAllowedError" : "UnknownError");
-                    }
-
-                    @Override
-                    public void onAuthenticationFailed() {
-                        // BiometricPrompt continues listening for a matching fingerprint.
-                    }
-                });
-
-                activeBiometricPrompt = prompt;
-                BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
-                        .setTitle("Verify Your Fingerprint")
-                        .setSubtitle("Touch the fingerprint sensor to verify")
-                        .setAllowedAuthenticators(strongEntry
-                                ? BiometricManager.Authenticators.BIOMETRIC_STRONG
-                                : BiometricManager.Authenticators.BIOMETRIC_WEAK)
-                        .setNegativeButtonText("Cancel")
-                        .build();
-                if (strongEntry) {
-                    prompt.authenticate(promptInfo, new BiometricPrompt.CryptoObject(signature));
-                } else {
-                    prompt.authenticate(promptInfo);
-                }
-            } catch (Exception ex) {
-                activeBiometricPrompt = null;
-                finishPasskeyRequest(cancellation, reply, id, null, "UnknownError");
+            @Override
+            public void onAuthenticationFailed() {
+                // A mismatch is nonterminal. Android shows retry feedback and enforces lockouts.
             }
         });
+        activeBiometricPrompt = prompt;
+        BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(newAlias == null ? "Verify your identity" : "Enable device biometric sign-in")
+                .setSubtitle(guidance)
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setNegativeButtonText("Cancel")
+                .build();
+        prompt.authenticate(info, new BiometricPrompt.CryptoObject(signature));
+    }
+
+    private void createWithAndroidKeystoreBiometric(CancellationSignal cancellation, JavaScriptReplyProxy reply,
+                                                     String id, JSONObject options, String rpId, String guidance) {
+        byte[] credentialId = new byte[32];
+        new SecureRandom().nextBytes(credentialId);
+        String encodedId = base64UrlEncode(credentialId);
+        String alias = KEYSTORE_ALIAS_PREFIX + encodedId;
+        try {
+            String userHandle = options.getJSONObject("user").getString("id");
+            if (userHandle.isEmpty()) throw new JSONException("Missing user handle");
+            KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+                    .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+                    .setDigests(KeyProperties.DIGEST_SHA256)
+                    .setUserAuthenticationRequired(true)
+                    .setInvalidatedByBiometricEnrollment(true);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
+            } else {
+                spec.setUserAuthenticationValidityDurationSeconds(-1);
+            }
+
+            KeyPairGenerator generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+            generator.initialize(spec.build());
+            KeyPair pair = generator.generateKeyPair();
+            if (!isBiometricKey(pair.getPrivate())) {
+                deleteKeystoreAlias(alias);
+                finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.STRONG_BIOMETRIC_REQUIRED);
+                return;
+            }
+            ECPoint point = ((ECPublicKey) pair.getPublic()).getW();
+            byte[] cose = buildCoseEc2PublicKey(toFixed32UnsignedBytes(point.getAffineX()),
+                    toFixed32UnsignedBytes(point.getAffineY()));
+            byte[] authData = buildAttestedAuthData(rpId, credentialId, cose);
+            byte[] clientData = buildClientDataJson("webauthn.create", options.getString("challenge"));
+            Signature signature = Signature.getInstance("SHA256withECDSA");
+            signature.initSign(pair.getPrivate());
+            authorizeSignature(cancellation, reply, id, signature, authData, clientData, guidance, alias, proof -> {
+                // WebAuthn requests attestation "none". Verify possession locally before linking the key.
+                Signature verifier = Signature.getInstance("SHA256withECDSA");
+                verifier.initVerify(pair.getPublic());
+                verifier.update(authData);
+                verifier.update(MessageDigest.getInstance("SHA-256").digest(clientData));
+                if (!verifier.verify(proof)) throw new SecurityException("Key verification failed");
+                JSONObject response = new JSONObject()
+                        .put("clientDataJSON", base64UrlEncode(clientData))
+                        .put("attestationObject", base64UrlEncode(buildAttestationObject(authData)))
+                        .put("transports", new JSONArray().put("internal"));
+                JSONObject payload = credentialPayload(encodedId, response);
+                saveKeystoreEntry(encodedId, alias, rpId, userHandle, 1);
+                return payload;
+            });
+        } catch (Exception e) {
+            deleteKeystoreAlias(alias);
+            finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.SENSOR_INITIALIZATION_FAILED);
+        }
+    }
+
+    private void getWithAndroidKeystoreBiometric(CancellationSignal cancellation, JavaScriptReplyProxy reply,
+                                                  String id, JSONObject options, String rpId, JSONObject entry,
+                                                  String guidance) {
+        String encodedId = entry.optString("credentialId");
+        String alias = entry.optString("alias");
+        String userHandle = entry.optString("userHandle");
+        long nextCount = Math.max(1L, entry.optLong("signCount", 1L)) + 1L;
+        try {
+            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            PrivateKey key = (PrivateKey) store.getKey(alias, null);
+            if (key == null || !isBiometricKey(key)) {
+                removeKeystoreEntry(encodedId);
+                finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
+                return;
+            }
+            byte[] clientData = buildClientDataJson("webauthn.get", options.getString("challenge"));
+            byte[] authData = buildAssertionAuthData(rpId, nextCount);
+            Signature signature = Signature.getInstance("SHA256withECDSA");
+            signature.initSign(key);
+            authorizeSignature(cancellation, reply, id, signature, authData, clientData, guidance, null, signed -> {
+                JSONObject response = new JSONObject()
+                        .put("clientDataJSON", base64UrlEncode(clientData))
+                        .put("authenticatorData", base64UrlEncode(authData))
+                        .put("signature", base64UrlEncode(signed));
+                if (!userHandle.isEmpty()) response.put("userHandle", userHandle);
+                JSONObject payload = credentialPayload(encodedId, response);
+                saveKeystoreEntry(encodedId, alias, rpId, userHandle, nextCount);
+                return payload;
+            });
+        } catch (KeyPermanentlyInvalidatedException e) {
+            deleteKeystoreAlias(alias);
+            removeKeystoreEntry(encodedId);
+            finishPasskeyRequest(cancellation, reply, id, null, "NotFoundError");
+        } catch (Exception e) {
+            finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.SENSOR_INITIALIZATION_FAILED);
+        }
+    }
+
+    private static JSONObject credentialPayload(String id, JSONObject response) throws JSONException {
+        return new JSONObject().put("id", id).put("rawId", id).put("type", "public-key").put("response", response);
     }
 
     private JSONObject readKeystoreEntries() {
@@ -1108,13 +1013,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void saveKeystoreEntry(String credIdB64, String alias, String rpId, String userHandle, long signCount) {
-        JSONObject existing = readKeystoreEntries().optJSONObject(credIdB64);
-        saveKeystoreEntry(credIdB64, alias, rpId, userHandle, signCount,
-                existing == null || existing.optBoolean("strong", true));
-    }
-
-    private void saveKeystoreEntry(String credIdB64, String alias, String rpId, String userHandle,
-                                   long signCount, boolean strong) {
         try {
             JSONObject entries = readKeystoreEntries();
             JSONObject existing = entries.optJSONObject(credIdB64);
@@ -1125,7 +1023,7 @@ public class MainActivity extends AppCompatActivity {
                     .put("rpId", rpId)
                     .put("userHandle", userHandle)
                     .put("signCount", signCount)
-                    .put("strong", strong)
+                    .put("strong", true)
                     .put("createdAt", createdAt);
             entries.put(credIdB64, entry);
             writeKeystoreEntries(entries);
@@ -1173,6 +1071,7 @@ public class MainActivity extends AppCompatActivity {
             JSONObject entry = entries.optJSONObject(normalizedId);
             if (entry == null) continue;
             if (!rpId.equalsIgnoreCase(entry.optString("rpId", ""))) continue;
+            if (!entry.optBoolean("strong", true)) continue;
             if (!keystoreAliasExists(entry.optString("alias", ""))) {
                 entries.remove(normalizedId);
                 dirty = true;
@@ -1197,6 +1096,7 @@ public class MainActivity extends AppCompatActivity {
             String key = keys.next();
             JSONObject entry = entries.optJSONObject(key);
             if (entry == null || !rpId.equalsIgnoreCase(entry.optString("rpId", ""))) continue;
+            if (!entry.optBoolean("strong", true)) continue;
             if (!keystoreAliasExists(entry.optString("alias", ""))) {
                 stale.add(key);
                 continue;
@@ -1366,12 +1266,18 @@ public class MainActivity extends AppCompatActivity {
 
     private void finishPasskeyRequest(CancellationSignal cancellation, JavaScriptReplyProxy reply,
                                       String id, @Nullable JSONObject assertion, @Nullable String error) {
+        finishPasskeyRequest(cancellation, reply, id, assertion, error, null);
+    }
+
+    private void finishPasskeyRequest(CancellationSignal cancellation, JavaScriptReplyProxy reply,
+                                      String id, @Nullable JSONObject assertion, @Nullable String error,
+                                      @Nullable String nativeErrorCode) {
         if (passkeyCancellation != cancellation) return;
         passkeyCancellation = null;
         passkeyRequestId = null;
         activeBiometricPrompt = null;
         if (isAttendanceOriginUrl(webView.getUrl())) {
-            sendPasskeyReply(reply, id, assertion, error);
+            sendPasskeyReply(reply, id, assertion, error, nativeErrorCode);
         }
     }
 
@@ -1404,6 +1310,12 @@ public class MainActivity extends AppCompatActivity {
 
     private static void sendPasskeyReply(JavaScriptReplyProxy reply, String id,
                                          @Nullable JSONObject assertion, @Nullable String error) {
+        sendPasskeyReply(reply, id, assertion, error, null);
+    }
+
+    private static void sendPasskeyReply(JavaScriptReplyProxy reply, String id,
+                                         @Nullable JSONObject assertion, @Nullable String error,
+                                         @Nullable String nativeErrorCode) {
         try {
             JSONObject response = new JSONObject().put("id", id);
             if (assertion != null) {
@@ -1411,10 +1323,11 @@ public class MainActivity extends AppCompatActivity {
                 response.put("credential", assertion);
             } else {
                 response.put("error", error);
+                if (nativeErrorCode != null) response.put("nativeErrorCode", nativeErrorCode);
             }
             reply.postMessage(response.toString());
         } catch (JSONException ignored) {
-            // Reply values are strings and the JSON returned by Credential Manager.
+            // All reply data is non-sensitive protocol metadata.
         }
     }
 
@@ -1486,28 +1399,24 @@ public class MainActivity extends AppCompatActivity {
 
         @android.webkit.JavascriptInterface
         public boolean isBiometricAvailable() {
-            try {
-                BiometricManager bm = BiometricManager.from(MainActivity.this);
-                return canUseBiometricPrompt();
-            } catch (Exception e) {
-                return false;
-            }
+            SensorCapabilityProfile profile = biometricProfile();
+            return profile.hasEnrolledBiometrics() && profile.getAvailabilityError() == null;
         }
 
         @android.webkit.JavascriptInterface
         public boolean isStrongBiometricAvailable() {
-            return canUseStrongBiometricPrompt();
+            return biometricProfile().getBiometricStrength() == SensorCapabilityProfile.BiometricStrength.STRONG_CLASS_3;
+        }
+
+        @android.webkit.JavascriptInterface
+        public String getBiometricCapabilities() {
+            if (!onAttendanceOrigin) return "{}";
+            return biometricProfile().toJsonString();
         }
 
         @android.webkit.JavascriptInterface
         public String getFingerprintSensorCapabilities() {
-            try {
-                return new com.school.attendance.biometrics.enrollment.AndroidPublicBiometricSubsystem(MainActivity.this)
-                        .probeCapabilities()
-                        .toJsonString();
-            } catch (Exception ex) {
-                return "{\"technology\":\"UNKNOWN_OR_UNDISCLOSED\",\"hardware_present\":false,\"disclosed_by_platform\":false,\"exposes_multi_sample_enrollment\":false}";
-            }
+            return getBiometricCapabilities();
         }
 
         @android.webkit.JavascriptInterface

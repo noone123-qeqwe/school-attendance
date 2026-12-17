@@ -12,7 +12,12 @@ import java.util.List;
  * imaging, or ultrasonic reflection; it relies on the sensor's declared native acquisition method
  * and trusted biometric subsystem.
  */
-public final class GenericSensorEnrollmentWorkflow extends AbstractFingerprintEnrollmentWorkflow {
+public final class GenericBiometricAdapter extends AbstractFingerprintEnrollmentWorkflow {
+
+    @Override
+    public String verificationGuidance() {
+        return "Confirm with the biometric method shown by your device.";
+    }
 
     private static final List<EnrollmentStageSpec> STAGES = Collections.unmodifiableList(Arrays.asList(
             new EnrollmentStageSpec(
@@ -108,8 +113,12 @@ public final class GenericSensorEnrollmentWorkflow extends AbstractFingerprintEn
 
     @Override
     public boolean supportsProfile(SensorCapabilityProfile profile) {
-        return profile != null
-                && profile.getTechnology() == FingerprintSensorTechnology.OTHER
+        if (profile == null) return false;
+        if (!profile.isDisclosedByPlatform()
+                || profile.getTechnology() == FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED) {
+            return true; // Verification is delegated. No application acquisition session is permitted.
+        }
+        return profile.getTechnology() == FingerprintSensorTechnology.OTHER
                 && profile.getNativeAcquisitionMethod() != null
                 && !profile.getNativeAcquisitionMethod().trim().isEmpty();
     }

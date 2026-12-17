@@ -8,7 +8,12 @@ import java.util.List;
  * 9-stage enrollment workflow for dedicated optical surface fingerprint sensors (e.g., FTIR prism
  * or external USB/platen optical scanners).
  */
-public final class OpticalSurfaceEnrollmentWorkflow extends AbstractFingerprintEnrollmentWorkflow {
+public final class OpticalSurfaceAdapter extends AbstractFingerprintEnrollmentWorkflow {
+
+    @Override
+    public String verificationGuidance() {
+        return "Place your fingertip flat on the scanner glass.";
+    }
 
     private static final List<EnrollmentStageSpec> STAGES = Collections.unmodifiableList(Arrays.asList(
             new EnrollmentStageSpec(

@@ -1,6 +1,6 @@
 @extends('layouts.biometric-flow')
 
-@section('title', 'Fingerprint registration')
+@section('title', 'Device biometric registration')
 @section('pageClass', 'fingerprint-registration-page')
 
 @section('content')
@@ -29,6 +29,7 @@
             <div id="bioUnsupportedPanel" hidden>
                 <div class="bio-notice" id="deviceUnavailableStatus" role="status"></div>
                 <div class="biometric-flow-actions">
+                    <button type="button" id="bioOpenSystemEnrollment" class="flow-button flow-primary" hidden><i class="bi bi-shield-lock" aria-hidden="true"></i> Set up device biometrics</button>
                     <button type="button" id="bioCheckAgain" class="flow-button flow-primary"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Check again</button>
                     <a href="{{ route('settings.biometrics.face') }}" class="flow-button">
                         <i class="bi bi-person-bounding-box" aria-hidden="true"></i> Set up Face Verification
@@ -48,11 +49,11 @@
                     <label for="bioConsentCheckbox">I agree to link this device to my account for sign-in and attendance verification.</label>
                 </div>
                 <button type="button" id="startBioBtn" class="flow-button flow-primary" aria-describedby="deviceBiometricStatus" disabled>
-                    <i class="bi bi-fingerprint" id="startBioBtnIcon" aria-hidden="true"></i>
+                    <i class="bi bi-shield-lock" id="startBioBtnIcon" aria-hidden="true"></i>
                     <span id="startBioBtnText">Register this device</span>
                 </button>
                 <p id="deviceBiometricStatus" class="sf-sr-only" role="status">Checking device compatibility…</p>
-                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your biometric data stays on your device. Only a cryptographic public key is stored on the school server.</span></p>
+                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your device keeps your fingerprint private. The school saves a public key and device details to verify future requests.</span></p>
             </div>
         </div>
         <div id="bioScanningView" style="display:none" aria-live="polite">

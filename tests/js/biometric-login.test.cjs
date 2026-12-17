@@ -156,7 +156,7 @@ test('browser verification waits for a fresh tap when account lookup consumes ac
     login.context.navigator.userActivation = { isActive: false };
     await login.context.startFingerprintWithIdentifier(identifier);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.primaryBtnText, 'Scan fingerprint');
+    assert.equal(login.modal.primaryBtnText, 'Verify on this device');
     login.context.navigator.userActivation.isActive = true;
     login.modal.onPrimaryClick();
     await settle();
@@ -173,7 +173,7 @@ test('Android fingerprint sign-in checks DB first, targets internal platform aut
         Array.from(login.modal.methods, method => method.id),
         ['fingerprint', 'face', 'password']
     );
-    assert.equal(login.modal.methods[0].name, 'Fingerprint verification');
+    assert.equal(login.modal.methods[0].name, 'Device biometrics');
 
     login.select('fingerprint');
     await settle();
@@ -197,7 +197,7 @@ test('Android fingerprint sign-in checks DB first, targets internal platform aut
     await settle();
     const submitted = login.requests.find(({ url }) => url === '/webauthn.login');
     assert.equal(submitted.body.identifier, identifier);
-    assert.equal(submitted.body.biometric_method, 'fingerprint');
+    assert.equal(submitted.body.biometric_method, 'device_lock');
     assert.equal(submitted.body.credential_id, credentialId);
     assert.deepEqual(submitted.body.assertion, {
         id: signedAssertion.id,
@@ -262,7 +262,7 @@ test('Android setup sends create message with residentKey required and completes
     await regPromise;
     const saved = login.requests.find(({ url }) => url === '/webauthn.setup.register');
     assert.ok(saved, 'Expected setup registration submission');
-    assert.equal(saved.body.biometric_type, 'fingerprint');
+    assert.equal(saved.body.biometric_type, 'device_lock');
     assert.equal(saved.body.credential_id, credentialId);
 });
 
@@ -276,6 +276,23 @@ test('selecting Face verification without an identifier prompts for account deta
     assert.equal(login.modal.showIdentifier, true);
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
+});
+
+test('a native lockout offers recovery without submitting a credential or exposing vendor messages', async () => {
+    const login = createLogin();
+    await login.context.handleBiometricLogin();
+    login.select('fingerprint');
+    await settle();
+    await settle();
+    login.reply({ id: login.nativeRequests[0].id, error: 'NotAllowedError',
+        nativeErrorCode: 'LOCKOUT_PERMANENT', message: 'vendor detail' });
+    await settle();
+    assert.equal(login.modal.title, 'Unlock your device first');
+    assert.match(login.modal.message, /PIN/);
+    assert.doesNotMatch(login.modal.message, /vendor detail/);
+    assert.equal(login.modal.primaryBtnText, 'Enter password');
+    assert.equal(login.requests.some(r => r.url === '/webauthn.login'), false);
+    assert.deepEqual(login.redirects, []);
 });
 
 test('a late Android assertion after cancellation cannot complete sign-in', async () => {
@@ -333,7 +350,7 @@ test('selecting Fingerprint verification without an identifier always prompts fo
     login.select('fingerprint');
     await settle();
 
-    assert.equal(login.modal.title, 'Fingerprint verification');
+    assert.equal(login.modal.title, 'Device biometric verification');
     assert.equal(login.modal.showIdentifier, true);
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
@@ -351,7 +368,7 @@ test('native Android APK does not fall back to WebView WebAuthn on NotSupportedE
     await settle();
 
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.title, 'Fingerprint verification unavailable');
+    assert.equal(login.modal.title, 'Device verification unavailable');
 });
 
 test('fingerprint lookup with no DB credentials never invokes device prompt and offers Face and Password fallbacks', async () => {
@@ -370,7 +387,7 @@ test('fingerprint lookup with no DB credentials never invokes device prompt and 
 
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.title, 'No fingerprint passkey registered');
+    assert.equal(login.modal.title, 'No credential registered on this device');
     assert.deepEqual(
         Array.from(login.modal.methods, method => method.id),
         ['setup_device', 'face', 'password']
@@ -457,7 +474,7 @@ test('Face verification checks database registration FIRST and never opens camer
     assert.equal(login.requests.some(({ url }) => url === '/webauthn.login.options'), false);
     assert.equal(login.cameraRequests.length, 0);
     assert.equal(login.modal.title, 'Face verification unavailable');
-    assert.equal(login.modal.primaryBtnText, 'Use fingerprint');
+    assert.equal(login.modal.primaryBtnText, 'Use device biometrics');
 });
 
 test('Face verification opens camera capture only AFTER database confirms registered face profile', async () => {
@@ -640,5 +657,5 @@ test('sign-in choices adapt to user device hardware (Windows PC with/without cam
         mediaDevicesList: [{ kind: 'videoinput' }]
     });
     await androidWeb.context.handleBiometricLogin();
-    assert.equal(androidWeb.modal.methods[0].name, 'Fingerprint / Screen lock');
+    assert.equal(androidWeb.modal.methods[0].name, 'Android device verification');
 });

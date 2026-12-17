@@ -28,11 +28,11 @@ import androidx.biometric.BiometricPrompt;
 public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSubsystem {
 
     private static final String ANDROID_SANDBOX_NOTE =
-            "Android restricts raw fingerprint sensor acquisition, transducer-type disclosure "
-                    + "(capacitive, optical, ultrasonic), illumination/pulse control, template generation, "
-                    + "and secure enrollment to the OS Biometrics HAL and TEE/StrongBox. "
-                    + "Unprivileged applications must delegate biometric enrollment to the OS subsystem "
-                    + "and may only verify already-enrolled biometrics or bind hardware-backed cryptographic keys.";
+            "Android handles biometric acquisition, sensor-specific processing, template generation, "
+                    + "and enrollment inside its trusted biometric subsystem. Public app APIs do not "
+                    + "disclose whether a fingerprint sensor is capacitive, optical, or ultrasonic and "
+                    + "do not expose scans or templates. The application must use Android's biometric "
+                    + "prompt or a platform credential.";
 
     private final Context appContext;
 
@@ -55,54 +55,57 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
         int strong = safeCanAuthenticate(manager, BiometricManager.Authenticators.BIOMETRIC_STRONG);
         int weak = safeCanAuthenticate(manager, BiometricManager.Authenticators.BIOMETRIC_WEAK);
 
-        boolean hardwarePresent = featurePresent
-                || (strong != BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
-                && strong != BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED)
-                || (weak != BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
-                && weak != BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED);
+        return describeCapabilities(featurePresent, strong, weak);
+    }
 
+    static SensorCapabilityProfile describeCapabilities(boolean featurePresent, int strong, int weak) {
+        boolean hardwarePresent = featurePresent || reportsBiometricHardware(strong) || reportsBiometricHardware(weak);
         boolean hasEnrolled = strong == BiometricManager.BIOMETRIC_SUCCESS
                 || weak == BiometricManager.BIOMETRIC_SUCCESS;
+        SensorCapabilityProfile.BiometricStrength strength = SensorCapabilityProfile.BiometricStrength.UNKNOWN;
+        EnrollmentErrorCode availabilityError = null;
 
-        SensorCapabilityProfile.BiometricStrength strength;
+        // Only a strong biometric can authorize the app's per-operation Keystore key.
         if (strong == BiometricManager.BIOMETRIC_SUCCESS) {
             strength = SensorCapabilityProfile.BiometricStrength.STRONG_CLASS_3;
-        } else if (weak == BiometricManager.BIOMETRIC_SUCCESS) {
-            strength = SensorCapabilityProfile.BiometricStrength.WEAK_CLASS_2;
-        } else if (!hardwarePresent) {
-            strength = SensorCapabilityProfile.BiometricStrength.NONE;
-        } else {
-            strength = SensorCapabilityProfile.BiometricStrength.UNKNOWN;
-        }
-
-        EnrollmentErrorCode availabilityError = null;
-        if (!hardwarePresent) {
-            availabilityError = EnrollmentErrorCode.NO_HARDWARE;
-        } else if (strong == BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED
-                && weak == BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED) {
+        } else if (strong == BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED) {
             availabilityError = EnrollmentErrorCode.SECURITY_UPDATE_REQUIRED;
-        } else if (strong == BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE
-                && weak == BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE) {
+        } else if (strong == BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE) {
             availabilityError = EnrollmentErrorCode.HARDWARE_UNAVAILABLE;
+        } else if (strong == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+            availabilityError = EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED;
+        } else if (strong == BiometricManager.BIOMETRIC_STATUS_UNKNOWN) {
+            // Older SDKs may be inconclusive. Only try the strong CryptoObject flow with
+            // a confirmed enrollment, and let Keystore enforce authorization on each use.
+            if (!hasEnrolled) availabilityError = weak == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
+                    ? EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED : EnrollmentErrorCode.SENSOR_INITIALIZATION_FAILED;
+        } else if (!hardwarePresent && strong == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE) {
+            strength = SensorCapabilityProfile.BiometricStrength.NONE;
+            availabilityError = EnrollmentErrorCode.NO_HARDWARE;
+        } else {
+            availabilityError = EnrollmentErrorCode.STRONG_BIOMETRIC_REQUIRED;
+        }
+        if (weak == BiometricManager.BIOMETRIC_SUCCESS && availabilityError != null) {
+            strength = SensorCapabilityProfile.BiometricStrength.WEAK_CLASS_2;
         }
 
         return SensorCapabilityProfile.builder(FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED)
                 .nativeAcquisitionMethod(null)
                 .sensorId(null)
                 .hardwarePresent(hardwarePresent)
+                .fingerprintFeatureReported(featurePresent)
                 .hasEnrolledBiometrics(hasEnrolled)
                 .biometricStrength(strength)
                 .disclosedByPlatform(false)
                 .exposesRawAcquisition(false)
                 .exposesQualityFeedback(false)
                 .exposesMultiSampleEnrollment(false)
-                .supportsHardwareBackedKey(strong == BiometricManager.BIOMETRIC_SUCCESS)
                 .availabilityError(availabilityError)
                 .vendorName(Build.MANUFACTURER)
                 .modelName(Build.MODEL)
                 .disclosureNote(hardwarePresent
                         ? ANDROID_SANDBOX_NOTE
-                        : "Android reports no fingerprint sensor hardware on this device.")
+                        : "Android does not report an available biometric sensor on this device.")
                 .build();
     }
 
@@ -175,23 +178,13 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
         // No raw enrollment session is ever opened in the unprivileged Android sandbox.
     }
 
-    /**
-     * Builds the documented Android OS biometric enrollment delegation intent when supported
-     * (API 30+), without embedding UI menu instructions. Returns {@code null} on older API levels
-     * where {@link Settings#ACTION_BIOMETRIC_ENROLL} is unavailable.
-     */
     @Nullable
     public static Intent createSystemEnrollmentIntent(@NonNull SensorCapabilityProfile profile) {
-        if (!profile.isHardwarePresent() || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            return null;
-        }
-        Intent intent = new Intent(Settings.ACTION_BIOMETRIC_ENROLL);
-        int allowed = profile.supportsHardwareBackedKey()
-                ? android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
-                : android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
-                | android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK;
-        intent.putExtra(Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED, allowed);
-        return intent;
+        if (profile.getAvailabilityError() != EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED) return null;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return new Intent(Settings.ACTION_SECURITY_SETTINGS);
+        return new Intent(Settings.ACTION_BIOMETRIC_ENROLL)
+                .putExtra(Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG);
     }
 
     /**
@@ -221,9 +214,10 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
                 return EnrollmentErrorCode.LOCKOUT_PERMANENT;
             case BiometricPrompt.ERROR_SECURITY_UPDATE_REQUIRED:
                 return EnrollmentErrorCode.SECURITY_UPDATE_REQUIRED;
+            case BiometricPrompt.ERROR_NO_BIOMETRICS:
+                return EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED;
             case BiometricPrompt.ERROR_VENDOR:
                 return EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED;
-            case BiometricPrompt.ERROR_NO_BIOMETRICS:
             case BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL:
             default:
                 return EnrollmentErrorCode.ENROLLMENT_FAILED;
@@ -234,7 +228,14 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
         try {
             return manager.canAuthenticate(authenticators);
         } catch (RuntimeException ignored) {
-            return BiometricManager.BIOMETRIC_STATUS_UNKNOWN;
+            return BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE;
         }
+    }
+
+    private static boolean reportsBiometricHardware(int status) {
+        return status == BiometricManager.BIOMETRIC_SUCCESS
+                || status == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
+                || status == BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE
+                || status == BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED;
     }
 }

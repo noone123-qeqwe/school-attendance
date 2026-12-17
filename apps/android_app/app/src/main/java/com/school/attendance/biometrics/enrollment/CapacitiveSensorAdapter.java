@@ -7,7 +7,12 @@ import java.util.List;
 /**
  * 9-stage enrollment workflow for capacitive fingerprint sensors (rear, side/power, or surface).
  */
-public final class CapacitiveEnrollmentWorkflow extends AbstractFingerprintEnrollmentWorkflow {
+public final class CapacitiveSensorAdapter extends AbstractFingerprintEnrollmentWorkflow {
+
+    @Override
+    public String verificationGuidance() {
+        return "Rest your finger flat against the sensor and hold still.";
+    }
 
     private static final List<EnrollmentStageSpec> STAGES = Collections.unmodifiableList(Arrays.asList(
             new EnrollmentStageSpec(

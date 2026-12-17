@@ -10,6 +10,7 @@ function loadPasskeys(PublicKeyCredential, {
     secure = true,
     credentials = { get() {}, create() {} },
     native,
+    androidPasskeyBridge,
     userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
     storage = null
 } = {}) {
@@ -20,7 +21,7 @@ function loadPasskeys(PublicKeyCredential, {
         removeItem: key => store.delete(key)
     };
     const window = { isSecureContext: secure, PublicKeyCredential, AndroidDeviceBridge: native, localStorage };
-    if (native) window.AttendancePasskey = { postMessage() {}, addEventListener() {} };
+    if (native) window.AttendancePasskey = androidPasskeyBridge || { postMessage() {}, addEventListener() {} };
     vm.runInNewContext(script, {
         window,
         navigator: { credentials, userAgent, onLine: true, mediaDevices: arguments[1]?.mediaDevices },
@@ -121,8 +122,21 @@ test('an inconclusive browser probe permits registration through platform creati
     assert.equal((await passkeys.check('create')).available, true);
 });
 
-test('Android native bridge exposes fingerprint-specific UI only when sensor is genuinely available', async () => {
-    const native = { isNativeApp: () => true, isBiometricAvailable: () => true };
+test('Android native bridge reports platform-managed biometrics without guessing the fingerprint sensor technology', async () => {
+    const native = {
+        isNativeApp: () => true,
+        isBiometricAvailable: () => true,
+        getBiometricCapabilities: () => JSON.stringify({
+            technology: 'UNKNOWN_OR_UNDISCLOSED',
+            hardware_present: true,
+            fingerprint_feature_reported: true,
+            has_enrolled_biometrics: true,
+            disclosed_by_platform: false,
+            exposes_raw_acquisition: false,
+            exposes_quality_feedback: false,
+            exposes_multi_sample_enrollment: false
+        }),
+    };
     const passkeys = loadPasskeys(null, { native, credentials: {} });
     assert.equal((await passkeys.check('create')).reason, 'update-app');
 
@@ -130,14 +144,80 @@ test('Android native bridge exposes fingerprint-specific UI only when sensor is 
     const ready = await passkeys.check('create');
     assert.equal(ready.available, true);
     assert.equal(ready.androidBridge, true);
-    assert.equal(ready.supportsFingerprintSpecificUi, true);
-    assert.equal(ready.biometricType, 'fingerprint');
+    assert.equal(ready.supportsFingerprintSpecificUi, false);
+    assert.equal(ready.usesNativeAndroidPrompt, true);
+    assert.equal(ready.biometricType, 'device_lock');
+    assert.equal(ready.sensorTechnology, 'UNKNOWN_OR_UNDISCLOSED');
+    assert.equal(ready.nativeBiometricCapabilities.fingerprintFeatureReported, true);
+    assert.equal(ready.nativeBiometricCapabilities.exposesRawAcquisition, false);
+    assert.match(ready.disclaimer, /fingerprint stays on your device/i);
 
     native.isBiometricAvailable = () => false;
-    const noSensor = await passkeys.check('create');
-    assert.equal(noSensor.available, false);
-    assert.equal(noSensor.reason, 'sensor-unavailable');
-    assert.equal(noSensor.supportsFingerprintSpecificUi, false);
+    native.getBiometricCapabilities = () => JSON.stringify({
+        technology: 'UNKNOWN_OR_UNDISCLOSED',
+        hardware_present: true,
+        fingerprint_feature_reported: true,
+        has_enrolled_biometrics: false,
+        availability_error: 'BIOMETRICS_NOT_ENROLLED',
+        disclosed_by_platform: false
+    });
+    const needsEnrollment = await passkeys.check('create');
+    assert.equal(needsEnrollment.available, false);
+    assert.equal(needsEnrollment.reason, 'enrollment-required');
+    assert.match(passkeys.message(needsEnrollment, 'create'), /Android Settings/);
+    assert.equal(needsEnrollment.canOpenEnrollment, true);
+
+    native.getBiometricCapabilities = () => JSON.stringify({ hardware_present: false, has_enrolled_biometrics: false });
+    const noHardware = await passkeys.check('create');
+    assert.equal(noHardware.available, false);
+    assert.equal(noHardware.reason, 'sensor-unavailable');
+});
+
+test('only an explicit Settings request opens enrollment and a return is never proof of registration', async () => {
+    const bridge = new EventTarget();
+    const native = { isNativeApp: () => true, hasLocalPasskey: () => false,
+        getBiometricCapabilities: () => JSON.stringify({hardware_present: true, has_enrolled_biometrics: false,
+            availability_error: 'BIOMETRICS_NOT_ENROLLED'}) };
+    const passkeys = loadPasskeys(null, { native, androidPasskeyBridge: bridge });
+    const calls = [];
+    bridge.postMessage = message => {
+        const {id, type} = JSON.parse(message);
+        calls.push(type);
+        bridge.dispatchEvent(new MessageEvent('message', {data: JSON.stringify({id, opened: true})}));
+    };
+    assert.equal((await passkeys.check('create')).canOpenEnrollment, true);
+    assert.deepEqual(calls, []);
+    assert.equal(await passkeys.openNativeBiometricEnrollmentSettings(), true);
+    assert.equal((await passkeys.check('create')).available, false);
+    native.getBiometricCapabilities = () => JSON.stringify({hardware_present: true,
+        has_enrolled_biometrics: true, biometric_strength: 'STRONG_CLASS_3'});
+    assert.equal((await passkeys.check('create')).available, true);
+    assert.deepEqual(calls, ['enroll']);
+});
+
+test('readiness distinguishes weak, restricted and unavailable hardware for create and get', async () => {
+    const native = {isNativeApp: () => true, hasLocalPasskey: () => true, isBiometricAvailable: () => true};
+    const passkeys = loadPasskeys(null, {native});
+    for (const [code, reason] of [
+        ['HARDWARE_UNAVAILABLE', 'hardware-unavailable'],
+        ['SECURITY_UPDATE_REQUIRED', 'security-update-required'],
+        ['STRONG_BIOMETRIC_REQUIRED', 'strong-biometric-required'],
+        [null, 'strong-biometric-required']
+    ]) {
+        native.getBiometricCapabilities = () => JSON.stringify({ hardware_present: true,
+            has_enrolled_biometrics: true, availability_error: code, biometric_strength: 'WEAK_CLASS_2',
+            technology: 'CAPACITIVE', disclosed_by_platform: false });
+        for (const operation of ['create', 'get']) {
+            const result = await passkeys.check(operation);
+            assert.equal(result.sensorTechnology, 'UNKNOWN_OR_UNDISCLOSED');
+            assert.equal(result.reason, reason);
+            assert.equal(result.available, false);
+            assert.equal(result.canOpenEnrollment, false);
+        }
+    }
+    native.getBiometricCapabilities = () => '{';
+    native.isStrongBiometricAvailable = () => false;
+    assert.equal((await passkeys.check('get')).available, false);
 });
 
 test('enrollment sends platform-only WebAuthn request, preserves signed response, and remembers/forgets credential', async () => {
@@ -201,6 +281,45 @@ test('classifyError maps all biometric states consistently (cancelled, duplicate
     assert.equal(passkeys.classifyError(new TypeError('Failed to fetch'), 'verify').state, passkeys.STATES.NETWORK_ERROR);
     assert.equal(passkeys.classifyError({ status: 500 }, 'verify').state, passkeys.STATES.NETWORK_ERROR);
     assert.equal(passkeys.classifyError({ status: 422, code: 'CONSENT_REQUIRED' }, 'register').state, passkeys.STATES.FAILED);
+
+    const timeout = new DOMException('The biometric prompt timed out. Start verification again.', 'TimeoutError');
+    timeout.nativeBiometricCode = 'TIMEOUT';
+    assert.equal(passkeys.classifyError(timeout, 'verify').title, 'Device prompt timed out');
+
+    const lockout = new DOMException('Too many unsuccessful attempts. Wait before trying biometric verification again.', 'NotAllowedError');
+    lockout.nativeBiometricCode = 'LOCKOUT';
+    assert.equal(passkeys.classifyError(lockout, 'verify').title, 'Device biometrics temporarily locked');
+    assert.match(passkeys.classifyError(lockout, 'verify').message, /wait before trying/i);
+});
+
+test('Android prompt errors retain safe OS recovery messages through the WebView bridge', async () => {
+    const bridge = new EventTarget();
+    bridge.postMessage = message => {
+        const { id } = JSON.parse(message);
+        setTimeout(() => bridge.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({
+            id,
+            error: 'TimeoutError',
+            nativeErrorCode: 'TIMEOUT',
+            message: 'The biometric prompt timed out. Start verification again.'
+        }) })), 0);
+    };
+    const native = {
+        isNativeApp: () => true,
+        isBiometricAvailable: () => true,
+        hasLocalPasskey: () => true,
+        matchesLocalPasskey: () => true
+    };
+    const passkeys = loadPasskeys(null, { native, androidPasskeyBridge: bridge });
+    await assert.rejects(
+        passkeys.verifyFingerprint({ rpId: 'school.example', challenge: 'AQI', allowCredentials: [{ id: 'AwQ' }] }),
+        error => {
+            const classified = passkeys.classifyError(error, 'verify');
+            assert.equal(error.nativeBiometricCode, 'TIMEOUT');
+            assert.equal(classified.title, 'Device prompt timed out');
+            assert.match(classified.message, /timed out/i);
+            return true;
+        }
+    );
 });
 
 test('QR verification requires explicit user click (never auto-invokes biometric prompt) and supports Android bridge', async () => {
@@ -287,5 +406,5 @@ test('getDeviceSignInCopy tailors option labels and icons to Windows, macOS, iOS
     const androidWebCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36'
     }).check('get');
-    assert.equal(androidWebCap.signInCopy.passkeyName, 'Fingerprint / Screen lock');
+    assert.equal(androidWebCap.signInCopy.passkeyName, 'Android device verification');
 });

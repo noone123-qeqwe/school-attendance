@@ -351,7 +351,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         foreach ($biometricChoices as $choice) {
             $choiceTitles[] = trim($choice->textContent ?? '');
         }
-        $this->assertSame(['Fingerprint Verification', 'Face Verification'], $choiceTitles);
+        $this->assertSame(['Fingerprint & Device Unlock', 'Face Verification'], $choiceTitles);
 
         // Navigating back to Dashboard restores the default student application sidebar
         $dashboardResponse = $this->actingAs($student)->get(route('home'));

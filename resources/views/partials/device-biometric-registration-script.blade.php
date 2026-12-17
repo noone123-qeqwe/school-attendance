@@ -64,11 +64,13 @@ function updateCapabilityPresentation(result) {
     const btnText = document.getElementById('startBioBtnText');
     const btnIcon = document.getElementById('startBioBtnIcon');
     const nameInput = document.getElementById('bioDeviceNameInput');
+    const systemEnrollmentButton = document.getElementById('bioOpenSystemEnrollment');
 
     if (spinner) spinner.hidden = true;
 
     const available = Boolean(result && result.available === true);
-    const fpUi = Boolean(result && result.supportsFingerprintSpecificUi === true);
+    const enrollmentRequired = result?.reason === 'enrollment-required';
+    if (systemEnrollmentButton) systemEnrollmentButton.hidden = !result?.canOpenEnrollment;
 
     const deviceIcon = document.getElementById('bioDeviceIcon');
     if (deviceIcon) {
@@ -87,16 +89,16 @@ function updateCapabilityPresentation(result) {
             pad.classList.remove('is-unsupported', 'is-awaiting');
             pad.classList.add('is-ready');
         }
-        const iconClass = fpUi ? 'bi bi-fingerprint' : 'bi bi-shield-check';
-        if (padIcon) padIcon.className = iconClass;
-        if (heroIcon) heroIcon.className = fpUi ? 'bi bi-fingerprint' : 'bi bi-shield-lock';
+        if (padIcon) padIcon.className = 'bi bi-shield-check';
+        if (heroIcon) heroIcon.className = 'bi bi-shield-lock';
         if (capTitle) capTitle.textContent = result.authenticatorLabel || 'Platform authenticator ready';
         if (capDesc) capDesc.textContent = stage
-            ? (fpUi ? 'Register your fingerprint or another biometric available on this device for sign-in and attendance.'
-                : 'Use your device’s built-in unlock prompt for sign-in and attendance. It may ask for a fingerprint, face scan, or PIN.')
+            ? (result?.usesNativeAndroidPrompt
+                ? 'Confirm with your fingerprint or another supported biometric to link this device for sign-in and attendance.'
+                : 'Use your device’s built-in verification prompt for sign-in and attendance. It may ask for a fingerprint, face scan, or screen lock.')
             : result.disclaimer || 'Your operating system will verify you locally and share only a cryptographic public key.';
-        if (btnText) btnText.textContent = fpUi ? 'Register fingerprint' : 'Register this device';
-        if (btnIcon) btnIcon.className = fpUi ? 'bi bi-fingerprint' : 'bi bi-shield-check';
+        if (btnText) btnText.textContent = 'Register this device';
+        if (btnIcon) btnIcon.className = 'bi bi-shield-check';
         if (unsupportedPanel) unsupportedPanel.hidden = true;
         if (controlsWrap) controlsWrap.hidden = false;
     } else {
@@ -108,10 +110,13 @@ function updateCapabilityPresentation(result) {
             pad.classList.add('is-unsupported');
         }
         if (padIcon) padIcon.className = 'bi bi-exclamation-triangle';
-        if (capTitle) capTitle.textContent = 'Platform authentication unavailable';
+        if (capTitle) capTitle.textContent = enrollmentRequired ? 'Set up device biometrics' : 'Platform authentication unavailable';
         const reasonMsg = window.DevicePasskeys?.message(result || { reason: 'unsupported' }, 'create')
             || @json($isFingerprintOnly ? 'This browser cannot register biometric authentication on this device.' : 'This browser cannot create a platform passkey.');
-        if (capDesc) capDesc.textContent = stage ? 'You can still sign in with your password or set up face verification for attendance.' : reasonMsg;
+        if (capDesc) capDesc.textContent = stage
+            ? (enrollmentRequired ? 'Set up biometrics on your device before linking it to your account.'
+                : 'You can still sign in with your password or set up face verification for attendance.')
+            : reasonMsg;
         if (unsupportedDetail) unsupportedDetail.textContent = reasonMsg;
         if (unsupportedPanel) unsupportedPanel.hidden = false;
         if (controlsWrap) controlsWrap.hidden = true;
@@ -149,8 +154,23 @@ function initializeDevicePasskeyRegistration() {
             button.disabled = false;
         }
     });
+    document.getElementById('bioOpenSystemEnrollment')?.addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        const opened = await window.DevicePasskeys?.openNativeBiometricEnrollmentSettings?.();
+        const status = document.getElementById('deviceUnavailableStatus');
+        if (status && lastCapabilityResult?.canOpenEnrollment) {
+            status.textContent = opened
+                ? 'Complete biometric setup in Android Settings, then return here and check again.'
+                : 'Android could not open biometric setup. Open your device’s security settings, set up biometrics, then check again.';
+        }
+        button.disabled = false;
+    });
 
     window.addEventListener('pagehide', cancelBiometricRegistration);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !bioAbortController && lastCapabilityResult?.canOpenEnrollment) refreshDevicePasskeySupport();
+    });
     window.addEventListener('focus', () => {
         if (!bioAbortController) refreshDevicePasskeySupport();
     });
@@ -530,9 +550,9 @@ async function beginDevicePasskeyRegistration() {
             if (activeLabel) activeLabel.textContent = 'Waiting for verification';
             if (statusTitle) statusTitle.textContent = 'Complete your device prompt';
             if (statusText) {
-                statusText.textContent = lastCapabilityResult?.supportsFingerprintSpecificUi
-                    ? 'Touch your fingerprint sensor or complete Android’s biometric prompt.'
-                    : 'Use the unlock method shown on your screen to continue.';
+                statusText.textContent = lastCapabilityResult?.usesNativeAndroidPrompt
+                    ? 'Follow the biometric prompt shown by Android to continue.'
+                    : 'Use the verification method shown by your device to continue.';
             }
             return window.DevicePasskeys.registerCredential(options, controller.signal);
         };

@@ -4,6 +4,7 @@
     var BROWSER_PASSKEYS_STORAGE_KEY = 'attendance_browser_passkeys';
 
     var STATES = Object.freeze({
+        LOCKED: 'locked',
         CHECKING: 'checking',
         READY: 'ready',
         AWAITING_DEVICE: 'awaiting_device',
@@ -118,7 +119,7 @@
             }
 
             var id = 'apk_' + type + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
-            var timeoutMs = Math.min(Math.max(Number(publicKeyOptions && publicKeyOptions.timeout) || 60000, 15000), 120000) + 5000;
+            var timeoutMs = type === 'enroll' ? 5000 : Math.min(Math.max(Number(publicKeyOptions && publicKeyOptions.timeout) || 60000, 15000), 120000) + 5000;
             var timer = setTimeout(function () {
                 cleanup();
                 try { bridge.postMessage(JSON.stringify({ id: id, type: 'cancel' })); } catch (_) {}
@@ -151,10 +152,17 @@
                 if (!payload || payload.id !== id) return;
                 cleanup();
 
+                if (type === 'enroll') {
+                    resolve(payload.opened === true);
+                    return;
+                }
                 var credential = payload.credential || payload.assertion;
                 if (payload.error || !credential) {
                     var errName = payload.error || 'UnknownError';
-                    reject(new DOMException('Android biometric request failed.', errName));
+                    var issue = nativeIssue(payload.nativeErrorCode);
+                    var nativeError = new DOMException(issue?.[2] || 'Android device authentication could not be completed.', errName);
+                    if (payload.nativeErrorCode) nativeError.nativeBiometricCode = payload.nativeErrorCode;
+                    reject(nativeError);
                     return;
                 }
                 resolve(credential);
@@ -360,7 +368,7 @@
         };
 
         if (needsRegistrationChoice(options)) {
-            throw new DOMException('No matching fingerprint registration was found on this device.', 'NotFoundError');
+            throw new DOMException('No matching device registration was found.', 'NotFoundError');
         }
 
         var assertion;
@@ -417,23 +425,23 @@
                 os: 'android',
                 osLabel: osLabel,
                 isDesktop: false,
-                passkeyName: 'Fingerprint verification',
-                passkeyShort: 'fingerprint',
-                passkeyDesc: 'Use your device’s native fingerprint or biometric prompt to verify and sign in.',
-                passkeyIcon: 'bi-fingerprint',
-                passkeyBtnLabel: 'Scan fingerprint',
-                passkeyUseBtn: 'Use fingerprint',
-                passkeyRetryName: 'Try fingerprint again',
-                passkeyPromptTitle: 'Fingerprint verification',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered fingerprint passkey on this device.',
-                passkeyPromptBtn: 'Verify fingerprint',
-                passkeyNoCredTitle: 'No fingerprint passkey registered',
-                passkeyLinkTitle: 'Link this device’s fingerprint',
-                passkeyIncompleteTitle: 'Fingerprint verification incomplete',
-                passkeyUnavailableTitle: 'Fingerprint verification unavailable',
-                passkeyRegisterDesc: 'Verify your password once and scan your fingerprint to enable sign-in on this device.',
-                passkeyVerifyTitle: 'Verify with fingerprint',
-                passkeyVerifyMessage: 'Use your fingerprint sensor or follow the device unlock prompt.',
+                passkeyName: 'Device biometrics',
+                passkeyShort: 'device biometrics',
+                passkeyDesc: 'Use Android’s trusted biometric prompt to verify and sign in. Android chooses the enrolled biometric method.',
+                passkeyIcon: 'bi-shield-lock',
+                passkeyBtnLabel: 'Verify on this device',
+                passkeyUseBtn: 'Use device biometrics',
+                passkeyRetryName: 'Try device verification again',
+                passkeyPromptTitle: 'Device biometric verification',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for a device credential registered to this Android app.',
+                passkeyPromptBtn: 'Verify on this device',
+                passkeyNoCredTitle: 'No credential registered on this device',
+                passkeyLinkTitle: 'Link this device',
+                passkeyIncompleteTitle: 'Device verification incomplete',
+                passkeyUnavailableTitle: 'Device verification unavailable',
+                passkeyRegisterDesc: 'Verify your password once, then confirm with Android’s biometric prompt to enable sign-in on this device.',
+                passkeyVerifyTitle: 'Verify on this device',
+                passkeyVerifyMessage: 'Follow the biometric prompt shown by Android.',
                 faceDesc: 'Use your phone’s camera for a live face scan to verify liveness and sign in.'
             };
         }
@@ -443,23 +451,23 @@
                 os: 'android',
                 osLabel: osLabel,
                 isDesktop: false,
-                passkeyName: 'Fingerprint / Screen lock',
-                passkeyShort: 'fingerprint or screen lock',
-                passkeyDesc: 'Use your Android fingerprint sensor, face unlock, or screen lock to sign in.',
-                passkeyIcon: 'bi-fingerprint',
+                passkeyName: 'Android device verification',
+                passkeyShort: 'Android device verification',
+                passkeyDesc: 'Use the biometric or screen-lock method selected by Android to sign in.',
+                passkeyIcon: 'bi-shield-lock',
                 passkeyBtnLabel: 'Verify with Android',
-                passkeyUseBtn: 'Use Android biometrics',
-                passkeyRetryName: 'Try Android biometrics again',
-                passkeyPromptTitle: 'Android biometric verification',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check your registered fingerprint on this Android device.',
+                passkeyUseBtn: 'Use Android device verification',
+                passkeyRetryName: 'Try Android verification again',
+                passkeyPromptTitle: 'Android device verification',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for a credential on this Android device.',
                 passkeyPromptBtn: 'Verify on Android',
-                passkeyNoCredTitle: 'No Android fingerprint registered',
+                passkeyNoCredTitle: 'No Android device registered',
                 passkeyLinkTitle: 'Link this Android device',
                 passkeyIncompleteTitle: 'Biometric verification incomplete',
                 passkeyUnavailableTitle: 'Biometric verification unavailable',
-                passkeyRegisterDesc: 'Verify your password once and confirm with your Android fingerprint or screen lock.',
+                passkeyRegisterDesc: 'Verify your password once and confirm using the method Android provides for this device.',
                 passkeyVerifyTitle: 'Verify on your Android device',
-                passkeyVerifyMessage: 'Use your fingerprint sensor, face unlock, or screen lock to continue.',
+                passkeyVerifyMessage: 'Follow the biometric or screen-lock prompt shown by Android.',
                 faceDesc: 'Use your Android camera for a live face scan to verify liveness and sign in.'
             };
         }
@@ -602,7 +610,7 @@
             passkeyShort: 'device passkey',
             passkeyDesc: 'Use your device’s built-in biometric sensor, facial recognition, or screen lock/PIN (WebAuthn passkey).',
             passkeyIcon: 'bi-shield-lock',
-            passkeyBtnLabel: 'Scan fingerprint',
+            passkeyBtnLabel: 'Verify on this device',
             passkeyUseBtn: 'Use device passkey',
             passkeyRetryName: 'Try device verification again',
             passkeyPromptTitle: 'Device passkey verification',
@@ -651,31 +659,85 @@
 
     function buildCapabilityDetail(base) {
         var platform = detectPlatform();
-        var supportsFingerprintSpecificUi = Boolean(base.androidBridge === true);
+        var usesNativeAndroidPrompt = Boolean(base.androidBridge === true);
+        var nativeBiometricCapabilities = base.nativeBiometricCapabilities || null;
 
-        var authenticatorLabel = supportsFingerprintSpecificUi
-            ? 'Native device biometric sensor'
+        var authenticatorLabel = usesNativeAndroidPrompt
+            ? 'Android device biometric prompt'
             : 'Built-in platform authenticator (biometrics or device screen lock)';
 
-        var methodLabel = supportsFingerprintSpecificUi
-            ? 'Fingerprint / Biometrics'
+        var methodLabel = usesNativeAndroidPrompt
+            ? 'Device biometrics / passkey'
             : 'Device Biometrics / Passkey';
 
-        var disclaimer = supportsFingerprintSpecificUi
-            ? 'Handled securely by Android’s native biometric prompt. Biometric data never leaves this device.'
-            : 'Your operating system chooses the available unlock method on this device (such as fingerprint, facial recognition, or screen lock/PIN). Only a cryptographic public key is stored.';
+        var disclaimer = usesNativeAndroidPrompt
+            ? 'Android confirms your identity. Your fingerprint stays on your device. The school stores a public key and device details.'
+            : 'Your operating system chooses the available verification method on this device (such as a fingerprint, face scan, or screen lock). The school stores a public key and device details.';
 
         var detail = Object.assign({}, base, {
             platform: platform,
-            supportsFingerprintSpecificUi: supportsFingerprintSpecificUi,
+            // Kept as a compatibility field for existing views. An Android bridge alone does
+            // not justify sensor-specific UI because Android does not disclose transducer type.
+            supportsFingerprintSpecificUi: false,
+            usesNativeAndroidPrompt: usesNativeAndroidPrompt,
+            nativeBiometricCapabilities: nativeBiometricCapabilities,
+            sensorTechnology: nativeBiometricCapabilities?.technology || 'UNKNOWN_OR_UNDISCLOSED',
             authenticatorLabel: authenticatorLabel,
             methodLabel: methodLabel,
-            biometricType: supportsFingerprintSpecificUi ? 'fingerprint' : 'device_lock',
+            biometricType: 'device_lock',
             defaultDeviceName: platform.defaultDeviceName,
             disclaimer: disclaimer
         });
         detail.signInCopy = getDeviceSignInCopy(detail);
         return detail;
+    }
+
+    // Only stable codes cross the bridge. Keep vendor strings and sensor data out of the page.
+    var nativeIssues = {
+        BIOMETRICS_NOT_ENROLLED: ['enrollment-required', 'Set up device biometrics', 'Set up a supported fingerprint or other strong biometric in Android Settings, then return and check again.'],
+        STRONG_BIOMETRIC_REQUIRED: ['strong-biometric-required', 'Stronger device security required', 'Android needs a strong biometric to protect this device key. Check your security settings or use another sign-in method.'],
+        NO_HARDWARE: ['sensor-unavailable', 'Device biometrics unavailable', 'Android could not find compatible biometric hardware.'],
+        SECURITY_UPDATE_REQUIRED: ['security-update-required', 'Security update required', 'Install the Android security update before trying again.'],
+        HARDWARE_UNAVAILABLE: ['hardware-unavailable', 'Sensor temporarily unavailable', 'Wait a moment and try again. If this continues, restart your device.', true],
+        SENSOR_INITIALIZATION_FAILED: ['initialization-failed', 'Could not start device verification', 'Check your device’s security settings and try again.', true],
+        SENSOR_COMMUNICATION_FAILED: ['sensor-error', 'Sensor connection interrupted', 'The biometric service stopped responding. Try again.', true],
+        POOR_QUALITY: ['poor-quality', 'Sample could not be read', 'Try again with the sensor clean and your finger held still.', true],
+        INSUFFICIENT_COVERAGE: ['incomplete', 'Incomplete scan', 'Cover the sensing area fully and try again.', true],
+        INCOMPLETE_ACQUISITION: ['incomplete', 'Incomplete scan', 'Keep your finger in place until the device finishes reading it.', true],
+        FINGER_NOT_DETECTED: ['no-contact', 'No finger detected', 'Place your finger on the sensor and try again.', true],
+        LOCKOUT: ['locked', 'Device biometrics temporarily locked', 'Too many unsuccessful attempts. Wait before trying again.'],
+        LOCKOUT_PERMANENT: ['locked', 'Unlock your device first', 'Unlock your device with its PIN, pattern, or password before trying biometrics again.'],
+        STORAGE_FULL: ['storage-full', 'Biometric storage full', 'Review the biometrics saved in Android Settings before continuing.'],
+        TIMEOUT: ['timeout', 'Device prompt timed out', 'The biometric prompt timed out. Start verification again.', true],
+        ENROLLMENT_FAILED: ['failed', 'Device verification failed', 'Check your biometric settings and try again.', true],
+        UNSUPPORTED_SENSOR_TECHNOLOGY: ['sensor-unavailable', 'Unsupported sensor', 'Use a biometric supported by this device or choose another sign-in method.']
+    };
+
+    function nativeIssue(code) {
+        return Object.prototype.hasOwnProperty.call(nativeIssues, code) ? nativeIssues[code] : null;
+    }
+
+    function readNativeBiometricCapabilities(native) {
+        if (!native || typeof native.getBiometricCapabilities !== 'function') return null;
+        try {
+            var raw = native.getBiometricCapabilities();
+            var profile = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (!profile || typeof profile.has_enrolled_biometrics !== 'boolean') return null;
+            return {
+                biometricStrength: profile.biometric_strength || 'UNKNOWN',
+                technology: profile.disclosed_by_platform === true && typeof profile.technology === 'string' ? profile.technology : 'UNKNOWN_OR_UNDISCLOSED',
+                hardwarePresent: profile.hardware_present === true,
+                fingerprintFeatureReported: profile.fingerprint_feature_reported === true,
+                hasEnrolledBiometrics: profile.has_enrolled_biometrics === true,
+                disclosedByPlatform: profile.disclosed_by_platform === true,
+                exposesRawAcquisition: profile.exposes_raw_acquisition === true,
+                exposesQualityFeedback: profile.exposes_quality_feedback === true,
+                exposesMultiSampleEnrollment: profile.exposes_multi_sample_enrollment === true,
+                availabilityError: typeof profile.availability_error === 'string' ? profile.availability_error : null
+            };
+        } catch (_) {
+            return null;
+        }
     }
 
     async function check(operation) {
@@ -693,21 +755,31 @@
         }
 
         var native = window.AndroidDeviceBridge;
-        if (native?.isNativeApp?.()) {
-            if (operation === 'create' && typeof native.hasLocalPasskey !== 'function' && !navigator.credentials?.create) {
-                return unavailable('update-app');
-            }
-            if (hasAndroidPasskeyBridge() && native.isBiometricAvailable?.() === false) {
-                return unavailable('sensor-unavailable');
-            }
+        if (native?.isNativeApp?.() && operation === 'create'
+            && typeof native.hasLocalPasskey !== 'function' && !navigator.credentials?.create) {
+            return unavailable('update-app');
         }
 
-        if (usesAndroid(operation) && native?.isBiometricAvailable?.() !== false) {
+        if (usesAndroid(operation)) {
+            var profile = readNativeBiometricCapabilities(native);
+            var error = profile?.availabilityError;
+            var usable;
+            if (profile) {
+                if (!error && profile.biometricStrength === 'WEAK_CLASS_2') error = 'STRONG_BIOMETRIC_REQUIRED';
+                if (!error && profile.hardwarePresent && !profile.hasEnrolledBiometrics) error = 'BIOMETRICS_NOT_ENROLLED';
+                usable = !error && profile.hardwarePresent && profile.hasEnrolledBiometrics;
+            } else {
+                // Older app builds have no detailed capability response.
+                usable = native?.isStrongBiometricAvailable?.() !== false && native?.isBiometricAvailable?.() !== false;
+            }
             return buildCapabilityDetail({
-                available: true,
-                platformAvailable: true,
+                available: usable,
+                platformAvailable: usable,
                 androidBridge: true,
-                reason: null
+                nativeBiometricCapabilities: profile,
+                nativeErrorCode: error,
+                canOpenEnrollment: error === 'BIOMETRICS_NOT_ENROLLED' && profile?.availabilityError === error,
+                reason: usable ? null : (nativeIssue(error)?.[0] || 'sensor-unavailable')
             });
         }
 
@@ -752,13 +824,13 @@
             insecure: 'Device biometric authentication requires a secure (HTTPS) connection.',
             unsupported: 'This browser does not support WebAuthn platform authenticators.',
             'update-app': 'Update the Smart Attendance Android app to register biometric credentials on this device.',
-            'sensor-unavailable': 'No active biometric sensor or screen lock was detected on this Android device. Enroll a biometric or screen lock in Android Settings, then try again.',
+            'sensor-unavailable': 'No usable biometric authentication is available on this Android device. Check Android Settings or use another sign-in method.',
             unavailable: settingUp
                 ? 'No compatible platform authenticator was detected on this device. Enable biometric unlock or a device screen lock/PIN in your operating system settings, or use another sign-in method.'
                 : 'No compatible platform authenticator is available in this browser.',
             unknown: 'This browser could not confirm platform authenticator availability.'
         };
-        var explanation = messages[result && result.reason] || messages.unknown;
+        var explanation = nativeIssue(result?.nativeErrorCode)?.[2] || messages[result && result.reason] || messages.unknown;
         return settingUp ? explanation : explanation + ' Sign in with your password instead.';
     }
 
@@ -767,6 +839,7 @@
         var isRegister = context === 'register';
         var name = (error && error.name) || '';
         var code = (error && error.code) || '';
+        var nativeBiometricCode = (error && error.nativeBiometricCode) || '';
         var status = Number((error && error.status) || 0);
         var rawMsg = (error && error.message) || '';
 
@@ -822,6 +895,17 @@
             };
         }
 
+        var issue = nativeIssue(nativeBiometricCode);
+        if (issue) {
+            return {
+                state: issue[0] === 'locked' ? STATES.LOCKED : (issue[0] === 'timeout' ? STATES.EXPIRED : STATES.FAILED),
+                title: issue[1],
+                message: issue[2],
+                retryable: issue[3] === true,
+                suggestPassword: !isRegister
+            };
+        }
+
         if (code === 'PASSKEY_CHALLENGE_EXPIRED' || code === 'CHALLENGE_EXPIRED' || name === 'TimeoutError') {
             return {
                 state: STATES.EXPIRED,
@@ -857,9 +941,7 @@
             return {
                 state: STATES.CANCELLED,
                 title: isRegister ? 'Device prompt closed or declined' : 'Verification cancelled or declined',
-                message: isRegister
-                    ? 'The device authentication prompt was dismissed, declined, or timed out before registration finished.'
-                    : 'The device authentication prompt was dismissed, declined, or timed out before verification finished.',
+                message: 'The device prompt was closed or declined. Try again when ready.',
                 retryable: true,
                 suggestPassword: !isRegister
             };
@@ -882,7 +964,7 @@
                 title: 'Device authentication unavailable',
                 message: name === 'SecurityError'
                     ? 'This site origin or HTTPS configuration does not permit WebAuthn authentication here.'
-                    : 'Your browser or device could not start platform authentication. Verify your OS biometric/screen-lock settings or use an alternative sign-in method.',
+                    : (rawMsg || 'Your browser or device could not start platform authentication. Verify your OS biometric/screen-lock settings or use an alternative sign-in method.'),
                 retryable: false,
                 suggestPassword: !isRegister
             };
@@ -934,12 +1016,22 @@
         });
     }
 
+    async function openNativeBiometricEnrollmentSettings() {
+        if (!window.AndroidDeviceBridge?.isNativeApp?.() || !hasAndroidPasskeyBridge()) return false;
+        try {
+            return await requestAndroidPasskey('enroll', null);
+        } catch (_) {
+            return false;
+        }
+    }
+
     window.DevicePasskeys = {
         STATES: STATES,
         detectPlatform: detectPlatform,
         getDeviceSignInCopy: getDeviceSignInCopy,
         check: check,
         checkCamera: checkCamera,
+        openNativeBiometricEnrollmentSettings: openNativeBiometricEnrollmentSettings,
         message: message,
         classifyError: classifyError,
         confirmOnClick: confirmOnClick,

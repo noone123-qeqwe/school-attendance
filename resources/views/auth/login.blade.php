@@ -555,7 +555,7 @@ if (document.readyState === 'loading') {
             <div id="bioModalConsentWrap" style="display:none;margin-bottom:14px;">
                 <label for="bioModalConsentCheckbox" style="display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid rgba(255,255,255,0.16);background:rgba(28, 18, 18,0.52);font-size:0.78rem;line-height:1.45;color:#D6CCC6;cursor:pointer;text-align:left;">
                     <input type="checkbox" id="bioModalConsentCheckbox" style="margin-top:3px;width:16px;height:16px;flex-shrink:0;cursor:pointer;">
-                    <span>I consent to registering this device’s built-in fingerprint or biometric verification on my account. Only a cryptographic public key is stored — never raw fingerprint or biometric data.</span>
+                    <span>I consent to registering this device’s built-in biometric verification on my account. The school saves a public key and device details. My fingerprint stays on my device.</span>
                 </label>
             </div>
 
@@ -1801,7 +1801,7 @@ async function startBiometricRegistration(identifier, password) {
         }
 
         const scan = () => {
-            showBiometricProgress('Confirm on your device', 'Use your fingerprint sensor or follow the device unlock prompt.', identifier, 'Waiting for your device…', { icon: 'bi-fingerprint' });
+            showBiometricProgress('Confirm on your device', 'Follow the biometric prompt provided by your device.', identifier, 'Waiting for your device…', { icon: 'bi-shield-lock' });
             return runWithCredentialWatchdog(
                 () => window.DevicePasskeys.registerFingerprint(opts, attemptObj.signal), opts.timeout, attemptObj
             );
@@ -1814,8 +1814,8 @@ async function startBiometricRegistration(identifier, password) {
                 openBiometricModal({
                     title: 'Ready to register',
                     identifier,
-                    message: 'Open the fingerprint prompt on this device.',
-                    primaryBtnText: 'Register fingerprint',
+                    message: 'Open the verification prompt on this device.',
+                    primaryBtnText: 'Register this device',
                     secondaryBtnText: 'Enter password',
                     showCancelBtn: true,
                     onSecondaryClick: closeBiometricModalAndFocusPassword,
@@ -1841,7 +1841,7 @@ async function startBiometricRegistration(identifier, password) {
             body: JSON.stringify({
                 ...registration,
                 device_name: capability?.defaultDeviceName || undefined,
-                biometric_type: capability?.biometricType || 'fingerprint',
+                biometric_type: capability?.biometricType || 'device_lock',
                 consent_accepted: true,
                 qr_token: biometricQrToken
             })
@@ -1882,6 +1882,7 @@ async function startBiometricRegistration(identifier, password) {
         console.error('Biometric setup error:', err);
         resetBiometricButton();
 
+        if (showNativeBiometricError(err, identifier, 'register')) return;
         if (err.name === 'TimeoutError') {
             openBiometricModal({
                 title: 'Setup timed out',
@@ -2089,7 +2090,7 @@ async function fetchFingerprintLoginOptions(identifier, attemptObj) {
             'Content-Type': 'application/json',
             'Accept': 'application/json'
         },
-        body: JSON.stringify({ identifier: identifier, biometric_method: 'fingerprint' })
+        body: JSON.stringify({ identifier: identifier, biometric_method: 'device_lock' })
     }, 15000, attemptObj);
 }
 
@@ -2103,7 +2104,7 @@ async function startFingerprintWithIdentifier(identifier) {
 
     var copy = getActiveDeviceCopy();
     var attemptObj = startNewBiometricAttempt();
-    showBiometricProgress('Checking fingerprint registration', 'Checking registered fingerprint credentials for your account.', resolvedIdentifier, 'Checking account…', { icon: copy.passkeyIcon });
+    showBiometricProgress('Checking device registration', 'Looking for a device linked to your account.', resolvedIdentifier, 'Checking account…', { icon: copy.passkeyIcon });
     try {
         var optFetch = await fetchFingerprintLoginOptions(resolvedIdentifier, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
@@ -2127,8 +2128,8 @@ async function startFingerprintWithIdentifier(identifier) {
                 accentClass: 'bio-method-icon-box--password'
             });
             var noCredFallbackText = canRequestFaceSignIn(opts)
-                ? 'No fingerprint registration was found for those sign-in details. Register this device, use Face verification, or sign in with your password.'
-                : 'No fingerprint registration was found for those sign-in details. Register this device or sign in with your password.';
+                ? 'No registered device was found for those sign-in details. Register this device, use Face verification, or sign in with your password.'
+                : 'No registered device was found for those sign-in details. Register this device or sign in with your password.';
             openBiometricModal({
                 title: copy.passkeyNoCredTitle,
                 headerIcon: copy.passkeyIcon,
@@ -2460,7 +2461,7 @@ async function openBiometricSignInChoices(identifier) {
         var hasKnownDevice = Boolean(capability && capability.platform && capability.platform.os && capability.platform.os !== 'unknown');
 
         if (!hasDevicePasskeys && !cameraFaceSupported) {
-            var noMethodsMessage = (cameraCapability && cameraCapability.reason === 'no-camera' && hasKnownDevice)
+            var noMethodsMessage = (!capability?.nativeErrorCode && cameraCapability && cameraCapability.reason === 'no-camera' && hasKnownDevice)
                 ? 'No built-in biometric sensor or camera was detected on your ' + osLabel + '. Sign in with your password.'
                 : passkeyAvailabilityMessage(capability, 'get');
             showChoices(noMethodsMessage, []);
@@ -2498,7 +2499,7 @@ async function openBiometricSignInChoices(identifier) {
                     : 'Choose how to verify your identity.';
             }
         } else {
-            choiceMessage = hasKnownDevice
+            choiceMessage = hasKnownDevice && !capability?.nativeErrorCode
                 ? 'No built-in passkey unlock was detected on your ' + osLabel + '. Use Face verification or your password.'
                 : passkeyAvailabilityMessage(capability, 'get');
         }
@@ -2567,7 +2568,7 @@ async function performBiometricLogin(studentNumber, opts) {
                 assertion: assertionData,
                 student_number: studentNumber,
                 identifier: studentNumber,
-                biometric_method: 'fingerprint',
+                biometric_method: 'device_lock',
                 qr_token: biometricQrToken,
                 device_key: devKey,
                 device_fingerprint: devKey
@@ -2604,10 +2605,31 @@ async function performBiometricLogin(studentNumber, opts) {
     }
 }
 
+function showNativeBiometricError(error, identifier, operation) {
+    if (!error?.nativeBiometricCode || error.nativeBiometricCode === 'ENROLLMENT_INTERRUPTED') return false;
+    var issue = window.DevicePasskeys.classifyError(error, operation);
+    var retry = operation === 'register'
+        ? handleSetupBiometricsClick
+        : function() { startFingerprintWithIdentifier(identifier); };
+    openBiometricModal({
+        title: issue.title,
+        identifier: identifier,
+        message: issue.message,
+        badgeType: 'warning',
+        primaryBtnText: issue.retryable ? 'Try again' : 'Enter password',
+        secondaryBtnText: issue.retryable ? 'Enter password' : 'Back to options',
+        showCancelBtn: true,
+        onPrimaryClick: issue.retryable ? retry : closeBiometricModalAndFocusPassword,
+        onSecondaryClick: issue.retryable ? closeBiometricModalAndFocusPassword : function() { openBiometricSignInChoices(identifier); }
+    });
+    return true;
+}
+
 function handleBiometricSignInError(err, studentNumber, opts) {
         console.error('Biometric sign-in error:', err);
         resetBiometricButton();
 
+        if (showNativeBiometricError(err, studentNumber, 'verify')) return;
         var hasAccountCredentials = Boolean(
             (opts && opts.has_account_credentials)
             || (opts && Array.isArray(opts.allowCredentials) && opts.allowCredentials.length > 0)
@@ -2624,7 +2646,7 @@ function handleBiometricSignInError(err, studentNumber, opts) {
                 headerIcon: 'bi-phone',
                 identifier: studentNumber,
                 badgeType: 'warning',
-                message: 'Install the latest Smart Attendance app update to use the native fingerprint sensor directly, or sign in with Face verification or your password.',
+                message: 'Install the latest Smart Attendance app update to use Android device biometric verification, or sign in with Face verification or your password.',
                 primaryBtnText: apkUrl ? 'Download app update' : 'Enter password',
                 secondaryBtnText: canRequestFaceSignIn(opts) ? 'Face verification' : 'Enter password',
                 showCancelBtn: true,
@@ -2658,10 +2680,10 @@ function handleBiometricSignInError(err, studentNumber, opts) {
 
         if (bioAbortReason === 'timeout' || err.name === 'TimeoutError') {
             openBiometricModal({
-                title: 'Fingerprint prompt timed out',
+                title: 'Device prompt timed out',
                 headerIcon: 'bi-clock-history',
                 identifier: studentNumber,
-                message: 'Your device fingerprint prompt did not open or finish in time. Ensure fingerprint sign-in is registered on this device in Settings, use Face verification, or sign in with your password.',
+                message: 'Verification did not finish in time. Try again or sign in with your password.',
                 badgeType: 'warning',
                 primaryBtnText: 'Try again',
                 secondaryBtnText: 'Enter password',
@@ -2741,7 +2763,7 @@ function handleBiometricSignInError(err, studentNumber, opts) {
         } else if (err.name === 'SecurityError') {
             friendlyMsg = 'This domain or HTTPS configuration blocked biometric sign-in (' + window.location.hostname + ').';
         } else if (err.name === 'NotSupportedError' || err.name === 'InvalidStateError') {
-            friendlyMsg = 'This browser or device could not find a registered fingerprint credential. Sign in with your password and register this device.';
+            friendlyMsg = 'This browser or device could not use a registered device credential. Sign in with your password and register this device.';
         } else {
             friendlyMsg = err.message || 'Device sign-in could not be completed.';
         }

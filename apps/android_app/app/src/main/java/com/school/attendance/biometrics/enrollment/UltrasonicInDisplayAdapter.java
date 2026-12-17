@@ -7,7 +7,12 @@ import java.util.List;
 /**
  * 10-stage enrollment workflow for ultrasonic in-display (UDFPS) fingerprint sensors.
  */
-public final class UltrasonicInDisplayEnrollmentWorkflow extends AbstractFingerprintEnrollmentWorkflow {
+public final class UltrasonicInDisplayAdapter extends AbstractFingerprintEnrollmentWorkflow {
+
+    @Override
+    public String verificationGuidance() {
+        return "Hold your finger still over the marked area of the screen.";
+    }
 
     private static final List<EnrollmentStageSpec> STAGES = Collections.unmodifiableList(Arrays.asList(
             new EnrollmentStageSpec(

@@ -19,6 +19,7 @@ import java.util.Objects;
 public final class AdaptiveFingerprintEnrollmentEngine {
 
     private final List<TrustedBiometricSubsystem> subsystems;
+    private final GenericBiometricAdapter platformAdapter = new GenericBiometricAdapter();
     private final Map<FingerprintSensorTechnology, FingerprintEnrollmentWorkflow> workflows =
             new EnumMap<>(FingerprintSensorTechnology.class);
 
@@ -35,11 +36,11 @@ public final class AdaptiveFingerprintEnrollmentEngine {
     }
 
     private void registerDefaultWorkflows() {
-        registerWorkflow(new CapacitiveEnrollmentWorkflow());
-        registerWorkflow(new OpticalInDisplayEnrollmentWorkflow());
-        registerWorkflow(new UltrasonicInDisplayEnrollmentWorkflow());
-        registerWorkflow(new OpticalSurfaceEnrollmentWorkflow());
-        registerWorkflow(new GenericSensorEnrollmentWorkflow());
+        registerWorkflow(new CapacitiveSensorAdapter());
+        registerWorkflow(new OpticalInDisplayAdapter());
+        registerWorkflow(new UltrasonicInDisplayAdapter());
+        registerWorkflow(new OpticalSurfaceAdapter());
+        registerWorkflow(platformAdapter);
     }
 
     /**
@@ -66,6 +67,10 @@ public final class AdaptiveFingerprintEnrollmentEngine {
      * subsystem reporting present hardware; otherwise returns the first probed profile.
      */
     public ProbeSelection inspectDeviceCapabilities() {
+        return probe(false);
+    }
+
+    private ProbeSelection probe(boolean forVerification) {
         ProbeSelection first = null;
         ProbeSelection firstWithHardware = null;
 
@@ -78,20 +83,26 @@ public final class AdaptiveFingerprintEnrollmentEngine {
                 profile = SensorCapabilityProfile.builder(FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED)
                         .hardwarePresent(false)
                         .availabilityError(EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED)
-                        .disclosureNote("Capability probe failed: " + ex.getMessage())
+                        .disclosureNote("The biometric service did not respond.")
                         .build();
             }
             if (profile == null) continue;
             ProbeSelection candidate = new ProbeSelection(subsystem, profile);
             if (first == null) first = candidate;
-            if (profile.isHardwarePresent() && profile.getAvailabilityError() == null) {
-                if (profile.exposesMultiSampleEnrollment()) {
+            if (!profile.isHardwarePresent()) continue;
+            EnrollmentErrorCode error = profile.getAvailabilityError();
+            if (forVerification) {
+                if (error == null && profile.hasEnrolledBiometrics() && verificationAdapter(profile) != null) {
                     return candidate;
                 }
-                if (firstWithHardware == null) {
-                    firstWithHardware = candidate;
+            } else if (error == null || error == EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED) {
+                if (profile.exposesMultiSampleEnrollment() && selectWorkflow(profile) != null) {
+                    return candidate;
                 }
+            } else {
+                continue;
             }
+            if (firstWithHardware == null) firstWithHardware = candidate;
         }
 
         if (firstWithHardware != null) return firstWithHardware;
@@ -110,7 +121,8 @@ public final class AdaptiveFingerprintEnrollmentEngine {
      * if the technology is undisclosed or unsupported.
      */
     public synchronized FingerprintEnrollmentWorkflow selectWorkflow(SensorCapabilityProfile profile) {
-        if (profile == null || profile.getTechnology() == FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED) {
+        if (profile == null || !profile.isDisclosedByPlatform()
+                || profile.getTechnology() == FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED) {
             return null;
         }
         FingerprintEnrollmentWorkflow candidate = workflows.get(profile.getTechnology());
@@ -118,6 +130,35 @@ public final class AdaptiveFingerprintEnrollmentEngine {
             return candidate;
         }
         return null;
+    }
+
+    private FingerprintSensorAdapter verificationAdapter(SensorCapabilityProfile profile) {
+        if (!profile.isDisclosedByPlatform()
+                || profile.getTechnology() == FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED) {
+            return platformAdapter;
+        }
+        FingerprintEnrollmentWorkflow selected = selectWorkflow(profile);
+        return selected instanceof FingerprintSensorAdapter ? (FingerprintSensorAdapter) selected : null;
+    }
+
+    /** A fresh probe precedes every key operation, including registration proof of possession. */
+    public void beginVerification(FingerprintSensorAdapter.TrustedVerification operation)
+            throws BiometricSubsystemException {
+        ProbeSelection selection = probe(true);
+        SensorCapabilityProfile profile = selection.getProfile();
+        EnrollmentErrorCode error = profile.getAvailabilityError();
+        if (error == null && !profile.isHardwarePresent()) error = EnrollmentErrorCode.NO_HARDWARE;
+        if (error == null && !profile.hasEnrolledBiometrics()) error = EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED;
+        if (error != null) {
+            throw new BiometricSubsystemException(error, "Device verification is unavailable.");
+        }
+
+        FingerprintSensorAdapter selected = verificationAdapter(profile);
+        if (selected == null) {
+            throw new BiometricSubsystemException(EnrollmentErrorCode.UNSUPPORTED_SENSOR_TECHNOLOGY,
+                    "The selected sensor has no trusted verification adapter.");
+        }
+        selected.beginVerification(selection.getSubsystem(), profile, operation);
     }
 
     /**
@@ -154,7 +195,8 @@ public final class AdaptiveFingerprintEnrollmentEngine {
             return result;
         }
 
-        if (profile.getAvailabilityError() != null) {
+        if (profile.getAvailabilityError() != null
+                && profile.getAvailabilityError() != EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED) {
             EnrollmentResult result = EnrollmentResult.failed(
                     profile,
                     workflow,
@@ -169,7 +211,8 @@ public final class AdaptiveFingerprintEnrollmentEngine {
             return result;
         }
 
-        if (!profile.exposesMultiSampleEnrollment()) {
+        if (!profile.exposesMultiSampleEnrollment() || !profile.isDisclosedByPlatform()
+                || profile.getTechnology() == FingerprintSensorTechnology.UNKNOWN_OR_UNDISCLOSED) {
             String reason = profile.getDisclosureNote() != null
                     ? profile.getDisclosureNote()
                     : "The operating system manages fingerprint acquisition, template generation, and secure enrollment internally and does not expose multi-sample enrollment APIs to applications.";

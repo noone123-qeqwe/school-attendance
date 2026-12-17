@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@link TrustedBiometricSubsystem} confirms sufficient coverage or signals hardware completion,
  * an error occurs, or the session is canceled.
  */
-public abstract class AbstractFingerprintEnrollmentWorkflow implements FingerprintEnrollmentWorkflow {
+public abstract class AbstractFingerprintEnrollmentWorkflow implements FingerprintSensorAdapter {
 
     protected abstract String getInitializationStageCode();
 
@@ -64,7 +64,7 @@ public abstract class AbstractFingerprintEnrollmentWorkflow implements Fingerpri
         boolean committed = false;
 
         try {
-            if (!supportsProfile(profile)) {
+            if (!supportsProfile(profile) || !profile.isDisclosedByPlatform() || !profile.exposesMultiSampleEnrollment()) {
                 return EnrollmentResult.unsupported(
                         profile,
                         EnrollmentErrorCode.UNSUPPORTED_SENSOR_TECHNOLOGY,
@@ -75,10 +75,10 @@ public abstract class AbstractFingerprintEnrollmentWorkflow implements Fingerpri
             signal.throwIfCanceled();
             enterStage(stagesByCode, getInitializationStageCode(), executed, sink);
             session = subsystem.beginEnrollmentSession(profile.getTechnology(), signal);
-            if (session == null) {
+            if (session == null || session.getTechnology() != profile.getTechnology()) {
                 throw new BiometricSubsystemException(
                         EnrollmentErrorCode.SENSOR_INITIALIZATION_FAILED,
-                        "Trusted biometric subsystem returned a null enrollment session.",
+                        "Trusted biometric subsystem could not initialize the selected sensor.",
                         false,
                         null);
             }
@@ -128,6 +128,10 @@ public abstract class AbstractFingerprintEnrollmentWorkflow implements Fingerpri
 
                 SensorAcquisitionSample sample = outcome.getSample();
                 if (sample != null) {
+                    if (sample.getTechnology() != session.getTechnology()) {
+                        throw new BiometricSubsystemException(EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED,
+                                "The sample does not belong to the selected sensor.");
+                    }
                     for (String code : getProcessingStageCodes()) {
                         signal.throwIfCanceled();
                         enterStage(stagesByCode, code, executed, sink);
@@ -218,7 +222,7 @@ public abstract class AbstractFingerprintEnrollmentWorkflow implements Fingerpri
                     profile,
                     this,
                     EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED,
-                    "Unexpected biometric subsystem failure: " + ex.getMessage(),
+                    "The biometric subsystem stopped responding.",
                     accepted,
                     rejected,
                     executed);
