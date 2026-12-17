@@ -30,8 +30,10 @@
         var edgeLastY = 0;
         var edgeFired = false;
         var orientTimer = null;
+        var resumeRefreshTimer = null;
         var kbBlurTimer = null;
         var wasKbOpen = false;
+        var documentWasHidden = Boolean(doc.hidden);
         var locked = false;
         // Reserve the existing chrome tolerance for keyboard detection and
         // window managers that also resize the reported display during a swipe.
@@ -589,6 +591,26 @@
             if (domReady) scheduleSafeReady();
         }
 
+        function refreshAfterResume() {
+            if (docEl.classList) docEl.classList.remove('oc-safe-ready');
+            captureStableHeight();
+            // Resume can briefly report zero insets while Android restores its system bars.
+            // Preserve the last valid values until the native inset listener supplies updates.
+            captureStaticSafeAreas();
+            syncMobileShellClass();
+            syncKeyboardState();
+            if (domReady) scheduleSafeReady();
+        }
+
+        function scheduleResumeRefresh() {
+            if (doc.hidden) return;
+            if (resumeRefreshTimer) win.clearTimeout(resumeRefreshTimer);
+            resumeRefreshTimer = win.setTimeout(function () {
+                resumeRefreshTimer = null;
+                refreshAfterResume();
+            }, 100);
+        }
+
         function handleResize() {
             var currentWidth = win.innerWidth || docEl.clientWidth || 0;
             if (!currentWidth || !win.innerHeight) return;
@@ -644,9 +666,12 @@
 
         doc.addEventListener('fullscreenchange', handleFullscreenChange);
         doc.addEventListener('visibilitychange', function () {
-            if (!doc.hidden) handleResize();
+            var hidden = Boolean(doc.hidden);
+            if (documentWasHidden && !hidden) scheduleResumeRefresh();
+            documentWasHidden = hidden;
         });
-        win.addEventListener('pageshow', handleResize);
+        win.addEventListener('pageshow', scheduleResumeRefresh);
+        win.addEventListener('focus', scheduleResumeRefresh);
         win.addEventListener('resize', handleResize, { passive: true });
         win.addEventListener('orientationchange', handleOrientationChange, { passive: true });
         if (win.screen && win.screen.orientation && win.screen.orientation.addEventListener) {
@@ -690,6 +715,7 @@
 
         var api = {
             refresh: lockAll,
+            refreshAfterResume: scheduleResumeRefresh,
             applyNativeInsets: applyStaticSafeAreas,
             getLockedHeight: function () { return lockedHeight; },
             getBackgroundHeight: function () { return lastBgH || lockedHeight; },

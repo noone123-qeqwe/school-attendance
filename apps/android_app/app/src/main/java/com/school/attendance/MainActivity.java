@@ -637,7 +637,18 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         activityResumed = true;
-        ViewCompat.requestApplyInsets(rootContainer != null ? rootContainer : getWindow().getDecorView());
+        View root = rootContainer != null ? rootContainer : getWindow().getDecorView();
+        ViewCompat.requestApplyInsets(root);
+        if (webView != null) {
+            root.post(() -> {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "window.__ocViewportLock&&window.__ocViewportLock.refreshAfterResume()",
+                            null
+                    );
+                }
+            });
+        }
         if (updateManager != null) {
             updateManager.checkForUpdate(false);
         }

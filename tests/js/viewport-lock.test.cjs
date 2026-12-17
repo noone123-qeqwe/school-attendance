@@ -90,6 +90,7 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
 
     const doc = {
         documentElement: docEl,
+        hidden: false,
         activeElement: null,
         body: {
             children: bodyChildren,
@@ -164,8 +165,13 @@ function createMockEnv(initialWidth, initialHeight, initialInsets, options) {
         bodyChildren,
         flushTimers,
         styleWrites: () => styleWrites,
-        fireDocumentEvent: event => {
+        fireDocumentEvent: (event, hidden) => {
+            if (event === 'visibilitychange' && typeof hidden === 'boolean') doc.hidden = hidden;
             (docListeners[event] || []).forEach(fn => fn({ target: doc.activeElement }));
+            flushTimers();
+        },
+        fireWindowEvent: event => {
+            (listeners[event] || []).forEach(fn => fn({ type: event }));
             flushTimers();
         },
         firePointer: (type, props) => {
@@ -407,6 +413,40 @@ test('uses AndroidDeviceBridge static cutout insets and supports live native ins
     assert.equal(env.cssVars['--oc-lvh-fallback'], '844px');
     assert.equal(env.cssVars['--oc-sat-static'], '36px');
     assert.equal(env.cssVars['--oc-sab-static'], '0px');
+});
+
+test('refreshes the stable shell height and insets when the app resumes in the same orientation', () => {
+    let stableHeight = 844;
+    let nativeInsets = { top: 28, right: 0, bottom: 24, left: 0 };
+    const env = createMockEnv(390, 844, nativeInsets, {
+        smallViewportHeight: 844,
+        largeViewportHeight: 844,
+    });
+    env.win.AndroidDeviceBridge = {
+        getStableViewportHeight: () => stableHeight,
+        getStaticSafeAreaInsets: () => JSON.stringify(nativeInsets),
+        isDockedKeyboardVisible: () => false,
+    };
+    const api = initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+
+    stableHeight = 892;
+    nativeInsets = { top: 28, right: 0, bottom: 48, left: 0 };
+    env.fireWindowEvent('pageshow');
+
+    assert.equal(api.getLockedHeight(), 892);
+    assert.equal(env.cssVars['--oc-lvh-fallback'], '892px');
+    assert.equal(env.cssVars['--oc-sab-static'], '48px');
+
+    // Ignore a brief zero-inset report while keeping the refreshed shell position.
+    stableHeight = 908;
+    nativeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+    env.fireDocumentEvent('visibilitychange', true);
+    env.fireDocumentEvent('visibilitychange', false);
+
+    assert.equal(api.getLockedHeight(), 908);
+    assert.equal(env.cssVars['--oc-lvh-fallback'], '908px');
+    assert.equal(env.cssVars['--oc-sab-static'], '48px');
 });
 
 test('handles virtual keyboard inset cleanly without triggering on system bar shifts', () => {

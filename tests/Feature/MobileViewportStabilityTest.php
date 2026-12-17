@@ -43,6 +43,7 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('insets.isVisible(ime) && imeBottom > (navBottom + minKeyboardDeltaPx)', $mainActivity);
         $this->assertStringContainsString('root.setPadding(0, 0, 0, keyboard)', $mainActivity);
         $this->assertStringContainsString('pushSafeAreaInsetsToWebView()', $mainActivity);
+        $this->assertStringContainsString('refreshAfterResume()', $mainActivity);
         $this->assertStringContainsString('getStaticSafeAreaInsets', $mainActivity);
         $this->assertStringContainsString('getStableViewportHeight', $mainActivity);
         $this->assertStringContainsString('getCurrentWindowMetrics().getBounds().height()', $mainActivity);
