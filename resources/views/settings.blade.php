@@ -555,7 +555,8 @@
                             <div class="bio-stage-view" id="bioIdleView">
                                 <div class="bio-preview-container">
                                     <div class="bio-method-preview active">
-                                        <div class="bio-sensor-pad" id="bioSensorPad" aria-hidden="true" style="margin:0 auto 14px;">
+                                        <div class="bio-sensor-pad bio-registration-art" id="bioSensorPad" aria-hidden="true" style="margin:0 auto 14px;">
+                                            <img src="{{ asset('images/registration-fingerprint.webp') }}" alt="" width="856" height="856" decoding="async">
                                             <i class="bi bi-shield-lock" id="bioSensorPadIcon"></i>
                                         </div>
                                         <div class="bio-preview-title" id="bioCapabilityTitle">Register fingerprint or face sign-in</div>
@@ -581,7 +582,8 @@
                             <div class="bio-stage-view" id="bioScanningView" style="display:none;">
                                 <div class="bio-scan-hud-container">
                                     <div class="bio-scanner-display active">
-                                        <div class="bio-sensor-pad is-awaiting" id="devicePasskeyFrame" aria-hidden="true" style="margin:0 auto 14px;">
+                                        <div class="bio-sensor-pad bio-registration-art is-awaiting" id="devicePasskeyFrame" aria-hidden="true" style="margin:0 auto 14px;">
+                                            <img src="{{ asset('images/registration-fingerprint.webp') }}" alt="" width="856" height="856" decoding="async">
                                             <i class="bi bi-shield-lock"></i>
                                         </div>
                                         <div class="bio-scanning-title" id="fpScanningTitle">Preparing device prompt</div>

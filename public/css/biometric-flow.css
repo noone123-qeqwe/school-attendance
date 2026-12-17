@@ -709,6 +709,107 @@ html.oc-vh-locked body.biometric-flow-page {
     to { opacity: 1; transform: none; }
 }
 
+/* Fingerprint enrollment: frame the existing art like a quiet optical scanner. */
+.fingerprint-registration-page .bio-visual {
+    background:
+        radial-gradient(ellipse at 50% 46%, rgba(33, 104, 75, .24), transparent 56%),
+        radial-gradient(ellipse at -10% 108%, rgba(143, 62, 61, .36), transparent 58%),
+        radial-gradient(ellipse at 95% -15%, rgba(102, 34, 52, .38), transparent 55%),
+        #120b0e;
+}
+
+.fingerprint-registration-page .bio-sensor-stage::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(58%, 236px);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 28px;
+    background:
+        radial-gradient(circle at 50% 36%, rgba(33, 82, 61, .34), transparent 68%),
+        linear-gradient(145deg, #0d1914, #080d0b 74%);
+    box-shadow:
+        0 0 0 6px rgba(69, 201, 151, .035),
+        0 16px 40px rgba(0, 0, 0, .38),
+        0 0 36px rgba(46, 186, 129, .14),
+        inset 0 1px 0 rgba(241, 255, 248, .08),
+        inset 0 -18px 30px rgba(0, 0, 0, .28);
+    pointer-events: none;
+}
+
+.fingerprint-registration-page .bio-sensor-pad {
+    inset: 13% 18% 4%;
+}
+
+.fingerprint-registration-page .bio-viewfinder-corner {
+    --tick: linear-gradient(rgba(121, 232, 183, .82) 0 0);
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: min(58%, 236px);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(92, 220, 161, .38);
+    border-radius: 28px;
+    background:
+        var(--tick) left top, var(--tick) left top,
+        var(--tick) right top, var(--tick) right top,
+        var(--tick) left bottom, var(--tick) left bottom,
+        var(--tick) right bottom, var(--tick) right bottom;
+    background-size: 20px 1px, 1px 20px;
+    background-repeat: no-repeat;
+    box-shadow: 0 0 26px rgba(69, 201, 151, .13), inset 0 0 20px rgba(69, 201, 151, .035);
+    z-index: 2;
+}
+
+.fingerprint-registration-page .bio-sensor-stage[data-state="ready"] .bio-viewfinder-corner {
+    border-color: rgba(92, 220, 161, .58);
+    box-shadow: 0 0 30px rgba(69, 201, 151, .2), inset 0 0 22px rgba(69, 201, 151, .055);
+}
+
+.fingerprint-registration-page .bio-sensor-stage[data-state="unsupported"]::before,
+.fingerprint-registration-page .bio-sensor-stage[data-state="unsupported"] .bio-viewfinder-corner {
+    filter: grayscale(.6);
+    opacity: .56;
+}
+
+.fingerprint-registration-page .bio-state-pill {
+    padding: 8px 12px;
+    border: 1px solid rgba(237, 204, 203, .14);
+    border-radius: 999px;
+    background: rgba(9, 15, 12, .78);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .055);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.fingerprint-registration-page .bio-state-pill[data-tone="ready"] {
+    color: #d9f8e9;
+    border-color: rgba(69, 201, 151, .28);
+}
+
+.fingerprint-registration-page .bio-state-pill[data-tone="warning"] {
+    color: #f6d6ae;
+}
+
+@media (max-width: 760px) {
+    .fingerprint-registration-page .bio-sensor-stage::before,
+    .fingerprint-registration-page .bio-viewfinder-corner {
+        width: clamp(146px, 52vw, 184px);
+        border-radius: 24px;
+    }
+
+    .fingerprint-registration-page .bio-sensor-pad {
+        inset: 11% 13% 2%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fingerprint-registration-page .bio-viewfinder-corner { transition: none; }
+}
+
 /* ── Shared Spinner & Animations ──────────────────────────────────────────── */
 .biometric-spinner {
     flex: none;
