@@ -487,6 +487,7 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::get('/home', [HomeController::class, 'index'])->name('home');
     Route::get('/settings', [App\Http\Controllers\HomeController::class, 'settings'])->name('settings');
     Route::get('/settings/biometrics/face', [App\Http\Controllers\HomeController::class, 'faceRegistration'])->name('settings.biometrics.face');
+    Route::get('/profile/face-enrollment/photo', [App\Http\Controllers\ProfilePhotoController::class, 'showFaceEnrollmentPhoto'])->middleware('throttle:180,1,face-enrollment-photo')->name('profile.face.enrollment.photo');
     Route::view('/settings/biometrics/fingerprint', 'student.biometrics.fingerprint')->name('settings.biometrics.fingerprint');
     Route::post('/settings/update', [App\Http\Controllers\HomeController::class, 'update'])->name('settings.update');
     Route::post('/settings/preferences/update', [App\Http\Controllers\HomeController::class, 'updatePreferences'])->name('settings.preferences.update');
@@ -744,6 +745,7 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::post('/students/import-csv', [App\Http\Controllers\AdminController::class, 'importStudentsCsv'])->middleware('throttle:admin.import')->name('students.import');
     Route::get('/students/template', [App\Http\Controllers\AdminController::class, 'downloadStudentTemplate'])->name('students.template');
     Route::get('/student/{student}', [App\Http\Controllers\AdminController::class, 'studentDetail'])->name('student');
+    Route::get('/student/{student}/face-photo', [App\Http\Controllers\ProfilePhotoController::class, 'showStudentFaceEnrollmentPhoto'])->middleware(['admin.super', 'throttle:180,1,face-enrollment-photo'])->name('student.face-photo');
     Route::post('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'store'])->middleware(['admin.super', 'throttle:admin.sensitive'])->name('student.face-attendance-consent.store');
     Route::delete('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'destroy'])->middleware(['admin.super', 'throttle:admin.sensitive'])->name('student.face-attendance-consent.destroy');
     Route::post('/student/{student}/warn', [App\Http\Controllers\AdminController::class, 'sendWarning'])->middleware('throttle:30,1')->name('student.warn');

@@ -351,8 +351,12 @@ class HomeController extends Controller
 
     public function faceRegistration(Request $request, \App\Services\FeatureFlagService $features)
     {
+        $facePhotos = app(\App\Services\ProfileFacePhotoService::class);
+        $faceEnrollmentRecord = $facePhotos->cameraEnrollmentRecord($request->user());
+
         return view('student.biometrics.face', [
-            'hasCameraFaceEnrollment' => app(\App\Services\ProfileFacePhotoService::class)->hasCameraEnrollment($request->user()),
+            'hasCameraFaceEnrollment' => $faceEnrollmentRecord !== null,
+            'faceEnrollmentRecord' => $faceEnrollmentRecord,
             'hasFaceConsent' => app(\App\Services\FaceAttendanceConsent::class)->approved($request->user()),
             'faceEnrollmentAvailable' => $features->enabled('feature.face_verification'),
         ]);

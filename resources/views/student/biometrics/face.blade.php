@@ -38,6 +38,34 @@
     </div>
     <div class="bio-panel">
         <h1 id="faceHeading">@yield('title')</h1>
+        <section class="bio-enrollment-summary" aria-label="Face enrollment details">
+            <div class="bio-enrollment-photo" data-face-photo-frame>
+                @if($hasCameraFaceEnrollment)
+                    <img src="{{ route('profile.face.enrollment.photo') }}" alt="Your enrolled face photo" width="88" height="104" data-face-photo>
+                    <div class="bio-enrollment-photo-fallback" data-face-photo-fallback hidden>
+                        <i class="bi bi-image" aria-hidden="true"></i>
+                        <span>Photo unavailable</span>
+                    </div>
+                @else
+                    <div class="bio-enrollment-photo-empty">
+                        <i class="bi bi-person-bounding-box" aria-hidden="true"></i>
+                        <span>No face photo</span>
+                    </div>
+                @endif
+            </div>
+            <div class="bio-enrollment-meta">
+                <span class="bio-enrollment-status {{ $hasCameraFaceEnrollment ? 'is-enrolled' : 'is-empty' }}">
+                    <i class="bi {{ $hasCameraFaceEnrollment ? 'bi-check-circle-fill' : 'bi-dash-circle' }}" aria-hidden="true"></i>
+                    {{ $hasCameraFaceEnrollment ? 'Enrolled' : 'Not Enrolled' }}
+                </span>
+                <div class="bio-enrollment-date-label">Enrollment date</div>
+                @if($hasCameraFaceEnrollment && $faceEnrollmentRecord?->updated_at)
+                    <time class="bio-enrollment-date" datetime="{{ $faceEnrollmentRecord->updated_at->toIso8601String() }}">{{ $faceEnrollmentRecord->updated_at->format('F j, Y') }}</time>
+                @else
+                    <span class="bio-enrollment-date">{{ $hasCameraFaceEnrollment ? 'Date unavailable' : 'Not Enrolled' }}</span>
+                @endif
+            </div>
+        </section>
         @if($faceEnrollmentAvailable)
             <div class="bio-prep">
                 <p class="bio-intro">Look ahead, then turn slightly left and right. Your camera takes all three photos automatically.</p>
@@ -93,6 +121,16 @@
 <script src="{{ asset('js/camera-face-enrollment.js') }}?v={{ filemtime(public_path('js/camera-face-enrollment.js')) }}" @cspNonce defer></script>
 @endif
 <script @cspNonce>
+document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
+    function showUnavailablePhoto() {
+        photo.hidden = true;
+        const fallback = photo.closest('[data-face-photo-frame]')?.querySelector('[data-face-photo-fallback]');
+        if (fallback) fallback.hidden = false;
+    }
+    photo.addEventListener('error', showUnavailablePhoto, { once: true });
+    if (photo.complete && photo.naturalWidth === 0) showUnavailablePhoto();
+});
+
 document.getElementById('bioWithdrawConsentForm')?.addEventListener('submit', function (e) {
     if (!window.confirm('Withdraw face attendance consent and permanently delete your enrolled face profile?')) {
         e.preventDefault();

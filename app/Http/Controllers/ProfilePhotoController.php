@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Models\PeerFaceEnrollment;
+use App\Models\User;
 use App\Services\FaceAttendanceConsent;
 use App\Services\FeatureFlagService;
 use App\Services\ProfileFaceEnrollmentService;
@@ -16,6 +17,38 @@ use App\Services\ProfileFacePhotoService;
 
 class ProfilePhotoController extends Controller
 {
+    /** Stream the authenticated student's own encrypted face enrollment preview. */
+    public function showFaceEnrollmentPhoto(Request $request)
+    {
+        $student = $request->user();
+        abort_unless($student && $student->role === 'student', 403);
+
+        return $this->faceEnrollmentImage($student);
+    }
+
+    /** Stream a student's encrypted face enrollment preview to an authorized super-admin. */
+    public function showStudentFaceEnrollmentPhoto(Request $request, User $student)
+    {
+        abort_unless($request->user()?->isSuperAdmin(), 403);
+        abort_unless($student->role === 'student', 404);
+
+        return $this->faceEnrollmentImage($student);
+    }
+
+    private function faceEnrollmentImage(User $student)
+    {
+        $image = app(ProfileFacePhotoService::class)->cameraPreview($student);
+        abort_if(!is_string($image) || $image === '', 404);
+
+        return response($image, 200, [
+            'Content-Type' => 'image/jpeg',
+            'Content-Disposition' => 'inline; filename="face-enrollment.jpg"',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     /** Enroll a student's face from a camera capture, kept only in encrypted storage. */
     public function enrollFace(Request $request)
     {

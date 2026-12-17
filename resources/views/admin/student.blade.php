@@ -163,6 +163,40 @@
     </div>
 </div>
 
+@if(auth()->user()->isSuperAdmin())
+<section class="adm-card mb-4" aria-labelledby="faceEnrollmentHeading">
+    <div class="adm-card-head">
+        <h2 id="faceEnrollmentHeading" class="adm-card-title">Face enrollment</h2>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;">
+        <div data-face-photo-frame style="position:relative;width:92px;height:108px;overflow:hidden;border:1px solid var(--af-border);border-radius:12px;background:var(--af-surface-2);display:grid;place-items:center;flex:none;">
+            @if($faceEnrollmentRecord)
+                <img src="{{ route('admin.student.face-photo', $student) }}" alt="Enrolled face photo for {{ $student->name }}" width="92" height="108" data-face-photo style="width:100%;height:100%;object-fit:cover;">
+                <div data-face-photo-fallback hidden style="position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;color:var(--af-text-secondary);font-size:11px;text-align:center;">
+                    <i class="bi bi-image" aria-hidden="true" style="font-size:20px;"></i><span>Photo unavailable</span>
+                </div>
+            @else
+                <div style="display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--af-text-secondary);font-size:11px;text-align:center;">
+                    <i class="bi bi-person-bounding-box" aria-hidden="true" style="font-size:22px;"></i><span>No face photo</span>
+                </div>
+            @endif
+        </div>
+        <div style="min-width:0;flex:1;">
+            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:{{ $faceEnrollmentRecord ? '#6ee7b7' : 'var(--af-text-secondary)' }};">
+                <i class="bi {{ $faceEnrollmentRecord ? 'bi-check-circle-fill' : 'bi-dash-circle' }} me-1" aria-hidden="true"></i>
+                {{ $faceEnrollmentRecord ? 'Enrolled' : 'Not Enrolled' }}
+            </div>
+            <div style="margin-top:10px;font-size:.74rem;color:var(--af-text-secondary);">Enrollment date</div>
+            @if($faceEnrollmentRecord?->updated_at)
+                <time datetime="{{ $faceEnrollmentRecord->updated_at->toIso8601String() }}" style="display:block;margin-top:2px;color:var(--af-text);font-weight:650;">{{ $faceEnrollmentRecord->updated_at->format('F j, Y') }}</time>
+            @else
+                <span style="display:block;margin-top:2px;color:var(--af-text);font-weight:650;">Not Enrolled</span>
+            @endif
+        </div>
+    </div>
+</section>
+@endif
+
 @if(auth()->user()->isSuperAdmin() && config('face_match.attendance_enabled'))
 <section class="adm-card mb-4" aria-labelledby="cameraAttendanceConsentHeading">
     <div class="adm-card-head">
@@ -194,6 +228,24 @@
     </div>
 </section>
 @endif
+
+@push('scripts')
+<script @cspNonce>
+document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
+    function showUnavailablePhoto() {
+        photo.hidden = true;
+        photo.style.display = 'none';
+        const fallback = photo.closest('[data-face-photo-frame]')?.querySelector('[data-face-photo-fallback]');
+        if (fallback) {
+            fallback.hidden = false;
+            fallback.style.display = 'flex';
+        }
+    }
+    photo.addEventListener('error', showUnavailablePhoto, { once: true });
+    if (photo.complete && photo.naturalWidth === 0) showUnavailablePhoto();
+});
+</script>
+@endpush
 
 <!-- Linked Parents / Guardians Management -->
 <div class="adm-card" style="margin-bottom:24px;">

@@ -808,6 +808,9 @@ class AdminController extends Controller
     {
         abort_unless($student->role === 'student', 404);
         $student->load(['deviceBinding', 'parents']);
+        $faceEnrollmentRecord = Auth::user()?->isSuperAdmin()
+            ? app(\App\Services\ProfileFacePhotoService::class)->cameraEnrollmentRecord($student)
+            : null;
         $records = Attendance::with('subject')
             ->where('user_id', $student->id)
             ->orderBy('date', 'desc')->get();
@@ -825,7 +828,7 @@ class AdminController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
 
-        return view('admin.student', compact('student', 'records', 'totalPresent', 'totalLate', 'totalAbsent', 'totalExcused', 'total', 'rate', 'availableParents'));
+        return view('admin.student', compact('student', 'records', 'totalPresent', 'totalLate', 'totalAbsent', 'totalExcused', 'total', 'rate', 'availableParents', 'faceEnrollmentRecord'));
     }
 
     public function linkParent(Request $request, User $student, \App\Services\ParentService $parentService)

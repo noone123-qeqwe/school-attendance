@@ -100,15 +100,42 @@ class ProfileFacePhotoService
     /** Attendance identity must come from camera enrollment, independent of the editable avatar. */
     public function hasCameraEnrollment(User $user): bool
     {
-        return ProfileFacePhoto::whereKey($user->id)->where('source_path', self::CAMERA_ENROLLMENT_SOURCE)->exists();
+        return ProfileFacePhoto::whereKey($user->id)
+            ->where('source_path', self::CAMERA_ENROLLMENT_SOURCE)
+            ->exists();
+    }
+
+    /** Return only the camera enrollment row, never an editable profile avatar. */
+    public function cameraEnrollmentRecord(User $user): ?ProfileFacePhoto
+    {
+        return ProfileFacePhoto::query()
+            ->select(['user_id', 'updated_at'])
+            ->whereKey($user->id)
+            ->where('source_path', self::CAMERA_ENROLLMENT_SOURCE)
+            ->first();
+    }
+
+    /** Return the saved front camera capture for an authorized enrollment preview. */
+    public function cameraPreview(User $user): ?string
+    {
+        $photo = $this->cameraEnrollmentPhoto($user);
+
+        return $photo ? $this->decrypt($photo) : null;
     }
 
     /** @return list<string> Decrypted attendance references for the verifier. */
     public function cameraReferences(User $user): array
     {
-        $photo = ProfileFacePhoto::whereKey($user->id)->where('source_path', self::CAMERA_ENROLLMENT_SOURCE)->first();
+        $photo = $this->cameraEnrollmentPhoto($user);
 
         return $photo ? array_values($this->decryptViews($photo)) : [];
+    }
+
+    private function cameraEnrollmentPhoto(User $user): ?ProfileFacePhoto
+    {
+        return ProfileFacePhoto::whereKey($user->id)
+            ->where('source_path', self::CAMERA_ENROLLMENT_SOURCE)
+            ->first();
     }
 
     /** Normalize enrollment input once before face-quality validation and encrypted storage. */
