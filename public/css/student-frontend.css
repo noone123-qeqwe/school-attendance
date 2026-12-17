@@ -3619,6 +3619,14 @@ body.sf-gate-mode .sf-main-wrap {
     color: var(--sf-emerald);
 }
 
+@supports selector(:has(*)) {
+    .sf-bio-card .sf-bio-icon.is-rose,
+    .sf-bio-card .sf-bio-icon.is-emerald {
+        background: var(--bio-art) center / contain no-repeat;
+        border: 0;
+    }
+}
+
 /* Responsive Form & Stat Utility Grids */
 .sf-form-grid-2 {
     display: grid;
