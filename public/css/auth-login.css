@@ -111,126 +111,6 @@
             -moz-osx-font-smoothing: grayscale;
         }
 
-        /* Use the stable shell size while the body scrolls above the keyboard. */
-        .login-layout {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) max(490px, 46%);
-            grid-template-rows: 1fr auto;
-            flex: none;
-            min-height: var(--oc-stable-h);
-            background: radial-gradient(ellipse at 80% 0, #2e151e, transparent 60%), #120a0d;
-        }
-        html.oc-vh-locked .login-layout {
-            height: var(--oc-stable-h);
-            container: login / size;
-        }
-        html:not(.oc-vh-locked) {
-            container: login / size;
-        }
-        .login-topbar {
-            position: relative;
-            isolation: isolate;
-            grid-row: 1 / 3;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            gap: 36px;
-            min-width: 0;
-            overflow: hidden;
-            padding: calc(var(--sat) + 4vw) 4vw calc(var(--sab) + 5vw) max(4vw, var(--sal));
-            background: #381a24;
-        }
-        .campus-photo, .login-topbar::after {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: -1;
-        }
-        .campus-photo {
-            object-fit: cover;
-            object-position: 85% center;
-            filter: saturate(.72);
-        }
-        .login-topbar::after {
-            content: "";
-            background: linear-gradient(180deg, rgba(14, 7, 16, .78), rgba(29, 9, 20, .05) 37%, rgba(29, 9, 20, .1) 52%, rgba(21, 7, 13, .94));
-        }
-        .login-topbar-brand {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            color: white;
-            text-shadow: 0 1px 5px #16080d80;
-        }
-        .glass-logo {
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            border: none;
-            box-shadow: none;
-        }
-        .login-topbar-title {
-            font-size: clamp(1rem, 1.45vw, 1.3rem);
-            font-weight: 700;
-            line-height: 1.25;
-            letter-spacing: -.025em;
-        }
-        .login-topbar-sub { display: none; }
-        .campus-caption {
-            font: 400 clamp(2.4rem, 5vw, 5.8rem)/1.05 Georgia, serif;
-            color: #fff7ed;
-            letter-spacing: -.04em;
-        }
-        .campus-meta {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            margin-bottom: 14px;
-            font: 600 .75rem/1.5 'Inter', sans-serif;
-            letter-spacing: .16em;
-            text-transform: uppercase;
-            color: #f5ddbf;
-        }
-        .campus-meta::before {
-            content: "";
-            width: 36px;
-            height: 1px;
-            background: currentColor;
-        }
-        .auth-scene {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 0;
-            padding: max(36px, var(--sat)) max(32px, var(--sar)) 24px 32px;
-        }
-        .glass-card {
-            width: min(100%, 424px);
-            min-width: 0;
-            margin: 0;
-            overflow: visible;
-            background: transparent;
-            border: none;
-            box-shadow: none;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            overflow-wrap: anywhere;
-        }
-        .glass-card-inner { padding: 4px 0; }
-        .login-heading { margin-bottom: 28px; }
-        .glass-title {
-            margin: 0;
-            font: 700 clamp(1.85rem, 2.7vw, 2.55rem)/1.15 'Inter', sans-serif;
-            letter-spacing: -.04em;
-            color: #fff8f4;
-        }
-        .glass-sub {
-            margin: 8px 0 0;
-            font-size: .96rem;
-            line-height: 1.5;
-            color: #cbbdc0;
-        }
         .visually-hidden {
             position: absolute !important;
             width: 1px !important;
@@ -567,6 +447,129 @@
         #fpIcon:is([data-icon="face"], [data-icon="done"]) .bio-print { display: none; }
         #fpIcon[data-icon="face"] .bio-face, #fpIcon[data-icon="done"] .bio-done { display: block; }
         .glass-btn:disabled { cursor: wait; opacity: .8; }
+        /* Keep the split campus panel on wide screens only. */
+    @media (min-width: 900px) and (aspect-ratio > 11/10) {
+        .bg-scene, .glass-logo-wrap, .glass-card-sheen, .login-mobile { display: none; }
+        /* Use the stable shell size while the body scrolls above the keyboard. */
+        .login-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) max(490px, 46%);
+            grid-template-rows: 1fr auto;
+            flex: none;
+            min-height: var(--oc-stable-h);
+            background: radial-gradient(ellipse at 80% 0, #2e151e, transparent 60%), #120a0d;
+        }
+        html.oc-vh-locked .login-layout {
+            height: var(--oc-stable-h);
+            container: login / size;
+        }
+        html:not(.oc-vh-locked) {
+            container: login / size;
+        }
+        .login-topbar {
+            position: relative;
+            isolation: isolate;
+            grid-row: 1 / 3;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 36px;
+            min-width: 0;
+            overflow: hidden;
+            padding: calc(var(--sat) + 4vw) 4vw calc(var(--sab) + 5vw) max(4vw, var(--sal));
+            background: #381a24;
+        }
+        .campus-photo, .login-topbar::after {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+        .campus-photo {
+            object-fit: cover;
+            object-position: 85% center;
+            filter: saturate(.72);
+        }
+        .login-topbar::after {
+            content: "";
+            background: linear-gradient(180deg, rgba(14, 7, 16, .78), rgba(29, 9, 20, .05) 37%, rgba(29, 9, 20, .1) 52%, rgba(21, 7, 13, .94));
+        }
+        .login-topbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            color: white;
+            text-shadow: 0 1px 5px #16080d80;
+        }
+        .login-topbar-crest {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: none;
+            box-shadow: none;
+        }
+        .login-topbar-title {
+            font-size: clamp(1rem, 1.45vw, 1.3rem);
+            font-weight: 700;
+            line-height: 1.25;
+            letter-spacing: -.025em;
+        }
+        .login-topbar-sub { display: none; }
+        .campus-caption {
+            font: 400 clamp(2.4rem, 5vw, 5.8rem)/1.05 Georgia, serif;
+            color: #fff7ed;
+            letter-spacing: -.04em;
+        }
+        .campus-meta {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 14px;
+            font: 600 .75rem/1.5 'Inter', sans-serif;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+            color: #f5ddbf;
+        }
+        .campus-meta::before {
+            content: "";
+            width: 36px;
+            height: 1px;
+            background: currentColor;
+        }
+        .auth-scene {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            padding: max(36px, var(--sat)) max(32px, var(--sar)) 24px 32px;
+        }
+        .glass-card {
+            width: min(100%, 424px);
+            min-width: 0;
+            margin: 0;
+            overflow: visible;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            overflow-wrap: anywhere;
+        }
+        .glass-card-inner { padding: 4px 0; }
+        .login-heading { margin-bottom: 28px; }
+        .glass-title {
+            margin: 0;
+            font: 700 clamp(1.85rem, 2.7vw, 2.55rem)/1.15 'Inter', sans-serif;
+            letter-spacing: -.04em;
+            color: #fff8f4;
+        }
+        .glass-sub {
+            margin: 8px 0 0;
+            font-size: .96rem;
+            line-height: 1.5;
+            color: #cbbdc0;
+        }
         .login-footer {
             display: flex;
             align-items: center;
@@ -593,46 +596,6 @@
         }
         .login-footer a:hover { color: white; text-decoration: underline; }
 
-        /* A shallow campus banner leaves room for the form on phones and tablets. */
-        @media (max-width: 899px), (max-aspect-ratio: 11/10) {
-            .login-layout {
-                grid-template-columns: minmax(0, 1fr);
-                grid-template-rows: auto 1fr auto;
-                background: #140b0e;
-            }
-            .login-topbar {
-                grid-row: 1;
-                min-height: calc(var(--sat) + clamp(130px, var(--oc-bg-h, 100lvh) * .21, 235px));
-                padding: calc(20px + var(--sat)) max(20px, var(--sar)) 40px max(20px, var(--sal));
-            }
-            .campus-photo { object-position: center 42%; }
-            .login-topbar::after {
-                background: linear-gradient(165deg, #10060df2, #1607109e 46%, #1e101621 78%);
-            }
-            .login-topbar-brand { gap: 10px; }
-            .glass-logo { width: 42px; height: 42px; }
-            .login-topbar-sub { display: block; margin-top: 3px; font-size: 12px; }
-            .campus-caption { display: none; }
-            .auth-scene {
-                z-index: 1;
-                margin-top: -24px;
-                background: linear-gradient(#231217, #140b0e 60%);
-                border-radius: 24px 24px 0 0;
-                border-top: 1px solid #ffffff21;
-                padding: 22px max(22px, var(--sar)) 10px max(22px, var(--sal));
-            }
-            .login-heading { margin-bottom: 20px; }
-            .glass-sub { margin-top: 4px; font-size: 14px; }
-            .login-field-group { margin-bottom: 12px; }
-            .glass-divider { margin: 14px 0; }
-            .login-recovery-row { margin-top: 4px; }
-            .glass-link-row { margin-top: 2px; padding-top: 6px; }
-        }
-        @media (max-width: 370px) {
-            .auth-scene { padding-inline: max(16px, var(--sal)) max(16px, var(--sar)); }
-            .glass-forgot-link, .glass-remember-label { font-size: 12px; }
-            .login-topbar-title { font-size: 14px; }
-        }
         @container login (max-height: 780px) {
             .auth-scene { padding-block: max(18px, var(--sat)) 4px; }
             .login-heading { margin-bottom: 16px; }
@@ -642,16 +605,757 @@
             .glass-link-row { padding-top: 4px; margin-top: 0; }
             .login-footer { padding-bottom: calc(6px + var(--sab)); }
         }
-        @container login (max-height: 780px) and (max-width: 899px) {
-            .login-topbar {
-                min-height: calc(105px + var(--sat));
-                padding-block: calc(14px + var(--sat)) 35px;
-            }
-            .auth-scene { padding-top: 16px; }
-            .glass-sub { display: none; }
-            .login-heading { margin-bottom: 14px; }
+    }
+
+    @media (width < 900px), (max-aspect-ratio: 11/10) {
+        .campus-photo, .campus-caption, .login-desktop, .recovery-icon { display: none; }
+        /* The body scrolls in the available space above the keyboard.
+           Keep the flex layout and its height queries at the window size
+           so an already-visible input stays put as the keyboard opens. */
+        .login-layout {
+            display: contents;
         }
-        html.oc-short-vh .glass-card-inner { padding-block: 0; }
+        html.oc-vh-locked .login-layout {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex: none;
+            height: var(--oc-stable-h);
+        }
+        html:not(.oc-vh-locked),
+        html.oc-vh-locked .login-layout {
+            container: login / size;
+        }
+
+        /* ── FULL-SCREEN PANORAMIC CAMPUS BACKGROUND ── */
+        @keyframes cardEnter {
+            0%   { opacity: 0; transform: translateY(18px) scale(0.985); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .bg-scene {
+            position: fixed;
+            inset: 0;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: auto;
+            width: 100%;
+            height: 100%;
+            height: var(--oc-bg-h, 100lvh);
+            /* Cover browser chrome that was visible on first paint. */
+            min-height: max(var(--oc-bg-h, 100lvh), 100lvh);
+            background-color: #0E0709;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+            user-select: none;
+            transform: translateZ(0);
+            -webkit-transform: translateZ(0);
+        }
+        .bg-scene-photo {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            pointer-events: none;
+            user-select: none;
+        }
+        @container login (max-width: 768px) and (orientation: portrait) {
+            .bg-scene-photo {
+                object-position: top center;
+            }
+        }
+        .bg-scene-scrim-radial {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(
+                circle at 50% 48%,
+                rgba(16, 7, 10, 0.16) 0%,
+                rgba(11, 6, 8, 0.10) 58%,
+                rgba(9, 5, 7, 0.24) 100%
+            );
+            pointer-events: none;
+        }
+        .bg-scene-scrim-vertical {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(11, 6, 8, 0.18) 0%,
+                transparent 16%,
+                transparent 74%,
+                rgba(8, 6, 8, 0.28) 100%
+            );
+            pointer-events: none;
+        }
+
+        /* ── TOP FLOATING GLASS BAR ── */
+        .login-topbar {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            padding: calc(var(--sat) + 16px) max(var(--sar), 20px) 16px max(var(--sal), 20px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        @media (min-width: 640px) {
+            .login-topbar {
+                padding: calc(var(--sat) + 16px) max(var(--sar), 32px) 16px max(var(--sal), 32px);
+            }
+        }
+        @media (min-width: 1024px) {
+            .login-topbar {
+                padding: calc(var(--sat) + 16px) max(var(--sar), 48px) 16px max(var(--sal), 48px);
+            }
+        }
+        .login-topbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .login-topbar-crest {
+            width: 36px;
+            height: 36px;
+            border-radius: 9999px;
+            object-fit: cover;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            flex-shrink: 0;
+        }
+        .login-topbar-copy {
+            min-width: 0;
+        }
+        .login-topbar-title {
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.025em;
+            color: #ffffff;
+            line-height: 1.25;
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+        }
+        .login-topbar-sub {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.85);
+            line-height: 1.25;
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+        }
+
+        /* ── CENTERED FLOATING GLASSMORPHIC AUTH CARD ── */
+        .auth-scene {
+            position: relative;
+            z-index: 10;
+            flex: 1 1 auto;
+            min-height: min-content;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px max(var(--sar), 16px) 24px max(var(--sal), 16px);
+        }
+        @media (min-width: 640px) {
+            .auth-scene {
+                padding: 24px max(var(--sar), 24px) 24px max(var(--sal), 24px);
+            }
+        }
+        .auth-card-enter {
+            animation: cardEnter 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .glass-card {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin: 0;
+            border-radius: 30px;
+            overflow: hidden;
+            background: linear-gradient(
+                145deg,
+                rgba(20, 10, 14, 0.36) 0%,
+                rgba(16, 8, 11, 0.44) 52%,
+                rgba(12, 6, 9, 0.54) 100%
+            );
+            backdrop-filter: blur(7px) saturate(135%);
+            -webkit-backdrop-filter: blur(7px) saturate(135%);
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            box-shadow:
+                0 28px 80px rgba(0, 0, 0, 0.58),
+                inset 0 1px 0 rgba(255, 255, 255, 0.42),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.10);
+            color: #ffffff;
+            text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+            transform-style: preserve-3d;
+            transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.25s ease;
+        }
+        .glass-card-sheen {
+            height: 2px;
+            width: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.70), transparent);
+        }
+        .glass-card-inner {
+            position: relative;
+            z-index: 2;
+            padding: 36px 36px 36px;
+        }
+        @media (max-width: 520px) {
+            .glass-card {
+                border-radius: 26px;
+            }
+            .glass-card-inner {
+                padding: 26px 22px 26px;
+            }
+        }
+        .login-heading {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        .glass-logo-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        .glass-logo-glow {
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background: rgba(78, 28, 40, 0.65);
+            filter: blur(20px);
+            transform: scale(1.25);
+            pointer-events: none;
+        }
+        .glass-logo {
+            position: relative;
+            width: 64px;
+            height: 64px;
+            margin: 0 auto;
+            border: none;
+            box-shadow: none;
+        }
+        .glass-logo img {
+            width: 100%;
+            height: 100%;
+            border-radius: 9999px;
+            object-fit: cover;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+        }
+        .glass-title {
+            margin: 0;
+            font: 700 clamp(1.5rem, 4vw, 1.75rem)/1.2 'Inter', sans-serif;
+            letter-spacing: -0.025em;
+            color: #ffffff;
+        }
+        .glass-sub {
+            margin: 4px 0 0;
+            font-size: 14.5px;
+            line-height: 1.45;
+            color: rgba(255, 255, 255, 0.90);
+        }
+
+        .login-field-label { font-size: 13px; }
+        .glass-forgot-link, .glass-link-row a { color: #D8BEC4; }
+        .glass-forgot-link, .glass-remember-label { min-height: 32px; }
+        .glass-remember-check { width: 16px; height: 16px; accent-color: #4E1C28; }
+        .glass-input {
+            background: rgba(10, 5, 7, 0.52);
+            border-radius: 16px;
+            font: 500 15px/1.45 'Inter', sans-serif;
+        }
+        .glass-input-wrap .eye-toggle, .glass-input-wrap .field-clear {
+            min-width: 38px !important;
+            min-height: 38px !important;
+            right: 6px !important;
+        }
+        .glass-btn { border-radius: 16px; }
+        .glass-btn-primary { background: white; }
+        .glass-link-row { margin-top: 16px; padding-top: 16px; }
+        .glass-link-row a { display: inline; }
+        .login-recovery-row button {
+            display: inline-block;
+            min-height: 30px;
+            font-size: 12px;
+        }
+        #recoveryForm { padding-bottom: 0; }
+        #recoveryForm .login-field-label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+        #recoveryForm .glass-btn { text-transform: uppercase; }
+        #backToLoginBtn { margin: 0 0 8px; }
+
+        /* ── BOTTOM FLOATING LEGAL FOOTER ── */
+        .login-footer {
+            position: relative;
+            z-index: 10;
+            flex-shrink: 0;
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 16px;
+            padding: 10px max(20px, var(--sar)) calc(14px + var(--sab)) max(20px, var(--sal));
+            background: transparent;
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 11.5px;
+            line-height: 1.35;
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
+        }
+        @media (min-width: 640px) {
+            .login-footer {
+                padding: 6px max(32px, var(--sar)) calc(6px + var(--sab)) max(32px, var(--sal));
+            }
+        }
+        @media (min-width: 1024px) {
+            .login-footer {
+                padding: 6px max(48px, var(--sar)) calc(6px + var(--sab)) max(48px, var(--sal));
+            }
+        }
+        .login-footer-copyright { font: inherit; }
+        .login-footer-right, .login-footer-links {
+            display: flex;
+            align-items: center;
+        }
+        .login-footer-right { gap: 16px; }
+        .login-footer-links { gap: 16px; }
+        .login-footer a {
+            color: inherit;
+            text-decoration: none;
+            transition: color 0.18s ease;
+        }
+        .login-footer a:hover {
+            color: #ffffff;
+            text-decoration: underline;
+        }
+        @media (max-width: 600px) {
+            .login-topbar {
+                padding: calc(var(--sat) + 10px) max(var(--sar), 16px) 6px max(var(--sal), 16px);
+            }
+            .auth-scene {
+                padding: 6px max(var(--sar), 14px) 10px max(var(--sal), 14px);
+            }
+            .glass-card {
+                border-radius: 26px;
+            }
+            .glass-card-inner {
+                padding: 18px 20px 16px;
+            }
+            .login-heading {
+                margin-bottom: 14px;
+            }
+            .glass-logo-wrap {
+                margin-bottom: 9px;
+            }
+            .glass-logo {
+                width: 52px;
+                height: 52px;
+            }
+            .glass-sub {
+                font-size: 13.5px;
+            }
+            .login-field-group {
+                margin-bottom: 11px;
+            }
+            .login-forgot-row {
+                margin-top: 6px;
+            }
+            .glass-input {
+                min-height: 45px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+            }
+            .glass-forgot-link,
+            .glass-remember-label {
+                min-height: 30px;
+            }
+            .glass-btn, .fp-row {
+                min-height: 45px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+            }
+            .glass-divider {
+                margin: 11px 0;
+            }
+            .login-recovery-row {
+                margin-top: 5px;
+            }
+            .glass-link-row {
+                margin-top: 9px;
+                padding-top: 11px;
+            }
+            .login-footer {
+                flex-direction: column;
+                justify-content: center;
+                gap: 5px;
+                padding: 8px max(16px, var(--sar)) calc(18px + var(--sab)) max(16px, var(--sal));
+                text-align: center;
+            }
+            .login-footer-right {
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 4px 12px;
+            }
+            .login-footer-links {
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 4px 14px;
+            }
+        }
+        @container login (max-height: 820px) and (min-width: 601px) {
+            .login-topbar {
+                padding-top: calc(var(--sat) + 12px);
+                padding-bottom: 6px;
+            }
+            .auth-scene {
+                padding-block: 6px;
+            }
+            .glass-card {
+                max-width: 468px;
+                border-radius: 26px;
+            }
+            .glass-card-inner {
+                padding: 20px 30px 18px;
+            }
+            .login-heading {
+                margin-bottom: 14px;
+            }
+            .glass-logo-wrap {
+                margin-bottom: 8px;
+            }
+            .glass-logo {
+                width: 52px;
+                height: 52px;
+            }
+            .glass-title {
+                font-size: 1.5rem;
+            }
+            .glass-sub {
+                font-size: 13.5px;
+                margin-top: 2px;
+            }
+            .login-field-group {
+                margin-bottom: 11px;
+            }
+            .login-forgot-row {
+                margin-top: 5px;
+            }
+            .login-field-label, .login-label-row {
+                margin-bottom: 5px;
+                font-size: 12.5px;
+            }
+            .glass-input {
+                min-height: 44px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                border-radius: 14px;
+                font-size: 14px;
+            }
+            .glass-forgot-link,
+            .glass-remember-label {
+                min-height: 28px;
+                font-size: 12.5px;
+            }
+            .glass-btn, .fp-row {
+                min-height: 44px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                border-radius: 14px;
+                font-size: 14px;
+            }
+            .glass-divider {
+                margin: 11px 0;
+                font-size: 11px;
+            }
+            .login-recovery-row {
+                margin-top: 4px;
+            }
+            .login-recovery-row button {
+                min-height: 22px;
+                padding: 2px 8px;
+                font-size: 11.5px;
+            }
+            .glass-link-row {
+                margin-top: 8px;
+                padding-top: 10px;
+                font-size: 12.5px;
+            }
+            .login-footer {
+                padding-top: 4px;
+                padding-bottom: calc(4px + var(--sab));
+            }
+        }
+        @container login (max-height: 670px) and (min-width: 601px) {
+            .login-topbar {
+                padding-top: calc(var(--sat) + 8px);
+                padding-bottom: 2px;
+            }
+            .login-topbar-crest {
+                width: 32px;
+                height: 32px;
+            }
+            .auth-scene {
+                padding-block: 4px;
+            }
+            .glass-card {
+                max-width: 448px;
+                border-radius: 24px;
+            }
+            .glass-card-inner {
+                padding: 15px 26px 14px;
+            }
+            .login-heading {
+                margin-bottom: 10px;
+            }
+            .glass-logo-wrap {
+                margin-bottom: 6px;
+            }
+            .glass-logo {
+                width: 44px;
+                height: 44px;
+            }
+            .glass-title {
+                font-size: 1.32rem;
+            }
+            .glass-sub {
+                font-size: 12.5px;
+            }
+            .login-field-group {
+                margin-bottom: 8px;
+            }
+            .login-forgot-row {
+                margin-top: 4px;
+            }
+            .login-field-label, .login-label-row {
+                margin-bottom: 4px;
+                font-size: 12px;
+            }
+            .glass-input {
+                min-height: 39px;
+                padding-top: 8px;
+                padding-bottom: 8px;
+                border-radius: 12px;
+                font-size: 13.5px;
+            }
+            .glass-forgot-link,
+            .glass-remember-label {
+                min-height: 24px;
+                font-size: 12px;
+            }
+            .glass-btn, .fp-row {
+                min-height: 39px;
+                padding-top: 8px;
+                padding-bottom: 8px;
+                border-radius: 12px;
+                font-size: 13.5px;
+            }
+            .glass-divider {
+                margin: 8px 0;
+            }
+            .login-recovery-row {
+                margin-top: 3px;
+            }
+            .login-recovery-row button {
+                min-height: 20px;
+                padding: 1px 8px;
+                font-size: 11px;
+            }
+            .glass-link-row {
+                margin-top: 6px;
+                padding-top: 8px;
+                font-size: 12px;
+            }
+            .login-footer {
+                padding-top: 2px;
+                padding-bottom: calc(4px + var(--sab));
+                font-size: 11px;
+            }
+        }
+        /*
+         * Keep the desktop auth card fluid between the compact and full layouts.
+         * The previous 820px breakpoint jumped the card from 608px to 760px high,
+         * which could force a scrollbar during ordinary window/F11 resizing.
+         */
+        @container login (min-height: 821px) and (max-height: 920px) and (min-width: 601px) {
+            .login-topbar {
+                padding-top: calc(var(--sat) + clamp(12px, calc(5cqh - 29px), 16px));
+                padding-bottom: clamp(6px, calc(10cqh - 76px), 16px);
+            }
+            .auth-scene {
+                padding-block: clamp(6px, calc(18cqh - 141.6px), 24px);
+            }
+            .glass-card {
+                max-width: clamp(468px, calc(32cqh + 205.6px), 500px);
+                border-radius: clamp(26px, calc(4cqh - 6.8px), 30px);
+            }
+            .glass-card-inner {
+                padding-block: clamp(20px, calc(16cqh - 111.2px), 36px) clamp(18px, calc(18cqh - 129.6px), 36px);
+                padding-inline: clamp(30px, calc(6cqh - 19.2px), 36px);
+            }
+            .login-heading { margin-bottom: clamp(14px, calc(10cqh - 68px), 24px); }
+            .glass-logo-wrap { margin-bottom: clamp(8px, calc(4cqh - 24.8px), 12px); }
+            .glass-logo {
+                width: clamp(52px, calc(12cqh - 46.4px), 64px);
+                height: clamp(52px, calc(12cqh - 46.4px), 64px);
+            }
+            .glass-title {
+                font-size: clamp(1.5rem, calc(4cqh - 8.8px), clamp(1.5rem, 4vw, 1.75rem));
+            }
+            .glass-sub {
+                margin-top: clamp(2px, calc(2cqh - 14.4px), 4px);
+                font-size: clamp(13.5px, calc(1cqh + 5.3px), 14.5px);
+            }
+            .login-field-group { margin-bottom: clamp(11px, calc(5cqh - 30px), 16px); }
+            .login-field-label, .login-label-row {
+                margin-bottom: clamp(5px, calc(3cqh - 19.6px), 8px);
+                font-size: clamp(12.5px, calc(0.5cqh + 8.4px), 13px);
+            }
+            .glass-input {
+                min-height: clamp(44px, calc(6cqh - 5.2px), 50px);
+                padding-block: clamp(10px, calc(3cqh - 14.6px), 13px);
+                border-radius: clamp(14px, calc(2cqh - 2.4px), 16px);
+                font-size: clamp(14px, calc(1cqh + 5.8px), 15px);
+            }
+            .glass-forgot-link,
+            .glass-remember-label {
+                min-height: clamp(28px, calc(4cqh - 4.8px), 32px);
+                font-size: clamp(12.5px, calc(0.5cqh + 8.4px), 13px);
+            }
+            .glass-btn, .fp-row {
+                min-height: clamp(44px, calc(6cqh - 5.2px), 50px);
+                padding-block: clamp(10px, calc(3cqh - 14.6px), 13px);
+                border-radius: clamp(14px, calc(2cqh - 2.4px), 16px);
+            }
+            .glass-btn { font-size: clamp(14px, calc(1cqh + 5.8px), 15px); }
+            .fp-row { font-size: clamp(14px, calc(0.5cqh + 9.9px), 14.5px); }
+            .glass-divider {
+                margin-block: clamp(11px, calc(7cqh - 46.4px), 18px);
+                font-size: clamp(11px, calc(1cqh + 2.8px), 12px);
+            }
+            .login-forgot-row { margin-top: clamp(5px, calc(1cqh - 3.2px), 6px); }
+            .login-recovery-row { margin-top: clamp(4px, calc(6cqh - 45.2px), 10px); }
+            .login-recovery-row button {
+                min-height: clamp(22px, calc(8cqh - 43.6px), 30px);
+                padding-block: clamp(2px, calc(2cqh - 14.4px), 4px);
+                font-size: clamp(11.5px, calc(0.5cqh + 7.4px), 12px);
+            }
+            .glass-link-row {
+                margin-top: clamp(8px, calc(8cqh - 57.6px), 16px);
+                padding-top: clamp(10px, calc(6cqh - 39.2px), 16px);
+                font-size: clamp(12.5px, calc(1cqh + 4.3px), 13.5px);
+            }
+            .login-footer {
+                padding-top: clamp(4px, calc(2cqh - 12.4px), 6px);
+                padding-bottom: calc(clamp(4px, calc(2cqh - 12.4px), 6px) + var(--sab));
+            }
+        }
+        @media (max-width: 600px) {
+            html.oc-short-vh .login-topbar {
+                padding: calc(var(--sat) + 8px) max(var(--sar), 16px) 4px max(var(--sal), 16px);
+            }
+            html.oc-short-vh .login-topbar-crest { width: 32px; height: 32px; }
+            html.oc-short-vh .auth-scene { padding: 4px max(var(--sar), 14px) 6px max(var(--sal), 14px); }
+            html.oc-short-vh .glass-card { border-radius: 24px; }
+            html.oc-short-vh .glass-card-inner { padding: 15px 18px 14px; }
+            html.oc-short-vh .login-heading { margin-bottom: 11px; }
+            html.oc-short-vh .glass-logo-wrap { margin-bottom: 7px; }
+            html.oc-short-vh .glass-logo { width: 46px; height: 46px; }
+            html.oc-short-vh .glass-title { font-size: 1.38rem; }
+            html.oc-short-vh .glass-sub { font-size: 13px; }
+            html.oc-short-vh .login-field-group { margin-bottom: 9px; }
+            html.oc-short-vh .login-field-label { margin-bottom: 5px; font-size: 12.5px; }
+            html.oc-short-vh .login-forgot-row { margin-top: 4px; }
+            html.oc-short-vh .glass-input { min-height: 43px; padding-block: 9px; border-radius: 14px; font-size: 14.5px; }
+            html.oc-short-vh .glass-forgot-link,
+            html.oc-short-vh .glass-remember-label { min-height: 26px; font-size: 12.5px; }
+            html.oc-short-vh .glass-btn, html.oc-short-vh .fp-row { min-height: 43px; padding-block: 9px; border-radius: 14px; font-size: 14px; }
+            html.oc-short-vh .glass-divider { margin: 9px 0; font-size: 11px; }
+            html.oc-short-vh .login-recovery-row { margin-top: 4px; }
+            html.oc-short-vh .login-recovery-row button { min-height: 24px; padding: 2px 8px; }
+            html.oc-short-vh .glass-link-row { margin-top: 8px; padding-top: 9px; font-size: 12.5px; }
+            html.oc-short-vh .login-footer {
+                padding: 6px max(16px, var(--sar)) calc(10px + var(--sab)) max(16px, var(--sal));
+                gap: 2px;
+                font-size: 11px;
+            }
+
+            html.oc-xshort-vh .auth-scene { padding-block: 4px; }
+            html.oc-xshort-vh .glass-card-inner { padding: 13px 16px 12px; }
+            html.oc-xshort-vh .login-heading { margin-bottom: 8px; }
+            html.oc-xshort-vh .glass-logo { width: 40px; height: 40px; }
+            html.oc-xshort-vh .glass-title { font-size: 1.25rem; }
+            html.oc-xshort-vh .glass-sub { font-size: 12px; }
+            html.oc-xshort-vh .login-field-group { margin-bottom: 8px; }
+            html.oc-xshort-vh .login-forgot-row { margin-top: 3px; }
+            html.oc-xshort-vh .glass-input { min-height: 39px; padding-block: 7px; font-size: 13.5px; }
+            html.oc-xshort-vh .glass-forgot-link,
+            html.oc-xshort-vh .glass-remember-label { min-height: 24px; font-size: 12px; }
+            html.oc-xshort-vh .glass-btn, html.oc-xshort-vh .fp-row { min-height: 39px; padding-block: 7px; font-size: 13.5px; }
+            html.oc-xshort-vh .glass-divider { margin: 7px 0; }
+            html.oc-xshort-vh .glass-link-row { margin-top: 6px; padding-top: 7px; font-size: 12px; }
+            html.oc-xshort-vh .login-footer { padding: 4px max(16px, var(--sar)) calc(10px + var(--sab)) max(16px, var(--sal)); }
+        }
+        /* Mobile legal footer: seamless transparent overlay above system nav scrim. */
+        @media (max-width: 600px) {
+            .login-footer {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                padding: 6px max(16px, var(--sar)) calc(12px + var(--sab)) max(16px, var(--sal));
+                border-top: 0;
+                background: transparent;
+                -webkit-backdrop-filter: none;
+                backdrop-filter: none;
+                text-align: center;
+                color: rgba(226, 232, 240, 0.88);
+                text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+            }
+            .login-footer-copyright {
+                min-width: 0;
+                font-size: 11px;
+                line-height: 1.35;
+            }
+            .login-footer-right {
+                display: flex;
+                justify-content: center;
+            }
+            .login-footer-links {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: center;
+                gap: 2px 12px;
+            }
+            .login-footer-links a {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 28px;
+                gap: 5px;
+                padding: 2px 6px;
+                border: 0;
+                border-radius: 6px;
+                background: transparent;
+                color: rgba(241, 245, 249, 0.92);
+                font-size: 11px;
+                line-height: 1.3;
+                white-space: nowrap;
+            }
+            .login-footer-links a:active {
+                opacity: 0.78;
+            }
+        }
+    }
+
         @media (prefers-reduced-motion: reduce) {
             .login-layout *, .login-layout *::after { transition: none; }
             .login-layout .glass-alert { animation: none; }
