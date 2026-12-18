@@ -243,37 +243,13 @@ class PTController extends Controller
                 $bindingService = app(DeviceBindingService::class);
                 $bindingService->bind($user, $request);
                 $needsDeviceRebind = !$bindingService->isCurrentDevice($user, $request);
+                $request->session()->forget('url.intended');
                 $request->session()->save();
 
                 if ($needsDeviceRebind) {
-                    $targetUrl = route('settings');
                     $request->session()->flash('error', 'This device is not registered for attendance. Confirm your password in Device Binding to switch devices.');
                 } elseif ($request->filled('qr_token')) {
                     $targetUrl = route('qr.scan', ['token' => $request->qr_token]);
-                } else {
-                    $intended = $request->session()->pull('url.intended');
-                    $intendedPath = '/' . ltrim((string) (is_string($intended) ? (parse_url($intended, PHP_URL_PATH) ?: '/') : '/'), '/');
-                    $isSafeIntended = is_string($intended)
-                        && $intended !== ''
-                        && !str_starts_with($intended, '//')
-                        && (
-                            str_starts_with($intended, '/')
-                            || strtolower((string) parse_url($intended, PHP_URL_HOST)) === strtolower((string) $request->getHost())
-                        );
-                    $isGetIntended = false;
-                    if ($isSafeIntended && $intendedPath !== '/logout') {
-                        try {
-                            $matchedRoute = \Illuminate\Support\Facades\Route::getRoutes()->match(\Illuminate\Http\Request::create($intended, 'GET'));
-                            $isGetIntended = in_array('GET', $matchedRoute->methods(), true);
-                        } catch (\Throwable) {
-                            $isGetIntended = false;
-                        }
-                    }
-                    if ($isGetIntended && !str_contains($intendedPath, '/admin') && !str_contains($intendedPath, '/teacher') && !str_contains($intendedPath, '/parent') && !str_contains($intendedPath, '/login')) {
-                        $targetUrl = $intended;
-                    } else {
-                        $targetUrl = route('home');
-                    }
                 }
             } elseif ($user->isAdmin()) {
                 Log::info('Admin login successful', ['user_id' => $user->id, 'session_id' => $request->session()->getId()]);
