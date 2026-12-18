@@ -12,7 +12,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ filemtime(public_path('css/premium.css')) }}">
-    <link rel="preload" as="image" href="/images/815973132_28114561508245819_4078090034639789685_n.jpg">
+    <link rel="preload" as="image" href="/images/background.jpg">
     @include('partials.pwa-tags', ['pwaThemeColor' => '#14151B'])
     <link rel="stylesheet" href="{{ asset('css/auth-login.css') }}?v={{ filemtime(public_path('css/auth-login.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/biometric-flow.css') }}?v={{ filemtime(public_path('css/biometric-flow.css')) }}">
@@ -325,8 +325,8 @@ if (document.readyState === 'loading') {
             <div class="login-card-seal" aria-hidden="true">
                 <img src="{{ asset('images/logo.png') }}" alt="">
             </div>
-            <h1 class="glass-title" id="loginTitle">Welcome back</h1>
-            <p class="glass-sub" id="loginIntro">Sign in with your Student ID, Email, or Mobile</p>
+            <h1 class="glass-title" id="loginTitle">Welcome Back</h1>
+            <p class="glass-sub" id="loginIntro">Sign in with your ID number, email, or mobile</p>
         </header>
 
         <!-- Errors -->
@@ -354,7 +354,7 @@ if (document.readyState === 'loading') {
 
 
             <div class="login-field-group">
-                <label class="login-field-label" for="idInput">Student ID, Email, or Mobile</label>
+                <label class="login-field-label" for="idInput">ID Number, Email, or Mobile</label>
                 <div class="glass-input-wrap">
                     <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-person"/></svg>
                     <input type="text" name="identifier" id="idInput"
@@ -432,7 +432,7 @@ if (document.readyState === 'loading') {
             <input type="hidden" name="device_fingerprint" id="recoveryDeviceFingerprint">
             <input type="hidden" name="device_key" id="recoveryDeviceKey">
             <div class="login-field-group">
-                <label class="login-field-label" for="recoveryIdentifier">Student ID, Email, or Mobile</label>
+                <label class="login-field-label" for="recoveryIdentifier">ID Number, Email, or Mobile</label>
                 <div class="glass-input-wrap">
                     <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-person"/></svg>
                     <input type="text" id="recoveryIdentifier" name="identifier" class="glass-input" placeholder="ID, email, or mobile" required autocomplete="username" autocapitalize="none" spellcheck="false">

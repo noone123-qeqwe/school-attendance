@@ -2041,3 +2041,218 @@ html.login-page .auth-scene {
     scrollbar-gutter: auto;
 }
 html.login-page .login-footer { flex-shrink: 0; }
+
+/* Campus sign-in design */
+.login-page .login-layout {
+    padding: calc(78px + var(--sat)) max(24px, var(--sar)) 0 max(24px, var(--sal));
+    background:
+        linear-gradient(180deg, rgba(15, 8, 15, .69), rgba(24, 10, 16, .42) 48%, rgba(13, 9, 12, .68)),
+        url('/images/background.jpg') center center / cover fixed no-repeat;
+}
+
+.login-page .login-topbar {
+    min-height: calc(68px + var(--sat));
+    padding: calc(12px + var(--sat)) max(20px, var(--sar)) 10px max(20px, var(--sal));
+    background: transparent;
+}
+
+.login-page .login-topbar-brand { gap: 11px; }
+.login-page .glass-logo {
+    width: 38px;
+    height: 38px;
+    border: 1px solid #94717d;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+}
+.login-page .login-topbar-title {
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .015em;
+}
+.login-page .login-topbar-sub {
+    font-size: 11px;
+    color: #e2d5d8;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.login-page .auth-scene {
+    width: min(100%, 464px);
+    margin: auto;
+    padding: 22px 26px;
+    border: 1px solid #62424e;
+    border-radius: 19px;
+    background: linear-gradient(155deg, #231419, #1a0d12 75%, #211317);
+    box-shadow: 0 18px 48px rgba(8, 4, 8, .5);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+.login-page .glass-card { width: 100%; max-width: none; }
+.login-page .glass-card-inner { padding: 0; }
+.login-page .glass-card-sheen { display: none; }
+.login-page .login-card-seal { margin: 0 auto 9px; }
+.login-page .login-card-seal img {
+    width: 38px;
+    height: 38px;
+    border: 1px solid #94717d;
+    box-shadow: 0 0 0 3px rgba(112, 68, 81, .33);
+}
+.login-page .login-heading { margin-bottom: 18px; }
+.login-page .glass-title {
+    color: #f8f2ef;
+    font-size: 28px;
+    line-height: 1.2;
+    letter-spacing: -.045em;
+    text-shadow: none;
+}
+.login-page .glass-sub {
+    margin: 4px auto 0;
+    color: #c8b8bd;
+    font-size: 13px;
+    line-height: 1.4;
+    text-shadow: none;
+}
+.login-page .login-field-group { margin-bottom: 12px; }
+.login-page .login-field-label {
+    margin-bottom: 6px;
+    color: #f0e5e6;
+    font-size: 13px;
+    font-weight: 600;
+}
+.login-page .glass-input {
+    min-height: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border: 1px solid #745661;
+    border-radius: 10px;
+    background: #160b10;
+    color: #f8f2ef;
+    font-size: 15px;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+.login-page .glass-input::placeholder { color: #b9a8ae; opacity: 1; }
+.login-page .glass-input:focus {
+    border-color: #e5a3b2;
+    background: #160b10;
+    box-shadow: 0 0 0 3px rgba(229, 163, 178, .2);
+}
+.login-page .glass-input-wrap .g-icon { color: #c9b6bd; }
+.login-page .login-forgot-row { margin: 0 0 10px; }
+.login-page .glass-forgot-link,
+.login-page .glass-remember-label {
+    min-height: 32px;
+    font-size: 13px;
+}
+.login-page .glass-forgot-link,
+.login-page .glass-link-row a,
+.login-page .login-recovery-row button { color: #f1a9b7; }
+.login-page .glass-remember-label { color: #e3d6d8; }
+.login-page .glass-remember-check { accent-color: #d58a9c; }
+.login-page .glass-btn-primary {
+    min-height: 44px;
+    border-radius: 10px;
+    background: #f5efea;
+    color: #24141b;
+    box-shadow: 0 5px 16px rgba(0, 0, 0, .22);
+}
+.login-page .glass-btn-primary:hover { background: #fff; }
+.login-page .login-submit-arrow { margin: 0; padding: 0; }
+.login-page .glass-divider {
+    margin: 12px 0;
+    color: #bcaab0;
+    font-size: 11px;
+}
+.login-page .glass-divider::before,
+.login-page .glass-divider::after { background: #62444e; }
+.login-page #fingerprintSection .fp-row {
+    min-height: 58px !important;
+    padding: 9px 10px !important;
+    grid-template-columns: 36px minmax(0, 1fr) 16px;
+    gap: 10px;
+    border: 1px solid #704652;
+    border-radius: 11px;
+    background: #2b1720;
+    color: #f8f2ef;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+.login-page #fingerprintSection .fp-row:hover { background: #38202a; border-color: #a66a7b; }
+.login-page #fingerprintSection #fpIcon {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #875164;
+    border-radius: 9px;
+    background: #51212e;
+    color: #ffb2c4;
+}
+.login-page #fingerprintSection .fp-row-label { color: #f8f2ef; font-size: 14px; }
+.login-page #fingerprintSection .fp-row-description { color: #d5c1c7; font-size: 12px; }
+.login-page #fingerprintSection .fp-row-arrow { color: #efb1bf; }
+.login-page .login-recovery-row { margin: 8px 0 0; }
+.login-page .login-recovery-row button { min-height: 36px; }
+.login-page .glass-link-row {
+    margin-top: 4px;
+    padding-top: 9px;
+    border-color: #543943;
+    color: #d2c2c7;
+    font-size: 13px;
+}
+.login-page .glass-link-row a { min-height: 30px; font-size: 13px; }
+.login-page .login-footer {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin: 0;
+    padding: 4px 0 calc(6px + var(--sab));
+    color: #f0e3e5;
+    font-size: 12px;
+    text-align: left;
+    text-shadow: 0 1px 5px #000;
+}
+.login-page .login-footer-links { justify-content: flex-end; gap: 0 15px; }
+.login-page .login-footer a { min-height: 36px; gap: 5px; color: #f0e3e5; }
+.login-page :is(.auth-scene, .login-footer) :is(a, button, input):focus-visible {
+    outline: 2px solid #f1a9b7;
+    outline-offset: 3px;
+}
+
+@media (max-width: 899px), (max-aspect-ratio: 11/10) {
+    .login-page .login-layout {
+        padding: calc(68px + var(--sat)) max(14px, var(--sar)) 0 max(14px, var(--sal));
+        background-attachment: scroll;
+        background-position: 43% center;
+    }
+    .login-page .login-topbar {
+        min-height: calc(62px + var(--sat));
+        padding: calc(10px + var(--sat)) max(14px, var(--sar)) 8px max(14px, var(--sal));
+    }
+    .login-page .login-topbar-brand { gap: 9px; }
+    .login-page .glass-logo { width: 33px; height: 33px; }
+    .login-page .login-topbar-title { font-size: clamp(12px, 3.5vw, 16px); }
+    .login-page .login-topbar-sub { font-size: clamp(9px, 2.6vw, 11px); }
+    .login-page .auth-scene {
+        width: min(100%, 420px);
+        margin: 10px auto 18px;
+        padding: 18px 16px;
+        border-radius: 16px;
+    }
+    .login-page .login-card-seal img { width: 34px; height: 34px; }
+    .login-page .login-heading { margin-bottom: 14px; }
+    .login-page .glass-title { font-size: 25px; }
+    .login-page .glass-sub { font-size: 12px; }
+    .login-page .login-field-group { margin-bottom: 10px; }
+    .login-page .glass-input { min-height: 46px; font-size: 16px; }
+    .login-page .glass-btn-primary { min-height: 46px; }
+    .login-page #fingerprintSection .fp-row { min-height: 58px !important; }
+    .login-page .login-footer {
+        flex-direction: column;
+        justify-content: center;
+        margin-top: auto;
+        padding: 10px 0 calc(10px + var(--sab));
+        border-top: 1px solid rgba(240, 227, 229, .25);
+        text-align: center;
+        gap: 2px;
+    }
+    .login-page .login-footer-links { justify-content: center; }
+}
