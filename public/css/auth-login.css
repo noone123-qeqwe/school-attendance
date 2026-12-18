@@ -1984,13 +1984,13 @@ html.oc-vh-locked .login-layout {
     }
 
     .auth-scene {
-        width: min(100%, 600px);
-        padding: 20px 36px;
+        width: min(100%, 520px);
+        padding: 20px 32px;
         overflow-y: visible;
         scrollbar-gutter: auto;
     }
 
-    .glass-card { max-width: 526px; }
+    .glass-card { max-width: 456px; }
 
     .login-footer {
         flex-direction: row;
