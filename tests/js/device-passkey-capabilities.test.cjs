@@ -123,6 +123,14 @@ test('falls back to WebAuthn enrollment when the native key lacks hardware enfor
     assert.equal(passkeys.needsRegistrationChoice({ allowCredentials: [{ id: registration.credential_id }] }), false);
 });
 
+test('reports a credential manager failure accurately inside the Android app', () => {
+    const passkeys = loadPasskeys(platform(true), { native: { isNativeApp: () => true } });
+    const result = passkeys.classifyError(new DOMException('An unknown error occurred while talking to the credential manager.', 'NotReadableError'), 'register');
+    assert.match(result.message, /passkey service/i);
+    assert.match(result.message, /password/i);
+    assert.equal(result.retryable, true);
+});
+
 test('requires a secure context and WebAuthn API for the requested operation', async () => {
     assert.equal((await loadPasskeys(platform(true), { secure: false }).check('get')).reason, 'insecure');
     assert.equal((await loadPasskeys(null).check('get')).reason, 'unsupported');
@@ -716,7 +724,7 @@ test('classifyError makes browser NotReadableError retryable with clear guidance
     });
     const nativeClassified = nativeApp.classifyError(credErr, 'register');
     assert.equal(nativeClassified.retryable, true);
-    assert.match(nativeClassified.message, /update or restart/i);
+    assert.match(nativeClassified.message, /passkey service/i);
 
     const nativeCoded = new DOMException('raw', 'NotReadableError');
     nativeCoded.nativeBiometricCode = 'SENSOR_COMMUNICATION_FAILED';

@@ -1056,12 +1056,14 @@
             return {
                 state: STATES.FAILED,
                 title: 'Device authentication could not start',
-                message: isNative
-                    ? 'The app could not connect to your device’s biometric service. Update or restart the Smart Attendance app and try again.'
-                    : (credentialManagerError
-                        ? (isAndroid
+                message: credentialManagerError
+                    ? (isNative
+                        ? 'Android’s passkey service did not respond. Check your screen lock and preferred credential service in Settings, then try again or use your password.'
+                        : (isAndroid
                             ? 'Android’s credential service did not respond. Confirm a screen lock and fingerprint are enabled, check that Google Play services and a preferred credential service are enabled in Settings, then try again or open this page in Chrome.'
-                            : 'Your device’s credential service did not respond. Confirm a screen lock and biometrics are enabled in device settings, then try again.')
+                            : 'Your device’s credential service did not respond. Confirm a screen lock and biometrics are enabled in device settings, then try again.'))
+                    : (isNative
+                        ? 'The app could not connect to your device’s biometric service. Update or restart the Smart Attendance app and try again.'
                         : 'Your device could not complete biometric authentication right now. Check your screen lock and biometric settings, then try again.'),
                 retryable: true,
                 suggestPassword: !isRegister
