@@ -351,7 +351,7 @@ if (document.readyState === 'loading') {
 
 
             <div class="login-field-group">
-                <label class="login-field-label" for="idInput">ID Number, Email, or Mobile</label>
+                <label class="login-field-label" for="idInput">Student ID, Email, or Mobile</label>
                 <div class="glass-input-wrap">
                     <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-person"/></svg>
                     <input type="text" name="identifier" id="idInput"
@@ -387,15 +387,15 @@ if (document.readyState === 'loading') {
                     <div class="invalid-feedback-custom" id="passwordError">{{ $message }}</div>
                 @enderror
                 <div class="login-forgot-row">
+                    <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
                     <label class="glass-remember-label" for="rememberMe">
                         <input type="checkbox" name="remember" id="rememberMe" value="1" class="glass-remember-check">
                         <span>Remember me</span>
                     </label>
-                    <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
                 </div>
             </div>
             @include('partials.bot-protection', ['honeypotId' => 'login_website_hp', 'withTurnstile' => true])
-            <button type="submit" class="glass-btn glass-btn-primary btn-shine" id="loginSubmitBtn" aria-busy="false">
+            <button type="submit" class="glass-btn glass-btn-primary btn-shine" id="loginSubmitBtn">
                 <span>Sign in</span>
                 <svg class="login-submit-arrow" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
             </button>
@@ -412,17 +412,16 @@ if (document.readyState === 'loading') {
                             <svg class="bio-done" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-check-circle"/></svg>
                         </span>
                         <span class="fp-row-copy">
-                            <span class="fp-row-label" id="fpLabel">Sign in with Passkey / Biometrics</span>
+                            <span class="fp-row-label" id="fpLabel">Sign in with Biometrics</span>
                             <span class="fp-row-description" id="fpRowHint">Use a secure sign-in option on this device.</span>
                         </span>
                         <svg class="fp-row-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
                 </div>
             </div>
-            <details class="login-recovery-help" id="loginRecoveryHelp">
-                <summary>Trouble signing in?</summary>
-                <button type="button" id="useRecoveryCodeLink" aria-controls="recoveryForm"><svg class="recovery-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-key"/></svg>Use a recovery code</button>
-            </details>
+            <div class="login-recovery-row">
+                <button type="button" id="useRecoveryCodeLink" aria-controls="recoveryForm"><svg class="recovery-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-key"/></svg>Use recovery code</button>
+            </div>
         </form>
 
         <form method="POST" action="{{ route('recovery.login') }}" id="recoveryForm" style="display:none;">
@@ -430,7 +429,7 @@ if (document.readyState === 'loading') {
             <input type="hidden" name="device_fingerprint" id="recoveryDeviceFingerprint">
             <input type="hidden" name="device_key" id="recoveryDeviceKey">
             <div class="login-field-group">
-                <label class="login-field-label" for="recoveryIdentifier">ID Number, Email, or Mobile</label>
+                <label class="login-field-label" for="recoveryIdentifier">Student ID, Email, or Mobile</label>
                 <div class="glass-input-wrap">
                     <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-person"/></svg>
                     <input type="text" id="recoveryIdentifier" name="identifier" class="glass-input" placeholder="ID, email, or mobile" required autocomplete="username" autocapitalize="none" spellcheck="false">
@@ -522,10 +521,10 @@ if (document.readyState === 'loading') {
 
             <!-- Inline Identifier Input (when Face Verification starts without a typed ID) -->
             <div id="bioModalIdentifierWrap" style="display:none;">
-                <label class="bio-modal-input-label" for="bioModalIdentifierInput">ID Number, Email, or Mobile</label>
+                <label class="bio-modal-input-label" for="bioModalIdentifierInput">Student ID, Email, or Mobile</label>
                 <div class="glass-input-wrap">
                     <i class="bi bi-person-fill g-icon"></i>
-                    <input type="text" id="bioModalIdentifierInput" class="glass-input" placeholder="Enter your ID Number or Email" autocomplete="username">
+                    <input type="text" id="bioModalIdentifierInput" class="glass-input" placeholder="Enter your Student ID or Email" autocomplete="username">
                 </div>
             </div>
 
@@ -846,31 +845,8 @@ if (passInput) {
 
 // Loading state and remember credentials on submit
 var loginForm = document.getElementById('loginForm');
-var loginSubmitBtn = document.getElementById('loginSubmitBtn');
-var loginSubmitInitialMarkup = loginSubmitBtn ? loginSubmitBtn.innerHTML : '';
-
-function setLoginSubmitLoading(isLoading) {
-    if (!loginSubmitBtn) return;
-    loginSubmitBtn.disabled = Boolean(isLoading);
-    loginSubmitBtn.setAttribute('aria-busy', isLoading ? 'true' : 'false');
-    loginSubmitBtn.innerHTML = isLoading
-        ? '<span class="btn-spinner login-submit-spinner" aria-hidden="true"></span><span>Signing in...</span>'
-        : loginSubmitInitialMarkup;
-}
-
-function resetLoginSubmitButton() {
-    setLoginSubmitLoading(false);
-}
-
 if (loginForm) {
-    loginForm.addEventListener('submit', function(event) {
-        if (!loginForm.checkValidity()) {
-            event.preventDefault();
-            loginForm.reportValidity();
-            resetLoginSubmitButton();
-            return;
-        }
-
+    loginForm.addEventListener('submit', function() {
         clearErrorStates();
 
         if (idInput && idInput.value) {
@@ -897,13 +873,15 @@ if (loginForm) {
             }
         } catch (e) {}
 
-        setLoginSubmitLoading(true);
-        window.setTimeout(function() {
-            if (event.defaultPrevented) resetLoginSubmitButton();
-        }, 0);
+        var btn = document.getElementById('loginSubmitBtn');
+        if (btn) {
+            setTimeout(function() {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="btn-spinner"></span>Signing in…';
+            }, 10);
+        }
     });
 }
-window.addEventListener('pageshow', resetLoginSubmitButton);
 
 // Switch between Login Form and Recovery Code Form
 var recoveryForm = document.getElementById('recoveryForm');
@@ -914,7 +892,6 @@ var defaultLoginIntro = loginIntro.textContent;
 function showSignInForm(recovering) {
     loginForm.style.display = recovering ? 'none' : 'block';
     recoveryForm.style.display = recovering ? 'block' : 'none';
-    document.getElementById('loginRecoveryHelp')?.removeAttribute('open');
     loginTitle.textContent = recovering ? 'Account recovery' : defaultLoginTitle;
     loginIntro.textContent = recovering ? 'Sign in with one of your saved recovery codes.' : defaultLoginIntro;
     var recoveryId = document.getElementById('recoveryIdentifier');
@@ -1001,7 +978,7 @@ function getActiveDeviceCopy(capability) {
         passkeyUseBtn: 'Use device biometrics',
         passkeyRetryName: 'Try device verification again',
         passkeyPromptTitle: 'Device biometric sign-in',
-        passkeyPromptMessage: 'Enter your ID Number, Email, or Mobile Number to check for biometric sign-in registered on this device.',
+        passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for biometric sign-in registered on this device.',
         passkeyPromptBtn: 'Verify with biometrics',
         passkeyNoCredTitle: 'No biometric sign-in registered on this device',
         passkeyLinkTitle: 'Link this device',
@@ -1074,24 +1051,17 @@ function syncBiometricRowButton() {
     var hasPasskey = Boolean(cachedPasskeyCapability && cachedPasskeyCapability.available);
     var serverMethods = getPreloadedServerMethods();
     var hasFace = canRequestFaceSignIn(serverMethods, cachedCameraCapability);
-    var hasSignInMethod = hasPasskey || hasFace;
-    var controls = document.getElementById('passkeyControls');
-
-    if (controls) controls.hidden = !hasSignInMethod;
-    if (fpRowBtn) fpRowBtn.disabled = !hasSignInMethod;
 
     if (fpLabel) {
-        if (hasPasskey) {
-            fpLabel.textContent = 'Sign in with Passkey / Biometrics';
+        if (hasPasskey && hasFace) {
+            fpLabel.textContent = 'Sign in with Biometrics';
+        } else if (hasPasskey) {
+            fpLabel.textContent = 'Sign in with ' + copy.passkeyName;
         } else if (hasFace) {
             fpLabel.textContent = 'Sign in with Face Verification';
         } else {
-            fpLabel.textContent = 'Biometric sign-in unavailable';
+            fpLabel.textContent = 'Sign in with Biometrics';
         }
-    }
-    if (fpRowBtn) {
-        if (hasSignInMethod) fpRowBtn.title = fpLabel ? fpLabel.textContent : copy.passkeyName;
-        else fpRowBtn.removeAttribute('title');
     }
     if (fpIcon) fpIcon.dataset.icon = !hasPasskey && hasFace ? 'face' : 'print';
     if (typeof updateBiometricHint === 'function') {
@@ -1300,46 +1270,6 @@ async function checkPasskeyAvailability(operation) {
     return await window.DevicePasskeys?.check(operation) || { available: false, reason: 'unknown' };
 }
 
-var platformAuthenticatorSupportCheck = null;
-function checkPlatformAuthenticatorAvailabilityOnLoad() {
-    if (platformAuthenticatorSupportCheck) return platformAuthenticatorSupportCheck;
-
-    // Android's native bridge reports its own authenticator state. For web
-    // sign-in, probe the browser's platform authenticator before showing the
-    // passkey option.
-    var isNativeAndroidApp = false;
-    try {
-        isNativeAndroidApp = Boolean(window.AndroidDeviceBridge?.isNativeApp?.());
-    } catch (error) {}
-    if (isNativeAndroidApp) {
-        platformAuthenticatorSupportCheck = Promise.resolve(null);
-        return platformAuthenticatorSupportCheck;
-    }
-
-    var credential = window.PublicKeyCredential;
-    if (!credential) {
-        platformAuthenticatorSupportCheck = Promise.resolve(false);
-        return platformAuthenticatorSupportCheck;
-    }
-    if (typeof credential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') {
-        platformAuthenticatorSupportCheck = Promise.resolve(null);
-        return platformAuthenticatorSupportCheck;
-    }
-
-    try {
-        platformAuthenticatorSupportCheck = Promise.resolve(
-            credential.isUserVerifyingPlatformAuthenticatorAvailable()
-        ).then(function(available) {
-            return typeof available === 'boolean' ? available : null;
-        }).catch(function() {
-            return null;
-        });
-    } catch (error) {
-        platformAuthenticatorSupportCheck = Promise.resolve(null);
-    }
-    return platformAuthenticatorSupportCheck;
-}
-
 function passkeyAvailabilityMessage(result, operation) {
     if (result && result.reason === 'insecure') {
         return operation === 'create'
@@ -1364,32 +1294,17 @@ function refreshPasskeySignIn() {
     var status = document.getElementById('passkeyAvailability');
     var controls = document.getElementById('passkeyControls');
     if (controls) controls.hidden = false;
-    if (controls) controls.setAttribute('aria-busy', 'true');
-    if (fpRowBtn) {
-        fpRowBtn.disabled = true;
-        fpRowBtn.title = 'Checking sign-in options…';
-    }
+    if (fpRowBtn) fpRowBtn.disabled = isBioPending;
     var cameraPromise = refreshCameraCapability(false);
-    passkeySignInCheck = Promise.all([
-        checkPasskeyAvailability('get'),
-        cameraPromise,
-        checkPlatformAuthenticatorAvailabilityOnLoad()
-    ]).then(function(results) {
+    passkeySignInCheck = Promise.all([checkPasskeyAvailability('get'), cameraPromise]).then(function(results) {
         var result = results[0];
-        var browserPlatformAvailable = results[2];
-        if (result.androidBridge !== true && browserPlatformAvailable === false) {
-            result = Object.assign({}, result, {
-                available: false,
-                platformAvailable: false,
-                reason: result.reason || 'unavailable'
-            });
-        }
         cachedPasskeyCapability = result;
         if (status) {
             status.hidden = true;
             status.textContent = '';
         }
-        if (controls) controls.removeAttribute('aria-busy');
+        if (controls) controls.hidden = false;
+        if (fpRowBtn) fpRowBtn.disabled = isBioPending;
         syncBiometricRowButton();
         return result;
     }).finally(function() {
@@ -1450,7 +1365,7 @@ function biometricText(copy) {
         .trim();
 }
 
-function showFpMessage(type, html, timeoutMs) {
+function showFpMessage(type, html) {
     var el = document.getElementById('fpMessage');
     if (!el) return;
     var styles = {
@@ -1462,8 +1377,7 @@ function showFpMessage(type, html, timeoutMs) {
     el.style.cssText = (styles[type] || styles.info) + 'display:block;border-radius:10px;padding:10px 14px;font-size:0.8rem;margin-bottom:8px;line-height:1.5;';
     el.textContent = biometricText(html);
     clearTimeout(el._timer);
-    var duration = typeof timeoutMs === 'number' ? Math.max(0, timeoutMs) : 10000;
-    if (duration > 0) el._timer = setTimeout(function() { el.style.display = 'none'; }, duration);
+    el._timer = setTimeout(function() { el.style.display = 'none'; }, 10000);
 }
 
 function hideFpMessage() {
@@ -2091,10 +2005,10 @@ function handleDirectReEnrollClick(e) {
     hideFpMessage();
     var idVal = idInput ? idInput.value.trim() : '';
     if (!idVal) {
-        showFpMessage('warning', 'Please enter your ID Number, Email, or Mobile Number first.');
+        showFpMessage('warning', 'Please enter your Student ID, Email, or Mobile Number first.');
         openBiometricModal({
             title: 'Enter account identifier',
-            message: 'Please enter your ID Number, Email, or Mobile Number first so we can register biometric sign-in on this account.',
+            message: 'Please enter your Student ID, Email, or Mobile Number first so we can register biometric sign-in on this account.',
             badgeType: 'warning',
             primaryBtnText: 'Enter identifier',
             secondaryBtnText: 'Cancel',
@@ -2155,7 +2069,7 @@ function promptModalIdentifier(config, prefill, errorMessage) {
             var modalIdInput = document.getElementById('bioModalIdentifierInput');
             var entered = modalIdInput ? modalIdInput.value.trim() : '';
             if (!entered) {
-                promptModalIdentifier(config, '', 'Enter your ID Number, Email, or Mobile Number to continue.');
+                promptModalIdentifier(config, '', 'Enter your Student ID, Email, or Mobile Number to continue.');
                 return;
             }
             if (idInput) {
@@ -2172,7 +2086,7 @@ function promptFaceIdentifier(prefill, errorMessage) {
     promptModalIdentifier({
         title: 'Face verification',
         headerIcon: 'bi-person-bounding-box',
-        message: 'Enter your ID Number, Email, or Mobile Number so we can check your registered face profile.',
+        message: 'Enter your Student ID, Email, or Mobile Number so we can check your registered face profile.',
         primaryBtnText: 'Start camera',
         onSubmit: startFaceVerificationLogin
     }, prefill, errorMessage);
@@ -2246,7 +2160,6 @@ function showMissingDeviceKey(identifier, options) {
     var copy = getActiveDeviceCopy();
     var methods = [];
     var canUseCamera = canRequestFaceSignIn(options);
-    showFpMessage('info', 'Biometric sign-in is not set up for this account on this device. Sign in with your password first, then enroll biometrics in Account Settings.', 0);
     if (canUseCamera) methods.push(buildFaceSignInOption());
     methods.push({
         id: 'password', name: 'Enter password', desc: 'Sign in to this account without linking the device.',
