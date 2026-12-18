@@ -61,9 +61,9 @@
 
     /* Mode A: Edge-to-Edge + Safe Areas (frosted translucent nav strip) */
     html:is(.oc-edge-to-edge, .oc-vh-locked).oc-has-sab:not(.oc-kb-open):not(.oc-doc-fullscreen):not(.oc-legacy-fullscreen) .oc-sys-nav-scrim {
-        background: rgba(8, 6, 8, 0.22);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
+        background: rgba(0, 0, 0, 0.10);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
         opacity: 1;
         transform: translateY(0);
     }
