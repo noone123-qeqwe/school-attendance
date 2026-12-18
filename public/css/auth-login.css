@@ -1625,3 +1625,39 @@
         transition-duration: .01ms !important;
     }
 }
+
+/* Login hero contrast, on-device cue, and short desktop viewport handling. */
+.login-topbar::after {
+    background:
+        linear-gradient(to bottom, rgba(0, 0, 0, .48) 0%, rgba(0, 0, 0, 0) 28%),
+        linear-gradient(180deg, rgba(14, 7, 16, .80), rgba(29, 9, 20, .06) 38%, rgba(21, 7, 13, .20) 60%, rgba(15, 7, 10, .94));
+}
+
+@media (max-width: 899px), (max-aspect-ratio: 11/10) {
+    .login-topbar::after {
+        background:
+            linear-gradient(to bottom, rgba(0, 0, 0, .48) 0%, rgba(0, 0, 0, 0) 28%),
+            linear-gradient(165deg, #10060df2, #1607109e 46%, #1e101621 78%);
+    }
+}
+
+#fingerprintSection .fp-row:hover .fp-row-arrow {
+    transform: translateX(2px) !important;
+}
+
+@media (min-width: 900px) and (max-height: 800px) {
+    .auth-scene {
+        min-height: 0;
+        align-items: flex-start;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        padding-block: 14px 18px;
+        scrollbar-gutter: stable;
+    }
+
+    .login-heading { margin-bottom: 16px; }
+    .login-field-group { margin-bottom: 10px; }
+    .glass-divider { margin-block: 11px; }
+    .login-recovery-row { margin-top: 4px; }
+    .glass-link-row { margin-top: 8px; padding-top: 8px; }
+}
