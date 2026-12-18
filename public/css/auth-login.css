@@ -2256,3 +2256,43 @@ html.login-page .login-footer { flex-shrink: 0; }
     }
     .login-page .login-footer-links { justify-content: center; }
 }
+
+/* On phones, leave more of the campus visible around the sign-in card. */
+@media (max-width: 600px) {
+    .login-page .login-layout {
+        padding: calc(64px + var(--sat)) max(clamp(16px, 5.5vw, 24px), var(--sar)) 0 max(clamp(16px, 5.5vw, 24px), var(--sal));
+        background:
+            linear-gradient(180deg, rgba(15, 8, 15, .76), rgba(24, 10, 16, .59) 48%, rgba(13, 9, 12, .72)),
+            url('/images/background.jpg') 43% center / cover scroll no-repeat;
+    }
+
+    .login-page .login-topbar {
+        min-height: calc(60px + var(--sat));
+        padding: calc(9px + var(--sat)) max(16px, var(--sar)) 8px max(16px, var(--sal));
+    }
+
+    .login-page .auth-scene {
+        width: min(100%, 390px);
+        margin: 10px auto 24px;
+        padding: 16px 15px;
+    }
+
+    .login-page .login-card-seal { margin-bottom: 8px; }
+    .login-page .login-heading { margin-bottom: 14px; }
+    .login-page .glass-title { font-size: 24px; }
+    .login-page .login-field-group { margin-bottom: 10px; }
+    .login-page .glass-input { min-height: 44px; padding-block: 9px; }
+    .login-page .glass-btn-primary { min-height: 44px; }
+    .login-page .glass-forgot-link,
+    .login-page .glass-link-row a,
+    .login-page .login-recovery-row button { font-weight: 500; }
+    .login-page .glass-divider { margin-block: 10px; }
+    .login-page #fingerprintSection .fp-row { padding: 8px !important; }
+    .login-page .login-recovery-row { margin-top: 6px; }
+    .login-page .glass-link-row { padding-top: 7px; }
+
+    .login-page .login-footer {
+        padding: 8px 0 calc(8px + var(--sab));
+        font-size: 12px;
+    }
+}
