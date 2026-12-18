@@ -413,7 +413,7 @@
             align-items: center;
             gap: 8px;
             min-height: 42px;
-            margin: 0 0 0 auto;
+            margin: 0;
             font-size: 13px;
             line-height: 1.4;
             font-weight: 500;

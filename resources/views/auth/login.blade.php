@@ -390,11 +390,11 @@ if (document.readyState === 'loading') {
                     <div class="invalid-feedback-custom" id="passwordError">{{ $message }}</div>
                 @enderror
                 <div class="login-forgot-row">
-                    <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
                     <label class="glass-remember-label" for="rememberMe">
                         <input type="checkbox" name="remember" id="rememberMe" value="1" class="glass-remember-check">
                         <span>Remember me</span>
                     </label>
+                    <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
                 </div>
             </div>
             @include('partials.bot-protection', ['honeypotId' => 'login_website_hp', 'withTurnstile' => true])
