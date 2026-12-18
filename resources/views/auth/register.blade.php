@@ -30,33 +30,52 @@
     </header>
 
     <main class="auth-container">
-        <div class="glass-card">
-            <div class="card-header-premium">
+        <div class="glass-card registration-shell">
+            <aside class="registration-rail" aria-label="Registration progress and guidance">
+              <div class="card-header-premium">
                 <div class="reg-hero-medallion" aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
                 </div>
                 <h1>Create Account</h1>
-                <p id="step-desc">Tell us a bit about yourself</p>
-            </div>
+                <p id="step-desc">Step 1 of 3 · Profile</p>
+              </div>
 
-            <div class="stepper" aria-label="Registration steps">
-                <div class="step active" id="indicator-1">
+              <div class="stepper" role="group" aria-label="Registration progress">
+                <div class="step active" id="indicator-1" aria-current="step">
                     <span class="step-icon">1</span>
-                    <span>Profile</span>
+                    <span class="step-copy"><span class="step-title">Profile</span><span class="step-caption">Your name and school role</span></span>
                 </div>
                 <div class="step-divider" id="div-1"></div>
                 <div class="step" id="indicator-2">
                     <span class="step-icon">2</span>
-                    <span>Security</span>
+                    <span class="step-copy"><span class="step-title">Security</span><span class="step-caption">Email and password</span></span>
                 </div>
                 <div class="step-divider" id="div-2"></div>
                 <div class="step" id="indicator-3">
                     <span class="step-icon">3</span>
-                    <span>Verify</span>
+                    <span class="step-copy"><span class="step-title">Verify</span><span class="step-caption">Confirm your email</span></span>
                 </div>
-            </div>
+              </div>
 
-            <div class="card-body-premium">
+              <div class="registration-promise">
+                  <span class="registration-eyebrow">YOUR SCHOOL PORTAL</span>
+                  <h2>One sign-up, tailored to your role.</h2>
+                  <p>Choose Student, Parent, or Teacher and only enter the details needed for that account.</p>
+                  <div class="registration-trust-card">
+                      <span class="registration-trust-icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+                      <span><strong>Email verification</strong><small>We’ll confirm your address before finishing account setup.</small></span>
+                  </div>
+              </div>
+            </aside>
+
+            <section class="registration-main" aria-labelledby="registration-step-title">
+              <div class="registration-step-heading" aria-live="polite">
+                  <span class="registration-step-kicker" id="registration-step-kicker">STEP 1 OF 3</span>
+                  <h2 id="registration-step-title">Tell us about yourself</h2>
+                  <p id="registration-step-intro">Start with your name, then choose the school account that fits you.</p>
+              </div>
+
+              <div class="card-body-premium">
                 @if($errors->any())
                     <div class="alert-modern" id="server-validation-alert" data-field="{{ $errors->keys()[0] ?? '' }}" role="alert">
                         <i class="bi bi-exclamation-triangle-fill mt-1"></i>
@@ -109,8 +128,9 @@
                             <label for="no_middle_name">I do not have a middle name</label>
                         </div>
 
-                        <span class="role-section-label">I am registering as a</span>
-                        <div class="role-selector" id="wrap-role">
+                        <fieldset class="role-choice-fieldset" id="wrap-role" aria-describedby="feedback-role">
+                          <legend class="role-section-label">Choose your account type</legend>
+                          <div class="role-selector">
                             <input type="radio" name="role" id="role_student" value="student" class="role-radio" {{ old('role') == 'student' ? 'checked' : '' }} required>
                             <label for="role_student" class="role-card" id="role-card-student">
                                 <div class="role-card-top">
@@ -120,7 +140,7 @@
                                     <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
                                 </div>
                                 <span class="role-card-title">Student</span>
-                                <span class="role-card-sub">Check in &amp; track classes</span>
+                                <span class="role-card-sub">Verify with your school ID</span>
                             </label>
 
                             <input type="radio" name="role" id="role_parent" value="parent" class="role-radio" {{ old('role') == 'parent' ? 'checked' : '' }}>
@@ -132,7 +152,7 @@
                                     <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
                                 </div>
                                 <span class="role-card-title">Parent</span>
-                                <span class="role-card-sub">Monitor child attendance</span>
+                                <span class="role-card-sub">Link a student after sign-up</span>
                             </label>
 
                             <input type="radio" name="role" id="role_teacher" value="teacher" class="role-radio" {{ old('role') == 'teacher' ? 'checked' : '' }}>
@@ -144,9 +164,10 @@
                                     <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
                                 </div>
                                 <span class="role-card-title">Teacher</span>
-                                <span class="role-card-sub">Create a faculty account</span>
+                                <span class="role-card-sub">Submit your school details</span>
                             </label>
-                        </div>
+                          </div>
+                        </fieldset>
                         <div class="field-feedback" id="feedback-role"></div>
 
                         <!-- Dynamic Role Fields -->
@@ -273,6 +294,7 @@
                                 <input type="email" name="email" id="email" placeholder="username@gmail.com" value="{{ old('email') }}" required autocomplete="email">
                             </div>
                             <div class="field-feedback" id="feedback-email"></div>
+                            <div class="reg-helper-text"><i class="bi bi-envelope-check" aria-hidden="true"></i><span>Use an inbox you can access. We’ll send a one-time verification code.</span></div>
                         </div>
 
                         <div class="reg-field-block">
@@ -383,8 +405,8 @@
                         <div class="reg-success-badge" aria-hidden="true">
                             <i class="bi bi-check-lg" style="font-size:2.2rem; line-height:1;"></i>
                         </div>
-                        <h2 class="otp-verify-title">Verified Successfully!</h2>
-                        <p class="otp-verify-sub mt-2">Redirecting you to your dashboard momentarily…</p>
+                        <h2 class="otp-verify-title" id="registration-success-title">Email verified</h2>
+                        <p class="otp-verify-sub mt-2" id="registration-success-message">Finishing your account setup…</p>
                     </div>
                 </form>
 
@@ -397,7 +419,8 @@
                     <span class="reg-legal-sep" aria-hidden="true">·</span>
                     <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
                 </div>
-            </div>
+              </div>
+            </section>
         </div>
     </main>
 
@@ -957,6 +980,9 @@
             const div1 = document.getElementById('div-1');
             const div2 = document.getElementById('div-2');
             const authLinks = document.getElementById('auth-links');
+            const stepTitle = document.getElementById('registration-step-title');
+            const stepIntro = document.getElementById('registration-step-intro');
+            const stepKicker = document.getElementById('registration-step-kicker');
 
             if (step === 2) {
                 ind1?.classList.add('completed');
@@ -966,7 +992,10 @@
                 ind2?.classList.add('active');
                 div2?.classList.remove('active');
                 ind3?.classList.remove('active', 'completed');
-                document.getElementById('step-desc').textContent = "Secure your account";
+                document.getElementById('step-desc').textContent = "Step 2 of 3 · Security";
+                if (stepKicker) stepKicker.textContent = 'STEP 2 OF 3';
+                if (stepTitle) stepTitle.textContent = 'Secure your account';
+                if (stepIntro) stepIntro.textContent = 'Add your email and create a password for your school portal.';
                 if (authLinks) authLinks.style.display = '';
             } else if (step === 1) {
                 ind1?.classList.remove('completed');
@@ -975,7 +1004,10 @@
                 ind2?.classList.remove('active', 'completed');
                 div2?.classList.remove('active');
                 ind3?.classList.remove('active', 'completed');
-                document.getElementById('step-desc').textContent = "Tell us a bit about yourself";
+                document.getElementById('step-desc').textContent = "Step 1 of 3 · Profile";
+                if (stepKicker) stepKicker.textContent = 'STEP 1 OF 3';
+                if (stepTitle) stepTitle.textContent = 'Tell us about yourself';
+                if (stepIntro) stepIntro.textContent = 'Start with your name, then choose the school account that fits you.';
                 if (authLinks) authLinks.style.display = '';
             } else if (step === 3) {
                 ind1?.classList.add('completed');
@@ -985,9 +1017,18 @@
                 ind2?.classList.remove('active');
                 div2?.classList.add('active');
                 ind3?.classList.add('active');
-                document.getElementById('step-desc').textContent = "Verify your email";
+                document.getElementById('step-desc').textContent = "Step 3 of 3 · Verification";
+                if (stepKicker) stepKicker.textContent = 'STEP 3 OF 3';
+                if (stepTitle) stepTitle.textContent = 'Verify your email';
+                if (stepIntro) stepIntro.textContent = 'Enter the one-time code we sent to your Gmail address.';
                 if (authLinks) authLinks.style.display = 'none';
             }
+
+            [ind1, ind2, ind3].forEach((indicator, index) => {
+                if (!indicator) return;
+                if (index + 1 === step) indicator.setAttribute('aria-current', 'step');
+                else indicator.removeAttribute('aria-current');
+            });
 
             document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
             const nextStepEl = document.getElementById('step-' + step);
@@ -1431,8 +1472,22 @@
                     document.getElementById('hidden_otp').value = otp;
                     clearInterval(timerInterval);
                     clearInterval(resendCooldownInterval);
-                    showSuccessAlert("Email verified successfully.");
+                    const selectedRole = document.querySelector('input[name="role"]:checked')?.value;
+                    const completionCopy = selectedRole === 'teacher'
+                        ? { title: 'Teacher request submitted', message: 'Your school administrator must approve your employee details before you can sign in.', progress: 'Submitting your teacher details for school review…' }
+                        : selectedRole === 'student'
+                            ? { title: 'Student details submitted', message: 'Your school will review your Student ID before you can access the student portal.', progress: 'Submitting your student details for school review…' }
+                            : { title: 'Parent account ready', message: 'Your parent portal is ready. You can link a student after signing in.', progress: 'Opening your parent portal…' };
+                    document.getElementById('registration-success-title').textContent = completionCopy.title;
+                    document.getElementById('registration-success-message').textContent = completionCopy.message;
+                    document.getElementById('registration-step-kicker').textContent = 'COMPLETE';
+                    document.getElementById('registration-step-title').textContent = completionCopy.title;
+                    document.getElementById('registration-step-intro').textContent = completionCopy.message;
+                    document.getElementById('step-desc').textContent = 'Account setup complete';
+                    showSuccessAlert(completionCopy.progress);
                     document.getElementById('indicator-3').classList.add('completed');
+                    document.getElementById('indicator-3').classList.remove('active');
+                    document.getElementById('indicator-3').removeAttribute('aria-current');
                     
                     document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
                     document.getElementById('step-success').classList.add('active');

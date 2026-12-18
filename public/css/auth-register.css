@@ -1225,3 +1225,517 @@ body::after {
         display: none;
     }
 }
+
+/* ── Registration layout: spacious desktop, focused mobile flow ── */
+.auth-container {
+    max-width: 1080px;
+}
+
+.registration-shell {
+    display: grid;
+    grid-template-columns: minmax(290px, 0.78fr) minmax(0, 1.22fr);
+    overflow: hidden;
+}
+
+.registration-rail {
+    min-width: 0;
+    padding: 38px 34px 32px;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(360px circle at 4% 0%, rgba(119, 72, 82, 0.24), transparent 64%),
+        linear-gradient(155deg, rgba(31, 15, 21, 0.98), rgba(18, 8, 12, 0.98));
+    border-right: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+}
+
+.registration-rail .card-header-premium {
+    padding: 0;
+    text-align: left;
+}
+
+.registration-rail .reg-hero-medallion {
+    width: 48px;
+    height: 48px;
+    margin: 0 0 24px;
+    border-radius: 15px;
+}
+
+.registration-rail .card-header-premium h1 {
+    font-size: clamp(1.65rem, 2vw, 1.95rem);
+}
+
+.registration-rail .card-header-premium p {
+    font-size: 0.82rem;
+}
+
+.registration-shell .stepper {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 5px;
+    margin: 30px 0 28px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+}
+
+.registration-shell .step {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    justify-content: flex-start;
+    gap: 11px;
+    min-height: 58px;
+    padding: 8px 10px;
+    text-align: left;
+}
+
+.registration-shell .step-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 0.72rem;
+}
+
+.step-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    white-space: normal;
+}
+
+.step-title {
+    color: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.step-caption {
+    color: var(--oc-text-muted, #A39698);
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.step.active .step-caption {
+    color: var(--oc-text-soft, #DBD5D3);
+}
+
+.registration-shell .step-divider {
+    width: 2px;
+    height: 18px;
+    margin-left: 23px;
+    border-radius: 2px;
+}
+
+.registration-promise {
+    margin-top: auto;
+    padding-top: 24px;
+    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+}
+
+.registration-eyebrow,
+.registration-step-kicker {
+    color: var(--oc-accent, #D8BEC4);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.4;
+}
+
+.registration-promise h2 {
+    margin: 9px 0 8px;
+    color: var(--oc-text, #F3F0EC);
+    font-size: 1.18rem;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    line-height: 1.3;
+}
+
+.registration-promise > p {
+    margin: 0;
+    color: var(--oc-text-secondary, #B8AEAE);
+    font-size: 0.8rem;
+    line-height: 1.55;
+}
+
+.registration-trust-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    margin-top: 18px;
+    padding: 13px;
+    border: 1px solid rgba(216, 190, 196, 0.15);
+    border-radius: 13px;
+    background: rgba(9, 4, 7, 0.34);
+}
+
+.registration-trust-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(69, 201, 151, 0.12);
+    color: var(--oc-emerald, #45C997);
+}
+
+.registration-trust-card strong,
+.registration-trust-card small {
+    display: block;
+}
+
+.registration-trust-card strong {
+    margin: 1px 0 3px;
+    color: var(--oc-text, #F3F0EC);
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.registration-trust-card small {
+    color: var(--oc-text-muted, #A39698);
+    font-size: 0.7rem;
+    line-height: 1.45;
+}
+
+.registration-main {
+    min-width: 0;
+    padding: 38px clamp(28px, 4vw, 48px) 30px;
+    background: rgba(20, 9, 13, 0.55);
+}
+
+.registration-step-heading {
+    margin: 0 0 24px;
+}
+
+.registration-step-heading h2 {
+    margin: 7px 0 5px;
+    color: var(--oc-text, #F3F0EC);
+    font-size: 1.42rem;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1.22;
+}
+
+.registration-step-heading p {
+    max-width: 46ch;
+    margin: 0;
+    color: var(--oc-text-secondary, #B8AEAE);
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+
+.registration-main .card-body-premium {
+    padding: 0;
+}
+
+.registration-main .auth-links {
+    margin-top: 24px;
+}
+
+.role-choice-fieldset {
+    min-width: 0;
+    margin: 16px 0 14px;
+    padding: 0;
+    border: 0;
+}
+
+.role-choice-fieldset .role-section-label {
+    float: none;
+    width: 100%;
+    margin: 0 0 9px;
+    padding: 0;
+    color: var(--oc-text-soft, #DBD5D3);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.role-choice-fieldset .role-selector {
+    margin-bottom: 0;
+}
+
+.role-choice-fieldset.is-invalid .role-card {
+    border-color: var(--oc-danger, #F07184) !important;
+    background: rgba(240, 113, 132, 0.08) !important;
+}
+
+.role-radio:focus-visible + .role-card {
+    outline: 2px solid var(--oc-accent, #D8BEC4);
+    outline-offset: 3px;
+}
+
+.role-card {
+    min-height: 110px;
+    padding: 14px;
+}
+
+.eye-btn {
+    width: 40px;
+    height: 40px;
+    right: 4px;
+}
+
+.reg-checkbox-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+}
+
+.registration-shell .form-step {
+    animation-duration: 0.22s;
+}
+
+@media (max-width: 860px) {
+    .auth-container {
+        max-width: 700px;
+    }
+
+    .registration-shell {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .registration-rail {
+        padding: 24px 30px 16px;
+        border-right: 0;
+        border-bottom: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    }
+
+    .registration-rail .card-header-premium {
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr);
+        column-gap: 14px;
+        align-items: center;
+    }
+
+    .registration-rail .reg-hero-medallion {
+        grid-row: 1 / span 2;
+        margin: 0;
+    }
+
+    .registration-rail .card-header-premium h1 {
+        align-self: end;
+        margin-bottom: 3px;
+        font-size: 1.4rem;
+    }
+
+    .registration-rail .card-header-premium p {
+        align-self: start;
+    }
+
+    .registration-shell .stepper {
+        flex-direction: row;
+        align-items: center;
+        gap: 5px;
+        margin: 19px 0 0;
+        padding: 6px;
+        border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+        border-radius: 13px;
+        background: rgba(14, 7, 9, 0.58);
+    }
+
+    .registration-shell .step {
+        flex: 1 1 0;
+        grid-template-columns: 24px minmax(0, 1fr);
+        gap: 7px;
+        min-height: 40px;
+        padding: 6px;
+    }
+
+    .registration-shell .step-icon {
+        width: 24px;
+        height: 24px;
+        font-size: 0.67rem;
+    }
+
+    .step-title {
+        font-size: 0.73rem;
+    }
+
+    .step-caption,
+    .registration-promise {
+        display: none;
+    }
+
+    .registration-shell .step-divider {
+        width: 10px;
+        height: 2px;
+        flex: 0 0 10px;
+        margin: 0;
+    }
+
+    .registration-main {
+        padding: 30px;
+    }
+}
+
+@media (max-width: 576px) {
+    .auth-container {
+        margin-top: 12px;
+        margin-bottom: 16px;
+    }
+
+    .registration-shell {
+        border-radius: 20px;
+    }
+
+    .registration-rail {
+        padding: 19px 18px 14px;
+    }
+
+    .registration-rail .card-header-premium {
+        grid-template-columns: 42px minmax(0, 1fr);
+        column-gap: 11px;
+    }
+
+    .registration-rail .reg-hero-medallion {
+        width: 42px;
+        height: 42px;
+        border-radius: 13px;
+    }
+
+    .registration-rail .card-header-premium h1 {
+        font-size: 1.2rem;
+    }
+
+    .registration-rail .card-header-premium p {
+        font-size: 0.72rem;
+    }
+
+    .registration-shell .stepper {
+        gap: 3px;
+        margin-top: 15px;
+        padding: 4px;
+    }
+
+    .registration-shell .step {
+        grid-template-columns: 20px minmax(0, 1fr);
+        gap: 5px;
+        padding: 6px 4px;
+    }
+
+    .registration-shell .step-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 0.62rem;
+    }
+
+    .step-title {
+        font-size: 0.68rem;
+    }
+
+    .registration-shell .step-divider {
+        width: 7px;
+        flex-basis: 7px;
+    }
+
+    .registration-main {
+        padding: 23px 18px 20px;
+    }
+
+    .registration-step-heading {
+        margin-bottom: 20px;
+    }
+
+    .registration-step-heading h2 {
+        font-size: 1.24rem;
+    }
+
+    .registration-step-heading p {
+        font-size: 0.78rem;
+    }
+
+    .card-body-premium {
+        padding: 0;
+    }
+
+    .reg-field-label {
+        font-size: 0.76rem;
+    }
+
+    .form-floating-custom input,
+    .form-floating-custom select,
+    .form-floating-custom textarea {
+        min-height: 48px;
+        font-size: 16px;
+    }
+
+    .role-card {
+        min-height: 98px;
+        padding: 12px;
+    }
+
+    .role-card-sub {
+        font-size: 0.7rem;
+    }
+
+    .btn-premium {
+        min-height: 50px;
+    }
+
+    .reg-checkbox-row.is-terms {
+        padding: 12px;
+    }
+
+    .reg-checkbox-row.is-terms label {
+        font-size: 0.77rem;
+    }
+
+    .otp-container {
+        gap: clamp(5px, 2vw, 8px);
+    }
+
+    .otp-box {
+        max-width: 48px;
+        height: 50px;
+    }
+}
+
+@media (max-width: 360px) {
+    .registration-rail {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .registration-main {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .registration-shell .step {
+        grid-template-columns: 18px minmax(0, 1fr);
+        gap: 4px;
+        padding-right: 2px;
+        padding-left: 2px;
+    }
+
+    .registration-shell .step-icon {
+        width: 18px;
+        height: 18px;
+    }
+
+    .step-title {
+        font-size: 0.63rem;
+    }
+
+    .role-card {
+        padding: 10px;
+    }
+
+    .reg-grid-2.keep-2col {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .registration-shell *,
+    .registration-shell *::before,
+    .registration-shell *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
