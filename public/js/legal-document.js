@@ -1,7 +1,6 @@
 (() => {
     const page = document.querySelector('.legal-wrapper');
     if (!page) return;
-    page.querySelector('[data-legal-print]').addEventListener('click', () => window.print());
 
     // Use the published headings, including edits made in the admin portal.
     const contents = page.querySelector('.legal-toc');

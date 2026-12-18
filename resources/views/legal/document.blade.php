@@ -9,7 +9,7 @@
 @endpush
 
 @section('content')
-<div class="legal-wrapper" id="legal-top">
+<div class="legal-wrapper">
     <nav class="legal-tabs" aria-label="Legal documents">
         <a href="{{ route('privacy') }}" @if(request()->routeIs('privacy')) aria-current="page" @endif>Privacy Policy</a>
         <a href="{{ route('terms') }}" @if(request()->routeIs('terms')) aria-current="page" @endif>Terms &amp; Conditions</a>
@@ -34,8 +34,6 @@
     </div>
     <nav class="legal-actions" aria-label="Document actions">
         <a class="legal-button" href="{{ auth()->check() ? route('home') : route('login') }}">{{ auth()->check() ? 'Return to portal' : 'Return to sign in' }}</a>
-        <button class="legal-button" type="button" data-legal-print>Print</button>
-        <a class="legal-button" href="#legal-top">Back to top ↑</a>
     </nav>
 </div>
 @endsection
