@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 
 class LiveProfileFaceMatcher
 {
@@ -33,7 +32,10 @@ class LiveProfileFaceMatcher
 
     public function verifyAttendance(User $user, array $frames, array $poses): array
     {
-        if (!$this->attendanceReady() || count($frames) !== FaceAttendanceChallenge::FRAME_COUNT) {
+        if (count($frames) !== FaceAttendanceChallenge::FRAME_COUNT || $poses !== array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front')) {
+            return $this->failure('INCOMPLETE_MULTI_FRAME_CAPTURE');
+        }
+        if (!$this->attendanceReady()) {
             return $this->failure('MATCHER_UNAVAILABLE');
         }
 
@@ -41,18 +43,17 @@ class LiveProfileFaceMatcher
     }
 
     /**
-     * Extract compact per-frame sample descriptors (pose, box, PAD score, SFace
-     * embedding, 32x32 thumb) for a 1-3 frame progressive chunk while the user is
-     * turning to the next pose.
+     * Extract compact descriptors for a progressive chunk. The complete
+     * sequence is checked together on the final request.
      *
      * @param array<int, string> $rawFramesByIndex
      * @param list<string> $poses
-     * @param array<int, array{sample: array<string, mixed>, sha256: string}> $cachedSamples
      * @return array<string, mixed>
      */
-    public function extractAttendanceChunk(array $rawFramesByIndex, array $poses, array $cachedSamples = []): array
+    public function extractAttendanceChunk(array $rawFramesByIndex, array $poses): array
     {
-        if (!$this->attendanceReady() || $rawFramesByIndex === [] || count($rawFramesByIndex) > 3) {
+        if ($poses !== array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front')
+            || !$this->attendanceReady() || $rawFramesByIndex === [] || count($rawFramesByIndex) > 3) {
             return ['ok' => false, 'code' => 'MATCHER_UNAVAILABLE', 'message' => $this->message('MATCHER_UNAVAILABLE')];
         }
 
@@ -70,22 +71,9 @@ class LiveProfileFaceMatcher
             $hashes[$idx] = hash('sha256', $decoded['bytes']);
         }
 
-        $prevSamples = [];
-        foreach ($cachedSamples as $idx => $entry) {
-            if (is_int($idx) && is_array($entry['sample'] ?? null)) {
-                $s = $entry['sample'];
-                if (isset($s['pose'], $s['box'], $s['thumb_b64'])) {
-                    $prevSamples[(string) $idx] = [
-                        'pose' => $s['pose'],
-                        'box' => $s['box'],
-                        'thumb_b64' => $s['thumb_b64'],
-                    ];
-                }
-            }
-        }
-
         $payload = [
             'mode' => 'extract_samples',
+            'threshold' => (float) config('face_match.threshold'),
             'detector_model' => (string) config('face_match.detector_model'),
             'recognizer_model' => (string) config('face_match.recognizer_model'),
             'pad_model' => (string) config('face_match.attendance_pad_model'),
@@ -93,12 +81,6 @@ class LiveProfileFaceMatcher
             'poses' => array_values($poses),
             'frames_by_index' => $framesB64,
         ];
-        if (isset($cachedSamples[0]['sample']['pose'])) {
-            $payload['front_pose'] = $cachedSamples[0]['sample']['pose'];
-        }
-        if ($prevSamples !== []) {
-            $payload['prev_samples'] = $prevSamples;
-        }
 
         $result = app(FaceMatcherProcess::class)->run($payload, 18);
         if (!is_array($result)) {
@@ -113,7 +95,7 @@ class LiveProfileFaceMatcher
     }
 
     /**
-     * Verify a 14-frame attendance/login challenge combining already-extracted
+     * Verify a frontal attendance/login challenge combining already-extracted
      * server-cached samples with the remaining raw frames sent at completion.
      *
      * @param array<int, string> $rawFramesByIndex
@@ -122,6 +104,9 @@ class LiveProfileFaceMatcher
      */
     public function verifyAttendanceChunked(User $user, array $rawFramesByIndex, array $cachedSamples, array $poses): array
     {
+        if ($poses !== array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front')) {
+            return $this->failure('INCOMPLETE_MULTI_FRAME_CAPTURE');
+        }
         if (!$this->attendanceReady()) {
             return $this->failure('MATCHER_UNAVAILABLE');
         }
@@ -159,7 +144,7 @@ class LiveProfileFaceMatcher
             }
         }
 
-        if (!$this->freshEvidence($user, $frameHashes)) {
+        if (!app(FaceEvidenceGuard::class)->claim((int) $user->id, $frameHashes)) {
             return $this->failure('LIVENESS_FAILED');
         }
 
@@ -245,7 +230,7 @@ class LiveProfileFaceMatcher
             $liveBase64[] = $decoded['b64'];
         }
         $frameHashes = array_map(static fn (string $bytes): string => hash('sha256', $bytes), $liveBytes);
-        if ($cameraOnly && !$this->freshEvidence($user, $frameHashes)) {
+        if ($cameraOnly && !app(FaceEvidenceGuard::class)->claim((int) $user->id, $frameHashes)) {
             return $this->failure('LIVENESS_FAILED');
         }
 
@@ -330,7 +315,7 @@ class LiveProfileFaceMatcher
             'PROFILE_IMAGE_BLURRY', 'LIVE_IMAGE_UNREADABLE',
             'LIVE_IMAGE_QUALITY', 'LIVE_FACE_NOT_FOUND',
             'LIVE_MULTIPLE_FACES', 'LIVE_FACE_TOO_SMALL',
-            'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT',
+            'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT', 'LIVE_FACE_TOO_CLOSE', 'LIVE_FACE_OBSTRUCTED',
             'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH',
             'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN', 'IDENTITY_UNCERTAIN',
             'INCOMPLETE_MULTI_FRAME_CAPTURE',
@@ -343,7 +328,8 @@ class LiveProfileFaceMatcher
         $frameConsistent = ($result['frame_consistent'] ?? ($poses === null)) === true;
         $livenessPassed = $poses !== null && ($result['liveness_passed'] ?? null) === true
             && ($result['frame_count'] ?? null) === FaceAttendanceChallenge::FRAME_COUNT;
-        $match = $result['match'] && $code === 'MATCH' && $similarity >= $threshold
+        $cutoff = $poses === null ? $threshold : min(1.0, $threshold + 0.025);
+        $match = $result['match'] && $code === 'MATCH' && $similarity >= $cutoff
             && (!$requireConsistency || $frameConsistent) && ($poses === null || $livenessPassed);
         if ($code === 'MATCH' && !$match) {
             $code = 'BIOMETRIC_MISMATCH';
@@ -360,21 +346,6 @@ class LiveProfileFaceMatcher
             'frames_identical' => count(array_unique($frameHashes)) === 1,
             'message' => $this->message($code),
         ];
-    }
-
-    /** @param list<string> $hashes */
-    private function freshEvidence(User $user, array $hashes): bool
-    {
-        if (count(array_unique($hashes)) !== count($hashes)) {
-            return false;
-        }
-
-        // Exact repeats are rejected even if the submitted frame order changes.
-        // Store only a short-lived, keyed digest, never a frame or face embedding.
-        sort($hashes, SORT_STRING);
-        $key = hash_hmac('sha256', $user->id.':'.implode('', $hashes), (string) config('app.key'));
-
-        return Cache::add('qr_face_evidence:'.$key, true, 600);
     }
 
     /** @return array{bytes: string, b64: string}|null */
@@ -426,7 +397,7 @@ class LiveProfileFaceMatcher
         ];
     }
 
-    private function message(string $code): string
+    public function message(string $code): string
     {
         return match ($code) {
             'MATCH' => 'Face samples matched your registered face profile.',
@@ -434,15 +405,20 @@ class LiveProfileFaceMatcher
                 'Your face profile is unavailable or has no clear face. Register your face again in Settings > Biometrics > Face registration.',
             'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY', 'PROFILE_IMAGE_QUALITY' =>
                 'Your face profile needs clear camera captures. Register your face again in Settings > Biometrics > Face registration.',
-            'LIVE_FACE_NOT_FOUND', 'LIVE_FACE_TOO_SMALL', 'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_QUALITY' =>
-                'Move closer to the camera and keep your face clear and steady, then try again.',
+            'LIVE_FACE_NOT_FOUND' => 'Place your face inside the oval and look at the camera.',
+            'LIVE_FACE_TOO_SMALL' => 'Move closer to the camera and try again.',
+            'LIVE_FACE_TOO_CLOSE' => 'Move slightly farther away so your whole face is visible.',
+            'LIVE_FACE_OBSTRUCTED' => 'Keep both eyes, your nose and mouth visible. Check for glare.',
+            'LIVE_IMAGE_BLURRY' => 'Keep the phone steady while the camera focuses.',
+            'LIVE_IMAGE_QUALITY' => 'Clean the lens and use even light, then try again.',
             'LIVE_MULTIPLE_FACES' => 'Only one person can be in the camera frame. Please try again.',
             'LIVE_FRAME_INCONSISTENT' => 'Your face moved between the camera samples. Keep your face steady and retry.',
             'LIVE_IMAGE_LIGHTING' => 'Use even light from the front. Avoid bright lights behind you and try again.',
             'LIVE_FACE_POSITION' => 'Keep your face inside the oval and try again.',
-            'LIVE_POSE_MISMATCH' => 'The requested head movements could not be verified. Follow the directions and try again.',
+            'LIVE_POSE_MISMATCH' => 'Look straight at the camera with your face centered and your head level.',
             'LIVENESS_FAILED' => 'Liveness could not be verified. Use the live camera, device verification, or ask your teacher for help.',
-            'LIVENESS_UNCERTAIN', 'IDENTITY_UNCERTAIN' =>
+            'IDENTITY_UNCERTAIN' => 'The face match was unclear. Try again in even light or ask your teacher for help.',
+            'LIVENESS_UNCERTAIN' =>
                 'The camera check was inconclusive. Try again in even light, use device verification, or ask your teacher for help.',
             'INCOMPLETE_MULTI_FRAME_CAPTURE' => 'The camera capture was incomplete. Please retry the face check.',
             'INVALID_LIVE_FRAME', 'LIVE_IMAGE_UNREADABLE' => 'The camera frame could not be read. Please retry the camera scan.',

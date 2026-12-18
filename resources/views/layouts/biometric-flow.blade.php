@@ -32,7 +32,9 @@
     <main class="biometric-flow" aria-label="Biometric Verification">
         <div class="biometric-flow-topbar">
             <a class="bio-back" href="{{ route('settings') }}#tab-biometrics" title="Back to Biometrics">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 12H4m7-7-7 7 7 7"/>
+                </svg>
                 <span>Back to Biometrics</span>
             </a>
         </div>

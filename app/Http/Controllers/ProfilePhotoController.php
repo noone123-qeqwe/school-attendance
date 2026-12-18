@@ -10,7 +10,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Models\PeerFaceEnrollment;
 use App\Models\User;
+use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceAttendanceConsent;
+use App\Services\FaceEvidenceGuard;
+use App\Services\LiveProfileFaceMatcher;
 use App\Services\FaceReferenceEmbeddingCache;
 use App\Services\FeatureFlagService;
 use App\Services\ProfileFaceEnrollmentService;
@@ -50,126 +53,116 @@ class ProfilePhotoController extends Controller
         ]);
     }
 
-    /** Enroll a student's face from a camera capture, kept only in encrypted storage. */
-    public function enrollFace(Request $request)
+    /** Bind a fresh camera scan to this student, session and current enrollment. */
+    public function startFaceEnrollment(Request $request, FaceAttendanceChallenge $challenges)
     {
-        $user = Auth::user();
-        if (!$user || $user->role !== 'student') {
-            return response()->json(['success' => false, 'message' => 'Face enrollment is available to student accounts only.'], 403);
-        }
+        return $this->handleFaceEnrollment($request, $challenges, true);
+    }
+
+    public function enrollFace(Request $request, FaceAttendanceChallenge $challenges)
+    {
+        return $this->handleFaceEnrollment($request, $challenges, false);
+    }
+
+    private function handleFaceEnrollment(Request $request, FaceAttendanceChallenge $challenges, bool $start)
+    {
+        $user = $request->user();
+        abort_unless($user && $user->isStudent() && $user->isActive(), 403);
 
         if (!app(FeatureFlagService::class)->enabled('feature.face_verification')) {
-            return response()->json(['success' => false, 'code' => 'FACE_VERIFICATION_DISABLED', 'message' => 'Face attendance enrollment is currently unavailable.'], 503);
+            return response()->json(['success' => false, 'code' => 'FACE_VERIFICATION_DISABLED',
+                'message' => 'Face registration is currently unavailable.'], 503);
         }
 
         $consent = app(FaceAttendanceConsent::class);
-        $alreadyConsented = $consent->approved($user);
-        if (!$alreadyConsented && !$request->boolean('consent_accepted')) {
-            return response()->json([
-                'success' => false,
-                'code' => 'CONSENT_REQUIRED',
-                'message' => 'Please review and accept the biometric attendance consent notice before registering your face.',
-            ], 422);
+        $approved = $consent->approved($user);
+        if (!$approved && (!$request->boolean('consent_accepted') || !$request->boolean('adult_confirmed'))) {
+            return response()->json(['success' => false, 'code' => 'CONSENT_REQUIRED',
+                'message' => 'Adult students can give consent here. Minors need guardian consent recorded by the school.'], 422);
         }
 
-        $multiView = $request->has('face_images') || $request->hasFile('face_images');
-        $imageRule = 'image|mimes:jpeg,jpg|max:2048|dimensions:min_width=100,min_height=100,max_width=2000,max_height=2000';
-        $request->validate($multiView ? [
-            'face_images' => 'required|array:front,left,right|size:3',
-            'face_images.front' => 'required|'.$imageRule,
-            'face_images.left' => 'required|'.$imageRule,
-            'face_images.right' => 'required|'.$imageRule,
-        ] : ['face_image' => 'required|image|mimes:jpeg,jpg|max:5120|dimensions:min_width=100,min_height=100,max_width=2000,max_height=2000']);
+        $cache = app(FaceReferenceEmbeddingCache::class);
+        if ($start) {
+            $version = $cache->metadata((int) $user->id, true)['version'] ?? null;
+            if ($version !== null && !$request->boolean('replace_existing')) {
+                return response()->json(['success' => false, 'message' => 'Confirm that you want to replace your saved face.'], 409);
+            }
+            if (!app(LiveProfileFaceMatcher::class)->attendanceReady()) {
+                return response()->json(['success' => false, 'message' => 'Camera checks are temporarily unavailable.'], 503);
+            }
+
+            return response()->json($challenges->issueForEnrollment($request, $approved, $version))
+                ->header('Cache-Control', 'no-store');
+        }
+
+        $request->validate([
+            'face_challenge' => ['required', 'string', 'size:64'],
+            'face_images' => ['required', 'array:0,1,2', 'size:3'],
+            'face_images.*' => 'required|image|mimes:jpeg,jpg|max:2048|dimensions:min_width=100,min_height=100,max_width=1280,max_height=1280',
+        ]);
+        $ticket = $challenges->consumeForEnrollment($request);
+        if (!$ticket || $ticket['approved'] !== $approved) {
+            return response()->json(['success' => false, 'code' => 'FACE_CHALLENGE_INVALID',
+                'message' => 'The scan expired or your consent changed. Start a new scan.'], 422);
+        }
 
         $photos = app(ProfileFacePhotoService::class);
-        if ($multiView) {
-            $views = [];
-            foreach (['front', 'left', 'right'] as $pose) {
-                $file = $request->file('face_images.'.$pose);
-                $normalized = $file && $file->isValid() ? $photos->normalizeForMatching($file->get()) : null;
-                if ($normalized === null) {
-                    return response()->json(['success' => false, 'code' => 'PROFILE_IMAGE_UNREADABLE', 'message' => 'A camera capture could not be processed. Retake all three positions.'], 422);
-                }
-                $views[$pose] = $normalized;
+        $views = $hashes = [];
+        for ($i = 0; $i < FaceAttendanceChallenge::ENROLL_COUNT; $i++) {
+            $bytes = $request->file('face_images.'.$i)->get();
+            $hashes[] = hash('sha256', $bytes);
+            $normalized = $photos->normalizeForMatching($bytes);
+            if ($normalized === null) {
+                return response()->json(['success' => false, 'code' => 'PROFILE_IMAGE_UNREADABLE',
+                    'message' => 'A camera sample could not be read. Start a new scan.'], 422);
             }
-            $quality = app(ProfileFaceEnrollmentService::class)->validateViews($views);
-            if (!($quality['valid'] ?? false)) {
-                return response()->json(['success' => false, 'code' => $quality['code'], 'message' => $quality['message']],
-                    ($quality['code'] ?? '') === 'MATCHER_UNAVAILABLE' ? 503 : 422);
-            }
-            try {
-                DB::transaction(function () use ($photos, $consent, $user, $views, $alreadyConsented, $request) {
-                    $photos->saveCameraViews($user, $views);
-                    if (!$alreadyConsented && $request->boolean('consent_accepted')) {
-                        $consent->update($user, $user, 'adult_student');
-                    }
-                    PeerFaceEnrollment::where('user_id', $user->id)
-                        ->where('verifier_subject_ref', 'local_profile_face_' . $user->id)
-                        ->whereNotNull('revoked_at')
-                        ->update(['revoked_at' => null, 'consented_at' => now()]);
-                });
-                if (is_array($quality['embeddings'] ?? null)) {
-                    $embCache = app(FaceReferenceEmbeddingCache::class);
-                    $meta = $embCache->metadata((int) $user->id, true);
-                    if ($meta !== null) {
-                        $embCache->put((int) $user->id, $meta['version'], $quality['embeddings']);
-                    }
-                }
-                activity('biometric')
-                    ->causedBy($user)
-                    ->withProperties(['mode' => 'multi_view', 'ip' => $request->ip()])
-                    ->log('Updated camera face enrollment');
-            } catch (\Throwable $e) {
-                Log::error('Multi-view face enrollment storage failed', ['user_id' => $user->id, 'exception' => $e::class]);
-                return response()->json(['success' => false, 'message' => 'The face captures could not be saved securely. Please retry.'], 500);
-            }
-            return response()->json(['success' => true, 'view_count' => 3, 'message' => 'Your front, left, and right face captures were registered securely.']);
+            $views[] = $normalized;
         }
 
-        $file = $request->file('face_image');
-        if (!$file || !$file->isValid()) {
-            return response()->json(['success' => false, 'message' => 'The camera image could not be read. Please capture it again.'], 422);
+        if (!app(FaceEvidenceGuard::class)->claim((int) $user->id, $hashes)) {
+            return response()->json(['success' => false, 'code' => 'LIVENESS_FAILED',
+                'message' => 'Repeated camera frames detected. Start a new live scan.'], 422);
         }
-
-        $jpeg = $photos->normalizeForMatching($file->get());
-        if ($jpeg === null) {
-            return response()->json(['success' => false, 'code' => 'PROFILE_IMAGE_UNREADABLE', 'message' => 'The camera image could not be processed. Please capture it again.'], 422);
-        }
-
-        $quality = app(ProfileFaceEnrollmentService::class)->validate($jpeg);
+        $quality = app(ProfileFaceEnrollmentService::class)->validateViews($views);
         if (!$quality['valid']) {
-            $status = $quality['code'] === 'MATCHER_UNAVAILABLE' ? 503 : 422;
-            return response()->json([
-                'success' => false,
-                'code' => $quality['code'],
-                'message' => $quality['message'],
-            ], $status);
+            return response()->json(['success' => false, 'code' => $quality['code'], 'message' => $quality['message']],
+                $quality['code'] === 'MATCHER_UNAVAILABLE' ? 503 : 422);
         }
 
+        $jpeg = $views[$quality['reference_index']];
+        unset($views);
         try {
-            DB::transaction(function () use ($photos, $consent, $user, $jpeg, $alreadyConsented, $request) {
-                $photos->saveCameraEnrollment($user, $jpeg);
-                if (!$alreadyConsented && $request->boolean('consent_accepted')) {
-                    $consent->update($user, $user, 'adult_student');
+            $metadata = DB::transaction(function () use ($photos, $consent, $user, $jpeg, $ticket, $cache) {
+                $student = User::query()->lockForUpdate()->find($user->id);
+                if (!$student || !$student->isStudent() || !$student->isActive()
+                    || $ticket['approved'] !== $consent->approved($student)
+                    || $ticket['version'] !== ($cache->metadata((int) $student->id, true)['version'] ?? null)) {
+                    return null;
                 }
-                PeerFaceEnrollment::where('user_id', $user->id)
-                    ->where('verifier_subject_ref', 'local_profile_face_' . $user->id)
+                if (!$ticket['approved']) {
+                    $consent->update($student, $student, 'adult_student');
+                }
+                $photos->saveCameraEnrollment($student, $jpeg);
+                PeerFaceEnrollment::where('user_id', $student->id)
+                    ->where('verifier_subject_ref', 'local_profile_face_' . $student->id)
                     ->whereNotNull('revoked_at')
                     ->update(['revoked_at' => null, 'consented_at' => now()]);
+                activity('biometric')->causedBy($student)->log('Updated frontal camera face enrollment');
+
+                return $cache->metadata((int) $student->id, true);
             });
-            if (is_array($quality['embeddings'] ?? null)) {
-                $embCache = app(FaceReferenceEmbeddingCache::class);
-                $meta = $embCache->metadata((int) $user->id, true);
-                if ($meta !== null) {
-                    $embCache->put((int) $user->id, $meta['version'], $quality['embeddings']);
-                }
-            }
         } catch (\Throwable $e) {
-            Log::error('Camera face enrollment storage failed', ['user_id' => $user->id, 'exception' => $e::class]);
-            return response()->json(['success' => false, 'message' => 'The face enrollment could not be saved securely. Please try again.'], 500);
+            Log::error('Camera face enrollment storage failed', ['exception' => $e::class]);
+
+            return response()->json(['success' => false, 'message' => 'Your face could not be saved securely. Try again.'], 500);
         }
 
-        return response()->json(['success' => true, 'message' => 'Face registered securely for attendance verification.']);
+        if ($metadata === null) {
+            return response()->json(['success' => false, 'message' => 'Your account or profile changed. Refresh before trying again.'], 409);
+        }
+        $cache->put((int) $user->id, $metadata['version'], $quality['embeddings']);
+
+        return response()->json(['success' => true, 'view_count' => 1, 'message' => 'Face registered securely.']);
     }
 
     /**

@@ -7,7 +7,7 @@ class ProfileFaceEnrollmentService
     /** Validate all views in one model process; do not trust pose labels from the browser. */
     public function validateViews(array $views): array
     {
-        if (array_keys($views) !== ['front', 'left', 'right']) {
+        if (!array_is_list($views) || count($views) !== FaceAttendanceChallenge::ENROLL_COUNT) {
             return $this->failure('PROFILE_POSES_REQUIRED');
         }
         $totalBytes = 0;
@@ -27,7 +27,9 @@ class ProfileFaceEnrollmentService
         }
         try {
             $result = app(FaceMatcherProcess::class)->run([
-                'mode' => 'validate_views',
+                'mode' => 'enroll_frontal',
+                'pad_model' => (string) config('face_match.attendance_pad_model'),
+                'pad_threshold' => (float) config('face_match.attendance_pad_threshold'),
                 'frames_b64' => array_values(array_map('base64_encode', $views)),
                 'detector_model' => (string) config('face_match.detector_model'),
                 'recognizer_model' => (string) config('face_match.recognizer_model'),
@@ -35,19 +37,29 @@ class ProfileFaceEnrollmentService
                 'emit_reference_embeddings' => true,
             ], 20);
             if (!is_array($result)) return $this->failure('MATCHER_UNAVAILABLE');
-            if (($result['valid'] ?? false) === true && ($result['code'] ?? '') === 'PROFILE_READY') {
+            $index = $result['reference_index'] ?? null;
+            $embeddings = $result['computed_reference_embeddings'] ?? null;
+            if (($result['valid'] ?? false) === true && ($result['code'] ?? '') === 'PROFILE_READY'
+                && ($result['liveness_passed'] ?? false) === true && ($result['frame_count'] ?? 0) === count($views)
+                && is_int($index) && isset($views[$index]) && is_array($embeddings) && count($embeddings) === 1
+                && app(FaceReferenceEmbeddingCache::class)->sanitizeEmbeddings($embeddings) !== null) {
                 return [
                     'valid' => true,
                     'code' => 'PROFILE_READY',
-                    'message' => '',
-                    'embeddings' => is_array($result['computed_reference_embeddings'] ?? null)
-                        ? $result['computed_reference_embeddings']
-                        : null,
+                    'reference_index' => $index,
+                    'embeddings' => $embeddings,
                 ];
+            }
+            $code = $result['code'] ?? null;
+            if (in_array($code, ['LIVE_IMAGE_UNREADABLE', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_NOT_FOUND',
+                'LIVE_MULTIPLE_FACES', 'LIVE_FACE_TOO_SMALL', 'LIVE_FACE_TOO_CLOSE', 'LIVE_FACE_OBSTRUCTED',
+                'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT', 'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION',
+                'LIVE_POSE_MISMATCH', 'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN'], true)) {
+                return ['valid' => false, 'code' => $code, 'message' => app(LiveProfileFaceMatcher::class)->message($code)];
             }
             $allowed = ['PROFILE_IMAGE_UNREADABLE', 'PROFILE_IMAGE_QUALITY', 'PROFILE_FACE_NOT_FOUND',
                 'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY',
-                'PROFILE_POSE_VARIATION', 'PROFILE_POSE_FRONT', 'PROFILE_IDENTITY_MISMATCH'];
+                'PROFILE_IDENTITY_MISMATCH'];
             return $this->failure(in_array($result['code'] ?? '', $allowed, true) ? $result['code'] : 'MATCHER_UNAVAILABLE');
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
@@ -102,9 +114,7 @@ class ProfileFaceEnrollmentService
     private function failure(string $code): array
     {
         $message = match ($code) {
-            'PROFILE_POSES_REQUIRED' => 'Capture all three positions: front, left, and right.',
-            'PROFILE_POSE_FRONT' => 'For the first capture, look straight at the camera with your head level. Please retake the captures.',
-            'PROFILE_POSE_VARIATION' => 'The side views need a clearer turn in opposite directions. Turn your head slightly left, then right, keeping both eyes visible.',
+            'PROFILE_POSES_REQUIRED' => 'Capture three clear samples while looking straight ahead.',
             'PROFILE_IDENTITY_MISMATCH' => 'All three captures must show the same person. Please retake the sequence with only your face in view.',
             'PROFILE_IMAGE_UNREADABLE', 'PROFILE_IMAGE_QUALITY' =>
                 'This photo could not be read. Choose a JPG, PNG, WEBP, or GIF image at least 100 pixels wide and high.',

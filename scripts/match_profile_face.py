@@ -539,6 +539,10 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
     if scale_invariant_blur_variance(gray) < 20.0:
         raise ValueError("LIVE_IMAGE_BLURRY")
 
+    if not all(x <= float(px) <= x+w and y <= float(py) <= y+h
+               for px, py in zip(face[4:14:2], face[5:14:2])):
+        raise ValueError("LIVE_FACE_OBSTRUCTED")
+
     # Order eyes in the unmirrored image. Use the perpendicular eye axis
     # and mouth height to measure a change in pitch relative to the front view.
     left, right = sorted([(float(face[4]), float(face[5])), (float(face[6]), float(face[7]))])
@@ -1023,6 +1027,194 @@ def _extract_sources(req, b64_key, path_key, kind):
     return None
 
 
+_FRONTAL_COUNT = 5
+_ENROLL_COUNT = 3
+
+
+def _frontal_frame(source, detector, recognizer, state):
+    # Do not downsample to the 320px shortcut. YuNet's five points drive both
+    # the pose gate and the full SFace alignment on the original camera image.
+    pose, box, pad_crop, aligned, _ = inspect_attendance_frame(
+        source, detector, recognizer, size_state=state
+    )
+    if not all(math.isfinite(x) for x in (*pose, *box)):
+        raise ValueError("LIVE_IMAGE_QUALITY")
+    if box[2] > 0.84 or box[3] > 0.89:
+        raise ValueError("LIVE_FACE_TOO_CLOSE")
+    if abs(pose[0]) > 0.18 or not 0.32 <= pose[1] <= 0.76:
+        raise ValueError("LIVE_POSE_MISMATCH")
+    gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
+    if gray.shape != (112, 112):
+        raise RuntimeError("Incompatible SFace alignment")
+    focus = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    if focus < 18.0:
+        raise ValueError("LIVE_IMAGE_BLURRY")
+    # Look for completely featureless or clipped landmark regions. Never
+    # classify glasses or skin colour. These regions are not recognition crops.
+    for region in (gray[46:57, 28:49], gray[46:57, 63:84], gray[85:97, 34:78]):
+        if region.std() < 4 or np.mean((region < 5) | (region > 250)) > .85:
+            raise ValueError("LIVE_FACE_OBSTRUCTED")
+    return pose, box, pad_crop, aligned, gray, focus
+
+
+def _local_motion(first, current):
+    """Measure non-planar change, in pixels, after removing camera/flat-image motion.
+
+    This is a veto for ambiguous sequences, not a substitute for MN3. A replay
+    of a real moving face can also contain local motion.
+    """
+    points = cv2.goodFeaturesToTrack(first, 90, .01, 5, blockSize=5)
+    if points is None or len(points) < 12:
+        return None
+    opts = dict(winSize=(13, 13), maxLevel=2)
+    forward, ok, _ = cv2.calcOpticalFlowPyrLK(first, current, points, None, **opts)
+    back, reverse_ok, _ = cv2.calcOpticalFlowPyrLK(current, first, forward, None, **opts)
+    error = np.linalg.norm((back - points).reshape(-1, 2), axis=1)
+    keep = (ok.ravel() == 1) & (reverse_ok.ravel() == 1) & (error < 1.)
+    if keep.sum() < max(12, len(points) // 2):
+        return None
+    src, dst = points[keep], forward[keep]
+    transform, inliers = cv2.findHomography(src, dst, cv2.RANSAC, 1.0)
+    if transform is None or inliers.sum() < 12 or not np.isfinite(transform).all():
+        return None
+    residual = dst - cv2.perspectiveTransform(src, transform)
+    return float(np.percentile(np.linalg.norm(residual.reshape(-1, 2), axis=1), 75))
+
+
+def check_frontal_sequence(samples):
+    """Reject frozen, repeated, planar-only, discontinuous or untrackable bursts."""
+    previous = None
+    anchor = samples[0][4]
+    motion = []
+    for i, (pose, box, _, _, gray, _) in enumerate(samples):
+        if previous is not None:
+            if math.hypot(box[0] - previous[0], box[1] - previous[1]) > .20 or max(
+                    abs(box[j] - previous[j]) for j in (2, 3)) > .21:
+                raise ValueError("LIVE_FRAME_INCONSISTENT")
+            if any(cv2.norm(gray, old[4], cv2.NORM_L1) / gray.size < .30 for old in samples[:i]):
+                raise ValueError("LIVENESS_FAILED")
+            change = _local_motion(anchor, gray)
+            if change is not None and math.isfinite(change):
+                motion.append(change)
+        previous = box
+    # Static, translated test portraits had residuals up to 0.17px. Insufficient
+    # evidence is uncertain, even if all individual MN3 scores are high.
+    if len(motion) < (len(samples) // 2) or not motion or max(motion) < .20:
+        raise ValueError("LIVENESS_UNCERTAIN")
+
+
+def _checked_feature(recognizer, aligned):
+    feature = recognizer.feature(normalize_face_lighting(aligned)).copy()
+    if feature.size != _EMBEDDING_FLOATS or not np.isfinite(feature).all() or not np.linalg.norm(feature) > 0:
+        raise RuntimeError("Invalid SFace output")
+    return feature
+
+
+def _frontal_sample(source, detector, recognizer, state, pad, pad_threshold):
+    pose, box, crop, aligned, gray, focus = _frontal_frame(source, detector, recognizer, state)
+    score = _score_pad_crop(crop, pad)
+    if score < pad_threshold:
+        raise ValueError("LIVENESS_FAILED" if score < .5 else "LIVENESS_UNCERTAIN")
+    return pose, box, score, aligned, gray, focus
+
+
+def _encode_frontal_sample(sample, recognizer):
+    pose, box, score, aligned, gray, _ = sample
+    return {
+        "pose": list(pose), "box": list(box), "pad_score": score,
+        "embedding_b64": encode_embedding(_checked_feature(recognizer, aligned)),
+        "aligned_gray": base64.b64encode(gray.tobytes()).decode("ascii"),
+    }
+
+
+def _read_frontal_sample(item, pad_threshold):
+    if not isinstance(item, dict) or len(item.get("aligned_gray", "")) != 4 * math.ceil(112 * 112 / 3):
+        raise RuntimeError("Invalid cached frontal sample")
+    gray = np.frombuffer(base64.b64decode(item["aligned_gray"], validate=True), dtype=np.uint8).reshape(112, 112)
+    pose, box, score = item["pose"], item["box"], item["pad_score"]
+    if (len(pose) != 2 or len(box) != 4 or not all(math.isfinite(v) for v in (*pose, *box, score))
+            or not pad_threshold <= score <= 1 or abs(pose[0]) > .18 or not .32 <= pose[1] <= .76):
+        raise RuntimeError("Invalid cached frontal geometry or PAD")
+    return pose, box, score, None, gray, None
+
+
+def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
+    """One frontal protocol for enrollment, login, self check-in and local Peer Snap."""
+    mode = req["mode"]
+    enrolling = mode == "enroll_frontal"
+    threshold = float(req["threshold"])
+    pad_threshold = float(req["pad_threshold"])
+    if not (0 < threshold <= 1 and .5 < pad_threshold <= 1 and req.get("pad_model")):
+        raise RuntimeError("Invalid matcher configuration")
+    count = _ENROLL_COUNT if enrolling else _FRONTAL_COUNT
+    raw = sources if isinstance(sources, dict) else dict(enumerate(sources))
+    if cached is not None and not isinstance(cached, dict):
+        raise RuntimeError("Invalid cached sample map")
+    pre = {int(k): v for k, v in (cached or {}).items()}
+    indices = set(raw) | set(pre)
+    if mode == "extract_samples":
+        if not indices.issubset(range(count)) or not 1 <= len(raw) <= 3 or pre:
+            raise ValueError("INCOMPLETE_MULTI_FRAME_CAPTURE")
+    elif indices != set(range(count)) or set(raw) & set(pre):
+        raise ValueError("INCOMPLETE_MULTI_FRAME_CAPTURE")
+    if len(set(raw.values())) != len(raw):
+        raise ValueError("LIVENESS_FAILED")
+    detector, state = runtime.detector(req["detector_model"])
+    recognizer = runtime.recognizer(req["recognizer_model"])
+    pad = runtime.pad(req["pad_model"])
+    samples = []
+    for i in sorted(indices):
+        if i in pre:
+            sample = _read_frontal_sample(pre[i], pad_threshold)
+        else:
+            sample = _frontal_sample(raw[i], detector, recognizer, state, pad, pad_threshold)
+        samples.append(sample)
+    if mode == "extract_samples":
+        return {"ok": True, "samples": {
+            str(i): _encode_frontal_sample(sample, recognizer)
+            for i, sample in zip(sorted(indices), samples)
+        }}
+
+    check_frontal_sequence(samples)
+    features = [decode_embedding(pre[i]["embedding_b64"]) if i in pre else _checked_feature(recognizer, s[3])
+                for i, s in enumerate(samples)]
+    if enrolling:
+        # Check every pair first. Persist only the sharpest validated reference,
+        # never an averaged template or an unverified "best match".
+        for i, first in enumerate(features):
+            for other in features[i + 1:]:
+                if best_reference_score([first], other, recognizer) < threshold:
+                    raise ValueError("PROFILE_IDENTITY_MISMATCH")
+        best = max(range(count), key=lambda i: samples[i][5])
+        return {"valid": True, "code": "PROFILE_READY", "liveness_passed": True,
+                "frame_count": count, "reference_index": best,
+                "computed_reference_embeddings": [encode_embedding(features[best])]}
+
+    references, emitted = _resolve_references(
+        req.get("reference_embeddings"), ref_sources, detector, recognizer, state,
+        req.get("emit_reference_embeddings") is True
+    )
+    ref_scores = [best_reference_score(references, f, recognizer) for f in features]
+    adjacent = [best_reference_score([a], b, recognizer) for a, b in zip(features, features[1:])]
+    if mode == "peer_snap":
+        # Keep the separate peer policy and its original configured decision boundaries.
+        if min(adjacent) < max(.24, threshold - .08):
+            return build_result(False, "LIVE_FRAME_INCONSISTENT", min(adjacent), count, frame_consistent=False)
+        score = min(ref_scores)
+        cutoff = threshold
+    else:
+        # Same minimum reference, front anchor, adjacent scores and uncertainty
+        # band as the original front frames. No turn/pitch bonuses apply.
+        anchors = [best_reference_score([features[0]], feat, recognizer) for feat in features[2:]]
+        score = min(ref_scores + anchors + adjacent)
+        cutoff = min(1., threshold + .025)
+    code = "MATCH" if score >= cutoff else ("IDENTITY_UNCERTAIN" if score >= threshold else "BIOMETRIC_MISMATCH")
+    out = build_result(code == "MATCH", code, score, count, liveness_passed=True)
+    if emitted is not None:
+        out["computed_reference_embeddings"] = emitted
+    return out
+
+
 def handle_request(req, runtime):
     """Execute one structured JSON request against a reusable MatcherRuntime."""
     if not isinstance(req, dict):
@@ -1045,6 +1237,10 @@ def handle_request(req, runtime):
                 source, detector, recognizer, size_state=size_state,
                 emit_embeddings=bool(req.get("emit_reference_embeddings", False)),
             )
+
+        if mode == "enroll_frontal":
+            sources = _extract_sources(req, "frames_b64", "frame_paths", "PROFILE")
+            return _frontal_pipeline(req, runtime, sources), 0
 
         if mode == "validate_views":
             threshold = float(req.get("threshold", 0))
@@ -1074,6 +1270,8 @@ def handle_request(req, runtime):
             poses = req.get("poses")
             pad_model = req.get("pad_model")
             pad_threshold = float(req.get("pad_threshold", 0.90)) if pad_model else None
+            if poses == ["front"] * _FRONTAL_COUNT:
+                return _frontal_pipeline(req, runtime, frames_by_index), 0
             if poses is not None and (
                 not isinstance(poses, list) or len(poses) != 5 or poses[0] != "front"
                 or set(poses[1:]) != {"left", "right", "up", "down"}
@@ -1120,6 +1318,10 @@ def handle_request(req, runtime):
                 return build_result(False, "MATCHER_UNAVAILABLE"), 2
         elif not isinstance(ref_embeddings_b64, list) or not 1 <= len(ref_embeddings_b64) <= 3:
             return build_result(False, "MATCHER_UNAVAILABLE"), 2
+
+        if ((mode == "attendance" and req.get("poses") == ["front"] * _FRONTAL_COUNT)
+                or (mode == "peer_snap" and req.get("challenge") == "front")):
+            return _frontal_pipeline(req, runtime, live_sources, ref_sources, precomputed_samples), 0
 
         emit_embeddings = bool(req.get("emit_reference_embeddings", False))
 
@@ -1180,13 +1382,13 @@ def handle_request(req, runtime):
             0,
         )
     except ValueError as exc:
-        if mode in ("validate_profile", "validate_views"):
+        if mode in ("validate_profile", "validate_views", "enroll_frontal"):
             return {"valid": False, "code": str(exc)}, 0
         if mode == "extract_samples":
             return {"ok": False, "code": str(exc)}, 0
         return build_result(False, str(exc)), 0
     except Exception:
-        if mode in ("validate_profile", "validate_views"):
+        if mode in ("validate_profile", "validate_views", "enroll_frontal"):
             return {"valid": False, "code": "MATCHER_UNAVAILABLE"}, 2
         if mode == "extract_samples":
             return {"ok": False, "code": "MATCHER_UNAVAILABLE"}, 2

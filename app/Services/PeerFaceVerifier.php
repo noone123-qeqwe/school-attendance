@@ -136,7 +136,8 @@ class PeerFaceVerifier
     private function verifyLocally(PeerVouchRequest $attempt, array $frames): array
     {
         $subject = User::find($attempt->subject_student_id);
-        if (!$subject) {
+        if (!$subject || !$subject->isActive() || $attempt->challenge !== 'front'
+            || !app(FaceAttendanceConsent::class)->approved($subject)) {
             return ['accepted' => false, 'reason' => 'face_mismatch'];
         }
 
@@ -156,8 +157,14 @@ class PeerFaceVerifier
         }
 
         $framesB64 = [];
+        $hashes = [];
         foreach (array_values($frames) as $frame) {
-            $framesB64[] = base64_encode($frame->get());
+            $bytes = $frame->get();
+            $framesB64[] = base64_encode($bytes);
+            $hashes[] = hash('sha256', $bytes);
+        }
+        if (!app(FaceEvidenceGuard::class)->claim((int) $subject->id, $hashes)) {
+            return ['accepted' => false, 'reason' => 'liveness'];
         }
 
         $payload = [
@@ -191,14 +198,17 @@ class PeerFaceVerifier
             throw new RuntimeException('Local peer face matcher unavailable: ' . $code);
         }
 
-        if ($result['match'] === true && $code === 'MATCH' && ($result['liveness_passed'] ?? false) === true) {
+        if ($result['match'] === true && $code === 'MATCH' && ($result['liveness_passed'] ?? false) === true
+            && ($result['frame_count'] ?? null) === FaceAttendanceChallenge::FRAME_COUNT
+            && ($result['frame_consistent'] ?? null) === true
+            && is_numeric($result['similarity'] ?? null) && $result['similarity'] >= $payload['threshold'] && $result['similarity'] <= 1) {
             return ['accepted' => true, 'reason' => null];
         }
 
         $reason = match ($code) {
             'LIVE_FACE_NOT_FOUND', 'LIVE_MULTIPLE_FACES' => 'face_count',
             'LIVE_IMAGE_UNREADABLE', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_TOO_SMALL',
-            'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION',
+            'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION', 'LIVE_FACE_TOO_CLOSE', 'LIVE_FACE_OBSTRUCTED',
             'INCOMPLETE_MULTI_FRAME_CAPTURE' => 'image_quality',
             'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN', 'LIVE_POSE_MISMATCH', 'LIVE_FRAME_INCONSISTENT' => 'liveness',
             default => 'face_mismatch',

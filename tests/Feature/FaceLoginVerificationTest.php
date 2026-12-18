@@ -116,8 +116,9 @@ class FaceLoginVerificationTest extends TestCase
 
         $challenge = $optionsResponse->json('face_challenge');
         $this->assertSame(64, strlen((string) ($challenge['id'] ?? '')));
-        $this->assertSame('front', $challenge['poses'][0] ?? null);
-        $this->assertCount(5, $challenge['poses'] ?? []);
+        $this->assertSame(array_fill(0, 5, 'front'), $challenge['poses']);
+        $this->assertSame(5, $challenge['frame_count']);
+        $this->assertSame(3500, $challenge['min_elapsed_ms']);
 
         // Advance clock past the 3500ms server minimum liveness elapsed check.
         $this->travel(4)->seconds();

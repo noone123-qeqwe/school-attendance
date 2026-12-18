@@ -20,9 +20,6 @@ class FaceReferenceEmbeddingCache
     private const EXPECTED_BYTE_LENGTH = 128 * 4;
     private const MAX_VIEWS = 3;
 
-    /** @var array<string, string> */
-    private static array $fingerprintCache = [];
-
     /**
      * Fetch lightweight metadata for a user's stored profile face photo without
      * transferring the multi-hundred-KB encrypted image payload over the DB link.
@@ -88,6 +85,8 @@ class FaceReferenceEmbeddingCache
 
         if (!is_array($decoded)
             || ($decoded['format'] ?? null) !== self::FORMAT_VERSION
+            || ($decoded['version'] ?? null) !== $version
+            || ($decoded['user_id'] ?? null) !== $userId
             || !is_array($decoded['embeddings'] ?? null)) {
             $this->forget($userId);
             return null;
@@ -116,6 +115,8 @@ class FaceReferenceEmbeddingCache
         try {
             $ciphertext = Crypt::encryptString(json_encode([
                 'format' => self::FORMAT_VERSION,
+                'version' => $version,
+                'user_id' => $userId,
                 'embeddings' => $clean,
             ], JSON_THROW_ON_ERROR));
 
@@ -151,6 +152,13 @@ class FaceReferenceEmbeddingCache
             if (!is_string($raw) || strlen($raw) !== self::EXPECTED_BYTE_LENGTH) {
                 return null;
             }
+            $norm = 0.0;
+            foreach (unpack('g*', $raw) as $component) {
+                $norm += $component * $component;
+            }
+            if (!is_finite($norm) || $norm <= 0) {
+                return null;
+            }
             $clean[] = $item;
         }
 
@@ -161,18 +169,16 @@ class FaceReferenceEmbeddingCache
     {
         $detector = (string) config('face_match.detector_model', '');
         $recognizer = (string) config('face_match.recognizer_model', '');
-        $cacheKey = $detector . '|' . $recognizer;
-        if (isset(self::$fingerprintCache[$cacheKey])) {
-            return self::$fingerprintCache[$cacheKey];
-        }
-
         $parts = [self::FORMAT_VERSION];
         foreach ([$detector, $recognizer] as $path) {
+            if ($path !== '') {
+                clearstatcache(true, $path);
+            }
             $stat = ($path !== '' && is_file($path)) ? @stat($path) : false;
             $parts[] = $path . ':' . ($stat ? ($stat['size'] . ':' . $stat['mtime']) : 'missing');
         }
 
-        return self::$fingerprintCache[$cacheKey] = hash('sha256', implode('|', $parts));
+        return hash('sha256', implode('|', $parts));
     }
 
     private function versionStamp(int $userId, string $sourcePath, string $updatedAt, string $modelFp): string

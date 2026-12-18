@@ -109,7 +109,10 @@ class PeerBiometricAttendanceService
                 'subject_student_id' => $eligible ? $subject->id : null,
                 'voucher_student_id' => $host->id,
                 'nonce_hash' => hash('sha256', $nonce),
-                'challenge' => collect(['blink_twice', 'turn_left', 'turn_right'])->random(),
+                // Only an independently configured external provider owns a gesture protocol.
+                'challenge' => $this->verifier->usesExternalVerifier()
+                    ? collect(['blink_twice', 'turn_left', 'turn_right'])->random()
+                    : 'front',
                 'status' => $eligible ? 'pending' : 'rejected',
                 'failure_reason' => $eligible ? null : 'student_ineligible',
                 'attempt_number' => min(255, 1 + PeerVouchRequest::where('voucher_student_id', $host->id)
@@ -157,6 +160,11 @@ class PeerBiometricAttendanceService
                 Log::warning('peer_snap.invalid_nonce', $this->audit($attempt));
                 return ['error' => 422, 'message' => 'Verification failed.'];
             }
+            if ($attempt->challenge === 'front'
+                && now()->getTimestampMs() - $attempt->created_at->getTimestampMs() < FaceAttendanceChallenge::MIN_ELAPSED_MS) {
+                $attempt->update(['status' => 'rejected', 'failure_reason' => 'liveness', 'consumed_at' => now()]);
+                return ['error' => 422, 'message' => 'Camera capture incomplete. Start a new scan.'];
+            }
             if ($this->locked($host->id, $attempt->subject_student_id)) {
                 $attempt->update(['status' => 'locked', 'failure_reason' => 'rate_limited', 'consumed_at' => now()]);
                 return ['error' => 429, 'message' => 'Too many failed attempts. Please try later.'];
@@ -203,6 +211,7 @@ class PeerBiometricAttendanceService
                 }
                 if ($lockedAttempt->expires_at->isPast() || !$session || !$this->policy->create($host, $session)
                     || !$subject || !$subject->isActive()
+                    || ($attempt->challenge === 'front' && !app(FaceAttendanceConsent::class)->approved($subject))
                     || !$session->subject || !$this->policy->isClassMember($subject, $session->subject)
                     || $this->locked($host->id, $subject->id)
                     || !PeerFaceEnrollment::where('user_id', $subject->id)
@@ -343,6 +352,10 @@ class PeerBiometricAttendanceService
         $activeModelVersion = $this->verifier->activeModelVersion();
         $existing = PeerFaceEnrollment::where('user_id', $subject->id)->first();
 
+        if (!$this->verifier->usesExternalVerifier() && !app(FaceAttendanceConsent::class)->approved($subject)) {
+            return null;
+        }
+
         if ($existing && $existing->revoked_at === null && $existing->model_version === $activeModelVersion) {
             return $existing;
         }
@@ -352,8 +365,7 @@ class PeerBiometricAttendanceService
         }
 
         // Local fallback requires both approved camera attendance consent and encrypted camera photos.
-        if (!app(FaceAttendanceConsent::class)->approved($subject)
-            || !app(ProfileFacePhotoService::class)->hasCameraEnrollment($subject)) {
+        if (!app(ProfileFacePhotoService::class)->hasCameraEnrollment($subject)) {
             return null;
         }
 

@@ -3423,7 +3423,7 @@ class QrAttendanceController extends Controller
 
         $rawMap = [];
         foreach ((array) $request->input('frames_by_index', []) as $k => $v) {
-            if (!is_numeric($k) || !is_string($v)) {
+            if (!is_int($k) || !is_string($v)) {
                 return response()->json(['ok' => false, 'code' => 'INVALID_LIVE_FRAME'], 422);
             }
             $idx = (int) $k;
@@ -3435,8 +3435,7 @@ class QrAttendanceController extends Controller
 
         $challengeId = (string) $request->input('face_challenge');
         $store = app(\App\Services\FaceChallengeChunkStore::class);
-        $cached = $store->peekAll((int) $user->id, $info['binding'], $challengeId);
-        $extracted = app(LiveProfileFaceMatcher::class)->extractAttendanceChunk($rawMap, $info['poses'], $cached);
+        $extracted = app(LiveProfileFaceMatcher::class)->extractAttendanceChunk($rawMap, $info['poses']);
         if (($extracted['ok'] ?? false) !== true) {
             return response()->json([
                 'ok' => false,
@@ -3450,8 +3449,9 @@ class QrAttendanceController extends Controller
             $sample = $extracted['samples'][(string) $idx] ?? null;
             if (is_array($sample)) {
                 $frame0 = ((int) $idx === 0) ? ($rawMap[0] ?? null) : null;
-                $store->put((int) $user->id, $info['binding'], $challengeId, (int) $idx, $sample, (string) $sha256, $info['remaining_seconds'], $frame0);
-                $stored[] = (int) $idx;
+                if ($store->put((int) $user->id, $info['binding'], $challengeId, (int) $idx, $sample, (string) $sha256, $info['remaining_seconds'], $frame0)) {
+                    $stored[] = (int) $idx;
+                }
             }
         }
 
@@ -3488,7 +3488,7 @@ class QrAttendanceController extends Controller
             if ($useChunked) {
                 $rawMap = [];
                 foreach ($rawIndexed as $k => $v) {
-                    if (is_numeric($k) && is_string($v)) {
+                    if (is_int($k) && is_string($v)) {
                         $rawMap[(int) $k] = $v;
                     }
                 }

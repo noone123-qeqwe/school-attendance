@@ -456,7 +456,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
             $ticket = app(PeerBiometricAttendanceService::class)->start($host, $session->id, $peer->student_number);
 
             $this->assertArrayHasKey('verification_id', $ticket);
-            $this->assertArrayHasKey('challenge', $ticket);
+            $this->assertSame('front', $ticket['challenge']);
             $this->assertTrue(PeerFaceEnrollment::where('user_id', $peer->id)
                 ->where('model_version', 'opencv_yunet_sface_v1')
                 ->whereNull('revoked_at')

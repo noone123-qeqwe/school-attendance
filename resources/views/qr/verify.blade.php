@@ -1,6 +1,8 @@
 @extends('layouts.app')
 @section('focused-attendance-verification', 'true')
-@php($qrFaceGuidanceUrl = !empty($hasFaceMethod) ? Vite::asset('resources/js/attendance-face-guidance.js') : null)
+@php
+    $qrFaceGuidanceUrl = !empty($hasFaceMethod) ? Vite::asset('resources/js/attendance-face-guidance.js') : null;
+@endphp
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/qr-verify.css') }}?v={{ filemtime(public_path('css/qr-verify.css')) }}">
 @if($qrFaceGuidanceUrl)
@@ -89,11 +91,11 @@
             <div id="faceAttendanceNotice" class="face-match-disclosure">
                 <p class="face-match-note" role="note">
                     <i class="bi bi-camera" aria-hidden="true"></i>
-                    <span>The camera captures five views automatically. Follow the directions to verify liveness and match your registered face.</span>
+                    <span>Look straight at the camera. We’ll check five samples for liveness and a match to your saved face.</span>
                 </p>
                 <details class="face-match-details">
                     <summary>How we use your camera</summary>
-                    <p>The school server temporarily processes still images to check liveness and compare them with your encrypted face profile. It does not save a video or keep the check-in images in your attendance record. You can use a registered device or ask your teacher for help instead. <a href="{{ route('privacy') }}">Privacy notice</a></p>
+                    <p>The school server temporarily processes still images to check liveness and compare them with your encrypted face profile. One encrypted check-in photo may be kept for attendance review by your teacher. No video is saved. You can use a registered device or ask your teacher for help instead. <a href="{{ route('privacy') }}">Privacy notice</a></p>
                     <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" id="qrWithdrawConsentForm">
                         @csrf
                         @method('DELETE')
@@ -106,7 +108,7 @@
             </div>
             <div id="faceCapturePanel" hidden>
             <div class="face-capture-summary">
-                <label for="faceCaptureProgress" id="faceProgressLabel">0/5 angles captured</label>
+                <label for="faceCaptureProgress" id="faceProgressLabel">0/5 samples captured</label>
                 <span id="faceLivenessStatus" role="status">Liveness check pending</span>
             </div>
             <progress id="faceCaptureProgress" value="0" max="5"></progress>

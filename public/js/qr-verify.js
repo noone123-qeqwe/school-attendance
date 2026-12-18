@@ -640,7 +640,8 @@ async function submitAttendance(payload, signal) {
             document.getElementById('vTitle').textContent = 'Confirming current location...';
             document.getElementById('vSub').textContent = 'Checking a fresh GPS fix after device verification.';
         } else {
-            setCameraStatus('Confirming location & face...', 'pulsing');
+            setCameraStatus('Confirming your location…', 'pulsing');
+            document.getElementById('faceLivenessStatus').textContent = 'Samples ready';
         }
     }
 
@@ -722,6 +723,10 @@ async function submitAttendance(payload, signal) {
         reqData.credential = payload;
     }
 
+    if (isFace) {
+        setCameraStatus('Checking your samples…', 'pulsing');
+        document.getElementById('faceLivenessStatus').textContent = 'Checking liveness and identity…';
+    }
     var xhr2 = new XMLHttpRequest();
     xhr2.open('POST', __QR_CFG__.routes?.verifyComplete || '/qr/verify-complete', true);
     xhr2.withCredentials = true;
@@ -980,11 +985,15 @@ async function startFaceScan() {
     document.getElementById('faceOvalGuide').className = 'face-oval-guide';
     document.getElementById('faceSuccessCheck').style.display = 'none';
     progress.value = 0;
-    progressLabel.textContent = '0/5 angles captured';
+    progressLabel.textContent = '0/5 samples captured';
     confirmation.textContent = '';
     instruction.textContent = 'Position your face inside the oval.';
     status.textContent = 'Liveness check pending';
     setCameraStatus('Starting camera…', 'searching');
+    const startupTimeout = setTimeout(() => {
+        if (!signal.aborted) handleFaceError('Camera startup timed out. Check permissions and try again.');
+    }, 30000);
+    signal.addEventListener('abort', () => clearTimeout(startupTimeout), { once: true });
 
     try {
         if (!navigator.mediaDevices?.getUserMedia) {
@@ -997,7 +1006,6 @@ async function startFaceScan() {
             guidance: mod,
             detector: await (typeof mod.acquireDetector === 'function' ? mod.acquireDetector() : mod.createDetector()),
         }));
-        const optionsIssuedAt = performance.now();
         const optionsReady = fetch(__QR_CFG__.routes?.verifyOptions || '/qr/verify-options', {
             method: 'POST',
             credentials: 'same-origin',
@@ -1012,6 +1020,7 @@ async function startFaceScan() {
         }).then(async response => ({
             response,
             options: await response.json().catch(() => ({})),
+            optionsIssuedAt: performance.now(),
         }));
         guidanceReady.catch(() => {});
         optionsReady.catch(() => {});
@@ -1025,6 +1034,7 @@ async function startFaceScan() {
             return;
         }
         activeStream = stream;
+        if (document.hidden) throw new Error('The camera paused. Start a new check.');
         video.srcObject = stream;
         stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
             if (!signal.aborted) handleFaceError('The camera was disconnected. Try again or use device verification.');
@@ -1034,8 +1044,9 @@ async function startFaceScan() {
         faceLighting?.start(stream);
         setCameraStatus('Preparing face detection…', 'searching');
 
-        const [{ guidance, detector }, { response, options }] = await Promise.all([guidanceReady, optionsReady]);
+        const [{ guidance, detector }, { response, options, optionsIssuedAt }] = await Promise.all([guidanceReady, optionsReady]);
         signal.throwIfAborted();
+        clearTimeout(startupTimeout);
         if (options.gps_config) syncGeofenceConfig(options.gps_config);
         const challenge = options.face_challenge;
         if (!response.ok || !challenge?.id || challenge.poses?.length !== 5 || !challenge.expires_in) {
@@ -1069,15 +1080,14 @@ async function startFaceScan() {
                 if (instruction.textContent !== direction) instruction.textContent = direction;
                 setCameraStatus(message, state);
             },
-            onProgress(count, pose) {
+            onProgress(count) {
                 progress.value = count;
-                progressLabel.textContent = count + '/5 angles captured';
-                confirmation.textContent = { front: 'Front', left: 'Left', right: 'Right', up: 'Upward', down: 'Downward' }[pose] + ' view captured.';
-                window.triggerHaptic?.('light');
+                progressLabel.textContent = count + '/5 samples captured';
+                confirmation.textContent = count ? 'Sample captured.' : 'Re-centering…';
+                if (count) window.triggerHaptic?.('light');
             },
-            onPoseComplete({ startIndex, frames: chunkFrames, isLast }) {
-                if (!isLast) streamer?.enqueue(startIndex, chunkFrames);
-            },
+            onChunk: frames => streamer?.enqueue(0, frames),
+            onReset: () => streamer?.abort(),
         });
         signal.throwIfAborted();
         closeFaceStream();
@@ -1090,7 +1100,7 @@ async function startFaceScan() {
         faceSubmitting = true;
         document.getElementById('btnCancelFace').hidden = true;
         document.querySelectorAll('#methodSelector button').forEach(button => button.disabled = true);
-        status.textContent = 'Checking liveness and identity…';
+        status.textContent = 'Preparing samples…';
         const framePayload = streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames };
         await submitAttendance({
             biometric_method: 'face',
@@ -1146,9 +1156,9 @@ function handleFaceError(message, code) {
     document.getElementById('faceLivenessStatus').textContent = ({
         LIVENESS_FAILED: 'Liveness check failed',
         LIVENESS_UNCERTAIN: 'Liveness inconclusive',
-        LIVE_POSE_MISMATCH: 'Movement check failed',
-        BIOMETRIC_MISMATCH: 'Liveness passed. Face did not match.',
-        IDENTITY_UNCERTAIN: 'Liveness passed. Face match inconclusive.',
+        LIVE_POSE_MISMATCH: 'Face positioning needs adjustment',
+        BIOMETRIC_MISMATCH: 'Face did not match.',
+        IDENTITY_UNCERTAIN: 'Face match inconclusive.',
     })[code] || 'Camera check incomplete';
     setCameraStatus('Camera check unsuccessful', 'err');
     showMsg('err', '');

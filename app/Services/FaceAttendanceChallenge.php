@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Cache;
 class FaceAttendanceChallenge
 {
     public const TTL_SECONDS = 70;
-    // Two front frames, then a centered transition and two frames per turn.
-    public const FRAME_COUNT = 14;
+    public const FRAME_COUNT = 5;
+    public const ENROLL_COUNT = 3;
+    public const MIN_ELAPSED_MS = 3500;
     public const MAX_FRAME_LENGTH = 240000;
 
     public const ADMIT_INITIAL_TTL_SECONDS = 100;
@@ -165,17 +166,53 @@ class FaceAttendanceChallenge
         return $this->loginKey($user).':verify';
     }
 
-    private function buildChallenge(int $ttlSeconds): array
+    public function issueForEnrollment(Request $request, bool $approved, ?string $version): array
     {
-        $poses = ['left', 'right', 'up', 'down'];
-        for ($i = count($poses) - 1; $i > 0; $i--) {
-            $j = random_int(0, $i);
-            [$poses[$i], $poses[$j]] = [$poses[$j], $poses[$i]];
+        $challenge = [
+            'id' => bin2hex(random_bytes(32)),
+            'frame_count' => self::ENROLL_COUNT,
+            'min_elapsed_ms' => self::MIN_ELAPSED_MS,
+            'expires_in' => self::TTL_SECONDS,
+        ];
+        Cache::put($this->enrollmentKey($request), [
+            'id' => $challenge['id'],
+            'issued_at' => now()->getTimestampMs(),
+            'approved' => $approved,
+            'version' => $version,
+        ], self::TTL_SECONDS);
+
+        return $challenge;
+    }
+
+    public function consumeForEnrollment(Request $request): ?array
+    {
+        $key = $this->enrollmentKey($request);
+        $id = $request->input('face_challenge');
+        $ticket = Cache::get($key);
+        if (!is_array($ticket) || !is_string($id) || !hash_equals($ticket['id'], $id)) {
+            return null;
+        }
+        $age = now()->getTimestampMs() - $ticket['issued_at'];
+        if ($age < self::MIN_ELAPSED_MS || $age >= self::TTL_SECONDS * 1000
+            || !Cache::add($key.':used:'.hash('sha256', $id), true, self::TTL_SECONDS)) {
+            return null;
         }
 
+        return $ticket;
+    }
+
+    private function enrollmentKey(Request $request): string
+    {
+        return 'enroll_face:'.hash('sha256', $request->user()->id.'|'.$request->session()->getId());
+    }
+
+    private function buildChallenge(int $ttlSeconds): array
+    {
         return [
             'id' => bin2hex(random_bytes(32)),
-            'poses' => ['front', ...$poses],
+            'poses' => array_fill(0, self::FRAME_COUNT, 'front'),
+            'frame_count' => self::FRAME_COUNT,
+            'min_elapsed_ms' => self::MIN_ELAPSED_MS,
             'expires_in' => $ttlSeconds,
         ];
     }
@@ -185,6 +222,7 @@ class FaceAttendanceChallenge
     {
         $ticket = Cache::get($key);
         if (!is_string($submittedId) || !is_array($ticket)
+            || ($ticket['challenge']['poses'] ?? null) !== array_fill(0, self::FRAME_COUNT, 'front')
             || !hash_equals((string) ($ticket['binding'] ?? ''), $expectedBinding)
             || !hash_equals((string) ($ticket['challenge']['id'] ?? ''), $submittedId)
             || ($expectedUserId !== null && (int) ($ticket['user_id'] ?? 0) !== $expectedUserId)) {
@@ -217,6 +255,7 @@ class FaceAttendanceChallenge
     {
         $ticket = Cache::get($key);
         if (!is_string($submittedId) || !is_array($ticket)
+            || ($ticket['challenge']['poses'] ?? null) !== array_fill(0, self::FRAME_COUNT, 'front')
             || !hash_equals((string) ($ticket['binding'] ?? ''), $expectedBinding)
             || !hash_equals((string) ($ticket['challenge']['id'] ?? ''), $submittedId)
             || ($expectedUserId !== null && (int) ($ticket['user_id'] ?? 0) !== $expectedUserId)) {
@@ -225,7 +264,7 @@ class FaceAttendanceChallenge
 
         Cache::forget($key);
         $now = now()->getTimestampMs();
-        if ($now - $ticket['issued_at'] < 3500 || $now >= $ticket['expires_at']) {
+        if ($now - $ticket['issued_at'] < self::MIN_ELAPSED_MS || $now >= $ticket['expires_at']) {
             return null;
         }
 

@@ -1,13 +1,5 @@
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
 
-export const directions = {
-    front: 'Look straight at the camera.',
-    left: 'Slowly turn toward your left shoulder.',
-    right: 'Slowly turn toward your right shoulder.',
-    up: 'Tilt your chin slightly up.',
-    down: 'Tilt your chin slightly down.',
-};
-
 let runtimePromise = null;
 let detectorPromise = null;
 let activeDetector = null;
@@ -127,25 +119,15 @@ export function inspectFace(canvas, ctx, detection) {
     if (squared / count - brightness ** 2 < 196) return { message: 'Use even light from the front.' };
     if (detail / count < 24) return { message: 'Hold still so the camera can focus.' };
     const pose = poseFromEyes(detection.keypoints || [], width, height);
-    return pose ? { ...pose, cx, cy } : { message: 'Keep your head level and both eyes visible.' };
-}
-
-export function matchesPose(sample, pose, front) {
-    if (!front) return Math.abs(sample.yaw) <= 0.12 && sample.pitch >= 0.35 && sample.pitch <= 0.73;
-    const yaw = sample.yaw - front.yaw;
-    const pitch = sample.pitch - front.pitch;
-    switch (pose) {
-        case 'front': return Math.abs(yaw) <= 0.075 && Math.abs(pitch) <= 0.06;
-        case 'left': return yaw >= 0.17 && yaw <= 0.59 && Math.abs(pitch) <= 0.12;
-        case 'right': return yaw <= -0.17 && yaw >= -0.59 && Math.abs(pitch) <= 0.12;
-        case 'up': return pitch <= -0.12 && pitch >= -0.31 && Math.abs(yaw) <= 0.15;
-        case 'down': return pitch >= 0.12 && pitch <= 0.31 && Math.abs(yaw) <= 0.15;
-        default: return false;
+    if (!pose || !Number.isFinite(pose.yaw) || !Number.isFinite(pose.pitch)) {
+        return { message: 'Keep your head level and both eyes visible.' };
     }
-}
-
-export function captureSteps(poses) {
-    return poses.flatMap((pose, index) => index ? [{ pose: 'front', count: 1, transition: true }, { pose, count: 2 }] : [{ pose, count: 2 }]);
+    if (Math.abs(pose.yaw) > 0.18 || pose.pitch < 0.32 || pose.pitch > 0.76) {
+        return { message: 'Look straight at the camera.' };
+    }
+    const quality = Math.log1p(detail / count) - Math.abs(brightness - 130) / 100
+        - Math.hypot(cx - 0.5, cy - 0.5) - Math.abs(pose.yaw);
+    return { ...pose, cx, cy, quality };
 }
 
 export function drawPreview(video, canvas, ctx) {
@@ -214,9 +196,9 @@ export function createChunkStreamer({ url, headers = {}, buildBody, signal, grac
                     return;
                 }
                 const data = await res.json().catch(() => null);
-                if (data && data.ok === true && Array.isArray(data.stored)) {
+                if (!disabled && data && data.ok === true && Array.isArray(data.stored)) {
                     for (const idx of data.stored) {
-                        if (Number.isInteger(idx) && idx >= 0) storedIndices.add(idx);
+                        if (Number.isInteger(idx) && Object.hasOwn(framesByIndex, idx)) storedIndices.add(idx);
                     }
                 }
             } catch (_) {
@@ -229,13 +211,11 @@ export function createChunkStreamer({ url, headers = {}, buildBody, signal, grac
     };
 
     const buildFinalPayload = async (allFrames) => {
-        if (!disabled && activeAbort) {
+        if (!disabled) {
             await Promise.race([
                 queue,
                 new Promise(resolve => setTimeout(resolve, Math.max(0, graceMs))),
             ]);
-        } else if (!disabled) {
-            await queue;
         }
         if (activeAbort) {
             try { activeAbort.abort(); } catch (_) {}
@@ -260,6 +240,7 @@ export function createChunkStreamer({ url, headers = {}, buildBody, signal, grac
 
     const abort = () => {
         disabled = true;
+        storedIndices.clear();
         if (activeAbort) {
             try { activeAbort.abort(); } catch (_) {}
             activeAbort = null;
@@ -269,103 +250,124 @@ export function createChunkStreamer({ url, headers = {}, buildBody, signal, grac
     return { enqueue, buildFinalPayload, abort, getStoredCount: () => storedIndices.size };
 }
 
-export async function captureSequence({ video, canvas, detector, poses, signal, expiresIn, onGuide, onProgress, onPoseComplete, startedAt }) {
+async function encodeFrame(canvas, asBlobs) {
+    const jpeg = quality => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+    let blob = await jpeg(0.86);
+    if (blob && blob.size > 179970) blob = await jpeg(0.74);
+    if (!blob || blob.type !== 'image/jpeg' || blob.size > 179970) {
+        throw new Error('The camera sample could not be saved. Try again in even light.');
+    }
+    if (asBlobs) return blob;
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read the camera sample.'));
+        reader.readAsDataURL(blob);
+    });
+}
+
+// Compare two clear candidates per time window. Encode only the winner, from
+// the exact pixels inspected. The server independently checks every sample.
+export async function captureSequence({
+    video, canvas, detector, poses, signal, expiresIn, startedAt = performance.now(),
+    count = 5, asBlobs = false, onGuide, onProgress, onChunk, onReset,
+}) {
+    if (![3, 5].includes(count) || (poses && (poses.length !== count || poses.some(p => p !== 'front')))) {
+        throw new Error('This camera check has changed. Refresh the page and retry.');
+    }
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) throw new Error('Camera capture is unavailable. Use another verification method.');
-    const sequenceStart = typeof startedAt === 'number' && Number.isFinite(startedAt) ? startedAt : performance.now();
-    const deadline = sequenceStart + expiresIn * 1000;
-    const TARGET_INTERVAL_MS = 95;
-    const MIN_IDLE_MS = 35;
-    const MIN_FRAME_GAP_MS = 110;
-    const SERVER_MIN_ELAPSED_MS = 3600;
-    let front = null;
-    let completed = 0;
-    let previousVideoTime = -1;
-    let lastGuideKey = '';
-    const emitGuide = (message, state, instruction) => {
-        const key = state + '|' + instruction + '|' + message;
-        if (key === lastGuideKey) return;
-        lastGuideKey = key;
-        onGuide(message, state, instruction);
+    const candidate = document.createElement('canvas');
+    const copy = candidate.getContext('2d');
+    if (!ctx || !copy) throw new Error('Camera capture is unavailable. Use another verification method.');
+    const start = performance.now();
+    const deadline = Math.min(start + 40000, startedAt + (Number(expiresIn) * 1000) - 1500);
+    if (!Number.isFinite(deadline)) throw new Error('Invalid scan. Start a new camera check.');
+    // Spread samples over the ticket minimum. A slow camera startup already
+    // counts toward it, but still allow enough time to observe natural motion.
+    const gap = Math.max(400, (startedAt + 3600 - start) / (count - 1));
+    const frames = [];
+    let previousTime = -1;
+    let lastVideoAt = start;
+    let lastGood = null;
+    let best = null;
+    let nextSample = start;
+    let lastGuide = '';
+    let streamed = false;
+    const guide = (message, state = 'searching') => {
+        if (lastGuide !== message) onGuide(message, state, 'Look straight at the camera.');
+        lastGuide = message;
     };
-    const captures = [];
-    let poseChunkStart = 0;
-    for (const step of captureSteps(poses)) {
-        const holdMs = step.transition ? 120 : 220;
-        let stableSince = 0;
-        let last = null;
-        let lastCapture = 0;
-        let nextDelay = TARGET_INTERVAL_MS;
-        let firstCheck = true;
-        const frames = [];
-        const instruction = step.transition ? 'Return to the center.' : directions[step.pose];
-        emitGuide('Looking for your face.', 'searching', instruction);
-        while (frames.length < step.count) {
-            if (!firstCheck || video.readyState < 2 || video.currentTime === previousVideoTime) {
-                await waitWithSignal(nextDelay, signal);
-            }
-            firstCheck = false;
+    const reset = () => {
+        best = lastGood = null;
+        nextSample = performance.now();
+        if (frames.length) {
+            frames.length = 0;
+            onProgress(0);
+            if (streamed) onReset?.();
+        }
+    };
+    guide('Position your face inside the oval.');
+    try {
+        while (frames.length < count) {
             signal.throwIfAborted();
             const now = performance.now();
-            if (now >= deadline) throw new Error('The camera check timed out. Try again or ask your teacher for help.');
-            if (video.readyState < 2 || video.currentTime === previousVideoTime) {
-                nextDelay = 50;
+            if (document.hidden || now - lastVideoAt > 4000) throw new Error('Camera paused. Start a new scan.');
+            if (now >= deadline) throw new Error('Camera check timed out. Try again in even light.');
+            const videoTime = video.currentTime;
+            if (video.readyState < 2 || videoTime === previousTime) {
+                await waitWithSignal(75, signal);
                 continue;
             }
-            previousVideoTime = video.currentTime;
+            previousTime = videoTime;
+            lastVideoAt = now;
             drawPreview(video, canvas, ctx);
             const { detections } = detector.detectForVideo(canvas, nextVideoTimestamp(now));
-            const detectElapsed = performance.now() - now;
-            nextDelay = Math.max(MIN_IDLE_MS, TARGET_INTERVAL_MS - detectElapsed);
             const sample = detections.length === 1 ? inspectFace(canvas, ctx, detections[0]) : {
-                message: detections.length > 1 ? 'Only one person should be in the frame.' : 'Center your face in the oval.',
+                message: detections.length ? 'Only one person should be visible.' : 'Position your face inside the oval.',
             };
-            if (sample.message || !matchesPose(sample, step.pose, front)) {
-                stableSince = 0;
-                last = null;
-                frames.length = 0;
-                emitGuide(sample.message || 'Face detected.', sample.message ? 'searching' : 'detected', instruction);
-                continue;
+            if (detections.length > 1 || (lastGood && (now - lastGood.at > 1700 ||
+                (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > 0.17)))) {
+                reset();
             }
-
-            if (!last || Math.hypot(sample.cx - last.cx, sample.cy - last.cy) > 0.035
-                || Math.abs(sample.yaw - last.yaw) > 0.05 || Math.abs(sample.pitch - last.pitch) > 0.05) {
-                stableSince = now;
-                frames.length = 0;
+            if (sample.message) {
+                best = null;
+                guide(sample.message);
+            } else {
+                lastGood = { ...sample, at: now };
+                guide('Face detected. Keep looking at the camera.', 'detected');
+                if (now >= nextSample) {
+                    const ready = best !== null;
+                    if (!best || sample.quality > best.quality) {
+                        if (candidate.width !== canvas.width || candidate.height !== canvas.height) {
+                            candidate.width = canvas.width;
+                            candidate.height = canvas.height;
+                        }
+                        copy.drawImage(canvas, 0, 0);
+                        best = sample;
+                    }
+                    if (ready) {
+                        const frame = await encodeFrame(candidate, asBlobs);
+                        signal.throwIfAborted();
+                        if (document.hidden) throw new Error('Camera paused. Start a new scan.');
+                        frames.push(frame);
+                        onProgress(frames.length);
+                        if (frames.length === 2 && !streamed && onChunk) {
+                            streamed = true;
+                            onChunk(frames.slice());
+                        }
+                        if (frames.length === count) break;
+                        nextSample = Math.max(nextSample + gap, now + 300);
+                        best = null;
+                    }
+                }
             }
-            last = sample;
-            emitGuide('Face detected. Hold steady.', 'detected', instruction);
-            if (now - stableSince < holdMs || now - lastCapture < MIN_FRAME_GAP_MS) continue;
-            let frame = canvas.toDataURL('image/jpeg', 0.78);
-            if (frame.length > 210000) {
-                frame = canvas.toDataURL('image/jpeg', 0.70);
-            }
-            if (!frame.startsWith('data:image/jpeg;base64,') || frame.length > 240000) {
-                throw new Error('The camera frame could not be captured. Try again or use device verification.');
-            }
-            frames.push(frame);
-            lastCapture = now;
+            const interval = !best && nextSample > now ? Math.min(280, nextSample - now) : 125;
+            await waitWithSignal(Math.max(40, interval - (performance.now() - now)), signal);
         }
-        if (!front) front = last;
-        captures.push(...frames);
-        if (!step.transition) {
-            completed++;
-            onProgress(completed, step.pose);
-            if (typeof onPoseComplete === 'function') {
-                onPoseComplete({
-                    startIndex: poseChunkStart,
-                    frames: captures.slice(poseChunkStart),
-                    poseIndex: completed - 1,
-                    pose: step.pose,
-                    isLast: completed === poses.length,
-                });
-            }
-            poseChunkStart = captures.length;
-        }
+        if (performance.now() >= deadline) throw new Error('The camera check expired. Try again.');
+        return frames;
+    } finally {
+        candidate.width = 0;
+        canvas.width = 0;
     }
-    const remainingFloor = SERVER_MIN_ELAPSED_MS - (performance.now() - sequenceStart);
-    if (remainingFloor > 0 && performance.now() + remainingFloor < deadline) {
-        await waitWithSignal(remainingFloor, signal);
-    }
-    return captures;
 }

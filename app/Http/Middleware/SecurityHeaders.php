@@ -68,7 +68,7 @@ class SecurityHeaders
         }
         $assetSource = $assetOrigin !== '' ? ' ' . $assetOrigin : '';
 
-        $faceGuidanceWasm = $request->routeIs('login', 'qr.scan', 'settings.biometrics.face') ? " 'wasm-unsafe-eval'" : '';
+        $faceGuidanceWasm = $request->routeIs('login', 'qr.scan', 'settings.biometrics.face', 'peer-snap.index') ? " 'wasm-unsafe-eval'" : '';
         $turnstileEnabled = trim((string) config('security.turnstile_site_key', '')) !== ''
             && trim((string) config('security.turnstile_secret_key', '')) !== '';
         $turnstileScriptSource = $turnstileEnabled ? ' https://challenges.cloudflare.com' : '';

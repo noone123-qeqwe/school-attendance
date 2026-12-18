@@ -19,6 +19,12 @@ class FaceMatcherProcess
      */
     public function run(array $payload, int $timeoutSeconds = 20): ?array
     {
+        // A map beginning with indices 0,1 would otherwise become a JSON list.
+        foreach (['frames_by_index', 'precomputed_samples'] as $field) {
+            if (isset($payload[$field]) && is_array($payload[$field])) {
+                $payload[$field] = (object) $payload[$field];
+            }
+        }
         $encoded = json_encode($payload, JSON_UNESCAPED_SLASHES);
         if (!is_string($encoded) || $encoded === '') {
             return null;

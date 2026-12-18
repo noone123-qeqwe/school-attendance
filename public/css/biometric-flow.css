@@ -412,11 +412,14 @@ html.oc-vh-locked body.biometric-flow-page {
 /* Face capture and review */
 #cameraFacePoseInstruction,
 #cameraFaceEnrollment:not([data-phase="idle"]) .bio-prep,
-#cameraFaceEnrollment:not([data-phase="idle"]):not([data-phase="review"]) .bio-consent-card,
+#cameraFaceEnrollment:not([data-phase="idle"]) .bio-consent-card,
 #cameraFaceEnrollment:not([data-phase="idle"]) .bio-privacy-note,
 .face-camera-stage.is-active .face-camera-placeholder,
 .face-camera-stage.is-active .bio-viewfinder-corner { display: none; }
 #cameraFaceEnrollment[data-phase="capture"] #cameraFacePoseInstruction { display: block; }
+#cameraFaceEnrollment #cameraFaceCanvas { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+#cameraFaceEnrollment:not([data-phase="idle"]) .bio-enrollment-summary { display: none; }
+#cameraFaceEnrollment[data-phase="review"] .biometric-flow-actions { margin-top: 18px; }
 #cameraFaceEnrollment[data-phase="review"] #cameraFaceSaveBtn { flex-basis: 100%; }
 #cameraFaceEnrollment[data-phase="saved"] .biometric-flow-status { margin: 16px 0 22px; }
 .bio-withdraw-form { text-align: right; margin-top: 14px; }
@@ -672,6 +675,12 @@ html.oc-vh-locked body.biometric-flow-page {
     .bio-viewfinder-corner { inset: 16% 20% 5%; }
     .bio-steps { padding: 8px clamp(20px, 8vw, 50px) 18px; }
     .bio-steps span { width: 22px; font-size: 11px; }
+    .bio-steps [data-complete="true"] span { font-size: 0; }
+    #cameraFaceEnrollment[data-phase="idle"] .face-camera-stage { height: clamp(136px, 19svh, 180px); }
+    #cameraFaceEnrollment[data-phase="idle"] .bio-enrollment-summary { grid-template-columns: 64px minmax(0, 1fr); margin: 12px 0; padding: 10px; }
+    #cameraFaceEnrollment[data-phase="idle"] .bio-enrollment-photo { width: 64px; height: 70px; }
+    .bio-enrollment-photo-empty, .bio-enrollment-photo-fallback { width: 100%; height: 100%; border: none; }
+    #cameraFaceEnrollment[data-phase="review"] .face-camera-stage { height: clamp(200px, 36svh, 340px); }
     .bio-panel { padding: 23px 22px; }
     .bio-panel :is(h1, h2) { font-size: 26px; }
     .bio-intro { font-size: 14px; margin-top: 8px; line-height: 1.5; }

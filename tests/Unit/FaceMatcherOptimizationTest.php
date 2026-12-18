@@ -84,6 +84,9 @@ class FaceMatcherOptimizationTest extends TestCase
         $this->assertSame($embeddings, $cache->get((int) $student->id, $meta['version']));
         $this->assertNull($cache->get((int) $student->id, 'wrong-version'));
 
+        $this->assertNull($cache->sanitizeEmbeddings([base64_encode(str_repeat("\0", 512))]));
+        $this->assertNull($cache->sanitizeEmbeddings([$this->makeEmbedding(NAN)]));
+
         // Corrupt / wrong-length embeddings are rejected.
         $cache->put((int) $student->id, $meta['version'], ['not-512-bytes']);
         $this->assertSame($embeddings, $cache->get((int) $student->id, $meta['version']));
@@ -141,15 +144,15 @@ class FaceMatcherOptimizationTest extends TestCase
             $challengeId = str_repeat('b', 64);
             $binding = 'login_face:test-binding';
             $emb = $this->makeEmbedding(5.0);
-            $thumb = base64_encode(str_repeat("\x10", 1024));
+            $aligned = base64_encode(str_repeat("\x10", 112 * 112));
 
-            for ($i = 0; $i < 11; $i++) {
+            for ($i = 0; $i < 2; $i++) {
                 $store->put(
                     (int) $student->id,
                     $binding,
                     $challengeId,
                     $i,
-                    ['pose' => [0.0, 0.5], 'box' => [0.5, 0.5, 0.4, 0.5], 'pad_score' => 0.97, 'embedding_b64' => $emb, 'thumb_b64' => $thumb],
+                    ['pose' => [0.0, 0.5], 'box' => [0.5, 0.5, 0.4, 0.5], 'pad_score' => 0.97, 'embedding_b64' => $emb, 'aligned_gray' => $aligned],
                     hash('sha256', 'unique-raw-' . $i),
                     60
                 );
@@ -158,7 +161,7 @@ class FaceMatcherOptimizationTest extends TestCase
             // Different binding cannot read another challenge's chunks.
             $this->assertSame([], $store->peekAll((int) $student->id, 'other-binding', $challengeId));
             $cached = $store->peekAll((int) $student->id, $binding, $challengeId);
-            $this->assertCount(11, $cached);
+            $this->assertCount(2, $cached);
 
             $captured = null;
             $this->mock(FaceMatcherProcess::class, function (MockInterface $mock) use (&$captured): void {
@@ -168,7 +171,7 @@ class FaceMatcherOptimizationTest extends TestCase
                         'match' => true,
                         'code' => 'MATCH',
                         'similarity' => 0.81,
-                        'frame_count' => 14,
+                        'frame_count' => FaceAttendanceChallenge::FRAME_COUNT,
                         'frame_consistent' => true,
                         'liveness_passed' => true,
                     ];
@@ -176,25 +179,25 @@ class FaceMatcherOptimizationTest extends TestCase
             });
 
             $remaining = [];
-            for ($i = 11; $i < 14; $i++) {
+            for ($i = 2; $i < FaceAttendanceChallenge::FRAME_COUNT; $i++) {
                 $remaining[$i] = 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(300 + $i));
             }
             $res = app(LiveProfileFaceMatcher::class)->verifyAttendanceChunked(
                 $student,
                 $remaining,
                 $cached,
-                ['front', 'left', 'right', 'up', 'down']
+                array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front')
             );
             $this->assertTrue($res['match']);
-            $this->assertCount(11, $captured['precomputed_samples']);
+            $this->assertCount(2, $captured['precomputed_samples']);
             $this->assertCount(3, $captured['frames_by_index']);
 
-            // Replaying the exact same 14 digests must fail closed with LIVENESS_FAILED.
+            // Replaying the exact same frame digests must fail closed with LIVENESS_FAILED.
             $replay = app(LiveProfileFaceMatcher::class)->verifyAttendanceChunked(
                 $student,
                 $remaining,
                 $cached,
-                ['front', 'left', 'right', 'up', 'down']
+                array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front')
             );
             $this->assertFalse($replay['match']);
             $this->assertSame('LIVENESS_FAILED', $replay['code']);
@@ -247,9 +250,9 @@ class FaceMatcherOptimizationTest extends TestCase
             });
 
             $matcher = app(LiveProfileFaceMatcher::class);
-            $poses = ['front', 'left', 'right', 'up', 'down'];
+            $poses = array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front');
 
-            $frames1 = array_map(fn ($i) => 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(100 + $i)), range(0, 13));
+            $frames1 = array_map(fn ($i) => 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(100 + $i)), range(0, FaceAttendanceChallenge::FRAME_COUNT - 1));
             $res1 = $matcher->verifyAttendance($student, $frames1, $poses);
             $this->assertTrue($res1['match']);
             $this->assertArrayHasKey('references_b64', $payloads[0]);
@@ -257,7 +260,7 @@ class FaceMatcherOptimizationTest extends TestCase
             $this->assertArrayNotHasKey('reference_embeddings', $payloads[0]);
 
             // Second call with fresh frames must pass cached reference_embeddings and omit raw references_b64.
-            $frames2 = array_map(fn ($i) => 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(200 + $i)), range(0, 13));
+            $frames2 = array_map(fn ($i) => 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(200 + $i)), range(0, FaceAttendanceChallenge::FRAME_COUNT - 1));
             $res2 = $matcher->verifyAttendance($student, $frames2, $poses);
             $this->assertTrue($res2['match']);
             $this->assertSame($emitted, $payloads[1]['reference_embeddings']);

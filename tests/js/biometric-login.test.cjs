@@ -484,7 +484,7 @@ test('Face verification opens camera capture only AFTER database confirms regist
             success: true,
             face_challenge: {
                 id: 'a'.repeat(64),
-                poses: ['front', 'left', 'right', 'up', 'down'],
+                poses: Array(5).fill('front'),
                 expires_in: 70
             }
         }]

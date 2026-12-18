@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 
 /**
  * Short-lived, challenge-bound encrypted cache for progressively extracted
- * attendance/login face samples (pose, box, PAD score, SFace embedding, thumb,
+ * attendance/login face samples (pose, box, PAD score, SFace embedding, aligned grayscale,
  * and raw frame SHA-256 digest).
  *
  * Samples are computed strictly server-side, never returned to the browser,
@@ -33,15 +33,16 @@ class FaceChallengeChunkStore
         string $frameSha256,
         int $ttlSeconds,
         ?string $frame0DataUri = null
-    ): void {
+    ): bool {
         if ($userId <= 0 || $binding === '' || $challengeId === '' || $ttlSeconds <= 0
             || $index < 0 || $index >= FaceAttendanceChallenge::FRAME_COUNT) {
-            return;
+            return false;
         }
 
         try {
             $payload = [
                 'format' => self::FORMAT_VERSION,
+                'binding' => $this->key($userId, $binding, $challengeId, $index),
                 'sample' => $sample,
                 'sha256' => $frameSha256,
             ];
@@ -49,9 +50,9 @@ class FaceChallengeChunkStore
                 $payload['frame0'] = $frame0DataUri;
             }
             $ciphertext = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR));
-            Cache::put($this->key($userId, $binding, $challengeId, $index), $ciphertext, min(90, $ttlSeconds));
+            return Cache::put($this->key($userId, $binding, $challengeId, $index), $ciphertext, min(90, $ttlSeconds));
         } catch (\Throwable) {
-            // Optional streaming cache failure falls back cleanly to full-frame submission.
+            return false;
         }
     }
 
@@ -76,6 +77,7 @@ class FaceChallengeChunkStore
                 $decoded = json_decode(Crypt::decryptString($ciphertext), true, 10, JSON_THROW_ON_ERROR);
                 if (is_array($decoded)
                     && ($decoded['format'] ?? null) === self::FORMAT_VERSION
+                    && ($decoded['binding'] ?? null) === $this->key($userId, $binding, $challengeId, $i)
                     && is_array($decoded['sample'] ?? null)
                     && is_string($decoded['sha256'] ?? null)
                     && strlen($decoded['sha256']) === 64) {

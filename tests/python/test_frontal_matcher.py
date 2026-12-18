@@ -1,0 +1,118 @@
+"""Controlled fixtures exercise the protocol. They do not measure biometric accuracy."""
+import base64
+import json
+import unittest
+from unittest.mock import Mock, patch
+
+import scripts.match_profile_face as m
+
+
+@unittest.skipUnless(m.np is not None and hasattr(m.cv2, "calcOpticalFlowPyrLK"), "Requires OpenCV and NumPy")
+class FrontalMatcherTests(unittest.TestCase):
+    def setUp(self):
+        self.runtime = Mock()
+        self.runtime.detector.return_value = (object(), [None])
+        self.rec = self.runtime.recognizer.return_value
+        self.rec.feature.return_value = m.np.ones((1, 128), dtype="float32")
+        self.rec.match.return_value = .75
+        self.req = dict(mode="attendance", poses=["front"] * 5,
+                        detector_model="detector", recognizer_model="recognizer",
+                        pad_model="pad", pad_threshold=.90, threshold=.363,
+                        reference_embeddings=[m.encode_embedding(self.rec.feature.return_value)],
+                        frames_b64=[base64.b64encode(bytes([i])).decode() for i in range(5)])
+        self.images = m.np.random.default_rng(42).integers(0, 255, (5, 112, 112, 3), dtype="uint8")
+
+    def components(self, data, *_):
+        i = data[0]
+        image = self.images[i]
+        gray = m.cv2.cvtColor(image, m.cv2.COLOR_BGR2GRAY)
+        return (0., .55), (.5, .5, .4, .5), image, image, gray, [25, 65, 45, 50, 48][i]
+
+    def execute(self, request=None, pad=.97, motion=.5):
+        with patch.object(m, "_frontal_frame", side_effect=self.components), \
+             patch.object(m, "_score_pad_crop", return_value=pad), \
+             patch.object(m, "_local_motion", return_value=motion):
+            result, _ = m.handle_request(self.req if request is None else request, self.runtime)
+            return result
+
+    def enroll(self):
+        return dict(self.req, mode="enroll_frontal", frames_b64=self.req["frames_b64"][:3])
+
+    def test_enrollment_selects_one_sharp_reference_after_all_pairs_pass(self):
+        out = self.execute(self.enroll())
+        self.assertTrue(out["valid"] and out["liveness_passed"])
+        self.assertEqual(out["reference_index"], 1)
+        self.assertEqual(len(out["computed_reference_embeddings"]), 1)
+        self.assertEqual(self.rec.match.call_count, 3)
+        self.rec.match.side_effect = [.99, .2, .98]
+        self.assertEqual(self.execute(self.enroll())["code"], "PROFILE_IDENTITY_MISMATCH")
+
+    def test_liveness_must_pass_before_identity(self):
+        for req in [self.req, self.enroll()]:
+            for score, code in [(.1, "LIVENESS_FAILED"), (.899, "LIVENESS_UNCERTAIN")]:
+                self.assertEqual(self.execute(req, pad=score)["code"], code)
+            self.assertEqual(self.execute(req, motion=None)["code"], "LIVENESS_UNCERTAIN")
+            self.assertEqual(self.execute(req, motion=.09)["code"], "LIVENESS_UNCERTAIN")
+            self.assertEqual(self.execute(dict(req, pad_model=None))["code"], "MATCHER_UNAVAILABLE")
+        self.rec.feature.assert_not_called()
+
+    def test_thresholds_and_weakest_frame_are_preserved(self):
+        for score, code in [(.362, "BIOMETRIC_MISMATCH"), (.363, "IDENTITY_UNCERTAIN"),
+                            (.38799, "IDENTITY_UNCERTAIN"), (.388, "MATCH")]:
+            self.rec.match.return_value = score
+            result = self.execute(pad=.90)
+            self.assertEqual(result["code"], code)
+            self.assertEqual(result["match"], code == "MATCH")
+        self.rec.match.side_effect = [.9, .9, .23] + [.9] * 12
+        self.assertFalse(self.execute()["match"])
+
+    def test_peer_policy_stays_separate(self):
+        self.rec.match.return_value = .375
+        self.assertFalse(self.execute()["match"])
+        out = self.execute(dict(self.req, mode="peer_snap", challenge="front"))
+        self.assertTrue(out["match"] and out["liveness_passed"])
+        self.assertEqual(out["frame_count"], 5)
+
+    def test_chunked_and_full_verify_agree_without_reprocessing(self):
+        raw = self.req["frames_b64"]
+        full = self.execute()
+        self.rec.feature.reset_mock()
+        chunk = self.execute(dict(self.req, mode="extract_samples", frames_by_index={"0": raw[0], "1": raw[1]}))
+        self.assertTrue(chunk["ok"])
+        cached = json.loads(json.dumps(chunk["samples"]))
+        req = dict(self.req, frames_by_index={str(i): raw[i] for i in range(2, 5)}, precomputed_samples=cached)
+        del req["frames_b64"]
+        self.assertEqual(self.execute(req), full)
+        self.assertEqual(self.rec.feature.call_count, 5)
+        del req["frames_by_index"]["4"]
+        self.assertFalse(self.execute(req)["match"])
+        req["frames_by_index"]["4"] = raw[4]
+        cached["0"]["pad_score"] = .89
+        self.assertFalse(self.execute(req)["match"])
+
+    def test_missing_duplicate_or_invalid_evidence_fails_closed(self):
+        for frames in (self.req["frames_b64"][:1], self.req["frames_b64"][:4], ["QQ=="] * 5):
+            self.assertFalse(self.execute(dict(self.req, frames_b64=frames))["match"])
+        self.rec.feature.return_value[:] = m.np.nan
+        self.assertFalse(self.execute()["match"])
+        self.assertFalse(self.execute(self.enroll())["valid"])
+
+    def test_temporal_filter_rejects_repeated_and_planar_texture(self):
+        # Generated texture only. No real identities or enrollment images.
+        image = m.cv2.cvtColor(self.images[0], m.cv2.COLOR_BGR2GRAY)
+        def sample(gray):
+            return (0., .55), (.48, .5, .4, .5), .99, None, gray, None
+        with self.assertRaisesRegex(ValueError, "LIVENESS_FAILED"):
+            m.check_frontal_sequence([sample(image)] * 3)
+        with self.assertRaisesRegex(ValueError, "LIVENESS_UNCERTAIN"):
+            m.check_frontal_sequence([sample(m.np.roll(image, i, axis=1)) for i in range(3)])
+
+    def test_alignment_rejects_blank_eye_region_or_severe_blur(self):
+        for code, image in [("LIVE_FACE_OBSTRUCTED", self.images[0].copy()),
+                            ("LIVE_IMAGE_BLURRY", m.np.full_like(self.images[0], 110))]:
+            if code == "LIVE_FACE_OBSTRUCTED":
+                image[44:60, 25:50] = 0
+            with patch.object(m, "inspect_attendance_frame", return_value=(
+                    (0., .55), (.5, .5, .44, .48), None, image, None)):
+                with self.assertRaisesRegex(ValueError, code):
+                    m._frontal_frame(None, None, None, None)

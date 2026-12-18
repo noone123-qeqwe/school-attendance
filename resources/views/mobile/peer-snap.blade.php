@@ -37,7 +37,7 @@
     </section>
 
     <section id="peerResult" class="peer-card peer-result" role="status" aria-live="polite" tabindex="-1" hidden></section>
-    <p class="peer-privacy"><i class="bi bi-shield-lock"></i> Live verification frames are processed transiently against the classmate's encrypted enrollment and are not saved to either student's attendance account.</p>
+    <p class="peer-privacy"><i class="bi bi-shield-lock"></i> We compare live samples with the classmate’s enrollment. One encrypted check-in photo may be kept for the teacher to review. Ask your teacher for manual attendance if needed.</p>
 </div>
 
 <style>
@@ -101,12 +101,15 @@
     const defaultGuidance = 'Position one face inside the oval. Look directly at the camera.';
     const pendingKey = 'peer-snap-pending-confirmation';
     let state = 'IDLE', stream = null, ticket = null, timer = null, detector = null, flowId = 0, sessionLoadId = 0;
+    let captureAttempt = null;
     const isCurrent = id => id === flowId;
     function setState(next) { if (!transitions[state]?.includes(next)) throw new Error('Invalid verification state'); state = next; }
     function markPending(value) { try { if (value) sessionStorage.setItem(pendingKey, '1'); else sessionStorage.removeItem(pendingKey); } catch (_) { /* Storage may be unavailable in private browsing. */ } }
     function wasPending() { try { return sessionStorage.getItem(pendingKey) === '1'; } catch (_) { return false; } }
     function updateStartAvailability() { startButton.disabled = state !== 'IDLE' || !sessionSelect.value || !studentInput.value.trim(); }
     function stopCamera() {
+        captureAttempt?.abort();
+        captureAttempt = null;
         lighting?.stop();
         const active = stream;
         stream = null;
@@ -234,6 +237,14 @@
             video.srcObject = stream; await video.play();
             if (!isCurrent(id)) return;
             lighting?.start(newStream);
+            if (ticket.challenge === 'front') {
+                setState('FACE_SEARCH');
+                challengeBox.hidden = false;
+                challengeBox.textContent = 'Look straight at the camera.';
+                captureButton.textContent = 'Capturing samples…';
+                await capture();
+                return;
+            }
             try { detector = 'FaceDetector' in window ? new FaceDetector({fastMode:true,maxDetectedFaces:3}) : null; }
             catch { detector = null; }
             challengeBox.textContent = {blink_twice:'Blink twice while looking at the camera',turn_left:'Turn your head slightly left, then face forward',turn_right:'Turn your head slightly right, then face forward'}[ticket.challenge] || 'Follow the on-screen challenge';
@@ -257,37 +268,65 @@
         const id = flowId;
         captureButton.disabled = true;
         lighting?.lock(true);
-        const canvas = document.createElement('canvas'), context = canvas.getContext?.('2d');
+        const canvas = document.createElement('canvas'), context = canvas.getContext?.('2d', { willReadFrequently: true });
         try {
             if (lighting) await lighting.settle();
             if (!isCurrent(id)) return;
             if (!context || typeof canvas.toBlob !== 'function') { const error = new Error('This browser cannot capture camera frames. Try an updated browser or ask your instructor for help.'); error.fatal = true; throw error; }
-            if (detector) {
-                let faces = null;
-                try { faces = await detector.detect(video); } catch (_) { detector = null; }
-                if (!isCurrent(id)) return;
-                if (faces) {
-                    if (faces.length !== 1) throw new Error(faces.length ? 'Multiple faces detected. Keep only one person in view.' : 'No face detected. Move into the oval.');
-                    const box = faces[0].boundingBox;
-                    const ratio = box.width / video.videoWidth;
-                    if (ratio < .17) throw new Error('Face is too far away. Move closer.');
-                    if (ratio > .75) throw new Error('Face is too close. Move back.');
-                    if (box.x < 0 || box.x + box.width > video.videoWidth) throw new Error('Keep your whole face inside the frame.');
-                }
-            }
-            if (Date.parse(ticket.expires_at) <= Date.now()) { const error = new Error('The verification window ended. Start again.'); error.status = 410; throw error; }
-            setState('LIVENESS_CHECK'); guidance.textContent = 'Perform the challenge now. Hold the phone still while five live frames are captured.';
             const data = new FormData(); data.append('verification_id',ticket.verification_id); data.append('nonce',ticket.nonce);
-            await new Promise(resolve => setTimeout(resolve, 600));
-            for (let i=0;i<5;i++) { if (!isCurrent(id)) return; guidance.textContent = `Live challenge running · frame ${i+1} of 5`; const frame = await captureFrame(canvas, context); if (!isCurrent(id)) return; data.append(`frames[${i}]`,frame,`frame-${i}.jpg`); if (i<4) await new Promise(resolve => setTimeout(resolve,650)); }
+            if (ticket.challenge === 'front') {
+                setState('LIVENESS_CHECK');
+                guidance.textContent = 'Preparing face detection…';
+                captureAttempt = new AbortController();
+                const { signal } = captureAttempt;
+                const mod = await import(@json(Vite::asset('resources/js/attendance-face-guidance.js')));
+                const model = await mod.acquireDetector();
+                if (!isCurrent(id)) return;
+                const samples = await mod.captureSequence({
+                    video, canvas, detector: model, signal, asBlobs: true,
+                    expiresIn: (Date.parse(ticket.expires_at) - Date.now()) / 1000,
+                    onGuide: message => { guidance.textContent = message; },
+                    onProgress: count => { challengeBox.textContent = count + ' of 5 samples captured'; },
+                });
+                samples.forEach((frame, i) => data.append('frames[' + i + ']', frame, 'sample.jpg'));
+            } else {
+                // Preserve the configured external verifier's challenge contract.
+                if (detector) {
+                    let faces = null;
+                    try { faces = await detector.detect(video); } catch (_) { detector = null; }
+                    if (!isCurrent(id)) return;
+                    if (faces) {
+                        if (faces.length !== 1) throw new Error(faces.length ? 'Multiple faces detected. Keep only one person in view.' : 'No face detected. Move into the oval.');
+                        const box = faces[0].boundingBox;
+                        const ratio = box.width / video.videoWidth;
+                        if (ratio < .17) throw new Error('Face is too far away. Move closer.');
+                        if (ratio > .75) throw new Error('Face is too close. Move back.');
+                        if (box.x < 0 || box.x + box.width > video.videoWidth) throw new Error('Keep your whole face inside the frame.');
+                    }
+                }
+                if (Date.parse(ticket.expires_at) <= Date.now()) { const error = new Error('The verification window ended. Start again.'); error.status = 410; throw error; }
+                setState('LIVENESS_CHECK'); guidance.textContent = 'Perform the challenge now. Hold the phone still while five live frames are captured.';
+                await new Promise(resolve => setTimeout(resolve, 600));
+                for (let i=0;i<5;i++) { if (!isCurrent(id)) return; guidance.textContent = `Live challenge running · frame ${i+1} of 5`; const frame = await captureFrame(canvas, context); if (!isCurrent(id)) return; data.append(`frames[${i}]`,frame,`frame-${i}.jpg`); if (i<4) await new Promise(resolve => setTimeout(resolve,650)); }
+            }
             if (!isCurrent(id)) return;
-            setState('MATCHING'); guidance.textContent = 'Verifying identity securely…';
+            setState('MATCHING'); guidance.textContent = 'Checking liveness and identity…';
             captureButton.textContent = 'Verifying identity…';
             stopCamera();
             markPending(true);
-            const response = await fetch(confirmUrl,{method:'POST',credentials:'same-origin',headers:{'X-CSRF-TOKEN':csrf,Accept:'application/json'},body:data});
-            if (!response.ok && response.status < 500) markPending(false);
-            const body = await jsonResponse(response);
+            const submission = new AbortController();
+            const timeout = setTimeout(() => submission.abort(), 35000);
+            let body;
+            try {
+                const response = await fetch(confirmUrl, {
+                    method: 'POST', credentials: 'same-origin', signal: submission.signal,
+                    headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' }, body: data,
+                });
+                if (!response.ok && response.status < 500) markPending(false);
+                body = await jsonResponse(response);
+            } finally {
+                clearTimeout(timeout);
+            }
             if (body.status !== 'Present' || !Number.isSafeInteger(Number(body.attendance_id))) throw new Error('The server did not confirm attendance. Ask your instructor to check the result.');
             markPending(false);
             if (!isCurrent(id)) return;

@@ -515,7 +515,7 @@ if (document.readyState === 'loading') {
             <div id="bioModalFaceWrap" hidden>
                 <div class="bio-login-progress-wrap" style="margin-top:0;margin-bottom:10px;">
                     <div class="bio-login-progress-meta">
-                        <span id="bioFaceProgressLabel">0/5 angles captured</span>
+                        <span id="bioFaceProgressLabel">0/5 samples captured</span>
                         <span id="bioFaceLivenessStatus" role="status">Starting camera…</span>
                     </div>
                     <div class="bio-login-progress-bar">
@@ -2268,7 +2268,6 @@ async function startFaceVerificationLogin(identifier) {
     if (guidanceWarmPromise) guidanceWarmPromise.catch(function() {});
 
     try {
-        var optionsIssuedAt = performance.now();
         var optFetch = await fetchJsonWithTimeout(faceOptionsUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -2284,6 +2283,7 @@ async function startFaceVerificationLogin(identifier) {
         }, 15000, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
 
+        var optionsIssuedAt = performance.now();
         var optRes = optFetch.response;
         var optData = optFetch.data;
         if (!optRes.ok || !optData?.face_challenge?.id || !Array.isArray(optData.face_challenge.poses) || optData.face_challenge.poses.length !== 5) {
@@ -2303,7 +2303,7 @@ async function startFaceVerificationLogin(identifier) {
             title: 'Face verification',
             headerIcon: 'bi-person-bounding-box',
             identifier: resolvedIdentifier,
-            message: 'Center your face inside the frame and follow each head-turn direction.',
+            message: 'Center your face and look straight at the camera. Five samples are captured automatically.',
             showFaceCapture: true,
             hidePrimaryBtn: true,
             secondaryBtnText: 'Cancel',
@@ -2320,18 +2320,32 @@ async function startFaceVerificationLogin(identifier) {
 
         if (progressEl) progressEl.value = 0;
         if (progressFill) progressFill.style.width = '0%';
-        if (progressLabel) progressLabel.textContent = '0/5 angles captured';
+        if (progressLabel) progressLabel.textContent = '0/5 samples captured';
         if (instructionEl) instructionEl.textContent = 'Position your face inside the oval.';
         if (confirmEl) confirmEl.textContent = '';
         updateFaceCaptureStatus('Starting camera…', 'Liveness check pending');
 
-        var stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
-            audio: false
-        });
+        var stream = await runWithCredentialWatchdog(function() {
+            return navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
+                audio: false
+            }).then(function(opened) {
+                // getUserMedia can resolve long after the user canceled or the timer expired.
+                if (isStaleBiometricAttempt(attemptObj)) {
+                    opened.getTracks().forEach(function(t) { t.stop(); });
+                    return null;
+                }
+                return opened;
+            });
+        }, 25000, attemptObj);
+        if (!stream) return;
         if (isStaleBiometricAttempt(attemptObj)) {
             stream.getTracks().forEach(function(t) { t.stop(); });
             return;
+        }
+        if (document.hidden) {
+            stream.getTracks().forEach(function(t) { t.stop(); });
+            throw new Error('Camera paused. Start a new face check.');
         }
         bioFaceStream = stream;
         if (video) {
@@ -2343,7 +2357,9 @@ async function startFaceVerificationLogin(identifier) {
         getBioFaceLightControl()?.start?.(stream);
         updateFaceCaptureStatus('Preparing face detection…', 'Loading camera guidance');
 
-        var loadedGuidance = await guidanceWarmPromise;
+        var loadedGuidance = await runWithCredentialWatchdog(function() {
+            return guidanceWarmPromise;
+        }, 15000, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
         var guidance = loadedGuidance.guidance;
         bioFaceDetector = loadedGuidance.detector;
@@ -2376,21 +2392,17 @@ async function startFaceVerificationLogin(identifier) {
                 if (instructionEl && direction && instructionEl.textContent !== direction) {
                     instructionEl.textContent = direction;
                 }
-                updateFaceCaptureStatus(message, state === 'matched' ? 'Hold pose steady' : message);
+                updateFaceCaptureStatus(message, state === 'detected' ? 'Checking sample quality' : 'Looking for a clear face');
             },
-            onProgress: function(count, pose) {
+            onProgress: function(count) {
                 if (progressEl) progressEl.value = count;
                 if (progressFill) progressFill.style.width = Math.round((count / 5) * 100) + '%';
-                if (progressLabel) progressLabel.textContent = count + '/5 angles captured';
-                if (confirmEl) {
-                    var labels = { front: 'Front', left: 'Left', right: 'Right', up: 'Upward', down: 'Downward' };
-                    confirmEl.textContent = (labels[pose] || 'View') + ' angle captured.';
-                }
-                window.triggerHaptic?.('light');
+                if (progressLabel) progressLabel.textContent = count + '/5 samples captured';
+                if (confirmEl) confirmEl.textContent = count ? 'Sample captured.' : 'Re-centering…';
+                if (count) window.triggerHaptic?.('light');
             },
-            onPoseComplete: function(info) {
-                if (!info.isLast && streamer) streamer.enqueue(info.startIndex, info.frames);
-            }
+            onChunk: function(chunk) { if (streamer) streamer.enqueue(0, chunk); },
+            onReset: function() { if (streamer) streamer.abort(); }
         });
         if (isStaleBiometricAttempt(attemptObj)) return;
 
@@ -2442,11 +2454,9 @@ async function startFaceVerificationLogin(identifier) {
 
         completeBiometricLogin(loginData);
     } catch (err) {
+        if (attemptObj.id !== activeBioAttemptId || (attemptObj.signal.aborted && bioAbortReason === 'user')) return;
         stopFaceLoginCapture();
         resetBiometricButton();
-        if (attemptObj.id !== activeBioAttemptId || (attemptObj.signal.aborted && bioAbortReason === 'user')) {
-            return;
-        }
 
         var message = err && err.name === 'NotAllowedError'
             ? 'Camera access was denied. Allow camera permission in your browser settings to verify with your face, or use your fingerprint or password.'
@@ -2968,6 +2978,7 @@ window.addEventListener('pageshow', function(e) {
     setupBiometricListeners();
 });
 document.addEventListener('visibilitychange', function() {
+    if (document.hidden && bioFaceStream) closeBiometricModal();
     if (!document.hidden && !isBioPending && !biometricRedirectStarted) refreshPasskeySignIn();
 });
 window.addEventListener('pagehide', function() {

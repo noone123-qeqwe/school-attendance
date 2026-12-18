@@ -4,7 +4,9 @@
 @section('pageClass', 'face-registration-page')
 
 @section('content')
-<section class="biometric-flow-card bio-face-studio-grid" id="cameraFaceEnrollment" data-enrollment-url="{{ route('profile.face.enroll') }}"
+<section class="biometric-flow-card bio-face-studio-grid" id="cameraFaceEnrollment"
+    data-challenge-url="{{ route('profile.face.start') }}" data-approved="{{ !empty($hasFaceConsent) ? '1' : '0' }}"
+    data-replace="{{ $hasCameraFaceEnrollment ? '1' : '0' }}" data-enrollment-url="{{ route('profile.face.enroll') }}"
     @if($faceEnrollmentAvailable) data-guidance-url="{{ Vite::asset('resources/js/attendance-face-guidance.js') }}" @endif
     aria-labelledby="faceHeading" data-phase="idle">
     <div class="bio-visual">
@@ -29,10 +31,10 @@
             </span>
         </div>
         @if($faceEnrollmentAvailable)
-            <ol class="bio-steps face-pose-progress" aria-label="Face capture positions">
-                <li data-face-pose="front" aria-current="step"><span>1</span>Front</li>
-                <li data-face-pose="left"><span>2</span>Left</li>
-                <li data-face-pose="right"><span>3</span>Right</li>
+            <ol class="bio-steps face-pose-progress" aria-label="Registration progress">
+                <li data-face-step aria-current="step"><span>1</span>Scan</li>
+                <li data-face-step><span>2</span>Review</li>
+                <li data-face-step><span>3</span>Save</li>
             </ol>
         @endif
     </div>
@@ -58,23 +60,27 @@
                     <i class="bi {{ $hasCameraFaceEnrollment ? 'bi-check-circle-fill' : 'bi-dash-circle' }}" aria-hidden="true"></i>
                     {{ $hasCameraFaceEnrollment ? 'Enrolled' : 'Not Enrolled' }}
                 </span>
-                <div class="bio-enrollment-date-label">Enrollment date</div>
-                @if($hasCameraFaceEnrollment && $faceEnrollmentRecord?->updated_at)
-                    <time class="bio-enrollment-date" datetime="{{ $faceEnrollmentRecord->updated_at->toIso8601String() }}">{{ $faceEnrollmentRecord->updated_at->format('F j, Y') }}</time>
+                @if($hasCameraFaceEnrollment)
+                    <div class="bio-enrollment-date-label">Enrollment date</div>
+                    @if($faceEnrollmentRecord?->updated_at)
+                        <time class="bio-enrollment-date" datetime="{{ $faceEnrollmentRecord->updated_at->toIso8601String() }}">{{ $faceEnrollmentRecord->updated_at->format('F j, Y') }}</time>
+                    @else
+                        <span class="bio-enrollment-date">Date unavailable</span>
+                    @endif
                 @else
-                    <span class="bio-enrollment-date">{{ $hasCameraFaceEnrollment ? 'Date unavailable' : 'Not Enrolled' }}</span>
+                    <div class="bio-enrollment-date-label">Face sign-in is optional</div>
                 @endif
             </div>
         </section>
         @if($faceEnrollmentAvailable)
             <div class="bio-prep">
-                <p class="bio-intro">Look ahead, then turn slightly left and right. Your camera takes all three photos automatically.</p>
+                <p class="bio-intro">Look straight at the camera. We’ll capture three clear samples automatically.</p>
                 <ul class="bio-tips">
                     <li><i class="bi bi-sun" aria-hidden="true"></i>Face a light source to avoid shadows.</li>
                     <li><i class="bi bi-person-bounding-box" aria-hidden="true"></i>Keep both eyes visible and hold still.</li>
                 </ul>
                 @if($hasCameraFaceEnrollment)
-                    <p class="bio-notice">Saving a new scan will replace your current face profile.</p>
+                    <p class="bio-notice">Your current face stays registered until a new scan passes all checks.</p>
                 @endif
             </div>
             <p id="cameraFacePoseInstruction" tabindex="-1" aria-live="polite" class="bio-intro"></p>
@@ -83,13 +89,17 @@
 
             <div class="bio-consent-card">
                 <input type="checkbox" id="cameraFaceConsentCheckbox" value="1" {{ !empty($hasFaceConsent) ? 'checked' : '' }}>
-                <label for="cameraFaceConsentCheckbox">I consent to encrypted storage of my face photos and to liveness and face matching for attendance.</label>
+                <label for="cameraFaceConsentCheckbox">
+                    @if(empty($hasFaceConsent)) I am an adult and @endif I agree to store one encrypted face photo and template for sign-in, liveness and attendance checks.
+                    @if(empty($hasFaceConsent)) Minors need guardian consent recorded by the school. @endif
+                    You can ask your teacher to record attendance instead.
+                </label>
             </div>
             <div class="biometric-flow-actions">
                 <button type="button" id="cameraFaceStartBtn" class="flow-button flow-primary" disabled>
                     <i class="bi bi-camera" aria-hidden="true"></i> Start face scan
                 </button>
-                <button type="button" id="cameraFaceSaveBtn" hidden class="flow-button flow-primary">Register face</button>
+                <button type="button" id="cameraFaceSaveBtn" hidden class="flow-button flow-primary">{{ $hasCameraFaceEnrollment ? 'Replace saved face' : 'Register face' }}</button>
                 <button type="button" id="cameraFaceRetakeBtn" hidden class="flow-button">
                     <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Retake
                 </button>
@@ -98,7 +108,7 @@
                     <i class="bi bi-check-lg" aria-hidden="true"></i> Done
                 </a>
             </div>
-            <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Photos stay on this device until you register. They won’t appear on your public profile. <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Privacy Notice</a></span></p>
+            <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Samples stay here until you save. Your registered face is private. <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Privacy Notice</a></span></p>
         @else
             <p id="cameraFaceUnavailableNotice" class="bio-intro" role="status">Face registration is currently unavailable. Contact your administrator for help.</p>
             <a href="{{ route('settings.biometrics.fingerprint') }}" class="flow-button flow-primary"><i class="bi bi-fingerprint" aria-hidden="true"></i> Try fingerprint setup</a>

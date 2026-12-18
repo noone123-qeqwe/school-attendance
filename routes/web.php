@@ -396,6 +396,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/recovery/generate', [App\Http\Controllers\RecoveryCodeController::class, 'generate'])->middleware('throttle:10,1')->name('recovery.generate');
 
         // Profile Image Management (all authenticated roles)
+        Route::post('/profile/face-enrollment/challenge', [App\Http\Controllers\ProfilePhotoController::class, 'startFaceEnrollment'])->middleware('throttle:10,1,face-enrollment-start')->name('profile.face.start');
         Route::post('/profile/face-enrollment', [App\Http\Controllers\ProfilePhotoController::class, 'enrollFace'])->middleware('throttle:profile-photo')->name('profile.face.enroll');
         Route::post('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'update'])->middleware('throttle:profile-photo')->name('profile.image.update');
         Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.delete');

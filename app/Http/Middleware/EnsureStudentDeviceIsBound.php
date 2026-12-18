@@ -28,7 +28,9 @@ class EnsureStudentDeviceIsBound
         $facePayload = $request->input('biometric_method') === 'face'
             || $request->filled('face_descriptor')
             || $request->filled('live_frame')
-            || $request->filled('live_frames');
+            || $request->filled('live_frames')
+            || $request->filled('frames_by_index')
+            || $request->filled('face_challenge');
         $requiresRegisteredDevice = in_array($faceFactor, ['device', 'fingerprint_and_device'], true);
         if ($request->routeIs('qr.verify.complete', 'qr.confirm') && $facePayload && $requiresRegisteredDevice
             && app(\App\Services\FeatureFlagService::class)->enabled('feature.face_verification')
