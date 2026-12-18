@@ -35,17 +35,13 @@
     </defs>
 </svg>
 
-<div class="bg-scene" aria-hidden="true">
-    <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="bg-scene-photo">
-    <div class="bg-scene-scrim-radial"></div>
-    <div class="bg-scene-scrim-vertical"></div>
 </div>
 
 <div class="login-layout">
 <header class="login-topbar">
     <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="campus-photo" fetchpriority="high">
     <div class="login-topbar-brand">
-        <img src="{{ asset('images/logo.png') }}" alt="" class="login-topbar-crest">
+        <img src="{{ asset('images/logo.png') }}" alt="" class="glass-logo">
         <div class="login-topbar-copy">
             <div class="login-topbar-title">Smart Classroom Attendance</div>
             <div class="login-topbar-sub">Osme&ntilde;a Colleges Mobo &middot; Est. 1948</div>
@@ -54,6 +50,7 @@
     <div class="campus-caption">
         <span class="campus-meta">Mobo Campus &middot; Est. 1948</span>
         <div>Osme&ntilde;a Colleges</div>
+        <p class="campus-caption-subtitle">Your campus attendance portal</p>
     </div>
 </header>
 
@@ -325,15 +322,9 @@ if (document.readyState === 'loading') {
         <div class="glass-card-sheen" aria-hidden="true"></div>
         <div class="glass-card-inner">
         <header class="login-heading" aria-live="polite">
-            <div class="glass-logo-wrap">
-                <span class="glass-logo-glow" aria-hidden="true"></span>
-                <div class="glass-logo">
-                    <img src="{{ asset('images/logo.png') }}" alt="">
-                </div>
-            </div>
+            <div class="login-kicker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-shield-lock"/></svg><span>Student · Parent · Teacher portal</span></div>
             <h1 class="glass-title" id="loginTitle">Welcome back</h1>
-            <p class="glass-sub login-desktop" id="loginIntro">Sign in to your attendance portal.</p>
-            <p class="glass-sub login-mobile">Sign in with your Student ID, Email, or Mobile</p>
+            <p class="glass-sub" id="loginIntro">Sign in to your attendance portal.</p>
         </header>
 
         <!-- Errors -->
@@ -423,7 +414,7 @@ if (document.readyState === 'loading') {
                         </span>
                         <span class="fp-row-copy">
                             <span class="fp-row-label" id="fpLabel">Sign in with Biometrics</span>
-                            <span class="fp-row-description" id="fpRowHint"><span class="login-desktop">View available sign-in methods</span><span class="login-mobile">Use this device’s secure sign-in options</span></span>
+                            <span class="fp-row-description" id="fpRowHint">Use a secure sign-in option on this device.</span>
                         </span>
                         <svg class="fp-row-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>
                     </button>
@@ -458,8 +449,7 @@ if (document.readyState === 'loading') {
         </form>
 
         <div class="glass-link-row">
-            <span class="login-desktop">New here?</span><span class="login-mobile">Don't have an account?</span>
-            <a href="{{ route('register') }}"><span class="login-desktop">Create an account</span><span class="login-mobile">Register here</span></a>
+            New to the portal? <a href="{{ route('register') }}">Create an account</a>
         </div>
         </div>
     </div>
@@ -900,31 +890,14 @@ var loginTitle = document.getElementById('loginTitle');
 var loginIntro = document.getElementById('loginIntro');
 var defaultLoginTitle = loginTitle.textContent;
 var defaultLoginIntro = loginIntro.textContent;
-var mobileLogin = window.matchMedia('(width < 900px), (max-aspect-ratio: 11/10)');
-
-function syncLoginLayout() {
-    var mobile = mobileLogin.matches;
-    var back = document.getElementById('backToLoginBtn');
-    var submit = document.getElementById('recoverySubmitBtn');
-    idInput.placeholder = mobile ? 'e.g. 1234569' : 'ID, email, or mobile';
-    document.getElementById('recoveryIdentifier').placeholder = mobile ? 'Student ID, Email, or Mobile Number' : 'ID, email, or mobile';
-    document.getElementById('recoveryCode').placeholder = mobile ? 'Recovery Code (e.g. A1B2-C3D4)' : 'e.g. A1B2-C3D4';
-    back.textContent = mobile ? 'Back to login' : 'Back to sign in';
-    if (mobile) submit.before(back);
-    else submit.after(back);
-    loginTitle.textContent = !mobile && recoveryForm.style.display !== 'none' ? 'Account recovery' : defaultLoginTitle;
-}
-syncLoginLayout();
-mobileLogin.addEventListener('change', syncLoginLayout);
-
 function showSignInForm(recovering) {
     loginForm.style.display = recovering ? 'none' : 'block';
     recoveryForm.style.display = recovering ? 'block' : 'none';
-    loginTitle.textContent = recovering && !mobileLogin.matches ? 'Account recovery' : defaultLoginTitle;
+    loginTitle.textContent = recovering ? 'Account recovery' : defaultLoginTitle;
     loginIntro.textContent = recovering ? 'Sign in with one of your saved recovery codes.' : defaultLoginIntro;
     var recoveryId = document.getElementById('recoveryIdentifier');
     if (recovering) {
-        if (!mobileLogin.matches) recoveryId.value = idInput.value;
+        recoveryId.value = idInput.value;
         (recoveryId.value.trim() ? document.getElementById('recoveryCode') : recoveryId).focus();
     } else {
         document.getElementById('recoveryCode').value = '';
