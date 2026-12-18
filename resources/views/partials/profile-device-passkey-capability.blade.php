@@ -389,7 +389,7 @@ function ensureProfileConsentControl() {
     checkbox.className = 'pk-consent-checkbox';
 
     const text = document.createElement('span');
-    text.textContent = 'I consent to linking this device’s biometric sign-in to my account. It may use fingerprint or face recognition supported by my device. The school stores a verification key and device details; my biometric data stays on this device.';
+    text.textContent = 'I agree to link this device key to my account. Anyone authorized by this device can unlock the key. Sign-in also requires my account password. My fingerprint stays on the device.';
 
     wrapper.appendChild(checkbox);
     wrapper.appendChild(text);
@@ -526,6 +526,8 @@ async function registerDevicePasskey() {
     showPasskeyMessage('', 'info');
 
     try {
+        const currentPassword = await requestPasskeyPassword();
+        if (!currentPassword || signal.aborted) return;
         button.textContent = 'Preparing secure challenge\u2026';
         const start = await fetch('{{ route("webauthn.register.options") }}', {
             credentials: 'same-origin',
@@ -565,6 +567,7 @@ async function registerDevicePasskey() {
                 ...registration,
                 device_name: chosenName,
                 biometric_type: profileLastCapability?.biometricType || 'device_lock',
+                current_password: currentPassword,
                 consent_accepted: consent.checked
             })
         });
@@ -619,7 +622,7 @@ function formatPasskeyDate(iso) {
     }
 }
 
-function requestPasskeyRevokePassword(deviceLabel) {
+function requestPasskeyPassword(deviceLabel = null) {
     return new Promise((resolve) => {
         const dialog = document.createElement('dialog');
         dialog.className = 'pk-reauth-dialog';
@@ -632,10 +635,11 @@ function requestPasskeyRevokePassword(deviceLabel) {
         const title = document.createElement('h3');
         title.id = 'pkReauthTitle';
         title.className = 'pk-reauth-title';
-        title.textContent = 'Remove device biometrics';
+        const registering = deviceLabel === null;
+        title.textContent = registering ? 'Link this device' : 'Remove device biometrics';
         const desc = document.createElement('p');
         desc.className = 'pk-reauth-desc';
-        desc.textContent = `Enter your account password to remove "${deviceLabel}". This device will stop working for biometric sign-in until registered again.`;
+        desc.textContent = registering ? 'Confirm your account password before registering.' : `Enter your account password to remove "${deviceLabel}". This device will stop working for biometric sign-in until registered again.`;
         header.append(title, desc);
 
         const field = document.createElement('div');
@@ -661,7 +665,7 @@ function requestPasskeyRevokePassword(deviceLabel) {
         const confirmBtn = document.createElement('button');
         confirmBtn.type = 'submit';
         confirmBtn.className = 'pk-reauth-confirm';
-        confirmBtn.textContent = 'Verify & remove';
+        confirmBtn.textContent = registering ? 'Continue' : 'Verify & remove';
         actions.append(cancelBtn, confirmBtn);
 
         form.append(header, field, actions);
@@ -928,7 +932,7 @@ async function loadDevices() {
 
 async function removeDevice(credentialId, btn, deviceLabel) {
     const label = deviceLabel || 'this device';
-    const currentPassword = await requestPasskeyRevokePassword(label);
+    const currentPassword = await requestPasskeyPassword(label);
     if (!currentPassword) return;
 
     showPasskeyMessage('', 'info');

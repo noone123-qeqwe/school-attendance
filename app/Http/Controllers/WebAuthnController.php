@@ -31,6 +31,7 @@ class WebAuthnController extends Controller
 
     public function registerOptions(Request $request, WebauthnService $webauthn): JsonResponse
     {
+        $request->session()->forget('webauthn');
         $user = Auth::user();
         $options = $webauthn->registrationOptions($user);
 
@@ -42,6 +43,8 @@ class WebAuthnController extends Controller
         $user = Auth::user();
 
         $validated = $request->validate([
+            'user_id' => ['prohibited'],
+            'student_id' => ['prohibited'],
             'biometric_type' => ['nullable', 'in:fingerprint,face,device_lock'],
             'device_name' => ['nullable', 'string', 'max:80'],
             'consent_accepted' => ['nullable', 'boolean'],
@@ -61,6 +64,8 @@ class WebAuthnController extends Controller
                 'message' => 'Explicit consent is required before registering a device credential.',
             ], 422);
         }
+
+        $request->validate(['current_password' => ['required', 'string', 'max:1024', 'current_password:web']]);
 
         if ($request->has('face_descriptor') || $request->has('face_data')) {
             $audit->record($user, null, 'registration', 'failure', 'webauthn_registration', 'SECURE_FACE_CREDENTIAL_REQUIRED');
@@ -130,7 +135,7 @@ class WebAuthnController extends Controller
         }
 
         try {
-            $registration = DB::transaction(function () use ($webauthn, $user, $credential, $validated, $biometricType, $request, $audit): array {
+            $registration = $this->registerOnce($webauthn, $credentialId, $credential, function () use ($webauthn, $user, $credential, $validated, $biometricType, $request, $audit): array {
                 $stored = $webauthn->storeCredential($user, $credential, [
                     'device_name' => $validated['device_name'] ?? null,
                     'biometric_type' => $biometricType,
@@ -180,7 +185,7 @@ class WebAuthnController extends Controller
 
     public function loginOptions(Request $request, WebauthnService $webauthn): JsonResponse
     {
-        $request->session()->forget('webauthn.login');
+        $request->session()->forget('webauthn');
         $request->validate([
             'student_number' => ['nullable', 'string', 'max:255'],
             'identifier' => ['nullable', 'string', 'max:255'],
@@ -192,6 +197,7 @@ class WebAuthnController extends Controller
 
         $identifier = $this->resolveRequestIdentifier($request);
         $user = $identifier !== '' ? $this->findUserByIdentifier($identifier) : null;
+        $this->ensureCurrentAccount($request, $user);
 
         if ($identifier !== '' && (!$user || !$user->isActive())) {
             return $this->biometricUnavailableResponse();
@@ -218,6 +224,7 @@ class WebAuthnController extends Controller
         return response()->json($options + [
             'success' => true,
             'discoverable' => $user === null,
+            'requires_password' => true,
             'has_account_credentials' => $user !== null,
             'available_methods' => $this->availableMethodNames(),
             'face_login_enabled' => $this->faceLoginReady(),
@@ -236,8 +243,10 @@ class WebAuthnController extends Controller
 
     public function setupOptions(Request $request, WebauthnService $webauthn, AccountLockoutService $lockout): JsonResponse
     {
-        session()->forget(['webauthn.setup_user_id', 'webauthn.register_challenge']);
+        $request->session()->forget('webauthn');
         $request->validate([
+            'user_id' => ['prohibited'],
+            'student_id' => ['prohibited'],
             'student_number' => ['nullable', 'string', 'max:255'],
             'identifier' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'string', 'max:255'],
@@ -264,6 +273,7 @@ class WebAuthnController extends Controller
 
         $ip = $request->ip() ?: 'unknown';
         $user = $this->findUserByIdentifier($identifier);
+        $this->ensureCurrentAccount($request, $user);
         if ($lockout->isLocked($identifier, $ip) || ($user && $lockout->isUserLocked($user))) {
             $retrySeconds = max(
                 $lockout->getRemainingSeconds($identifier, $ip),
@@ -316,6 +326,8 @@ class WebAuthnController extends Controller
     public function setupRegister(Request $request, WebauthnService $webauthn, BiometricAuthenticationLogService $audit): JsonResponse
     {
         $validated = $request->validate([
+            'user_id' => ['prohibited'],
+            'student_id' => ['prohibited'],
             'credential_id' => ['nullable', 'string', 'max:2048'],
             'id' => ['nullable', 'string', 'max:2048'],
             'rawId' => ['nullable', 'string', 'max:2048'],
@@ -348,6 +360,7 @@ class WebAuthnController extends Controller
         }
 
         $user = User::find($userId);
+        $this->ensureCurrentAccount($request, $user);
         if (!$user || !$user->isActive()) {
             session()->forget(['webauthn.setup_user_id', 'webauthn.register_challenge']);
 
@@ -393,7 +406,7 @@ class WebAuthnController extends Controller
         }
 
         try {
-            $stored = DB::transaction(function () use ($webauthn, $user, $credential, $validated, $biometricType, $request, $audit): WebauthnCredential {
+            $stored = $this->registerOnce($webauthn, $credentialId, $credential, function () use ($webauthn, $user, $credential, $validated, $biometricType, $request, $audit): WebauthnCredential {
                 $stored = $webauthn->storeCredential($user, $credential, [
                     'device_name' => $validated['device_name'] ?? null,
                     'biometric_type' => $biometricType,
@@ -414,8 +427,7 @@ class WebAuthnController extends Controller
         $redirectUrl = $this->completeAuthenticatedLogin(
             $request,
             $user,
-            $request->input('qr_token'),
-            true
+            $request->input('qr_token')
         );
 
         return response()->json([
@@ -445,6 +457,7 @@ class WebAuthnController extends Controller
         $request->validate([
             'credential_id' => ['required', 'string', 'max:2048'],
             'assertion' => ['required', 'array'],
+            'current_password' => ['nullable', 'string', 'max:1024'],
             'assertion.id' => ['required', 'string', 'max:2048'],
             'assertion.response' => ['required', 'array'],
             'assertion.response.clientDataJSON' => ['required', 'string'],
@@ -541,9 +554,6 @@ class WebAuthnController extends Controller
                         break;
                     }
                 }
-            } elseif ($candidates->count() === 1) {
-                $dbCredential = $candidates->first();
-                $user = $dbCredential?->user;
             }
         }
 
@@ -555,6 +565,7 @@ class WebAuthnController extends Controller
             return $this->recordFailedWebauthnLogin($lockout, $audit, $lockoutKey, $ip, 'BIOMETRIC_UNAVAILABLE', 'Biometric sign-in could not be completed. Try again or use your password.', $submittedUser, $credentialId);
         }
 
+        $this->ensureCurrentAccount($request, $user);
         if ($lockout->isUserLocked($user)) {
             $audit->record($user, $credentialId, 'authentication', 'failure', 'webauthn_login', 'ACCOUNT_LOCKED');
             return $this->lockedAccountResponse($lockout->getRemainingSeconds($lockout->canonicalIdentifierForUser($user), $ip));
@@ -583,6 +594,23 @@ class WebAuthnController extends Controller
             ], 401)->header('Cache-Control', 'private, no-store');
         }
 
+        // A valid signature proves use of this key. Anyone authorized by a shared
+        // OS profile can unlock it, so require independent proof for this account.
+        $password = $request->input('current_password');
+        if (!is_string($password) || $password === '' || !Hash::check($password, $user->password)) {
+            $audit->record($user, $credentialId, 'authentication', 'failure', 'webauthn_login', 'ACCOUNT_VERIFICATION_FAILED');
+            $attempt = $lockout->recordFailedAttemptForUser($user, $lockoutKey, $ip);
+            if ($attempt['locked']) {
+                return $this->lockedAccountResponse($attempt['lockout_seconds']);
+            }
+
+            return response()->json([
+                'success' => false,
+                'code' => 'ACCOUNT_VERIFICATION_FAILED',
+                'message' => 'Check the password for this account and try device verification again.',
+            ], 401)->header('Cache-Control', 'private, no-store');
+        }
+
         $audit->record($user, $credentialId, 'authentication', 'success', 'webauthn_login');
 
         $lockout->clearForUser($user, $lockoutKey);
@@ -599,6 +627,7 @@ class WebAuthnController extends Controller
 
     public function faceLoginOptions(Request $request, AccountLockoutService $lockout)
     {
+        $request->session()->forget('webauthn');
         $request->validate([
             'identifier' => ['nullable', 'string', 'max:255'],
             'student_number' => ['nullable', 'string', 'max:255'],
@@ -628,6 +657,7 @@ class WebAuthnController extends Controller
         }
 
         $user = $this->findUserByIdentifier($identifier);
+        $this->ensureCurrentAccount($request, $user);
         if ($user && $lockout->isUserLocked($user)) {
             return $this->lockedAccountResponse(
                 $lockout->getRemainingSeconds($lockout->canonicalIdentifierForUser($user), $ip)
@@ -671,6 +701,7 @@ class WebAuthnController extends Controller
         }
 
         $user = $this->findUserByIdentifier($identifier);
+        $this->ensureCurrentAccount($request, $user);
         if (!$user || $lockout->isUserLocked($user) || !$this->canUseFaceLogin($user)) {
             return response()->json(['ok' => false, 'code' => 'FACE_CHALLENGE_INVALID'], 422);
         }
@@ -756,6 +787,7 @@ class WebAuthnController extends Controller
         }
 
         $user = $this->findUserByIdentifier($identifier);
+        $this->ensureCurrentAccount($request, $user);
         if ($user && $lockout->isUserLocked($user)) {
             return $this->lockedAccountResponse($lockout->getRemainingSeconds($lockout->canonicalIdentifierForUser($user), $ip));
         }
@@ -1039,6 +1071,22 @@ class WebAuthnController extends Controller
         ];
     }
 
+    private function registerOnce(WebauthnService $webauthn, string $id, array $credential, \Closure $store): mixed
+    {
+        $normalized = $webauthn->normalizeCredentialId($id);
+        foreach (['id', 'rawId'] as $field) {
+            if (isset($credential[$field]) && (!is_string($credential[$field])
+                || $webauthn->normalizeCredentialId($credential[$field]) !== $normalized)) {
+                throw new \RuntimeException('Mismatched credential identifiers.');
+            }
+        }
+
+        // The database uniqueness constraint is per user. Serialize the ownership
+        // check through commit across both registration routes and all accounts.
+        return Cache::lock('webauthn:register:'.hash('sha256', $normalized), 30)
+            ->block(5, fn () => DB::transaction($store));
+    }
+
     private function registrationFailureResponse(User $user, string $biometricType, \Throwable $e, string $logContext, BiometricAuthenticationLogService $audit, ?string $credentialId = null): JsonResponse
     {
         $msgLower = strtolower($e->getMessage());
@@ -1196,16 +1244,27 @@ class WebAuthnController extends Controller
         return route('home');
     }
 
-    private function completeAuthenticatedLogin(Request $request, User $user, ?string $qrToken = null, bool $strictStudentBind = false): string
+    private function ensureCurrentAccount(Request $request, ?User $target): void
     {
-        Auth::login($user, true);
+        if ($target && $request->user() && !$request->user()->is($target)) {
+            $request->session()->forget('webauthn');
+            abort(response()->json([
+                'success' => false,
+                'code' => 'ACCOUNT_SWITCH_REQUIRED',
+                'message' => 'Sign out of the current account before switching accounts.',
+            ], 409)->header('Cache-Control', 'private, no-store'));
+        }
+    }
+
+    private function completeAuthenticatedLogin(Request $request, User $user, ?string $qrToken = null): string
+    {
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
-        \App\Http\Middleware\AdminTwoFactor::clear($request);
         $request->session()->put('user_role', $user->role);
         $request->session()->put('login_timestamp', now()->toString());
 
         if ($user->isStudent()) {
-            app(DeviceBindingService::class)->bind($user, $request, $strictStudentBind);
+            app(DeviceBindingService::class)->bind($user, $request);
             $request->session()->save();
         }
 

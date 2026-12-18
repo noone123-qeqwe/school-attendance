@@ -163,8 +163,11 @@ test('browser verification waits for a fresh tap when account lookup consumes ac
     assert.equal(login.browserRequests.length, 1);
 });
 
-test('Android fingerprint sign-in checks DB first, targets internal platform authenticator, and submits assertion', async () => {
-    const login = createLogin();
+test('Android sign-in sends the password only to the account endpoint alongside the device assertion', async () => {
+    const login = createLogin({ loginOptionsReply: [200, {
+        success: true, challenge: 'DA0', rpId: 'attendance.example.test', requires_password: true,
+        allowCredentials: [{ type: 'public-key', id: credentialId, transports: ['internal', 'hybrid'] }]
+    }] });
     await login.context.handleBiometricLogin();
     // Chooser loads independent method availability without issuing a WebAuthn challenge yet.
     assert.equal(login.requests.length, 1);
@@ -181,7 +184,14 @@ test('Android fingerprint sign-in checks DB first, targets internal platform aut
     const optsReq = login.requests.find(({ url }) => url === '/webauthn.login.options');
     assert.ok(optsReq, 'Expected database-first login-options lookup');
     assert.equal(optsReq.body.identifier, identifier);
+    assert.equal(login.nativeRequests.length, 0);
+    assert.equal(login.modal.showPassword, true);
+    login.password.value = 'fixture-password';
+    login.modal.onPrimaryClick();
+    await settle();
+    assert.equal(login.password.value, '');
     assert.equal(login.nativeRequests.length, 1);
+    assert.doesNotMatch(JSON.stringify(login.nativeRequests), /fixture-password/);
     const request = login.nativeRequests[0];
     assert.equal(request.type, 'get');
     assert.equal(request.publicKey.challenge, 'DA0');
@@ -197,6 +207,8 @@ test('Android fingerprint sign-in checks DB first, targets internal platform aut
     await settle();
     const submitted = login.requests.find(({ url }) => url === '/webauthn.login');
     assert.equal(submitted.body.identifier, identifier);
+    assert.equal(submitted.body.current_password, 'fixture-password');
+    assert.equal(submitted.body.remember, false);
     assert.equal(submitted.body.biometric_method, 'device_lock');
     assert.equal(submitted.body.credential_id, credentialId);
     assert.deepEqual(submitted.body.assertion, {
@@ -415,13 +427,23 @@ test('native app shows registration and never offers or triggers a system saved-
         ['setup_device', 'face', 'password']);
 });
 
-test('an unfamiliar browser offers setup without asking the OS for a saved passkey', async () => {
-    const login = createLogin({ native: false, remembered: false });
+test('after logout a browser without local hints can still check this account’s allowed key', async () => {
+    const login = createLogin({ native: false, remembered: false, loginOptionsReply: [200, {
+        success: true, challenge: 'DA0', rpId: 'attendance.example.test', requires_password: true,
+        allowCredentials: [{ type: 'public-key', id: credentialId }]
+    }] });
     await login.context.startFingerprintWithIdentifier(identifier);
-    await settle();
+    assert.equal(login.modal.showPassword, true);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.methods.some(method => method.id === 'setup_device'), true);
-    assert.equal(login.modal.methods.some(method => method.id === 'saved_passkey'), false);
+    login.password.value = 'fixture-password';
+    login.modal.onPrimaryClick();
+    await settle();
+    assert.equal(login.password.value, '');
+    assert.equal(login.browserRequests.length, 1);
+    const options = login.browserRequests[0].publicKey;
+    assert.equal(options.allowCredentials.length, 1);
+    assert.equal(Buffer.from(options.allowCredentials[0].id).toString('base64url'), credentialId);
+    assert.equal(login.requests.some(({ url }) => url === '/webauthn.login'), false);
 });
 
 test('retrying fingerprint after cancellation fetches a fresh database challenge instead of reusing stale options', async () => {

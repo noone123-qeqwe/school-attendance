@@ -152,7 +152,7 @@ class PTController extends Controller
             ?: $request->input('user_password')
             ?: ''
         );
-        $remember = $request->has('remember') ? $request->boolean('remember') : true;
+        $remember = $request->boolean('remember');
         $lockoutService = app(\App\Services\AccountLockoutService::class);
 
         // 1. Check account lockout (both raw identifier and canonical resolved user ID)
@@ -360,7 +360,7 @@ class PTController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('login');
+        return redirect()->route('login')->with('clear_login_hints', true);
     }
 
     public function profile()

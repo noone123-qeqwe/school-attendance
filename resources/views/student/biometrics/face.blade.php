@@ -87,6 +87,14 @@
             <p id="cameraFaceStatus" class="biometric-flow-status" role="status"></p>
             @include('partials.camera-light-controls', ['cameraLightId' => 'cameraFaceLight', 'pushAssets' => true])
 
+            <div class="bio-field-group" id="cameraFacePasswordGroup">
+                <label for="cameraFacePassword">Password for {{ auth()->user()->student_number }}</label>
+                <div class="bio-input-wrap">
+                    <i class="bi bi-lock" aria-hidden="true"></i>
+                    <input id="cameraFacePassword" class="bio-text-input" type="password" required
+                        autocomplete="current-password" maxlength="1024" placeholder="Enter your account password">
+                </div>
+            </div>
             <div class="bio-consent-card">
                 <input type="checkbox" id="cameraFaceConsentCheckbox" value="1" {{ !empty($hasFaceConsent) ? 'checked' : '' }}>
                 <label for="cameraFaceConsentCheckbox">

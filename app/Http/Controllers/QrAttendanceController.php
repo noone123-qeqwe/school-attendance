@@ -2754,14 +2754,14 @@ class QrAttendanceController extends Controller
                 $authOptions['allowCredentials']
             ));
 
-            $cacheKey = "webauthn_qr_challenge_{$user->id}_{$session->id}";
+            $cacheKey = 'webauthn_qr_challenge:'.$session->id.':'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
             Cache::put($cacheKey, [
                 'challenge' => $challenge,
                 'allow_credential_ids' => $allowIds,
                 'issued_at' => now()->timestamp,
                 'expires_at' => now()->timestamp + self::QR_SCAN_BUFFER_SECONDS,
             ], self::QR_SCAN_BUFFER_SECONDS);
-            $scanKey = "webauthn_qr_scan_{$user->id}_".hash('sha256', $request->token);
+            $scanKey = 'webauthn_qr_scan:'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
             Cache::put($scanKey, $session->id, self::QR_SCAN_BUFFER_SECONDS);
             // Extend an existing scan admission (strictly bounded by ADMIT_MAX_WINDOW_SECONDS)
             // so retries issued late in the window do not fail mid-verification.
@@ -2839,7 +2839,7 @@ class QrAttendanceController extends Controller
             || $request->filled('face_challenge') || $request->filled('live_frames') || $request->filled('frames_by_index')
             || (is_array($credential) && (($credential['type'] ?? '') === 'face' || isset($credential['face_descriptor'])))
             || (is_string($rawCredential) && str_starts_with($rawCredential, 'face_desc_'));
-        $scanKey = "webauthn_qr_scan_{$user->id}_" . hash('sha256', $request->token);
+        $scanKey = 'webauthn_qr_scan:'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
         $startedSessionId = Cache::get($scanKey);
         $admittedId = app(FaceAttendanceChallenge::class)->admittedSession($request, $request->token);
         $signedQr = str_starts_with($request->token, 'aqr.')
@@ -2875,7 +2875,7 @@ class QrAttendanceController extends Controller
             ? (int) $cachedTokenMeta['rotated_at']
             : null;
         $tokenValidation = $signedQr ? ['valid' => true] : $session->validateCodeOrToken($request->token, null, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS, $cachedRotatedAt);
-        $cacheKey = "webauthn_qr_challenge_{$user->id}_{$session->id}";
+        $cacheKey = 'webauthn_qr_challenge:'.$session->id.':'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
         $startedScanValid = $startedSessionId && (int) $startedSessionId === (int) $session->id && Cache::has($cacheKey);
         if (!$tokenValidation['valid'] && !$startedScanValid) {
             return response()->json(['success' => false, 'message' => 'This QR code has expired (QR codes refresh every 15 seconds). Please scan the latest QR code displayed by your teacher.'], 422);
@@ -3406,7 +3406,7 @@ class QrAttendanceController extends Controller
         $challengeService = app(FaceAttendanceChallenge::class);
         $sessionId = $challengeService->admittedSession($request, $token);
         if ($sessionId <= 0) {
-            $sessionId = (int) Cache::get("webauthn_qr_scan_{$user->id}_" . hash('sha256', $token), 0);
+            $sessionId = (int) Cache::get('webauthn_qr_scan:'.$challengeService->bindingForAttendance($request), 0);
         }
         $session = $sessionId > 0 ? AttendanceSession::find($sessionId) : null;
         if (!$session || !$session->active || now()->gt($session->session_ends_at)) {

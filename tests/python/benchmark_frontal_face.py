@@ -45,10 +45,22 @@ def main():
     det, state = rt.detector(detector)
     rec, pad = rt.recognizer(sface), rt.pad(mn3)
     images = burst(args.skimage_wheel, "astronaut.png", (223, 120), 222)
-    other = burst(args.matplotlib_wheel, "grace_hopper.jpg", (268, 227), 425)[0]
+    other_images = burst(args.matplotlib_wheel, "grace_hopper.jpg", (268, 227), 425)
+    other = other_images[0]
     raw = list(map(jpeg, images))
     frames = [base64.b64encode(data).decode("ascii") for data in raw]
     reference = m.face_feature(raw[0], det, rec, "PROFILE", size_state=state)[0]
+    # Check reference selection in both directions, independently of liveness.
+    # Crops of a still photo are never evidence of successful authentication.
+    other_ref = m.face_feature(jpeg(other), det, rec, "PROFILE", size_state=state)[0]
+    for i, photos in enumerate((images, other_images), 1):
+        probe = m.face_feature(jpeg(photos[3]), det, rec, "PROFILE", size_state=state)[0]
+        for j, enrolled in enumerate((reference, other_ref), 1):
+            score = m.best_reference_score([enrolled], probe, rec)
+            print("probe", i, "reference", j, "cosine", round(score, 4))
+            if (score >= cfg["threshold"]) != (i == j):
+                raise RuntimeError("Unexpected fixture pair result")
+
     enrollment = dict(cfg, mode="enroll_frontal", frames_b64=frames[:3])
     verify = dict(cfg, mode="attendance", poses=["front"] * 5, frames_b64=frames[:5],
                   reference_embeddings=[m.encode_embedding(reference)])

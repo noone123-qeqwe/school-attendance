@@ -1387,8 +1387,10 @@ public class MainActivity extends AppCompatActivity {
         @android.webkit.JavascriptInterface
         public void setLastIdentifier(String identifier) {
             try {
-                if (identifier != null && !identifier.trim().isEmpty()) {
-                    android.content.SharedPreferences prefs = mContext.getSharedPreferences("app_device_binding", android.content.Context.MODE_PRIVATE);
+                android.content.SharedPreferences prefs = mContext.getSharedPreferences("app_device_binding", android.content.Context.MODE_PRIVATE);
+                if (identifier == null || identifier.trim().isEmpty()) {
+                    prefs.edit().remove("last_user_identifier").apply();
+                } else {
                     prefs.edit().putString("last_user_identifier", identifier.trim()).apply();
                 }
             } catch (Exception e) {}

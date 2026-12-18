@@ -251,11 +251,10 @@
     }
 
     function needsRegistrationChoice(options) {
+        // Browser storage is only a routing hint. After logout or on a new
+        // browser, let the authenticator check the server's account allow list.
+        if (!usesAndroid('get', options)) return false;
         var allowed = (options && options.allowCredentials) || [];
-        if (hasRememberedBrowserPasskey(allowed) && typeof navigator !== 'undefined' && typeof navigator.credentials?.get === 'function') {
-            return false;
-        }
-        if (!usesAndroid('get', options)) return true;
         return window.AndroidDeviceBridge?.matchesLocalPasskey?.(JSON.stringify(allowed)) === false;
     }
 

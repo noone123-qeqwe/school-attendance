@@ -358,7 +358,7 @@ async function loadDevices() {
     }
 }
 
-function requestCredentialRemovalPassword() {
+function requestCredentialPassword(registering = false) {
     return new Promise(resolve => {
         const dialog = document.createElement('dialog');
         dialog.setAttribute('aria-labelledby', 'credentialReauthTitle');
@@ -367,7 +367,7 @@ function requestCredentialRemovalPassword() {
             <form style="padding:22px;display:grid;gap:14px">
                 <div>
                     <h2 id="credentialReauthTitle" style="font-size:1.05rem;margin:0 0 6px">Confirm your password</h2>
-                    <p style="font-size:.9rem;color:var(--sf-text-secondary,#cbd5e1);margin:0">Enter your password to remove this device from your account.</p>
+                    <p style="font-size:.9rem;color:var(--sf-text-secondary,#cbd5e1);margin:0">${registering ? 'Confirm your account before linking this device.' : 'Enter your password to remove this device from your account.'}</p>
                 </div>
                 <label style="display:grid;gap:6px;font-size:.88rem" for="credentialReauthPassword">
                     Account password
@@ -376,7 +376,7 @@ function requestCredentialRemovalPassword() {
                 </label>
                 <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px">
                     <button type="button" data-reauth-cancel style="min-height:44px;cursor:pointer;border:1px solid var(--sf-border-strong,#475569);border-radius:9px;padding:9px 13px;background:transparent;color:inherit">Cancel</button>
-                    <button type="submit" style="min-height:44px;cursor:pointer;border:0;border-radius:9px;padding:9px 13px;background:#be123c;color:#fff;font-weight:700">Verify and revoke</button>
+                    <button type="submit" style="min-height:44px;cursor:pointer;border:0;border-radius:9px;padding:9px 13px;background:#be123c;color:#fff;font-weight:700">${registering ? 'Continue' : 'Verify and revoke'}</button>
                 </div>
             </form>`;
         const form = dialog.querySelector('form');
@@ -439,7 +439,7 @@ async function removeDevice(credentialId, btn) {
         })
         : window.confirm('Remove biometric sign-in from this device? It will stop working for sign-in and attendance until registered again.');
     if (!confirmed) return;
-    let currentPassword = await requestCredentialRemovalPassword();
+    let currentPassword = await requestCredentialPassword();
     if (!currentPassword) return;
     showDeviceActionStatus('');
     try {
@@ -523,6 +523,8 @@ async function beginDevicePasskeyRegistration() {
         }
 
         if (activeLabel) activeLabel.textContent = 'Connecting…';
+        const currentPassword = await requestCredentialPassword(true);
+        if (!currentPassword || controller.signal.aborted) return;
         if (statusTitle) statusTitle.textContent = 'Preparing biometric verification';
         if (statusText) statusText.textContent = 'Your device will ask you to verify your identity.';
         showRegistrationView('bioScanningView');
@@ -593,6 +595,7 @@ async function beginDevicePasskeyRegistration() {
                 ...registration,
                 device_name: chosenName,
                 biometric_type: lastCapabilityResult?.biometricType || 'device_lock',
+                current_password: currentPassword,
                 consent_accepted: isConsentSatisfied()
             })
         });
@@ -611,7 +614,7 @@ async function beginDevicePasskeyRegistration() {
         setBioRegistrationStage(4);
         const successDesc = document.getElementById('bioSuccessDesc');
         if (successDesc && result.device?.device_name) {
-            successDesc.textContent = `You can now use ${result.device.device_name} to sign in and check in for class.`;
+            successDesc.textContent = `Use ${result.device.device_name} with your account password to sign in. Attendance rules still apply.`;
         }
         showRegistrationView('bioSuccessView');
         focusBiometricHeading(document.getElementById('bioSuccessTitle'));

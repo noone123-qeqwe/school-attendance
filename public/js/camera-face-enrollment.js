@@ -18,6 +18,8 @@
         const guide = document.getElementById('cameraFaceGuide');
         const guideLabel = guide.querySelector('span');
         const done = document.getElementById('cameraFaceDone');
+        const password = document.getElementById('cameraFacePassword');
+        const passwordGroup = document.getElementById('cameraFacePasswordGroup');
         const consentCheckbox = document.getElementById('cameraFaceConsentCheckbox');
         const cameraState = document.getElementById('cameraState');
         const heading = document.getElementById('faceHeading');
@@ -52,6 +54,7 @@
             video.style.display = live ? 'block' : 'none';
             guide.style.display = live ? '' : 'none';
             canvas.style.display = review ? 'block' : 'none';
+            passwordGroup.hidden = name !== 'idle';
             start.hidden = name !== 'idle';
             start.disabled = !consentCheckbox.checked;
             save.hidden = !review;
@@ -101,17 +104,22 @@
 
         async function scan() {
             if (!consentCheckbox.checked || root.dataset.phase === 'saving') return;
+            if (!password.reportValidity()) return;
+            const proof = new URLSearchParams({ ...consent(), current_password: password.value });
+            password.value = '';
             reset();
             attempt = new AbortController();
             const { signal } = attempt;
             phase('opening');
-            status.textContent = 'Preparing your camera…';
+            status.textContent = 'Confirming your account…';
             timer = setTimeout(() => reset('The camera took too long to open. Check permission and try again.'), 30000);
             try {
                 if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera unavailable. Use a secure browser or ask your teacher for help.');
+                const challenge = await post(root.dataset.challengeUrl, proof, signal);
+                signal.throwIfAborted();
+                const issued = { ...challenge, startedAt: performance.now() };
+                status.textContent = 'Preparing your camera…';
                 const model = import(root.dataset.guidanceUrl).then(async mod => [mod, await mod.acquireDetector()]);
-                const challenge = post(root.dataset.challengeUrl, new URLSearchParams(consent()), signal)
-                    .then(data => ({ ...data, startedAt: performance.now() }));
                 const camera = navigator.mediaDevices.getUserMedia({
                     audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
                 }).then(async opened => {
@@ -130,7 +138,7 @@
                     }, { once: true });
                     await video.play();
                 });
-                const [[guidance, detector], issued] = await Promise.all([model, challenge, camera]);
+                const [[guidance, detector]] = await Promise.all([model, camera]);
                 signal.throwIfAborted();
                 if (!issued.id || issued.frame_count !== 3) throw new Error('Unable to prepare the scan. Refresh the page.');
                 ticket = issued;
@@ -217,6 +225,7 @@
             if (document.hidden && attempt && root.dataset.phase !== 'saving') reset('Camera closed. Start a new scan.');
         });
         window.addEventListener('pagehide', () => {
+            password.value = '';
             if (attempt) reset('Scan closed. Check your profile before trying again.');
         });
         phase('idle');

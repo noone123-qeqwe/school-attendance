@@ -131,21 +131,12 @@ class WebauthnService
         $publicKey = $this->coseKeyToPem($parsed['credential_public_key']);
         $variants = $this->credentialIdVariants($credentialId);
 
-        // Enforce global ownership and prevent duplicate registration across all active credentials.
-        $existingActive = WebauthnCredential::active()
-            ->whereIn('credential_id', $variants)
-            ->first();
-
-        if ($existingActive) {
-            if ($existingActive->user_id !== $user->id) {
-                Log::warning('WebAuthn cross-account credential registration blocked', [
-                    'requesting_user_id' => $user->id,
-                    'owner_user_id' => $existingActive->user_id,
-                    'credential_fingerprint' => hash('sha256', $credentialId),
-                ]);
-                throw new RuntimeException('This credential is already registered to another account.');
-            }
-
+        // Revocation disables a credential. It never transfers ownership.
+        $owners = WebauthnCredential::whereIn('credential_id', $variants)->lockForUpdate()->get();
+        if ($owners->contains(fn ($row) => (int) $row->user_id !== (int) $user->id)) {
+            throw new RuntimeException('This credential is already registered to another account.');
+        }
+        if ($owners->count() > 1 || ($owners->first() && !$owners->first()->revoked_at)) {
             throw new RuntimeException('This credential is already registered on your account.');
         }
 
@@ -170,11 +161,7 @@ class WebauthnService
         $userAgentSummary = $this->summarizeUserAgent($metadata['user_agent'] ?? null);
 
         // If this user previously revoked this exact credential ID, reactivate with the newly attested key material.
-        $revokedOwn = WebauthnCredential::where('user_id', $user->id)
-            ->whereNotNull('revoked_at')
-            ->whereIn('credential_id', $variants)
-            ->first();
-
+        $revokedOwn = $owners->first();
         $attributes = [
             'credential_id' => $credentialId,
             'public_key' => $publicKey,
@@ -188,6 +175,7 @@ class WebauthnService
             'user_agent_summary' => $userAgentSummary,
             'consent_given_at' => now(),
             'last_used_at' => now(),
+            'status' => 'active',
             'revoked_at' => null,
             'revoked_reason' => null,
         ];
@@ -273,6 +261,10 @@ class WebauthnService
 
         if ($credential->user_id !== $user->id) {
             throw new RuntimeException('This biometric credential belongs to a different account.');
+        }
+
+        if (WebauthnCredential::whereIn('credential_id', $variants)->where('user_id', '!=', $user->id)->exists()) {
+            throw new RuntimeException('Ambiguous device credential. Register a new credential.');
         }
 
         if ($credential->revoked_at !== null) {

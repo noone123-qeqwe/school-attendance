@@ -97,6 +97,7 @@ class PasskeySignInTest extends TestCase
         ));
 
         $this->withSession(['admin_2fa_verified' => true])->postJson(route('webauthn.login'), [
+            'current_password' => 'SyntheticPasskeyPassword!',
             'identifier' => $owner->email,
             'credential_id' => $id,
             'biometric_method' => $method,

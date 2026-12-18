@@ -54,7 +54,7 @@ class FaceAttendanceChallenge
     {
         $remaining = max(1, min(self::TTL_SECONDS, $session->session_ends_at->timestamp - now()->timestamp));
         $challenge = $this->buildChallenge($remaining);
-        Cache::put($this->key($request->user(), $session), [
+        Cache::put($this->attendanceTicketKey($request, $session), [
             'challenge' => $challenge,
             'binding' => $this->scanKey($request, $request->input('token')),
             'issued_at' => now()->getTimestampMs(),
@@ -71,9 +71,10 @@ class FaceAttendanceChallenge
             'user_id' => (int) $user->id,
             'challenge_hash' => hash('sha256', $challenge['id']),
         ]);
-        Cache::put($this->loginKey($user), [
+        $binding = $this->loginBinding($request);
+        Cache::put($this->loginKey($user).':'.$binding, [
             'challenge' => $challenge,
-            'binding' => $this->loginBinding($request),
+            'binding' => $binding,
             'user_id' => (int) $user->id,
             'issued_at' => now()->getTimestampMs(),
             'expires_at' => now()->addSeconds(self::TTL_SECONDS)->getTimestampMs(),
@@ -86,7 +87,7 @@ class FaceAttendanceChallenge
     public function consume(Request $request, AttendanceSession $session): ?array
     {
         return $this->consumeTicket(
-            $this->key($request->user(), $session),
+            $this->attendanceTicketKey($request, $session),
             $this->scanKey($request, $request->input('token')),
             $request->input('face_challenge')
         );
@@ -100,7 +101,7 @@ class FaceAttendanceChallenge
     public function inspect(Request $request, AttendanceSession $session): ?array
     {
         return $this->inspectTicket(
-            $this->key($request->user(), $session),
+            $this->attendanceTicketKey($request, $session),
             $this->scanKey($request, (string) $request->input('token', '')),
             $request->input('face_challenge')
         );
@@ -109,14 +110,12 @@ class FaceAttendanceChallenge
     /** Caller holds the per-account login verification lock. */
     public function consumeForLogin(Request $request, User $user): ?array
     {
-        $sessionState = $request->session()->pull('webauthn.face_login');
-        if (!is_array($sessionState) || (int) ($sessionState['user_id'] ?? 0) !== (int) $user->id) {
-            return null;
-        }
+        $binding = $this->verifiedLoginBinding($request, $user);
+        $request->session()->forget(['webauthn.face_login', 'webauthn.face_binding']);
 
-        return $this->consumeTicket(
-            $this->loginKey($user),
-            $this->loginBinding($request),
+        return $binding === null ? null : $this->consumeTicket(
+            $this->loginKey($user).':'.$binding,
+            $binding,
             $request->input('face_challenge'),
             (int) $user->id
         );
@@ -129,21 +128,26 @@ class FaceAttendanceChallenge
      */
     public function inspectForLogin(Request $request, User $user): ?array
     {
-        $sessionState = $request->session()->get('webauthn.face_login');
-        if (!is_array($sessionState) || (int) ($sessionState['user_id'] ?? 0) !== (int) $user->id) {
-            return null;
-        }
-        $binding = $this->peekLoginBinding($request);
-        if ($binding === null) {
-            return null;
-        }
+        $binding = $this->verifiedLoginBinding($request, $user);
 
-        return $this->inspectTicket(
-            $this->loginKey($user),
+        return $binding === null ? null : $this->inspectTicket(
+            $this->loginKey($user).':'.$binding,
             $binding,
             $request->input('face_challenge'),
             (int) $user->id
         );
+    }
+
+    private function verifiedLoginBinding(Request $request, User $user): ?string
+    {
+        $state = $request->session()->get('webauthn.face_login');
+        $id = $request->input('face_challenge');
+        if (!is_array($state) || (int) ($state['user_id'] ?? 0) !== (int) $user->id
+            || !is_string($id) || !hash_equals((string) ($state['challenge_hash'] ?? ''), hash('sha256', $id))) {
+            return null;
+        }
+
+        return $this->peekLoginBinding($request);
     }
 
     public function bindingForAttendance(Request $request): string
@@ -269,6 +273,12 @@ class FaceAttendanceChallenge
         }
 
         return $ticket['challenge']['poses'];
+    }
+
+    private function attendanceTicketKey(Request $request, AttendanceSession $session): string
+    {
+        // Keep the verification lock per account, but isolate tickets per signed-in browser and scan.
+        return $this->key($request->user(), $session).':'.$this->bindingForAttendance($request);
     }
 
     private function key(User $user, AttendanceSession $session): string

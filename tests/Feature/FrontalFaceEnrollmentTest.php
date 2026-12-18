@@ -42,7 +42,7 @@ class FrontalFaceEnrollmentTest extends TestCase
 
     private function ticket(array $data = self::ADULT): string
     {
-        $ticket = $this->postJson(route('profile.face.start'), $data)->assertOk()
+        $ticket = $this->postJson(route('profile.face.start'), $data + ['current_password' => 'Fixture!123'])->assertOk()
             ->assertJsonPath('frame_count', 3)->assertJsonPath('min_elapsed_ms', 3500)->json('id');
         $this->travel(4)->seconds();
 
@@ -97,7 +97,7 @@ class FrontalFaceEnrollmentTest extends TestCase
         $this->postJson(route('profile.face.start'), ['consent_accepted' => true])
             ->assertUnprocessable()->assertJsonPath('code', 'CONSENT_REQUIRED');
         $this->postJson(route('profile.face.enroll'), ['face_image' => $this->frames()[0]] + self::ADULT)->assertUnprocessable();
-        $ticket = $this->postJson(route('profile.face.start'), self::ADULT)->assertOk()->json('id');
+        $ticket = $this->postJson(route('profile.face.start'), self::ADULT + ['current_password' => 'Fixture!123'])->assertOk()->json('id');
         $body = ['face_challenge' => $ticket, 'face_images' => $this->frames()] + self::ADULT;
         $this->postJson(route('profile.face.enroll'), $body)->assertUnprocessable()->assertJsonPath('code', 'FACE_CHALLENGE_INVALID');
         $this->travel(71)->seconds();
@@ -141,7 +141,7 @@ class FrontalFaceEnrollmentTest extends TestCase
     public function test_teacher_cannot_start_student_camera_enrollment(): void
     {
         $this->account('teacher');
-        $this->postJson(route('profile.face.start'), self::ADULT)->assertForbidden();
+        $this->postJson(route('profile.face.start'), self::ADULT + ['current_password' => 'Fixture!123'])->assertForbidden();
         $this->postJson(route('profile.face.enroll'), self::ADULT)->assertForbidden();
     }
 }

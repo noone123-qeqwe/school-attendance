@@ -47,6 +47,9 @@ class AppServiceProvider extends ServiceProvider
         // Event listeners in app/Listeners are auto-discovered by Laravel; do not double-register them.
         Event::listen(\Illuminate\Auth\Events\Login::class, static function (\Illuminate\Auth\Events\Login $event): void {
             if ($event->guard === 'web' && app()->bound('request') && request()->hasSession()) {
+                // Session ID rotation alone retains pending challenges and previous device proofs.
+                request()->session()->forget(['webauthn', 'bound_device_hash', 'auth.password_confirmed_at']);
+                \App\Http\Middleware\AdminTwoFactor::clear(request());
                 request()->session()->put('auth_session_established_at', microtime(true));
             }
         });

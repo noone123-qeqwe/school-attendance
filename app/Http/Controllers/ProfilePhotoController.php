@@ -69,6 +69,8 @@ class ProfilePhotoController extends Controller
         $user = $request->user();
         abort_unless($user && $user->isStudent() && $user->isActive(), 403);
 
+        $request->validate(['user_id' => ['prohibited'], 'student_id' => ['prohibited']]);
+
         if (!app(FeatureFlagService::class)->enabled('feature.face_verification')) {
             return response()->json(['success' => false, 'code' => 'FACE_VERIFICATION_DISABLED',
                 'message' => 'Face registration is currently unavailable.'], 503);
@@ -87,6 +89,7 @@ class ProfilePhotoController extends Controller
             if ($version !== null && !$request->boolean('replace_existing')) {
                 return response()->json(['success' => false, 'message' => 'Confirm that you want to replace your saved face.'], 409);
             }
+            $request->validate(['current_password' => ['required', 'string', 'max:1024', 'current_password:web']]);
             if (!app(LiveProfileFaceMatcher::class)->attendanceReady()) {
                 return response()->json(['success' => false, 'message' => 'Camera checks are temporarily unavailable.'], 503);
             }

@@ -311,6 +311,8 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
                 ->assertSee($subject->code);
 
             // 6. Browser fetches WebAuthn QR verification challenge via POST /qr/verify-options
+            // Preserve the signed-in browser session across the JSON options and completion requests.
+            $this->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
             $verifyOpts = $this->withHeaders(['X-Device-Key' => $aliceDeviceKey])
                 ->postJson(route('qr.verify.options'), [
                     'token' => $token,
@@ -387,6 +389,10 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
                 ->get(route('qr.scan', ['token' => $token]))
                 ->assertOk()
                 ->assertSee('already clocked in', false);
+
+            // The teacher opens a separate session after the student's scan.
+            $this->post(route('logout'))->assertRedirect(route('login'));
+            $this->withCookie(config('session.cookie'), app('session')->getId());
 
             // 11. Teacher's live QR cockpit shows Alice Present (1/2 clocked in, 50% progress)
             $clockins = $this->asActor($teacher)

@@ -46,14 +46,14 @@
                 </div>
                 <div class="bio-consent-card">
                     <input type="checkbox" id="bioConsentCheckbox">
-                    <label for="bioConsentCheckbox">I agree to link this device to my account for sign-in and attendance verification.</label>
+                    <label for="bioConsentCheckbox">I agree to link this device to {{ auth()->user()->student_number }} for sign-in and attendance. Anyone authorized by this device can unlock its key.</label>
                 </div>
                 <button type="button" id="startBioBtn" class="flow-button flow-primary" aria-describedby="deviceBiometricStatus" disabled>
                     <i class="bi bi-shield-lock" id="startBioBtnIcon" aria-hidden="true"></i>
                     <span id="startBioBtnText">Register this device</span>
                 </button>
                 <p id="deviceBiometricStatus" class="sf-sr-only" role="status">Checking device compatibility…</p>
-                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your device keeps your fingerprint private. The school saves a public key and device details to verify future requests.</span></p>
+                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your fingerprint stays on the device. Sign-in also requires your password. On a borrowed phone, use camera face verification or your password instead.</span></p>
             </div>
         </div>
         <div id="bioScanningView" style="display:none" aria-live="polite">
@@ -68,7 +68,7 @@
         <div id="bioSuccessView" style="display:none" role="status">
             <i class="bi bi-check-circle bio-result" aria-hidden="true"></i>
             <h2 id="bioSuccessTitle">Device registered</h2>
-            <p class="bio-intro" id="bioSuccessDesc">You can now use this device to sign in and check in for class.</p>
+            <p class="bio-intro" id="bioSuccessDesc">Use this device with your password to sign in. Attendance rules still apply.</p>
             <div class="biometric-flow-actions">
                 <a href="{{ route('settings') }}#tab-biometrics" class="flow-button flow-primary">Done</a>
                 <button type="button" id="doneBioBtn" class="flow-button">Register another device</button>
