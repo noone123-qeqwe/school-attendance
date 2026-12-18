@@ -2008,32 +2008,35 @@ html.oc-vh-locked .login-layout {
     .auth-scene { padding-block: 14px; }
 }
 
-/* Keep the mobile login shell steady and scroll its contents only when needed. */
-@media (max-width: 899px), (pointer: coarse) {
-    html.login-page,
-    html.login-page > body,
-    html.login-page.oc-vh-locked.oc-scroll-page > body {
-        height: var(--oc-usable-h, var(--oc-stable-h, 100svh));
-        min-height: 0;
-        overflow: hidden;
-        overscroll-behavior: none;
-    }
-
-    html.login-page > body {
-        position: fixed;
-        inset: 0 0 auto;
-    }
-
-    html.login-page .login-layout {
-        height: 100%;
-        min-height: 0;
-        overflow-x: hidden;
-        overflow-y: auto;
-        overscroll-behavior: none;
-        scrollbar-width: none;
-    }
-
-    html.login-page .login-layout::-webkit-scrollbar { display: none; }
-    html.login-page .auth-scene,
-    html.login-page .login-footer { flex-shrink: 0; }
+/* Keep the login viewport steady and scroll only when the content cannot fit. */
+html.login-page,
+html.login-page > body,
+html.login-page.oc-vh-locked.oc-scroll-page > body {
+    height: var(--oc-usable-h, var(--oc-stable-h, 100svh));
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
 }
+
+html.login-page > body {
+    position: fixed;
+    inset: 0 0 auto;
+}
+
+html.login-page .login-layout,
+html.login-page.oc-vh-locked .login-layout {
+    height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: none;
+    scrollbar-width: none;
+}
+
+html.login-page .login-layout::-webkit-scrollbar { display: none; }
+html.login-page .auth-scene {
+    flex-shrink: 0;
+    overflow-y: visible;
+    scrollbar-gutter: auto;
+}
+html.login-page .login-footer { flex-shrink: 0; }
