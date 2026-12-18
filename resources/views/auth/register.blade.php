@@ -609,6 +609,42 @@
             clearFieldFeedback('role');
         }
 
+        function updateRoleGuidance(role) {
+            const guidance = {
+                student: {
+                    label: 'Student',
+                    title: 'Student account details',
+                    intro: 'Use your official 7-digit Student ID, then choose your year level and semester.'
+                },
+                parent: {
+                    label: 'Parent',
+                    title: 'Parent account details',
+                    intro: 'Create your own portal login first. You can securely link a student after sign-up.'
+                },
+                teacher: {
+                    label: 'Teacher',
+                    title: 'Teacher account details',
+                    intro: 'Enter your required employee ID. An administrator reviews teacher accounts before access.'
+                }
+            };
+            const selected = guidance[role] || {
+                title: 'Tell us about yourself',
+                intro: 'Add your name, choose an account type, and see the details you’ll need.'
+            };
+            const stepTitle = document.getElementById('registration-step-title');
+            const stepIntro = document.getElementById('registration-step-intro');
+            const continueButton = document.getElementById('btn-continue-step1');
+            const continueLabel = continueButton?.querySelector('.btn-text');
+            const actionLabel = selected.label ? `Continue as ${selected.label}` : 'Continue';
+
+            if (document.getElementById('step-1')?.classList.contains('active')) {
+                if (stepTitle) stepTitle.textContent = selected.title;
+                if (stepIntro) stepIntro.textContent = selected.intro;
+            }
+            if (continueLabel) continueLabel.textContent = actionLabel;
+            if (continueButton) continueButton.setAttribute('aria-label', actionLabel);
+        }
+
         function toggleFields(explicitRole) {
             const roleRadio = document.querySelector('input[name="role"]:checked');
             const role = explicitRole || (roleRadio ? roleRadio.value : null);
@@ -655,6 +691,8 @@
                 clearFieldFeedback('student_number');
             }
             if (!isTeacher) clearFieldFeedback('employee_id');
+
+            updateRoleGuidance(role);
         }
 
         // Full Name Auto-composition
@@ -1053,6 +1091,10 @@
             const nextStepEl = document.getElementById('step-' + step);
             if (nextStepEl) {
                 nextStepEl.classList.add('active');
+            }
+            if (step === 1) {
+                const selectedRole = document.querySelector('input[name="role"]:checked')?.value;
+                updateRoleGuidance(selectedRole);
             }
 
             // Smooth scroll to top of page so the card header clears the fixed top bar
