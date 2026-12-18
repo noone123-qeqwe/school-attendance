@@ -2330,6 +2330,32 @@ html.login-page .auth-scene {
 html.login-page .auth-scene::-webkit-scrollbar { display: none; }
 html.login-page .login-footer { margin: 0; }
 
+/* Keep the campus image independent of form scrolling and keyboard resizing. */
+html.login-page { position: relative; }
+html.login-page::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: max(var(--oc-bg-h-fallback, var(--oc-bg-h, 100vh)), var(--oc-stable-h, 100vh));
+    z-index: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(180deg, rgba(15, 8, 15, .69), rgba(24, 10, 16, .42) 48%, rgba(13, 9, 12, .68)),
+        url('/images/background.jpg') center center / cover no-repeat;
+}
+html.login-page > body { z-index: 1; background: transparent !important; }
+html.login-page .login-layout { background: transparent; }
+
+@media (max-width: 899px), (max-aspect-ratio: 11/10) {
+    html.login-page::before {
+        background:
+            linear-gradient(180deg, rgba(15, 8, 15, .76), rgba(24, 10, 16, .59) 48%, rgba(13, 9, 12, .72)),
+            url('/images/background.jpg') 43% center / cover no-repeat;
+    }
+}
+
 /* Give the mobile brand header its own row above the scrollable form. */
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {
     html.login-page .login-layout,
