@@ -677,6 +677,49 @@ class ParentBackendHardeningTest extends TestCase
         $this->assertFalse(Notification::where('user_id', $parentOptOut->id)->exists());
     }
 
+    public function test_qr_or_code_checkin_notifies_linked_parents_once(): void
+    {
+        $teacher = $this->createTeacher();
+        $subject = $this->createSubject($teacher);
+        $child = $this->createStudent();
+        $parentActive = $this->createParent(['notification_preferences' => ['push_notifications' => true]]);
+        $parentOptOut = $this->createParent(['notification_preferences' => ['push_notifications' => false]]);
+        $child->parents()->attach([$parentActive->id, $parentOptOut->id]);
+
+        $attendance = Attendance::create([
+            'user_id' => $child->id,
+            'subject_id' => $subject->id,
+            'subject_code' => $subject->code,
+            'subject_name' => $subject->name,
+            'date' => now('Asia/Manila')->toDateString(),
+            'time_in' => '07:42:00',
+            'status' => 'Present',
+            'excused' => false,
+        ]);
+
+        $listener = new SendParentAttendanceAlert();
+
+        // A generic/manual attendance event does not generate a QR/code notice.
+        $listener->handle(new AttendanceMarked($attendance));
+        $this->assertFalse(Notification::where('user_id', $parentActive->id)->exists());
+
+        // Both successful QR scans and code entry use this same opted-in event.
+        $event = new AttendanceMarked($attendance, notifyParentOnPresent: true);
+        $listener->handle($event);
+        $listener->handle($event);
+
+        $alert = Notification::where('user_id', $parentActive->id)->first();
+        $this->assertNotNull($alert);
+        $this->assertSame('checkin', $alert->type);
+        $this->assertSame($child->id, (int) $alert->related_user_id);
+        $this->assertSame($subject->code, $alert->subject_code);
+        $this->assertStringContainsString($child->name, $alert->message);
+        $this->assertStringContainsString($subject->name, $alert->message);
+        $this->assertStringContainsString('7:42 AM', $alert->message);
+        $this->assertSame(1, Notification::where('user_id', $parentActive->id)->count());
+        $this->assertFalse(Notification::where('user_id', $parentOptOut->id)->exists());
+    }
+
     public function test_send_parent_digests_skips_inactive_and_opted_out_parents(): void
     {
         Mail::fake();

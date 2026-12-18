@@ -26,8 +26,14 @@ class SendParentAttendanceAlert
     {
         $attendance = $event->attendance;
 
-        // Only alert for unexcused Absent or Late
-        if (!in_array($attendance->status, ['Absent', 'Late'], true) || $attendance->excused) {
+        // QR/code attendance explicitly opts in to a parent check-in alert.
+        // Keep existing absence/late alerts for all existing event sources.
+        $isCheckIn = $attendance->status === 'Present' && $event->notifyParentOnPresent;
+        if ($attendance->status === 'Present' && !$isCheckIn) {
+            return;
+        }
+
+        if (!$isCheckIn && (!in_array($attendance->status, ['Absent', 'Late'], true) || $attendance->excused)) {
             return;
         }
 
@@ -43,31 +49,47 @@ class SendParentAttendanceAlert
             ?? ($authUser && ($authUser->isTeacher() || $authUser->isAdmin()) ? $authUser->id : null);
         $subjectName = $attendance->subject ? $attendance->subject->name : $attendance->subject_code;
 
-        $type = $attendance->status === 'Absent' ? 'absence_alert' : 'late_alert';
+        $type = match ($attendance->status) {
+            'Absent' => 'absence_alert',
+            'Late' => 'late_alert',
+            default => 'checkin',
+        };
         $formattedDate = \Carbon\Carbon::parse($attendance->date)->format('M d, Y');
-        $parentMessage = "Your child, {$student->name}, was marked {$attendance->status} in {$subjectName} on {$formattedDate}.";
-        $studentMessage = "You were marked {$attendance->status} in {$subjectName} on {$formattedDate}.";
+        if ($isCheckIn) {
+            $checkInTime = $attendance->time_in
+                ? \Carbon\Carbon::parse($attendance->time_in)->format('g:i A')
+                : 'the recorded class time';
+            $parentMessage = "Your child, {$student->name}, checked in to {$subjectName} at {$checkInTime} on {$formattedDate}.";
+            $studentMessage = "You checked in to {$subjectName} at {$checkInTime} on {$formattedDate}.";
+        } else {
+            $parentMessage = "Your child, {$student->name}, was marked {$attendance->status} in {$subjectName} on {$formattedDate}.";
+            $studentMessage = "You were marked {$attendance->status} in {$subjectName} on {$formattedDate}.";
+        }
 
         $dedupeWindowStart = now()->subMinutes(5);
 
-        // Create the notification for the student (avoid duplicating recent Attendance::saved absence alerts)
-        $studentAlreadyNotified = Notification::where('user_id', $student->id)
-            ->where('type', $type)
-            ->where('subject_code', $attendance->subject_code)
-            ->whereLike('message', "%{$formattedDate}%", caseSensitive: false)
-            ->where('created_at', '>=', $dedupeWindowStart)
-            ->exists();
+        // Existing absence/late notices also go to the student. A successful
+        // check-in confirmation is parent-facing; the student already sees the
+        // success response in the QR/code flow.
+        if (!$isCheckIn) {
+            $studentAlreadyNotified = Notification::where('user_id', $student->id)
+                ->where('type', $type)
+                ->where('subject_code', $attendance->subject_code)
+                ->whereLike('message', "%{$formattedDate}%", caseSensitive: false)
+                ->where('created_at', '>=', $dedupeWindowStart)
+                ->exists();
 
-        if (!$studentAlreadyNotified) {
-            Notification::create([
-                'user_id' => $student->id,
-                'sent_by' => $teacherId,
-                'type' => $type,
-                'subject_code' => $attendance->subject_code,
-                'message' => $studentMessage,
-                'is_read' => false,
-            ]);
-            SidebarComposer::forgetStudentCache((int) $student->id);
+            if (!$studentAlreadyNotified) {
+                Notification::create([
+                    'user_id' => $student->id,
+                    'sent_by' => $teacherId,
+                    'type' => $type,
+                    'subject_code' => $attendance->subject_code,
+                    'message' => $studentMessage,
+                    'is_read' => false,
+                ]);
+                SidebarComposer::forgetStudentCache((int) $student->id);
+            }
         }
 
         // Create the notification for each active linked parent/guardian

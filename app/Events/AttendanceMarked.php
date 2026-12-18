@@ -17,12 +17,16 @@ class AttendanceMarked
 
     public $attendance;
 
+    /** Whether a Present record came from a student QR/code check-in flow. */
+    public bool $notifyParentOnPresent;
+
     /**
      * Create a new event instance.
      */
-    public function __construct(Attendance $attendance)
+    public function __construct(Attendance $attendance, bool $notifyParentOnPresent = false)
     {
         $this->attendance = $attendance;
+        $this->notifyParentOnPresent = $notifyParentOnPresent;
     }
 
     /**

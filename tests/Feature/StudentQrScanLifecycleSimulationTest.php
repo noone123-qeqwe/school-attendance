@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\ClassSchedule;
 use App\Models\Course;
 use App\Models\Department;
+use App\Models\Notification;
 use App\Models\PeerFaceEnrollment;
 use App\Models\Schedule;
 use App\Models\Section;
@@ -223,6 +224,14 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             $subject = $env['subject'];
             /** @var User $alice */
             $alice = $env['students'][0];
+            $aliceParent = User::forceCreate([
+                'name' => 'Guardian for Alice',
+                'email' => 'guardian.alice@example.test',
+                'password' => Hash::make('GuardianPass#2026'),
+                'role' => 'parent',
+                'is_active' => true,
+            ]);
+            $alice->parents()->attach($aliceParent->id);
 
             // Production default: biometric verification required!
             Setting::set('require_biometric', '1');
@@ -377,6 +386,12 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
                 'date' => now('Asia/Manila')->toDateString(),
                 'status' => 'Present',
             ]);
+            $this->assertDatabaseHas('notifications', [
+                'user_id' => $aliceParent->id,
+                'related_user_id' => $alice->id,
+                'type' => 'checkin',
+                'subject_code' => $subject->code,
+            ]);
 
             // 9. Replaying the exact same WebAuthn assertion fails (challenge consumed & sign_count not incremented)
             $this->withHeaders(['X-Device-Key' => $aliceDeviceKey])
@@ -421,6 +436,23 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             $subject = $env['subject'];
             [$s1, $s2, $s3, $s4, $s5] = $env['students'];
 
+            $qrParent = User::forceCreate([
+                'name' => 'Guardian QR',
+                'email' => 'guardian.qr@example.test',
+                'password' => Hash::make('GuardianPass#2026'),
+                'role' => 'parent',
+                'is_active' => true,
+            ]);
+            $codeParent = User::forceCreate([
+                'name' => 'Guardian Code',
+                'email' => 'guardian.code@example.test',
+                'password' => Hash::make('GuardianPass#2026'),
+                'role' => 'parent',
+                'is_active' => true,
+            ]);
+            $s1->parents()->attach($qrParent->id);
+            $s3->parents()->attach($codeParent->id);
+
             Setting::set('require_biometric', '0');
             Setting::flushCache();
 
@@ -459,6 +491,12 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
                 'accuracy' => 9,
                 'location_timestamp_ms' => now()->getTimestampMs(),
             ])->assertOk()->assertJsonPath('status', 'Present');
+            $this->assertDatabaseHas('notifications', [
+                'user_id' => $qrParent->id,
+                'related_user_id' => $s1->id,
+                'type' => 'checkin',
+                'subject_code' => $subject->code,
+            ]);
 
             // Format 2: Student 2 scans a JSON QR payload
             $this->asActor($s2)->withHeaders(['X-Device-Key' => $devices[$s2->id]])->postJson(route('qr.scan.direct'), [
@@ -479,6 +517,12 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
                 'location_timestamp_ms' => now()->getTimestampMs(),
             ])->assertOk()->assertJsonPath('status', 'Present');
             $this->assertSame('code', Attendance::where('user_id', $s3->id)->value('method'));
+            $codeAlert = Notification::where('user_id', $codeParent->id)
+                ->where('related_user_id', $s3->id)
+                ->where('type', 'checkin')
+                ->first();
+            $this->assertNotNull($codeAlert);
+            $this->assertStringContainsString('checked in to ' . $subject->name, $codeAlert->message);
 
             // Teacher rotates token after 15 seconds
             Carbon::setTestNow($clock->copy()->addSeconds(15));

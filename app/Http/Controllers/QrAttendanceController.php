@@ -3324,7 +3324,7 @@ class QrAttendanceController extends Controller
             app(BiometricVerificationAuditService::class)->record($user, $request, (int) $session->id, true, '');
         }
 
-        event(new \App\Events\AttendanceMarked($attendance));
+        event(new \App\Events\AttendanceMarked($attendance, notifyParentOnPresent: true));
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
 
         // Broadcast a real-time update to the teacher dashboard / live attendance monitor & assistant session.
@@ -4252,7 +4252,7 @@ class QrAttendanceController extends Controller
             ], $checkedIn ? 200 : 409, $noStore);
         }
 
-        event(new \App\Events\AttendanceMarked($attendance));
+        event(new \App\Events\AttendanceMarked($attendance, notifyParentOnPresent: true));
         \App\View\Composers\SidebarComposer::forgetStudentCache((int) $user->id);
 
         // 6. Broadcast Real-Time Update to Teacher & Assistant Live Monitor using canonical SubjectRosterService
