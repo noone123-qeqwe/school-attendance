@@ -31,17 +31,18 @@
             "min_supported_version": null
         },
         "android": {
-            "version": "9.1.26",
-            "version_code": 20943,
+            "version": "9.1.27",
+            "version_code": 20944,
             "min_version_code": null,
             "min_supported_version": null,
             "priority": "minor",
             "download_url": "/download/apk",
-            "sha256": "e92640034718bc04d160f82a11e8c420a14f3a7b30b511f624522bafab03ee6b",
-            "size_bytes": 5405480,
+            "sha256": "9cb248dd1d3ac5f8c05569c5db8fb03806dd8f2aeec89a64b9804aedc41edf5c",
+            "size_bytes": 4349991,
             "signing_cert_sha256": "A9764C0152CE3110E79DE0DEA9F6AC32F19781F20E09E682A9D2F0C507109983",
             "distribution": "direct",
             "release_notes": [
+                "Fingerprint-only sign-in through the native Android app with account-bound security keys.",
                 "Background update detection, resumable verified downloads, and safe in-place updates."
             ]
         },

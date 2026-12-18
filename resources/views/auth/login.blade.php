@@ -2683,8 +2683,13 @@ async function openBiometricSignInChoices(identifier) {
             && fingerprintCapabilities.hasEnrolledFingerprints === true
         );
         var fingerprintAvailabilityNote = '';
+        var nativeAndroidApp = capability?.platform?.nativeApp === true;
         if (fingerprintReady) {
             fingerprintAvailabilityNote = 'Fingerprint sensor and enrollment detected. This option sends a fingerprint-only request to Android and requires the fingerprint to unlock this account’s strong security key.';
+        } else if (!fingerprintCapabilities && nativeAndroidApp && capability?.reason === 'update-app') {
+            fingerprintAvailabilityNote = 'Smart Attendance Android app detected, but this installed APK does not include the native fingerprint sign-in bridge. Install an Android release that includes fingerprint support, then reopen the app.';
+        } else if (!fingerprintCapabilities && nativeAndroidApp) {
+            fingerprintAvailabilityNote = 'Smart Attendance Android app detected, but it could not read native fingerprint capabilities. Close and reopen the app, then try again.';
         } else if (!fingerprintCapabilities) {
             fingerprintAvailabilityNote = 'This browser cannot inspect fingerprint hardware. Open the Smart Attendance Android app to check fingerprint-only sign-in.';
         } else if (fingerprintCapabilities.fingerprintHardwareKnown && !fingerprintCapabilities.fingerprintHardwarePresent) {

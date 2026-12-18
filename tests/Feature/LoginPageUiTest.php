@@ -96,6 +96,9 @@ class LoginPageUiTest extends TestCase
         $response->assertSee('fingerprintEnrollmentKnown', false);
         $response->assertSee('enroll biometrics in Account Settings', false);
         $response->assertSee('Android reports fingerprint hardware', false);
+        $response->assertSee('capability?.platform?.nativeApp === true', false);
+        $response->assertSee('this installed APK does not include the native fingerprint sign-in bridge', false);
+        $response->assertSee('This browser cannot inspect fingerprint hardware', false);
         $response->assertSee("startFingerprintWithIdentifier(identifier, 'fingerprint')", false);
         $response->assertSee('verifyFingerprint(opts, attemptObj.signal, authenticationMethod)', false);
         $this->assertStringNotContainsString('this platform does not identify fingerprint-only sign-in', $response->getContent());

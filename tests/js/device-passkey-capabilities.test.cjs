@@ -612,7 +612,10 @@ test('native Android APK reports update-app instead of falling back to WebView W
         credentials
     });
     assert.equal((await withoutBridge.check('create')).reason, 'update-app');
-    assert.equal((await withoutBridge.check('get')).reason, 'update-app');
+    const nativeAppNeedsUpdate = await withoutBridge.check('get');
+    assert.equal(nativeAppNeedsUpdate.reason, 'update-app');
+    assert.equal(nativeAppNeedsUpdate.platform.nativeApp, true);
+    assert.equal(nativeAppNeedsUpdate.androidBridge, false);
     await assert.rejects(
         withoutBridge.registerFingerprint({ challenge: 'AQI', rp: { id: 'example.test', name: 'Attendance' }, user: { id: 'AQI' } }),
         { name: 'NotSupportedError' }
