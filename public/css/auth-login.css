@@ -1674,6 +1674,7 @@
     height: auto;
     padding: calc(88px + var(--sat)) max(16px, var(--sar)) calc(14px + var(--sab)) max(16px, var(--sal));
     background:
+        linear-gradient(to bottom, rgba(0, 0, 0, .38), transparent 160px),
         linear-gradient(180deg, rgba(10, 70, 117, .32) 0%, rgba(8, 58, 98, .26) 36%, rgba(17, 22, 24, .42) 68%, rgba(8, 39, 23, .34) 100%),
         url('/images/background.jpg') center center / cover fixed no-repeat;
 }
@@ -1695,7 +1696,7 @@ html.oc-vh-locked .login-layout {
     min-height: calc(78px + var(--sat));
     padding: calc(12px + var(--sat)) max(22px, var(--sar)) 10px max(22px, var(--sal));
     overflow: visible;
-    background: linear-gradient(180deg, rgba(5, 30, 52, .44), rgba(5, 30, 52, 0));
+    background: transparent;
     pointer-events: none;
 }
 
