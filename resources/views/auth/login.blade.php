@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="oc-scroll-page">
+<html lang="en" class="oc-scroll-page login-page">
 <head>
     @include('partials.alert-banner-assets')
     <meta charset="utf-8">
