@@ -71,7 +71,7 @@ class LoginPageUiTest extends TestCase
         $this->assertSame(1, $xpath->query('.//button[@type="button" and @id="backToLoginBtn"]', $form)->length);
     }
 
-    public function test_biometric_choices_separate_face_and_fingerprint_without_mislabeling_generic_prompts(): void
+    public function test_biometric_choices_keep_face_and_fingerprint_separate_and_use_native_fingerprint_capabilities(): void
     {
         $response = $this->get(route('login'))->assertOk();
         $response->assertSee('id="bioModalMethodsWrap"', false);
@@ -80,8 +80,12 @@ class LoginPageUiTest extends TestCase
         $response->assertSee('id="bioFaceCameraVideo"', false);
         $response->assertSee("faceOption.name = 'Face Verification'", false);
         $response->assertSee("name: 'Fingerprint Verification'", false);
-        $response->assertSee('platform does not identify fingerprint-only sign-in', false);
-        $response->assertSee('disabled: true', false);
+        $response->assertSee('supportsFingerprintOnlyAuthentication', false);
+        $response->assertSee('fingerprintEnrollmentKnown', false);
+        $response->assertSee('Android reports fingerprint hardware', false);
+        $response->assertSee("startFingerprintWithIdentifier(identifier, 'fingerprint')", false);
+        $response->assertSee('verifyFingerprint(opts, attemptObj.signal, authenticationMethod)', false);
+        $this->assertStringNotContainsString('this platform does not identify fingerprint-only sign-in', $response->getContent());
         $response->assertSee('if (method.disabled) return;', false);
         $response->assertSee('showChoices(choiceMessage, [faceOption, fingerprintOption])', false);
         $response->assertSee("secondaryBtnText: 'Use password'", false);

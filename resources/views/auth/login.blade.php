@@ -2188,7 +2188,7 @@ function showMissingDeviceKey(identifier, options) {
     });
 }
 
-async function startFingerprintWithIdentifier(identifier) {
+async function startFingerprintWithIdentifier(identifier, authenticationMethod) {
     if (biometricRedirectStarted || isBioPending) return;
     var resolvedIdentifier = (identifier || (idInput ? idInput.value : '') || '').trim();
     if (!resolvedIdentifier) {
@@ -2227,14 +2227,16 @@ async function startFingerprintWithIdentifier(identifier) {
         if (opts.requires_password || window.DevicePasskeys.needsTap('get', opts)) {
             var readyAt = performance.now();
             openBiometricModal({
-                title: copy.passkeyVerifyTitle,
-                headerIcon: copy.passkeyIcon,
+                title: authenticationMethod === 'fingerprint' ? 'Verify fingerprint' : copy.passkeyVerifyTitle,
+                headerIcon: authenticationMethod === 'fingerprint' ? 'bi-fingerprint' : copy.passkeyIcon,
                 identifier: resolvedIdentifier,
                 message: opts.requires_password
-                    ? 'Enter the password for this account, then verify on the device. A shared sensor can accept more than one person.'
-                    : copy.passkeyVerifyMessage,
+                    ? 'Enter the password for this account, then use its enrolled fingerprint. Face unlock and device PIN are not used for this option.'
+                    : (authenticationMethod === 'fingerprint'
+                        ? 'Use the enrolled fingerprint to unlock this account’s strong security key. Face unlock and device PIN are not used.'
+                        : copy.passkeyVerifyMessage),
                 showPassword: Boolean(opts.requires_password),
-                primaryBtnText: copy.passkeyBtnLabel,
+                primaryBtnText: authenticationMethod === 'fingerprint' ? 'Verify with fingerprint' : copy.passkeyBtnLabel,
                 secondaryBtnText: 'Use password only',
                 showCancelBtn: true,
                 onPrimaryClick: function() {
@@ -2247,14 +2249,14 @@ async function startFingerprintWithIdentifier(identifier) {
                     }
                     var password = opts.requires_password ? field.value : undefined;
                     if (field) field.value = '';
-                    if (performance.now() - readyAt > 45000) startFingerprintWithIdentifier(resolvedIdentifier);
-                    else performBiometricLogin(resolvedIdentifier, opts, password);
+                    if (performance.now() - readyAt > 45000) startFingerprintWithIdentifier(resolvedIdentifier, authenticationMethod);
+                    else performBiometricLogin(resolvedIdentifier, opts, password, authenticationMethod);
                 },
                 onSecondaryClick: closeBiometricModalAndFocusPassword
             });
             return;
         }
-        performBiometricLogin(resolvedIdentifier, opts);
+        performBiometricLogin(resolvedIdentifier, opts, undefined, authenticationMethod);
     } catch (err) {
         if (!isStaleBiometricAttempt(attemptObj)) handleBiometricSignInError(err, resolvedIdentifier, null);
     }
@@ -2568,6 +2570,7 @@ async function openBiometricSignInChoices(identifier) {
             onMethodSelect: function(method) {
                 if (method.disabled) return;
                 if (method.id === 'face') startFaceVerificationLogin(identifier);
+                else if (method.id === 'fingerprint') startFingerprintWithIdentifier(identifier, 'fingerprint');
             }
         });
     }
@@ -2584,18 +2587,47 @@ async function openBiometricSignInChoices(identifier) {
                 : 'Unavailable: face verification is not enabled for this account.';
         }
 
+        var fingerprintCapabilities = capability?.nativeBiometricCapabilities;
+        var fingerprintReady = Boolean(
+            capability?.androidBridge === true
+            && fingerprintCapabilities?.supportsFingerprintOnlyAuthentication === true
+            && fingerprintCapabilities.fingerprintHardwarePresent === true
+            && fingerprintCapabilities.fingerprintEnrollmentKnown === true
+            && fingerprintCapabilities.hasEnrolledFingerprints === true
+        );
+        var fingerprintAvailabilityNote = '';
+        if (fingerprintReady) {
+            fingerprintAvailabilityNote = 'Fingerprint sensor and enrollment detected. This option sends a fingerprint-only request to Android and requires the fingerprint to unlock this account’s strong security key.';
+        } else if (!fingerprintCapabilities) {
+            fingerprintAvailabilityNote = 'This browser cannot inspect fingerprint hardware. Open the Smart Attendance Android app to check fingerprint-only sign-in.';
+        } else if (fingerprintCapabilities.fingerprintHardwareKnown && !fingerprintCapabilities.fingerprintHardwarePresent) {
+            fingerprintAvailabilityNote = 'Android reports that this device has no fingerprint sensor.';
+        } else if (fingerprintCapabilities.fingerprintHardwarePresent && fingerprintCapabilities.fingerprintEnrollmentKnown && !fingerprintCapabilities.hasEnrolledFingerprints) {
+            fingerprintAvailabilityNote = 'Fingerprint hardware is present, but Android reports no enrolled fingerprints. Add one in Android Settings.';
+        } else if (fingerprintCapabilities.fingerprintHardwarePresent && !fingerprintCapabilities.fingerprintEnrollmentKnown) {
+            fingerprintAvailabilityNote = 'Android reports fingerprint hardware, but could not confirm whether a fingerprint is enrolled.';
+        } else if (fingerprintCapabilities.fingerprintHardwarePresent && !fingerprintCapabilities.supportsFingerprintOnlyAuthentication) {
+            fingerprintAvailabilityNote = 'Android reports fingerprint hardware, but this app version cannot start fingerprint-only authentication. Update the app to use this option.';
+        } else {
+            fingerprintAvailabilityNote = 'Fingerprint-only sign-in could not be confirmed on this device. Use face verification or your password.';
+        }
+
         var fingerprintOption = {
             id: 'fingerprint',
             name: 'Fingerprint Verification',
-            desc: 'Use your device’s supported fingerprint sensor to sign in securely.',
+            desc: fingerprintReady
+                ? 'Verify with the fingerprint enrolled on this Android device.'
+                : 'Use the fingerprint enrolled on this Android device to sign in.',
             icon: 'bi-fingerprint',
             accentClass: 'bio-method-icon-box--fingerprint',
-            disabled: true,
-            availabilityNote: 'Unavailable: this platform does not identify fingerprint-only sign-in. Its device prompt may use another biometric or a PIN.'
+            disabled: !fingerprintReady,
+            availabilityNote: fingerprintAvailabilityNote
         };
         var choiceMessage = cameraFaceSupported
-            ? 'Choose a verification method. Face scans are checked against the selected account. Fingerprint-only sign-in is not exposed by this platform.'
-            : 'Face verification is unavailable here, and this platform does not identify fingerprint-only sign-in. Use your password to continue.';
+            ? 'Choose a verification method. Face scans are checked against the selected account. Fingerprint verification sends Android a fingerprint-only request and uses the selected account’s security key.'
+            : (fingerprintReady
+                ? 'Face verification is unavailable here. Use the enrolled fingerprint linked to this Android device, or choose your password.'
+                : 'Face verification and fingerprint-only sign-in are unavailable here. Use your password to continue.');
 
         showChoices(choiceMessage, [faceOption, fingerprintOption]);
     }
@@ -2623,16 +2655,21 @@ async function openBiometricSignInChoices(identifier) {
     }
 }
 
-async function performBiometricLogin(studentNumber, opts, password) {
+async function performBiometricLogin(studentNumber, opts, password, authenticationMethod) {
     if (biometricRedirectStarted || isBioPending) return;
     var copy = getActiveDeviceCopy();
     var attemptObj = startNewBiometricAttempt();
     isBioPending = true;
 
     try {
-        showBiometricProgress(copy.passkeyVerifyTitle, copy.passkeyVerifyMessage, studentNumber, 'Waiting for your device…', { icon: copy.passkeyIcon });
+        var fingerprintOnly = authenticationMethod === 'fingerprint';
+        showBiometricProgress(fingerprintOnly ? 'Verify fingerprint' : copy.passkeyVerifyTitle,
+            fingerprintOnly
+                ? 'Touch your fingerprint sensor to unlock this account’s security key. Face unlock and device PIN are not used.'
+                : copy.passkeyVerifyMessage,
+            studentNumber, 'Waiting for your device…', { icon: fingerprintOnly ? 'bi-fingerprint' : copy.passkeyIcon });
         const assertionData = await runWithCredentialWatchdog(
-            () => window.DevicePasskeys.verifyFingerprint(opts, attemptObj.signal), opts.timeout, attemptObj
+            () => window.DevicePasskeys.verifyFingerprint(opts, attemptObj.signal, authenticationMethod), opts.timeout, attemptObj
         );
         if (isStaleBiometricAttempt(attemptObj)) return;
         const credentialId = assertionData.id;

@@ -26,6 +26,11 @@ public final class SensorCapabilityProfile {
     private final Integer resolutionDpi;
     private final boolean hardwarePresent;
     private final boolean fingerprintFeatureReported;
+    private final boolean fingerprintHardwareKnown;
+    private final boolean fingerprintHardwarePresent;
+    private final boolean fingerprintEnrollmentKnown;
+    private final boolean hasEnrolledFingerprints;
+    private final boolean supportsFingerprintOnlyAuthentication;
     private final boolean hasEnrolledBiometrics;
     private final BiometricStrength biometricStrength;
     private final boolean disclosedByPlatform;
@@ -46,6 +51,11 @@ public final class SensorCapabilityProfile {
         this.resolutionDpi = builder.resolutionDpi;
         this.hardwarePresent = builder.hardwarePresent;
         this.fingerprintFeatureReported = builder.fingerprintFeatureReported;
+        this.fingerprintHardwareKnown = builder.fingerprintHardwareKnown;
+        this.fingerprintHardwarePresent = builder.fingerprintHardwarePresent;
+        this.fingerprintEnrollmentKnown = builder.fingerprintEnrollmentKnown;
+        this.hasEnrolledFingerprints = builder.hasEnrolledFingerprints;
+        this.supportsFingerprintOnlyAuthentication = builder.supportsFingerprintOnlyAuthentication;
         this.hasEnrolledBiometrics = builder.hasEnrolledBiometrics;
         this.biometricStrength = Objects.requireNonNull(builder.biometricStrength, "biometricStrength");
         this.disclosedByPlatform = builder.disclosedByPlatform;
@@ -92,6 +102,17 @@ public final class SensorCapabilityProfile {
     public boolean isFingerprintFeatureReported() {
         return fingerprintFeatureReported;
     }
+
+    public boolean isFingerprintHardwareKnown() { return fingerprintHardwareKnown; }
+
+    public boolean isFingerprintHardwarePresent() { return fingerprintHardwarePresent; }
+
+    public boolean isFingerprintEnrollmentKnown() { return fingerprintEnrollmentKnown; }
+
+    public boolean hasEnrolledFingerprints() { return hasEnrolledFingerprints; }
+
+    /** Whether the native integration can start a fingerprint-only authentication request. */
+    public boolean supportsFingerprintOnlyAuthentication() { return supportsFingerprintOnlyAuthentication; }
 
     public boolean hasEnrolledBiometrics() {
         return hasEnrolledBiometrics;
@@ -149,6 +170,11 @@ public final class SensorCapabilityProfile {
         sb.append("\"sensor_id\":").append(jsonNullable(sensorId)).append(',');
         sb.append("\"hardware_present\":").append(hardwarePresent).append(',');
         sb.append("\"fingerprint_feature_reported\":").append(fingerprintFeatureReported).append(',');
+        sb.append("\"fingerprint_hardware_known\":").append(fingerprintHardwareKnown).append(',');
+        sb.append("\"fingerprint_hardware_present\":").append(fingerprintHardwarePresent).append(',');
+        sb.append("\"fingerprint_enrollment_known\":").append(fingerprintEnrollmentKnown).append(',');
+        sb.append("\"has_enrolled_fingerprints\":").append(hasEnrolledFingerprints).append(',');
+        sb.append("\"supports_fingerprint_only_authentication\":").append(supportsFingerprintOnlyAuthentication).append(',');
         sb.append("\"has_enrolled_biometrics\":").append(hasEnrolledBiometrics).append(',');
         sb.append("\"biometric_strength\":").append(jsonString(biometricStrength.name())).append(',');
         sb.append("\"disclosed_by_platform\":").append(disclosedByPlatform).append(',');
@@ -200,6 +226,11 @@ public final class SensorCapabilityProfile {
         private Integer resolutionDpi;
         private boolean hardwarePresent;
         private boolean fingerprintFeatureReported;
+        private boolean fingerprintHardwareKnown;
+        private boolean fingerprintHardwarePresent;
+        private boolean fingerprintEnrollmentKnown;
+        private boolean hasEnrolledFingerprints;
+        private boolean supportsFingerprintOnlyAuthentication;
         private boolean hasEnrolledBiometrics;
         private BiometricStrength biometricStrength = BiometricStrength.UNKNOWN;
         private boolean disclosedByPlatform;
@@ -229,6 +260,11 @@ public final class SensorCapabilityProfile {
         }
         public Builder hardwarePresent(boolean value) { this.hardwarePresent = value; return this; }
         public Builder fingerprintFeatureReported(boolean value) { this.fingerprintFeatureReported = value; return this; }
+        public Builder fingerprintHardwareKnown(boolean value) { this.fingerprintHardwareKnown = value; return this; }
+        public Builder fingerprintHardwarePresent(boolean value) { this.fingerprintHardwarePresent = value; return this; }
+        public Builder fingerprintEnrollmentKnown(boolean value) { this.fingerprintEnrollmentKnown = value; return this; }
+        public Builder hasEnrolledFingerprints(boolean value) { this.hasEnrolledFingerprints = value; return this; }
+        public Builder supportsFingerprintOnlyAuthentication(boolean value) { this.supportsFingerprintOnlyAuthentication = value; return this; }
         public Builder hasEnrolledBiometrics(boolean value) { this.hasEnrolledBiometrics = value; return this; }
         public Builder biometricStrength(BiometricStrength value) { this.biometricStrength = value; return this; }
         public Builder disclosedByPlatform(boolean value) { this.disclosedByPlatform = value; return this; }

@@ -106,7 +106,7 @@
         };
     }
 
-    function requestAndroidPasskey(type, publicKeyOptions, signal) {
+    function requestAndroidPasskey(type, publicKeyOptions, signal, authenticationMethod) {
         if (!hasAndroidPasskeyBridge()) {
             return null;
         }
@@ -172,11 +172,17 @@
             if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
             try {
-                bridge.postMessage(JSON.stringify({
+                var request = {
                     id: id,
                     type: type,
                     publicKey: publicKeyOptions
-                }));
+                };
+                if (type === 'get') {
+                    request.authenticationMethod = authenticationMethod === 'fingerprint'
+                        ? 'fingerprint'
+                        : 'device-biometric';
+                }
+                bridge.postMessage(JSON.stringify(request));
             } catch (err) {
                 cleanup();
                 reject(err);
@@ -375,7 +381,7 @@
         if (!usesAndroid('create')) rememberBrowserPasskey(registration.credential_id);
     }
 
-    async function verifyCredential(options, signal) {
+    async function verifyCredential(options, signal, authenticationMethod) {
         if (!options || !Array.isArray(options.allowCredentials) || options.allowCredentials.length === 0) {
             throw new DOMException('No registered credential was found for this account.', 'NotFoundError');
         }
@@ -393,10 +399,14 @@
             throw new DOMException('No matching device registration was found.', 'NotFoundError');
         }
 
+        if (authenticationMethod === 'fingerprint' && !usesAndroid('get', options)) {
+            throw new DOMException('Fingerprint-only sign-in requires the Smart Attendance Android app.', 'NotSupportedError');
+        }
+
         var assertion;
         if (usesAndroid('get', options)) {
             try {
-                assertion = await requestAndroidPasskey('get', publicKey, signal);
+                assertion = await requestAndroidPasskey('get', publicKey, signal, authenticationMethod);
             } catch (err) {
                 if (err.name !== 'NotSupportedError'
                     || window.AndroidDeviceBridge?.isNativeApp?.()
@@ -728,7 +738,11 @@
     // Only stable codes cross the bridge. Keep vendor strings and sensor data out of the page.
     var nativeIssues = {
         BIOMETRICS_NOT_ENROLLED: ['enrollment-required', 'Set up device biometrics', 'Set up a supported fingerprint or other strong biometric in Android Settings, then return and check again.'],
+        FINGERPRINT_AUTHENTICATION_UNSUPPORTED: ['unsupported', 'Fingerprint-only sign-in unavailable', 'This Android app version cannot start fingerprint-only sign-in. Update the Smart Attendance app or use another sign-in method.'],
+        FINGERPRINT_NO_HARDWARE: ['sensor-unavailable', 'Fingerprint sensor unavailable', 'Android reports no fingerprint sensor for this request. Use another sign-in method.'],
+        FINGERPRINT_NOT_ENROLLED: ['enrollment-required', 'No fingerprint enrolled', 'Android reports fingerprint hardware, but no fingerprint is enrolled. Add a fingerprint in Android Settings, then try again.'],
         STRONG_BIOMETRIC_REQUIRED: ['strong-biometric-required', 'Stronger device security required', 'Android needs a strong biometric to protect this device key. Check your security settings or use another sign-in method.'],
+        FINGERPRINT_STRONG_BIOMETRIC_REQUIRED: ['strong-biometric-required', 'Fingerprint security requirement not met', 'Android accepted the fingerprint scan, but it could not unlock this account’s strong security key. Use a strong fingerprint enrollment or sign in with your password.'],
         NO_HARDWARE: ['sensor-unavailable', 'Device biometrics unavailable', 'Android could not find compatible biometric hardware.'],
         SECURITY_UPDATE_REQUIRED: ['security-update-required', 'Security update required', 'Install the Android security update before trying again.'],
         HARDWARE_UNAVAILABLE: ['hardware-unavailable', 'Sensor temporarily unavailable', 'Wait a moment and try again. If this continues, restart your device.', true],
@@ -761,6 +775,11 @@
                 technology: profile.disclosed_by_platform === true && typeof profile.technology === 'string' ? profile.technology : 'UNKNOWN_OR_UNDISCLOSED',
                 hardwarePresent: profile.hardware_present === true,
                 fingerprintFeatureReported: profile.fingerprint_feature_reported === true,
+                fingerprintHardwareKnown: profile.fingerprint_hardware_known === true || profile.fingerprint_feature_reported === true,
+                fingerprintHardwarePresent: profile.fingerprint_hardware_present === true || profile.fingerprint_feature_reported === true,
+                fingerprintEnrollmentKnown: profile.fingerprint_enrollment_known === true,
+                hasEnrolledFingerprints: profile.has_enrolled_fingerprints === true,
+                supportsFingerprintOnlyAuthentication: profile.supports_fingerprint_only_authentication === true,
                 hasEnrolledBiometrics: profile.has_enrolled_biometrics === true,
                 disclosedByPlatform: profile.disclosed_by_platform === true,
                 exposesRawAcquisition: profile.exposes_raw_acquisition === true,

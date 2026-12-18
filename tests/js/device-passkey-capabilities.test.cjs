@@ -138,6 +138,11 @@ test('Android native bridge reports platform-managed biometrics without guessing
             technology: 'UNKNOWN_OR_UNDISCLOSED',
             hardware_present: true,
             fingerprint_feature_reported: true,
+            fingerprint_hardware_known: true,
+            fingerprint_hardware_present: true,
+            fingerprint_enrollment_known: true,
+            has_enrolled_fingerprints: true,
+            supports_fingerprint_only_authentication: true,
             has_enrolled_biometrics: true,
             disclosed_by_platform: false,
             exposes_raw_acquisition: false,
@@ -157,6 +162,10 @@ test('Android native bridge reports platform-managed biometrics without guessing
     assert.equal(ready.biometricType, 'device_lock');
     assert.equal(ready.sensorTechnology, 'UNKNOWN_OR_UNDISCLOSED');
     assert.equal(ready.nativeBiometricCapabilities.fingerprintFeatureReported, true);
+    assert.equal(ready.nativeBiometricCapabilities.fingerprintHardwarePresent, true);
+    assert.equal(ready.nativeBiometricCapabilities.fingerprintEnrollmentKnown, true);
+    assert.equal(ready.nativeBiometricCapabilities.hasEnrolledFingerprints, true);
+    assert.equal(ready.nativeBiometricCapabilities.supportsFingerprintOnlyAuthentication, true);
     assert.equal(ready.nativeBiometricCapabilities.exposesRawAcquisition, false);
     assert.match(ready.disclaimer, /biometric data stays on your device/i);
 
@@ -348,6 +357,31 @@ test('Android prompt errors retain safe OS recovery messages through the WebView
             return true;
         }
     );
+});
+
+test('explicit fingerprint sign-in requests the fingerprint-only Android path and keeps account credentials scoped', async () => {
+    const bridge = new EventTarget();
+    let request;
+    bridge.postMessage = message => {
+        request = JSON.parse(message);
+        bridge.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({
+            id: request.id,
+            assertion: { rawId: 'AQI', response: {
+                clientDataJSON: 'AwQ', authenticatorData: 'BQY', signature: 'CQo'
+            } }
+        }) }));
+    };
+    const native = { isNativeApp: () => true, matchesLocalPasskey: () => true };
+    const passkeys = loadPasskeys(null, { native, androidPasskeyBridge: bridge });
+    const signed = await passkeys.verifyFingerprint({
+        rpId: 'school.example', challenge: 'Bwg', allowCredentials: [{ id: 'AQI' }]
+    }, undefined, 'fingerprint');
+
+    assert.equal(request.type, 'get');
+    assert.equal(request.authenticationMethod, 'fingerprint');
+    assert.deepEqual(request.publicKey.allowCredentials, [{ id: 'AQI', type: 'public-key', transports: ['internal'] }]);
+    assert.equal(request.publicKey.userVerification, 'required');
+    assert.equal(signed.id, 'AQI');
 });
 
 test('QR verification requires explicit user click (never auto-invokes biometric prompt) and supports Android bridge', async () => {

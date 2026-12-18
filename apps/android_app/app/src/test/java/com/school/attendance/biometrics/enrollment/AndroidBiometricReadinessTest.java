@@ -24,6 +24,40 @@ public final class AndroidBiometricReadinessTest {
         prompt(BiometricPrompt.ERROR_LOCKOUT_PERMANENT, EnrollmentErrorCode.LOCKOUT_PERMANENT);
         prompt(BiometricPrompt.ERROR_NO_BIOMETRICS, EnrollmentErrorCode.BIOMETRICS_NOT_ENROLLED);
         prompt(BiometricPrompt.ERROR_TIMEOUT, EnrollmentErrorCode.TIMEOUT);
+
+        SensorCapabilityProfile fingerprintReady = AndroidPublicBiometricSubsystem.describeCapabilities(
+                true, true, true, true, true, true, success, success);
+        if (!fingerprintReady.isFingerprintHardwareKnown() || !fingerprintReady.isFingerprintHardwarePresent()
+                || !fingerprintReady.isFingerprintEnrollmentKnown() || !fingerprintReady.hasEnrolledFingerprints()
+                || !fingerprintReady.supportsFingerprintOnlyAuthentication()) {
+            throw new AssertionError(fingerprintReady.toJsonString());
+        }
+        SensorCapabilityProfile fingerprintUnenrolled = AndroidPublicBiometricSubsystem.describeCapabilities(
+                true, true, true, true, false, true, success, success);
+        if (!fingerprintUnenrolled.isFingerprintHardwarePresent() || !fingerprintUnenrolled.isFingerprintEnrollmentKnown()
+                || fingerprintUnenrolled.hasEnrolledFingerprints()) {
+            throw new AssertionError(fingerprintUnenrolled.toJsonString());
+        }
+        SensorCapabilityProfile fingerprintUnknown = AndroidPublicBiometricSubsystem.describeCapabilities(
+                true, true, true, false, false, true, success, success);
+        if (!fingerprintUnknown.isFingerprintHardwarePresent() || fingerprintUnknown.isFingerprintEnrollmentKnown()) {
+            throw new AssertionError(fingerprintUnknown.toJsonString());
+        }
+        SensorCapabilityProfile faceOnly = AndroidPublicBiometricSubsystem.describeCapabilities(
+                false, true, false, true, false, false, success, success);
+        if (!faceOnly.isHardwarePresent() || !faceOnly.isFingerprintHardwareKnown()
+                || faceOnly.isFingerprintHardwarePresent() || faceOnly.supportsFingerprintOnlyAuthentication()) {
+            throw new AssertionError(faceOnly.toJsonString());
+        }
+        fingerprint(AndroidPublicBiometricSubsystem.mapFingerprintError(
+                android.hardware.fingerprint.FingerprintManager.FINGERPRINT_ERROR_NO_FINGERPRINTS),
+                EnrollmentErrorCode.FINGERPRINT_NOT_ENROLLED);
+        fingerprint(AndroidPublicBiometricSubsystem.mapFingerprintError(
+                android.hardware.fingerprint.FingerprintManager.FINGERPRINT_ERROR_HW_NOT_PRESENT),
+                EnrollmentErrorCode.FINGERPRINT_NO_HARDWARE);
+        fingerprint(AndroidPublicBiometricSubsystem.mapFingerprintError(
+                android.hardware.fingerprint.FingerprintManager.FINGERPRINT_ERROR_LOCKOUT),
+                EnrollmentErrorCode.LOCKOUT);
         System.out.println("PASS: Android readiness and prompt errors.");
     }
 
@@ -41,5 +75,9 @@ public final class AndroidBiometricReadinessTest {
         if (AndroidPublicBiometricSubsystem.mapBiometricPromptError(status) != expected) {
             throw new AssertionError("Unexpected prompt classification for " + status);
         }
+    }
+
+    private static void fingerprint(EnrollmentErrorCode actual, EnrollmentErrorCode expected) {
+        if (actual != expected) throw new AssertionError("Unexpected fingerprint error classification: " + actual);
     }
 }
