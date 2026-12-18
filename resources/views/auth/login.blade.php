@@ -322,8 +322,11 @@ if (document.readyState === 'loading') {
         <div class="glass-card-sheen" aria-hidden="true"></div>
         <div class="glass-card-inner">
         <header class="login-heading" aria-live="polite">
+            <div class="login-card-seal" aria-hidden="true">
+                <img src="{{ asset('images/logo.png') }}" alt="">
+            </div>
             <h1 class="glass-title" id="loginTitle">Welcome back</h1>
-            <p class="glass-sub" id="loginIntro">Sign in to your attendance portal.</p>
+            <p class="glass-sub" id="loginIntro">Sign in with your Student ID, Email, or Mobile</p>
         </header>
 
         <!-- Errors -->
@@ -356,7 +359,7 @@ if (document.readyState === 'loading') {
                     <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-person"/></svg>
                     <input type="text" name="identifier" id="idInput"
                            class="glass-input has-action @error('identifier') is-invalid @enderror"
-                           placeholder="e.g., 2023-0142 or name@email.com"
+                           placeholder="e.g. 1234569"
                            autocomplete="username" autocapitalize="none" spellcheck="false"
                            value="{{ old('identifier') }}" required
                            @error('identifier') aria-invalid="true" aria-describedby="identifierError" @enderror>
@@ -413,7 +416,7 @@ if (document.readyState === 'loading') {
                         </span>
                         <span class="fp-row-copy">
                             <span class="fp-row-label" id="fpLabel">Sign in with Biometrics</span>
-                            <span class="fp-row-description" id="fpRowHint">Use a secure sign-in option on this device.</span>
+                            <span class="fp-row-description" id="fpRowHint">Use this device’s secure sign-in options</span>
                         </span>
                         <svg class="fp-row-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
@@ -448,7 +451,7 @@ if (document.readyState === 'loading') {
         </form>
 
         <div class="glass-link-row">
-            New to the portal? <a href="{{ route('register') }}">Create an account</a>
+            Don’t have an account? <a href="{{ route('register') }}">Register here</a>
         </div>
         </div>
     </div>
@@ -458,8 +461,8 @@ if (document.readyState === 'loading') {
     <small class="login-footer-copyright"><span class="login-footer-copyright-main">&copy; {{ date('Y') }} Osme&ntilde;a Colleges.</span> <span class="login-footer-copyright-rights">All rights reserved.</span></small>
     <div class="login-footer-right">
         <nav class="login-footer-links" aria-label="Legal links">
-            <a href="{{ route('privacy') }}">Privacy Policy</a>
-            <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
+            <a href="{{ route('privacy') }}"><i class="bi bi-shield-lock" aria-hidden="true"></i>Privacy Policy</a>
+            <a href="{{ route('terms') }}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Terms &amp; Conditions</a>
         </nav>
     </div>
 </footer>
