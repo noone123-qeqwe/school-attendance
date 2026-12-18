@@ -50,6 +50,27 @@ class LoginPageUiTest extends TestCase
         $this->assertSame(['idInput', 'loginPassword', 'forgotPasswordLink', 'rememberMe', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
     }
 
+    public function test_recovery_form_labels_both_fields_and_keeps_back_separate_from_submit(): void
+    {
+        $page = new \DOMDocument();
+        $page->loadHTML($this->get(route('login'))->assertOk()->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($page);
+        $form = $xpath->query('//form[@id="recoveryForm"]')->item(0);
+        $this->assertNotNull($form);
+        $this->assertSame(route('recovery.login'), $form->getAttribute('action'));
+
+        foreach (['identifier' => 'Student ID, Email, or Mobile', 'recovery_code' => 'Recovery code'] as $name => $label) {
+            $input = $xpath->query(".//input[@name='$name' and @required]", $form)->item(0);
+            $this->assertNotNull($input);
+            $id = $input->getAttribute('id');
+            $this->assertNotEmpty($id);
+            $this->assertSame($label, $xpath->evaluate("normalize-space(.//label[@for='$id'])", $form));
+        }
+
+        $this->assertSame(1, $xpath->query('.//button[@type="submit" and @id="recoverySubmitBtn"]', $form)->length);
+        $this->assertSame(1, $xpath->query('.//button[@type="button" and @id="backToLoginBtn"]', $form)->length);
+    }
+
     public function test_login_page_offers_device_passkey_face_and_password_methods(): void
     {
         $response = $this->get(route('login'))->assertOk();

@@ -13,28 +13,41 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ asset('css/premium.css') }}?v={{ filemtime(public_path('css/premium.css')) }}">
     <link rel="preload" as="image" href="/images/815973132_28114561508245819_4078090034639789685_n.jpg">
-    @include('partials.pwa-tags', ['pwaThemeColor' => '#104975'])
+    @include('partials.pwa-tags', ['pwaThemeColor' => '#190D11'])
     <link rel="stylesheet" href="{{ asset('css/auth-login.css') }}?v={{ filemtime(public_path('css/auth-login.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/biometric-flow.css') }}?v={{ filemtime(public_path('css/biometric-flow.css')) }}">
 </head>
 <body>
-
-<!-- Full-Bleed Panoramic Campus Background with Cinematic Scrim -->
-<div class="bg-scene" aria-hidden="true">
-    <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="bg-scene-photo">
-    <div class="bg-scene-scrim-radial"></div>
-    <div class="bg-scene-scrim-vertical"></div>
-</div>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+        <g id="signin-person"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2"/></g>
+        <g id="signin-key"><circle cx="16" cy="8" r="5.5"/><path d="m12 12-9 9m3-3 2 2m1-5 2 2"/></g>
+        <g id="signin-lock-fill"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3"/></g>
+        <g id="signin-fingerprint"><path d="M5 5.5a10 10 0 0 1 14 0M3 13v-1a9 9 0 0 1 18 0v1M4.5 18C6 16 6 14 6 12a6 6 0 1 1 12 0c0 3 .5 4 1.5 5.5M7 20c2-3 2-6 2-8a3 3 0 1 1 6 0c0 3 0 5 2 8M10 22c1.5-3 2-6 2-10m1 6 1 4"/></g>
+        <g id="signin-person-bounding-box"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3M8 21H5q-2 0-2-2v-3M8 9v1m8-1v1m-7 5q3 3 6 0"/></g>
+        <g id="signin-check-circle"><path d="m5 12 5 5 9-10"/></g>
+        <g id="signin-shield-lock"><path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5Z"/><path d="m8.5 12 2.5 2.5 5-5"/></g>
+        <g id="signin-chevron-right"><path d="m9 6 6 6-6 6"/></g>
+        <g id="signin-phone"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></g>
+        <g id="signin-arrow-clockwise"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></g>
+        <g id="signin-clock-history"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></g>
+        <g id="signin-camera-video-off"><path d="M3 3l18 18M8 5h8v6l6-4v10l-3-2M3 7v11h12"/></g>
+    </defs>
+</svg>
 
 <div class="login-layout">
-<!-- Top Floating Glass Bar -->
 <header class="login-topbar">
+    <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="campus-photo" fetchpriority="high">
     <div class="login-topbar-brand">
-        <img src="{{ asset('images/logo.png') }}" alt="Osme&ntilde;a Colleges Crest" class="login-topbar-crest">
-        <div class="login-topbar-copy">
+        <img src="{{ asset('images/logo.png') }}" alt="" class="glass-logo">
+        <div>
             <div class="login-topbar-title">Smart Classroom Attendance</div>
-            <div class="login-topbar-sub">Osme&ntilde;a Colleges Mobo &middot; Est. 1948</div>
+            <div class="login-topbar-sub">Osme&ntilde;a Colleges &middot; Mobo</div>
         </div>
+    </div>
+    <div class="campus-caption">
+        <span class="campus-meta">Mobo Campus &middot; Est. 1948</span>
+        <div>Osme&ntilde;a Colleges</div>
     </div>
 </header>
 
@@ -302,19 +315,11 @@ if (document.readyState === 'loading') {
 
 <!-- Auth scene -->
 <main class="auth-scene" aria-labelledby="loginTitle">
-    <div id="authCard" class="glass-card auth-card-enter tilt-card">
-        <div class="glass-card-sheen" aria-hidden="true"></div>
-
+    <div id="authCard" class="glass-card">
         <div class="glass-card-inner">
-        <header class="login-heading">
-            <div class="glass-logo-wrap">
-                <span class="glass-logo-glow" aria-hidden="true"></span>
-                <div class="glass-logo">
-                    <img src="{{ asset('images/logo.png') }}" alt="Osme&ntilde;a Colleges">
-                </div>
-            </div>
+        <header class="login-heading" aria-live="polite">
             <h1 class="glass-title" id="loginTitle">Welcome back</h1>
-            <p class="glass-sub">Sign in with your Student ID, Email, or Mobile</p>
+            <p class="glass-sub" id="loginIntro">Sign in to your attendance portal.</p>
         </header>
 
         <!-- Errors -->
@@ -344,15 +349,15 @@ if (document.readyState === 'loading') {
             <div class="login-field-group">
                 <label class="login-field-label" for="idInput">Student ID, Email, or Mobile</label>
                 <div class="glass-input-wrap">
-                    <i class="bi bi-person g-icon" aria-hidden="true"></i>
+                    <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-person"/></svg>
                     <input type="text" name="identifier" id="idInput"
                            class="glass-input has-action @error('identifier') is-invalid @enderror"
-                           placeholder="e.g. 1234569"
+                           placeholder="ID, email, or mobile"
                            autocomplete="username" autocapitalize="none" spellcheck="false"
                            value="{{ old('identifier') }}" required
                            @error('identifier') aria-invalid="true" aria-describedby="identifierError" @enderror>
                     <button type="button" id="clearIdBtn" class="field-clear" aria-label="Clear account" hidden>
-                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        <svg class="clear-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
                     </button>
                 </div>
                 @error('identifier')
@@ -363,7 +368,7 @@ if (document.readyState === 'loading') {
             <div class="login-field-group login-field-group--password">
                 <label class="login-field-label" for="loginPassword">Password</label>
                 <div class="glass-input-wrap glass-input-wrap--password">
-                    <i class="bi bi-lock g-icon" aria-hidden="true"></i>
+                    <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-lock-fill"/></svg>
                     <input type="password" name="password" id="loginPassword"
                            class="glass-input has-action @error('password') is-invalid @enderror"
                            placeholder="Enter your password"
@@ -388,7 +393,7 @@ if (document.readyState === 'loading') {
             @include('partials.bot-protection', ['honeypotId' => 'login_website_hp', 'withTurnstile' => true])
             <button type="submit" class="glass-btn glass-btn-primary btn-shine" id="loginSubmitBtn">
                 <span>Sign in</span>
-                <i class="bi bi-arrow-right login-submit-arrow" aria-hidden="true"></i>
+                <svg class="login-submit-arrow" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
             </button>
 
             <div id="fingerprintSection">
@@ -397,17 +402,21 @@ if (document.readyState === 'loading') {
                 <div id="passkeyControls">
                     <div class="glass-divider">OR</div>
                     <button type="button" class="fp-row" id="fpRowBtn" aria-labelledby="fpLabel" aria-describedby="fpRowHint" aria-haspopup="dialog" aria-controls="biometricModal">
-                        <i class="bi bi-fingerprint" id="fpIcon" aria-hidden="true"></i>
+                        <span id="fpIcon" aria-hidden="true">
+                            <svg class="bio-print" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-fingerprint"/></svg>
+                            <svg class="bio-face" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-person-bounding-box"/></svg>
+                            <svg class="bio-done" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-check-circle"/></svg>
+                        </span>
                         <span class="fp-row-copy">
                             <span class="fp-row-label" id="fpLabel">Sign in with Biometrics</span>
-                            <span class="fp-row-description" id="fpRowHint">Use this device’s secure sign-in options</span>
+                            <span class="fp-row-description" id="fpRowHint">View available sign-in methods</span>
                         </span>
-                        <i class="bi bi-arrow-up-right fp-row-arrow" aria-hidden="true"></i>
+                        <svg class="fp-row-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>
                     </button>
                 </div>
             </div>
             <div class="login-recovery-row">
-                <button type="button" id="useRecoveryCodeLink" aria-controls="recoveryForm">Use recovery code</button>
+                <button type="button" id="useRecoveryCodeLink" aria-controls="recoveryForm"><svg class="recovery-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-key"/></svg>Use recovery code</button>
             </div>
         </form>
 
@@ -415,25 +424,27 @@ if (document.readyState === 'loading') {
             @csrf
             <input type="hidden" name="device_fingerprint" id="recoveryDeviceFingerprint">
             <input type="hidden" name="device_key" id="recoveryDeviceKey">
-            <div class="glass-input-wrap anim-fade-up anim-d4">
-                <i class="bi bi-person-fill g-icon"></i>
-                <input type="text" name="identifier" class="glass-input" placeholder="Student ID, Email, or Mobile Number" required autocomplete="username">
+            <div class="login-field-group">
+                <label class="login-field-label" for="recoveryIdentifier">Student ID, Email, or Mobile</label>
+                <div class="glass-input-wrap">
+                    <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-person"/></svg>
+                    <input type="text" id="recoveryIdentifier" name="identifier" class="glass-input" placeholder="ID, email, or mobile" required autocomplete="username" autocapitalize="none" spellcheck="false">
+                </div>
             </div>
-            <div class="glass-input-wrap mb-3 anim-fade-up anim-d5">
-                <i class="bi bi-key-fill g-icon"></i>
-                <input type="text" name="recovery_code" class="glass-input" placeholder="Recovery Code (e.g. A1B2-C3D4)" required>
+            <div class="login-field-group">
+                <label class="login-field-label" for="recoveryCode">Recovery code</label>
+                <div class="glass-input-wrap">
+                    <svg class="g-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-key"/></svg>
+                    <input type="text" id="recoveryCode" name="recovery_code" class="glass-input" placeholder="e.g. A1B2-C3D4" required autocomplete="off" spellcheck="false">
+                </div>
             </div>
             @include('partials.bot-protection', ['honeypotId' => 'recovery_website_hp', 'withTurnstile' => true])
-            <button type="button" class="glass-btn glass-btn-secondary anim-fade-up anim-d6 mb-2" id="backToLoginBtn">
-                <i class="bi bi-arrow-left me-2"></i>BACK TO LOGIN
-            </button>
-            <button type="submit" class="glass-btn glass-btn-primary btn-shine anim-fade-up anim-d6" id="recoverySubmitBtn">
-                <i class="bi bi-box-arrow-in-right me-2"></i>SIGN IN WITH CODE
-            </button>
+            <button type="submit" class="glass-btn glass-btn-primary" id="recoverySubmitBtn">Sign in with code</button>
+            <button type="button" class="glass-btn glass-btn-secondary" id="backToLoginBtn">Back to sign in</button>
         </form>
 
         <div class="glass-link-row">
-            Don't have an account? <a href="{{ route('register') }}">Register here</a>
+            New here? <a href="{{ route('register') }}">Create an account</a>
         </div>
         </div>
     </div>
@@ -443,8 +454,8 @@ if (document.readyState === 'loading') {
     <small class="login-footer-copyright"><span class="login-footer-copyright-main">&copy; {{ date('Y') }} Osme&ntilde;a Colleges.</span> <span class="login-footer-copyright-rights">All rights reserved.</span></small>
     <div class="login-footer-right">
         <nav class="login-footer-links" aria-label="Legal links">
-            <a href="{{ route('privacy') }}"><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Privacy Policy</span></a>
-            <a href="{{ route('terms') }}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Terms &amp; Conditions</span></a>
+            <a href="{{ route('privacy') }}">Privacy Policy</a>
+            <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
         </nav>
     </div>
 </footer>
@@ -467,7 +478,7 @@ if (document.readyState === 'loading') {
         <div class="bio-modal-card">
             <!-- Close button -->
             <button type="button" class="bio-modal-close" id="bioModalCloseBtn" aria-label="Close">
-                <i class="bi bi-x-lg"></i>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
             </button>
 
             <aside class="bio-auth-visual" aria-hidden="true">
@@ -475,7 +486,7 @@ if (document.readyState === 'loading') {
                     <span class="bio-auth-visual-orbit"></span>
                     <img class="bio-auth-visual-face" src="{{ asset('images/registration-face.svg') }}" alt="" width="856" height="856" loading="lazy" decoding="async">
                     <img class="bio-auth-visual-fingerprint" src="{{ asset('images/registration-fingerprint.webp') }}" alt="" width="856" height="856" loading="lazy" decoding="async">
-                    <i class="bi bi-shield-lock bio-auth-visual-password" aria-hidden="true"></i>
+                    <svg class="bio-auth-visual-password" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-shield-lock"/></svg>
                 </div>
                 <span class="bio-auth-visual-kicker"><i class="bi bi-shield-lock" aria-hidden="true"></i> Secure campus sign-in</span>
                 <p class="bio-auth-visual-caption" id="bioAuthVisualCaption">Verify with the secure sign-in method on your device.</p>
@@ -483,7 +494,9 @@ if (document.readyState === 'loading') {
 
             <header class="bio-dialog-heading">
                 <div class="bio-dialog-icon" aria-hidden="true">
-                    <i class="bi bi-shield-lock" id="bioModalIcon"></i>
+                    <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                        <use id="bioModalIcon" href="#signin-shield-lock"/>
+                    </svg>
                 </div>
                 <h2 class="bio-modal-title" id="bioModalTitle" tabindex="-1">Sign in with biometrics</h2>
                 <div class="bio-modal-user-pill" id="bioModalUserPill" style="display:none;">
@@ -860,28 +873,38 @@ if (loginForm) {
         if (btn) {
             setTimeout(function() {
                 btn.disabled = true;
-                btn.innerHTML = '<span class="btn-spinner"></span>SIGNING IN...';
+                btn.innerHTML = '<span class="btn-spinner"></span>Signing in…';
             }, 10);
         }
     });
 }
 
 // Switch between Login Form and Recovery Code Form
-var useRecoveryCodeLink = document.getElementById('useRecoveryCodeLink');
-if (useRecoveryCodeLink) {
-    useRecoveryCodeLink.addEventListener('click', function(e) {
-        e.preventDefault();
-        var lf = document.getElementById('loginForm');
-        var rf = document.getElementById('recoveryForm');
-        if (lf) lf.style.display = 'none';
-        if (rf) {
-            rf.style.display = 'block';
-            rf.querySelector('input[name="identifier"]').focus();
-        }
-    });
+var recoveryForm = document.getElementById('recoveryForm');
+var loginTitle = document.getElementById('loginTitle');
+var loginIntro = document.getElementById('loginIntro');
+var defaultLoginTitle = loginTitle.textContent;
+var defaultLoginIntro = loginIntro.textContent;
+
+function showSignInForm(recovering) {
+    loginForm.style.display = recovering ? 'none' : 'block';
+    recoveryForm.style.display = recovering ? 'block' : 'none';
+    loginTitle.textContent = recovering ? 'Account recovery' : defaultLoginTitle;
+    loginIntro.textContent = recovering ? 'Sign in with one of your saved recovery codes.' : defaultLoginIntro;
+    var recoveryId = document.getElementById('recoveryIdentifier');
+    if (recovering) {
+        recoveryId.value = idInput.value;
+        (recoveryId.value.trim() ? document.getElementById('recoveryCode') : recoveryId).focus();
+    } else {
+        document.getElementById('recoveryCode').value = '';
+        idInput.focus();
+    }
 }
 
-var recoveryForm = document.getElementById('recoveryForm');
+document.getElementById('useRecoveryCodeLink').addEventListener('click', function() {
+    showSignInForm(true);
+});
+
 if (recoveryForm) {
     recoveryForm.addEventListener('submit', function() {
         try {
@@ -898,25 +921,15 @@ if (recoveryForm) {
         if (rbtn) {
             setTimeout(function() {
                 rbtn.disabled = true;
-                rbtn.innerHTML = '<span class="btn-spinner"></span>SIGNING IN...';
+                rbtn.innerHTML = '<span class="btn-spinner"></span>Signing in…';
             }, 10);
         }
     });
 }
 
-var backToLoginBtn = document.getElementById('backToLoginBtn');
-if (backToLoginBtn) {
-    backToLoginBtn.addEventListener('click', function(e) {
-        e.preventDefault();
-        var lf = document.getElementById('loginForm');
-        var rf = document.getElementById('recoveryForm');
-        if (rf) rf.style.display = 'none';
-        if (lf) {
-            lf.style.display = 'block';
-            idInput.focus();
-        }
-    });
-}
+document.getElementById('backToLoginBtn').addEventListener('click', function() {
+    showSignInForm(false);
+});
 
 // ── BIOMETRIC / WEBAUTHN AUTHENTICATION ─────────────────────────────────────
 var fpSec = document.getElementById('fingerprintSection');
@@ -1047,15 +1060,7 @@ function syncBiometricRowButton() {
             fpLabel.textContent = 'Sign in with Biometrics';
         }
     }
-    if (fpIcon) {
-        if (!hasPasskey && hasFace) {
-            fpIcon.className = 'bi bi-person-bounding-box';
-        } else if (hasPasskey) {
-            fpIcon.className = 'bi ' + (copy.passkeyIcon || 'bi-shield-lock');
-        } else {
-            fpIcon.className = 'bi bi-shield-lock';
-        }
-    }
+    if (fpIcon) fpIcon.dataset.icon = !hasPasskey && hasFace ? 'face' : 'print';
     if (typeof updateBiometricHint === 'function') {
         updateBiometricHint();
     }
@@ -1311,7 +1316,7 @@ function completeBiometricLogin(result) {
     isBioPending = true;
     if (fpLabel) fpLabel.textContent = '✓ Authenticated! Opening dashboard...';
     if (fpHint) fpHint.textContent = 'Loading your dashboard';
-    if (fpIcon) fpIcon.className = 'bi bi-check-circle-fill text-success';
+    if (fpIcon) fpIcon.dataset.icon = 'done';
     if (fpRowBtn) {
         fpRowBtn.disabled = true;
         fpRowBtn.style.opacity = '1';
@@ -1397,6 +1402,22 @@ function focusPasswordField() {
 let activeSetupIdentifier = '';
 let currentPrimaryModalCallback = null;
 let currentSecondaryModalCallback = null;
+function signInIconHref(icon) {
+    var id = 'signin-' + (icon || '').replace(/^bi-/, '');
+    return document.getElementById(id) ? '#' + id : '#signin-shield-lock';
+}
+
+function signInIcon(icon, size) {
+    var svg = document.getElementById('bioModalIcon').ownerSVGElement.cloneNode(false);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('width', size);
+    svg.setAttribute('height', size);
+    var use = document.createElementNS(svg.namespaceURI, 'use');
+    use.setAttribute('href', signInIconHref(icon));
+    svg.appendChild(use);
+    return svg;
+}
+
 function openBiometricModal(config) {
     config = config || {};
     var modal = document.getElementById('biometricModal');
@@ -1511,10 +1532,7 @@ function openBiometricModal(config) {
 
                 var iconBox = document.createElement('div');
                 iconBox.className = 'bio-method-icon-box' + (method.accentClass ? ' ' + method.accentClass : '');
-                var iconEl = document.createElement('i');
-                iconEl.className = 'bi ' + (method.icon || 'bi-shield-lock');
-                iconEl.setAttribute('aria-hidden', 'true');
-                iconBox.appendChild(iconEl);
+                iconBox.appendChild(signInIcon(method.icon, 21));
                 leftDiv.appendChild(iconBox);
 
                 var infoDiv = document.createElement('div');
@@ -1529,9 +1547,8 @@ function openBiometricModal(config) {
                 infoDiv.appendChild(descDiv);
                 leftDiv.appendChild(infoDiv);
 
-                var arrowIcon = document.createElement('i');
-                arrowIcon.className = 'bi bi-chevron-right bio-method-arrow';
-                arrowIcon.setAttribute('aria-hidden', 'true');
+                var arrowIcon = signInIcon('bi-chevron-right', 17);
+                arrowIcon.classList.add('bio-method-arrow');
 
                 card.appendChild(leftDiv);
                 card.appendChild(arrowIcon);
@@ -1577,7 +1594,7 @@ function openBiometricModal(config) {
     
     var modalIcon = document.getElementById('bioModalIcon');
     if (modalIcon) {
-        modalIcon.className = 'bi ' + (config.headerIcon || 'bi-shield-lock');
+        modalIcon.setAttribute('href', signInIconHref(config.headerIcon));
     }
 
     modal.style.display = 'flex';
@@ -3058,63 +3075,6 @@ if (forgotLinkElem) {
     forgotLinkElem.addEventListener('touchstart', updateForgotHref);
 }
 
-// ── Subtle 3D Tilt ──
-(function() {
-    function initAuthInteractions() {
-        // Subtle 3D perspective tilt on fine pointers
-        var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var hasFinePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-        if (!prefersReduced && hasFinePointer) {
-            var activeTiltEl = null;
-            var mouseMoveRaf = null;
-            var pendingMouseEvent = null;
-
-            function updateTilt() {
-                mouseMoveRaf = null;
-                var e = pendingMouseEvent;
-                if (!e) return;
-                var card = e.target && e.target.closest ? e.target.closest('.tilt-card') : null;
-                if (card) {
-                    var rect = card.getBoundingClientRect();
-                    var x = e.clientX - rect.left;
-                    var y = e.clientY - rect.top;
-                    var rx = ((y / rect.height) - 0.5) * -3.5;
-                    var ry = ((x / rect.width) - 0.5) * 3.5;
-                    card.style.transform = 'perspective(1200px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
-                    if (activeTiltEl && activeTiltEl !== card) activeTiltEl.style.transform = '';
-                    activeTiltEl = card;
-                } else if (activeTiltEl) {
-                    activeTiltEl.style.transform = '';
-                    activeTiltEl = null;
-                }
-            }
-
-            document.addEventListener('mousemove', function(e) {
-                pendingMouseEvent = e;
-                if (mouseMoveRaf === null) {
-                    mouseMoveRaf = window.requestAnimationFrame(updateTilt);
-                }
-            }, { passive: true });
-            document.addEventListener('mouseleave', function() {
-                pendingMouseEvent = null;
-                if (mouseMoveRaf !== null) {
-                    window.cancelAnimationFrame(mouseMoveRaf);
-                    mouseMoveRaf = null;
-                }
-                if (activeTiltEl) {
-                    activeTiltEl.style.transform = '';
-                    activeTiltEl = null;
-                }
-            });
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initAuthInteractions);
-    } else {
-        initAuthInteractions();
-    }
-})();
 </script>
 @include('partials.pwa-body')
 </body>
