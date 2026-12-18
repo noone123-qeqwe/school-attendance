@@ -2356,19 +2356,53 @@ html.login-page .login-layout { background: transparent; }
     }
 }
 
-/* Give the mobile brand header its own row above the scrollable form. */
+/* Let the whole mobile page scroll, with the footer below the card. */
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {
+    html.login-page,
+    html.login-page.oc-vh-locked.oc-scroll-page {
+        height: auto;
+        min-height: 100%;
+        overflow-x: clip;
+        overflow-y: auto;
+        scroll-padding-bottom: calc(var(--oc-keyboard-inset, 0px) + 16px);
+    }
+
+    html.login-page > body,
+    html.login-page.oc-vh-locked.oc-scroll-page > body {
+        position: relative;
+        inset: auto;
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: visible;
+        display: block;
+    }
+
+    /* Some browsers shrink only the visual viewport when the keyboard opens. */
+    html.login-page.oc-kb-open > body {
+        padding-bottom: var(--oc-keyboard-inset, 0px);
+    }
+
+    html.login-page::before { position: fixed; }
+
     html.login-page .login-layout,
     html.login-page.oc-vh-locked .login-layout {
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
         row-gap: 8px;
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: visible;
         padding-top: 0;
     }
 
     html.login-page .login-topbar {
         position: relative;
         inset: auto;
-        grid-area: 1 / 1;
+        flex: 0 0 auto;
         min-height: 0;
         padding-inline: 0;
     }
@@ -2377,6 +2411,17 @@ html.login-page .login-layout { background: transparent; }
     html.login-page .login-topbar-copy { min-width: 0; }
 
     html.login-page .login-topbar-title { overflow-wrap: anywhere; }
-    html.login-page .auth-scene { grid-area: 2 / 1; }
-    html.login-page .login-footer { grid-area: 3 / 1; }
+    html.login-page .auth-scene {
+        flex: 0 0 auto;
+        align-self: center;
+        max-height: none;
+        margin: auto 0;
+        overflow: visible;
+    }
+
+    html.login-page .login-footer {
+        position: static;
+        flex: 0 0 auto;
+        margin: 0;
+    }
 }
