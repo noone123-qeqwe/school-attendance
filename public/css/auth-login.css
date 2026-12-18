@@ -2139,7 +2139,7 @@ html.login-page .login-footer { flex-shrink: 0; }
     box-shadow: 0 0 0 3px rgba(232, 221, 213, .15);
 }
 .login-page .glass-input-wrap .g-icon { color: #c9b6bd; }
-.login-page .login-forgot-row { margin: 0 0 10px; }
+.login-page .login-forgot-row { margin: 6px 0 10px; }
 .login-page .glass-forgot-link,
 .login-page .glass-remember-label {
     min-height: 32px;
