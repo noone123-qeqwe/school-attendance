@@ -2133,9 +2133,10 @@ html.login-page .login-footer { flex-shrink: 0; }
 }
 .login-page .glass-input::placeholder { color: #b9a8ae; opacity: 1; }
 .login-page .glass-input:focus {
-    border-color: #e5a3b2;
+    border-color: #E8DDD5;
     background: #160b10;
-    box-shadow: 0 0 0 3px rgba(229, 163, 178, .2);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(232, 221, 213, .15);
 }
 .login-page .glass-input-wrap .g-icon { color: #c9b6bd; }
 .login-page .login-forgot-row { margin: 0 0 10px; }
@@ -2215,6 +2216,12 @@ html.login-page .login-footer { flex-shrink: 0; }
 .login-page :is(.auth-scene, .login-footer) :is(a, button, input):focus-visible {
     outline: 2px solid #f1a9b7;
     outline-offset: 3px;
+}
+
+.login-page .auth-scene .glass-input:focus-visible {
+    outline: 2px solid #E8DDD5;
+    outline-offset: 0;
+    box-shadow: 0 0 0 3px rgba(232, 221, 213, .15);
 }
 
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {
