@@ -97,7 +97,7 @@
                         <div class="reg-grid-2">
                             <div class="reg-field-block">
                                 <div class="form-floating-custom" id="wrap-first_name">
-                                    <label for="first_name" class="reg-field-label">First Name</label>
+                                    <label for="first_name" class="reg-field-label">First Name <span class="reg-required-tag">Required</span></label>
                                     <input type="text" name="first_name" id="first_name" placeholder="e.g. Juan" value="{{ old('first_name') }}" required autocomplete="given-name">
                                 </div>
                                 <div class="field-feedback" id="feedback-first_name"></div>
@@ -105,7 +105,7 @@
 
                             <div class="reg-field-block">
                                 <div class="form-floating-custom" id="wrap-surname">
-                                    <label for="surname" class="reg-field-label">Surname</label>
+                                    <label for="surname" class="reg-field-label">Surname <span class="reg-required-tag">Required</span></label>
                                     <input type="text" name="surname" id="surname" placeholder="e.g. Dela Cruz" value="{{ old('surname') }}" required autocomplete="family-name">
                                 </div>
                                 <div class="field-feedback" id="feedback-surname"></div>
@@ -129,7 +129,7 @@
                         </div>
 
                         <fieldset class="role-choice-fieldset" id="wrap-role" aria-describedby="feedback-role">
-                          <legend class="role-section-label">Choose your account type</legend>
+                          <legend class="role-section-label">Choose your account type <span class="reg-required-tag">Required</span></legend>
                           <div class="role-selector">
                             <input type="radio" name="role" id="role_student" value="student" class="role-radio" {{ old('role') == 'student' ? 'checked' : '' }} required>
                             <label for="role_student" class="role-card" id="role-card-student">
@@ -290,33 +290,40 @@
                     <div id="step-2" class="form-step">
                         <div class="reg-field-block">
                             <div class="form-floating-custom" id="wrap-email">
-                                <label for="email" class="reg-field-label">Gmail Address</label>
-                                <input type="email" name="email" id="email" placeholder="username@gmail.com" value="{{ old('email') }}" required autocomplete="email">
+                                <label for="email" class="reg-field-label">Gmail Address <span class="reg-required-tag">Required</span></label>
+                                <input type="email" name="email" id="email" placeholder="username@gmail.com" value="{{ old('email') }}" required autocomplete="email" aria-describedby="email-help feedback-email">
                             </div>
                             <div class="field-feedback" id="feedback-email"></div>
-                            <div class="reg-helper-text"><i class="bi bi-envelope-check" aria-hidden="true"></i><span>Use an inbox you can access. We’ll send a one-time verification code.</span></div>
+                            <div class="reg-helper-text" id="email-help"><i class="bi bi-envelope-check" aria-hidden="true"></i><span>Use an inbox you can access. We’ll send a one-time verification code.</span></div>
                         </div>
 
                         <div class="reg-field-block">
                             <div class="form-floating-custom" id="wrap-password">
-                                <label for="password" class="reg-field-label">Password</label>
+                                <label for="password" class="reg-field-label">Password <span class="reg-required-tag">Required</span></label>
                                 <div class="reg-input-wrap">
-                                    <input type="password" name="password" id="password" class="has-trailing-action" placeholder="Create a strong password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="password-help feedback-password">
+                                    <input type="password" name="password" id="password" class="has-trailing-action" placeholder="Create a strong password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="password-help password-criteria password-criteria-summary feedback-password">
                                     <button type="button" class="eye-btn" id="btn-toggle-password" data-toggle-password="password" aria-controls="password" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
                                 </div>
                             </div>
                             <div class="reg-helper-text" id="password-help">
                                 <i class="bi bi-shield-lock" style="margin-top:1px;"></i>
-                                <span>Use 12+ characters with uppercase and lowercase letters, a number, and a symbol.</span>
+                                <span>Include all four requirements below.</span>
                             </div>
+                            <ul class="password-criteria" id="password-criteria" aria-label="Password requirements">
+                                <li data-password-rule="length"><i class="bi bi-circle password-criteria-icon" aria-hidden="true"></i><span>12 or more characters</span></li>
+                                <li data-password-rule="case"><i class="bi bi-circle password-criteria-icon" aria-hidden="true"></i><span>Uppercase and lowercase</span></li>
+                                <li data-password-rule="number"><i class="bi bi-circle password-criteria-icon" aria-hidden="true"></i><span>At least one number</span></li>
+                                <li data-password-rule="symbol"><i class="bi bi-circle password-criteria-icon" aria-hidden="true"></i><span>At least one symbol</span></li>
+                            </ul>
+                            <p class="password-criteria-summary" id="password-criteria-summary" aria-live="polite" aria-atomic="true">All four requirements are needed.</p>
                             <div class="field-feedback" id="feedback-password"></div>
                         </div>
 
                         <div class="reg-field-block">
                             <div class="form-floating-custom" id="wrap-password_confirmation">
-                                <label for="password_confirmation" class="reg-field-label">Confirm Password</label>
+                                <label for="password_confirmation" class="reg-field-label">Confirm Password <span class="reg-required-tag">Required</span></label>
                                 <div class="reg-input-wrap">
-                                    <input type="password" name="password_confirmation" id="password_confirmation" class="has-trailing-action" placeholder="Re-enter your password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false">
+                                    <input type="password" name="password_confirmation" id="password_confirmation" class="has-trailing-action" placeholder="Re-enter your password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="feedback-password_confirmation">
                                     <button type="button" class="eye-btn" id="btn-toggle-password-conf" data-toggle-password="password_confirmation" aria-controls="password_confirmation" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
                                 </div>
                             </div>
@@ -349,8 +356,8 @@
                             <div class="reg-hero-medallion" aria-hidden="true">
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                             </div>
-                            <h2 class="otp-verify-title">Verify Your Email</h2>
-                            <p class="otp-verify-sub">
+                            <h2 class="otp-verify-title" id="otp-title">Verify your email</h2>
+                            <p class="otp-verify-sub" id="otp-description">
                                 We sent a 6-digit verification code to<br>
                                 <span id="display-email" class="otp-verify-email"></span>
                             </p>
@@ -360,9 +367,9 @@
                             </div>
                         </div>
 
-                        <div class="otp-container" aria-label="6-digit verification code">
+                        <div class="otp-container" role="group" aria-labelledby="otp-title" aria-describedby="otp-description">
                             @for($i=1; $i<=6; $i++)
-                                <input type="text" class="otp-box" maxlength="1" inputmode="numeric" id="otp-{{$i}}" autocomplete="off" aria-label="Digit {{$i}}">
+                                <input type="text" class="otp-box" maxlength="{{ $i === 1 ? 6 : 1 }}" inputmode="numeric" pattern="[0-9]*" id="otp-{{$i}}" autocomplete="{{ $i === 1 ? 'one-time-code' : 'off' }}" aria-label="Verification code digit {{$i}} of 6">
                             @endfor
                         </div>
                         <input type="hidden" name="email_otp" id="hidden_otp">
@@ -383,7 +390,7 @@
                                 <span>Back</span>
                             </button>
                             <button type="button" class="btn-premium btn-primary" id="btn-submit" aria-label="Verify OTP and complete registration">
-                                <span class="btn-text">Verify &amp; Create Account</span>
+                                <span class="btn-text">Create Account</span>
                                 <i class="bi bi-check-circle btn-icon"></i>
                             </button>
                         </div>
@@ -487,6 +494,8 @@
                             if (emailInput) emailInput.value = data.email || '';
                             if (passwordInput) passwordInput.value = data.password || '';
                             if (passwordConfInput) passwordConfInput.value = data.password_confirmation || '';
+                            updatePasswordCriteria();
+                            if (passwordConfInput?.value) validatePasswordConfirmationLive();
                             
                             console.log('Form data restored after CSRF refresh');
                         }, 100);
@@ -693,6 +702,49 @@
             if (!isTeacher) clearFieldFeedback('employee_id');
 
             updateRoleGuidance(role);
+        }
+
+        function updatePasswordCriteria() {
+            const password = document.getElementById('password')?.value || '';
+            const checks = {
+                length: password.length >= 12,
+                case: /[a-z]/.test(password) && /[A-Z]/.test(password),
+                number: /[0-9]/.test(password),
+                symbol: /[^A-Za-z0-9]/.test(password)
+            };
+            let metCount = 0;
+
+            Object.entries(checks).forEach(([name, isMet]) => {
+                const rule = document.querySelector(`[data-password-rule="${name}"]`);
+                if (!rule) return;
+                rule.classList.toggle('is-met', isMet);
+                const icon = rule.querySelector('.password-criteria-icon');
+                if (icon) icon.className = `bi ${isMet ? 'bi-check-circle-fill' : 'bi-circle'} password-criteria-icon`;
+                if (isMet) metCount++;
+            });
+
+            const summary = document.getElementById('password-criteria-summary');
+            if (summary) {
+                const message = !password
+                    ? 'All four requirements are needed.'
+                    : metCount === 4
+                        ? 'All password requirements met.'
+                        : `${metCount} of 4 requirements met.`;
+                if (summary.textContent !== message) summary.textContent = message;
+            }
+            return metCount === 4;
+        }
+
+        function validatePasswordConfirmationLive() {
+            const password = document.getElementById('password')?.value || '';
+            const confirmation = document.getElementById('password_confirmation')?.value || '';
+            if (!confirmation) {
+                clearFieldFeedback('password_confirmation');
+                return false;
+            }
+            const matches = password === confirmation;
+            setFieldFeedback('password_confirmation', matches, matches ? 'Passwords match.' : 'Passwords do not match.');
+            return matches;
         }
 
         // Full Name Auto-composition
@@ -1193,7 +1245,17 @@
         const otpBoxes = document.querySelectorAll('.otp-box');
         otpBoxes.forEach((box, i) => {
             box.addEventListener('input', function() {
-                this.value = this.value.replace(/\D/g, '');
+                const digits = this.value.replace(/\D/g, '');
+                if (digits.length > 1) {
+                    const availableSlots = otpBoxes.length - i;
+                    digits.slice(0, availableSlots).split('').forEach((digit, offset) => {
+                        otpBoxes[i + offset].value = digit;
+                    });
+                    const nextIndex = Math.min(i + digits.length, otpBoxes.length - 1);
+                    otpBoxes[nextIndex]?.focus();
+                    return;
+                }
+                this.value = digits.slice(0, 1);
                 if (this.value && i < otpBoxes.length - 1) otpBoxes[i + 1].focus();
             });
             box.addEventListener('keydown', function(e) {
@@ -1552,7 +1614,7 @@
                     
                     document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
                     document.getElementById('step-success').classList.add('active');
-                    document.getElementById('step-desc').textContent = "Almost there...";
+                    document.getElementById('step-desc').textContent = 'Registration complete';
                     
                     setTimeout(() => {
                         updateFullName();
@@ -1570,7 +1632,7 @@
                             form.dataset.submitting = 'true';
                             form.submit();
                         }
-                    }, 800);
+                    }, 1500);
                 } else {
                     if (btn) {
                         btn.disabled = false; 
@@ -1731,6 +1793,19 @@
                     }
                 });
             }
+
+            const passwordInput = document.getElementById('password');
+            const passwordConfirmationInput = document.getElementById('password_confirmation');
+            if (passwordInput) {
+                passwordInput.addEventListener('input', () => {
+                    updatePasswordCriteria();
+                    if (passwordConfirmationInput?.value) validatePasswordConfirmationLive();
+                });
+            }
+            if (passwordConfirmationInput) {
+                passwordConfirmationInput.addEventListener('input', validatePasswordConfirmationLive);
+            }
+            updatePasswordCriteria();
 
             // Step 2 Buttons
             const btnBackStep2 = document.getElementById('btn-back-step2');

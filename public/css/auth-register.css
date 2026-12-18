@@ -1445,6 +1445,10 @@ body::after {
 
 .role-choice-fieldset .role-section-label {
     float: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     width: 100%;
     margin: 0 0 9px;
     padding: 0;
@@ -1492,6 +1496,55 @@ body::after {
 
 .registration-shell .form-step {
     animation-duration: 0.22s;
+}
+
+.password-criteria {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 9px;
+    margin: 9px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.password-criteria li {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 9px;
+    border: 1px solid rgba(219, 207, 207, 0.09);
+    border-radius: 9px;
+    background: rgba(14, 7, 9, 0.38);
+    color: var(--oc-text-muted, #A39698);
+    font-size: 0.72rem;
+    line-height: 1.35;
+    transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.password-criteria-icon {
+    flex: 0 0 14px;
+    color: currentColor;
+    font-size: 0.78rem;
+}
+
+.password-criteria li.is-met {
+    border-color: rgba(69, 201, 151, 0.25);
+    background: rgba(69, 201, 151, 0.07);
+    color: var(--oc-emerald, #45C997);
+}
+
+.password-criteria-summary {
+    min-height: 1em;
+    margin: 7px 0 0;
+    color: var(--oc-text-muted, #A39698);
+    font-size: 0.7rem;
+    line-height: 1.35;
+}
+
+.otp-box:focus-visible {
+    outline: 2px solid var(--oc-accent, #D8BEC4);
+    outline-offset: 3px;
 }
 
 @media (max-width: 860px) {
@@ -1727,6 +1780,15 @@ body::after {
 
     .role-choice-fieldset .role-card-sub {
         display: none;
+    }
+
+    .password-criteria {
+        gap: 6px;
+    }
+
+    .password-criteria li {
+        padding: 7px;
+        font-size: 0.68rem;
     }
 }
 
