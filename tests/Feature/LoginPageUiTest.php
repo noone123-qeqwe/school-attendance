@@ -24,7 +24,7 @@ class LoginPageUiTest extends TestCase
         $form = $xpath->query('//form[@id="loginForm"]')->item(0);
         $this->assertNotNull($form);
         $this->assertSame('Welcome back', $xpath->evaluate('normalize-space(//h1)'));
-        $this->assertSame('Student ID, Email, or Mobile', $xpath->evaluate('normalize-space(.//label[@for="idInput"])', $form));
+        $this->assertSame('ID Number, Email, or Mobile', $xpath->evaluate('normalize-space(.//label[@for="idInput"])', $form));
         $this->assertSame('Password', $xpath->evaluate('normalize-space(.//label[@for="loginPassword"])', $form));
         $this->assertSame('Remember me', $xpath->evaluate('normalize-space(.//label[@for="rememberMe" or .//input[@id="rememberMe"]])', $form));
         $response->assertDontSee('Keep me signed in on this device', false);
@@ -33,7 +33,18 @@ class LoginPageUiTest extends TestCase
             $xpath->query('.//div[contains(@class, "login-field-group--password")]//div[contains(@class, "login-forgot-row")][.//a[@id="forgotPasswordLink"] and .//label[@for="rememberMe"]]', $form)->length,
             'Remember me should be positioned inside the row directly below the password input alongside Forgot password.'
         );
-        $this->assertSame('Sign in with Biometrics', $xpath->evaluate('normalize-space(.//*[@id="fpLabel"])', $form));
+        $this->assertSame('Sign in with Passkey / Biometrics', $xpath->evaluate('normalize-space(.//*[@id="fpLabel"])', $form));
+        $this->assertSame('Trouble signing in?', $xpath->evaluate('normalize-space(.//details[@id="loginRecoveryHelp"]/summary)', $form));
+        $this->assertSame(1, $xpath->query('.//details[@id="loginRecoveryHelp"]//button[@id="useRecoveryCodeLink"]', $form)->length);
+        $response->assertSee('aria-busy="false"', false);
+        $response->assertSee('Signing in...', false);
+
+        $honeypot = $xpath->query('.//input[@name="website_hp"]', $form)->item(0);
+        $this->assertNotNull($honeypot);
+        $this->assertSame('true', $honeypot->getAttribute('aria-hidden'));
+        $this->assertSame('-1', $honeypot->getAttribute('tabindex'));
+        $this->assertSame('off', $honeypot->getAttribute('autocomplete'));
+        $this->assertSame('true', $honeypot->getAttribute('data-lpignore'));
 
         $controls = $xpath->query('.//*[
             self::input[@id="idInput" or @id="loginPassword" or @id="rememberMe"]
@@ -47,7 +58,7 @@ class LoginPageUiTest extends TestCase
         foreach ($controls as $control) {
             $order[] = strcasecmp(trim($control->textContent), 'OR') === 0 ? 'OR' : $control->getAttribute('id');
         }
-        $this->assertSame(['idInput', 'loginPassword', 'forgotPasswordLink', 'rememberMe', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
+        $this->assertSame(['idInput', 'loginPassword', 'rememberMe', 'forgotPasswordLink', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
     }
 
     public function test_recovery_form_labels_both_fields_and_keeps_back_separate_from_submit(): void
@@ -59,7 +70,7 @@ class LoginPageUiTest extends TestCase
         $this->assertNotNull($form);
         $this->assertSame(route('recovery.login'), $form->getAttribute('action'));
 
-        foreach (['identifier' => 'Student ID, Email, or Mobile', 'recovery_code' => 'Recovery code'] as $name => $label) {
+        foreach (['identifier' => 'ID Number, Email, or Mobile', 'recovery_code' => 'Recovery code'] as $name => $label) {
             $input = $xpath->query(".//input[@name='$name' and @required]", $form)->item(0);
             $this->assertNotNull($input);
             $id = $input->getAttribute('id');
@@ -81,7 +92,9 @@ class LoginPageUiTest extends TestCase
         $response->assertSee("faceOption.name = 'Face Verification'", false);
         $response->assertSee("name: 'Fingerprint Verification'", false);
         $response->assertSee('supportsFingerprintOnlyAuthentication', false);
+        $response->assertSee('isUserVerifyingPlatformAuthenticatorAvailable', false);
         $response->assertSee('fingerprintEnrollmentKnown', false);
+        $response->assertSee('enroll biometrics in Account Settings', false);
         $response->assertSee('Android reports fingerprint hardware', false);
         $response->assertSee("startFingerprintWithIdentifier(identifier, 'fingerprint')", false);
         $response->assertSee('verifyFingerprint(opts, attemptObj.signal, authenticationMethod)', false);
@@ -120,7 +133,10 @@ class LoginPageUiTest extends TestCase
         $this->assertStringContainsString('.bio-method-card.is-unavailable', $bioCss);
         $this->assertStringContainsString('.bio-method-availability', $bioCss);
         $this->assertMatchesRegularExpression('/\.login-forgot-row\s*\{[^}]*justify-content:\s*space-between;/s', $css);
-        $this->assertMatchesRegularExpression('/\.glass-remember-label\s*\{[^}]*margin:\s*0 0 0 auto;/s', $css);
+        $this->assertMatchesRegularExpression('/\.glass-remember-label\s*\{[^}]*margin:\s*0 auto 0 0;/s', $css);
+        $this->assertStringContainsString('max-width: 768px', $css);
+        $this->assertStringContainsString('.campus-photo,', $css);
+        $this->assertStringContainsString(':focus-visible', $css);
 
         $this->assertSame(substr_count($css, '{'), substr_count($css, '}'), 'auth-login.css must keep balanced braces.');
     }
