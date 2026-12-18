@@ -71,16 +71,24 @@ class LoginPageUiTest extends TestCase
         $this->assertSame(1, $xpath->query('.//button[@type="button" and @id="backToLoginBtn"]', $form)->length);
     }
 
-    public function test_login_page_offers_device_passkey_face_and_password_methods(): void
+    public function test_biometric_choices_separate_face_and_fingerprint_without_mislabeling_generic_prompts(): void
     {
         $response = $this->get(route('login'))->assertOk();
         $response->assertSee('id="bioModalMethodsWrap"', false);
         $response->assertSee('id="bioModalMethodsList"', false);
         $response->assertSee('id="bioModalFaceWrap"', false);
         $response->assertSee('id="bioFaceCameraVideo"', false);
-        $response->assertSee("passkeyName: 'Device biometrics'", false);
-        $response->assertSeeInOrder(["id: 'fingerprint'", 'name: copy.passkeyName', 'methods.push(devicePasskeyOption)'], false);
-        $response->assertSee("name: 'Face verification'", false);
+        $response->assertSee("faceOption.name = 'Face Verification'", false);
+        $response->assertSee("name: 'Fingerprint Verification'", false);
+        $response->assertSee('platform does not identify fingerprint-only sign-in', false);
+        $response->assertSee('disabled: true', false);
+        $response->assertSee('if (method.disabled) return;', false);
+        $response->assertSee('showChoices(choiceMessage, [faceOption, fingerprintOption])', false);
+        $response->assertSee("secondaryBtnText: 'Use password'", false);
+        $response->assertSee("id: 'face'", false);
+        $response->assertSee("id: 'fingerprint'", false);
+        $this->assertStringNotContainsString('methods: methods.concat(password)', $response->getContent());
+        $this->assertStringNotContainsString("id: 'fingerprint',\n            name: copy.passkeyName", $response->getContent());
         $response->assertSee('data-face-login-enabled=', false);
         $response->assertDontSee('Checking biometric options', false);
         $response->assertDontSee('Use passkey from another device', false);
@@ -104,6 +112,9 @@ class LoginPageUiTest extends TestCase
         $this->assertStringContainsString('.bio-method-icon-box--fingerprint', $css);
         $this->assertStringContainsString('.bio-method-icon-box--face', $css);
         $this->assertStringContainsString('.bio-method-icon-box--password', $css);
+        $bioCss = file_get_contents(public_path('css/biometric-flow.css'));
+        $this->assertStringContainsString('.bio-method-card.is-unavailable', $bioCss);
+        $this->assertStringContainsString('.bio-method-availability', $bioCss);
         $this->assertMatchesRegularExpression('/\.login-forgot-row\s*\{[^}]*justify-content:\s*space-between;/s', $css);
         $this->assertMatchesRegularExpression('/\.glass-remember-label\s*\{[^}]*margin:\s*0 0 0 auto;/s', $css);
 

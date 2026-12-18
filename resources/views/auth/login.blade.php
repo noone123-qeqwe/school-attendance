@@ -1527,8 +1527,12 @@ function openBiometricModal(config) {
                 var card = document.createElement('button');
                 card.type = 'button';
                 card.className = 'bio-method-card';
+                if (method.disabled) {
+                    card.classList.add('is-unavailable');
+                    card.setAttribute('aria-disabled', 'true');
+                }
                 card.setAttribute('data-bio-method', method.id);
-                card.setAttribute('aria-label', method.name + ' - ' + method.desc);
+                card.setAttribute('aria-label', method.name + ' - ' + method.desc + (method.availabilityNote ? ' ' + method.availabilityNote : ''));
 
                 var leftDiv = document.createElement('div');
                 leftDiv.className = 'bio-method-left';
@@ -1548,6 +1552,12 @@ function openBiometricModal(config) {
                 descDiv.textContent = method.desc;
                 infoDiv.appendChild(nameDiv);
                 infoDiv.appendChild(descDiv);
+                if (method.availabilityNote) {
+                    var availabilityDiv = document.createElement('span');
+                    availabilityDiv.className = 'bio-method-availability';
+                    availabilityDiv.textContent = method.availabilityNote;
+                    infoDiv.appendChild(availabilityDiv);
+                }
                 leftDiv.appendChild(infoDiv);
 
                 var arrowIcon = signInIcon('bi-chevron-right', 17);
@@ -1558,6 +1568,7 @@ function openBiometricModal(config) {
 
                 card.addEventListener('click', function(e) {
                     e.preventDefault();
+                    if (method.disabled) return;
                     if (typeof config.onMethodSelect === 'function') {
                         config.onMethodSelect(method);
                     }
@@ -2542,88 +2553,51 @@ async function openBiometricSignInChoices(identifier) {
     var attemptObj = startNewBiometricAttempt();
     resetBiometricButton();
 
-    var password = {
-        id: 'password',
-        name: 'Enter password',
-        desc: 'Type your account password on the login form',
-        icon: 'bi-lock-fill',
-        accentClass: 'bio-method-icon-box--password'
-    };
-    function showChoices(message, methods, onSelect, progress) {
+    function showChoices(message, methods, progress) {
         openBiometricModal({
             title: 'Sign in with biometrics',
             headerIcon: 'bi-shield-lock',
             identifier: identifier,
             message: message,
             progress: progress,
-            methods: methods.concat(password),
+            methods: methods,
             hidePrimaryBtn: true,
-            secondaryBtnText: false,
+            secondaryBtnText: 'Use password',
             showCancelBtn: true,
+            onSecondaryClick: closeBiometricModalAndFocusPassword,
             onMethodSelect: function(method) {
-                if (method.id === 'password') closeBiometricModalAndFocusPassword();
-                else if (method.id === 'face') startFaceVerificationLogin(identifier);
-                else onSelect(method);
+                if (method.disabled) return;
+                if (method.id === 'face') startFaceVerificationLogin(identifier);
             }
         });
     }
 
     function renderResolvedChoices(capability, cameraCapability, serverMethods) {
-        var copy = getActiveDeviceCopy(capability);
-        var hasDevicePasskeys = Boolean(capability && capability.available);
         var cameraFaceSupported = canRequestFaceSignIn(serverMethods, cameraCapability);
-        var osLabel = (capability && capability.platform && capability.platform.osLabel) || copy.osLabel || 'this device';
-        var hasKnownDevice = Boolean(capability && capability.platform && capability.platform.os && capability.platform.os !== 'unknown');
-
-        if (!hasDevicePasskeys && !cameraFaceSupported) {
-            var noMethodsMessage = (!capability?.nativeErrorCode && cameraCapability && cameraCapability.reason === 'no-camera' && hasKnownDevice)
-                ? 'No built-in biometric sensor or camera was detected on your ' + osLabel + '. Sign in with your password.'
-                : passkeyAvailabilityMessage(capability, 'get');
-            showChoices(noMethodsMessage, []);
-            return;
+        var faceOption = buildFaceSignInOption(capability);
+        faceOption.name = 'Face Verification';
+        faceOption.desc = 'Use your camera to verify your identity securely.';
+        if (!cameraFaceSupported) {
+            faceOption.disabled = true;
+            faceOption.availabilityNote = cameraCapability && cameraCapability.reason === 'no-camera'
+                ? 'Unavailable: this device has no camera for face sign-in.'
+                : 'Unavailable: face verification is not enabled for this account.';
         }
 
-        var devicePasskeyOption = {
+        var fingerprintOption = {
             id: 'fingerprint',
-            name: copy.passkeyName,
-            desc: copy.passkeyDesc,
-            icon: copy.passkeyIcon,
-            accentClass: 'bio-method-icon-box--fingerprint'
+            name: 'Fingerprint Verification',
+            desc: 'Use your device’s supported fingerprint sensor to sign in securely.',
+            icon: 'bi-fingerprint',
+            accentClass: 'bio-method-icon-box--fingerprint',
+            disabled: true,
+            availabilityNote: 'Unavailable: this platform does not identify fingerprint-only sign-in. Its device prompt may use another biometric or a PIN.'
         };
-        var methods = [];
-        if (hasDevicePasskeys) {
-            methods.push(devicePasskeyOption);
-        }
-        if (cameraFaceSupported) {
-            methods.push(buildFaceSignInOption(capability));
-        }
+        var choiceMessage = cameraFaceSupported
+            ? 'Choose a verification method. Face scans are checked against the selected account. Fingerprint-only sign-in is not exposed by this platform.'
+            : 'Face verification is unavailable here, and this platform does not identify fingerprint-only sign-in. Use your password to continue.';
 
-        var choiceMessage;
-        if (hasDevicePasskeys && cameraFaceSupported) {
-            choiceMessage = hasKnownDevice
-                ? 'Available sign-in options for your ' + osLabel + '.'
-                : 'Choose how to verify your identity.';
-        } else if (hasDevicePasskeys) {
-            if (serverMethods && serverMethods.face_login_enabled !== false && cameraCapability && cameraCapability.reason === 'no-camera') {
-                choiceMessage = hasKnownDevice
-                    ? 'Showing options supported by your ' + osLabel + ' (no camera detected).'
-                    : 'Showing options supported by this device (no camera detected).';
-            } else {
-                choiceMessage = hasKnownDevice
-                    ? 'Available sign-in options for your ' + osLabel + '.'
-                    : 'Choose how to verify your identity.';
-            }
-        } else {
-            choiceMessage = hasKnownDevice && !capability?.nativeErrorCode
-                ? 'No fingerprint or face sign-in was detected on your ' + osLabel + '. Use Face verification or your password.'
-                : passkeyAvailabilityMessage(capability, 'get');
-        }
-
-        showChoices(choiceMessage, methods, function(method) {
-            if (method.id === 'fingerprint') {
-                startFingerprintWithIdentifier(identifier);
-            }
-        });
+        showChoices(choiceMessage, [faceOption, fingerprintOption]);
     }
 
     var preloadedServerMethods = getPreloadedServerMethods();
