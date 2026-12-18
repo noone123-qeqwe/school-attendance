@@ -231,7 +231,7 @@ test('a local Android miss offers in-modal device registration, face verificatio
 
     assert.deepEqual(
         Array.from(login.modal.methods, method => method.id),
-        ['setup_device', 'face', 'password']
+        ['face', 'password', 'setup_device']
     );
     assert.equal(login.modal.message.includes('registered on another browser or device'), false);
 });
@@ -400,11 +400,58 @@ test('fingerprint lookup with no DB credentials never invokes device prompt and 
 
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.title, 'No biometric sign-in registered on this device');
+    assert.equal(login.modal.title, 'No matching key for this account');
     assert.deepEqual(
         Array.from(login.modal.methods, method => method.id),
-        ['setup_device', 'face', 'password']
+        ['face', 'password', 'setup_device']
     );
+});
+
+test('a borrowed Android phone with only the other account’s key stops before password or biometric input', async () => {
+    const accounts = [
+        { email: 'one@example.test', id: 'AQID' },
+        { email: 'two@example.test', id: 'BAUG' }
+    ];
+    for (const [selected, local] of [accounts, [...accounts].reverse()]) {
+        const lists = [];
+        const login = createLogin({
+            account: selected.email,
+            // A phone can be biometric-ready and hold a key while having no key for this account.
+            androidBridgeExtra: {
+                isNativeApp: () => true,
+                hasLocalPasskey: () => true,
+                isBiometricAvailable: () => true,
+                matchesLocalPasskey: json => {
+                    const ids = JSON.parse(json).map(credential => credential.id);
+                    lists.push(ids);
+                    return ids.includes(local.id);
+                }
+            },
+            loginOptionsReply: [200, {
+                success: true, requires_password: true, has_account_credentials: true,
+                allowCredentials: [{ type: 'public-key', id: selected.id }],
+                face_login_enabled: true
+            }]
+        });
+        await login.context.startFingerprintWithIdentifier(selected.email);
+        assert.deepEqual(lists, [[selected.id]]);
+        assert.equal(login.modal.identifier, selected.email);
+        assert.notEqual(login.modal.showPassword, true);
+        assert.deepEqual(Array.from(login.modal.methods, method => method.id), ['face', 'password', 'setup_device']);
+        assert.deepEqual(login.requests.map(r => r.url), ['/webauthn.login.options']);
+        assert.deepEqual(login.nativeRequests, []);
+        assert.deepEqual(login.browserRequests, []);
+        assert.deepEqual(login.cameraRequests, []);
+        assert.deepEqual(login.redirects, []);
+
+        // Choosing the app camera explicitly must keep the original account.
+        login.select('face');
+        await settle();
+        await settle();
+        assert.equal(login.requests.at(-1).url, '/webauthn.face.options');
+        assert.equal(login.requests.at(-1).body.identifier, selected.email);
+        assert.deepEqual(login.nativeRequests, []);
+    }
 });
 
 test('native app shows registration and never offers or triggers a system saved-passkey lookup for an unmatched fingerprint', async () => {
@@ -424,7 +471,7 @@ test('native app shows registration and never offers or triggers a system saved-
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
     assert.deepEqual(Array.from(login.modal.methods, method => method.id),
-        ['setup_device', 'face', 'password']);
+        ['face', 'password', 'setup_device']);
 });
 
 test('after logout a browser without local hints can still check this account’s allowed key', async () => {

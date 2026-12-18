@@ -907,7 +907,7 @@ public class MainActivity extends AppCompatActivity {
         });
         activeBiometricPrompt = prompt;
         BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
-                .setTitle(newAlias == null ? "Verify your identity" : "Enable device biometric sign-in")
+                .setTitle(newAlias == null ? "Unlock device key" : "Enable device biometric sign-in")
                 .setSubtitle(guidance)
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                 .setNegativeButtonText("Cancel")
@@ -1421,22 +1421,17 @@ public class MainActivity extends AppCompatActivity {
         @android.webkit.JavascriptInterface
         public boolean hasLocalPasskey() {
             String host = APP_ORIGIN.getHost();
-            return host != null && hasLocalKeystorePasskey(host, null);
+            return onAttendanceOrigin && host != null && hasLocalKeystorePasskey(host, null);
         }
 
-        /**
-         * True when this phone holds a fingerprint passkey that the server will accept for the
-         * given allowCredentials list (JSON array of {"id": "..."}). An empty list means the
-         * server accepts any discoverable passkey, so any local passkey matches.
-         */
+        /** Only a capability check may search every key. Account checks require an explicit list. */
         @android.webkit.JavascriptInterface
         public boolean matchesLocalPasskey(String allowCredentialsJson) {
             String host = APP_ORIGIN.getHost();
-            if (host == null) return false;
+            if (!onAttendanceOrigin || host == null || allowCredentialsJson == null) return false;
             try {
-                JSONArray allow = (allowCredentialsJson == null || allowCredentialsJson.isEmpty())
-                        ? new JSONArray() : new JSONArray(allowCredentialsJson);
-                return hasLocalKeystorePasskey(host, allow.length() == 0 ? null : allow);
+                JSONArray allow = new JSONArray(allowCredentialsJson);
+                return allow.length() > 0 && hasLocalKeystorePasskey(host, allow);
             } catch (JSONException ex) {
                 return false;
             }

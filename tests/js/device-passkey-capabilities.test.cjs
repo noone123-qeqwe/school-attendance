@@ -262,6 +262,32 @@ test('enrollment sends platform-only WebAuthn request, preserves signed response
     assert.equal(store.get('attendance_browser_passkeys'), '[]');
 });
 
+test('Android account lookup never expands an empty list to every local key', () => {
+    const lists = [];
+    const passkeys = loadPasskeys(null, {
+        native: {
+            isNativeApp: () => true,
+            hasLocalPasskey: () => true,
+            matchesLocalPasskey: raw => {
+                const list = JSON.parse(raw);
+                lists.push(list);
+                return list.some(item => item.id === 'BAUG');
+            }
+        }
+    });
+
+    for (const allowed of [undefined, null, [], 'bad-list']) {
+        assert.equal(passkeys.needsRegistrationChoice({ allowCredentials: allowed }), true);
+    }
+    assert.deepEqual(lists, []);
+    const first = [{ id: 'AQID', type: 'public-key' }];
+    const second = [{ id: 'BAUG', type: 'public-key' }];
+    assert.equal(passkeys.needsRegistrationChoice({ allowCredentials: first }), true);
+    assert.equal(passkeys.needsRegistrationChoice({ allowCredentials: second }), false);
+    assert.equal(passkeys.needsRegistrationChoice({ allowCredentials: first }), true);
+    assert.deepEqual(lists, [first, second, first]);
+});
+
 test('an empty account credential list never opens cross-device discovery', async () => {
     const passkeys = loadPasskeys(platform(true), { credentials: { get() { assert.fail('unexpected prompt'); } } });
     await assert.rejects(passkeys.verifyFingerprint({ allowCredentials: [] }), { name: 'NotFoundError' });

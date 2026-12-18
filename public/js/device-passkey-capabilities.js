@@ -254,7 +254,8 @@
         // Browser storage is only a routing hint. After logout or on a new
         // browser, let the authenticator check the server's account allow list.
         if (!usesAndroid('get', options)) return false;
-        var allowed = (options && options.allowCredentials) || [];
+        var allowed = options?.allowCredentials;
+        if (!Array.isArray(allowed) || !allowed.length) return true;
         return window.AndroidDeviceBridge?.matchesLocalPasskey?.(JSON.stringify(allowed)) === false;
     }
 
@@ -461,7 +462,7 @@
                 isDesktop: false,
                 passkeyName: 'Device biometrics',
                 passkeyShort: 'biometric sign-in',
-                passkeyDesc: 'Use Android’s fingerprint or face prompt to verify and sign in. Your biometric data stays on this device.',
+                passkeyDesc: 'Use your account password and unlock this account’s key with Android fingerprint or face recognition.',
                 passkeyIcon: 'bi-shield-lock',
                 passkeyBtnLabel: 'Verify with biometrics',
                 passkeyUseBtn: 'Use device biometrics',
@@ -473,10 +474,10 @@
                 passkeyLinkTitle: 'Link this device',
                 passkeyIncompleteTitle: 'Device verification incomplete',
                 passkeyUnavailableTitle: 'Device verification unavailable',
-                passkeyRegisterDesc: 'Verify your password once, then confirm with your fingerprint or face prompt to enable sign-in on this device.',
+                passkeyRegisterDesc: 'Link a key only on a trusted device. Anyone authorized by Android can unlock its keys.',
                 passkeyVerifyTitle: 'Verify with device biometrics',
                 passkeyVerifyMessage: 'Follow the fingerprint or face prompt shown by Android.',
-                faceDesc: 'Use your phone’s camera for a live face scan to verify liveness and sign in.'
+                faceDesc: 'Use the app camera to match your live face to the face registered for this account.'
             };
         }
 
@@ -499,7 +500,7 @@
                 passkeyLinkTitle: 'Link this Android device',
                 passkeyIncompleteTitle: 'Biometric verification incomplete',
                 passkeyUnavailableTitle: 'Biometric verification unavailable',
-                passkeyRegisterDesc: 'Verify your password once and confirm using fingerprint or face recognition supported by Android.',
+                passkeyRegisterDesc: 'Confirm your account password, then verify using fingerprint or face recognition supported by Android.',
                 passkeyVerifyTitle: 'Verify with Android biometrics',
                 passkeyVerifyMessage: 'Follow the fingerprint, face, or supported unlock prompt shown by Android.',
                 faceDesc: 'Use your Android camera for a live face scan to verify liveness and sign in.'
@@ -525,7 +526,7 @@
                 passkeyLinkTitle: 'Link this ' + osLabel,
                 passkeyIncompleteTitle: 'Face ID / Touch ID incomplete',
                 passkeyUnavailableTitle: 'Face ID / Touch ID unavailable',
-                passkeyRegisterDesc: 'Verify your password once, then confirm with Face ID or Touch ID. Your device may request its passcode if needed.',
+                passkeyRegisterDesc: 'Confirm your account password, then verify with Face ID or Touch ID. Your device may request its passcode if needed.',
                 passkeyVerifyTitle: 'Verify with Face ID / Touch ID',
                 passkeyVerifyMessage: 'Confirm with Face ID, Touch ID, or your ' + osLabel + ' passcode.',
                 faceDesc: 'Use your ' + osLabel + ' front camera for a live face scan to verify liveness and sign in.'
@@ -551,7 +552,7 @@
                 passkeyLinkTitle: 'Link this Mac',
                 passkeyIncompleteTitle: 'Touch ID verification incomplete',
                 passkeyUnavailableTitle: 'Touch ID unavailable',
-                passkeyRegisterDesc: 'Verify your password once, then confirm with Touch ID or your Mac login password.',
+                passkeyRegisterDesc: 'Confirm your account password, then verify with Touch ID or your Mac login password.',
                 passkeyVerifyTitle: 'Verify with Touch ID',
                 passkeyVerifyMessage: 'Confirm with Touch ID or your Mac password prompt to continue.',
                 faceDesc: 'Use your Mac camera for a live face scan to verify liveness and sign in.'
@@ -577,7 +578,7 @@
                 passkeyLinkTitle: 'Link this Windows PC',
                 passkeyIncompleteTitle: 'Windows Hello verification incomplete',
                 passkeyUnavailableTitle: 'Windows Hello unavailable',
-                passkeyRegisterDesc: 'Verify your password once, then confirm with Windows Hello fingerprint or face recognition. Windows may request your PIN if needed.',
+                passkeyRegisterDesc: 'Confirm your account password, then verify with Windows Hello fingerprint or face recognition. Windows may request your PIN if needed.',
                 passkeyVerifyTitle: 'Verify with Windows Hello',
                 passkeyVerifyMessage: 'Complete the Windows Hello prompt on your PC to continue.',
                 faceDesc: 'Use your PC webcam for a live face scan to verify liveness and sign in.'
@@ -603,7 +604,7 @@
                 passkeyLinkTitle: 'Link this Chromebook',
                 passkeyIncompleteTitle: 'Chromebook verification incomplete',
                 passkeyUnavailableTitle: 'Chromebook verification unavailable',
-                passkeyRegisterDesc: 'Verify your password once, then confirm with your Chromebook fingerprint sensor. Your Chromebook may request its PIN if needed.',
+                passkeyRegisterDesc: 'Confirm your account password, then verify with your Chromebook fingerprint sensor. Your Chromebook may request its PIN if needed.',
                 passkeyVerifyTitle: 'Verify on Chromebook',
                 passkeyVerifyMessage: 'Confirm with your Chromebook fingerprint sensor to continue.',
                 faceDesc: 'Use your Chromebook camera for a live face scan to verify liveness and sign in.'
@@ -629,7 +630,7 @@
                 passkeyLinkTitle: 'Link this device',
                 passkeyIncompleteTitle: 'Device verification incomplete',
                 passkeyUnavailableTitle: 'Device biometrics unavailable',
-                passkeyRegisterDesc: 'Verify your password once, then confirm with fingerprint or face recognition supported by your device.',
+                passkeyRegisterDesc: 'Confirm your account password, then verify with fingerprint or face recognition supported by your device.',
                 passkeyVerifyTitle: 'Verify with device biometrics',
                 passkeyVerifyMessage: 'Follow your device authentication prompt to continue.',
                 faceDesc: 'Use your camera for a live face scan to verify liveness and sign in.'
@@ -654,7 +655,7 @@
             passkeyLinkTitle: 'Link this device',
             passkeyIncompleteTitle: 'Device verification incomplete',
             passkeyUnavailableTitle: 'Device verification unavailable',
-            passkeyRegisterDesc: 'Verify your password once, then confirm with fingerprint or face recognition supported by this device.',
+            passkeyRegisterDesc: 'Confirm your account password, then verify with fingerprint or face recognition supported by this device.',
             passkeyVerifyTitle: 'Verify with device biometrics',
             passkeyVerifyMessage: 'Follow the fingerprint, face, or supported unlock prompt on your device.',
             faceDesc: 'Capture a live camera face scan to verify liveness and sign in.'
@@ -1088,6 +1089,7 @@
         classifyError: classifyError,
         confirmOnClick: confirmOnClick,
         needsTap: needsTap,
+        needsRegistrationChoice: needsRegistrationChoice,
         registerCredential: registerCredential,
         confirmRegistration: confirmRegistration,
         verifyCredential: verifyCredential,

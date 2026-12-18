@@ -121,6 +121,62 @@ class WebAuthnBiometricFlowTest extends TestCase
         ]]];
     }
 
+    public function test_borrowed_phone_with_only_its_owners_key_cannot_sign_in_to_the_selected_account(): void
+    {
+        config(['webauthn.rp_id' => 'attendance.example', 'webauthn.allowed_origins' => ['https://attendance.example']]);
+        $service = app(WebauthnService::class);
+        $phones = [];
+        foreach ([1, 2] as $i) {
+            $owner = $this->createStudent("672631{$i}", "owner-{$i}@example.test");
+            $owner->forceFill(['password' => Hash::make("Account!123{$i}"), 'email_verified_at' => now()])->save();
+            $key = $this->createEcKeyPair();
+            $id = $service->base64UrlEncode(random_bytes(32));
+            $owner->webauthnCredentials()->create([
+                'credential_id' => $id, 'public_key' => openssl_pkey_get_details($key)['key'],
+                'biometric_type' => 'device_lock', 'sign_count' => 0,
+            ]);
+            $phones[$i] = compact('owner', 'id', 'key');
+        }
+
+        // Existing software key fixtures only. Neither phone receives the other user's key.
+        foreach ([[1, 2], [2, 1]] as [$selected, $device]) {
+            $owner = $phones[$selected]['owner'];
+            $local = $phones[$device];
+            $this->withHeaders(['X-Device-Key' => "phone-{$device}"]);
+            $account = ['identifier' => $owner->email];
+            $options = $this->postJson(route('webauthn.login.options'), $account)
+                ->assertOk()->assertJsonPath('requires_password', true)
+                ->assertJsonCount(1, 'allowCredentials')
+                ->assertJsonPath('allowCredentials.0.id', $phones[$selected]['id'])
+                ->assertJsonMissing(['id' => $local['id']])->json();
+
+            $wrongKey = $this->signedFixture($options['challenge'], $local['id'], $local['key'], 1);
+            $this->postJson(route('webauthn.login'), $account + $wrongKey + ['current_password' => "Account!123{$selected}"])
+                ->assertUnauthorized()->assertJsonPath('code', 'BIOMETRIC_UNAVAILABLE')
+                ->assertJsonMissingPath('user')->assertJsonMissingPath('redirect')->assertSessionMissing('webauthn.login');
+            $this->assertGuest();
+
+            foreach (['fingerprint', 'face'] as $method) {
+                $this->postJson(route('webauthn.native.login'), $account + ['biometric_method' => $method])
+                    ->assertForbidden()->assertJsonPath('code', 'PASSKEY_REQUIRED');
+                $this->assertGuest();
+            }
+
+            $this->post(route('login.submit'), $account + ['password' => "Account!123{$selected}"])->assertRedirect();
+            $this->assertAuthenticatedAs($owner);
+            $this->getJson(route('webauthn.devices'))->assertOk()->assertJsonCount(1)
+                ->assertJsonPath('0.credential_id', $phones[$selected]['id']);
+            $this->post(route('logout'))->assertRedirect(route('login'))->assertSessionMissing('webauthn');
+            $this->assertGuest();
+        }
+        $this->assertDatabaseCount('biometric_credentials', 2);
+        foreach ($phones as $phone) {
+            $this->assertDatabaseHas('biometric_credentials', [
+                'credential_id' => $phone['id'], 'user_id' => $phone['owner']->id, 'sign_count' => 0,
+            ]);
+        }
+    }
+
     public function test_shared_browser_requires_the_account_password_and_its_own_key_in_both_directions(): void
     {
         config(['webauthn.rp_id' => 'attendance.example', 'webauthn.allowed_origins' => ['https://attendance.example']]);
