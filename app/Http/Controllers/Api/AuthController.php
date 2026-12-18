@@ -110,6 +110,16 @@ class AuthController extends Controller
         $resolution = app(ResolveAuthenticatedUserAction::class)->execute($identifier, $password, $candidateUser);
         $user = $resolution['user'];
 
+        if ($resolution['status'] === 'inactive' && $user?->isTeacher() && $user->teacher_registration_pending) {
+            Auth::logout();
+            return response()->json([
+                'status' => 'error',
+                'success' => false,
+                'code' => 'teacher_registration_pending',
+                'message' => 'Your teacher registration is waiting for school administrator approval.',
+            ], 403, ['Cache-Control' => 'private, no-store']);
+        }
+
         if ($resolution['status'] === 'inactive') {
             Auth::logout();
             return response()->json([
@@ -129,6 +139,16 @@ class AuthController extends Controller
                     'code' => 'registration_pending',
                     'message' => 'Your student registration is still pending administrator approval.',
                 ], 403);
+            }
+
+            if ($user->isTeacher() && $user->teacher_registration_pending) {
+                Auth::logout();
+                return response()->json([
+                    'status' => 'error',
+                    'success' => false,
+                    'code' => 'teacher_registration_pending',
+                    'message' => 'Your teacher registration is waiting for school administrator approval.',
+                ], 403, ['Cache-Control' => 'private, no-store']);
             }
 
             if ($user->ensurePasswordChangeRequired()) {

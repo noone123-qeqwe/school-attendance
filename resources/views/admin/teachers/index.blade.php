@@ -57,6 +57,13 @@
        @if(($status ?? 'active') === 'active') aria-current="page" @endif>
         <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Active Instructors
     </a>
+    @if($canMutate)
+    <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'pending'])) }}"
+       @if(($status ?? '') === 'pending') aria-current="page" @endif>
+        <i class="bi bi-person-check" aria-hidden="true"></i> Pending Review
+        <span class="badge rounded-pill ms-1" style="background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.32);">{{ $pendingTeachersCount }}</span>
+    </a>
+    @endif
     <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'deactivated'])) }}"
        @if(($status ?? '') === 'deactivated') aria-current="page" @endif>
         <i class="bi bi-person-x-fill" aria-hidden="true"></i> Deactivated Accounts
@@ -153,6 +160,7 @@
     const resultCount    = document.getElementById('teacherSearchResultCount');
     const resultText     = document.getElementById('teacherResultCountText');
     const searchUrl      = "{{ route('admin.teachers.search') }}";
+    const statusFilter   = @json($status ?? 'active');
 
     let debounceTimer = null;
     let currentRequest = null;
@@ -162,6 +170,7 @@
         const params = new URLSearchParams();
         const search = searchInput.value.trim();
         const dept   = deptSelect.value;
+        if (statusFilter && statusFilter !== 'active') params.append('status', statusFilter);
 
         if (search) params.append('search', search);
         if (dept)   params.append('department', dept);

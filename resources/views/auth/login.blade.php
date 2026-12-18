@@ -318,6 +318,9 @@ if (document.readyState === 'loading') {
         </header>
 
         <!-- Errors -->
+        @if(session('success'))
+        <div class="glass-success-alert" role="status" data-alert-transient><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{ session('success') }}</div>
+        @endif
         @if(session('error'))
         <div class="glass-alert" role="alert" data-alert-transient><i class="bi bi-exclamation-circle me-2"></i>{{ session('error') }}</div>
         @endif

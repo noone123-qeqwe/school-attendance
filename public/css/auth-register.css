@@ -661,7 +661,7 @@ body::after {
 
 .role-selector {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 14px;
 }
@@ -796,6 +796,34 @@ body::after {
 }
 
 .parent-callout-body {
+    font-size: 0.79rem;
+    color: var(--oc-text-secondary, #B8AEAE);
+    line-height: 1.5;
+}
+
+.teacher-callout {
+    background: var(--oc-surface-2, #211116);
+    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.24));
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+}
+
+.teacher-callout-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 0.86rem;
+    color: var(--oc-text, #F3F0EC);
+    margin-bottom: 5px;
+}
+
+.teacher-callout-head i {
+    color: var(--oc-accent, #D8BEC4);
+}
+
+.teacher-callout-body {
     font-size: 0.79rem;
     color: var(--oc-text-secondary, #B8AEAE);
     line-height: 1.5;
@@ -1172,7 +1200,11 @@ body::after {
         gap: 10px;
     }
     .role-selector {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
+    }
+    .role-selector .role-card:last-of-type {
+        grid-column: 1 / -1;
     }
     .role-card {
         padding: 13px 12px;

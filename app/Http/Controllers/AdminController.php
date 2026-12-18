@@ -2483,14 +2483,23 @@ class AdminController extends Controller
     {
         $status = $request->get('status', 'active');
         $query = User::query()->where('role', 'teacher');
+        $pendingTeachersCount = User::query()
+            ->where('role', 'teacher')
+            ->whereNull('deleted_at')
+            ->where('teacher_registration_pending', true)
+            ->count();
 
-        if ($status === 'active') {
+        if ($status === 'pending') {
+            $query->whereNull('deleted_at')->where('teacher_registration_pending', true);
+        } elseif ($status === 'active') {
             $query->whereNull('deleted_at')->where(function($q) {
                 $q->whereNull('is_active')->orWhere('is_active', true);
-            });
+            })->where('teacher_registration_pending', false);
         } elseif ($status === 'deactivated') {
             $query->withTrashed()->where(function($q) {
-                $q->whereNotNull('deleted_at')->orWhere('is_active', false);
+                $q->whereNotNull('deleted_at')->orWhere(function ($inactive) {
+                    $inactive->where('is_active', false)->where('teacher_registration_pending', false);
+                });
             });
         } else {
             $query->withTrashed();
@@ -2511,7 +2520,7 @@ class AdminController extends Controller
         }
 
         $teachers = $query->orderBy('name')->paginate(50)->withQueryString();
-        return view('admin.teachers.index', compact('teachers', 'status'));
+        return view('admin.teachers.index', compact('teachers', 'status', 'pendingTeachersCount'));
     }
 
     public function searchTeachers(Request $request)
@@ -2519,12 +2528,20 @@ class AdminController extends Controller
         $status = $request->input('status', 'active');
         $query = User::where('role', 'teacher');
 
-        if ($status === 'deactivated') {
-            $query->withTrashed()->where(fn ($q) => $q->whereNotNull('deleted_at')->orWhere('is_active', false));
+        if ($status === 'pending') {
+            $query->whereNull('deleted_at')->where('teacher_registration_pending', true);
+        } elseif ($status === 'deactivated') {
+            $query->withTrashed()->where(function ($q) {
+                $q->whereNotNull('deleted_at')->orWhere(function ($inactive) {
+                    $inactive->where('is_active', false)->where('teacher_registration_pending', false);
+                });
+            });
         } elseif ($status === 'all') {
             $query->withTrashed();
         } else {
-            $query->whereNull('deleted_at')->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true));
+            $query->whereNull('deleted_at')
+                ->where(fn ($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+                ->where('teacher_registration_pending', false);
         }
 
         if ($request->filled('search') && is_string($request->search)) {
@@ -2821,6 +2838,45 @@ class AdminController extends Controller
         return view('admin.teachers.create');
     }
 
+    public function approveTeacherRegistration(User $teacher)
+    {
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized action. Auditors have read-only access.');
+        abort_unless($teacher->role === 'teacher', 404);
+
+        $approved = DB::transaction(function () use ($teacher): bool {
+            $locked = User::whereKey($teacher->id)->lockForUpdate()->firstOrFail();
+            if ($locked->role !== 'teacher' || !$locked->teacher_registration_pending) {
+                return false;
+            }
+
+            $locked->forceFill([
+                'teacher_registration_pending' => false,
+                'is_active' => true,
+            ])->save();
+            return true;
+        });
+
+        abort_unless($approved, 409, 'This teacher registration is no longer pending.');
+
+        Notification::create([
+            'user_id' => $teacher->id,
+            'sent_by' => Auth::id(),
+            'type' => 'system',
+            'message' => 'Your teacher account has been approved by the school administration. You may now sign in.',
+            'is_read' => false,
+        ]);
+        SidebarComposer::forgetTeacherCache((int) $teacher->id);
+        AnalyticsService::forgetAdminDashboardCache();
+
+        activity()
+            ->performedOn($teacher)
+            ->causedBy(Auth::user())
+            ->log("Approved teacher registration: {$teacher->name} ({$teacher->employee_id})");
+
+        return redirect()->route('admin.teachers', ['status' => 'pending'])
+            ->with('success', "{$teacher->name}'s teacher account was approved. They can now sign in.");
+    }
+
     public function storeTeacher(RegisterUserRequest $request)
     {
         $department = $request->department === 'Other' && $request->filled('custom_department')
@@ -2948,6 +3004,7 @@ class AdminController extends Controller
     {
         $teacher = User::withTrashed()->findOrFail((int) $id);
         abort_unless($teacher->role === 'teacher', 404);
+        abort_unless(!$teacher->teacher_registration_pending, 422, 'Pending teacher registrations must be approved before they can be reactivated.');
         if ($teacher->trashed()) {
             $teacher->restore();
         }

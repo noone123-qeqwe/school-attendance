@@ -31,6 +31,12 @@ class RegisterUserRequest extends FormRequest
             $this->merge(['email' => strtolower(trim((string) $this->input('email')))]);
         }
 
+        foreach (['employee_id', 'department', 'position', 'specialization'] as $teacherField) {
+            if ($this->filled($teacherField)) {
+                $this->merge([$teacherField => trim((string) $this->input($teacherField))]);
+            }
+        }
+
         if ($this->has('first_name') && $this->has('surname')) {
             $name = trim($this->first_name);
             $middleName = trim((string)$this->middle_name);
@@ -87,7 +93,7 @@ class RegisterUserRequest extends FormRequest
         } elseif ($this->routeIs('admin.student.store')) {
             $rules['role'] = 'required|in:student';
         } else {
-            $rules['role'] = 'required|in:student,parent';
+            $rules['role'] = 'required|in:student,parent,teacher';
         }
 
         if ($this->role === 'student') {
@@ -102,12 +108,13 @@ class RegisterUserRequest extends FormRequest
             }
 
         } elseif ($this->role === 'teacher') {
-            $rules['employee_id']    = 'nullable|string|max:50|unique:users';
+            $employeeIdRequirement = $this->routeIs('register.submit') ? 'required' : 'nullable';
+            $rules['employee_id']    = [$employeeIdRequirement, 'string', 'max:50', 'unique:users,employee_id'];
             $rules['department']     = 'nullable|string|max:255';
             $rules['position']       = 'nullable|string|max:255';
             $rules['specialization'] = 'nullable|string|max:500';
 
-            if ($this->department === 'Other') {
+            if ($this->department === 'Other' && $this->has('custom_department')) {
                 $rules['custom_department'] = 'required|string|max:255';
             }
         }

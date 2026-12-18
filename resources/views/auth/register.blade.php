@@ -134,11 +134,23 @@
                                 <span class="role-card-title">Parent</span>
                                 <span class="role-card-sub">Monitor child attendance</span>
                             </label>
+
+                            <input type="radio" name="role" id="role_teacher" value="teacher" class="role-radio" {{ old('role') == 'teacher' ? 'checked' : '' }}>
+                            <label for="role_teacher" class="role-card" id="role-card-teacher">
+                                <div class="role-card-top">
+                                    <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4"/><path d="M5 7h14"/><path d="M7 7v5a5 5 0 0 0 10 0V7"/><path d="M4 21h16"/><path d="M8 17v4"/><path d="M16 17v4"/></svg>
+                                    </span>
+                                    <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+                                </div>
+                                <span class="role-card-title">Teacher</span>
+                                <span class="role-card-sub">Create a faculty account</span>
+                            </label>
                         </div>
                         <div class="field-feedback" id="feedback-role"></div>
 
                         <!-- Dynamic Role Fields -->
-                        <div id="dynamic-fields" style="{{ (old('role') == 'parent' || old('role') == 'student') ? 'display:block;' : 'display:none;' }}">
+                        <div id="dynamic-fields" style="{{ in_array(old('role'), ['parent', 'student', 'teacher'], true) ? 'display:block;' : 'display:none;' }}">
                             <!-- Student Specific -->
                             <div id="student-fields" style="{{ old('role') == 'student' ? 'display:block;' : 'display:none;' }}">
                                 <input type="hidden" name="course" id="course" value="BSCS">
@@ -198,6 +210,50 @@
                                     </div>
                                     <div class="parent-callout-body">
                                         After creating your account, open <strong>Link Child</strong> in the parent portal. The student must approve the connection with a verification code.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Teacher-specific professional information -->
+                            <div id="teacher-fields" style="{{ old('role') == 'teacher' ? 'display:block;' : 'display:none;' }}">
+                                <div class="teacher-callout">
+                                    <div class="teacher-callout-head">
+                                        <i class="bi bi-shield-check" aria-hidden="true"></i>
+                                        <span>Teacher account review</span>
+                                    </div>
+                                    <div class="teacher-callout-body">
+                                        Enter your official school details. An administrator must approve the account before teacher tools are available.
+                                    </div>
+                                </div>
+
+                                <div class="reg-grid-2">
+                                    <div class="reg-field-block">
+                                        <div class="form-floating-custom" id="wrap-employee_id">
+                                            <label for="employee_id" class="reg-field-label">Employee ID</label>
+                                            <input type="text" name="employee_id" id="employee_id" placeholder="Your official employee ID" value="{{ old('employee_id') }}" maxlength="50" autocomplete="off">
+                                        </div>
+                                        <div class="field-feedback" id="feedback-employee_id"></div>
+                                    </div>
+                                    <div class="reg-field-block">
+                                        <div class="form-floating-custom" id="wrap-department">
+                                            <label for="department" class="reg-field-label">Department <span class="reg-optional-tag">Optional</span></label>
+                                            <input type="text" name="department" id="department" placeholder="e.g. Computer Science" value="{{ old('department') }}" maxlength="255" autocomplete="organization-title">
+                                        </div>
+                                        <div class="field-feedback" id="feedback-department"></div>
+                                    </div>
+                                    <div class="reg-field-block">
+                                        <div class="form-floating-custom" id="wrap-position">
+                                            <label for="position" class="reg-field-label">Position <span class="reg-optional-tag">Optional</span></label>
+                                            <input type="text" name="position" id="position" placeholder="e.g. Instructor" value="{{ old('position') }}" maxlength="255" autocomplete="organization-title">
+                                        </div>
+                                        <div class="field-feedback" id="feedback-position"></div>
+                                    </div>
+                                    <div class="reg-field-block">
+                                        <div class="form-floating-custom" id="wrap-specialization">
+                                            <label for="specialization" class="reg-field-label">Subject Area <span class="reg-optional-tag">Optional</span></label>
+                                            <input type="text" name="specialization" id="specialization" placeholder="e.g. Network Security" value="{{ old('specialization') }}" maxlength="500" autocomplete="off">
+                                        </div>
+                                        <div class="field-feedback" id="feedback-specialization"></div>
                                     </div>
                                 </div>
                             </div>
@@ -517,59 +573,46 @@
             const dynamicFields = document.getElementById('dynamic-fields');
             const studentFields = document.getElementById('student-fields');
             const parentFields = document.getElementById('parent-fields');
+            const teacherFields = document.getElementById('teacher-fields');
 
             const crs = document.getElementById('course');
             const yLvl = document.getElementById('year_level');
             const sem = document.getElementById('semester');
             const snInput = document.getElementById('student_number');
+            const employeeId = document.getElementById('employee_id');
+            const isStudent = role === 'student';
+            const isParent = role === 'parent';
+            const isTeacher = role === 'teacher';
+            const hasRole = isStudent || isParent || isTeacher;
 
-            if (role === 'student') {
-                if (dynamicFields) dynamicFields.style.display = 'block';
-                if (studentFields) studentFields.style.display = 'block';
-                if (parentFields) parentFields.style.display = 'none';
-                if (snInput) snInput.disabled = false;
-                if (snInput) snInput.required = true;
-                if (crs && crs.tagName === 'SELECT') crs.required = true;
-                if (yLvl) yLvl.required = true;
-                if (sem) sem.required = true;
-            } else if (role === 'parent') {
-                if (dynamicFields) dynamicFields.style.display = 'block';
-                if (studentFields) studentFields.style.display = 'none';
-                if (parentFields) parentFields.style.display = 'block';
-                if (snInput) snInput.disabled = true;
-                if (snInput) snInput.required = false;
-                if (crs) {
-                    crs.required = false;
-                    clearFieldFeedback('course');
-                }
-                if (yLvl) {
-                    yLvl.required = false;
-                    clearFieldFeedback('year_level');
-                }
-                if (sem) {
-                    sem.required = false;
-                    clearFieldFeedback('semester');
-                }
-                clearFieldFeedback('student_number');
-            } else {
-                if (studentFields) studentFields.style.display = 'none';
-                if (parentFields) parentFields.style.display = 'none';
-                if (dynamicFields) dynamicFields.style.display = 'none';
-                if (snInput) snInput.disabled = true;
-                if (crs) {
-                    crs.required = false;
-                    clearFieldFeedback('course');
-                }
-                if (yLvl) {
-                    yLvl.required = false;
-                    clearFieldFeedback('year_level');
-                }
-                if (sem) {
-                    sem.required = false;
-                    clearFieldFeedback('semester');
-                }
+            if (dynamicFields) dynamicFields.style.display = hasRole ? 'block' : 'none';
+            if (studentFields) studentFields.style.display = isStudent ? 'block' : 'none';
+            if (parentFields) parentFields.style.display = isParent ? 'block' : 'none';
+            if (teacherFields) teacherFields.style.display = isTeacher ? 'block' : 'none';
+
+            studentFields?.querySelectorAll('input, select, textarea').forEach((input) => {
+                input.disabled = !isStudent;
+            });
+            if (snInput) {
+                snInput.disabled = !isStudent;
+                snInput.required = isStudent;
+            }
+            if (crs) crs.required = isStudent && crs.tagName === 'SELECT';
+            if (yLvl) yLvl.required = isStudent;
+            if (sem) sem.required = isStudent;
+
+            teacherFields?.querySelectorAll('input').forEach((input) => {
+                input.disabled = !isTeacher;
+            });
+            if (employeeId) employeeId.required = isTeacher;
+
+            if (!isStudent) {
+                clearFieldFeedback('course');
+                clearFieldFeedback('year_level');
+                clearFieldFeedback('semester');
                 clearFieldFeedback('student_number');
             }
+            if (!isTeacher) clearFieldFeedback('employee_id');
         }
 
         // Full Name Auto-composition
@@ -765,9 +808,9 @@
             if (!roleChecked) {
                 const wrapRole = document.getElementById('wrap-role');
                 if (wrapRole) wrapRole.classList.add('is-invalid');
-                if (showInlineErrors) setFieldFeedback('role', false, 'Please select whether you are registering as a Student or Parent.');
+                if (showInlineErrors) setFieldFeedback('role', false, 'Please select whether you are registering as a Student, Parent, or Teacher.');
                 isValid = false;
-                if (!firstErrorMsg) firstErrorMsg = 'Please select whether you are registering as a Student or Parent.';
+                if (!firstErrorMsg) firstErrorMsg = 'Please select whether you are registering as a Student, Parent, or Teacher.';
             } else {
                 const wrapRole = document.getElementById('wrap-role');
                 if (wrapRole) wrapRole.classList.remove('is-invalid');
@@ -821,6 +864,16 @@
                         }
                     } else {
                         clearFieldFeedback('student_number');
+                    }
+                } else if (roleChecked.value === 'teacher') {
+                    const employeeId = document.getElementById('employee_id');
+                    const employeeIdValue = employeeId ? employeeId.value.trim() : '';
+                    if (!employeeIdValue) {
+                        if (showInlineErrors) setFieldFeedback('employee_id', false, 'Please enter your official Employee ID.');
+                        isValid = false;
+                        if (!firstErrorMsg) firstErrorMsg = 'Please enter your official Employee ID.';
+                    } else {
+                        if (showInlineErrors) setFieldFeedback('employee_id', true, 'Valid');
                     }
                 }
             }
@@ -1424,14 +1477,19 @@
             // Role radios and cards
             const roleStudent = document.getElementById('role_student');
             const roleParent = document.getElementById('role_parent');
+            const roleTeacher = document.getElementById('role_teacher');
             const cardStudent = document.getElementById('role-card-student');
             const cardParent = document.getElementById('role-card-parent');
+            const cardTeacher = document.getElementById('role-card-teacher');
 
             if (roleStudent) {
                 roleStudent.addEventListener('change', () => toggleFields('student'));
             }
             if (roleParent) {
                 roleParent.addEventListener('change', () => toggleFields('parent'));
+            }
+            if (roleTeacher) {
+                roleTeacher.addEventListener('change', () => toggleFields('teacher'));
             }
             if (cardStudent) {
                 cardStudent.addEventListener('click', (e) => {
@@ -1441,6 +1499,11 @@
             if (cardParent) {
                 cardParent.addEventListener('click', (e) => {
                     selectRole('parent');
+                });
+            }
+            if (cardTeacher) {
+                cardTeacher.addEventListener('click', (e) => {
+                    selectRole('teacher');
                 });
             }
 

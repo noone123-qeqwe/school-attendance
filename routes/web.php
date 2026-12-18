@@ -836,6 +836,7 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::get('/teachers/export-csv', [App\Http\Controllers\AdminController::class, 'exportTeachersCsv'])->middleware('throttle:admin.export')->name('teachers.csv');
     Route::post('/teachers/import-csv', [App\Http\Controllers\AdminController::class, 'importTeachersCsv'])->middleware('throttle:admin.import')->name('teachers.import');
     Route::get('/teachers/template', [App\Http\Controllers\AdminController::class, 'downloadTeacherTemplate'])->name('teachers.template');
+    Route::patch('/teacher/{teacher}/approve-registration', [App\Http\Controllers\AdminController::class, 'approveTeacherRegistration'])->name('teacher.approve-registration');
     Route::get('/teacher/create', [App\Http\Controllers\AdminController::class, 'createTeacher'])->name('teacher.create');
     Route::post('/teacher', [App\Http\Controllers\AdminController::class, 'storeTeacher'])->name('teacher.store');
     Route::get('/teacher/{teacher}/edit', [App\Http\Controllers\AdminController::class, 'editTeacher'])->name('teacher.edit');

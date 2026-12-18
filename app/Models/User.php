@@ -879,6 +879,7 @@ class User extends Authenticatable
             'notification_preferences' => 'array',
             'is_active' => 'boolean',
             'student_registration_pending' => 'boolean',
+            'teacher_registration_pending' => 'boolean',
             'must_change_password' => 'boolean',
         ];
     }

@@ -1107,6 +1107,12 @@
             color: #fca5a5; border-radius: 10px; padding: 9px 13px;
             font-size: 0.8rem; margin-bottom: 12px;
         }
+
+        .glass-success-alert {
+            background: rgba(16,185,129,0.16); border: 1px solid rgba(52,211,153,0.35);
+            color: #a7f3d0; border-radius: 10px; padding: 9px 13px;
+            font-size: 0.8rem; margin-bottom: 12px; line-height: 1.5;
+        }
         
         /* Inline Validation */
         .is-invalid {

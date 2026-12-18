@@ -79,6 +79,13 @@ class PTController extends Controller
             // Email verification proves mailbox control, not school enrollment.
             // A registrar must review the student details before access.
             $userData['student_registration_pending'] = true;
+        } elseif ($request->role === 'teacher') {
+            $userData['employee_id'] = trim((string) $request->employee_id);
+            $userData['department'] = $request->filled('department') ? trim((string) $request->department) : null;
+            $userData['position'] = $request->filled('position') ? trim((string) $request->position) : null;
+            $userData['specialization'] = $request->filled('specialization') ? trim((string) $request->specialization) : null;
+            $userData['teacher_registration_pending'] = true;
+            $userData['is_active'] = false;
         }
 
         /** @var \App\Models\User $user */
@@ -88,6 +95,13 @@ class PTController extends Controller
 
         // Clear the verified-email session only after user creation succeeds
         session()->forget('reg_email_verified');
+
+        if ($user->isTeacher()) {
+            return redirect()->route('login')->with(
+                'success',
+                'Your teacher account request was submitted. The school administrator must verify your employee details before you can sign in.'
+            );
+        }
 
         // 4. Log them in and redirect based on role
         Auth::login($user, true);
@@ -172,6 +186,19 @@ class PTController extends Controller
 
         $resolution = app(ResolveAuthenticatedUserAction::class)->execute($identifier, $password, $candidateUser);
         $user = $resolution['user'];
+
+        if ($resolution['status'] === 'inactive' && $user?->isTeacher() && $user->teacher_registration_pending) {
+            $errorMessage = 'Your teacher registration is waiting for school administrator approval.';
+            if ($request->expectsJson() || $request->is('api/*') || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'teacher_registration_pending',
+                    'message' => $errorMessage,
+                ], 403, ['Cache-Control' => 'private, no-store']);
+            }
+            return back()->withInput($request->only('identifier'))
+                ->withErrors(['identifier' => $errorMessage]);
+        }
 
         if ($resolution['status'] === 'inactive') {
             $errorMessage = 'Your account has been deactivated. Please contact the school administrator.';
