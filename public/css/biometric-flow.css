@@ -847,6 +847,8 @@ html.oc-vh-locked body.biometric-flow-page {
     box-sizing: border-box;
     height: var(--oc-usable-h, auto);
     min-height: 0;
+    align-items: center;
+    align-items: safe center;
     padding: max(12px, var(--sat, env(safe-area-inset-top, 0px))) max(12px, var(--sar, env(safe-area-inset-right, 0px))) max(12px, var(--sab, env(safe-area-inset-bottom, 0px))) max(12px, var(--sal, env(safe-area-inset-left, 0px)));
     --bio-accent: #FAF8F5;
     --bio-border: rgba(255, 255, 255, 0.18);
@@ -1094,10 +1096,6 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 
 /* ── Mobile & Reduced Motion Polish ───────────────────────────────────────── */
-@media (max-width: 575px) {
-    #biometricModal { align-items: flex-end; }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .biometric-flow-page *,
     #biometricModal,
