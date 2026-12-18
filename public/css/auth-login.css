@@ -2329,3 +2329,28 @@ html.login-page .auth-scene {
 
 html.login-page .auth-scene::-webkit-scrollbar { display: none; }
 html.login-page .login-footer { margin: 0; }
+
+/* Give the mobile brand header its own row above the scrollable form. */
+@media (max-width: 899px), (max-aspect-ratio: 11/10) {
+    html.login-page .login-layout,
+    html.login-page.oc-vh-locked .login-layout {
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        row-gap: 8px;
+        padding-top: 0;
+    }
+
+    html.login-page .login-topbar {
+        position: relative;
+        inset: auto;
+        grid-area: 1 / 1;
+        min-height: 0;
+        padding-inline: 0;
+    }
+
+    html.login-page .login-topbar-brand,
+    html.login-page .login-topbar-copy { min-width: 0; }
+
+    html.login-page .login-topbar-title { overflow-wrap: anywhere; }
+    html.login-page .auth-scene { grid-area: 2 / 1; }
+    html.login-page .login-footer { grid-area: 3 / 1; }
+}
