@@ -462,7 +462,7 @@ if (document.readyState === 'loading') {
     <div class="login-footer-right">
         <nav class="login-footer-links" aria-label="Legal links">
             <a href="{{ route('privacy') }}"><i class="bi bi-shield-lock" aria-hidden="true"></i>Privacy Policy</a>
-            <a href="{{ route('terms') }}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Terms &amp; Conditions</a>
+            <a href="{{ route('terms') }}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Terms of Service</a>
         </nav>
     </div>
 </footer>

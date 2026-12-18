@@ -2135,3 +2135,29 @@ html.oc-vh-locked .login-layout {
         padding-bottom: calc(6px + var(--sab));
     }
 }
+
+/* Give the desktop form a wider, evenly spaced frame and split the footer. */
+@media (min-width: 900px) and (min-aspect-ratio: 11/10) {
+    .auth-scene {
+        width: min(100%, 560px);
+        padding: 28px 36px;
+        overflow-y: visible;
+        scrollbar-gutter: auto;
+    }
+
+    .glass-card { max-width: 486px; }
+
+    .login-footer {
+        flex-direction: row;
+        justify-content: space-between;
+        gap: 12px 24px;
+        padding: 8px max(4vw, var(--sar)) calc(12px + var(--sab)) max(4vw, var(--sal));
+        text-align: left;
+    }
+
+    .login-footer-links { justify-content: flex-end; }
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 11/10) and (max-height: 760px) {
+    .auth-scene { padding-block: 16px; }
+}
