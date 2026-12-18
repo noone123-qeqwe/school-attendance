@@ -2115,3 +2115,23 @@ html.oc-vh-locked .login-layout {
 @media (max-width: 380px) {
     .auth-scene { padding: 20px 16px; }
 }
+
+/* Keep the legal links in the first view on phones with limited height. */
+@media (max-width: 899px) and (max-height: 900px) {
+    .login-layout {
+        padding-top: calc(74px + var(--sat));
+        padding-bottom: 0;
+    }
+
+    .auth-scene {
+        margin-top: clamp(8px, 2vh, 18px);
+        margin-bottom: 8px;
+    }
+
+    .login-footer {
+        margin-top: auto;
+        margin-bottom: 0;
+        padding-top: 2px;
+        padding-bottom: calc(6px + var(--sab));
+    }
+}
