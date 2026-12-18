@@ -7,7 +7,6 @@ on:
       - 'apps/android_app/**'
       - 'apps/desktop_app/**'
       - 'public/downloads/SmartAttendance.apk'
-  push:
     tags:
       - 'native-v*'
       - 'desktop-v*'
