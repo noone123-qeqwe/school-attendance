@@ -2296,3 +2296,29 @@ html.login-page .login-footer { flex-shrink: 0; }
         font-size: 12px;
     }
 }
+
+/* Keep the page fixed. Only the form may scroll when it exceeds the available space. */
+html.login-page .login-layout,
+html.login-page.oc-vh-locked .login-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: stretch;
+    overflow: clip;
+}
+
+html.login-page .auth-scene {
+    align-self: center;
+    justify-self: center;
+    align-items: safe center;
+    min-height: 0;
+    max-height: 100%;
+    margin: 0 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: none;
+    scrollbar-width: none;
+}
+
+html.login-page .auth-scene::-webkit-scrollbar { display: none; }
+html.login-page .login-footer { margin: 0; }

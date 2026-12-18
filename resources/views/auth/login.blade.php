@@ -1391,9 +1391,6 @@ function hideFpMessage() {
 function focusPasswordField() {
     var passInput = document.getElementById('loginPassword');
     if (passInput) {
-        try {
-            passInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } catch(e) {}
         passInput.focus();
         passInput.style.borderColor = '#d4af37';
         passInput.style.boxShadow = '0 0 0 4px rgba(212, 175, 55, 0.35)';
@@ -1668,9 +1665,6 @@ function closeBiometricModalAndFocusIdentifier() {
     closeBiometricModal();
     setTimeout(function() {
         if (idInput) {
-            try {
-                idInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            } catch(e) {}
             idInput.focus();
             idInput.style.borderColor = '#d4af37';
             idInput.style.boxShadow = '0 0 0 4px rgba(212, 175, 55, 0.35)';
