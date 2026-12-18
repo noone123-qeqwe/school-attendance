@@ -67,7 +67,20 @@ function createLogin({
                 : { isUserVerifyingPlatformAuthenticatorAvailable: async () => platformAuthenticatorAvailable }
         ),
         AttendancePasskey: native ? bridge : undefined,
-        AndroidDeviceBridge: androidBridgeExtra || undefined,
+        AndroidDeviceBridge: androidBridgeExtra || (native ? {
+            isNativeApp: () => true,
+            hasLocalPasskey: () => true,
+            matchesLocalPasskey: () => true,
+            getBiometricCapabilities: () => ({
+                biometric_strength: 'STRONG_CLASS_3',
+                hardware_present: true,
+                has_enrolled_biometrics: true,
+                fingerprint_hardware_present: true,
+                fingerprint_enrollment_known: true,
+                has_enrolled_fingerprints: true,
+                supports_fingerprint_only_authentication: true
+            })
+        } : undefined),
         document: {
             addEventListener() {},
             getElementById(id) {
@@ -174,9 +187,10 @@ test('Android sign-in sends the password only to the account endpoint alongside 
     assert.equal(login.requests[0].url, '/webauthn.available.methods');
     assert.deepEqual(
         Array.from(login.modal.methods, method => method.id),
-        ['fingerprint', 'face', 'password']
+        ['face', 'fingerprint']
     );
-    assert.equal(login.modal.methods[0].name, 'Device biometrics');
+    assert.equal(login.modal.methods[1].name, 'Fingerprint Verification');
+    assert.equal(login.modal.secondaryBtnText, 'Use password');
 
     login.select('fingerprint');
     await settle();
@@ -326,7 +340,7 @@ test('a late Android assertion after cancellation cannot complete sign-in', asyn
 });
 
 test('an unsupported Android provider falls back to browser WebAuthn targeting internal authenticator', async () => {
-    const login = createLogin();
+    const login = createLogin({ androidBridgeExtra: { isNativeApp: () => false } });
     await login.context.handleBiometricLogin();
     login.select('fingerprint');
     await settle();
@@ -654,86 +668,54 @@ test('clicking Sign in with Biometrics never flashes a Checking biometric option
     assert.equal(modalStates[0].progress, undefined);
     assert.deepEqual(
         Array.from(modalStates[0].methods, method => method.id),
-        ['fingerprint', 'face', 'password']
+        ['face', 'fingerprint']
     );
 });
 
-test('sign-in choices adapt to user device hardware (Windows PC with/without camera, no-passkey PC, iPhone, Mac, Android browser)', async () => {
-    // 1. Windows PC with Windows Hello and a webcam
-    const winWithCam = createLogin({
-        native: false,
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
-        platformAuthenticatorAvailable: true,
-        mediaDevicesList: [{ kind: 'videoinput' }]
-    });
-    await winWithCam.context.handleBiometricLogin();
-    assert.deepEqual(Array.from(winWithCam.modal.methods, m => m.id), ['fingerprint', 'face', 'password']);
-    assert.equal(winWithCam.modal.methods[0].name, 'Fingerprint or face sign-in');
-    assert.match(winWithCam.modal.methods[1].desc, /webcam/i);
-    assert.match(winWithCam.modal.message, /Windows PC/);
+test('browser choices offer platform verification and preserve password fallback', async () => {
+    for (const [ua, camera, available] of [
+        ['Windows Chrome', true, true], ['iPhone Safari', true, true],
+        ['Macintosh Safari', false, true], ['Android Chrome', true, true],
+        ['Windows Chrome', true, false], ['Windows Chrome', false, false]
+    ]) {
+        const login = createLogin({ native: false, userAgent: ua,
+            platformAuthenticatorAvailable: available,
+            mediaDevicesList: camera ? [{ kind: 'videoinput' }] : [] });
+        await login.context.handleBiometricLogin();
+        const method = login.modal.methods.find(m => m.id === 'fingerprint');
+        assert.equal(method.disabled, !available);
+        assert.equal(method.verificationMethod, available ? 'device-biometric' : null);
+        assert.doesNotMatch(login.modal.message + method.desc + (method.availabilityNote || ''), /open the smart attendance android app/i);
+        assert.equal(login.modal.secondaryBtnText, 'Use password');
+    }
+});
 
-    // 2. Windows PC with Windows Hello and NO webcam -> hides Face verification
-    const winNoCam = createLogin({
-        native: false,
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
-        platformAuthenticatorAvailable: true,
-        mediaDevicesList: [{ kind: 'audioinput' }]
-    });
-    await winNoCam.context.handleBiometricLogin();
-    assert.deepEqual(Array.from(winNoCam.modal.methods, m => m.id), ['fingerprint', 'password']);
-    assert.equal(winNoCam.modal.methods[0].name, 'Fingerprint or face sign-in');
-    assert.match(winNoCam.modal.message, /no camera detected/i);
-
-    // 3. Desktop PC with webcam but NO Windows Hello / platform authenticator -> hides passkey option
-    const pcFaceOnly = createLogin({
-        native: false,
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
-        platformAuthenticatorAvailable: false,
-        mediaDevicesList: [{ kind: 'videoinput' }]
-    });
-    await pcFaceOnly.context.handleBiometricLogin();
-    assert.deepEqual(Array.from(pcFaceOnly.modal.methods, m => m.id), ['face', 'password']);
-
-    // 4. Desktop PC with NO platform authenticator AND NO camera -> password only
-    const pcPasswordOnly = createLogin({
-        native: false,
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0',
-        platformAuthenticatorAvailable: false,
-        mediaDevicesList: []
-    });
-    await pcPasswordOnly.context.handleBiometricLogin();
-    assert.deepEqual(Array.from(pcPasswordOnly.modal.methods, m => m.id), ['password']);
-    assert.match(pcPasswordOnly.modal.message, /no built-in biometric sensor or camera/i);
-
-    // 5. iPhone Safari with Face ID / Touch ID + camera
-    const iphone = createLogin({
-        native: false,
-        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1',
-        platformAuthenticatorAvailable: true,
-        mediaDevicesList: [{ kind: 'videoinput' }]
-    });
-    await iphone.context.handleBiometricLogin();
-    assert.deepEqual(Array.from(iphone.modal.methods, m => m.id), ['fingerprint', 'face', 'password']);
-    assert.equal(iphone.modal.methods[0].name, 'Face ID / Touch ID');
-    assert.match(iphone.modal.methods[1].desc, /iPhone front camera/i);
-
-    // 6. Mac Safari with Touch ID + camera
-    const mac = createLogin({
-        native: false,
-        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Safari/605.1.15',
-        platformAuthenticatorAvailable: true,
-        mediaDevicesList: [{ kind: 'videoinput' }]
-    });
-    await mac.context.handleBiometricLogin();
-    assert.equal(mac.modal.methods[0].name, 'Touch ID / Mac sign-in');
-
-    // 7. Android mobile browser with fingerprint/screen lock + camera
-    const androidWeb = createLogin({
-        native: false,
-        userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36',
-        platformAuthenticatorAvailable: true,
-        mediaDevicesList: [{ kind: 'videoinput' }]
-    });
-    await androidWeb.context.handleBiometricLogin();
-    assert.equal(androidWeb.modal.methods[0].name, 'Android biometrics');
+test('browser fingerprint choice completes WebAuthn and submits the account-bound assertion', async () => {
+    const login = createLogin({ native: false, loginOptionsReply: [200, {
+        success: true, challenge: 'DA0', rpId: 'attendance.example.test', requires_password: true,
+        allowCredentials: [{ type: 'public-key', id: credentialId }]
+    }] });
+    login.context.navigator.userActivation = { isActive: true };
+    login.context.navigator.credentials.get = async options => {
+        login.browserRequests.push(options);
+        const bytes = value => Uint8Array.from(Buffer.from(value, 'base64url'));
+        return { rawId: bytes(credentialId), response: {
+            clientDataJSON: bytes('BAU'), authenticatorData: bytes('Bgc'), signature: bytes('CAk'), userHandle: bytes('Cgs')
+        } };
+    };
+    await login.context.handleBiometricLogin();
+    login.select('fingerprint');
+    await settle(); await settle();
+    assert.equal(login.modal.showPassword, true);
+    login.password.value = 'fixture-password';
+    login.modal.onPrimaryClick();
+    await settle(); await settle();
+    assert.equal(login.browserRequests.length, 1);
+    assert.equal(login.browserRequests[0].publicKey.userVerification, 'required');
+    assert.equal(login.nativeRequests.length, 0);
+    const submitted = login.requests.find(r => r.url === '/webauthn.login');
+    assert.equal(submitted.body.identifier, identifier);
+    assert.equal(submitted.body.credential_id, credentialId);
+    assert.equal(submitted.body.current_password, 'fixture-password');
+    assert.deepEqual(login.redirects, ['/dashboard']);
 });

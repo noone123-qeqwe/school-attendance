@@ -2,6 +2,8 @@
     'use strict';
 
     var BROWSER_PASSKEYS_STORAGE_KEY = 'attendance_browser_passkeys';
+    var browserFallback = { create: false, get: false };
+    var nativeCreateUnsupported = false;
 
     var STATES = Object.freeze({
         LOCKED: 'locked',
@@ -241,12 +243,21 @@
 
     function usesAndroid(operation, options) {
         options = options || {};
-        if (!hasAndroidPasskeyBridge()) return false;
+        if (browserFallback[operation] || (operation === 'create' && nativeCreateUnsupported)
+            || !hasAndroidPasskeyBridge()) return false;
         var native = window.AndroidDeviceBridge;
         if (operation === 'create') {
-            return !native?.isNativeApp?.() || typeof native.hasLocalPasskey === 'function';
+            return true;
         }
         if (native?.isNativeApp?.()) {
+            // A browser credential may have been enrolled while the native
+            // biometric provider was unavailable. Route it to the same provider.
+            var allowedInApp = options.allowCredentials || [];
+            if (typeof navigator !== 'undefined' && typeof navigator.credentials?.get === 'function'
+                && allowedInApp.length && hasRememberedBrowserPasskey(allowedInApp)
+                && native.matchesLocalPasskey?.(JSON.stringify(allowedInApp)) === false) {
+                return false;
+            }
             return true;
         }
         var allowed = options.allowCredentials || [];
@@ -254,6 +265,21 @@
             return Boolean(native?.matchesLocalPasskey?.(JSON.stringify(allowed)));
         }
         return true;
+    }
+
+    // WebAuthn verifies the user with the platform's chosen method. Browsers do
+    // not disclose whether that method was a fingerprint, face, or screen lock.
+    function verificationMethod(capability) {
+        if (!capability?.available) return null;
+        var profile = capability.nativeBiometricCapabilities;
+        if (capability.androidBridge && profile?.supportsFingerprintOnlyAuthentication
+            && profile.fingerprintHardwarePresent && profile.fingerprintEnrollmentKnown
+            && profile.hasEnrolledFingerprints) return 'fingerprint';
+        return 'device-biometric';
+    }
+
+    function resolveVerificationMethod(method, options) {
+        return method === 'fingerprint' && !usesAndroid('get', options) ? 'device-biometric' : method;
     }
 
     function needsRegistrationChoice(options) {
@@ -310,11 +336,19 @@
                 && window.AndroidDeviceBridge?.matchesLocalPasskey?.(JSON.stringify(publicKey.excludeCredentials))) {
                 throw new DOMException('This device is already registered.', 'InvalidStateError');
             }
-            credential = await requestAndroidPasskey('create', publicKey, signal);
-        } else {
-            if (window.AndroidDeviceBridge?.isNativeApp?.()) {
-                throw new DOMException(message({ reason: 'update-app' }, 'create'), 'NotSupportedError');
+            try {
+                credential = await requestAndroidPasskey('create', publicKey, signal);
+            } catch (error) {
+                // Some devices can verify with their platform authenticator but
+                // cannot protect an app-managed key in secure hardware.
+                if (signal?.aborted || error.nativeBiometricCode !== 'STRONG_BIOMETRIC_REQUIRED') throw error;
+                nativeCreateUnsupported = true;
+                var browser = await checkBrowser('create');
+                if (!browser.available || browser.platformAvailable !== true) throw error;
+                browserFallback.create = true;
+                return registerCredential(options, signal);
             }
+        } else {
             if (typeof navigator === 'undefined' || typeof navigator.credentials?.create !== 'function') {
                 throw new DOMException('WebAuthn registration is not supported in this browser.', 'NotSupportedError');
             }
@@ -399,10 +433,6 @@
             throw new DOMException('No matching device registration was found.', 'NotFoundError');
         }
 
-        if (authenticationMethod === 'fingerprint' && !usesAndroid('get', options)) {
-            throw new DOMException('Fingerprint-only sign-in requires the Smart Attendance Android app.', 'NotSupportedError');
-        }
-
         var assertion;
         if (usesAndroid('get', options)) {
             try {
@@ -418,9 +448,6 @@
         }
 
         if (!assertion) {
-            if (window.AndroidDeviceBridge?.isNativeApp?.()) {
-                throw new DOMException(message({ reason: 'update-app' }, 'get'), 'NotSupportedError');
-            }
             if (typeof navigator === 'undefined' || typeof navigator.credentials?.get !== 'function') {
                 throw new DOMException('WebAuthn verification is not supported in this browser.', 'NotSupportedError');
             }
@@ -792,7 +819,42 @@
         }
     }
 
+    async function checkBrowser(operation) {
+        var unavailable = function (reason) {
+            return buildCapabilityDetail({ available: false, platformAvailable: null, androidBridge: false, reason: reason });
+        };
+        var credential = window.PublicKeyCredential;
+        if (!credential || typeof navigator === 'undefined' || typeof navigator.credentials?.[operation] !== 'function') {
+            return unavailable('unsupported');
+        }
+
+        var platformAvailable = null;
+        if (typeof credential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+            try {
+                var result = await credential.isUserVerifyingPlatformAuthenticatorAvailable();
+                if (typeof result === 'boolean') platformAvailable = result;
+            } catch (_) {
+                // Some browsers expose the probe without being able to run it.
+            }
+        }
+        if (platformAvailable === null && typeof credential.getClientCapabilities === 'function') {
+            try {
+                var caps = await credential.getClientCapabilities();
+                if (typeof caps?.userVerifyingPlatformAuthenticator === 'boolean') {
+                    platformAvailable = caps.userVerifyingPlatformAuthenticator;
+                }
+            } catch (_) {
+                // An inconclusive probe still permits a platform-only request.
+            }
+        }
+
+        var available = platformAvailable !== false;
+        return buildCapabilityDetail({ available: available, platformAvailable: platformAvailable,
+            androidBridge: false, reason: available ? null : 'unavailable' });
+    }
+
     async function check(operation) {
+        browserFallback[operation] = false;
         var unavailable = function (reason) {
             return buildCapabilityDetail({
                 available: false,
@@ -807,7 +869,8 @@
         }
 
         var native = window.AndroidDeviceBridge;
-        if (native?.isNativeApp?.() && !usesAndroid(operation)) {
+        if (native?.isNativeApp?.() && !usesAndroid(operation)
+            && (typeof navigator === 'undefined' || typeof navigator.credentials?.[operation] !== 'function')) {
             return unavailable('update-app');
         }
 
@@ -823,6 +886,13 @@
                 // Older app builds have no detailed capability response.
                 usable = native?.isStrongBiometricAvailable?.() !== false && native?.isBiometricAvailable?.() !== false;
             }
+            if (!usable) {
+                var browser = await checkBrowser(operation);
+                if (browser.available && browser.platformAvailable === true) {
+                    browserFallback[operation] = true;
+                    return browser;
+                }
+            }
             return buildCapabilityDetail({
                 available: usable,
                 platformAvailable: usable,
@@ -834,39 +904,7 @@
             });
         }
 
-        var credential = window.PublicKeyCredential;
-        if (!credential || typeof navigator === 'undefined' || typeof navigator.credentials?.[operation] !== 'function') {
-            return unavailable('unsupported');
-        }
-
-        var platformAvailable = null;
-        if (typeof credential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
-            try {
-                var result = await credential.isUserVerifyingPlatformAuthenticatorAvailable();
-                if (typeof result === 'boolean') platformAvailable = result;
-            } catch (_) {
-                // Some browsers expose the probe without being able to run it.
-            }
-        }
-
-        if (platformAvailable === null && typeof credential.getClientCapabilities === 'function') {
-            try {
-                var caps = await credential.getClientCapabilities();
-                if (typeof caps?.userVerifyingPlatformAuthenticator === 'boolean') {
-                    platformAvailable = caps.userVerifyingPlatformAuthenticator;
-                }
-            } catch (_) {
-                // An inconclusive probe still permits a platform-only request.
-            }
-        }
-
-        var available = platformAvailable !== false;
-        return buildCapabilityDetail({
-            available: available,
-            platformAvailable: platformAvailable,
-            androidBridge: false,
-            reason: available ? null : 'unavailable'
-        });
+        return checkBrowser(operation);
     }
 
     function message(result, operation) {
@@ -1100,6 +1138,8 @@
     window.DevicePasskeys = {
         STATES: STATES,
         detectPlatform: detectPlatform,
+        verificationMethod: verificationMethod,
+        resolveVerificationMethod: resolveVerificationMethod,
         getDeviceSignInCopy: getDeviceSignInCopy,
         check: check,
         checkCamera: checkCamera,

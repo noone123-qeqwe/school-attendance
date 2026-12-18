@@ -2089,14 +2089,14 @@ function promptFaceIdentifier(prefill, errorMessage) {
     }, prefill, errorMessage);
 }
 
-function promptFingerprintIdentifier(prefill, errorMessage) {
+function promptFingerprintIdentifier(prefill, errorMessage, authenticationMethod) {
     var copy = getActiveDeviceCopy();
     promptModalIdentifier({
         title: copy.passkeyPromptTitle,
         headerIcon: copy.passkeyIcon,
         message: copy.passkeyPromptMessage,
         primaryBtnText: copy.passkeyPromptBtn,
-        onSubmit: startFingerprintWithIdentifier
+        onSubmit: function(identifier) { startFingerprintWithIdentifier(identifier, authenticationMethod); }
     }, prefill, errorMessage);
 }
 
@@ -2189,7 +2189,7 @@ async function startFingerprintWithIdentifier(identifier, authenticationMethod) 
     if (biometricRedirectStarted || isBioPending) return;
     var resolvedIdentifier = (identifier || (idInput ? idInput.value : '') || '').trim();
     if (!resolvedIdentifier) {
-        promptFingerprintIdentifier('');
+        promptFingerprintIdentifier('', undefined, authenticationMethod);
         return;
     }
 
@@ -2221,6 +2221,7 @@ async function startFingerprintWithIdentifier(identifier, authenticationMethod) 
             showMissingDeviceKey(resolvedIdentifier, opts);
             return;
         }
+        authenticationMethod = window.DevicePasskeys.resolveVerificationMethod(authenticationMethod, opts);
         if (opts.requires_password || window.DevicePasskeys.needsTap('get', opts)) {
             var readyAt = performance.now();
             openBiometricModal({
@@ -2228,7 +2229,9 @@ async function startFingerprintWithIdentifier(identifier, authenticationMethod) 
                 headerIcon: authenticationMethod === 'fingerprint' ? 'bi-fingerprint' : copy.passkeyIcon,
                 identifier: resolvedIdentifier,
                 message: opts.requires_password
-                    ? 'Enter the password for this account, then use its enrolled fingerprint. Face unlock and device PIN are not used for this option.'
+                    ? (authenticationMethod === 'fingerprint'
+                        ? 'Enter the password for this account, then use its enrolled fingerprint. Face unlock and device PIN are not used for this option.'
+                        : 'Enter the password for this account, then complete your device’s verification prompt.')
                     : (authenticationMethod === 'fingerprint'
                         ? 'Use the enrolled fingerprint to unlock this account’s strong security key. Face unlock and device PIN are not used.'
                         : copy.passkeyVerifyMessage),
@@ -2567,7 +2570,7 @@ async function openBiometricSignInChoices(identifier) {
             onMethodSelect: function(method) {
                 if (method.disabled) return;
                 if (method.id === 'face') startFaceVerificationLogin(identifier);
-                else if (method.id === 'fingerprint') startFingerprintWithIdentifier(identifier, 'fingerprint');
+                else if (method.id === 'fingerprint') startFingerprintWithIdentifier(identifier, method.verificationMethod);
             }
         });
     }
@@ -2584,52 +2587,27 @@ async function openBiometricSignInChoices(identifier) {
                 : 'Unavailable: face verification is not enabled for this account.';
         }
 
-        var fingerprintCapabilities = capability?.nativeBiometricCapabilities;
-        var fingerprintReady = Boolean(
-            capability?.androidBridge === true
-            && fingerprintCapabilities?.supportsFingerprintOnlyAuthentication === true
-            && fingerprintCapabilities.fingerprintHardwarePresent === true
-            && fingerprintCapabilities.fingerprintEnrollmentKnown === true
-            && fingerprintCapabilities.hasEnrolledFingerprints === true
-        );
-        var fingerprintAvailabilityNote = '';
-        var nativeAndroidApp = capability?.platform?.nativeApp === true;
-        if (fingerprintReady) {
-            fingerprintAvailabilityNote = 'Fingerprint sensor and enrollment detected. This option sends a fingerprint-only request to Android and requires the fingerprint to unlock this account’s strong security key.';
-        } else if (!fingerprintCapabilities && nativeAndroidApp && capability?.reason === 'update-app') {
-            fingerprintAvailabilityNote = 'Smart Attendance Android app detected, but this installed APK does not include the native fingerprint sign-in bridge. Install an Android release that includes fingerprint support, then reopen the app.';
-        } else if (!fingerprintCapabilities && nativeAndroidApp) {
-            fingerprintAvailabilityNote = 'Smart Attendance Android app detected, but it could not read native fingerprint capabilities. Close and reopen the app, then try again.';
-        } else if (!fingerprintCapabilities) {
-            fingerprintAvailabilityNote = 'This browser cannot inspect fingerprint hardware. Open the Smart Attendance Android app to check fingerprint-only sign-in.';
-        } else if (fingerprintCapabilities.fingerprintHardwareKnown && !fingerprintCapabilities.fingerprintHardwarePresent) {
-            fingerprintAvailabilityNote = 'Android reports that this device has no fingerprint sensor.';
-        } else if (fingerprintCapabilities.fingerprintHardwarePresent && fingerprintCapabilities.fingerprintEnrollmentKnown && !fingerprintCapabilities.hasEnrolledFingerprints) {
-            fingerprintAvailabilityNote = 'Fingerprint hardware is present, but Android reports no enrolled fingerprints. Add one in Android Settings.';
-        } else if (fingerprintCapabilities.fingerprintHardwarePresent && !fingerprintCapabilities.fingerprintEnrollmentKnown) {
-            fingerprintAvailabilityNote = 'Android reports fingerprint hardware, but could not confirm whether a fingerprint is enrolled.';
-        } else if (fingerprintCapabilities.fingerprintHardwarePresent && !fingerprintCapabilities.supportsFingerprintOnlyAuthentication) {
-            fingerprintAvailabilityNote = 'Android reports fingerprint hardware, but this app version cannot start fingerprint-only authentication. Update the app to use this option.';
-        } else {
-            fingerprintAvailabilityNote = 'Fingerprint-only sign-in could not be confirmed on this device. Use face verification or your password.';
-        }
+        var verificationMethod = window.DevicePasskeys.verificationMethod(capability);
+        var fingerprintReady = verificationMethod === 'fingerprint';
+        var deviceReady = Boolean(verificationMethod);
 
         var fingerprintOption = {
             id: 'fingerprint',
             name: 'Fingerprint Verification',
             desc: fingerprintReady
                 ? 'Verify with the fingerprint enrolled on this Android device.'
-                : 'Use the fingerprint enrolled on this Android device to sign in.',
+                : 'Use your device’s fingerprint, face, or screen lock to verify your security key.',
             icon: 'bi-fingerprint',
             accentClass: 'bio-method-icon-box--fingerprint',
-            disabled: !fingerprintReady,
-            availabilityNote: fingerprintAvailabilityNote
+            disabled: !deviceReady,
+            verificationMethod: verificationMethod,
+            availabilityNote: deviceReady ? '' : window.DevicePasskeys.message(capability, 'get')
         };
         var choiceMessage = cameraFaceSupported
-            ? 'Choose a verification method. Face scans are checked against the selected account. Fingerprint verification sends Android a fingerprint-only request and uses the selected account’s security key.'
-            : (fingerprintReady
-                ? 'Face verification is unavailable here. Use the enrolled fingerprint linked to this Android device, or choose your password.'
-                : 'Face verification and fingerprint-only sign-in are unavailable here. Use your password to continue.');
+            ? 'Choose a verification method. Face scans are checked against your account. Device verification uses your registered security key and the verification supported by your device.'
+            : (deviceReady
+                ? 'Use your registered device security key to verify, or choose your password.'
+                : 'Device verification is unavailable here. Use your password to continue.');
 
         showChoices(choiceMessage, [faceOption, fingerprintOption]);
     }

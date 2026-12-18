@@ -23,8 +23,8 @@ class LoginPageUiTest extends TestCase
         $xpath = new \DOMXPath($page);
         $form = $xpath->query('//form[@id="loginForm"]')->item(0);
         $this->assertNotNull($form);
-        $this->assertSame('Welcome back', $xpath->evaluate('normalize-space(//h1)'));
-        $this->assertSame('Student ID, Email, or Mobile', $xpath->evaluate('normalize-space(.//label[@for="idInput"])', $form));
+        $this->assertSame('Welcome Back', $xpath->evaluate('normalize-space(//h1)'));
+        $this->assertSame('ID Number, Email, or Mobile', $xpath->evaluate('normalize-space(.//label[@for="idInput"])', $form));
         $this->assertSame('Password', $xpath->evaluate('normalize-space(.//label[@for="loginPassword"])', $form));
         $this->assertSame('Remember me', $xpath->evaluate('normalize-space(.//label[@for="rememberMe" or .//input[@id="rememberMe"]])', $form));
         $response->assertDontSee('Keep me signed in on this device', false);
@@ -54,7 +54,7 @@ class LoginPageUiTest extends TestCase
         foreach ($controls as $control) {
             $order[] = strcasecmp(trim($control->textContent), 'OR') === 0 ? 'OR' : $control->getAttribute('id');
         }
-        $this->assertSame(['idInput', 'loginPassword', 'forgotPasswordLink', 'rememberMe', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
+        $this->assertSame(['idInput', 'loginPassword', 'rememberMe', 'forgotPasswordLink', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
     }
 
     public function test_recovery_form_labels_both_fields_and_keeps_back_separate_from_submit(): void
@@ -66,7 +66,7 @@ class LoginPageUiTest extends TestCase
         $this->assertNotNull($form);
         $this->assertSame(route('recovery.login'), $form->getAttribute('action'));
 
-        foreach (['identifier' => 'Student ID, Email, or Mobile', 'recovery_code' => 'Recovery code'] as $name => $label) {
+        foreach (['identifier' => 'ID Number, Email, or Mobile', 'recovery_code' => 'Recovery code'] as $name => $label) {
             $input = $xpath->query(".//input[@name='$name' and @required]", $form)->item(0);
             $this->assertNotNull($input);
             $id = $input->getAttribute('id');
@@ -87,13 +87,10 @@ class LoginPageUiTest extends TestCase
         $response->assertSee('id="bioFaceCameraVideo"', false);
         $response->assertSee("faceOption.name = 'Face Verification'", false);
         $response->assertSee("name: 'Fingerprint Verification'", false);
-        $response->assertSee('supportsFingerprintOnlyAuthentication', false);
-        $response->assertSee('fingerprintEnrollmentKnown', false);
-        $response->assertSee('Android reports fingerprint hardware', false);
-        $response->assertSee('capability?.platform?.nativeApp === true', false);
-        $response->assertSee('this installed APK does not include the native fingerprint sign-in bridge', false);
-        $response->assertSee('This browser cannot inspect fingerprint hardware', false);
-        $response->assertSee("startFingerprintWithIdentifier(identifier, 'fingerprint')", false);
+        $response->assertSee('DevicePasskeys.verificationMethod(capability)', false);
+        $response->assertSee('startFingerprintWithIdentifier(identifier, method.verificationMethod)', false);
+        $response->assertSee('fingerprint, face, or screen lock', false);
+        $response->assertDontSee('This browser cannot inspect fingerprint hardware', false);
         $response->assertSee('verifyFingerprint(opts, attemptObj.signal, authenticationMethod)', false);
         $this->assertStringNotContainsString('this platform does not identify fingerprint-only sign-in', $response->getContent());
         $response->assertSee('if (method.disabled) return;', false);
@@ -130,7 +127,6 @@ class LoginPageUiTest extends TestCase
         $this->assertStringContainsString('.bio-method-card.is-unavailable', $bioCss);
         $this->assertStringContainsString('.bio-method-availability', $bioCss);
         $this->assertMatchesRegularExpression('/\.login-forgot-row\s*\{[^}]*justify-content:\s*space-between;/s', $css);
-        $this->assertMatchesRegularExpression('/\.glass-remember-label\s*\{[^}]*margin:\s*0 0 0 auto;/s', $css);
         $this->assertStringContainsString(':focus-visible', $css);
 
         $this->assertSame(substr_count($css, '{'), substr_count($css, '}'), 'auth-login.css must keep balanced braces.');
