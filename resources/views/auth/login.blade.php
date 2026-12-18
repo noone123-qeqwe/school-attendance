@@ -322,7 +322,6 @@ if (document.readyState === 'loading') {
         <div class="glass-card-sheen" aria-hidden="true"></div>
         <div class="glass-card-inner">
         <header class="login-heading" aria-live="polite">
-            <div class="login-kicker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#signin-shield-lock"/></svg><span>Student · Parent · Teacher portal</span></div>
             <h1 class="glass-title" id="loginTitle">Welcome back</h1>
             <p class="glass-sub" id="loginIntro">Sign in to your attendance portal.</p>
         </header>

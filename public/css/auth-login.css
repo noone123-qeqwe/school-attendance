@@ -1488,21 +1488,6 @@
 
 .login-heading { margin-bottom: 26px; }
 
-.login-kicker {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0 0 14px;
-    color: #d6a5ad;
-    font-size: .72rem;
-    font-weight: 650;
-    letter-spacing: .11em;
-    line-height: 1.4;
-    text-transform: uppercase;
-}
-
-.login-kicker svg { flex: 0 0 auto; color: #e7b8bd; }
-
 .glass-title {
     font-size: clamp(1.9rem, 3vw, 2.45rem);
     line-height: 1.13;
@@ -1613,13 +1598,6 @@
 
     .login-heading { margin-bottom: 20px; }
 
-    .login-kicker {
-        margin-bottom: 9px;
-        font-size: .66rem;
-        letter-spacing: .105em;
-    }
-
-    .glass-title { font-size: clamp(1.72rem, 6vw, 2rem); }
 
     .glass-sub {
         margin-top: 7px;
@@ -1639,8 +1617,7 @@
 
 @media (max-width: 370px) {
     .auth-scene { padding-inline: max(16px, var(--sal)) max(16px, var(--sar)); }
-    .login-kicker { font-size: .62rem; }
-}
+    }
 
 @media (prefers-reduced-motion: reduce) {
     .login-layout *, .login-layout *::before, .login-layout *::after {
