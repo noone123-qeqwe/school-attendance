@@ -10,7 +10,7 @@
     $swQueryVer = $swQueryVer ?? ('v' . preg_replace('/[^0-9]/', '', (string) $swCacheVer) . '_' . $swFileMtime);
     $initialChangelog = $initialChangelog ?? app(\App\Services\ChangelogService::class)->getRelease((string) $latestVersion);
 @endphp
-@unless(request()->routeIs('login'))
+@unless(request()->routeIs('login', 'register'))
 <!-- Floating PWA Install Banner -->
 <div class="pwa-install-banner" id="pwaInstallBanner" style="display: none;" data-alert-controls>
     <div class="pwa-banner-icon">

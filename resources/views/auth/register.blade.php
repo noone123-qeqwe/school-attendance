@@ -58,12 +58,21 @@
               </div>
 
               <div class="registration-promise">
-                  <span class="registration-eyebrow">YOUR SCHOOL PORTAL</span>
-                  <h2>One sign-up, tailored to your role.</h2>
-                  <p>Choose Student, Parent, or Teacher and only enter the details needed for that account.</p>
+                  <svg class="campus-sketch" viewBox="0 0 340 108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                      <circle cx="170" cy="65" r="58" fill="currentColor" fill-opacity=".06" stroke="none"/>
+                      <path d="M6 99h328M40 99V53h75m110 0h75v46M34 53l12-12h78m92 0h78l12 12M40 59h75m110 0h75"/>
+                      <path d="M106 99v-6h128v6M111 93v-6h118v6M115 87V47h110v40M107 47v-6l63-26 63 26v6zM107 41h126M170 15V1l18 4-18 4"/>
+                      <circle cx="170" cy="31" r="5"/>
+                      <path d="M126 87V52h9v35m13 0V52h9v35m26 0V52h9v35m13 0V52h9v35M164 87V69a6 6 0 0 1 12 0v18"/>
+                      <path id="campus-windows" d="M52 79V66h9v13zM73 79V66h9v13zM94 79V66h9v13zM40 87h75"/>
+                      <use href="#campus-windows" x="185"/>
+                      <path d="M22 99V77m296 22V77M12 76q10-41 20 0a10 10 0 1 1-20 0m296 0q10-41 20 0a10 10 0 1 1-20 0"/>
+                  </svg>
                   <div class="registration-trust-card">
-                      <span class="registration-trust-icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
-                      <span><strong>Email verification</strong><small>We’ll confirm your address before finishing account setup.</small></span>
+                      <span class="registration-trust-icon" aria-hidden="true">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>
+                      </span>
+                      <span><strong>Have your Gmail ready</strong><small>We’ll send a verification code to finish setup.</small></span>
                   </div>
               </div>
             </aside>
@@ -71,8 +80,8 @@
             <section class="registration-main" aria-labelledby="registration-step-title">
               <div class="registration-step-heading" aria-live="polite">
                   <span class="registration-step-kicker" id="registration-step-kicker">STEP 1 OF 3</span>
-                  <h2 id="registration-step-title">Tell us about yourself</h2>
-                  <p id="registration-step-intro">Start with your name, then choose the school account that fits you.</p>
+                  <h2 id="registration-step-title" tabindex="-1">Choose your account type</h2>
+                  <p id="registration-step-intro">Select your role to see which details you’ll need.</p>
               </div>
 
               <div class="card-body-premium">
@@ -94,7 +103,50 @@
                     <div id="step-1" class="form-step active">
                         <input type="hidden" name="name" id="name" value="{{ old('name') }}">
 
-                        <div class="reg-grid-2">
+                        <fieldset class="role-choice-fieldset" id="wrap-role" aria-describedby="feedback-role">
+                          <legend class="role-section-label">Choose your account type <span class="reg-required-tag">Required</span></legend>
+                          <div class="role-selector">
+                            <input type="radio" name="role" id="role_student" value="student" class="role-radio" {{ old('role') == 'student' ? 'checked' : '' }} required>
+                            <label for="role_student" class="role-card" id="role-card-student">
+                                <div class="role-card-top">
+                                    <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                                    </span>
+                                    <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
+                                </div>
+                                <span class="role-card-title">Student</span>
+                                <span class="role-card-sub">7-digit student ID</span>
+                            </label>
+
+                            <input type="radio" name="role" id="role_parent" value="parent" class="role-radio" {{ old('role') == 'parent' ? 'checked' : '' }}>
+                            <label for="role_parent" class="role-card" id="role-card-parent">
+                                <div class="role-card-top">
+                                    <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                    </span>
+                                    <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
+                                </div>
+                                <span class="role-card-title">Parent</span>
+                                <span class="role-card-sub">Link a child later</span>
+                            </label>
+
+                            <input type="radio" name="role" id="role_teacher" value="teacher" class="role-radio" {{ old('role') == 'teacher' ? 'checked' : '' }}>
+                            <label for="role_teacher" class="role-card" id="role-card-teacher">
+                                <div class="role-card-top">
+                                    <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4"/><path d="M5 7h14"/><path d="M7 7v5a5 5 0 0 0 10 0V7"/><path d="M4 21h16"/><path d="M8 17v4"/><path d="M16 17v4"/></svg>
+                                    </span>
+                                    <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
+                                </div>
+                                <span class="role-card-title">Teacher</span>
+                                <span class="role-card-sub">Employee ID</span>
+                            </label>
+                          </div>
+                        </fieldset>
+                        <div class="field-feedback" id="feedback-role"></div>
+
+                        <h3 class="profile-divider">Your name</h3>
+                        <div class="reg-grid-2 name-grid">
                             <div class="reg-field-block">
                                 <div class="form-floating-custom" id="wrap-first_name">
                                     <label for="first_name" class="reg-field-label">First Name <span class="reg-required-tag">Required</span></label>
@@ -128,52 +180,11 @@
                             <label for="no_middle_name">I do not have a middle name</label>
                         </div>
 
-                        <fieldset class="role-choice-fieldset" id="wrap-role" aria-describedby="feedback-role">
-                          <legend class="role-section-label">Choose your account type <span class="reg-required-tag">Required</span></legend>
-                          <div class="role-selector">
-                            <input type="radio" name="role" id="role_student" value="student" class="role-radio" {{ old('role') == 'student' ? 'checked' : '' }} required>
-                            <label for="role_student" class="role-card" id="role-card-student">
-                                <div class="role-card-top">
-                                    <span class="role-card-icon" aria-hidden="true">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
-                                    </span>
-                                    <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
-                                </div>
-                                <span class="role-card-title">Student</span>
-                                <span class="role-card-sub">Verify with your school ID</span>
-                            </label>
-
-                            <input type="radio" name="role" id="role_parent" value="parent" class="role-radio" {{ old('role') == 'parent' ? 'checked' : '' }}>
-                            <label for="role_parent" class="role-card" id="role-card-parent">
-                                <div class="role-card-top">
-                                    <span class="role-card-icon" aria-hidden="true">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                    </span>
-                                    <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
-                                </div>
-                                <span class="role-card-title">Parent</span>
-                                <span class="role-card-sub">Link a student after sign-up</span>
-                            </label>
-
-                            <input type="radio" name="role" id="role_teacher" value="teacher" class="role-radio" {{ old('role') == 'teacher' ? 'checked' : '' }}>
-                            <label for="role_teacher" class="role-card" id="role-card-teacher">
-                                <div class="role-card-top">
-                                    <span class="role-card-icon" aria-hidden="true">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4"/><path d="M5 7h14"/><path d="M7 7v5a5 5 0 0 0 10 0V7"/><path d="M4 21h16"/><path d="M8 17v4"/><path d="M16 17v4"/></svg>
-                                    </span>
-                                    <span class="role-card-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
-                                </div>
-                                <span class="role-card-title">Teacher</span>
-                                <span class="role-card-sub">Submit your school details</span>
-                            </label>
-                          </div>
-                        </fieldset>
-                        <div class="field-feedback" id="feedback-role"></div>
-
                         <!-- Dynamic Role Fields -->
                         <div id="dynamic-fields" style="{{ in_array(old('role'), ['parent', 'student', 'teacher'], true) ? 'display:block;' : 'display:none;' }}">
                             <!-- Student Specific -->
                             <div id="student-fields" style="{{ old('role') == 'student' ? 'display:block;' : 'display:none;' }}">
+                                <h3 class="profile-divider">Enrollment details</h3>
                                 <input type="hidden" name="course" id="course" value="BSCS">
                                 <div class="field-feedback" id="feedback-course" style="display:none;"></div>
 
@@ -301,19 +312,19 @@
                             <div class="form-floating-custom" id="wrap-password">
                                 <label for="password" class="reg-field-label">Password <span class="reg-required-tag">Required</span></label>
                                 <div class="reg-input-wrap">
-                                    <input type="password" name="password" id="password" class="has-trailing-action" placeholder="Create a strong password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="password-help password-criteria password-criteria-summary feedback-password">
-                                    <button type="button" class="eye-btn" id="btn-toggle-password" data-toggle-password="password" aria-controls="password" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
+                                    <input type="password" name="password" id="password" class="has-trailing-action" placeholder="Create a strong password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="password-criteria password-criteria-summary feedback-password">
+                                    <button type="button" class="eye-btn" id="btn-toggle-password" data-toggle-password="password" aria-controls="password" aria-label="Show password" title="Show password" aria-pressed="false">
+                                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                            <path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3L21 21"/>
+                                        </svg>
+                                    </button>
                                 </div>
                             </div>
-                            <div class="reg-helper-text" id="password-help">
-                                <i class="bi bi-shield-lock" style="margin-top:1px;"></i>
-                                <span>Include all four requirements below.</span>
-                            </div>
                             <ul class="password-criteria" id="password-criteria" aria-label="Password requirements">
-                                <li data-password-rule="length"><i class="bi bi-circle password-criteria-icon" aria-hidden="true"></i><span>12 or more characters</span></li>
-                                <li data-password-rule="case"><i class="bi bi-circle password-criteria-icon" aria-hidden="true"></i><span>Uppercase and lowercase</span></li>
-                                <li data-password-rule="number"><i class="bi bi-circle password-criteria-icon" aria-hidden="true"></i><span>At least one number</span></li>
-                                <li data-password-rule="symbol"><i class="bi bi-circle password-criteria-icon" aria-hidden="true"></i><span>At least one symbol</span></li>
+                                <li data-password-rule="length"><span class="password-criteria-icon" aria-hidden="true"></span><span>12 or more characters</span></li>
+                                <li data-password-rule="case"><span class="password-criteria-icon" aria-hidden="true"></span><span>Uppercase and lowercase</span></li>
+                                <li data-password-rule="number"><span class="password-criteria-icon" aria-hidden="true"></span><span>At least one number</span></li>
+                                <li data-password-rule="symbol"><span class="password-criteria-icon" aria-hidden="true"></span><span>At least one symbol</span></li>
                             </ul>
                             <p class="password-criteria-summary" id="password-criteria-summary" aria-live="polite" aria-atomic="true">All four requirements are needed.</p>
                             <div class="field-feedback" id="feedback-password"></div>
@@ -324,7 +335,11 @@
                                 <label for="password_confirmation" class="reg-field-label">Confirm Password <span class="reg-required-tag">Required</span></label>
                                 <div class="reg-input-wrap">
                                     <input type="password" name="password_confirmation" id="password_confirmation" class="has-trailing-action" placeholder="Re-enter your password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="feedback-password_confirmation">
-                                    <button type="button" class="eye-btn" id="btn-toggle-password-conf" data-toggle-password="password_confirmation" aria-controls="password_confirmation" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
+                                    <button type="button" class="eye-btn" id="btn-toggle-password-conf" data-toggle-password="password_confirmation" aria-controls="password_confirmation" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false">
+                                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                            <path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3L21 21"/>
+                                        </svg>
+                                    </button>
                                 </div>
                             </div>
                             <div class="field-feedback" id="feedback-password_confirmation"></div>
@@ -356,7 +371,6 @@
                             <div class="reg-hero-medallion" aria-hidden="true">
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                             </div>
-                            <h2 class="otp-verify-title" id="otp-title">Verify your email</h2>
                             <p class="otp-verify-sub" id="otp-description">
                                 We sent a 6-digit verification code to<br>
                                 <span id="display-email" class="otp-verify-email"></span>
@@ -367,7 +381,7 @@
                             </div>
                         </div>
 
-                        <div class="otp-container" role="group" aria-labelledby="otp-title" aria-describedby="otp-description">
+                        <div class="otp-container" role="group" aria-labelledby="registration-step-title" aria-describedby="otp-description">
                             @for($i=1; $i<=6; $i++)
                                 <input type="text" class="otp-box" maxlength="{{ $i === 1 ? 6 : 1 }}" inputmode="numeric" pattern="[0-9]*" id="otp-{{$i}}" autocomplete="{{ $i === 1 ? 'one-time-code' : 'off' }}" aria-label="Verification code digit {{$i}} of 6">
                             @endfor
@@ -623,22 +637,22 @@
                 student: {
                     label: 'Student',
                     title: 'Student account details',
-                    intro: 'Use your official 7-digit Student ID, then choose your year level and semester.'
+                    intro: 'Use the name and 7-digit ID on your school record.'
                 },
                 parent: {
                     label: 'Parent',
                     title: 'Parent account details',
-                    intro: 'Create your own portal login first. You can securely link a student after sign-up.'
+                    intro: 'Enter your own name. You’ll link your child after sign-up.'
                 },
                 teacher: {
                     label: 'Teacher',
                     title: 'Teacher account details',
-                    intro: 'Enter your required employee ID. An administrator reviews teacher accounts before access.'
+                    intro: 'Use the name and employee ID on your school record.'
                 }
             };
             const selected = guidance[role] || {
-                title: 'Tell us about yourself',
-                intro: 'Add your name, choose an account type, and see the details you’ll need.'
+                title: 'Choose your account type',
+                intro: 'Select your role to see which details you’ll need.'
             };
             const stepTitle = document.getElementById('registration-step-title');
             const stepIntro = document.getElementById('registration-step-intro');
@@ -718,8 +732,6 @@
                 const rule = document.querySelector(`[data-password-rule="${name}"]`);
                 if (!rule) return;
                 rule.classList.toggle('is-met', isMet);
-                const icon = rule.querySelector('.password-criteria-icon');
-                if (icon) icon.className = `bi ${isMet ? 'bi-check-circle-fill' : 'bi-circle'} password-criteria-icon`;
                 if (isMet) metCount++;
             });
 
@@ -1104,7 +1116,7 @@
                 document.getElementById('step-desc').textContent = "Step 2 of 3 · Security";
                 if (stepKicker) stepKicker.textContent = 'STEP 2 OF 3';
                 if (stepTitle) stepTitle.textContent = 'Secure your account';
-                if (stepIntro) stepIntro.textContent = 'Add your email and create a password for your school portal.';
+                if (stepIntro) stepIntro.textContent = 'Use a Gmail address you can access for verification.';
                 if (authLinks) authLinks.style.display = '';
             } else if (step === 1) {
                 ind1?.classList.remove('completed');
@@ -1115,8 +1127,8 @@
                 ind3?.classList.remove('active', 'completed');
                 document.getElementById('step-desc').textContent = "Step 1 of 3 · Profile";
                 if (stepKicker) stepKicker.textContent = 'STEP 1 OF 3';
-                if (stepTitle) stepTitle.textContent = 'Tell us about yourself';
-                if (stepIntro) stepIntro.textContent = 'Start with your name, then choose the school account that fits you.';
+                if (stepTitle) stepTitle.textContent = 'Choose your account type';
+                if (stepIntro) stepIntro.textContent = 'Select your role to see which details you’ll need.';
                 if (authLinks) authLinks.style.display = '';
             } else if (step === 3) {
                 ind1?.classList.add('completed');
@@ -1129,7 +1141,7 @@
                 document.getElementById('step-desc').textContent = "Step 3 of 3 · Verification";
                 if (stepKicker) stepKicker.textContent = 'STEP 3 OF 3';
                 if (stepTitle) stepTitle.textContent = 'Verify your email';
-                if (stepIntro) stepIntro.textContent = 'Enter the one-time code we sent to your Gmail address.';
+                if (stepIntro) stepIntro.textContent = '';
                 if (authLinks) authLinks.style.display = 'none';
             }
 
@@ -1149,97 +1161,10 @@
                 updateRoleGuidance(selectedRole);
             }
 
-            // Smooth scroll to top of page so the card header clears the fixed top bar
+            stepTitle?.focus({ preventScroll: true });
             const scroller = document.documentElement.classList.contains('oc-vh-locked') ? document.body : window;
-            scroller.scrollTo({ top: 0, behavior: 'smooth' });
+            scroller.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
         }
-
-        // Password visibility toggle
-        function togglePassword(id, btn, e) {
-            if (e) {
-                if (e._pwToggled) return;
-                e._pwToggled = true;
-                if (e.preventDefault) e.preventDefault();
-                if (e.stopPropagation) e.stopPropagation();
-            }
-
-            let button = btn;
-            if (!button && e && e.target) {
-                button = e.target.closest('.eye-btn, .eye-toggle, [data-toggle-password], [id^="btn-toggle-password"]');
-            }
-
-            // Debounce protection per button (300ms)
-            const now = Date.now();
-            if (button) {
-                if (button._lastToggleTime && (now - button._lastToggleTime < 300)) {
-                    return;
-                }
-                button._lastToggleTime = now;
-            }
-
-            if (!id && button) {
-                id = button.getAttribute('data-toggle-password') || button.getAttribute('aria-controls');
-            }
-
-            let input = null;
-            if (typeof id === 'string') {
-                input = document.getElementById(id);
-            } else if (id && id.nodeType === 1) {
-                input = id;
-            }
-            if (!input && button && button.parentElement) {
-                input = button.parentElement.querySelector('input[type="password"], input[type="text"]');
-            }
-            if (!input) return;
-
-            if (!button) {
-                const inputId = input.id;
-                if (inputId) {
-                    button = document.querySelector(`button[data-toggle-password="${inputId}"], button[aria-controls="${inputId}"], button[onclick*="${inputId}"]`);
-                }
-                if (!button && input.parentElement) {
-                    button = input.parentElement.querySelector('.eye-btn, .eye-toggle, [data-toggle-password], [id^="btn-toggle-password"]');
-                }
-            }
-
-            const isCurrentlyFocused = (document.activeElement === input);
-            let start = null;
-            let end = null;
-            try {
-                start = input.selectionStart;
-                end = input.selectionEnd;
-            } catch (err) {}
-
-            const isPassword = input.type === 'password';
-            input.type = isPassword ? 'text' : 'password';
-
-            if (button) {
-                const icon = button.querySelector('i');
-                if (icon) {
-                    icon.className = isPassword ? 'bi bi-eye' : 'bi bi-eye-slash';
-                }
-                const isConf = input.id === 'password_confirmation' || input.name === 'password_confirmation';
-                const label = isPassword 
-                    ? (isConf ? 'Hide password confirmation' : 'Hide password')
-                    : (isConf ? 'Show password confirmation' : 'Show password');
-                button.setAttribute('aria-label', label);
-                button.setAttribute('title', label);
-                button.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
-            }
-
-            if (isCurrentlyFocused) {
-                try {
-                    input.focus({ preventScroll: true });
-                    if (start !== null && end !== null) {
-                        input.setSelectionRange(start, end);
-                    }
-                } catch (err) {}
-            }
-        }
-        window.togglePassword = togglePassword;
-        window.togglePw = togglePassword;
-        window.toggleEye = togglePassword;
-
 
         // OTP Boxes & Countdown
         const otpBoxes = document.querySelectorAll('.otp-box');
@@ -1833,27 +1758,6 @@
                 });
             });
 
-            // Password eye toggle buttons
-            const togglePassBtn = document.getElementById('btn-toggle-password');
-            if (togglePassBtn) {
-                togglePassBtn.addEventListener('click', (e) => {
-                    togglePassword('password', togglePassBtn, e);
-                });
-                togglePassBtn.addEventListener('mousedown', (e) => {
-                    e.preventDefault();
-                });
-            }
-
-            const togglePassConfBtn = document.getElementById('btn-toggle-password-conf');
-            if (togglePassConfBtn) {
-                togglePassConfBtn.addEventListener('click', (e) => {
-                    togglePassword('password_confirmation', togglePassConfBtn, e);
-                });
-                togglePassConfBtn.addEventListener('mousedown', (e) => {
-                    e.preventDefault();
-                });
-            }
-
             // Step 3 Buttons
             const btnBackStep3 = document.getElementById('btn-back-step3');
             if (btnBackStep3) {
@@ -1908,7 +1812,6 @@
         window.validateStep1Full = validateStep1Full;
         window.handleContinueStep1 = handleContinueStep1;
         window.goToStep = goToStep;
-        window.togglePassword = togglePassword;
         window.sendOtp = sendOtp;
         window.resendOtp = resendOtp;
         window.verifyOtpAndSubmit = verifyOtpAndSubmit;
