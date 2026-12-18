@@ -40,7 +40,7 @@
     </button>
 
     {{-- Mobile iOS-Style Grouped Settings Hub --}}
-    <div class="sf-mobile-settings-hub" aria-label="Settings menu">
+    <nav class="sf-mobile-settings-hub" aria-label="Settings sections">
         <div>
             <div class="sf-mobile-settings-group-label">Account</div>
             <div class="sf-mobile-settings-group">
@@ -113,7 +113,7 @@
                 </button>
             </div>
         </div>
-    </div>
+    </nav>
 
     {{-- ── PANEL 1: PROFILE ── --}}
     <section class="sf-settings-panel spanel active" id="tab-profile" data-panel-key="profile">

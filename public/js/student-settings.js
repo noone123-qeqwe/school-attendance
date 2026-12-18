@@ -27,6 +27,13 @@
     const isMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
     let started = false;
 
+    function focusMobilePageHeading() {
+        const heading = root.querySelector('.sf-settings-panel.active .sf-settings-head :is(h1, h2)');
+        if (!heading) return;
+        heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+    }
+
     window.studentSettingsRememberReturn = function () {
         try {
             sessionStorage.setItem(returnKey, root.dataset.studentView || 'profile');
@@ -71,9 +78,14 @@
         if (options.scrollTop) {
             const mainEl = document.getElementById('mainContent');
             if (mainEl && typeof mainEl.scrollTo === 'function') {
-                mainEl.scrollTo({ top: 0, behavior: 'instant' });
+                mainEl.scrollTo({ top: 0, behavior: 'auto' });
             }
-            window.scrollTo({ top: 0, behavior: 'instant' });
+            window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+
+        if (isMobile() && root.dataset.mobileView === 'detail'
+            && (options.fromClick || options.fromHash || options.fromHistory)) {
+            focusMobilePageHeading();
         }
 
         started = true;
@@ -96,13 +108,15 @@
         mobileBackBtn.addEventListener('click', () => {
             root.dataset.mobileView = 'hub';
             try {
-                history.replaceState(null, '', window.location.pathname);
+                history.replaceState(null, '', window.location.pathname + window.location.search);
             } catch (e) {}
             const mainEl = document.getElementById('mainContent');
             if (mainEl && typeof mainEl.scrollTo === 'function') {
-                mainEl.scrollTo({ top: 0, behavior: 'instant' });
+                mainEl.scrollTo({ top: 0, behavior: 'auto' });
             }
-            window.scrollTo({ top: 0, behavior: 'instant' });
+            window.scrollTo({ top: 0, behavior: 'auto' });
+            root.querySelector('.sf-mobile-settings-hub [data-settings-page="' + root.dataset.studentView + '"]')
+                ?.focus({ preventScroll: true });
         });
     }
 

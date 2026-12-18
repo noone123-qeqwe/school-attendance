@@ -176,6 +176,9 @@
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/student-frontend.css') }}?v={{ filemtime(public_path('css/student-frontend.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
+    @if(request()->routeIs('settings', 'profile'))
+        <link rel="stylesheet" href="{{ asset('css/settings-content-ux.css') }}?v={{ filemtime(public_path('css/settings-content-ux.css')) }}">
+    @endif
 
     <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
     @if($reverbEnabled)

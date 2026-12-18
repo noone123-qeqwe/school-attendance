@@ -1,0 +1,526 @@
+/* Shared content-area refinements for account and system settings panels. */
+
+body.sf-body .sf-settings-root,
+body.tf-body .teacher-settings,
+body.pf-body .pf-settings-shell,
+body.admin-portal .admin-settings-page {
+    min-width: 0;
+    width: 100%;
+}
+
+body.sf-body .sf-settings-root { --settings-focus: var(--sf-rose, #a33b50); }
+body.tf-body .teacher-settings { --settings-focus: var(--tf-rose, #a33b50); }
+body.pf-body .pf-settings-shell { --settings-focus: var(--pf-rose, #a33b50); }
+body.admin-portal #mainContent { --settings-focus: var(--af-rose, #a33b50); }
+
+body.sf-body .sf-settings-root .sf-settings-panel,
+body.tf-body .teacher-settings .spanel.active {
+    gap: clamp(16px, 2vw, 22px);
+}
+
+body.sf-body .sf-settings-head h1,
+body.sf-body .sf-settings-head h2,
+body.tf-body .teacher-settings-heading h1,
+body.tf-body .teacher-settings-detail-heading h2,
+body.pf-body .pf-settings-panel > div:first-child .pf-card-title,
+body.admin-portal .admin-settings-header h1,
+body.admin-portal #mainContent > .admin-section-masthead h1 {
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+}
+
+body.sf-body .sf-settings-head p,
+body.tf-body .teacher-settings-heading p,
+body.tf-body .teacher-settings-detail-heading p,
+body.pf-body .pf-settings-panel > div:first-child .pf-card-sub,
+body.admin-portal .admin-settings-header p,
+body.admin-portal #mainContent > .admin-section-masthead p {
+    max-width: 66ch;
+    line-height: 1.55;
+}
+
+body.sf-body .sf-settings-root :is(.sf-card, .sf-bio-card),
+body.tf-body .teacher-settings :is(.ts-card, .ts-profile-hero, .ts-account-shortcut),
+body.pf-body .pf-settings-shell .pf-card,
+body.admin-portal .admin-settings-page :is(.admin-settings-form, .admin-settings-aside .saas-card),
+body.admin-portal #mainContent :is(.adm-profile-header, .adm-info-card) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+body.sf-body .sf-settings-root :is(.sf-input, select.sf-input, textarea.sf-input),
+body.tf-body .teacher-settings :is(.tf-input, .ts-input),
+body.pf-body .pf-settings-shell .pf-input,
+body.admin-portal .admin-settings-page .saas-input,
+body.admin-portal #mainContent .adm-security-card :is(.adm-input, .adm-form-input),
+body:not(.af-body) .sp :is(.si, input, select, textarea) {
+    min-height: 44px;
+    max-width: 100%;
+}
+
+body.sf-body .sf-settings-root button[type="submit"],
+body.tf-body .teacher-settings button[type="submit"],
+body.pf-body .pf-settings-shell button[type="submit"],
+body.admin-portal #mainContent :is(.saas-btn, .adm-save-btn) {
+    min-height: 44px;
+}
+
+body.sf-body .sf-settings-root :is(a, button, input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible,
+body.tf-body .teacher-settings :is(a, button, input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible,
+body.pf-body .pf-settings-shell :is(a, button, input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible,
+body.admin-portal #mainContent :is(a, button, input:not([type="checkbox"]):not([type="radio"]), select, textarea, summary):focus-visible {
+    outline: 2px solid var(--settings-focus);
+    outline-offset: 3px;
+}
+
+body.sf-body .sf-mobile-settings-row,
+body.tf-body .settings-mobile-pill,
+body.pf-body .pf-hub-row,
+body.admin-portal .adm-settings-nav a,
+body.admin-portal .admin-settings-section > summary {
+    min-height: 44px;
+}
+
+body.admin-portal .admin-settings-section > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-block: 12px;
+}
+
+body.admin-portal .admin-settings-section > summary > span {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+body.admin-portal .admin-settings-section > summary > span > strong,
+body.admin-portal .admin-settings-section > summary > span > small {
+    display: block;
+    line-height: 1.4;
+}
+
+body.admin-portal .admin-settings-section > summary > span > small {
+    margin-top: 3px;
+}
+
+body.admin-portal .admin-settings-section > summary:focus-visible {
+    border-radius: 10px;
+}
+
+@media (max-width: 991.98px) {
+    body.pf-body .pf-settings-grid,
+    body.admin-portal .admin-settings-page .admin-settings-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    body.admin-portal .admin-settings-page .admin-settings-aside {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body.admin-portal .admin-settings-page .admin-settings-fields-three {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (max-width: 640px) {
+    body.sf-body .sf-settings-root,
+    body.tf-body .teacher-settings,
+    body.pf-body .pf-settings-shell,
+    body.admin-portal .admin-settings-page {
+        max-width: none;
+    }
+
+    body.sf-body .sf-settings-root .sf-settings-head,
+    body.tf-body .teacher-settings-heading {
+        align-items: flex-start;
+    }
+
+    body.sf-body .sf-settings-root .sf-academic-grid,
+    body.sf-body .sf-settings-root .sf-bio-grid,
+    body.tf-body .teacher-settings .ts-user-information-grid,
+    body.pf-body .pf-settings-grid,
+    body.admin-portal .admin-settings-page .admin-settings-aside,
+    body.admin-portal .admin-settings-page .admin-settings-fields,
+    body.admin-portal .admin-settings-page .admin-settings-fields-three {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    body.tf-body .teacher-settings .ts-account-shortcut {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+
+    body.tf-body .teacher-settings .ts-account-shortcut .ts-shortcut-action {
+        margin-left: auto;
+    }
+
+    body.admin-portal .admin-settings-page .admin-settings-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    body.admin-portal .admin-settings-page .admin-settings-header .saas-btn,
+    body.admin-portal .admin-settings-page .admin-settings-footer .saas-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    body.admin-portal .admin-settings-page .admin-settings-footer {
+        padding-top: 16px;
+    }
+}
+
+@media (max-width: 400px) {
+    body.sf-body .sf-settings-root .sf-academic-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    body.pf-body .pf-settings-shell .pf-setting-row {
+        align-items: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.sf-body .sf-settings-root .sf-settings-panel.active,
+    body.tf-body .teacher-settings .spanel.active,
+    body.pf-body .pf-settings-shell .pf-settings-panel.active {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* Student settings: mobile hub and the seven drill-down panels. */
+@media (max-width: 767.98px) {
+    body.sf-body .sf-settings-root {
+        max-width: none;
+        margin-inline: 0;
+        padding-bottom: 8px;
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-hub {
+        gap: 20px;
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-group-label {
+        margin: 0 0 8px 3px;
+        font-size: 11px;
+        letter-spacing: 0.09em;
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-group {
+        border-radius: 16px;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-row {
+        min-height: 56px;
+        padding: 9px 13px;
+        font-size: 14px;
+        line-height: 1.35;
+        touch-action: manipulation;
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-row[aria-current="page"] {
+        background: var(--sf-brand-soft, rgba(163, 59, 80, 0.08));
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-row:focus-visible,
+    body.sf-body .sf-settings-root .sf-mobile-settings-back:focus-visible,
+    body.sf-body .sf-settings-root .sf-settings-head :is(h1, h2):focus-visible {
+        outline: 2px solid var(--settings-focus);
+        outline-offset: 3px;
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-row-left {
+        min-width: 0;
+        gap: 11px;
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-row-left > svg {
+        box-sizing: content-box;
+        width: 17px;
+        height: 17px;
+        flex: 0 0 17px;
+        padding: 7px;
+        border-radius: 10px;
+        background: var(--sf-brand-soft, rgba(163, 59, 80, 0.14));
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-row > span:last-child {
+        flex: 0 0 auto;
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-row > span:last-child > .sf-mono {
+        min-width: 24px;
+        padding: 3px 7px;
+        border: 1px solid var(--sf-border);
+        border-radius: 999px;
+        background: var(--sf-surface-2);
+        color: var(--sf-text-secondary) !important;
+        line-height: 1.2;
+        text-align: center;
+    }
+
+    body.sf-body .sf-settings-root .sf-mobile-settings-back {
+        min-height: 44px;
+        margin: -4px 0 4px;
+        padding: 0 12px 0 8px;
+        border: 1px solid var(--sf-border);
+        border-radius: 999px;
+        background: var(--sf-surface);
+        touch-action: manipulation;
+    }
+
+    body.sf-body .sf-settings-root .sf-settings-panel {
+        min-width: 0;
+        gap: 13px;
+    }
+
+    body.sf-body .sf-settings-root .sf-settings-head {
+        align-items: flex-start;
+        gap: 8px 12px;
+        padding-bottom: 13px;
+        margin-bottom: 1px;
+    }
+
+    body.sf-body .sf-settings-root .sf-settings-head h1,
+    body.sf-body .sf-settings-root .sf-settings-head h2 {
+        font-size: clamp(20px, 5.4vw, 23px);
+        line-height: 1.2;
+    }
+
+    body.sf-body .sf-settings-root .sf-settings-head p {
+        margin-top: 5px;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    body.sf-body .sf-settings-root .sf-settings-head > .sf-pill {
+        flex: 0 0 auto;
+        margin-top: 2px;
+    }
+
+    body.sf-body .sf-settings-root .sf-card {
+        border-radius: 16px;
+    }
+
+    body.sf-body .sf-settings-root .sf-card-head {
+        align-items: flex-start;
+        gap: 8px 12px;
+        padding: 14px 15px;
+    }
+
+    body.sf-body .sf-settings-root .sf-card-body {
+        padding: 15px;
+    }
+
+    body.sf-body .sf-settings-root .sf-settings-panel :is(.sf-card, .sf-info-tile, .sf-academic-cell),
+    body.sf-body .sf-settings-root .sf-settings-panel :is(p, strong, span, small) {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    body.sf-body .sf-settings-root .sf-settings-panel .sf-btn {
+        min-height: 46px;
+        touch-action: manipulation;
+    }
+
+    /* Profile: keep the identity and editable contact field readable at 320px. */
+    body.sf-body #tab-profile .sf-profile-hero {
+        align-items: flex-start;
+        gap: 12px;
+        padding: 16px;
+    }
+
+    body.sf-body #tab-profile .sf-profile-hero-left {
+        flex: 1 1 100%;
+        width: 100%;
+        gap: 12px;
+    }
+
+    body.sf-body #tab-profile .sf-academic-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px 10px;
+        padding: 15px;
+    }
+
+    body.sf-body #personalInfoForm .sf-card-body > div:first-of-type {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.sf-body #personalInfoForm .sf-card-body > div:first-of-type .sf-input,
+    body.sf-body #personalInfoForm .sf-card-body > div:first-of-type .sf-btn {
+        width: 100%;
+        min-width: 0 !important;
+    }
+
+    /* Guardians: wrap long contact details and make the code action easy to reach. */
+    body.sf-body #tab-family #generateParentCodeBtn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    body.sf-body #tab-family #parentCodeValue {
+        max-width: 100%;
+        font-size: clamp(20px, 7vw, 26px) !important;
+        letter-spacing: clamp(3px, 1.4vw, 6px) !important;
+    }
+
+    body.sf-body #tab-family [id^="guardian-item-"] {
+        align-items: flex-start !important;
+        flex-wrap: wrap;
+        padding: 12px !important;
+    }
+
+    body.sf-body #tab-family [id^="guardian-item-"] > span {
+        margin-left: auto;
+    }
+
+    body.sf-body #tab-family [id^="guardian-item-"] > div:first-child > div:last-child {
+        flex: 1 1 180px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    /* Password and email: preserve six OTP boxes and stack confirmation actions. */
+    body.sf-body #tab-credentials .sf-otp-row {
+        gap: clamp(4px, 1.8vw, 8px);
+    }
+
+    body.sf-body #tab-credentials .sf-otp-box {
+        height: 48px;
+        font-size: 18px;
+    }
+
+    body.sf-body #tab-credentials #sendEmailOtpBtn,
+    body.sf-body #tab-credentials #sendOtpBtn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    body.sf-body #tab-credentials form div[style*="justify-content:flex-end"] {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px !important;
+    }
+
+    body.sf-body #tab-credentials form div[style*="justify-content:flex-end"] .sf-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* Biometrics and device: readable status cards, hardware details, and actions. */
+    body.sf-body #tab-biometrics .sf-bio-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 12px;
+    }
+
+    body.sf-body #tab-biometrics .sf-bio-card {
+        min-width: 0;
+        padding: 17px;
+    }
+
+    body.sf-body #tab-device .sf-drawer-info-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    body.sf-body #tab-device #deviceTabBoundTile > div:last-child {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px !important;
+    }
+
+    body.sf-body #tab-device #deviceTabBoundTile .sf-btn,
+    body.sf-body #tab-device #deviceTabUnboundTile .sf-btn,
+    body.sf-body #tab-device #deviceLockedAlert .sf-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* Recovery: reserve two compact utility slots and give Regenerate a full row. */
+    body.sf-body #tab-recovery .sf-settings-head > div:last-child {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        gap: 8px !important;
+    }
+
+    body.sf-body #tab-recovery .sf-settings-head > div:last-child .sf-btn {
+        width: 100%;
+        justify-content: center;
+        white-space: nowrap;
+    }
+
+    body.sf-body #tab-recovery .sf-settings-head > div:last-child .sf-btn:last-child {
+        grid-column: 1 / -1;
+    }
+
+    body.sf-body #tab-recovery .sf-recovery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body.sf-body #tab-recovery .sf-recovery-chip {
+        min-width: 0;
+        padding-inline: 9px;
+        font-size: 11px;
+    }
+
+    /* Preferences and app updates: comfortable toggle rows and a full-width save. */
+    body.sf-body #tab-preferences .sf-setting-row {
+        align-items: flex-start;
+        min-height: 68px;
+        padding: 14px 15px;
+    }
+
+    body.sf-body #tab-preferences .sf-setting-row .sf-switch {
+        flex: 0 0 auto;
+        margin-top: 3px;
+    }
+
+    body.sf-body #tab-preferences form > div:last-child {
+        padding: 12px 15px !important;
+    }
+
+    body.sf-body #tab-preferences #savePrefsBtn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    body.sf-body #tab-preferences .app-updates-widget,
+    body.sf-body #tab-preferences .app-updates-actions {
+        min-width: 0;
+    }
+
+    body.sf-body #tab-preferences .app-updates-actions > * {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 360px) {
+    body.sf-body #tab-profile .sf-academic-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    body.sf-body #tab-recovery .sf-settings-head > div:last-child {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.sf-body #tab-recovery .sf-settings-head > div:last-child .sf-btn:last-child {
+        grid-column: auto;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 767.98px) {
+    body.sf-body .sf-settings-root[data-mobile-view="detail"] .sf-settings-panel.active {
+        animation: sfSettingsPanelEnter 180ms ease-out both;
+    }
+
+    @keyframes sfSettingsPanelEnter {
+        from { opacity: 0; transform: translateY(5px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+}
