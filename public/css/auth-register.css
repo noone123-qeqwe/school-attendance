@@ -1453,6 +1453,13 @@ body::after {
     font-weight: 700;
 }
 
+.reg-required-tag {
+    color: var(--oc-accent, #D8BEC4);
+    font-size: 0.68rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
 .role-choice-fieldset .role-selector {
     margin-bottom: 0;
 }
@@ -1666,6 +1673,15 @@ body::after {
         padding: 12px;
     }
 
+    .role-choice-fieldset .role-selector {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .role-choice-fieldset .role-selector .role-card:last-of-type {
+        grid-column: auto;
+    }
+
     .role-card-sub {
         font-size: 0.7rem;
     }
@@ -1689,6 +1705,28 @@ body::after {
     .otp-box {
         max-width: 48px;
         height: 50px;
+    }
+}
+
+@media (max-width: 420px) {
+    .role-choice-fieldset .role-card {
+        min-height: 78px;
+        padding: 9px 7px;
+    }
+
+    .role-choice-fieldset .role-card-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+    }
+
+    .role-choice-fieldset .role-card-title {
+        font-size: 0.72rem;
+        white-space: nowrap;
+    }
+
+    .role-choice-fieldset .role-card-sub {
+        display: none;
     }
 }
 

@@ -179,11 +179,11 @@
 
                                 <div class="reg-field-block">
                                     <div class="form-floating-custom" id="wrap-student_number">
-                                        <label for="student_number" class="reg-field-label">Student ID Number</label>
-                                        <input type="text" name="student_number" id="student_number" placeholder="e.g. 2311969" value="{{ old('student_number') }}" autocomplete="off" inputmode="numeric" maxlength="7" required>
+                                        <label for="student_number" class="reg-field-label">Student ID Number <span class="reg-required-tag">Required</span></label>
+                                        <input type="text" name="student_number" id="student_number" placeholder="e.g. 2311969" value="{{ old('student_number') }}" autocomplete="off" inputmode="numeric" maxlength="7" required aria-describedby="student-id-help feedback-student_number">
                                     </div>
                                     <div class="field-feedback" id="feedback-student_number"></div>
-                                    <div class="reg-helper-text">
+                                    <div class="reg-helper-text" id="student-id-help">
                                         <i class="bi bi-info-circle" style="margin-top:1px;"></i>
                                         <span>Enter the official 7-digit Student ID issued by your school. The system will not generate one.</span>
                                     </div>
@@ -192,7 +192,7 @@
                                 <div class="reg-grid-2 keep-2col">
                                     <div class="reg-field-block">
                                         <div class="form-floating-custom" id="wrap-year_level">
-                                            <label for="year_level" class="reg-field-label">Year Level</label>
+                                            <label for="year_level" class="reg-field-label">Year Level <span class="reg-required-tag">Required</span></label>
                                             <div class="reg-input-wrap">
                                                 <select name="year_level" id="year_level">
                                                     @foreach([1,2,3,4] as $y)
@@ -207,7 +207,7 @@
 
                                     <div class="reg-field-block">
                                         <div class="form-floating-custom" id="wrap-semester">
-                                            <label for="semester" class="reg-field-label">Semester</label>
+                                            <label for="semester" class="reg-field-label">Semester <span class="reg-required-tag">Required</span></label>
                                             <div class="reg-input-wrap">
                                                 <select name="semester" id="semester">
                                                     <option value="1" {{ old('semester', '1')=='1'?'selected':'' }}>1st Semester</option>
@@ -250,7 +250,7 @@
                                 <div class="reg-grid-2">
                                     <div class="reg-field-block">
                                         <div class="form-floating-custom" id="wrap-employee_id">
-                                            <label for="employee_id" class="reg-field-label">Employee ID</label>
+                                            <label for="employee_id" class="reg-field-label">Employee ID <span class="reg-required-tag">Required</span></label>
                                             <input type="text" name="employee_id" id="employee_id" placeholder="Your official employee ID" value="{{ old('employee_id') }}" maxlength="50" autocomplete="off">
                                         </div>
                                         <div class="field-feedback" id="feedback-employee_id"></div>
@@ -539,6 +539,9 @@
         function setFieldFeedback(fieldId, isValid, message) {
             const wrap = document.getElementById('wrap-' + fieldId) || document.getElementById(fieldId)?.closest('.form-floating-custom');
             const feedback = document.getElementById('feedback-' + fieldId);
+            const control = fieldId === 'role'
+                ? wrap
+                : (wrap?.matches('input, select, textarea') ? wrap : wrap?.querySelector('input:not([type="hidden"]), select, textarea'));
 
             if (wrap) {
                 wrap.classList.remove('is-invalid', 'is-valid', 'has-feedback');
@@ -549,7 +552,19 @@
                 }
             }
 
+            if (control && typeof isValid === 'boolean') {
+                control.setAttribute('aria-invalid', isValid ? 'false' : 'true');
+            }
+
+            if (control && feedback?.id) {
+                const describedBy = new Set((control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+                describedBy.add(feedback.id);
+                control.setAttribute('aria-describedby', Array.from(describedBy).join(' '));
+            }
+
             if (feedback) {
+                feedback.setAttribute('aria-live', 'polite');
+                feedback.setAttribute('aria-atomic', 'true');
                 feedback.className = 'field-feedback';
                 feedback.replaceChildren();
                 if (isValid === false) {
@@ -573,7 +588,11 @@
         function clearFieldFeedback(fieldId) {
             const wrap = document.getElementById('wrap-' + fieldId) || document.getElementById(fieldId)?.closest('.form-floating-custom');
             const feedback = document.getElementById('feedback-' + fieldId);
+            const control = fieldId === 'role'
+                ? wrap
+                : (wrap?.matches('input, select, textarea') ? wrap : wrap?.querySelector('input:not([type="hidden"]), select, textarea'));
             if (wrap) wrap.classList.remove('is-invalid', 'is-valid', 'has-feedback');
+            control?.removeAttribute('aria-invalid');
             if (feedback) {
                 feedback.className = 'field-feedback';
                 feedback.innerHTML = '';
