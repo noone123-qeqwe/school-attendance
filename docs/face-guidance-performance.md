@@ -22,6 +22,8 @@ For local capture diagnostics, build with `VITE_FACE_GUIDANCE_DIAGNOSTICS=true`.
 
 For optional server-side matcher round-trip timings, set `FACE_MATCH_DIAGNOSTICS=true` with a shared Laravel cache supporting locks. Run `php artisan face:performance attendance` to read the latest 256 samples for that operation. Other supported operations are `peer_snap`, `compare`, `enroll_frontal`, `validate_profile` and `extract_samples`. The report contains median, p95 and unavailable counts. Cache contention or errors can drop samples. The cache stores timing and availability only, with a one-day expiry. Timings exclude the surrounding HTTP request, client capture, and the metrics write itself. Disable the flag to stop recording.
 
+Use `php artisan face:performance attendance --stage=detection` for stage timings. Supported stages are `detection`, `quality`, `liveness`, `embedding` and `matching`. Times are exclusive of nested stages and summed across the request. A stage absent from a failed or early-exit request has no sample. Stage timings are returned only to the local PHP worker caller and removed before the matcher result is used. They contain no images, scores or identifiers.
+
 ## Baseline and repeat measurements
 
 Windows CPU, OpenCV 5.1, one OpenCV thread, synthetic arrays, 30 warm runs per stage and seven model reloads. Values are median / p95 in milliseconds. The second run used the same server implementation. Differences reflect run variation and do not establish a server speedup.

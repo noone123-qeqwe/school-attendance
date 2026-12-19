@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class FacePerformanceReport extends Command
 {
-    protected $signature = 'face:performance {mode=attendance : Matcher operation to summarize}';
+    protected $signature = 'face:performance {mode=attendance : Matcher operation to summarize} {--stage= : Optional matcher stage}';
 
     protected $description = 'Show bounded, aggregate face matcher timings';
 
@@ -19,7 +19,14 @@ class FacePerformanceReport extends Command
 
             return self::FAILURE;
         }
-        $this->line(json_encode($metrics->snapshot($mode), JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+        $stage = $this->option('stage');
+        if ($stage !== null && ! in_array($stage, FacePerformanceMetrics::STAGES, true)) {
+            $this->error('Unsupported matcher stage.');
+
+            return self::FAILURE;
+        }
+
+        $this->line(json_encode($metrics->snapshot($mode, $stage), JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
 
         return self::SUCCESS;
     }

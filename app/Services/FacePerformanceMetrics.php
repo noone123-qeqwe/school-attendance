@@ -13,14 +13,17 @@ class FacePerformanceMetrics
 {
     public const MODES = ['attendance', 'peer_snap', 'compare', 'enroll_frontal', 'validate_profile', 'extract_samples'];
 
-    public function record(string $mode, float $milliseconds, bool $available): void
+    public const STAGES = ['detection', 'quality', 'liveness', 'embedding', 'matching'];
+
+    public function record(string $mode, float $milliseconds, bool $available, ?string $stage = null): void
     {
         if (! config('face_match.diagnostics') || ! in_array($mode, self::MODES, true)
+            || ($stage !== null && ! in_array($stage, self::STAGES, true))
             || ! is_finite($milliseconds) || $milliseconds < 0) {
             return;
         }
 
-        $key = 'face-performance:v1:'.$mode;
+        $key = $this->key($mode, $stage);
         try {
             $lock = Cache::lock($key.':lock', 5);
             if (! $lock->get()) {
@@ -42,14 +45,14 @@ class FacePerformanceMetrics
     }
 
     /** @return array{count: int, unavailable: int, median_ms: float|null, p95_ms: float|null} */
-    public function snapshot(string $mode): array
+    public function snapshot(string $mode, ?string $stage = null): array
     {
         $empty = ['count' => 0, 'unavailable' => 0, 'median_ms' => null, 'p95_ms' => null];
-        if (! in_array($mode, self::MODES, true)) {
+        if (! in_array($mode, self::MODES, true) || ($stage !== null && ! in_array($stage, self::STAGES, true))) {
             return $empty;
         }
         try {
-            $samples = Cache::get('face-performance:v1:'.$mode, []);
+            $samples = Cache::get($this->key($mode, $stage), []);
             if (! is_array($samples) || $samples === []) {
                 return $empty;
             }
@@ -68,5 +71,10 @@ class FacePerformanceMetrics
         } catch (Throwable) {
             return $empty;
         }
+    }
+
+    private function key(string $mode, ?string $stage): string
+    {
+        return 'face-performance:v1:'.$mode.($stage === null ? '' : ':'.$stage);
     }
 }

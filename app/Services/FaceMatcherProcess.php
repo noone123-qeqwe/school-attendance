@@ -25,14 +25,30 @@ class FaceMatcherProcess
 
         $start = hrtime(true);
         $result = null;
+        $stages = [];
+        $payload['_collect_stage_timings'] = true;
         try {
-            return $result = $this->execute($payload, $timeoutSeconds);
+            $result = $this->execute($payload, $timeoutSeconds);
+            if (is_array($result)) {
+                $stages = $result['_stage_timings_ms'] ?? [];
+                unset($result['_stage_timings_ms']);
+            }
+
+            return $result;
         } finally {
             try {
                 $mode = $payload['mode'] ?? '';
                 if (is_string($mode)) {
                     $available = $result !== null && ($result['code'] ?? '') !== 'MATCHER_UNAVAILABLE';
-                    app(FacePerformanceMetrics::class)->record($mode, (hrtime(true) - $start) / 1e6, $available);
+                    $metrics = app(FacePerformanceMetrics::class);
+                    $metrics->record($mode, (hrtime(true) - $start) / 1e6, $available);
+                    if (is_array($stages)) {
+                        foreach ($stages as $stage => $ms) {
+                            if (is_string($stage) && (is_float($ms) || is_int($ms))) {
+                                $metrics->record($mode, (float) $ms, $available, $stage);
+                            }
+                        }
+                    }
                 }
             } catch (\Throwable) {
                 // Instrumentation must not change the matcher result.

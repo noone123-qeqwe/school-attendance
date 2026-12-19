@@ -13,8 +13,10 @@ import time
 
 if __package__:
     from .face_cpu_tuning import cpu_capacity, select_cpu_threads
+    from .face_stage_metrics import collect_stages, milliseconds, timed_stage
 else:
     from face_cpu_tuning import cpu_capacity, select_cpu_threads
+    from face_stage_metrics import collect_stages, milliseconds, timed_stage
 
 try:
     import cv2  # type: ignore  # Installed in the container runtime; script fails closed when absent.
@@ -405,6 +407,7 @@ def validate_views(paths, detector_path, recognizer_path, threshold_text):
         return 2
 
 
+@timed_stage("matching")
 def best_reference_score(references, feature, recognizer):
     raw_scores = [float(recognizer.match(reference, feature, cv2.FaceRecognizerSF_FR_COSINE)) for reference in references]
     if not raw_scores or not all(math.isfinite(score) and -1.0001 <= score <= 1.0001 for score in raw_scores):
@@ -452,6 +455,7 @@ def _unscale_face(face, det_scale):
     return face
 
 
+@timed_stage("detection")
 def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=None):
     """Detect a single face using optional two-stage fast->full YuNet detection."""
     height, width = image.shape[:2]
@@ -504,6 +508,7 @@ def scale_invariant_blur_variance(gray_crop):
     return float(cv2.Laplacian(sample, cv2.CV_64F).var())
 
 
+@timed_stage("quality")
 def face_feature(image_source, detector, recognizer, kind, include_pose=False, size_state=None):
     image = _decode_image(image_source, kind)
     face, width, height = detect_primary_face(image, detector, kind, size_state=size_state)
@@ -529,7 +534,7 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
     # Apply identical luminance normalization to enrollment and live crops. This
     # helps SFace compare faces captured under different indoor lighting while
     # keeping the configured similarity threshold and multi-frame rule intact.
-    feature = recognizer.feature(normalize_face_lighting(aligned))
+    feature = _face_embedding(recognizer, aligned)
     if hasattr(feature, "copy"):
         feature = feature.copy()
     box = (
@@ -542,6 +547,7 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
     return (feature, box, pose_offset(face)) if include_pose else (feature, box)
 
 
+@timed_stage("liveness")
 def _score_pad_crop(pad_crop_128, pad):
     # Raw RGB face crop, normalized exactly as specified by the ONNX model.
     if np is not None:
@@ -561,6 +567,7 @@ def _score_pad_crop(pad_crop_128, pad):
     return float(scores[0])
 
 
+@timed_stage("quality")
 def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast_max_side=None):
     """Phase 1: detect, validate quality & pose, and return compact PAD/aligned crops."""
     image = _decode_image(source, "LIVE")
@@ -610,7 +617,7 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
 def attendance_sample(path, detector, recognizer, pad):
     pose, box, pad_crop, aligned, thumb = inspect_attendance_frame(path, detector, recognizer)
     pad_score = _score_pad_crop(pad_crop, pad)
-    feature = recognizer.feature(normalize_face_lighting(aligned))
+    feature = _face_embedding(recognizer, aligned)
     if hasattr(feature, "copy"):
         feature = feature.copy()
     return pose, box, pad_score, feature, thumb
@@ -623,6 +630,7 @@ def expected_attendance_poses(poses):
     return expected
 
 
+@timed_stage("liveness")
 def check_attendance_motion_step(index, pose, box, pixels, expected, front_yaw, front_pitch, prev):
     yaw, pitch = pose
     if index == 0:
@@ -864,7 +872,7 @@ def _run_extract_samples(frames_by_index, poses, pad_model, pad_threshold, runti
             if pad_threshold is not None and pad_score < pad_threshold:
                 return {"ok": False, "code": "LIVENESS_UNCERTAIN"}, 0
 
-        feat = recognizer.feature(normalize_face_lighting(aligned))
+        feat = _face_embedding(recognizer, aligned)
         if hasattr(feat, "copy"):
             feat = feat.copy()
         local_prev[index] = (pose, box, thumb)
@@ -938,7 +946,7 @@ def _run_attendance_pipeline(live_sources, poses, ref_embeddings_b64, ref_source
     )
     for index in range(count):
         if features[index] is None:
-            feat = recognizer.feature(normalize_face_lighting(aligned_crops[index]))
+            feat = _face_embedding(recognizer, aligned_crops[index])
             features[index] = feat.copy() if hasattr(feat, "copy") else feat
     del aligned_crops
 
@@ -1004,7 +1012,7 @@ def _run_peer_snap_pipeline(live_sources, challenge, ref_embeddings_b64, ref_sou
     )
     features = []
     for aligned in aligned_crops:
-        feat = recognizer.feature(normalize_face_lighting(aligned))
+        feat = _face_embedding(recognizer, aligned)
         features.append(feat.copy() if hasattr(feat, "copy") else feat)
     del aligned_crops
 
@@ -1074,6 +1082,7 @@ _FRONTAL_COUNT = 5
 _ENROLL_COUNT = 3
 
 
+@timed_stage("quality")
 def _frontal_frame(source, detector, recognizer, state):
     # Do not downsample to the 320px shortcut. YuNet's five points drive both
     # the pose gate and the full SFace alignment on the original camera image.
@@ -1124,6 +1133,7 @@ def _local_motion(first, current):
     return float(np.percentile(np.linalg.norm(residual.reshape(-1, 2), axis=1), 75))
 
 
+@timed_stage("liveness")
 def check_frontal_sequence(samples):
     """Reject frozen, repeated, planar-only, discontinuous or untrackable bursts."""
     previous = None
@@ -1146,8 +1156,13 @@ def check_frontal_sequence(samples):
         raise ValueError("LIVENESS_UNCERTAIN")
 
 
+@timed_stage("embedding")
+def _face_embedding(recognizer, aligned):
+    return recognizer.feature(normalize_face_lighting(aligned))
+
+
 def _checked_feature(recognizer, aligned):
-    feature = recognizer.feature(normalize_face_lighting(aligned)).copy()
+    feature = _face_embedding(recognizer, aligned).copy()
     if feature.size != _EMBEDDING_FLOATS or not np.isfinite(feature).all() or not np.linalg.norm(feature) > 0:
         raise RuntimeError("Invalid SFace output")
     return feature
@@ -1258,7 +1273,7 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     return out
 
 
-def handle_request(req, runtime):
+def _handle_request(req, runtime):
     """Execute one structured JSON request against a reusable MatcherRuntime."""
     if not isinstance(req, dict):
         return build_result(False, "MATCHER_UNAVAILABLE"), 2
@@ -1436,6 +1451,16 @@ def handle_request(req, runtime):
         if mode == "extract_samples":
             return {"ok": False, "code": "MATCHER_UNAVAILABLE"}, 2
         return build_result(False, "MATCHER_UNAVAILABLE"), 2
+
+
+def handle_request(req, runtime):
+    if not isinstance(req, dict) or req.get("_collect_stage_timings") is not True:
+        return _handle_request(req, runtime)
+    with collect_stages() as times:
+        payload, status = _handle_request(req, runtime)
+    if isinstance(payload, dict):
+        payload["_stage_timings_ms"] = milliseconds(times)
+    return payload, status
 
 
 def _read_line_limited(conn, max_bytes):

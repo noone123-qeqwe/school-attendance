@@ -18,7 +18,12 @@ class FacePerformanceMetricsTest extends TestCase
         $report = app(FacePerformanceMetrics::class)->snapshot('attendance');
         $this->assertSame(1, $report['count']);
         $this->assertSame(1, $report['unavailable']);
+        app(FacePerformanceMetrics::class)->record('attendance', 12.5, true, 'detection');
+        app(FacePerformanceMetrics::class)->record('attendance', 99, true, 'unknown');
+        $this->assertSame(12.5, app(FacePerformanceMetrics::class)->snapshot('attendance', 'detection')['median_ms']);
+        $this->assertSame(0, app(FacePerformanceMetrics::class)->snapshot('attendance', 'unknown')['count']);
         Cache::forget('face-performance:v1:attendance');
+        Cache::forget('face-performance:v1:attendance:detection');
     }
 
     public function test_metrics_are_opt_in_bounded_and_contain_only_operational_data(): void
