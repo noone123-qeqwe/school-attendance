@@ -89,12 +89,12 @@ class LoginPageUiTest extends TestCase
         $response->assertSee("name: 'Fingerprint Verification'", false);
         $response->assertSee('DevicePasskeys.verificationMethod(capability)', false);
         $response->assertSee('startFingerprintWithIdentifier(identifier, method.verificationMethod)', false);
-        $response->assertSee('fingerprint, face, or screen lock', false);
+        $response->assertSee('Use the verification method selected by your device', false);
         $response->assertDontSee('This browser cannot inspect fingerprint hardware', false);
         $response->assertSee('verifyFingerprint(opts, attemptObj.signal, authenticationMethod)', false);
         $this->assertStringNotContainsString('this platform does not identify fingerprint-only sign-in', $response->getContent());
         $response->assertSee('if (method.disabled) return;', false);
-        $response->assertSee('showChoices(choiceMessage, [faceOption, fingerprintOption])', false);
+        $response->assertSee("showChoices('Choose a verification method.", false);
         $response->assertSee("secondaryBtnText: 'Use password'", false);
         $response->assertSee("id: 'face'", false);
         $response->assertSee("id: 'fingerprint'", false);

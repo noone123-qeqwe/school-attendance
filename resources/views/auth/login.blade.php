@@ -516,6 +516,10 @@ if (document.readyState === 'loading') {
             <div id="bioModalMethodsWrap" style="display:none;">
                 <div class="bio-method-list" id="bioModalMethodsList" role="group" aria-label="Sign-in options"></div>
             </div>
+            <details id="bioFingerprintDiagnostics" class="bio-capability-diagnostics" hidden>
+                <summary>Fingerprint device diagnostics</summary>
+                <p id="bioFingerprintDiagnosticText"></p>
+            </details>
 
             <div id="bioModalProgress" class="bio-dialog-progress" role="status" hidden>
                 <span id="bioModalProgressIcon" class="biometric-spinner" aria-hidden="true"></span>
@@ -1443,6 +1447,13 @@ function openBiometricModal(config) {
     var progress = document.getElementById('bioModalProgress');
     var progressText = document.getElementById('bioModalProgressText');
     var progressIcon = document.getElementById('bioModalProgressIcon');
+    var diagnosticPanel = document.getElementById('bioFingerprintDiagnostics');
+    var diagnosticText = document.getElementById('bioFingerprintDiagnosticText');
+    if (diagnosticPanel && diagnosticText) {
+        diagnosticPanel.hidden = !config.fingerprintDiagnostic;
+        diagnosticPanel.open = false;
+        diagnosticText.textContent = config.fingerprintDiagnostic || '';
+    }
     var wasOpen = modal.classList.contains('active');
     if (!wasOpen) {
         biometricReturnFocus = document.activeElement === document.body ? fpRowBtn : document.activeElement;
@@ -1457,7 +1468,7 @@ function openBiometricModal(config) {
         || config.headerIcon === 'bi-person-bounding-box'
         || /face/i.test(config.title || '');
     var hasFaceChoice = Array.isArray(config.methods) && config.methods.some(function(method) { return method.id === 'face'; });
-    var hasDeviceChoice = Array.isArray(config.methods) && config.methods.some(function(method) { return method.id === 'fingerprint'; });
+    var hasDeviceChoice = Array.isArray(config.methods) && config.methods.some(function(method) { return method.id === 'fingerprint' || method.id === 'device'; });
     var hasMethodChoices = Array.isArray(config.methods) && config.methods.length > 0;
     var authView = config.complete
         ? 'success'
@@ -2555,13 +2566,14 @@ async function openBiometricSignInChoices(identifier) {
     var attemptObj = startNewBiometricAttempt();
     resetBiometricButton();
 
-    function showChoices(message, methods, progress) {
+    function showChoices(message, methods, progress, fingerprintDiagnostic) {
         openBiometricModal({
             title: 'Sign in with biometrics',
             headerIcon: 'bi-shield-lock',
             identifier: identifier,
             message: message,
             progress: progress,
+            fingerprintDiagnostic: fingerprintDiagnostic,
             methods: methods,
             hidePrimaryBtn: true,
             secondaryBtnText: 'Use password',
@@ -2570,7 +2582,7 @@ async function openBiometricSignInChoices(identifier) {
             onMethodSelect: function(method) {
                 if (method.disabled) return;
                 if (method.id === 'face') startFaceVerificationLogin(identifier);
-                else if (method.id === 'fingerprint') startFingerprintWithIdentifier(identifier, method.verificationMethod);
+                else if (method.id === 'fingerprint' || method.id === 'device') startFingerprintWithIdentifier(identifier, method.verificationMethod);
             }
         });
     }
@@ -2588,28 +2600,41 @@ async function openBiometricSignInChoices(identifier) {
         }
 
         var verificationMethod = window.DevicePasskeys.verificationMethod(capability);
+        var diagnostic = window.DevicePasskeys.fingerprintDiagnostics?.();
+        var fp = diagnostic?.fingerprint;
         var fingerprintReady = verificationMethod === 'fingerprint';
-        var deviceReady = Boolean(verificationMethod);
-
+        var fingerprintNote = fp?.enrollment?.status === 'not-enrolled'
+            ? 'No fingerprint enrolled. Register a fingerprint in your Android device settings to use fingerprint sign-in.'
+            : fp?.hardware?.status === 'unavailable' ? 'Android reports no fingerprint hardware.'
+            : fp?.authentication?.keyPolicy === 'NO' ? 'This device cannot enforce the required hardware-backed security key. Use your password.'
+            : fp?.authentication?.keyPolicy === 'ERROR' ? 'Android could not check the security key policy. Try again or use your password.'
+            : fp?.authentication?.status === 'temporarily-unavailable'
+                ? 'Fingerprint authentication is temporarily unavailable. Try again shortly.'
+                : 'This environment cannot confirm fingerprint-only authentication. Use your password.';
         var fingerprintOption = {
-            id: 'fingerprint',
-            name: 'Fingerprint Verification',
-            desc: fingerprintReady
-                ? 'Verify with the fingerprint enrolled on this Android device.'
-                : 'Use your device’s fingerprint, face, or screen lock to verify your security key.',
-            icon: 'bi-fingerprint',
-            accentClass: 'bio-method-icon-box--fingerprint',
-            disabled: !deviceReady,
-            verificationMethod: verificationMethod,
-            availabilityNote: deviceReady ? '' : window.DevicePasskeys.message(capability, 'get')
+            id: 'fingerprint', name: 'Fingerprint Verification',
+            desc: 'Use a fingerprint when this device exposes fingerprint-only verification.',
+            icon: 'bi-fingerprint', accentClass: 'bio-method-icon-box--fingerprint',
+            disabled: !fingerprintReady, verificationMethod: 'fingerprint',
+            availabilityNote: fingerprintReady ? '' : fingerprintNote
         };
-        var choiceMessage = cameraFaceSupported
-            ? 'Choose a verification method. Face scans are checked against your account. Device verification uses your registered security key and the verification supported by your device.'
-            : (deviceReady
-                ? 'Use your registered device security key to verify, or choose your password.'
-                : 'Device verification is unavailable here. Use your password to continue.');
-
-        showChoices(choiceMessage, [faceOption, fingerprintOption]);
+        var methods = [faceOption, fingerprintOption];
+        if (verificationMethod === 'device-biometric') {
+            methods.push({
+                id: 'device', name: 'Device verification',
+                desc: 'Use the verification method selected by your device, which may include a screen lock.',
+                icon: 'bi-shield-lock', accentClass: 'bio-method-icon-box--fingerprint',
+                disabled: false, verificationMethod: 'device-biometric'
+            });
+        }
+        var diagnosticText = fp
+            ? 'Hardware ' + fp.hardware.status + ' (feature ' + fp.hardware.feature + ', sensor ' + fp.hardware.sensorAccess + '). Enrollment ' +
+                fp.enrollment.status + '. Authentication ' + fp.authentication.status + ' (' + fp.authentication.mode +
+                '). Integration ' + fp.authentication.integration + ', key policy ' + fp.authentication.keyPolicy + '. Fingerprint strength ' + fp.authentication.strength +
+                '. Prompt ' + fp.authentication.prompt + '. Sensor technology and location are not exposed by Android.'
+            : 'This browser does not expose fingerprint hardware or enrollment details. Device verification may use another method.';
+        showChoices('Choose a verification method. Face scans are checked against your account. Fingerprint-only sign-in requires a supported native Android integration.',
+            methods, undefined, diagnosticText);
     }
 
     var preloadedServerMethods = getPreloadedServerMethods();

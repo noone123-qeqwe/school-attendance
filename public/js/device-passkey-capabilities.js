@@ -179,7 +179,7 @@
                     type: type,
                     publicKey: publicKeyOptions
                 };
-                if (type === 'get') {
+                if (type === 'get' || type === 'create') {
                     request.authenticationMethod = authenticationMethod === 'fingerprint'
                         ? 'fingerprint'
                         : 'device-biometric';
@@ -269,17 +269,31 @@
 
     // WebAuthn verifies the user with the platform's chosen method. Browsers do
     // not disclose whether that method was a fingerprint, face, or screen lock.
+    function fingerprintDiagnostics() {
+        try {
+            var raw = window.AndroidDeviceBridge?.getFingerprintDiagnostics?.();
+            var result = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            return result?.fingerprint?.hardware && result.fingerprint.enrollment &&
+                result.fingerprint.authentication ? result : null;
+        } catch (_) { return null; }
+    }
+
+    function fingerprintAvailable() {
+        var auth = fingerprintDiagnostics()?.fingerprint?.authentication;
+        return auth?.status === 'available' && auth.mode === 'fingerprint-only';
+    }
+
     function verificationMethod(capability) {
         if (!capability?.available) return null;
-        var profile = capability.nativeBiometricCapabilities;
-        if (capability.androidBridge && profile?.supportsFingerprintOnlyAuthentication
-            && profile.fingerprintHardwarePresent && profile.fingerprintEnrollmentKnown
-            && profile.hasEnrolledFingerprints) return 'fingerprint';
-        return 'device-biometric';
+        var diagnostic = capability.androidBridge ? fingerprintDiagnostics() : null;
+        var auth = diagnostic?.fingerprint?.authentication;
+        return auth?.status === 'available' && auth.mode === 'fingerprint-only'
+            ? 'fingerprint' : 'device-biometric';
     }
 
     function resolveVerificationMethod(method, options) {
-        return method === 'fingerprint' && !usesAndroid('get', options) ? 'device-biometric' : method;
+        // An explicit fingerprint request must never be downgraded to a browser prompt.
+        return method || 'device-biometric';
     }
 
     function needsRegistrationChoice(options) {
@@ -306,7 +320,10 @@
         });
     }
 
-    async function registerCredential(options, signal) {
+    async function registerCredential(options, signal, authenticationMethod) {
+        if (authenticationMethod === 'fingerprint' && (!usesAndroid('create') || !fingerprintAvailable())) {
+            throw new DOMException('Fingerprint-only registration is unavailable.', 'NotSupportedError');
+        }
         var android = usesAndroid('create');
         var publicKey = {
             rp: options.rp,
@@ -337,11 +354,11 @@
                 throw new DOMException('This device is already registered.', 'InvalidStateError');
             }
             try {
-                credential = await requestAndroidPasskey('create', publicKey, signal);
+                credential = await requestAndroidPasskey('create', publicKey, signal, authenticationMethod);
             } catch (error) {
                 // Some devices can verify with their platform authenticator but
                 // cannot protect an app-managed key in secure hardware.
-                if (signal?.aborted || error.nativeBiometricCode !== 'STRONG_BIOMETRIC_REQUIRED') throw error;
+                if (authenticationMethod === 'fingerprint' || signal?.aborted || error.nativeBiometricCode !== 'STRONG_BIOMETRIC_REQUIRED') throw error;
                 nativeCreateUnsupported = true;
                 var browser = await checkBrowser('create');
                 if (!browser.available || browser.platformAvailable !== true) throw error;
@@ -416,6 +433,10 @@
     }
 
     async function verifyCredential(options, signal, authenticationMethod) {
+        if (authenticationMethod === 'fingerprint' && (!usesAndroid('get', options)
+            || !fingerprintAvailable())) {
+            throw new DOMException('Fingerprint-only verification is unavailable on this platform. Use your password.', 'NotSupportedError');
+        }
         if (!options || !Array.isArray(options.allowCredentials) || options.allowCredentials.length === 0) {
             throw new DOMException('No registered credential was found for this account.', 'NotFoundError');
         }
@@ -438,7 +459,7 @@
             try {
                 assertion = await requestAndroidPasskey('get', publicKey, signal, authenticationMethod);
             } catch (err) {
-                if (err.name !== 'NotSupportedError'
+                if (authenticationMethod === 'fingerprint' || err.name !== 'NotSupportedError'
                     || window.AndroidDeviceBridge?.isNativeApp?.()
                     || typeof navigator === 'undefined'
                     || !navigator.credentials?.get) {
@@ -1140,6 +1161,7 @@
     window.DevicePasskeys = {
         STATES: STATES,
         detectPlatform: detectPlatform,
+        fingerprintDiagnostics: fingerprintDiagnostics,
         verificationMethod: verificationMethod,
         resolveVerificationMethod: resolveVerificationMethod,
         getDeviceSignInCopy: getDeviceSignInCopy,

@@ -93,7 +93,8 @@ test('routes a remembered browser credential in the app to its original provider
     const result = await passkeys.verifyCredential({ rpId: 'example.test', challenge: 'AwQ', allowCredentials: [{ id: 'AQI' }] });
     assert.equal(result.id, 'AQI');
     assert.equal(browserCalls, 1);
-    assert.equal(passkeys.resolveVerificationMethod('fingerprint', { allowCredentials: [{ id: 'AQI' }] }), 'device-biometric');
+    assert.equal(passkeys.resolveVerificationMethod('fingerprint', { allowCredentials: [{ id: 'AQI' }] }), 'fingerprint');
+    await assert.rejects(passkeys.verifyCredential({ rpId: 'example.test', challenge: 'AwQ', allowCredentials: [{ id: 'AQI' }] }, undefined, 'fingerprint'), { name: 'NotSupportedError' });
 });
 
 test('falls back to WebAuthn enrollment when the native key lacks hardware enforcement', async () => {
@@ -459,7 +460,8 @@ test('explicit fingerprint sign-in requests the fingerprint-only Android path an
             } }
         }) }));
     };
-    const native = { isNativeApp: () => true, matchesLocalPasskey: () => true };
+    const native = { isNativeApp: () => true, matchesLocalPasskey: () => true,
+        getFingerprintDiagnostics: () => ({ fingerprint: { hardware: {}, enrollment: {}, authentication: { status: 'available', mode: 'fingerprint-only' } } }) };
     const passkeys = loadPasskeys(null, { native, androidPasskeyBridge: bridge });
     const signed = await passkeys.verifyFingerprint({
         rpId: 'school.example', challenge: 'Bwg', allowCredentials: [{ id: 'AQI' }]
@@ -696,7 +698,7 @@ test('browser WebAuthn remains usable when the native bridge is absent', async (
     await passkeys.registerCredential({ challenge: 'AQI', rp: { id: 'example.test', name: 'Attendance' },
         user: { id: 'AQI', name: 'student', displayName: 'Student' } });
     const result = await passkeys.verifyCredential({ rpId: 'example.test', challenge: 'Bwg',
-        allowCredentials: [{ id: 'AQI' }] }, undefined, 'fingerprint');
+        allowCredentials: [{ id: 'AQI' }] }, undefined, 'device-biometric');
     assert.equal(result.id, 'AQI');
     assert.equal(calls[0][1].publicKey.authenticatorSelection.authenticatorAttachment, 'platform');
     assert.equal(calls[0][1].publicKey.authenticatorSelection.userVerification, 'required');
@@ -733,4 +735,41 @@ test('classifyError makes browser NotReadableError retryable with clear guidance
     const unsupported = androidWeb.classifyError(new DOMException('no hw', 'NotSupportedError'), 'register');
     assert.equal(unsupported.state, androidWeb.STATES.UNSUPPORTED);
     assert.equal(unsupported.retryable, false);
+});
+
+
+test('fingerprint-only requests never fall back to WebAuthn or generic biometrics', async () => {
+    let browserCalls = 0;
+    const credentials = { async get() { browserCalls++; }, async create() { browserCalls++; } };
+    const native = {
+        isNativeApp: () => true,
+        getFingerprintDiagnostics: () => ({ fingerprint: { hardware: { status: 'available' },
+            enrollment: { status: 'not-enrolled' }, authentication: { status: 'unavailable', mode: 'none' } } })
+    };
+    const passkeys = loadPasskeys(platform(true), { native, credentials });
+    const options = { rpId: 'example.test', challenge: 'AQI', allowCredentials: [{ id: 'AQI' }] };
+    assert.equal(passkeys.verificationMethod({ available: true, androidBridge: true }), 'device-biometric');
+    await assert.rejects(passkeys.verifyCredential(options, undefined, 'fingerprint'), { name: 'NotSupportedError' });
+    await assert.rejects(passkeys.registerCredential({}, undefined, 'fingerprint'), { name: 'NotSupportedError' });
+    assert.equal(browserCalls, 0);
+});
+
+test('fingerprint enrollment explicitly requests the native fingerprint path', async () => {
+    const bridge = new EventTarget();
+    let request;
+    bridge.postMessage = message => {
+        request = JSON.parse(message);
+        bridge.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({
+            id: request.id, credential: { id: 'AQI', rawId: 'AQI', type: 'public-key',
+                response: { clientDataJSON: 'AwQ', attestationObject: 'BQY' } }
+        }) }));
+    };
+    const native = { isNativeApp: () => true, getFingerprintDiagnostics: () => ({
+        fingerprint: { hardware: {}, enrollment: {}, authentication: { status: 'available', mode: 'fingerprint-only' } }
+    }) };
+    const passkeys = loadPasskeys(platform(true), { native, androidPasskeyBridge: bridge });
+    await passkeys.registerCredential({ challenge: 'AQI', rp: { id: 'example.test' }, user: { id: 'AwQ' } },
+        undefined, 'fingerprint');
+    assert.equal(request.type, 'create');
+    assert.equal(request.authenticationMethod, 'fingerprint');
 });

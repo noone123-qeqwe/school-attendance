@@ -26,7 +26,7 @@ android {
         versionCode 20944
         versionName "9.1.27"
 
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner "com.school.attendance.biometrics.FingerprintProbeInstrumentation"
     }
 
     def releaseStoreFilePath = providers.gradleProperty('RELEASE_STORE_FILE').orNull ?: System.getenv('ANDROID_KEYSTORE_PATH')
@@ -93,3 +93,20 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.biometric:biometric:1.1.0'
 }
+
+// Runs on the JVM without Android hardware. Device prompts require device testing.
+tasks.register('compileFingerprintCapabilityChecks', JavaCompile) {
+    source = files(
+        'src/main/java/com/school/attendance/biometrics/enrollment/FingerprintCapabilities.java',
+        'src/test/java/com/school/attendance/biometrics/enrollment/FingerprintCapabilitiesTest.java'
+    )
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('fingerprint-capability-checks')
+    options.release = 17
+}
+tasks.register('verifyFingerprintCapabilities', JavaExec) {
+    dependsOn 'compileFingerprintCapabilityChecks'
+    classpath = files(layout.buildDirectory.dir('fingerprint-capability-checks'))
+    mainClass = 'com.school.attendance.biometrics.enrollment.FingerprintCapabilitiesTest'
+}
+tasks.named('check').configure { dependsOn 'verifyFingerprintCapabilities' }

@@ -143,6 +143,15 @@ function createLogin({
             return { ok: status < 400, status, text: async () => JSON.stringify(data) };
         }
     });
+    if (native && context.AndroidDeviceBridge && !context.AndroidDeviceBridge.getFingerprintDiagnostics) {
+        context.AndroidDeviceBridge.getFingerprintDiagnostics = () => ({
+            platform: 'android-apk', fingerprint: {
+                hardware: { status: 'available', feature: 'YES', sensorAccess: 'YES' },
+                enrollment: { status: 'enrolled' },
+                authentication: { status: 'available', mode: 'fingerprint-only', integration: 'YES', strength: 'unknown' }
+            }
+        });
+    }
     context.window = context;
     vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../public/js/device-passkey-capabilities.js'), 'utf8'), context);
     vm.runInContext(loginScript, context);
@@ -340,9 +349,9 @@ test('a late Android assertion after cancellation cannot complete sign-in', asyn
 });
 
 test('an unsupported Android provider falls back to browser WebAuthn targeting internal authenticator', async () => {
-    const login = createLogin({ androidBridgeExtra: { isNativeApp: () => false } });
+    const login = createLogin({ androidBridgeExtra: { isNativeApp: () => false, getFingerprintDiagnostics: () => null } });
     await login.context.handleBiometricLogin();
-    login.select('fingerprint');
+    login.select('device');
     await settle();
     await settle();
     login.reply({ id: login.nativeRequests[0].id, error: 'NotSupportedError' });
@@ -357,7 +366,7 @@ test('an unsupported Android provider falls back to browser WebAuthn targeting i
 test('without the Android bridge browser WebAuthn targets internal platform authenticator to avoid NFC/USB chooser', async () => {
     const login = createLogin({ native: false });
     await login.context.handleBiometricLogin();
-    login.select('fingerprint');
+    login.select('device');
     await settle();
     await settle();
 
@@ -683,14 +692,15 @@ test('browser choices offer platform verification and preserve password fallback
             mediaDevicesList: camera ? [{ kind: 'videoinput' }] : [] });
         await login.context.handleBiometricLogin();
         const method = login.modal.methods.find(m => m.id === 'fingerprint');
-        assert.equal(method.disabled, !available);
-        assert.equal(method.verificationMethod, available ? 'device-biometric' : null);
+        assert.equal(method.disabled, true);
+        assert.equal(method.verificationMethod, 'fingerprint');
+        assert.equal(Boolean(login.modal.methods.find(m => m.id === 'device')), available);
         assert.doesNotMatch(login.modal.message + method.desc + (method.availabilityNote || ''), /open the smart attendance android app/i);
         assert.equal(login.modal.secondaryBtnText, 'Use password');
     }
 });
 
-test('browser fingerprint choice completes WebAuthn and submits the account-bound assertion', async () => {
+test('browser device verification completes WebAuthn and submits the account-bound assertion', async () => {
     const login = createLogin({ native: false, loginOptionsReply: [200, {
         success: true, challenge: 'DA0', rpId: 'attendance.example.test', requires_password: true,
         allowCredentials: [{ type: 'public-key', id: credentialId }]
@@ -704,7 +714,7 @@ test('browser fingerprint choice completes WebAuthn and submits the account-boun
         } };
     };
     await login.context.handleBiometricLogin();
-    login.select('fingerprint');
+    login.select('device');
     await settle(); await settle();
     assert.equal(login.modal.showPassword, true);
     login.password.value = 'fixture-password';

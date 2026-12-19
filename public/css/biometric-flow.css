@@ -1622,3 +1622,13 @@ html.oc-vh-locked body.biometric-flow-page {
     #biometricModal .bio-auth-visual-stage img,
     #fingerprintSection .fp-row-arrow { transition: none; }
 }
+
+
+#biometricModal .bio-capability-diagnostics {
+    color: var(--bio-muted, #c5aeb4);
+    font-size: 0.8rem;
+    margin: 0 0 12px;
+    line-height: 1.5;
+}
+#biometricModal .bio-capability-diagnostics summary { cursor: pointer; }
+#biometricModal .bio-capability-diagnostics p { margin: 6px 0 0; }

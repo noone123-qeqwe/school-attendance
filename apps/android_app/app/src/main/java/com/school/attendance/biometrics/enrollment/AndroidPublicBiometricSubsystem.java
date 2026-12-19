@@ -45,22 +45,16 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
     @Override
     @NonNull
     public SensorCapabilityProfile probeCapabilities() {
-        boolean featurePresent = false;
-        try {
-            PackageManager pm = appContext.getPackageManager();
-            featurePresent = pm != null && pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
-        } catch (RuntimeException ignored) {
-            featurePresent = false;
-        }
-
-        BiometricManager manager = BiometricManager.from(appContext);
-        int strong = safeCanAuthenticate(manager, BiometricManager.Authenticators.BIOMETRIC_STRONG);
-        int weak = safeCanAuthenticate(manager, BiometricManager.Authenticators.BIOMETRIC_WEAK);
-
-        FingerprintReadiness fingerprint = inspectFingerprintReadiness(appContext, featurePresent);
-        return describeCapabilities(featurePresent, fingerprint.hardwareKnown, fingerprint.hardwarePresent,
-                fingerprint.enrollmentKnown, fingerprint.hasEnrolledFingerprints,
-                fingerprint.nativeAuthenticationSupported, strong, weak);
+        FingerprintCapabilities fingerprint = FingerprintCapabilities.inspect(new AndroidFingerprintCapabilities(appContext));
+        int strong = safeCanAuthenticate(appContext, BiometricManager.Authenticators.BIOMETRIC_STRONG);
+        int weak = safeCanAuthenticate(appContext, BiometricManager.Authenticators.BIOMETRIC_WEAK);
+        return describeCapabilities("YES".equals(fingerprint.hardwareEvidence),
+                "available".equals(fingerprint.hardware) || "unavailable".equals(fingerprint.hardware),
+                "available".equals(fingerprint.hardware),
+                "enrolled".equals(fingerprint.enrollment) || "not-enrolled".equals(fingerprint.enrollment),
+                "enrolled".equals(fingerprint.enrollment),
+                "available".equals(fingerprint.authentication) && "fingerprint-only".equals(fingerprint.mode),
+                strong, weak);
     }
 
     static SensorCapabilityProfile describeCapabilities(boolean featurePresent, int strong, int weak) {
@@ -109,8 +103,8 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
                 .sensorId(null)
                 .hardwarePresent(hardwarePresent)
                 .fingerprintFeatureReported(featurePresent)
-                .fingerprintHardwareKnown(fingerprintHardwareKnown || featurePresent)
-                .fingerprintHardwarePresent(fingerprintHardwarePresent || featurePresent)
+                .fingerprintHardwareKnown(fingerprintHardwareKnown)
+                .fingerprintHardwarePresent(fingerprintHardwarePresent)
                 .fingerprintEnrollmentKnown(fingerprintEnrollmentKnown)
                 .hasEnrolledFingerprints(hasEnrolledFingerprints)
                 .supportsFingerprintOnlyAuthentication(nativeAuthenticationSupported)
@@ -127,47 +121,6 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
                         ? ANDROID_SANDBOX_NOTE
                         : "Android does not report an available biometric sensor on this device.")
                 .build();
-    }
-
-    @SuppressWarnings("deprecation")
-    private static FingerprintReadiness inspectFingerprintReadiness(Context context, boolean featureReported) {
-        FingerprintManager manager = null;
-        try {
-            manager = context.getSystemService(FingerprintManager.class);
-        } catch (RuntimeException ignored) {
-            // Keep the fingerprint state unknown if the platform service cannot be queried.
-        }
-
-        if (manager == null) {
-            return new FingerprintReadiness(featureReported, featureReported, false, false, false);
-        }
-
-        try {
-            boolean detected = manager.isHardwareDetected();
-            boolean hardwarePresent = detected || featureReported;
-            boolean enrollmentKnown = detected || !featureReported;
-            boolean enrolled = detected && manager.hasEnrolledFingerprints();
-            return new FingerprintReadiness(true, hardwarePresent, enrollmentKnown, enrolled, detected);
-        } catch (RuntimeException ignored) {
-            return new FingerprintReadiness(featureReported, featureReported, false, false, false);
-        }
-    }
-
-    private static final class FingerprintReadiness {
-        final boolean hardwareKnown;
-        final boolean hardwarePresent;
-        final boolean enrollmentKnown;
-        final boolean hasEnrolledFingerprints;
-        final boolean nativeAuthenticationSupported;
-
-        FingerprintReadiness(boolean hardwareKnown, boolean hardwarePresent, boolean enrollmentKnown,
-                             boolean hasEnrolledFingerprints, boolean nativeAuthenticationSupported) {
-            this.hardwareKnown = hardwareKnown;
-            this.hardwarePresent = hardwarePresent;
-            this.enrollmentKnown = enrollmentKnown;
-            this.hasEnrolledFingerprints = hasEnrolledFingerprints;
-            this.nativeAuthenticationSupported = nativeAuthenticationSupported;
-        }
     }
 
     @Override
@@ -312,11 +265,11 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
         }
     }
 
-    private static int safeCanAuthenticate(BiometricManager manager, int authenticators) {
+    private static int safeCanAuthenticate(Context context, int authenticators) {
         try {
-            return manager.canAuthenticate(authenticators);
+            return BiometricManager.from(context).canAuthenticate(authenticators);
         } catch (RuntimeException ignored) {
-            return BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE;
+            return BiometricManager.BIOMETRIC_STATUS_UNKNOWN;
         }
     }
 
