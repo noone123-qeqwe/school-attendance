@@ -29,8 +29,16 @@ const page = `<!doctype html><meta charset="utf-8"><title>Face guidance test</ti
 <script>window.addEventListener('error', e => { window.__faceSmokeResult = { error: String(e.message || e.type) }; });</script>
 <script type="module">
 const profile = new URL(location.href).searchParams.get('profile');
-Object.defineProperty(navigator, 'hardwareConcurrency', { value: profile === 'low' ? 2 : 8 });
-Object.defineProperty(navigator, 'deviceMemory', { value: profile === 'low' ? 2 : 8 });
+const constrained = ['low', 'throttled'].includes(profile);
+Object.defineProperty(navigator, 'hardwareConcurrency', { value: constrained ? 2 : 8 });
+Object.defineProperty(navigator, 'deviceMemory', { value: constrained ? 2 : 8 });
+let thermalReads = 0, lastThermalStatus = null;
+if (profile === 'thermal') {
+  window.AndroidDeviceBridge = { isNativeApp: () => true, getFacePerformanceCapabilities: () => {
+    lastThermalStatus = thermalReads++ ? 3 : 0;
+    return JSON.stringify({ thermalStatus: lastThermalStatus });
+  } };
+}
 let lastGuide = '', stream, detector, mod, timer, blankUntil = 0, interrupted = false, resets = 0;
 const progress = [];
 try {
@@ -65,7 +73,7 @@ try {
       },
       onChunk: () => {}, onReset: () => { resets++; } });
     window.__faceSmokeResult = { profile, frames: frames.length, elapsedMs: Math.round(performance.now() - start),
-      diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide, resets, progress };
+      diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide, resets, progress, thermalReads, lastThermalStatus };
   } catch (error) {
     if (profile === 'cancel' && controller.signal.aborted && error.name === 'AbortError') {
       window.__faceSmokeResult = { profile, cancelled: true, diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide };
@@ -124,7 +132,7 @@ async function waitFor(fn, timeout) {
     }
     throw new Error('Timed out waiting for the browser test.');
 }
-async function evaluate(wsUrl) {
+async function evaluate(wsUrl, url, throttleRate = 1) {
     const socket = new WebSocket(wsUrl);
     try {
         await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
@@ -141,6 +149,13 @@ async function evaluate(wsUrl) {
             }
         };
         for (const method of ['Runtime.enable', 'Log.enable', 'Network.enable']) socket.send(JSON.stringify({ id: ++id, method }));
+        const command = (method, params = {}) => new Promise((resolve, reject) => {
+            const n = ++id;
+            pending.set(n, msg => msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result));
+            socket.send(JSON.stringify({ id: n, method, params }));
+        });
+        if (throttleRate > 1) await command('Emulation.setCPUThrottlingRate', { rate: throttleRate });
+        await command('Page.navigate', { url });
         let lastState;
         const read = () => new Promise(resolve => {
             const n = ++id; pending.set(n, msg => resolve(msg.result?.result?.value));
@@ -165,15 +180,16 @@ try {
         const file = join(profileDir, 'DevToolsActivePort');
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
-    for (const profile of ['baseline', 'low', 'high', 'reacquire', 'cancel']) {
+    for (const profile of ['baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
-        const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json();
-        const result = await evaluate(target.webSocketDebuggerUrl);
+        const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
+        const result = await evaluate(target.webSocketDebuggerUrl, url, profile === 'throttled' ? 4 : 1);
         console.log(JSON.stringify(result));
         await fetch(`http://127.0.0.1:${debugPort}/json/close/${target.id}`);
         const passed = profile === 'cancel' ? result.cancelled && result.diagnostics?.completed === 0
             : result.frames === 5 && result.diagnostics?.completed === 1 &&
-                (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0)));
+                (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
+                (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3));
         if (result.error || !passed) {
             throw new Error(`Real MediaPipe capture failed for ${profile}.`);
         }
