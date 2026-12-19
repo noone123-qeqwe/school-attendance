@@ -1,9 +1,13 @@
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
+import { canProbeGuidanceGpu, createGuidancePerformance, probeGuidanceGpu } from './face-guidance-performance.js';
 
 let runtimePromise = null;
 let detectorPromise = null;
 let activeDetector = null;
 let lastVideoTimestampMs = 0;
+let gpuProbeRejected = false;
+// Enable in a validated build after device and recognition regression testing.
+const adaptiveGuidanceEnabled = import.meta.env.VITE_FACE_GUIDANCE_ADAPTIVE === 'true';
 
 function getVisionRuntime() {
     if (!runtimePromise) {
@@ -15,10 +19,10 @@ function getVisionRuntime() {
     return runtimePromise;
 }
 
-export async function createDetector() {
+export async function createDetector(delegate = 'CPU') {
     const runtime = await getVisionRuntime();
     return FaceDetector.createFromOptions(runtime, {
-        baseOptions: { modelAssetPath: '/face-guidance/v1/blaze-face-short-range.tflite' },
+        baseOptions: { modelAssetPath: '/face-guidance/v1/blaze-face-short-range.tflite', delegate },
         runningMode: 'VIDEO',
         minDetectionConfidence: 0.70,
     });
@@ -286,6 +290,9 @@ export async function captureSequence({
     // counts toward it, but still allow enough time to observe natural motion.
     const gap = Math.max(400, (startedAt + 3600 - start) / (count - 1));
     const frames = [];
+    const performanceProfile = adaptiveGuidanceEnabled ? createGuidancePerformance(navigator) : null;
+    let guidanceDetector = detector;
+    let gpuProbeAttempted = false;
     let previousTime = -1;
     let lastVideoAt = start;
     let lastGood = null;
@@ -320,11 +327,47 @@ export async function captureSequence({
             }
             previousTime = videoTime;
             lastVideoAt = now;
+            const analysisStart = performance.now();
             drawPreview(video, canvas, ctx);
-            const { detections } = detector.detectForVideo(canvas, nextVideoTimestamp(now));
+            let detectionResult;
+            try {
+                detectionResult = guidanceDetector.detectForVideo(canvas, nextVideoTimestamp(now));
+                if (guidanceDetector !== detector && !detectionResult.detections?.length) {
+                    try { guidanceDetector.close(); } catch (_) {}
+                    guidanceDetector = detector;
+                    detectionResult = detector.detectForVideo(canvas, nextVideoTimestamp());
+                    gpuProbeRejected = true;
+                }
+            } catch (error) {
+                if (guidanceDetector === detector) throw error;
+                try { guidanceDetector.close(); } catch (_) {}
+                guidanceDetector = detector;
+                gpuProbeRejected = true;
+                detectionResult = detector.detectForVideo(canvas, nextVideoTimestamp());
+            }
+            const { detections } = detectionResult;
             const sample = detections.length === 1 ? inspectFace(canvas, ctx, detections[0]) : {
                 message: detections.length ? 'Only one person should be visible.' : 'Position your face inside the oval.',
             };
+            performanceProfile?.observe(performance.now() - analysisStart);
+            if (guidanceDetector !== detector && performanceProfile?.profile === 'lightweight') {
+                try { guidanceDetector.close(); } catch (_) {}
+                guidanceDetector = detector;
+                gpuProbeRejected = true;
+            }
+            // Probe only between captured samples, with a clear frame and enough
+            // time left. No images or measurements leave the device.
+            if (!gpuProbeAttempted && !gpuProbeRejected && frames.length && !best && !sample.message &&
+                nextSample - now >= 550 && deadline - now >= 6000 &&
+                performanceProfile?.profile === 'high' && canProbeGuidanceGpu()) {
+                gpuProbeAttempted = true;
+                const gpu = await probeGuidanceGpu({
+                    cpu: detector, createGpu: () => createDetector('GPU'), canvas,
+                    timestamp: () => nextVideoTimestamp(), signal,
+                });
+                if (gpu) guidanceDetector = gpu;
+                else gpuProbeRejected = true;
+            }
             if (detections.length > 1 || (lastGood && (now - lastGood.at > 1700 ||
                 (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > 0.17)))) {
                 reset();
@@ -361,12 +404,15 @@ export async function captureSequence({
                     }
                 }
             }
-            const interval = !best && nextSample > now ? Math.min(280, nextSample - now) : 125;
+            const interval = !best && nextSample > now ? Math.min(280, nextSample - now) : (performanceProfile?.interval(!!best) ?? 125);
             await waitWithSignal(Math.max(40, interval - (performance.now() - now)), signal);
         }
         if (performance.now() >= deadline) throw new Error('The camera check expired. Try again.');
         return frames;
     } finally {
+        if (guidanceDetector !== detector) {
+            try { guidanceDetector.close(); } catch (_) {}
+        }
         candidate.width = 0;
         canvas.width = 0;
     }
