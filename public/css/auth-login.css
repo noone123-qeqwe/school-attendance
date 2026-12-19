@@ -2358,6 +2358,18 @@ html.login-page .login-layout { background: transparent; }
 
 /* Let the whole mobile page scroll, with the footer below the card. */
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {
+    /* Keep text entry from triggering automatic focus zoom on mobile Safari. */
+    html.login-page .glass-input {
+        font-size: 16px;
+    }
+
+    /* Preserve the resting layout while the keyboard changes the viewport.
+       The document can still scroll to reveal the focused field. */
+    html.login-page.oc-kb-open .login-layout,
+    html.login-page.oc-kb-open.oc-vh-locked .login-layout {
+        min-height: var(--oc-stable-h, 100svh);
+    }
+
     html.login-page,
     html.login-page.oc-vh-locked.oc-scroll-page {
         height: auto;

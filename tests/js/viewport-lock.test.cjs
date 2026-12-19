@@ -498,6 +498,21 @@ test('handles virtual keyboard inset cleanly without triggering on system bar sh
     assert.equal(env.bodyClasses.has('keyboard-open'), false);
 });
 
+test('login reveals an obscured field with minimal scrolling', () => {
+    const env = createMockEnv(390, 844);
+    env.doc.documentElement.classList.add('login-page');
+    initViewportLock(env.win, env.doc);
+    env.fireDomReady();
+    let options;
+    env.doc.activeElement = {
+        tagName: 'INPUT', type: 'password',
+        getBoundingClientRect: () => ({ top: 550, bottom: 600 }),
+        scrollIntoView: value => { options = value; },
+    };
+    env.fireVisualViewportResize(500);
+    assert.deepEqual(options, { block: 'nearest', behavior: 'instant' });
+});
+
 test('standalone PWA and transparent Android edge-to-edge bars expose both top and bottom safe-area insets', () => {
     const env = createMockEnv(390, 844, { top: 47, right: 0, bottom: 34, left: 0 });
     const media = env.win.matchMedia;

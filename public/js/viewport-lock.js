@@ -302,7 +302,10 @@
                 }
             }
             try {
-                target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                // Login uses a scrollable page on phones. Move only as far as
+                // needed to reveal the field when the keyboard opens.
+                var loginPage = docEl.classList && docEl.classList.contains('login-page');
+                target.scrollIntoView({ block: loginPage ? 'nearest' : 'center', behavior: 'instant' });
             } catch (_) {
                 try { target.scrollIntoView({ block: 'nearest' }); } catch (__) {}
             }
