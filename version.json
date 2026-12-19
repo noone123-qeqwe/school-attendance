@@ -1,33 +1,33 @@
 {
-    "version": "9.1.194",
-    "installed_version": "9.1.194",
-    "release_id": "20261219.006",
-    "build": "20261219.006",
-    "commit": "0f86e42",
+    "version": "9.1.195",
+    "installed_version": "9.1.195",
+    "release_id": "20261219.007",
+    "build": "20261219.007",
+    "commit": "7a930d5",
     "release_date": "2026-12-19",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.194",
+        "version": "9.1.195",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Measure exclusive face matcher stages on demand"
+            "Add read-only Android face performance baseline sampler"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.194",
-            "build": "20261219.006",
+            "version": "9.1.195",
+            "build": "20261219.007",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.194",
-            "build": "20261219.006",
-            "sw_version": "v20261219006",
+            "version": "9.1.195",
+            "build": "20261219.007",
+            "sw_version": "v20261219007",
             "min_supported_version": null
         },
         "android": {
