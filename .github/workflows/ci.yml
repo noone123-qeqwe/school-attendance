@@ -96,6 +96,20 @@ jobs:
           FACE_TEST_MODEL_DIR: ${{ runner.temp }}/face-models
         run: python -m unittest discover -s tests/python -p 'test_*.py'
 
+      - name: Setup Node.js for browser guidance checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install browser guidance dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Test real MediaPipe guidance with generated camera frames
+        env:
+          FACE_TEST_PYTHON: python
+          FACE_CHROME_NO_SANDBOX: 'true'
+        run: node tests/browser/face-guidance-smoke.mjs
+
       - name: Benchmark synthetic face stages
         run: python tests/python/benchmark_face_stages.py "$RUNNER_TEMP/face-models" --runs 12 --calibrate --drawn-face > "$RUNNER_TEMP/face-benchmark.json"
 
