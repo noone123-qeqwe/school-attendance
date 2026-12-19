@@ -1529,6 +1529,31 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @android.webkit.JavascriptInterface
+        public String getFacePerformanceCapabilities() {
+            if (!onAttendanceOrigin) return "{}";
+            try {
+                JSONObject result = new JSONObject();
+                result.put("androidApi", Build.VERSION.SDK_INT);
+                android.app.ActivityManager manager = (android.app.ActivityManager)
+                        mContext.getSystemService(android.content.Context.ACTIVITY_SERVICE);
+                if (manager != null) {
+                    android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
+                    manager.getMemoryInfo(memory);
+                    result.put("lowRamDevice", manager.isLowRamDevice());
+                    result.put("memoryPressure", memory.lowMemory);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    android.os.PowerManager power = (android.os.PowerManager)
+                            mContext.getSystemService(android.content.Context.POWER_SERVICE);
+                    if (power != null) result.put("thermalStatus", power.getCurrentThermalStatus());
+                }
+                return result.toString();
+            } catch (RuntimeException | JSONException error) {
+                return "{}";
+            }
+        }
+
+        @android.webkit.JavascriptInterface
         public boolean hasLocalPasskey() {
             String host = APP_ORIGIN.getHost();
             return onAttendanceOrigin && host != null && hasLocalKeystorePasskey(host, null);

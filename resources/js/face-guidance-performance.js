@@ -1,19 +1,47 @@
 // Performance hints affect camera guidance only. The server validates every
 // captured frame with the same models, thresholds and liveness rules.
-export function createGuidancePerformance(capabilities = {}) {
+// Android exposes thermal pressure through the existing origin-restricted bridge.
+// Browser and older wrapper implementations can safely omit it.
+export function readFaceRuntimeCapabilities(track, bridge = globalThis.AndroidDeviceBridge) {
+    let native = {}, cameraFrameRate;
+    try {
+        if (bridge?.isNativeApp?.() === true && typeof bridge.getFacePerformanceCapabilities === 'function') {
+            const value = JSON.parse(bridge.getFacePerformanceCapabilities());
+            if (value && typeof value === 'object') native = value;
+        }
+    } catch (_) {}
+    try { cameraFrameRate = Number(track?.getSettings?.().frameRate); } catch (_) {}
+    return {
+        lowRamDevice: native.lowRamDevice === true,
+        memoryPressure: native.memoryPressure === true,
+        thermalStatus: Number.isInteger(native.thermalStatus) && native.thermalStatus >= 0
+            ? native.thermalStatus : null,
+        cameraFrameRate: Number.isFinite(cameraFrameRate) && cameraFrameRate > 0 ? cameraFrameRate : null,
+    };
+}
+
+export function createGuidancePerformance(capabilities = {}, readRuntime = () => ({})) {
     const cores = Number(capabilities.hardwareConcurrency) || 0;
     const memory = Number(capabilities.deviceMemory) || 0;
     let average = 0;
     let samples = 0;
     let profile = 'balanced';
+    let runtime = {};
+    let lastRuntimeRead = -Infinity;
 
-    function observe(duration) {
+    function observe(duration, now = performance.now()) {
         if (!Number.isFinite(duration) || duration < 0) return;
+        if (now - lastRuntimeRead >= 2000) {
+            try { runtime = readRuntime() || {}; } catch (_) { runtime = {}; }
+            lastRuntimeRead = now;
+        }
         average = samples ? average * 0.7 + duration * 0.3 : duration;
         samples++;
-        if ((cores && cores <= 2) || (memory && memory <= 2) || average > 85) {
+        if (runtime.lowRamDevice || runtime.memoryPressure || runtime.thermalStatus >= 3 ||
+            (runtime.cameraFrameRate && runtime.cameraFrameRate <= 15) ||
+            (cores && cores <= 2) || (memory && memory <= 2) || average > 85) {
             profile = 'lightweight';
-        } else if (samples >= 3 && cores >= 8 && (!memory || memory >= 6) && average < 35) {
+        } else if (!(runtime.thermalStatus >= 2) && samples >= 3 && cores >= 8 && (!memory || memory >= 6) && average < 35) {
             profile = 'high';
         } else {
             profile = 'balanced';

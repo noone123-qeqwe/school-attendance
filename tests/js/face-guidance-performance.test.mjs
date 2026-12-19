@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGuidancePerformance, probeGuidanceGpu } from '../../resources/js/face-guidance-performance.js';
+import { createGuidancePerformance, probeGuidanceGpu, readFaceRuntimeCapabilities } from '../../resources/js/face-guidance-performance.js';
 
 test('profiles adapt to measured cost and preserve selection cadence', () => {
     const low = createGuidancePerformance({ hardwareConcurrency: 2, deviceMemory: 2 });
@@ -17,6 +17,46 @@ test('profiles adapt to measured cost and preserve selection cadence', () => {
     unknown.observe(NaN);
     unknown.observe(30);
     assert.equal(unknown.profile, 'balanced');
+});
+
+test('native pressure and camera rate constrain guidance without changing capture cadence', () => {
+    let reads = 0;
+    let runtime = { thermalStatus: 3 };
+    const profile = createGuidancePerformance({ hardwareConcurrency: 8, deviceMemory: 8 }, () => {
+        reads++;
+        return runtime;
+    });
+    profile.observe(10, 0);
+    assert.equal(profile.profile, 'lightweight');
+    assert.equal(profile.interval(true), 125);
+    runtime = { thermalStatus: 2 };
+    profile.observe(10, 1999);
+    assert.equal(reads, 1);
+    profile.observe(10, 2000);
+    assert.equal(profile.profile, 'balanced');
+    runtime = {};
+    profile.observe(10, 4000);
+    assert.equal(profile.profile, 'high');
+    for (const pressure of [{ lowRamDevice: true }, { memoryPressure: true }, { cameraFrameRate: 15 }]) {
+        runtime = pressure;
+        profile.observe(10, 6000 + reads * 2000);
+        assert.equal(profile.profile, 'lightweight');
+    }
+});
+
+test('runtime capability reads tolerate older wrappers and camera failures', () => {
+    const track = { getSettings: () => ({ frameRate: 24 }) };
+    const bridge = { isNativeApp: () => true, getFacePerformanceCapabilities: () =>
+        JSON.stringify({ lowRamDevice: true, thermalStatus: 3 }) };
+    assert.deepEqual(readFaceRuntimeCapabilities(track, bridge), {
+        lowRamDevice: true, memoryPressure: false, thermalStatus: 3, cameraFrameRate: 24,
+    });
+    assert.deepEqual(readFaceRuntimeCapabilities({ getSettings() { throw Error(); } }, {
+        isNativeApp: () => true, getFacePerformanceCapabilities: () => '{',
+    }), { lowRamDevice: false, memoryPressure: false, thermalStatus: null, cameraFrameRate: null });
+    assert.equal(readFaceRuntimeCapabilities(track, {
+        isNativeApp: () => false, getFacePerformanceCapabilities() { throw Error(); },
+    }).thermalStatus, null);
 });
 
 function fixture({ cpuMs = 20, gpuMs = 8, startup = 40, mismatch = false, fail = false } = {}) {

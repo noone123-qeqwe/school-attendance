@@ -1,5 +1,5 @@
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
-import { canProbeGuidanceGpu, createGuidancePerformance, probeGuidanceGpu } from './face-guidance-performance.js';
+import { canProbeGuidanceGpu, createGuidancePerformance, probeGuidanceGpu, readFaceRuntimeCapabilities } from './face-guidance-performance.js';
 import { createFaceDiagnostics } from './face-guidance-diagnostics.js';
 
 let runtimePromise = null;
@@ -297,7 +297,8 @@ export async function captureSequence({
     // counts toward it, but still allow enough time to observe natural motion.
     const gap = Math.max(400, (startedAt + 3600 - start) / (count - 1));
     const frames = [];
-    const performanceProfile = adaptiveGuidanceEnabled ? createGuidancePerformance(navigator) : null;
+    const performanceProfile = adaptiveGuidanceEnabled ? createGuidancePerformance(navigator, () =>
+        readFaceRuntimeCapabilities(video.srcObject?.getVideoTracks?.()?.[0])) : null;
     let guidanceDetector = detector;
     let gpuProbeAttempted = false;
     let previousTime = -1;
@@ -356,9 +357,9 @@ export async function captureSequence({
             const sample = detections.length === 1 ? inspectFace(canvas, ctx, detections[0]) : {
                 message: detections.length ? 'Only one person should be visible.' : 'Position your face inside the oval.',
             };
-            performanceProfile?.observe(performance.now() - analysisStart);
+            performanceProfile?.observe(performance.now() - analysisStart, performance.now());
             if (timing && timing.analysisMs.length < 256) timing.analysisMs.push(performance.now() - analysisStart);
-            if (guidanceDetector !== detector && performanceProfile?.profile === 'lightweight') {
+            if (guidanceDetector !== detector && performanceProfile?.profile !== 'high') {
                 try { guidanceDetector.close(); } catch (_) {}
                 guidanceDetector = detector;
                 gpuProbeRejected = true;
