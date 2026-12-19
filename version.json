@@ -1,37 +1,34 @@
 {
-    "version": "9.1.189",
-    "installed_version": "9.1.189",
-    "release_id": "20261219.001",
-    "build": "20261219.001",
-    "commit": "576a291",
+    "version": "9.1.190",
+    "installed_version": "9.1.190",
+    "release_id": "20261219.002",
+    "build": "20261219.002",
+    "commit": "1bcd0e2",
     "release_date": "2026-12-19",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.189",
+        "version": "9.1.190",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Repair face worker CI clock and existing dependency audit",
-            "Exercise face worker on Linux in CI",
-            "Calibrate face worker CPU threads and add local capture timing",
-            "Add gated device-adaptive face guidance and benchmarks",
-            "Record verified POCO X7 Pro fingerprint diagnostics"
+            "Make release notification tests independent of current version",
+            "Publish synthetic face performance benchmarks in Linux CI"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.189",
-            "build": "20261219.001",
+            "version": "9.1.190",
+            "build": "20261219.002",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.189",
-            "build": "20261219.001",
-            "sw_version": "v20261219001",
+            "version": "9.1.190",
+            "build": "20261219.002",
+            "sw_version": "v20261219002",
             "min_supported_version": null
         },
         "android": {
