@@ -97,7 +97,7 @@ jobs:
         run: python -m unittest discover -s tests/python -p 'test_*.py'
 
       - name: Benchmark synthetic face stages
-        run: python tests/python/benchmark_face_stages.py "$RUNNER_TEMP/face-models" --runs 12 --calibrate > "$RUNNER_TEMP/face-benchmark.json"
+        run: python tests/python/benchmark_face_stages.py "$RUNNER_TEMP/face-models" --runs 12 --calibrate --drawn-face > "$RUNNER_TEMP/face-benchmark.json"
 
       - name: Publish synthetic benchmark
         uses: actions/upload-artifact@v4

@@ -53,11 +53,43 @@ def measure(fn, count):
             "cpu_ms": round((time.process_time() - cpu) * 1000, 1)}
 
 
+def benchmark_drawn_face(detector, state, recognizer, pad, count):
+    """Time actual model stages on a drawing, without claiming live recognition."""
+    from synthetic_face_fixture import render_face
+
+    image = render_face()
+    ok, encoded = cv2.imencode(".png", image)
+    if not ok:
+        raise RuntimeError("Unable to encode the synthetic drawing")
+    source = encoded.tobytes()
+    _, _, crop, aligned, _, _ = matcher._frontal_frame(source, detector, recognizer, state)
+    reference = matcher._face_embedding(recognizer, aligned).copy()
+    pad_score = matcher._score_pad_crop(crop, pad)
+
+    def all_stages():
+        _, _, frame_crop, frame_aligned, _, _ = matcher._frontal_frame(source, detector, recognizer, state)
+        matcher._score_pad_crop(frame_crop, pad)
+        feature = matcher._face_embedding(recognizer, frame_aligned)
+        matcher.best_reference_score([reference], feature, recognizer)
+
+    return {
+        "scope": "Generated drawing, isolated stages only; no live verification or accuracy claim",
+        "threads": cv2.getNumThreads(), "pad_rejected": bool(pad_score < .90),
+        "detection": measure(lambda: matcher.detect_primary_face(image, detector, "LIVE", size_state=state), count),
+        "frame_quality_and_alignment": measure(lambda: matcher._frontal_frame(source, detector, recognizer, state), count),
+        "liveness_pad": measure(lambda: matcher._score_pad_crop(crop, pad), count),
+        "embedding": measure(lambda: matcher._face_embedding(recognizer, aligned), count),
+        "comparison": measure(lambda: matcher.best_reference_score([reference], reference, recognizer), count),
+        "one_frame_all_stages": measure(all_stages, count),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("models", type=Path, help="Directory containing the three configured ONNX models")
     parser.add_argument("--runs", type=int, default=30)
     parser.add_argument("--calibrate", action="store_true", help="Also exercise the worker's synthetic CPU calibration")
+    parser.add_argument("--drawn-face", action="store_true", help="Also measure real model stages on a generated drawing")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
@@ -95,10 +127,14 @@ def main():
     report["synthetic_stage_total"] = measure(lambda: (detection(), quality(), liveness(), embedding(), compare()),
                                                max(1, args.runs // 2))
     report["final_rss_mib"] = working_set_mib()
+    if args.drawn_face:
+        report["drawn_face"] = benchmark_drawn_face(detector, state, recognizer, pad, args.runs)
     if args.calibrate:
         report["cpu_calibration"] = runtime.tune_cpu(*paths)
         report["post_calibration_total"] = measure(lambda: (detection(), quality(), liveness(), embedding(), compare()),
                                                    max(1, args.runs // 2))
+        if args.drawn_face:
+            report["drawn_face_after_calibration"] = benchmark_drawn_face(detector, state, recognizer, pad, args.runs)
     print(json.dumps(report, indent=2))
 
 
