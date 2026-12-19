@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.school.attendance.diagnostic'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.school.attendance.diagnostic'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    // Share the production key policy without including the attendance app.
+    sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/source/policy'))
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+def copyDiagnosticPolicy = tasks.register('copyDiagnosticPolicy', Copy) {
+    from('../app/src/main/java') {
+        include 'com/school/attendance/biometrics/enrollment/AndroidBiometricKeyPolicy.java'
+        include 'com/school/attendance/biometrics/enrollment/FingerprintCapabilities.java'
+    }
+    into(layout.buildDirectory.dir('generated/source/policy'))
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn(copyDiagnosticPolicy) }
+
+androidComponents {
+    beforeVariants(selector().all()) { variant ->
+        if (variant.buildType != 'debug') variant.enable = false
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.biometric:biometric:1.1.0'
+    constraints {
+        implementation('org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22')
+        implementation('org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22')
+    }
+}
