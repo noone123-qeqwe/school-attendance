@@ -67,4 +67,19 @@ class BiometricPasswordManagementTest extends TestCase
         RateLimiter::clear('biometric-reauth:'.$user->id);
         $this->postJson(route('biometrics.verify-password'), ['current_password' => 'CorrectPassword!123'])->assertOk();
     }
+
+    public function test_administrator_must_reauthenticate_even_after_admin_two_factor(): void
+    {
+        $admin = $this->account('admin');
+        $admin->forceFill(['admin_sub_role' => 'super_admin'])->save();
+        $this->withSession([
+            'admin_2fa_verified' => true, 'admin_2fa_user_id' => $admin->id,
+            'admin_2fa_verified_at' => now()->timestamp,
+            'device_usage' => ['mode' => 'personal', 'authenticated_at' => now()->timestamp, 'last_activity' => now()->timestamp],
+        ])->actingAs($admin);
+        $this->postJson(route('biometrics.verify-password'), ['current_password' => 'wrong'])->assertUnprocessable();
+        $this->postJson(route('biometrics.verify-password'), ['current_password' => 'CorrectPassword!123'])->assertOk();
+        $this->postJson(route('webauthn.register'), ['current_password' => 'CorrectPassword!123'])
+            ->assertUnprocessable()->assertJsonPath('code', 'CONSENT_REQUIRED');
+    }
 }

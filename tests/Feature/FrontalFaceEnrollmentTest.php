@@ -85,7 +85,7 @@ class FrontalFaceEnrollmentTest extends TestCase
         $meta = $cache->metadata($student->id, true);
         $this->assertSame($ready['computed_reference_embeddings'], $cache->get($student->id, $meta['version']));
         $this->postJson(route('profile.face.enroll'), $body)->assertUnprocessable()->assertJsonPath('code', 'FACE_CHALLENGE_INVALID');
-        $this->postJson(route('profile.face.start'))->assertStatus(409);
+        $this->postJson(route('profile.face.start'), ['current_password' => 'Fixture!123'])->assertStatus(409);
         $body['face_challenge'] = $this->ticket(['replace_existing' => true]);
         $this->postJson(route('profile.face.enroll'), $body)->assertUnprocessable()->assertJsonPath('code', 'LIVENESS_FAILED');
     }
@@ -94,7 +94,7 @@ class FrontalFaceEnrollmentTest extends TestCase
     {
         $student = $this->account();
         $this->mock(FaceMatcherProcess::class)->shouldNotReceive('run');
-        $this->postJson(route('profile.face.start'), ['consent_accepted' => true])
+        $this->postJson(route('profile.face.start'), ['consent_accepted' => true, 'current_password' => 'Fixture!123'])
             ->assertUnprocessable()->assertJsonPath('code', 'CONSENT_REQUIRED');
         $this->postJson(route('profile.face.enroll'), ['face_image' => $this->frames()[0]] + self::ADULT)->assertUnprocessable();
         $ticket = $this->postJson(route('profile.face.start'), self::ADULT + ['current_password' => 'Fixture!123'])->assertOk()->json('id');

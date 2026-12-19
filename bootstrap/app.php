@@ -94,7 +94,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return redirect()->route('login')
-                ->withInput($request->except('_token', 'password', 'password_confirmation', 'live_frame', 'live_frames', 'frames_by_index', 'face_images', 'face_image', 'frames', 'face_challenge', 'face_descriptor', 'credential'))
+                ->withInput($request->except('_token', 'password', 'password_confirmation', 'current_password', 'live_frame', 'live_frames', 'frames_by_index', 'face_images', 'face_image', 'frames', 'face_challenge', 'face_descriptor', 'credential'))
                 ->with('error', 'Your session expired. Please sign in again.');
         });
 
@@ -140,7 +140,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 }
 
                 return redirect()->route('login')
-                    ->withInput($request->except('_token', 'password', 'password_confirmation', 'live_frame', 'live_frames', 'frames_by_index', 'face_images', 'face_image', 'frames', 'face_challenge', 'face_descriptor', 'credential'))
+                    ->withInput($request->except('_token', 'password', 'password_confirmation', 'current_password', 'live_frame', 'live_frames', 'frames_by_index', 'face_images', 'face_image', 'frames', 'face_challenge', 'face_descriptor', 'credential'))
                     ->with('error', 'Your session expired. Please sign in again.');
             }
         });
