@@ -3,6 +3,7 @@
 Only aggregate counts and timings are printed. No templates or images are saved.
 """
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -22,10 +23,33 @@ def load_cases(manifest):
     if not isinstance(data, list) or not data:
         raise ValueError("Manifest must be a nonempty array")
     cases = []
+    seen_cases = set()
+    digests = {}
+    provenance = {}
+
+    def digest(path):
+        if path not in digests:
+            with open(path, "rb") as image:
+                value = hashlib.sha256()
+                for chunk in iter(lambda: image.read(1024 * 1024), b""):
+                    value.update(chunk)
+                digests[path] = value.digest()
+        return digests[path]
+
     for item in data:
         if not isinstance(item, dict) or item.get("label") not in LABELS:
             raise ValueError("Each case needs a genuine, impostor or spoof label")
         refs, frames = item.get("references"), item.get("frames")
+        labels = [item.get(key) for key in ("reference_subject", "probe_subject", "reference_session", "probe_session")]
+        if not all(isinstance(value, str) and value.strip() for value in labels):
+            raise ValueError("Each case needs opaque subject and session labels")
+        reference_subject, probe_subject, reference_session, probe_session = labels
+        if item["label"] == "genuine" and reference_subject != probe_subject:
+            raise ValueError("Genuine cases must have the same subject label")
+        if item["label"] == "impostor" and reference_subject == probe_subject:
+            raise ValueError("Impostor cases must have different subject labels")
+        if reference_session == probe_session:
+            raise ValueError("Reference and probe must come from separate sessions")
         if not isinstance(refs, list) or not 1 <= len(refs) <= 3:
             raise ValueError("Each case needs one to three reference images")
         if not isinstance(frames, list) or len(frames) != matcher._FRONTAL_COUNT:
@@ -37,7 +61,27 @@ def load_cases(manifest):
             if not all(p.is_file() for p in result):
                 raise ValueError("A fixture image is missing")
             return [str(p) for p in result]
-        cases.append((item["label"], resolve(refs), resolve(frames)))
+        resolved_refs, resolved_frames = resolve(refs), resolve(frames)
+        ref_hashes = tuple(digest(path) for path in resolved_refs)
+        frame_hashes = tuple(digest(path) for path in resolved_frames)
+        if len(set(ref_hashes)) != len(ref_hashes):
+            raise ValueError("Reference images must have distinct contents")
+        if item["label"] != "spoof" and (len(set(frame_hashes)) != len(frame_hashes)
+                                          or set(ref_hashes).intersection(frame_hashes)):
+            raise ValueError("Live probes must contain distinct frames separate from references")
+        sources = [(ref_hashes, reference_subject, reference_session)]
+        if item["label"] != "spoof":
+            sources.append((frame_hashes, probe_subject, probe_session))
+        for hashes, subject, session in sources:
+            for image_hash in hashes:
+                if provenance.setdefault(image_hash, (subject, session)) != (subject, session):
+                    raise ValueError("An image has conflicting subject or session labels")
+        # Repeated frames are valid for explicitly labeled static replay attacks.
+        case_key = (item["label"], tuple(sorted(ref_hashes)), frame_hashes)
+        if case_key in seen_cases:
+            raise ValueError("Duplicate evaluation case")
+        seen_cases.add(case_key)
+        cases.append((item["label"], resolved_refs, resolved_frames))
     if {case[0] for case in cases} != set(LABELS):
         raise ValueError("Include genuine, impostor and spoof cases")
     return cases
