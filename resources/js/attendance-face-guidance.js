@@ -1,5 +1,6 @@
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
 import { canProbeGuidanceGpu, createGuidancePerformance, probeGuidanceGpu } from './face-guidance-performance.js';
+import { createFaceDiagnostics } from './face-guidance-diagnostics.js';
 
 let runtimePromise = null;
 let detectorPromise = null;
@@ -8,6 +9,11 @@ let lastVideoTimestampMs = 0;
 let gpuProbeRejected = false;
 // Enable in a validated build after device and recognition regression testing.
 const adaptiveGuidanceEnabled = import.meta.env.VITE_FACE_GUIDANCE_ADAPTIVE === 'true';
+const diagnostics = createFaceDiagnostics(import.meta.env.VITE_FACE_GUIDANCE_DIAGNOSTICS === 'true');
+const diagnosticsEnabled = import.meta.env.VITE_FACE_GUIDANCE_DIAGNOSTICS === 'true';
+
+export function getFaceGuidanceDiagnostics() { return diagnostics.snapshot(); }
+export function clearFaceGuidanceDiagnostics() { diagnostics.clear(); }
 
 function getVisionRuntime() {
     if (!runtimePromise) {
@@ -273,7 +279,7 @@ async function encodeFrame(canvas, asBlobs) {
 // Compare two clear candidates per time window. Encode only the winner, from
 // the exact pixels inspected. The server independently checks every sample.
 export async function captureSequence({
-    video, canvas, detector, poses, signal, expiresIn, startedAt = performance.now(),
+    video, canvas, detector, poses, signal, expiresIn, startedAt = performance.now(), cameraInitMs,
     count = 5, asBlobs = false, onGuide, onProgress, onChunk, onReset,
 }) {
     if (![3, 5].includes(count) || (poses && (poses.length !== count || poses.some(p => p !== 'front')))) {
@@ -284,6 +290,7 @@ export async function captureSequence({
     const copy = candidate.getContext('2d');
     if (!ctx || !copy) throw new Error('Camera capture is unavailable. Use another verification method.');
     const start = performance.now();
+    const timing = diagnosticsEnabled ? { cameraMs: cameraInitMs, analysisMs: [], encodeMs: [], completed: false } : null;
     const deadline = Math.min(start + 40000, startedAt + (Number(expiresIn) * 1000) - 1500);
     if (!Number.isFinite(deadline)) throw new Error('Invalid scan. Start a new camera check.');
     // Spread samples over the ticket minimum. A slow camera startup already
@@ -350,6 +357,7 @@ export async function captureSequence({
                 message: detections.length ? 'Only one person should be visible.' : 'Position your face inside the oval.',
             };
             performanceProfile?.observe(performance.now() - analysisStart);
+            if (timing && timing.analysisMs.length < 256) timing.analysisMs.push(performance.now() - analysisStart);
             if (guidanceDetector !== detector && performanceProfile?.profile === 'lightweight') {
                 try { guidanceDetector.close(); } catch (_) {}
                 guidanceDetector = detector;
@@ -389,7 +397,10 @@ export async function captureSequence({
                         best = sample;
                     }
                     if (ready) {
-                        const frame = await encodeFrame(candidate, asBlobs);
+                        const encodeStart = timing ? performance.now() : 0;
+                        let frame;
+                        try { frame = await encodeFrame(candidate, asBlobs); }
+                        finally { if (timing) timing.encodeMs.push(performance.now() - encodeStart); }
                         signal.throwIfAborted();
                         if (document.hidden) throw new Error('Camera paused. Start a new scan.');
                         frames.push(frame);
@@ -408,8 +419,10 @@ export async function captureSequence({
             await waitWithSignal(Math.max(40, interval - (performance.now() - now)), signal);
         }
         if (performance.now() >= deadline) throw new Error('The camera check expired. Try again.');
+        if (timing) timing.completed = true;
         return frames;
     } finally {
+        if (timing) diagnostics.record({ ...timing, captureMs: performance.now() - start });
         if (guidanceDetector !== detector) {
             try { guidanceDetector.close(); } catch (_) {}
         }

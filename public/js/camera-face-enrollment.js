@@ -120,9 +120,12 @@
                 const issued = { ...challenge, startedAt: performance.now() };
                 status.textContent = 'Preparing your camera…';
                 const model = import(root.dataset.guidanceUrl).then(async mod => [mod, await mod.acquireDetector()]);
+                const cameraStartedAt = performance.now();
+                let cameraInitMs;
                 const camera = navigator.mediaDevices.getUserMedia({
                     audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
                 }).then(async opened => {
+                    cameraInitMs = performance.now() - cameraStartedAt;
                     if (signal.aborted) {
                         opened.getTracks().forEach(track => track.stop());
                         return;
@@ -154,7 +157,7 @@
                 };
                 progress(0);
                 const samples = await guidance.captureSequence({
-                    video, canvas, detector, signal, count: 3, asBlobs: true,
+                    video, canvas, detector, signal, count: 3, asBlobs: true, cameraInitMs,
                     expiresIn: issued.expires_in, startedAt: issued.startedAt,
                     onGuide(message, state) {
                         status.textContent = message;

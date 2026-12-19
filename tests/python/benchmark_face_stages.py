@@ -57,6 +57,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("models", type=Path, help="Directory containing the three configured ONNX models")
     parser.add_argument("--runs", type=int, default=30)
+    parser.add_argument("--calibrate", action="store_true", help="Also exercise the worker's synthetic CPU calibration")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
@@ -94,6 +95,10 @@ def main():
     report["synthetic_stage_total"] = measure(lambda: (detection(), quality(), liveness(), embedding(), compare()),
                                                max(1, args.runs // 2))
     report["final_rss_mib"] = working_set_mib()
+    if args.calibrate:
+        report["cpu_calibration"] = runtime.tune_cpu(*paths)
+        report["post_calibration_total"] = measure(lambda: (detection(), quality(), liveness(), embedding(), compare()),
+                                                   max(1, args.runs // 2))
     print(json.dumps(report, indent=2))
 
 

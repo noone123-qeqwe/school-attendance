@@ -5,16 +5,20 @@ const vm = require('node:vm');
 const path = require('node:path');
 
 const source = readFileSync(path.resolve(__dirname, '../../resources/js/attendance-face-guidance.js'), 'utf8')
-    .replace(/^import .*;$/m, '').replace(/\bexport /g, '');
+    .replace(/^import .*;$/gm, '').replace(/\bexport /g, '');
+const performanceSource = readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-performance.js'), 'utf8')
+    .replace(/\bexport /g, '');
+const diagnosticsSource = readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-diagnostics.js'), 'utf8')
+    .replace(/\bexport /g, '');
 
-function camera() {
+function camera(adaptive = false) {
     let clock = 0;
     const signal = new AbortController();
     const context = {
         performance: { now: () => clock },
         setTimeout(fn, delay) { clock += delay; queueMicrotask(fn); },
         clearTimeout() {},
-        DOMException, AbortController, Blob,
+        DOMException, AbortController, Blob, navigator: { hardwareConcurrency: 2, deviceMemory: 2 },
         document: { hidden: false, createElement: makeCanvas },
         FileReader: class {
             readAsDataURL(blob) {
@@ -50,7 +54,10 @@ function camera() {
         return canvas;
     }
     vm.createContext(context);
-    vm.runInContext(source, context);
+    vm.runInContext(performanceSource, context);
+    vm.runInContext(diagnosticsSource, context);
+    vm.runInContext(source.replace('import.meta.env.VITE_FACE_GUIDANCE_ADAPTIVE', JSON.stringify(String(adaptive)))
+        .replaceAll('import.meta.env.VITE_FACE_GUIDANCE_DIAGNOSTICS', '"true"'), context);
     const face = {
         boundingBox: { originX: 70, originY: 70, width: 100, height: 100 },
         keypoints: [{ x: .4, y: .4 }, { x: .6, y: .4 }, { x: .5, y: .5 }, { x: .5, y: .6 }],
@@ -80,6 +87,31 @@ test('frontal capture selects the sharper candidate, tolerates a lost frame and 
     assert.ok(c.elapsed() >= 3500 && c.elapsed() < 5000);
     assert.ok(calls < 35);
     assert.equal(c.options.canvas.width, 0);
+});
+
+test('adaptive lightweight capture preserves sample count and minimum duration', async () => {
+    const c = camera(true);
+    const frames = await c.context.captureSequence({ ...c.options, cameraInitMs: 123 });
+    assert.equal(frames.length, 5);
+    assert.deepEqual(c.progress, [1, 2, 3, 4, 5]);
+    assert.ok(c.elapsed() >= 3500 && c.elapsed() < 5500);
+    assert.equal(c.options.canvas.width, 0);
+    const metrics = c.context.getFaceGuidanceDiagnostics();
+    assert.equal(metrics.attempts, 1);
+    assert.equal(metrics.completed, 1);
+    assert.equal(metrics.cameraMs.medianMs, 123);
+    assert.equal(metrics.encodeMs.count, 5);
+});
+
+test('interrupted capture records a failure without retaining camera data', async () => {
+    const c = camera(true);
+    c.signal.abort();
+    await assert.rejects(c.context.captureSequence(c.options), { name: 'AbortError' });
+    const metrics = c.context.getFaceGuidanceDiagnostics();
+    assert.equal(metrics.attempts, 1);
+    assert.equal(metrics.completed, 0);
+    assert.equal(metrics.cameraMs, null);
+    assert.equal(metrics.encodeMs, null);
 });
 
 test('multiple faces discard tracked frames and invalidate a previously uploaded prefix', async () => {

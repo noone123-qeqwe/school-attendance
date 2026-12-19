@@ -1025,10 +1025,12 @@ async function startFaceScan() {
         guidanceReady.catch(() => {});
         optionsReady.catch(() => {});
 
+        const cameraStartedAt = performance.now();
         const stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
             audio: false,
         });
+        const cameraInitMs = performance.now() - cameraStartedAt;
         if (signal.aborted) {
             stream.getTracks().forEach(track => track.stop());
             return;
@@ -1070,6 +1072,7 @@ async function startFaceScan() {
             : null;
         const frames = await guidance.captureSequence({
             video,
+            cameraInitMs,
             canvas: document.getElementById('faceCaptureCanvas'),
             detector,
             poses: challenge.poses,

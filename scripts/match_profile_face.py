@@ -11,6 +11,11 @@ import socket
 import sys
 import time
 
+if __package__:
+    from .face_cpu_tuning import cpu_capacity, select_cpu_threads
+else:
+    from face_cpu_tuning import cpu_capacity, select_cpu_threads
+
 try:
     import cv2  # type: ignore  # Installed in the container runtime; script fails closed when absent.
 except ImportError:
@@ -110,6 +115,7 @@ class MatcherRuntime:
         self._pad = None
         self._pad_sig = None
         self._last_used = 0.0
+        self._cpu_tuning_signature = None
 
     def touch(self):
         self._last_used = time.monotonic()
@@ -141,6 +147,42 @@ class MatcherRuntime:
         self.touch()
         return self._pad
 
+    def tune_cpu(self, detector_path, recognizer_path, pad_path):
+        """Calibrate only synthetic inputs, once per loaded model set."""
+        signature = tuple(_file_signature(p) for p in (detector_path, recognizer_path, pad_path))
+        if self._cpu_tuning_signature == signature:
+            return None
+        self._cpu_tuning_signature = signature
+        detector, state = self.detector(detector_path)
+        recognizer = self.recognizer(recognizer_path)
+        pad = self.pad(pad_path)
+        previous_size = state[0]
+        try:
+            rng = np.random.default_rng(73)
+            image = rng.integers(0, 256, (640, 640, 3), dtype=np.uint8)
+            crop = rng.integers(0, 256, (112, 112, 3), dtype=np.uint8)
+            pad_crop = rng.integers(0, 256, (128, 128, 3), dtype=np.uint8)
+            _set_detector_input_size(detector, (640, 640), state)
+
+            def run():
+                _, faces = detector.detect(image)
+                feature = recognizer.feature(normalize_face_lighting(crop)).copy()
+                return faces.copy() if faces is not None else None, feature, _score_pad_crop(pad_crop, pad)
+
+            def equal(a, b):
+                same_faces = (a[0] is None and b[0] is None) or (
+                    a[0] is not None and b[0] is not None and np.array_equal(a[0], b[0])
+                )
+                return same_faces and np.array_equal(a[1], b[1]) and a[2] == b[2]
+
+            return select_cpu_threads(cv2.setNumThreads, run, equal, cpu_capacity(_cgroup_cpu_quota()))
+        except Exception:
+            cv2.setNumThreads(1)
+            return {"threads": 1, "reason": "calibration_failed"}
+        finally:
+            if previous_size is not None:
+                _set_detector_input_size(detector, previous_size, state)
+
     def unload(self):
         had_models = any(obj is not None for obj in (self._detector, self._recognizer, self._pad))
         self._detector = None
@@ -150,6 +192,7 @@ class MatcherRuntime:
         self._recognizer_sig = None
         self._pad = None
         self._pad_sig = None
+        self._cpu_tuning_signature = None
         if had_models:
             gc.collect()
 
@@ -1457,6 +1500,17 @@ def serve_unix_socket(socket_path, idle_unload=300):
                 raw = _read_line_limited(conn, _MAX_SOCKET_REQUEST_BYTES)
                 if raw:
                     req = json.loads(raw.decode("utf-8"))
+                    if (os.environ.get("FACE_MATCH_THREADS", "").strip().lower() == "adaptive"
+                            and isinstance(req, dict) and req.get("mode") in
+                            ("enroll_frontal", "extract_samples", "attendance", "peer_snap")
+                            and all(isinstance(req.get(key), str) and os.path.isfile(req[key])
+                                    for key in ("detector_model", "recognizer_model", "pad_model"))):
+                        # The socket worker handles requests serially. Calibration
+                        # uses generated arrays and restores the detector size.
+                        try:
+                            runtime.tune_cpu(req["detector_model"], req["recognizer_model"], req["pad_model"])
+                        except Exception:
+                            cv2.setNumThreads(1)
                     payload, _ = handle_request(req, runtime)
                     conn.sendall((json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8"))
             except Exception:

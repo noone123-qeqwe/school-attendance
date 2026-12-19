@@ -14,6 +14,10 @@ The lightweight profile uses a 240 ms search interval for constrained or slow de
 
 On a high profile, a clear frame between samples can trigger a local GPU guidance probe. The probe requires WebGL 2 with a reported non-software renderer, comparable CPU and GPU detections, a measured speed improvement, and reasonable startup cost. It falls back to CPU on errors, poor performance or missing support. The GPU delegate is closed after capture. The server still performs the same checks. Android NNAPI is not used by this WebView/server architecture.
 
+The optional server setting `FACE_MATCH_THREADS=adaptive` enables calibration in the serial Unix-socket worker. It tests one and two OpenCV threads using generated arrays, bounds the choice by CPU quota and affinity, and selects two only when outputs are bit-identical and median latency improves by at least 15% without a substantial tail regression. It restores the detector input size afterward. Failed calibration and one-shot processes use one thread. The default remains `1`. Set the variable in the server process environment to configure the worker.
+
+For local capture diagnostics, build with `VITE_FACE_GUIDANCE_DIAGNOSTICS=true`. The guidance module exports `getFaceGuidanceDiagnostics()` and `clearFaceGuidanceDiagnostics()`. Import the same built guidance module used by the page to inspect the in-memory summary. It reports median and p95 camera-open, capture, combined analysis and encoding times, plus completed and attempted capture counts. The most recent 50 attempts are retained in memory. Camera permission failures before capture, network verification time, battery and crashes are outside this summary. No frames, identifiers, scores or telemetry are sent. The flag is off by default.
+
 ## Baseline and repeat measurements
 
 Windows CPU, OpenCV 5.1, one OpenCV thread, synthetic arrays, 30 warm runs per stage and seven model reloads. Values are median / p95 in milliseconds. The second run used the same server implementation. Differences reflect run variation and do not establish a server speedup.
@@ -30,18 +34,20 @@ Windows CPU, OpenCV 5.1, one OpenCV thread, synthetic arrays, 30 warm runs per s
 
 The total used 15 runs. The measured process working set was approximately 38 MiB initially, 96–97 MiB with models loaded, and 195 MiB after inference. The after-run synthetic total consumed 1,156 ms of process CPU time over 15 runs. Model loading and embedding generation were the largest measured costs.
 
-Run `python tests/python/benchmark_face_stages.py <model-directory>` with OpenCV and NumPy installed. The benchmark generates non-biometric inputs and does not read application records. Model reload timing measures repeated in-process loading, not a cold operating-system disk cache.
+On the same Windows machine, the new CPU calibration selected two threads. In a separate run, the synthetic stage total changed from 101.60 / 142.42 ms to 74.70 / 85.90 ms after calibration. Process CPU time for ten runs rose from 1,062.5 to 1,343.8 ms. These measurements do not predict production throughput. A separate alternating test found bit-identical SFace outputs and PAD scores on generated inputs at one, two and four threads. No faces were detected in the synthetic detector inputs. Calibration adds work on the first eligible request after model loading.
+
+Run `python tests/python/benchmark_face_stages.py <model-directory> --calibrate` with OpenCV and NumPy installed. The benchmark generates non-biometric inputs and does not read application records. Model reload timing measures repeated in-process loading, not a cold operating-system disk cache.
 
 Desktop browser checks used generated patterns and a mocked capture detector. The adaptive build captured three samples in 3.75 seconds. Separate MediaPipe checks on a generated pattern took 402 ms for CPU initialization and 142 ms for the first inference, compared with 128 ms and 201 ms for GPU. The next three inferences took 11–15 ms on CPU and 10–11 ms on GPU. This does not measure real-face accuracy, camera startup, end-to-end latency or battery usage. GPU timing varies substantially with the renderer and its first invocation.
 
 ## Validation and limitations
 
-Run `node --test tests/js/face-guidance-performance.test.mjs`, `python -m unittest discover -s tests/python -p test_face_matcher_optimizations.py`, `php artisan test --filter "FaceLoginVerificationTest|FrontalFaceEnrollmentTest|FaceMatcherOptimizationTest|FaceEnrollmentManagementDisplayTest"`, and `npm run build`.
+Run `node --test tests/js/face-guidance-performance.test.mjs`, `python -m unittest discover -s tests/python -p "test_*.py"`, `php artisan test --filter "FaceLoginVerificationTest|FrontalFaceEnrollmentTest|FaceMatcherOptimizationTest|FaceEnrollmentManagementDisplayTest"`, and `npm run build`.
 
-The software tests cover profile selection, GPU selection and fallback, cancellation, existing login and enrollment behavior, cache handling and server security rules. Android `assembleDebug check` passed, including lint and unit tests. Physical Android camera capture, battery and thermal impact, different camera qualities, full recognition accuracy and liveness across device profiles remain unverified. The connected Android browser test could not be opened under the available execution policy. No production biometric records were read or modified for these measurements.
+The software tests cover profile selection, GPU and CPU selection and fallback, cancellation, existing login and enrollment behavior, cache handling and server security rules. Android `assembleDebug check` passed, including lint and unit tests. Physical Android camera capture, battery and thermal impact, different camera qualities, full recognition accuracy and liveness across device profiles remain unverified. The connected Android browser test could not be opened under the available execution policy. Windows Python lacked Unix socket support, so the actual socket worker was not exercised locally. No production biometric records were read or modified for these measurements.
 
 Before enabling the flag, validate authorized test accounts and controlled genuine, different-person and presentation-attack fixtures on representative Android devices. Check permission denial, low light, repeated attempts, model failure, CPU fallback, timing and battery behavior. Record cold and warm end-to-end median and p95, failures and crashes. Confirm the existing registrations and decision boundaries remain valid. Keep all production thresholds unchanged.
 
 ## Rollback
 
-Remove `VITE_FACE_GUIDANCE_ADAPTIVE` from the build environment and rebuild the frontend to restore the original guidance behavior. If needed, revert the isolated adaptive-guidance commit. Neither action requires a biometric data migration.
+Remove `VITE_FACE_GUIDANCE_ADAPTIVE` from the build environment and rebuild the frontend. Set `FACE_MATCH_THREADS=1` and restart the worker to restore single-thread server execution. Neither action requires a biometric data migration.

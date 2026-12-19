@@ -101,6 +101,7 @@
     const defaultGuidance = 'Position one face inside the oval. Look directly at the camera.';
     const pendingKey = 'peer-snap-pending-confirmation';
     let state = 'IDLE', stream = null, ticket = null, timer = null, detector = null, flowId = 0, sessionLoadId = 0;
+    let cameraInitMs;
     let captureAttempt = null;
     const isCurrent = id => id === flowId;
     function setState(next) { if (!transitions[state]?.includes(next)) throw new Error('Invalid verification state'); state = next; }
@@ -225,7 +226,9 @@
                 countdown.textContent = seconds ? `${seconds}s left` : 'Finalizing…';
                 if (!seconds && ['CAMERA_STARTING', 'FACE_SEARCH', 'LIVENESS_CHECK'].includes(state)) fail('The verification window ended. Start again.', 410);
             }, 500);
+            const cameraStartedAt = performance.now();
             const newStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+            cameraInitMs = performance.now() - cameraStartedAt;
             if (!isCurrent(id)) { newStream.getTracks().forEach(track => track.stop()); return; }
             stream = newStream;
             const videoTrack = newStream.getVideoTracks?.()[0] || newStream.getTracks()[0];
@@ -283,7 +286,7 @@
                 const model = await mod.acquireDetector();
                 if (!isCurrent(id)) return;
                 const samples = await mod.captureSequence({
-                    video, canvas, detector: model, signal, asBlobs: true,
+                    video, canvas, detector: model, signal, asBlobs: true, cameraInitMs,
                     expiresIn: (Date.parse(ticket.expires_at) - Date.now()) / 1000,
                     onGuide: message => { guidance.textContent = message; },
                     onProgress: count => { challengeBox.textContent = count + ' of 5 samples captured'; },

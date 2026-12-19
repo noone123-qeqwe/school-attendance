@@ -2392,7 +2392,9 @@ async function startFaceVerificationLogin(identifier) {
         if (confirmEl) confirmEl.textContent = '';
         updateFaceCaptureStatus('Starting camera…', 'Liveness check pending');
 
+        var cameraStartedAt = 0;
         var stream = await runWithCredentialWatchdog(function() {
+            cameraStartedAt = performance.now();
             return navigator.mediaDevices.getUserMedia({
                 video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
                 audio: false
@@ -2405,6 +2407,7 @@ async function startFaceVerificationLogin(identifier) {
                 return opened;
             });
         }, 25000, attemptObj);
+        var cameraInitMs = performance.now() - cameraStartedAt;
         if (!stream) return;
         if (isStaleBiometricAttempt(attemptObj)) {
             stream.getTracks().forEach(function(t) { t.stop(); });
@@ -2449,6 +2452,7 @@ async function startFaceVerificationLogin(identifier) {
             : null;
         var frames = await guidance.captureSequence({
             video: video,
+            cameraInitMs: cameraInitMs,
             canvas: canvas,
             detector: bioFaceDetector,
             poses: optData.face_challenge.poses,
