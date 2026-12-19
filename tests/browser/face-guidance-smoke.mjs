@@ -87,6 +87,11 @@ const baselineGuidance = await buildGuidance(false);
 const assets = new Map(['vision_wasm_internal.js', 'vision_wasm_internal.wasm',
     'vision_wasm_nosimd_internal.js', 'vision_wasm_nosimd_internal.wasm', 'blaze-face-short-range.tflite']
     .map(name => [`/face-guidance/v1/${name}`, name]));
+for (const name of assets.values()) {
+    if (!existsSync(resolve(root, 'public/face-guidance/v1', name))) {
+        throw new Error(`Missing ${name}. Prepare the face guidance assets as in Dockerfile first.`);
+    }
+}
 const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname;
     if (path === '/face-guidance-smoke') { res.setHeader('Content-Type', 'text/html'); res.end(page); }
