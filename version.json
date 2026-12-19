@@ -1,33 +1,33 @@
 {
-    "version": "9.1.191",
-    "installed_version": "9.1.191",
-    "release_id": "20261219.003",
-    "build": "20261219.003",
-    "commit": "565876b",
+    "version": "9.1.192",
+    "installed_version": "9.1.192",
+    "release_id": "20261219.004",
+    "build": "20261219.004",
+    "commit": "a33e2a6",
     "release_date": "2026-12-19",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.191",
+        "version": "9.1.192",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Add local controlled face profile validation tool"
+            "Adapt face guidance to Android thermal and memory pressure"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.191",
-            "build": "20261219.003",
+            "version": "9.1.192",
+            "build": "20261219.004",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.191",
-            "build": "20261219.003",
-            "sw_version": "v20261219003",
+            "version": "9.1.192",
+            "build": "20261219.004",
+            "sw_version": "v20261219004",
             "min_supported_version": null
         },
         "android": {
