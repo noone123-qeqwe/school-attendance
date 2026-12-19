@@ -516,10 +516,6 @@ if (document.readyState === 'loading') {
             <div id="bioModalMethodsWrap" style="display:none;">
                 <div class="bio-method-list" id="bioModalMethodsList" role="group" aria-label="Sign-in options"></div>
             </div>
-            <details id="bioFingerprintDiagnostics" class="bio-capability-diagnostics" hidden>
-                <summary>Fingerprint device diagnostics</summary>
-                <p id="bioFingerprintDiagnosticText"></p>
-            </details>
 
             <div id="bioModalProgress" class="bio-dialog-progress" role="status" hidden>
                 <span id="bioModalProgressIcon" class="biometric-spinner" aria-hidden="true"></span>
@@ -1447,13 +1443,6 @@ function openBiometricModal(config) {
     var progress = document.getElementById('bioModalProgress');
     var progressText = document.getElementById('bioModalProgressText');
     var progressIcon = document.getElementById('bioModalProgressIcon');
-    var diagnosticPanel = document.getElementById('bioFingerprintDiagnostics');
-    var diagnosticText = document.getElementById('bioFingerprintDiagnosticText');
-    if (diagnosticPanel && diagnosticText) {
-        diagnosticPanel.hidden = !config.fingerprintDiagnostic;
-        diagnosticPanel.open = false;
-        diagnosticText.textContent = config.fingerprintDiagnostic || '';
-    }
     var wasOpen = modal.classList.contains('active');
     if (!wasOpen) {
         biometricReturnFocus = document.activeElement === document.body ? fpRowBtn : document.activeElement;
@@ -1468,7 +1457,7 @@ function openBiometricModal(config) {
         || config.headerIcon === 'bi-person-bounding-box'
         || /face/i.test(config.title || '');
     var hasFaceChoice = Array.isArray(config.methods) && config.methods.some(function(method) { return method.id === 'face'; });
-    var hasDeviceChoice = Array.isArray(config.methods) && config.methods.some(function(method) { return method.id === 'fingerprint' || method.id === 'device'; });
+    var hasDeviceChoice = Array.isArray(config.methods) && config.methods.some(function(method) { return method.id === 'fingerprint'; });
     var hasMethodChoices = Array.isArray(config.methods) && config.methods.length > 0;
     var authView = config.complete
         ? 'success'
@@ -1646,8 +1635,9 @@ function showBiometricProgress(title, message, identifier, progress, options = {
         complete: options.complete,
         dismissible: options.dismissible,
         progress: options.complete ? 'Your account is ready.' : progress,
-        secondaryBtnText: options.complete || options.dismissible === false ? false : 'Cancel',
-        onSecondaryClick: closeBiometricModal
+        secondaryBtnText: options.complete ? false : (options.allowPassword ? 'Use password' : (options.dismissible === false ? false : 'Cancel')),
+        showCancelBtn: Boolean(options.allowPassword),
+        onSecondaryClick: options.allowPassword ? closeBiometricModalAndFocusPassword : closeBiometricModal
     });
 }
 
@@ -2198,6 +2188,7 @@ function showMissingDeviceKey(identifier, options) {
 
 async function startFingerprintWithIdentifier(identifier, authenticationMethod) {
     if (biometricRedirectStarted || isBioPending) return;
+    authenticationMethod = authenticationMethod || window.DevicePasskeys.verificationMethod(cachedPasskeyCapability) || 'device-biometric';
     var resolvedIdentifier = (identifier || (idInput ? idInput.value : '') || '').trim();
     if (!resolvedIdentifier) {
         promptFingerprintIdentifier('', undefined, authenticationMethod);
@@ -2206,7 +2197,7 @@ async function startFingerprintWithIdentifier(identifier, authenticationMethod) 
 
     var copy = getActiveDeviceCopy();
     var attemptObj = startNewBiometricAttempt();
-    showBiometricProgress('Checking device registration', 'Looking for a device linked to your account.', resolvedIdentifier, 'Checking account…', { icon: copy.passkeyIcon });
+    showBiometricProgress('Checking device registration', 'Looking for a device linked to your account.', resolvedIdentifier, 'Checking account…', { icon: copy.passkeyIcon, allowPassword: true });
     try {
         var optFetch = await fetchFingerprintLoginOptions(resolvedIdentifier, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
@@ -2269,7 +2260,7 @@ async function startFingerprintWithIdentifier(identifier, authenticationMethod) 
         }
         performBiometricLogin(resolvedIdentifier, opts, undefined, authenticationMethod);
     } catch (err) {
-        if (!isStaleBiometricAttempt(attemptObj)) handleBiometricSignInError(err, resolvedIdentifier, null);
+        if (!isStaleBiometricAttempt(attemptObj)) handleBiometricSignInError(err, resolvedIdentifier, null, authenticationMethod);
     }
 }
 
@@ -2323,7 +2314,7 @@ async function startFaceVerificationLogin(identifier) {
         'Checking whether facial verification is registered for your account.',
         resolvedIdentifier,
         'Checking account face profile…',
-        { icon: 'bi-person-bounding-box' }
+        { icon: 'bi-person-bounding-box', allowPassword: true }
     );
 
     // Preload the local detector module/WASM while checking the database (never touches the camera).
@@ -2380,8 +2371,9 @@ async function startFaceVerificationLogin(identifier) {
             message: 'Center your face and look straight at the camera. Five samples are captured automatically.',
             showFaceCapture: true,
             hidePrimaryBtn: true,
-            secondaryBtnText: 'Cancel',
-            onSecondaryClick: closeBiometricModal
+            secondaryBtnText: 'Use password',
+            showCancelBtn: true,
+            onSecondaryClick: closeBiometricModalAndFocusPassword
         });
 
         var progressEl = document.getElementById('bioFaceProgress');
@@ -2490,7 +2482,7 @@ async function startFaceVerificationLogin(identifier) {
             'Confirming live capture and matching your encrypted face profile.',
             resolvedIdentifier,
             'Verifying liveness & identity…',
-            { icon: 'bi-person-bounding-box', dismissible: false }
+            { icon: 'bi-person-bounding-box', allowPassword: true }
         );
 
         var framePayload = streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames };
@@ -2539,9 +2531,17 @@ async function startFaceVerificationLogin(identifier) {
         stopFaceLoginCapture();
         resetBiometricButton();
 
-        var message = err && err.name === 'NotAllowedError'
-            ? 'Camera access was denied. Allow camera permission in your browser settings to verify with your face, or use your fingerprint or password.'
-            : (err?.message || 'Face verification could not be completed. Please try again.');
+        var message = err?.name === 'NotAllowedError'
+            ? 'Camera access was denied. Allow camera permission in your browser settings, or use your password.'
+            : err?.name === 'NotFoundError'
+                ? 'No camera was found. Use another device or sign in with your password.'
+                : err?.name === 'NotReadableError'
+                    ? 'The camera is busy or unavailable. Close other camera apps and try again, or use your password.'
+                    : err?.name === 'SecurityError'
+                        ? 'Camera access requires a secure connection. Use HTTPS or sign in with your password.'
+                        : navigator.onLine === false
+                            ? 'Reconnect to the internet and try again, or sign in with your password.'
+                            : (err?.message || 'Face verification could not be completed. Please try again.');
         var cannotRetry = err?.code === 'FACE_LOGIN_UNAVAILABLE'
             || err?.code === 'FACE_VERIFICATION_UNAVAILABLE'
             || err?.code === 'FACE_ATTEMPTS_EXHAUSTED'
@@ -2582,14 +2582,12 @@ async function openBiometricSignInChoices(identifier) {
     var attemptObj = startNewBiometricAttempt();
     resetBiometricButton();
 
-    function showChoices(message, methods, progress, fingerprintDiagnostic) {
+    function showChoices(message, methods) {
         openBiometricModal({
             title: 'Sign in with biometrics',
             headerIcon: 'bi-shield-lock',
             identifier: identifier,
             message: message,
-            progress: progress,
-            fingerprintDiagnostic: fingerprintDiagnostic,
             methods: methods,
             hidePrimaryBtn: true,
             secondaryBtnText: 'Use password',
@@ -2598,7 +2596,7 @@ async function openBiometricSignInChoices(identifier) {
             onMethodSelect: function(method) {
                 if (method.disabled) return;
                 if (method.id === 'face') startFaceVerificationLogin(identifier);
-                else if (method.id === 'fingerprint' || method.id === 'device') startFingerprintWithIdentifier(identifier, method.verificationMethod);
+                else if (method.id === 'fingerprint') startFingerprintWithIdentifier(identifier, method.verificationMethod);
             }
         });
     }
@@ -2607,18 +2605,18 @@ async function openBiometricSignInChoices(identifier) {
         var cameraFaceSupported = canRequestFaceSignIn(serverMethods, cameraCapability);
         var faceOption = buildFaceSignInOption(capability);
         faceOption.name = 'Face Verification';
-        faceOption.desc = 'Use your camera to verify your identity securely.';
+        faceOption.desc = 'Use your registered face to verify your identity securely.';
         if (!cameraFaceSupported) {
             faceOption.disabled = true;
             faceOption.availabilityNote = cameraCapability && cameraCapability.reason === 'no-camera'
                 ? 'Unavailable: this device has no camera for face sign-in.'
-                : 'Unavailable: face verification is not enabled for this account.';
+                : 'Face verification is unavailable on this device or server. Use your password.';
         }
 
         var verificationMethod = window.DevicePasskeys.verificationMethod(capability);
         var diagnostic = window.DevicePasskeys.fingerprintDiagnostics?.();
         var fp = diagnostic?.fingerprint;
-        var fingerprintReady = verificationMethod === 'fingerprint';
+        var fingerprintReady = Boolean(verificationMethod);
         var fingerprintNote = fp?.enrollment?.status === 'not-enrolled'
             ? 'No fingerprint enrolled. Register a fingerprint in your Android device settings to use fingerprint sign-in.'
             : fp?.hardware?.status === 'unavailable' ? 'Android reports no fingerprint hardware.'
@@ -2626,31 +2624,18 @@ async function openBiometricSignInChoices(identifier) {
             : fp?.authentication?.keyPolicy === 'ERROR' ? 'Android could not check the security key policy. Try again or use your password.'
             : fp?.authentication?.status === 'temporarily-unavailable'
                 ? 'Fingerprint authentication is temporarily unavailable. Try again shortly.'
-                : 'This environment cannot confirm fingerprint-only authentication. Use your password.';
+                : 'Fingerprint authentication is unavailable here. Use your password or face verification.';
         var fingerprintOption = {
             id: 'fingerprint', name: 'Fingerprint Verification',
-            desc: 'Use a fingerprint when this device exposes fingerprint-only verification.',
+            desc: "Use your device's fingerprint authentication to verify your identity securely.",
             icon: 'bi-fingerprint', accentClass: 'bio-method-icon-box--fingerprint',
-            disabled: !fingerprintReady, verificationMethod: 'fingerprint',
-            availabilityNote: fingerprintReady ? '' : fingerprintNote
+            disabled: !fingerprintReady, verificationMethod: verificationMethod,
+            availabilityNote: fingerprintReady
+                ? (verificationMethod === 'device-biometric'
+                    ? 'Your device chooses the verification method and may use face recognition or a screen lock.' : '')
+                : fingerprintNote
         };
-        var methods = [faceOption, fingerprintOption];
-        if (verificationMethod === 'device-biometric') {
-            methods.push({
-                id: 'device', name: 'Device verification',
-                desc: 'Use the verification method selected by your device, which may include a screen lock.',
-                icon: 'bi-shield-lock', accentClass: 'bio-method-icon-box--fingerprint',
-                disabled: false, verificationMethod: 'device-biometric'
-            });
-        }
-        var diagnosticText = fp
-            ? 'Hardware ' + fp.hardware.status + ' (feature ' + fp.hardware.feature + ', sensor ' + fp.hardware.sensorAccess + '). Enrollment ' +
-                fp.enrollment.status + '. Authentication ' + fp.authentication.status + ' (' + fp.authentication.mode +
-                '). Integration ' + fp.authentication.integration + ', key policy ' + fp.authentication.keyPolicy + '. Fingerprint strength ' + fp.authentication.strength +
-                '. Prompt ' + fp.authentication.prompt + '. Sensor technology and location are not exposed by Android.'
-            : 'This browser does not expose fingerprint hardware or enrollment details. Device verification may use another method.';
-        showChoices('Choose a verification method. Face scans are checked against your account. Fingerprint-only sign-in requires a supported native Android integration.',
-            methods, undefined, diagnosticText);
+        showChoices('Choose a verification method to securely sign in to your account.', [faceOption, fingerprintOption]);
     }
 
     var preloadedServerMethods = getPreloadedServerMethods();
@@ -2688,13 +2673,13 @@ async function performBiometricLogin(studentNumber, opts, password, authenticati
             fingerprintOnly
                 ? 'Touch your fingerprint sensor to unlock this account’s security key. Face unlock and device PIN are not used.'
                 : copy.passkeyVerifyMessage,
-            studentNumber, 'Waiting for your device…', { icon: fingerprintOnly ? 'bi-fingerprint' : copy.passkeyIcon });
+            studentNumber, 'Waiting for your device…', { icon: fingerprintOnly ? 'bi-fingerprint' : copy.passkeyIcon, allowPassword: true });
         const assertionData = await runWithCredentialWatchdog(
             () => window.DevicePasskeys.verifyFingerprint(opts, attemptObj.signal, authenticationMethod), opts.timeout, attemptObj
         );
         if (isStaleBiometricAttempt(attemptObj)) return;
         const credentialId = assertionData.id;
-        showBiometricProgress('Finishing sign-in', 'Checking your device verification.', studentNumber, 'Completing sign-in…', { dismissible: false });
+        showBiometricProgress('Finishing sign-in', 'Checking your device verification.', studentNumber, 'Completing sign-in…', { allowPassword: true });
 
         var devKey = (typeof window.getOrCreateDeviceKey === 'function')
             ? window.getOrCreateDeviceKey()
@@ -2750,16 +2735,16 @@ async function performBiometricLogin(studentNumber, opts, password, authenticati
         completeBiometricLogin(result);
     } catch (err) {
         if (attemptObj.id !== activeBioAttemptId || (attemptObj.signal.aborted && bioAbortReason !== 'timeout')) return;
-        handleBiometricSignInError(err, studentNumber, opts);
+        handleBiometricSignInError(err, studentNumber, opts, authenticationMethod);
     }
 }
 
-function showNativeBiometricError(error, identifier, operation) {
+function showNativeBiometricError(error, identifier, operation, authenticationMethod) {
     if (!error?.nativeBiometricCode || error.nativeBiometricCode === 'ENROLLMENT_INTERRUPTED') return false;
     var issue = window.DevicePasskeys.classifyError(error, operation);
     var retry = operation === 'register'
         ? handleSetupBiometricsClick
-        : function() { startFingerprintWithIdentifier(identifier); };
+        : function() { startFingerprintWithIdentifier(identifier, authenticationMethod); };
     openBiometricModal({
         title: issue.title,
         identifier: identifier,
@@ -2774,11 +2759,11 @@ function showNativeBiometricError(error, identifier, operation) {
     return true;
 }
 
-function handleBiometricSignInError(err, studentNumber, opts) {
+function handleBiometricSignInError(err, studentNumber, opts, authenticationMethod) {
         console.error('Biometric sign-in error:', err);
         resetBiometricButton();
 
-        if (showNativeBiometricError(err, studentNumber, 'verify')) return;
+        if (showNativeBiometricError(err, studentNumber, 'verify', authenticationMethod)) return;
         var hasAccountCredentials = Boolean(
             (opts && opts.has_account_credentials)
             || (opts && Array.isArray(opts.allowCredentials) && opts.allowCredentials.length > 0)
@@ -2891,7 +2876,7 @@ function handleBiometricSignInError(err, studentNumber, opts) {
                 showCancelBtn: true,
                 onMethodSelect: function(selected) {
                     if (selected.id === 'retry_local') {
-                        startFingerprintWithIdentifier(studentNumber);
+                        startFingerprintWithIdentifier(studentNumber, authenticationMethod);
                     } else if (selected.id === 'setup_device') {
                         openBiometricSetupModal(studentNumber);
                     } else if (selected.id === 'face') {

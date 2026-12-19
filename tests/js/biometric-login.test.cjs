@@ -351,7 +351,7 @@ test('a late Android assertion after cancellation cannot complete sign-in', asyn
 test('an unsupported Android provider falls back to browser WebAuthn targeting internal authenticator', async () => {
     const login = createLogin({ androidBridgeExtra: { isNativeApp: () => false, getFingerprintDiagnostics: () => null } });
     await login.context.handleBiometricLogin();
-    login.select('device');
+    login.select('fingerprint');
     await settle();
     await settle();
     login.reply({ id: login.nativeRequests[0].id, error: 'NotSupportedError' });
@@ -366,7 +366,7 @@ test('an unsupported Android provider falls back to browser WebAuthn targeting i
 test('without the Android bridge browser WebAuthn targets internal platform authenticator to avoid NFC/USB chooser', async () => {
     const login = createLogin({ native: false });
     await login.context.handleBiometricLogin();
-    login.select('device');
+    login.select('fingerprint');
     await settle();
     await settle();
 
@@ -548,6 +548,7 @@ test('retrying fingerprint after cancellation fetches a fresh database challenge
 
     assert.equal(optionsCount, 2);
     assert.equal(login.nativeRequests[1].publicKey.challenge, 'CHALLENGE_2');
+    assert.equal(login.nativeRequests[1].authenticationMethod, 'fingerprint');
 });
 
 test('Face verification checks database registration FIRST and never opens camera when unregistered', async () => {
@@ -595,6 +596,8 @@ test('Face verification opens camera capture only AFTER database confirms regist
 
     assert.equal(login.requests.some(({ url }) => url === '/webauthn.face.options'), true);
     assert.equal(login.cameraRequests.length, 1);
+    assert.match(login.modal.message, /No camera was found/);
+    assert.equal(login.modal.secondaryBtnText, 'Enter password');
 });
 
 test('setup cannot start without an explicit consent control', async () => {
@@ -681,7 +684,7 @@ test('clicking Sign in with Biometrics never flashes a Checking biometric option
     );
 });
 
-test('browser choices offer platform verification and preserve password fallback', async () => {
+test('only face and fingerprint are offered, with honest platform and availability messaging', async () => {
     for (const [ua, camera, available] of [
         ['Windows Chrome', true, true], ['iPhone Safari', true, true],
         ['Macintosh Safari', false, true], ['Android Chrome', true, true],
@@ -692,9 +695,13 @@ test('browser choices offer platform verification and preserve password fallback
             mediaDevicesList: camera ? [{ kind: 'videoinput' }] : [] });
         await login.context.handleBiometricLogin();
         const method = login.modal.methods.find(m => m.id === 'fingerprint');
-        assert.equal(method.disabled, true);
-        assert.equal(method.verificationMethod, 'fingerprint');
-        assert.equal(Boolean(login.modal.methods.find(m => m.id === 'device')), available);
+        assert.deepEqual(Array.from(login.modal.methods, m => m.id), ['face', 'fingerprint']);
+        assert.equal(login.modal.methods[0].desc, 'Use your registered face to verify your identity securely.');
+        assert.equal(method.desc, "Use your device's fingerprint authentication to verify your identity securely.");
+        assert.equal(method.disabled, !available);
+        assert.equal(method.verificationMethod, available ? 'device-biometric' : null);
+        assert.match(method.availabilityNote, available ? /screen lock/ : /unavailable/i);
+        assert.equal(login.modal.fingerprintDiagnostic, undefined);
         assert.doesNotMatch(login.modal.message + method.desc + (method.availabilityNote || ''), /open the smart attendance android app/i);
         assert.equal(login.modal.secondaryBtnText, 'Use password');
     }
@@ -714,7 +721,7 @@ test('browser device verification completes WebAuthn and submits the account-bou
         } };
     };
     await login.context.handleBiometricLogin();
-    login.select('device');
+    login.select('fingerprint');
     await settle(); await settle();
     assert.equal(login.modal.showPassword, true);
     login.password.value = 'fixture-password';
