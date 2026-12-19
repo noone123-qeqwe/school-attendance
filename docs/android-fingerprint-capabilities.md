@@ -50,9 +50,29 @@ independent device evidence.
 
 ## Validation limits
 
-The Android API 36 emulator reported a detected sensor and an enrolled
-fingerprint. The production hardware-enforcement policy rejected the emulator
-key, so the fingerprint-authorized signature check did not pass. No physical
-Android device was connected. Physical fingerprint authentication, sensor
-technology coverage and a production-signed APK update remain unverified.
+The debug APK and instrumentation APK were installed on an isolated Android
+API 36 emulator. Before enrollment, the probe reported hardware available,
+fingerprint not enrolled, and fingerprint authentication unavailable. After
+enrolling a synthetic emulator fingerprint through Android Settings, it
+reported hardware available and fingerprint enrolled. The production hardware
+key policy rejected the emulator key in both enrolled emulator tests, so
+fingerprint-only authentication remained unavailable. The earlier direct
+signature probe also rejected that key. No physical Android device was
+connected. Physical fingerprint authentication, sensor technology coverage
+and a production-signed APK update remain unverified.
 The existing downloadable APK has not been replaced with a debug-signed build.
+
+## Implementation report
+
+1. The earlier detection combined sensor presence, enrollment and general biometric availability.
+2. General biometric results can include non-fingerprint modalities and cannot establish fingerprint-only support.
+3. Hardware detection uses Android's fingerprint feature and public sensor query, preserving unknown and error states.
+4. Enrollment is checked separately with `hasEnrolledFingerprints` when the sensor is detected.
+5. Fingerprint-only authentication uses a fingerprint-specific cryptographic operation and the production hardware-backed key policy. A capability result alone is not an authentication success.
+6. The native bridge delegates to a shared fingerprint verifier. Cancellation, lockout and unrecognized scans remain distinct from successful signatures.
+7. Emulator checks covered hardware present with and without enrollment. General biometrics were available after enrollment, while the hardware key policy rejected fingerprint-only sign-in.
+8. Physical-device verification remains outstanding. No physical phone was connected.
+9. Debug and release builds, Android test APK, unit tests, lint and capability checks passed. Debug and test APKs were installed on the isolated emulator. The downloadable production APK was not replaced with a debug-signed build.
+10. Sensor technology and location are not exposed by the public APIs. Physical sensor coverage, successful real fingerprint authentication and a production-signed release still require an authorized device and release signing credentials.
+
+The optional authentication instrumentation uses the same verifier as the app and a debug-only foreground test activity. It checks a disposable signature and never establishes an account session. The default probe also verifies that an unenrolled sensor is rejected before a prompt is launched.

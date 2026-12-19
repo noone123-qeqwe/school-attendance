@@ -3,6 +3,7 @@ package com.school.attendance.biometrics;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.hardware.fingerprint.FingerprintManager;
 import android.os.Build;
@@ -14,6 +15,8 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import com.school.attendance.MainActivity;
 import com.school.attendance.biometrics.enrollment.AndroidFingerprintCapabilities;
+import com.school.attendance.biometrics.enrollment.AndroidFingerprintVerifier;
+import com.school.attendance.biometrics.enrollment.EnrollmentErrorCode;
 import org.json.JSONObject;
 
 import java.security.KeyPair;
@@ -53,6 +56,23 @@ public final class FingerprintProbeInstrumentation extends Instrumentation {
                 String expected = manager.hasEnrolledFingerprints() ? "enrolled" : "not-enrolled";
                 if (!expected.equals(enrollment.getString("status")))
                     throw new AssertionError("Enrollment differs from Android");
+                if ("not-enrolled".equals(expected)) {
+                    AtomicReference<EnrollmentErrorCode> error = new AtomicReference<>();
+                    AndroidFingerprintVerifier.authenticate(context, Signature.getInstance("SHA256withECDSA"),
+                            new CancellationSignal(), new Handler(Looper.getMainLooper()),
+                            new AndroidFingerprintVerifier.Callback() {
+                        @Override public void onVerified(Signature signature) {
+                            throw new AssertionError("Unenrolled fingerprint was verified");
+                        }
+                        @Override public void onNotRecognized() {
+                            throw new AssertionError("Unexpected prompt for an unenrolled fingerprint");
+                        }
+                        @Override public void onError(EnrollmentErrorCode code) { error.set(code); }
+                    });
+                    if (error.get() != EnrollmentErrorCode.FINGERPRINT_NOT_ENROLLED)
+                        throw new AssertionError("Unenrolled request was not rejected");
+                    result.putString("unenrolledVerification", error.get().name());
+                }
             }
             if ("fingerprint-only".equals(auth.getString("mode")) &&
                     (!detected || !"enrolled".equals(enrollment.getString("status"))))
@@ -63,7 +83,14 @@ public final class FingerprintProbeInstrumentation extends Instrumentation {
             if (authenticate) {
                 if (!"fingerprint-only".equals(auth.getString("mode")))
                     throw new IllegalStateException("Fingerprint-only authentication unavailable");
-                result.putString("authentication", verifyFingerprint(manager));
+                Activity foreground = startActivitySync(new Intent(context, FingerprintTestActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                waitForIdleSync();
+                try {
+                    result.putString("authentication", verifyFingerprint());
+                } finally {
+                    runOnMainSync(foreground::finish);
+                }
             }
             finish(Activity.RESULT_OK, result);
         } catch (Throwable e) {
@@ -72,7 +99,7 @@ public final class FingerprintProbeInstrumentation extends Instrumentation {
         }
     }
 
-    private String verifyFingerprint(FingerprintManager manager) throws Exception {
+    private String verifyFingerprint() throws Exception {
         String alias = "fingerprint_probe_" + UUID.randomUUID();
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
@@ -97,15 +124,13 @@ public final class FingerprintProbeInstrumentation extends Instrumentation {
             signature.initSign(key.getPrivate());
             CountDownLatch done = new CountDownLatch(1);
             AtomicReference<String> result = new AtomicReference<>();
-            manager.authenticate(new FingerprintManager.CryptoObject(signature), cancellation, 0,
-                    new FingerprintManager.AuthenticationCallback() {
-                @Override public void onAuthenticationSucceeded(FingerprintManager.AuthenticationResult auth) {
+            AndroidFingerprintVerifier.authenticate(getTargetContext(), signature, cancellation,
+                    new Handler(Looper.getMainLooper()), new AndroidFingerprintVerifier.Callback() {
+                @Override public void onVerified(Signature authorized) {
                     try {
-                        if (auth.getCryptoObject() == null || auth.getCryptoObject().getSignature() != signature)
-                            throw new SecurityException("Missing authorized signature");
                         byte[] challenge = UUID.randomUUID().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                        signature.update(challenge);
-                        byte[] proof = signature.sign();
+                        authorized.update(challenge);
+                        byte[] proof = authorized.sign();
                         Signature verifier = Signature.getInstance("SHA256withECDSA");
                         verifier.initVerify(key.getPublic());
                         verifier.update(challenge);
@@ -114,12 +139,12 @@ public final class FingerprintProbeInstrumentation extends Instrumentation {
                     } catch (Exception e) { result.set("error: " + e.getClass().getSimpleName()); }
                     done.countDown();
                 }
-                @Override public void onAuthenticationFailed() { result.set("not-recognized"); }
-                @Override public void onAuthenticationError(int code, CharSequence ignored) {
-                    result.set("error: " + code);
+                @Override public void onNotRecognized() { result.set("not-recognized"); }
+                @Override public void onError(EnrollmentErrorCode error) {
+                    result.set("error: " + error.name());
                     done.countDown();
                 }
-            }, new Handler(Looper.getMainLooper()));
+            });
             if (!done.await(45, TimeUnit.SECONDS)) throw new IllegalStateException("Fingerprint prompt timed out");
             if (!"fingerprint signature verified".equals(result.get())) throw new IllegalStateException(result.get());
             return result.get();

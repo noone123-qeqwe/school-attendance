@@ -9,7 +9,6 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.SigningInfo;
 import android.content.res.Configuration;
-import android.hardware.fingerprint.FingerprintManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Point;
@@ -62,6 +61,7 @@ import androidx.webkit.WebViewFeature;
 
 import com.school.attendance.biometrics.enrollment.AdaptiveFingerprintEnrollmentEngine;
 import com.school.attendance.biometrics.enrollment.AndroidFingerprintCapabilities;
+import com.school.attendance.biometrics.enrollment.AndroidFingerprintVerifier;
 import com.school.attendance.biometrics.enrollment.AndroidBiometricKeyPolicy;
 import com.school.attendance.biometrics.enrollment.FingerprintCapabilities;
 import com.school.attendance.biometrics.enrollment.AndroidPublicBiometricSubsystem;
@@ -959,74 +959,40 @@ public class MainActivity extends AppCompatActivity {
         prompt.authenticate(info, new BiometricPrompt.CryptoObject(signature));
     }
 
-    @SuppressWarnings("deprecation")
     private void authorizeFingerprintSignature(CancellationSignal cancellation, JavaScriptReplyProxy reply,
                                                String id, Signature signature, byte[] authData,
                                                byte[] clientData, @Nullable String newAlias,
                                                SignedResponse response) {
-        FingerprintManager manager;
-        try {
-            manager = getSystemService(FingerprintManager.class);
-            if (manager == null || !manager.isHardwareDetected()) {
-                finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.FINGERPRINT_NO_HARDWARE);
-                return;
-            }
-            if (!manager.hasEnrolledFingerprints()) {
-                finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.FINGERPRINT_NOT_ENROLLED);
-                return;
-            }
-        } catch (RuntimeException unavailable) {
-            finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.HARDWARE_UNAVAILABLE);
-            return;
-        }
-
         CancellationSignal fingerprintCancellation = new CancellationSignal();
         activeFingerprintCancellation = fingerprintCancellation;
-        try {
-            lastFingerprintPromptState = "started";
-            manager.authenticate(new FingerprintManager.CryptoObject(signature), fingerprintCancellation, 0,
-                    new FingerprintManager.AuthenticationCallback() {
-                @Override
-                public void onAuthenticationSucceeded(FingerprintManager.AuthenticationResult result) {
-                    if (passkeyCancellation != cancellation || cancellation.isCanceled()) return;
-                    try {
-                        FingerprintManager.CryptoObject crypto = result.getCryptoObject();
-                        if (crypto == null || crypto.getSignature() != signature) {
-                            throw new SecurityException("Missing fingerprint-authorized signature");
-                        }
-                        lastFingerprintPromptState = "fingerprint-matched";
-                        completeAuthorizedSignature(cancellation, reply, id, signature, authData,
-                                clientData, newAlias, true, response);
-                    } catch (Exception ex) {
-                        if (newAlias != null) deleteKeystoreAlias(newAlias);
-                        finishBiometricError(cancellation, reply, id,
-                                EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED);
-                    }
-                }
-
-                @Override
-                public void onAuthenticationError(int errorCode, @NonNull CharSequence ignored) {
+        lastFingerprintPromptState = "started";
+        AndroidFingerprintVerifier.authenticate(this, signature, fingerprintCancellation, new Handler(getMainLooper()),
+                new AndroidFingerprintVerifier.Callback() {
+            @Override public void onVerified(Signature authorized) {
+                if (passkeyCancellation != cancellation || cancellation.isCanceled()) return;
+                try {
+                    lastFingerprintPromptState = "fingerprint-matched";
+                    completeAuthorizedSignature(cancellation, reply, id, authorized, authData,
+                            clientData, newAlias, true, response);
+                } catch (Exception ex) {
                     if (newAlias != null) deleteKeystoreAlias(newAlias);
-                    if (passkeyCancellation != cancellation) return;
-                    EnrollmentErrorCode error = AndroidPublicBiometricSubsystem.mapFingerprintError(errorCode);
-                    lastFingerprintPromptState = error == EnrollmentErrorCode.LOCKOUT || error == EnrollmentErrorCode.LOCKOUT_PERMANENT
-                            ? "locked-out" : error == EnrollmentErrorCode.TIMEOUT ? "timeout"
-                            : error == EnrollmentErrorCode.ENROLLMENT_INTERRUPTED ? "cancelled" : "error";
-                    finishBiometricError(cancellation, reply, id, error);
+                    finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED);
                 }
-
-                @Override
-                public void onAuthenticationFailed() {
-                    if (passkeyCancellation != cancellation) return;
-                    lastFingerprintPromptState = "not-recognized";
-                    Toast.makeText(MainActivity.this, "Fingerprint not recognized. Try again.", Toast.LENGTH_SHORT).show();
-                }
-            }, new Handler(getMainLooper()));
-        } catch (RuntimeException error) {
-            lastFingerprintPromptState = "launch-error";
-            if (newAlias != null) deleteKeystoreAlias(newAlias);
-            finishBiometricError(cancellation, reply, id, EnrollmentErrorCode.SENSOR_INITIALIZATION_FAILED);
-        }
+            }
+            @Override public void onNotRecognized() {
+                if (passkeyCancellation != cancellation) return;
+                lastFingerprintPromptState = "not-recognized";
+                Toast.makeText(MainActivity.this, "Fingerprint not recognized. Try again.", Toast.LENGTH_SHORT).show();
+            }
+            @Override public void onError(EnrollmentErrorCode error) {
+                if (newAlias != null) deleteKeystoreAlias(newAlias);
+                if (passkeyCancellation != cancellation) return;
+                lastFingerprintPromptState = error == EnrollmentErrorCode.LOCKOUT || error == EnrollmentErrorCode.LOCKOUT_PERMANENT
+                        ? "locked-out" : error == EnrollmentErrorCode.TIMEOUT ? "timeout"
+                        : error == EnrollmentErrorCode.ENROLLMENT_INTERRUPTED ? "cancelled" : "error";
+                finishBiometricError(cancellation, reply, id, error);
+            }
+        });
     }
 
     private void completeAuthorizedSignature(CancellationSignal cancellation, JavaScriptReplyProxy reply,
