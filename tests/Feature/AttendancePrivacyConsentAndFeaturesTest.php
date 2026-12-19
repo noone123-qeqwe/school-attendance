@@ -205,7 +205,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
         $this->assertTrue(ProfileFacePhoto::where('user_id', $student->id)->exists());
 
         // Camera-only user deleting via DELETE /profile/image clears encrypted face profile & revokes peer enrollment
-        $this->actingAs($student)->deleteJson(route('profile.image.delete'))->assertOk()->assertJsonPath('success', true);
+        $this->actingAs($student)->deleteJson(route('profile.image.delete'), ['current_password' => 'StrongPass#12345'])->assertOk()->assertJsonPath('success', true);
         $this->assertFalse(ProfileFacePhoto::where('user_id', $student->id)->exists());
         $this->assertNotNull(PeerFaceEnrollment::where('user_id', $student->id)->first()?->revoked_at);
 

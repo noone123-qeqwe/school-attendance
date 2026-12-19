@@ -359,74 +359,7 @@ async function loadDevices() {
 }
 
 function requestCredentialPassword(registering = false) {
-    return new Promise(resolve => {
-        const dialog = document.createElement('dialog');
-        dialog.setAttribute('aria-labelledby', 'credentialReauthTitle');
-        dialog.style.cssText = 'width:min(92vw,420px);border:1px solid var(--sf-border-strong,#334155);border-radius:18px;padding:0;background:var(--sf-surface-2,#111827);color:var(--sf-text,#f8fafc);box-shadow:0 24px 80px #0009';
-        dialog.innerHTML = `
-            <form style="padding:22px;display:grid;gap:14px">
-                <div>
-                    <h2 id="credentialReauthTitle" style="font-size:1.05rem;margin:0 0 6px">Confirm your password</h2>
-                    <p style="font-size:.9rem;color:var(--sf-text-secondary,#cbd5e1);margin:0">${registering ? 'Confirm your account before linking this device.' : 'Enter your password to remove this device from your account.'}</p>
-                </div>
-                <label style="display:grid;gap:6px;font-size:.88rem" for="credentialReauthPassword">
-                    Account password
-                    <input id="credentialReauthPassword" type="password" autocomplete="current-password" required
-                        style="width:100%;box-sizing:border-box;font-size:16px;border:1px solid var(--sf-border-strong,#475569);border-radius:10px;padding:11px 12px;background:var(--sf-input-bg,#0f172a);color:var(--sf-text,#f8fafc)">
-                </label>
-                <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px">
-                    <button type="button" data-reauth-cancel style="min-height:44px;cursor:pointer;border:1px solid var(--sf-border-strong,#475569);border-radius:9px;padding:9px 13px;background:transparent;color:inherit">Cancel</button>
-                    <button type="submit" style="min-height:44px;cursor:pointer;border:0;border-radius:9px;padding:9px 13px;background:#be123c;color:#fff;font-weight:700">${registering ? 'Continue' : 'Verify and revoke'}</button>
-                </div>
-            </form>`;
-        const form = dialog.querySelector('form');
-        const passwordInput = dialog.querySelector('#credentialReauthPassword');
-        let password = null;
-        let settled = false;
-        const finish = () => {
-            if (settled) return;
-            settled = true;
-            dialog.remove();
-            resolve(password);
-        };
-        const closeDialog = value => {
-            if (typeof dialog.close === 'function') {
-                dialog.close(value);
-            } else {
-                finish();
-            }
-        };
-
-        form.addEventListener('submit', event => {
-            event.preventDefault();
-            if (!passwordInput.reportValidity()) return;
-            password = passwordInput.value;
-            closeDialog('verified');
-        });
-        dialog.querySelector('[data-reauth-cancel]').addEventListener('click', () => closeDialog('cancel'));
-        dialog.addEventListener('close', finish, { once: true });
-        dialog.addEventListener('cancel', () => { password = null; }, { once: true });
-        dialog.addEventListener('keydown', event => {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                password = null;
-                closeDialog('cancel');
-            }
-        });
-        document.body.appendChild(dialog);
-        if (typeof dialog.showModal === 'function') {
-            dialog.showModal();
-            passwordInput.focus();
-        } else {
-            dialog.setAttribute('open', '');
-            dialog.setAttribute('role', 'dialog');
-            dialog.setAttribute('aria-modal', 'true');
-            dialog.style.position = 'fixed';
-            dialog.style.inset = '50% auto auto 50%';
-            dialog.style.transform = 'translate(-50%, -50%)';
-            passwordInput.focus();
-        }
-    });
+    return window.requestBiometricPassword(registering ? 'set up biometric authentication' : 'remove this device credential');
 }
 
 async function removeDevice(credentialId, btn) {
@@ -614,7 +547,7 @@ async function beginDevicePasskeyRegistration() {
         setBioRegistrationStage(4);
         const successDesc = document.getElementById('bioSuccessDesc');
         if (successDesc && result.device?.device_name) {
-            successDesc.textContent = `Use ${result.device.device_name} with your account password to sign in. Attendance rules still apply.`;
+            successDesc.textContent = `Use ${result.device.device_name} to sign in. Attendance rules still apply.`;
         }
         showRegistrationView('bioSuccessView');
         focusBiometricHeading(document.getElementById('bioSuccessTitle'));

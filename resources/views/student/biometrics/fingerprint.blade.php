@@ -4,6 +4,7 @@
 @section('pageClass', 'fingerprint-registration-page')
 
 @section('content')
+@include('partials.biometric-reauth')
 <section class="biometric-flow-card" id="bioDeviceSetup" aria-label="Register this device">
     <div class="bio-visual">
         <div class="bio-sensor-stage" id="bioCapabilityStage" data-state="checking">
@@ -68,7 +69,7 @@
         <div id="bioSuccessView" style="display:none" role="status">
             <i class="bi bi-check-circle bio-result" aria-hidden="true"></i>
             <h2 id="bioSuccessTitle">Device registered</h2>
-            <p class="bio-intro" id="bioSuccessDesc">Use this device with your password to sign in. Attendance rules still apply.</p>
+            <p class="bio-intro" id="bioSuccessDesc">Use your registered device to sign in. Attendance rules still apply.</p>
             <div class="biometric-flow-actions">
                 <a href="{{ route('settings') }}#tab-biometrics" class="flow-button flow-primary">Done</a>
                 <button type="button" id="doneBioBtn" class="flow-button">Register another device</button>

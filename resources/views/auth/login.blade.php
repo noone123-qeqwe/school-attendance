@@ -2392,8 +2392,8 @@ async function openBiometricSignInChoices(identifier) {
         var fingerprintOption = {
             id: 'fingerprint', name: 'Fingerprint Verification',
             desc: verificationMethod === 'fingerprint'
-                ? "Use your device's fingerprint and your account password."
-                : 'Use an account passkey and your password. Your authenticator may use a fingerprint, face, or screen lock.',
+                ? "Use your device's fingerprint to verify your account."
+                : 'Use your account passkey. Your authenticator may use a fingerprint, face, or screen lock.',
             icon: 'bi-fingerprint', accentClass: 'bio-method-icon-box--fingerprint',
             disabled: !fingerprintReady, verificationMethod: verificationMethod,
             availabilityNote: fingerprintReady
@@ -2462,7 +2462,6 @@ async function performBiometricLogin(studentNumber, opts, password, authenticati
             body: JSON.stringify({
                 credential_id: credentialId,
                 assertion: assertionData,
-                current_password: password,
                 remember: false,
                 student_number: studentNumber,
                 identifier: studentNumber,

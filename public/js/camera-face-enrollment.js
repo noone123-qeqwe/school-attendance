@@ -54,7 +54,7 @@
             video.style.display = live ? 'block' : 'none';
             guide.style.display = live ? '' : 'none';
             canvas.style.display = review ? 'block' : 'none';
-            passwordGroup.hidden = name !== 'idle';
+            passwordGroup.hidden = true;
             start.hidden = name !== 'idle';
             start.disabled = !consentCheckbox.checked;
             save.hidden = !review;
@@ -104,8 +104,9 @@
 
         async function scan() {
             if (!consentCheckbox.checked || root.dataset.phase === 'saving') return;
-            if (!password.reportValidity()) return;
-            const proof = new URLSearchParams({ ...consent(), current_password: password.value });
+            const currentPassword = await window.requestBiometricPassword(root.dataset.replace === '1' ? 'replace your registered face' : 'register your face');
+            if (!currentPassword) return;
+            const proof = new URLSearchParams({ ...consent(), current_password: currentPassword });
             password.value = '';
             reset();
             attempt = new AbortController();

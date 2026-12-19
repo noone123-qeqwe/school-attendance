@@ -10,6 +10,7 @@
 @endif
 @endpush
 @section('content')
+@include('partials.biometric-reauth')
 <div class="verify-wrapper">
     <header class="verify-navigation">
         <a href="{{ route('mobile.scan') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to scanner</a>
@@ -96,7 +97,7 @@
                 <details class="face-match-details">
                     <summary>How we use your camera</summary>
                     <p>The school server temporarily processes still images to check liveness and compare them with your encrypted face profile. One encrypted check-in photo may be kept for attendance review by your teacher. No video is saved. You can use a registered device or ask your teacher for help instead. <a href="{{ route('privacy') }}">Privacy notice</a></p>
-                    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" id="qrWithdrawConsentForm">
+                    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" id="qrWithdrawConsentForm" data-biometric-reauth="withdraw camera attendance consent and delete your face profile">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn-retry-face" id="qrWithdrawConsentBtn">Withdraw camera attendance consent</button>

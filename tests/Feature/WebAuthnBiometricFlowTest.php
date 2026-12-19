@@ -153,7 +153,7 @@ class WebAuthnBiometricFlowTest extends TestCase
             $this->withHeaders(['X-Device-Key' => "phone-{$device}"]);
             $account = ['identifier' => $owner->email];
             $options = $this->postJson(route('webauthn.login.options'), $account)
-                ->assertOk()->assertJsonPath('requires_password', true)
+                ->assertOk()->assertJsonPath('requires_password', false)
                 ->assertJsonCount(1, 'allowCredentials')
                 ->assertJsonPath('allowCredentials.0.id', $phones[$selected]['id'])
                 ->assertJsonMissing(['id' => $local['id']])->json();
@@ -185,7 +185,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         }
     }
 
-    public function test_shared_browser_requires_the_account_password_and_its_own_key_in_both_directions(): void
+    public function test_shared_browser_requires_the_selected_accounts_verified_key_in_both_directions(): void
     {
         config(['webauthn.rp_id' => 'attendance.example', 'webauthn.allowed_origins' => ['https://attendance.example']]);
         $students = [];
@@ -205,25 +205,16 @@ class WebAuthnBiometricFlowTest extends TestCase
             $target = $students[$i];
             $identifier = ['identifier' => $target->email, 'device_key' => 'shared-browser'];
             $options = fn () => $this->postJson(route('webauthn.login.options'), $identifier)
-                ->assertOk()->assertJsonPath('requires_password', true)->assertJsonCount(1, 'allowCredentials')
+                ->assertOk()->assertJsonPath('requires_password', false)->assertJsonCount(1, 'allowCredentials')
                 ->assertJsonPath('allowCredentials.0.id', $credentials[$i])->json('challenge');
 
-            $ownProof = ['current_password' => "Account!123{$i}"];
             $foreign = $this->signedFixture($options(), $credentials[$other], $keys[$other], 1);
-            $this->postJson(route('webauthn.login'), $identifier + $ownProof + $foreign)
+            $this->postJson(route('webauthn.login'), $identifier + $foreign)
                 ->assertUnauthorized()->assertJsonPath('code', 'BIOMETRIC_UNAVAILABLE');
             $this->assertGuest();
 
-            // Even a valid signature from the requested account's key is insufficient
-            // when another person can unlock the same OS profile.
-            foreach ([1 => [], 2 => ['current_password' => "Account!123{$other}"]] as $counter => $badProof) {
-                $signed = $this->signedFixture($options(), $credentials[$i], $keys[$i], $counter);
-                $this->postJson(route('webauthn.login'), $identifier + $badProof + $signed)
-                    ->assertUnauthorized()->assertJsonPath('code', 'ACCOUNT_VERIFICATION_FAILED');
-                $this->assertGuest();
-            }
-
-            $body = $identifier + $ownProof + $this->signedFixture($options(), $credentials[$i], $keys[$i], 3);
+            // A verified signature from the selected account succeeds without a password.
+            $body = $identifier + $this->signedFixture($options(), $credentials[$i], $keys[$i], 3);
             $this->postJson(route('webauthn.login'), $body)->assertOk()
                 ->assertJsonPath('user.id', $target->id)->assertSessionMissing('webauthn')
                 ->assertCookieMissing(auth()->getRecallerName());
@@ -685,7 +676,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->assertGuest();
         $this->asPersonal($student)->getJson(route('webauthn.register.options'))->assertOk();
         foreach ($missing as $payload) {
-            $this->postJson(route('webauthn.register'), $payload)
+            $this->postJson(route('webauthn.register'), $payload + ['current_password' => 'StrongStudentPass123!'])
                 ->assertStatus(422)->assertJsonPath('code', 'CONSENT_REQUIRED');
         }
         $this->assertSame(0, $student->webauthnCredentials()->count());
@@ -861,12 +852,12 @@ class WebAuthnBiometricFlowTest extends TestCase
 
         // Unauthorized user cannot revoke or rename owner's credential
         $this->asPersonal($other)->deleteJson(route('webauthn.remove'), [
-            'credential_id' => $credId,
+            'credential_id' => $credId, 'current_password' => 'StrongStudentPass123!',
         ])->assertNotFound()->assertJsonPath('code', 'CREDENTIAL_NOT_FOUND');
 
         $this->asPersonal($other)->patchJson(route('webauthn.rename'), [
             'credential_id' => $credId,
-            'device_name' => 'Hacked Device',
+            'device_name' => 'Hacked Device', 'current_password' => 'StrongStudentPass123!',
         ])->assertNotFound();
 
         // Owner can rename their own credential
@@ -874,7 +865,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->flushSession();
         $this->asPersonal($owner)->patchJson(route('webauthn.rename'), [
             'credential_id' => $credId,
-            'device_name' => 'Renamed Phone',
+            'device_name' => 'Renamed Phone', 'current_password' => 'StrongStudentPass123!',
         ])->assertOk()->assertJsonPath('device.device_name', 'Renamed Phone');
 
         // Owner revokes their credential

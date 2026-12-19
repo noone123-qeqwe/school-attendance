@@ -8,6 +8,7 @@
     @include('layouts.sidebars.settings', ['settingsUser' => Auth::user()])
 @endsection
 @section('content')
+@include('partials.biometric-reauth')
 @php
     $user = Auth::user();
     if ($user) {

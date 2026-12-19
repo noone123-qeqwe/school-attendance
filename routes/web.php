@@ -400,11 +400,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/recovery/generate', [App\Http\Controllers\RecoveryCodeController::class, 'generate'])->middleware('throttle:10,1')->name('recovery.generate');
 
         // Profile Image Management (all authenticated roles)
-        Route::post('/profile/face-enrollment/challenge', [App\Http\Controllers\ProfilePhotoController::class, 'startFaceEnrollment'])->middleware('throttle:10,1,face-enrollment-start')->name('profile.face.start');
+        Route::post('/profile/face-enrollment/challenge', [App\Http\Controllers\ProfilePhotoController::class, 'startFaceEnrollment'])->middleware(['throttle:10,1,face-enrollment-start', App\Http\Middleware\RequireBiometricPassword::class])->name('profile.face.start');
         Route::post('/profile/face-enrollment', [App\Http\Controllers\ProfilePhotoController::class, 'enrollFace'])->middleware('throttle:profile-photo')->name('profile.face.enroll');
         Route::post('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'update'])->middleware('throttle:profile-photo')->name('profile.image.update');
-        Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.delete');
-        Route::post('/profile/image/remove', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->name('profile.image.remove');
+        Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('profile.image.delete');
+        Route::post('/profile/image/remove', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('profile.image.remove');
 
         // Authorized Check-In Selfie Stream (Teacher, Admin, Assigned Student Assistant, or Record Owner)
         Route::get('/attendance/sessions/{session}/attendances/{attendance}/selfie', [App\Http\Controllers\QrAttendanceController::class, 'showAttendanceSelfie'])
@@ -484,7 +484,7 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::get('/student/dashboard-calendar-data', [App\Http\Controllers\HomeController::class, 'dashboardCalendarData'])->name('student.dashboard.calendar.data');
     Route::get('/student/calendar', [App\Http\Controllers\HomeController::class, 'calendar'])->name('student.calendar');
     Route::get('/student/calendar/export-csv', [App\Http\Controllers\HomeController::class, 'exportCalendarCsv'])->name('student.calendar.export-csv');
-    Route::delete('/student/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'withdraw'])->name('student.face-attendance-consent.withdraw');
+    Route::delete('/student/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'withdraw'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('student.face-attendance-consent.withdraw');
     Route::get('/student/calendar/data', [App\Http\Controllers\HomeController::class, 'calendarData'])->name('student.calendar.data');
     Route::get('/student/calendar/search-invitees', [App\Http\Controllers\HomeController::class, 'searchInvitees'])->middleware('throttle:30,1')->name('student.calendar.search-invitees');
     Route::post('/student/calendar/meetings', [App\Http\Controllers\HomeController::class, 'storeMeeting'])->middleware('throttle:15,1')->name('student.calendar.meetings.store');
@@ -543,10 +543,11 @@ Route::middleware(['auth', 'student'])->group(function () {
 // WebAuthn (Device Biometric / Passkey Management for all authenticated users)
 Route::middleware(['auth', 'admin.ip', 'admin.2fa', 'throttle:webauthn.manage'])->group(function () {
     Route::get('/webauthn/register-options', [App\Http\Controllers\WebAuthnController::class, 'registerOptions'])->block(10, 10)->name('webauthn.register.options');
-    Route::post('/webauthn/register', [App\Http\Controllers\WebAuthnController::class, 'register'])->block(10, 10)->name('webauthn.register');
+    Route::post('/webauthn/register', [App\Http\Controllers\WebAuthnController::class, 'register'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->block(10, 10)->name('webauthn.register');
     Route::get('/webauthn/devices', [App\Http\Controllers\WebAuthnController::class, 'devices'])->name('webauthn.devices');
-    Route::patch('/webauthn/device', [App\Http\Controllers\WebAuthnController::class, 'renameDevice'])->block(10, 10)->name('webauthn.rename');
-    Route::match(['delete', 'post'], '/webauthn/device', [App\Http\Controllers\WebAuthnController::class, 'removeDevice'])->block(10, 10)->name('webauthn.remove');
+    Route::patch('/webauthn/device', [App\Http\Controllers\WebAuthnController::class, 'renameDevice'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->block(10, 10)->name('webauthn.rename');
+    Route::match(['delete', 'post'], '/webauthn/device', [App\Http\Controllers\WebAuthnController::class, 'removeDevice'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->block(10, 10)->name('webauthn.remove');
+    Route::post('/biometrics/verify-password', fn () => response()->json(['success' => true])->header('Cache-Control', 'private, no-store'))->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('biometrics.verify-password');
 });
 
 // Teacher Routes (Teachers only)
@@ -753,8 +754,8 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::get('/students/template', [App\Http\Controllers\AdminController::class, 'downloadStudentTemplate'])->name('students.template');
     Route::get('/student/{student}', [App\Http\Controllers\AdminController::class, 'studentDetail'])->name('student');
     Route::get('/student/{student}/face-photo', [App\Http\Controllers\ProfilePhotoController::class, 'showStudentFaceEnrollmentPhoto'])->middleware(['admin.super', 'throttle:180,1,face-enrollment-photo'])->name('student.face-photo');
-    Route::post('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'store'])->middleware(['admin.super', 'throttle:admin.sensitive'])->name('student.face-attendance-consent.store');
-    Route::delete('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'destroy'])->middleware(['admin.super', 'throttle:admin.sensitive'])->name('student.face-attendance-consent.destroy');
+    Route::post('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'store'])->middleware(['admin.super', 'throttle:admin.sensitive', App\Http\Middleware\RequireBiometricPassword::class])->name('student.face-attendance-consent.store');
+    Route::delete('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'destroy'])->middleware(['admin.super', 'throttle:admin.sensitive', App\Http\Middleware\RequireBiometricPassword::class])->name('student.face-attendance-consent.destroy');
     Route::post('/student/{student}/warn', [App\Http\Controllers\AdminController::class, 'sendWarning'])->middleware('throttle:30,1')->name('student.warn');
     Route::get('/student/{student}/edit', [App\Http\Controllers\AdminController::class, 'editStudent'])->name('student.edit');
     Route::put('/student/{student}', [App\Http\Controllers\AdminController::class, 'updateStudent'])->name('student.update');

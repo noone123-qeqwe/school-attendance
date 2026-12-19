@@ -62,7 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['live_frame', 'live_frames', 'frames_by_index', 'face_images', 'face_image', 'frames', 'face_challenge', 'face_descriptor', 'credential', 'website_hp', 'company_website', 'cf-turnstile-response']);
+        $exceptions->dontFlash(['current_password', 'live_frame', 'live_frames', 'frames_by_index', 'face_images', 'face_image', 'frames', 'face_challenge', 'face_descriptor', 'credential', 'website_hp', 'company_website', 'cf-turnstile-response']);
 
         $exceptions->render(function (\App\Exceptions\AppException $e, Request $request) {
             \Illuminate\Support\Facades\Log::error('Application domain exception.', [

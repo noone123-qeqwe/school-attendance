@@ -198,6 +198,7 @@
     <span id="ppmToastMessage">Profile picture updated</span>
 </div>
 
+@include('partials.biometric-reauth')
 <script @cspNonce>
 /**
  * Profile Photo Manager
@@ -697,7 +698,9 @@
         hideModal('ppmRemoveConfirmModal');
     };
 
-    window.ppmExecuteRemove = function() {
+    window.ppmExecuteRemove = async function() {
+        const currentPassword = await window.requestBiometricPassword('remove your profile picture and any face enrollment');
+        if (!currentPassword) return;
         const csrfToken = getCsrfToken();
         const btn = document.getElementById('ppmConfirmRemoveBtn');
         const cancelBtn = document.getElementById('ppmCancelRemoveBtn');
@@ -717,7 +720,7 @@
                 'X-CSRF-TOKEN': csrfToken,
                 'X-HTTP-Method-Override': 'DELETE',
             },
-            body: JSON.stringify({ _token: csrfToken, _method: 'DELETE' })
+            body: JSON.stringify({ _token: csrfToken, _method: 'DELETE', current_password: currentPassword })
         })
         .then(res => res.json())
         .then(data => {

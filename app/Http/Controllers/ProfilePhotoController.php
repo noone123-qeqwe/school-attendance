@@ -255,8 +255,8 @@ class ProfilePhotoController extends Controller
             }
 
             $previousPath = $user->profile_image;
-            DB::transaction(function () use ($user, $normalizedFacePhoto, $storedPath, $profileFacePhotos) {
-                $profileFacePhotos->saveNormalized($user, $normalizedFacePhoto, $storedPath);
+            DB::transaction(function () use ($user, $storedPath) {
+                // Avatar changes must never create or replace biometric enrollment.
                 $user->profile_image = $storedPath;
                 $user->save();
             });

@@ -4,6 +4,7 @@
 @section('pageClass', 'face-registration-page')
 
 @section('content')
+@include('partials.biometric-reauth')
 <section class="biometric-flow-card bio-face-studio-grid" id="cameraFaceEnrollment"
     data-challenge-url="{{ route('profile.face.start') }}" data-approved="{{ !empty($hasFaceConsent) ? '1' : '0' }}"
     data-replace="{{ $hasCameraFaceEnrollment ? '1' : '0' }}" data-enrollment-url="{{ route('profile.face.enroll') }}"
@@ -87,11 +88,11 @@
             <p id="cameraFaceStatus" class="biometric-flow-status" role="status"></p>
             @include('partials.camera-light-controls', ['cameraLightId' => 'cameraFaceLight', 'pushAssets' => true])
 
-            <div class="bio-field-group" id="cameraFacePasswordGroup">
+            <div class="bio-field-group" id="cameraFacePasswordGroup" hidden>
                 <label for="cameraFacePassword">Password for {{ auth()->user()->student_number }}</label>
                 <div class="bio-input-wrap">
                     <i class="bi bi-lock" aria-hidden="true"></i>
-                    <input id="cameraFacePassword" class="bio-text-input" type="password" required
+                    <input id="cameraFacePassword" class="bio-text-input" type="password"
                         autocomplete="current-password" maxlength="1024" placeholder="Enter your account password">
                 </div>
             </div>
@@ -124,7 +125,7 @@
     </div>
 </section>
 @if(!empty($hasCameraFaceEnrollment) || !empty($hasFaceConsent))
-    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" class="bio-withdraw-form" id="bioWithdrawConsentForm">
+    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" class="bio-withdraw-form" id="bioWithdrawConsentForm" data-biometric-reauth="withdraw consent and delete your face profile">
         @csrf
         @method('DELETE')
         <button type="submit" class="flow-button flow-danger" id="bioWithdrawConsentBtn">
@@ -154,11 +155,7 @@ document.getElementById('bioWithdrawConsentForm')?.addEventListener('submit', fu
         e.preventDefault();
         return;
     }
-    const btn = document.getElementById('bioWithdrawConsentBtn');
-    if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Deleting face profile…';
-    }
+
 });
 </script>
 @endpush

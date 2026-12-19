@@ -2,6 +2,7 @@
 @section('page-title', $student->name)
 
 @section('content')
+@include('partials.biometric-reauth')
 @php
     $canMutate = auth()->user()->canMutateAsAdmin();
 @endphp
@@ -205,14 +206,14 @@
     <div class="p-3">
         @if(app(\App\Services\FaceAttendanceConsent::class)->approved($student))
             <p>Consent is on file for the five-angle attendance check.</p>
-            <form method="POST" action="{{ route('admin.student.face-attendance-consent.destroy', $student) }}">
+            <form method="POST" data-biometric-reauth="withdraw camera attendance consent" action="{{ route('admin.student.face-attendance-consent.destroy', $student) }}">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="adm-btn adm-btn-ghost">Withdraw consent</button>
             </form>
         @else
             <p>Confirm that the student or guardian received the camera attendance notice and freely agreed to this use. For minors, record verified guardian consent.</p>
-            <form method="POST" action="{{ route('admin.student.face-attendance-consent.store', $student) }}" class="d-grid gap-3">
+            <form method="POST" data-biometric-reauth="record camera attendance consent" action="{{ route('admin.student.face-attendance-consent.store', $student) }}" class="d-grid gap-3">
                 @csrf
                 <label>Consent given by
                     <select name="source" class="form-select" required>

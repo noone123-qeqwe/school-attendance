@@ -230,7 +230,7 @@ class WebAuthnController extends Controller
         return response()->json($options + [
             'success' => true,
             'discoverable' => $user === null,
-            'requires_password' => true,
+            'requires_password' => false,
             'has_account_credentials' => $user !== null,
             'available_methods' => $this->availableMethodNames(),
             'face_login_enabled' => $this->faceLoginReady(),
@@ -463,7 +463,6 @@ class WebAuthnController extends Controller
         $request->validate([
             'credential_id' => ['required', 'string', 'max:2048'],
             'assertion' => ['required', 'array'],
-            'current_password' => ['nullable', 'string', 'max:1024'],
             'assertion.id' => ['required', 'string', 'max:2048'],
             'assertion.response' => ['required', 'array'],
             'assertion.response.clientDataJSON' => ['required', 'string'],
@@ -600,23 +599,7 @@ class WebAuthnController extends Controller
             ], 401)->header('Cache-Control', 'private, no-store');
         }
 
-        // A valid signature proves use of this key. Anyone authorized by a shared
-        // OS profile can unlock it, so require independent proof for this account.
-        $password = $request->input('current_password');
-        if (!is_string($password) || $password === '' || !Hash::check($password, $user->password)) {
-            $audit->record($user, $credentialId, 'authentication', 'failure', 'webauthn_login', 'ACCOUNT_VERIFICATION_FAILED');
-            $attempt = $lockout->recordFailedAttemptForUser($user, $lockoutKey, $ip);
-            if ($attempt['locked']) {
-                return $this->lockedAccountResponse($attempt['lockout_seconds']);
-            }
-
-            return response()->json([
-                'success' => false,
-                'code' => 'ACCOUNT_VERIFICATION_FAILED',
-                'message' => 'Check the password for this account and try device verification again.',
-            ], 401)->header('Cache-Control', 'private, no-store');
-        }
-
+        // The verified, account-bound assertion already requires user verification.
         $audit->record($user, $credentialId, 'authentication', 'success', 'webauthn_login');
 
         $lockout->clearForUser($user, $lockoutKey);

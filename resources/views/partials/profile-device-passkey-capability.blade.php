@@ -389,7 +389,7 @@ function ensureProfileConsentControl() {
     checkbox.className = 'pk-consent-checkbox';
 
     const text = document.createElement('span');
-    text.textContent = 'I agree to link this device key to my account. Anyone authorized by this device can unlock the key. Sign-in also requires my account password. My fingerprint stays on the device.';
+    text.textContent = 'I agree to link this device key to my account. Anyone authorized by this device can unlock the key. My device verifies access to this key. My fingerprint stays on the device.';
 
     wrapper.appendChild(checkbox);
     wrapper.appendChild(text);
@@ -623,93 +623,12 @@ function formatPasskeyDate(iso) {
 }
 
 function requestPasskeyPassword(deviceLabel = null) {
-    return new Promise((resolve) => {
-        const dialog = document.createElement('dialog');
-        dialog.className = 'pk-reauth-dialog';
-        dialog.setAttribute('aria-labelledby', 'pkReauthTitle');
-
-        const form = document.createElement('form');
-        form.className = 'pk-reauth-form';
-
-        const header = document.createElement('div');
-        const title = document.createElement('h3');
-        title.id = 'pkReauthTitle';
-        title.className = 'pk-reauth-title';
-        const registering = deviceLabel === null;
-        title.textContent = registering ? 'Link this device' : 'Remove device biometrics';
-        const desc = document.createElement('p');
-        desc.className = 'pk-reauth-desc';
-        desc.textContent = registering ? 'Confirm your account password before registering.' : `Enter your account password to remove "${deviceLabel}". This device will stop working for biometric sign-in until registered again.`;
-        header.append(title, desc);
-
-        const field = document.createElement('div');
-        field.className = 'pk-reauth-field';
-        const label = document.createElement('label');
-        label.htmlFor = 'pkReauthPasswordInput';
-        label.textContent = 'Current password';
-        const input = document.createElement('input');
-        input.id = 'pkReauthPasswordInput';
-        input.type = 'password';
-        input.className = 'pk-reauth-input';
-        input.autocomplete = 'current-password';
-        input.placeholder = 'Enter your current password';
-        input.required = true;
-        field.append(label, input);
-
-        const actions = document.createElement('div');
-        actions.className = 'pk-reauth-actions';
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'pk-reauth-cancel';
-        cancelBtn.textContent = 'Cancel';
-        const confirmBtn = document.createElement('button');
-        confirmBtn.type = 'submit';
-        confirmBtn.className = 'pk-reauth-confirm';
-        confirmBtn.textContent = registering ? 'Continue' : 'Verify & remove';
-        actions.append(cancelBtn, confirmBtn);
-
-        form.append(header, field, actions);
-        dialog.appendChild(form);
-
-        let result = null;
-        let settled = false;
-        const finish = () => {
-            if (settled) return;
-            settled = true;
-            dialog.remove();
-            resolve(result);
-        };
-        const close = () => {
-            if (typeof dialog.close === 'function') dialog.close();
-            else finish();
-        };
-
-        form.addEventListener('submit', (event) => {
-            event.preventDefault();
-            if (!input.reportValidity()) return;
-            result = input.value;
-            close();
-        });
-        cancelBtn.addEventListener('click', () => {
-            result = null;
-            close();
-        });
-        dialog.addEventListener('cancel', () => { result = null; }, { once: true });
-        dialog.addEventListener('close', finish, { once: true });
-
-        document.body.appendChild(dialog);
-        if (typeof dialog.showModal === 'function') {
-            dialog.showModal();
-        } else {
-            dialog.setAttribute('open', '');
-            dialog.setAttribute('role', 'dialog');
-            dialog.setAttribute('aria-modal', 'true');
-        }
-        input.focus();
-    });
+    return window.requestBiometricPassword(deviceLabel === null ? 'set up biometric authentication' : 'remove this device credential');
 }
 
 async function renameDevicePasskey(credentialId, nextName) {
+    const currentPassword = await window.requestBiometricPassword('rename this registered device');
+    if (!currentPassword) throw new Error('Device rename cancelled.');
     const res = await fetch('{{ route("webauthn.rename") }}', {
         method: 'PATCH',
         credentials: 'same-origin',
@@ -718,7 +637,7 @@ async function renameDevicePasskey(credentialId, nextName) {
             'Accept': 'application/json',
             'X-CSRF-TOKEN': '{{ csrf_token() }}'
         },
-        body: JSON.stringify({ credential_id: credentialId, device_name: nextName })
+        body: JSON.stringify({ credential_id: credentialId, device_name: nextName, current_password: currentPassword })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.success === false) {
