@@ -28,12 +28,12 @@ class ReleaseNotificationDeliveryTest extends TestCase
         $inactive = $this->makeUser('student', 10, false);
 
         $service = app(ReleaseNotificationService::class);
-        $this->assertTrue($service->announce('20261219.001', '9.1.189', ['Improved release alerts.']));
-        $this->assertFalse($service->announce('20261219.001', '9.1.189', ['Improved release alerts.']));
+        $this->assertTrue($service->announce('test-release-delivery', '9.1.189', ['Improved release alerts.']));
+        $this->assertFalse($service->announce('test-release-delivery', '9.1.189', ['Improved release alerts.']));
 
         $this->assertSame(4, Notification::query()->where('type', 'system_update')->count());
         $this->assertSame(0, Notification::query()->where('user_id', $inactive->id)->count());
-        $this->assertSame(4, DB::table('app_release_announcements')->where('release_id', '20261219.001')->value('recipient_count'));
+        $this->assertSame(4, DB::table('app_release_announcements')->where('release_id', 'test-release-delivery')->value('recipient_count'));
 
         foreach ($users as $user) {
             Auth::logout();
@@ -63,7 +63,7 @@ class ReleaseNotificationDeliveryTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        app(ReleaseNotificationService::class)->announce('20261219.002', '9.1.190');
+        app(ReleaseNotificationService::class)->announce('test-release-parent', '9.1.190');
 
         $poll = $this->actingAs($parent)->getJson(route('notifications.poll'))->assertOk();
         $poll->assertJsonCount(1, 'notifications')

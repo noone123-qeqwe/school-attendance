@@ -38,6 +38,8 @@ On the same Windows machine, the new CPU calibration selected two threads. In a 
 
 Run `python tests/python/benchmark_face_stages.py <model-directory> --calibrate` with OpenCV and NumPy installed. The benchmark generates non-biometric inputs and does not read application records. Model reload timing measures repeated in-process loading, not a cold operating-system disk cache.
 
+The Linux CI job publishes a `face-benchmark-linux` artifact. In run 50439648317, OpenCV 4.10 synthetic stage totals were 33.77 / 36.27 ms before calibration and 20.69 / 21.01 ms after selection of two threads. Each total used six runs. CPU time rose from 205.0 to 235.4 ms. Model loading was 68.03 / 99.96 ms and the final process resident set was 242.5 MiB. These are hosted-runner measurements and do not establish Android camera or end-to-end performance.
+
 Desktop browser checks used generated patterns and a mocked capture detector. The adaptive build captured three samples in 3.75 seconds. Separate MediaPipe checks on a generated pattern took 402 ms for CPU initialization and 142 ms for the first inference, compared with 128 ms and 201 ms for GPU. The next three inferences took 11–15 ms on CPU and 10–11 ms on GPU. This does not measure real-face accuracy, camera startup, end-to-end latency or battery usage. GPU timing varies substantially with the renderer and its first invocation.
 
 ## Validation and limitations
