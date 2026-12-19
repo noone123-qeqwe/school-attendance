@@ -24,6 +24,14 @@ For optional server-side matcher round-trip timings, set `FACE_MATCH_DIAGNOSTICS
 
 Use `php artisan face:performance attendance --stage=detection` for stage timings. Supported stages are `detection`, `quality`, `liveness`, `embedding` and `matching`. Times are exclusive of nested stages and summed across the request. A stage absent from a failed or early-exit request has no sample. Stage timings are returned only to the local PHP worker caller and removed before the matcher result is used. They contain no images, scores or identifiers.
 
+For an authorized connected Android device, the read-only PowerShell sampler can record system resource conditions during a test. Supply the device serial from `adb devices`.
+
+```powershell
+& .\tests\android\Measure-FaceDeviceBaseline.ps1 -Serial <device-serial> -Samples 12 -IntervalSeconds 5 -IncludeAppProcess
+```
+
+The optional app measurements cover the Smart Classroom Attendance process when Android exposes it. A null value means the measurement was unavailable or the process was absent. CPU busy and battery readings cover the whole device. The sampler does not launch the app, change device settings, access app data or collect biometric material. Run matched idle and verification sessions under comparable conditions to assess resource impact. Battery charge counters can be coarse or unavailable, and sampling itself adds overhead. These readings alone cannot attribute battery consumption to verification.
+
 ## Baseline and repeat measurements
 
 Windows CPU, OpenCV 5.1, one OpenCV thread, synthetic arrays, 30 warm runs per stage and seven model reloads. Values are median / p95 in milliseconds. The second run used the same server implementation. Differences reflect run variation and do not establish a server speedup.
