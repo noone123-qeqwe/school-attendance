@@ -2274,6 +2274,10 @@ async function startFingerprintWithIdentifier(identifier, authenticationMethod) 
 }
 
 async function startFaceVerificationLogin(identifier) {
+    var faceDiagnosticStartedAt = performance.now();
+    var finishFaceDiagnostic = function() {};
+    var faceDiagnosticOutcome = 'error';
+    var faceDiagnosticFinished = false;
     if (biometricRedirectStarted || isBioPending) return;
     var resolvedIdentifier = (identifier || (idInput ? idInput.value : '') || '').trim();
     if (!resolvedIdentifier) {
@@ -2325,6 +2329,9 @@ async function startFaceVerificationLogin(identifier) {
     // Preload the local detector module/WASM while checking the database (never touches the camera).
     var guidanceWarmPromise = faceGuidanceUrl
         ? loadBioFaceGuidance(faceGuidanceUrl).then(function(mod) {
+            if (!faceDiagnosticFinished) {
+                finishFaceDiagnostic = mod.beginFaceVerificationDiagnostic?.('login', faceDiagnosticStartedAt) || function() {};
+            }
             return Promise.resolve(
                 typeof mod.acquireDetector === 'function' ? mod.acquireDetector() : mod.createDetector()
             ).then(function(detector) {
@@ -2517,6 +2524,7 @@ async function startFaceVerificationLogin(identifier) {
         var loginRes = loginFetch.response;
         var loginData = loginFetch.data;
         if (!loginRes.ok || !loginData || !loginData.success) {
+            faceDiagnosticOutcome = loginRes.status >= 500 ? 'error' : 'rejected';
             var failMsg = (loginData && loginData.message) || 'Face verification did not match. Try again in even lighting.';
             throw createWebAuthnError('FaceLoginError', failMsg, {
                 status: loginRes.status,
@@ -2524,6 +2532,7 @@ async function startFaceVerificationLogin(identifier) {
             });
         }
 
+        faceDiagnosticOutcome = 'verified';
         completeBiometricLogin(loginData);
     } catch (err) {
         if (attemptObj.id !== activeBioAttemptId || (attemptObj.signal.aborted && bioAbortReason === 'user')) return;
@@ -2563,6 +2572,9 @@ async function startFaceVerificationLogin(identifier) {
             },
             onSecondaryClick: closeBiometricModalAndFocusPassword
         });
+    } finally {
+        faceDiagnosticFinished = true;
+        finishFaceDiagnostic(attemptObj.signal.aborted && faceDiagnosticOutcome !== 'verified' ? 'cancelled' : faceDiagnosticOutcome);
     }
 }
 

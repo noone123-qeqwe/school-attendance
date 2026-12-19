@@ -1,6 +1,6 @@
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
 import { canProbeGuidanceGpu, createGuidancePerformance, probeGuidanceGpu, readFaceRuntimeCapabilities } from './face-guidance-performance.js';
-import { createFaceDiagnostics } from './face-guidance-diagnostics.js';
+import { createFaceDiagnostics, createFaceVerificationDiagnostics } from './face-guidance-diagnostics.js';
 
 let runtimePromise = null;
 let detectorPromise = null;
@@ -11,6 +11,11 @@ let gpuProbeRejected = false;
 const adaptiveGuidanceEnabled = import.meta.env.VITE_FACE_GUIDANCE_ADAPTIVE === 'true';
 const diagnostics = createFaceDiagnostics(import.meta.env.VITE_FACE_GUIDANCE_DIAGNOSTICS === 'true');
 const diagnosticsEnabled = import.meta.env.VITE_FACE_GUIDANCE_DIAGNOSTICS === 'true';
+const verificationDiagnostics = createFaceVerificationDiagnostics(diagnosticsEnabled);
+
+export function beginFaceVerificationDiagnostic(kind, startedAt) { return verificationDiagnostics.begin(kind, startedAt); }
+export function getFaceVerificationDiagnostics() { return verificationDiagnostics.snapshot(); }
+export function clearFaceVerificationDiagnostics() { verificationDiagnostics.clear(); }
 
 export function getFaceGuidanceDiagnostics() { return diagnostics.snapshot(); }
 export function clearFaceGuidanceDiagnostics() { diagnostics.clear(); }

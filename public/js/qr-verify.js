@@ -630,7 +630,7 @@ function requestLocation(options) {
     }, GPS_TIMEOUT_MS);
 }
 
-async function submitAttendance(payload, signal) {
+async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}) {
     var token = QR_TOKEN;
     var isFace = (payload && payload.biometric_method === 'face');
 
@@ -647,7 +647,7 @@ async function submitAttendance(payload, signal) {
 
     var gpsMaxAgeMs = isFace ? 6000 : 10000;
     var freshResult = requiresGps ? await getFreshStablePosition(signal, { maxAgeMs: gpsMaxAgeMs }) : null;
-    if (signal?.aborted) return;
+    if (signal?.aborted) { finishFaceDiagnostic('cancelled'); return; }
     var freshPosition = freshResult?.position || null;
 
     if (requiresGps && (!freshPosition || !freshPosition.coords ||
@@ -659,7 +659,7 @@ async function submitAttendance(payload, signal) {
         (Math.abs(freshPosition.coords.latitude) < 0.0001 && Math.abs(freshPosition.coords.longitude) < 0.0001) ||
         !Number.isFinite(freshPosition.coords.accuracy) ||
         freshPosition.coords.accuracy <= 0 || freshPosition.coords.accuracy > GPS_MAX_ACCEPTABLE_ACCURACY)) {
-        if (isFace) resetFaceSubmission();
+        if (isFace) { finishFaceDiagnostic('error'); resetFaceSubmission(); }
         var failAcc = freshPosition?.coords?.accuracy ?? freshResult?.bestRawAccuracy;
         var failMsg = freshResult?.reason === 'permission_denied'
             ? 'Location permission is denied. Allow location access in your browser settings and retry.'
@@ -738,6 +738,7 @@ async function submitAttendance(payload, signal) {
         try {
             response = JSON.parse(xhr2.responseText);
         } catch (e) {
+            finishFaceDiagnostic('error');
             var fallbackErrMsg = xhr2.status === 419
                 ? 'Your session expired. Refresh this page and try again.'
                 : (xhr2.status === 429
@@ -748,6 +749,9 @@ async function submitAttendance(payload, signal) {
             return;
         }
 
+        finishFaceDiagnostic(xhr2.status === 200 && response?.success
+            ? (response.face_verified ? 'verified' : 'already_recorded')
+            : (xhr2.status >= 500 ? 'error' : 'rejected'));
         if (response && response.gps_config) {
             syncGeofenceConfig(response.gps_config);
         }
@@ -829,10 +833,12 @@ async function submitAttendance(payload, signal) {
         }
     };
     xhr2.onerror = function() {
+        finishFaceDiagnostic('error');
         if (isFace) handleFaceError('Network error while clocking in. Please try again.');
         else showFpError('Network error while clocking in. Please try again.');
     };
     xhr2.onabort = function() {
+        finishFaceDiagnostic('cancelled');
         fingerprintInProgress = false;
         faceSubmitting = false;
     };
@@ -969,6 +975,8 @@ function showFaceIntro() {
 
 async function startFaceScan() {
     if (faceSubmitting) return;
+    const faceDiagnosticStartedAt = performance.now();
+    let finishFaceDiagnostic = () => {};
     showFaceIntro();
     const attempt = new AbortController();
     faceAttempt = attempt;
@@ -1002,10 +1010,15 @@ async function startFaceScan() {
 
         // Overlap camera initialization, MediaPipe detector startup, and challenge fetch.
         const devKey = typeof window.getOrCreateDeviceKey === 'function' ? window.getOrCreateDeviceKey() : '';
-        const guidanceReady = loadFaceGuidance().then(async mod => ({
-            guidance: mod,
-            detector: await (typeof mod.acquireDetector === 'function' ? mod.acquireDetector() : mod.createDetector()),
-        }));
+        const guidanceReady = loadFaceGuidance().then(async mod => {
+            finishFaceDiagnostic = mod.beginFaceVerificationDiagnostic?.('attendance', faceDiagnosticStartedAt) || (() => {});
+            if (signal.aborted) finishFaceDiagnostic('cancelled');
+            else signal.addEventListener('abort', () => finishFaceDiagnostic('cancelled'), { once: true });
+            return {
+                guidance: mod,
+                detector: await (typeof mod.acquireDetector === 'function' ? mod.acquireDetector() : mod.createDetector()),
+            };
+        });
         const optionsReady = fetch(__QR_CFG__.routes?.verifyOptions || '/qr/verify-options', {
             method: 'POST',
             credentials: 'same-origin',
@@ -1110,8 +1123,9 @@ async function startFaceScan() {
             face_challenge: challenge.id,
             ...framePayload,
             credential,
-        }, signal);
+        }, signal, finishFaceDiagnostic);
     } catch (error) {
+        finishFaceDiagnostic(signal.aborted ? 'cancelled' : 'error');
         if (!signal.aborted) {
             const message = error.name === 'NotAllowedError'
                 ? 'Camera or device permission was declined. Try again or ask your teacher for help.'
