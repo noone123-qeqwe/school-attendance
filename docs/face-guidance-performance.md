@@ -50,6 +50,16 @@ The software tests cover profile selection, GPU and CPU selection and fallback, 
 
 Before enabling the flag, validate authorized test accounts and controlled genuine, different-person and presentation-attack fixtures on representative Android devices. Check permission denial, low light, repeated attempts, model failure, CPU fallback, timing and battery behavior. Record cold and warm end-to-end median and p95, failures and crashes. Confirm the existing registrations and decision boundaries remain valid. Keep all production thresholds unchanged.
 
+For local server-side checks, `tests/python/validate_face_profiles.py` runs approved, held-out frontal sequences through the production matcher with one and two OpenCV threads. It requires genuine, impostor and spoof cases and reports aggregate outcomes, decision differences and latency. Failed detection or an unavailable model does not count as a successful spoof rejection. It does not evaluate the camera, browser delegate, or physical liveness.
+
+Keep the manifest and images outside the repository. The manifest is a JSON array whose entries contain a `label` of `genuine`, `impostor`, or `spoof`, a `references` array of one to three image paths, and a `frames` array of five distinct captured frame paths. Paths can be relative to the manifest. Use approved test subjects and presentation-attack fixtures only. Run the command with the exact deployed thresholds.
+
+```text
+python tests/python/validate_face_profiles.py <manifest.json> --models <model-directory> --threshold <deployed-match-threshold> --pad-threshold <deployed-pad-threshold>
+```
+
+The command exits unsuccessfully for missing categories, unexpected decisions or differences between the two thread configurations. Review sample coverage and false accepts and rejects separately before approving a rollout. The tool does not access the application database or save embeddings.
+
 ## Rollback
 
 Remove `VITE_FACE_GUIDANCE_ADAPTIVE` from the build environment and rebuild the frontend. Set `FACE_MATCH_THREADS=1` and restart the worker to restore single-thread server execution. Neither action requires a biometric data migration.
