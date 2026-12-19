@@ -256,6 +256,11 @@ class ProfileFacePhotoService
             return null;
         }
 
+        // Reject truncated JPEGs missing an EOI marker near the tail before GD pads missing scanlines gray.
+        if (str_starts_with($bytes, "\xFF\xD8") && !str_contains(substr($bytes, -min(2048, strlen($bytes))), "\xFF\xD9")) {
+            return null;
+        }
+
         $image = @imagecreatefromstring($bytes);
         if (!$image) {
             return null;

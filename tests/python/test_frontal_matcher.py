@@ -90,6 +90,41 @@ class FrontalMatcherTests(unittest.TestCase):
         cached["0"]["pad_score"] = .89
         self.assertFalse(self.execute(req)["match"])
 
+    def test_compare_mode_enforces_identity_uncertainty_band(self):
+        with patch.object(m, "face_feature", return_value=(self.rec.feature.return_value, (.5, .5, .4, .5))):
+            for score, expected_code, expected_match in [
+                (.362, "BIOMETRIC_MISMATCH", False),
+                (.363, "IDENTITY_UNCERTAIN", False),
+                (.3879, "IDENTITY_UNCERTAIN", False),
+                (.388, "MATCH", True),
+            ]:
+                self.rec.match.return_value = score
+                res, _ = m.handle_request(
+                    dict(self.req, mode="compare", frames_b64=[self.req["frames_b64"][0]]),
+                    self.runtime,
+                )
+                self.assertEqual(res["code"], expected_code)
+                self.assertIs(res["match"], expected_match)
+
+    def test_truncated_jpeg_and_blurry_noise_bypass_are_rejected(self):
+        ok, valid_jpg = m.cv2.imencode(".jpg", self.images[0])
+        self.assertTrue(ok)
+        raw = valid_jpg.tobytes()
+        truncated = raw[: max(10, len(raw) // 2)]
+        self.assertFalse(m._has_valid_jpeg_eoi(truncated))
+        with self.assertRaisesRegex(ValueError, "LIVE_IMAGE_UNREADABLE"):
+            m._decode_image(truncated, "LIVE")
+
+        # Synthesize a severely blurred gray face crop with added pixel noise so raw
+        # Laplacian variance exceeds 18 while denoised structural detail stays < 15.
+        rng = m.np.random.default_rng(7)
+        base = m.np.full((112, 112, 3), 128, dtype=m.np.uint8)
+        noisy_blur = m.np.clip(base.astype(m.np.int16) + rng.normal(0, 7, base.shape), 0, 255).astype(m.np.uint8)
+        raw_var = float(m.cv2.Laplacian(m.cv2.cvtColor(noisy_blur, m.cv2.COLOR_BGR2GRAY), m.cv2.CV_64F).var())
+        self.assertGreater(raw_var, 18.0)
+        with self.assertRaisesRegex(ValueError, "PROFILE_IMAGE_BLURRY"):
+            m._validate_aligned_crop(noisy_blur, "PROFILE")
+
     def test_missing_duplicate_or_invalid_evidence_fails_closed(self):
         for frames in (self.req["frames_b64"][:1], self.req["frames_b64"][:4], ["QQ=="] * 5):
             self.assertFalse(self.execute(dict(self.req, frames_b64=frames))["match"])

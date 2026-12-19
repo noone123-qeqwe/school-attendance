@@ -312,7 +312,8 @@ class LiveProfileFaceMatcher
             'MATCH', 'BIOMETRIC_MISMATCH', 'PROFILE_IMAGE_UNREADABLE',
             'PROFILE_IMAGE_QUALITY', 'PROFILE_FACE_NOT_FOUND',
             'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL',
-            'PROFILE_IMAGE_BLURRY', 'LIVE_IMAGE_UNREADABLE',
+            'PROFILE_IMAGE_BLURRY', 'PROFILE_FACE_OBSTRUCTED', 'PROFILE_FACE_POSITION',
+            'LIVE_IMAGE_UNREADABLE',
             'LIVE_IMAGE_QUALITY', 'LIVE_FACE_NOT_FOUND',
             'LIVE_MULTIPLE_FACES', 'LIVE_FACE_TOO_SMALL',
             'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT', 'LIVE_FACE_TOO_CLOSE', 'LIVE_FACE_OBSTRUCTED',
@@ -328,11 +329,13 @@ class LiveProfileFaceMatcher
         $frameConsistent = ($result['frame_consistent'] ?? ($poses === null)) === true;
         $livenessPassed = $poses !== null && ($result['liveness_passed'] ?? null) === true
             && ($result['frame_count'] ?? null) === FaceAttendanceChallenge::FRAME_COUNT;
-        $cutoff = $poses === null ? $threshold : min(1.0, $threshold + 0.025);
+        $cutoff = min(1.0, $threshold + 0.025);
         $match = $result['match'] && $code === 'MATCH' && $similarity >= $cutoff
             && (!$requireConsistency || $frameConsistent) && ($poses === null || $livenessPassed);
         if ($code === 'MATCH' && !$match) {
-            $code = 'BIOMETRIC_MISMATCH';
+            $code = ($similarity >= $threshold && (!$requireConsistency || $frameConsistent) && ($poses === null || $livenessPassed))
+                ? 'IDENTITY_UNCERTAIN'
+                : 'BIOMETRIC_MISMATCH';
         }
 
         return [
@@ -375,6 +378,9 @@ class LiveProfileFaceMatcher
         if (!is_string($bytes) || strlen($bytes) < 1024 || strlen($bytes) > 2 * 1024 * 1024) {
             return null;
         }
+        if (str_starts_with($bytes, "\xFF\xD8") && !str_contains(substr($bytes, -min(2048, strlen($bytes))), "\xFF\xD9")) {
+            return null;
+        }
 
         $size = @getimagesizefromstring($bytes);
         if (!is_array($size) || !in_array($size['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)
@@ -403,7 +409,8 @@ class LiveProfileFaceMatcher
             'MATCH' => 'Face samples matched your registered face profile.',
             'NO_PROFILE_PHOTO', 'PROFILE_IMAGE_UNREADABLE', 'PROFILE_FACE_NOT_FOUND' =>
                 'Your face profile is unavailable or has no clear face. Register your face again in Settings > Biometrics > Face registration.',
-            'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY', 'PROFILE_IMAGE_QUALITY' =>
+            'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY', 'PROFILE_IMAGE_QUALITY',
+            'PROFILE_FACE_OBSTRUCTED', 'PROFILE_FACE_POSITION' =>
                 'Your face profile needs clear camera captures. Register your face again in Settings > Biometrics > Face registration.',
             'LIVE_FACE_NOT_FOUND' => 'Place your face inside the oval and look at the camera.',
             'LIVE_FACE_TOO_SMALL' => 'Move closer to the camera and try again.',

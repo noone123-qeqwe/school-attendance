@@ -265,6 +265,26 @@ class FaceMatcherOptimizationTest extends TestCase
             $this->assertTrue($res2['match']);
             $this->assertSame($emitted, $payloads[1]['reference_embeddings']);
             $this->assertArrayNotHasKey('references_b64', $payloads[1]);
+
+            // Direct compare enforces the 0.025 uncertainty band and rejects truncated JPEGs.
+            $this->mock(FaceMatcherProcess::class, function (MockInterface $mock): void {
+                $mock->shouldReceive('run')->once()->andReturn([
+                    'match' => true,
+                    'code' => 'MATCH',
+                    'similarity' => 0.375,
+                    'frame_count' => 1,
+                    'frame_consistent' => true,
+                ]);
+            });
+            $uncertain = $matcher->compare($student, 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(400)));
+            $this->assertFalse($uncertain['match']);
+            $this->assertSame('IDENTITY_UNCERTAIN', $uncertain['code']);
+
+            $truncatedJpg = substr($this->makeJpeg(401), 0, 1200);
+            $this->assertNull(app(ProfileFacePhotoService::class)->normalizeForMatching($truncatedJpg));
+            $truncatedRes = $matcher->compare($student, 'data:image/jpeg;base64,' . base64_encode($truncatedJpg));
+            $this->assertFalse($truncatedRes['match']);
+            $this->assertSame('INVALID_LIVE_FRAME', $truncatedRes['code']);
         } finally {
             @unlink($dummy);
         }

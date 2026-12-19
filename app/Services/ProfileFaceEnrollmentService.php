@@ -99,7 +99,7 @@ class ProfileFaceEnrollmentService
             $allowedCodes = [
                 'PROFILE_IMAGE_UNREADABLE', 'PROFILE_IMAGE_QUALITY', 'PROFILE_FACE_NOT_FOUND',
                 'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY',
-                'MATCHER_UNAVAILABLE',
+                'PROFILE_FACE_OBSTRUCTED', 'PROFILE_FACE_POSITION', 'MATCHER_UNAVAILABLE',
             ];
             if (!in_array($code, $allowedCodes, true)) {
                 $code = 'MATCHER_UNAVAILABLE';
@@ -126,6 +126,10 @@ class ProfileFaceEnrollmentService
                 'Your face is too small in this photo. Move closer or crop so your face is clearly visible.',
             'PROFILE_IMAGE_BLURRY' =>
                 'This photo is too blurry for face matching. Choose a sharper photo with good lighting.',
+            'PROFILE_FACE_OBSTRUCTED' =>
+                'Keep both eyes, your nose, and your mouth clearly visible without obstructions.',
+            'PROFILE_FACE_POSITION' =>
+                'Center your whole face inside the photo frame without cropping the edges.',
             default =>
                 'Face-photo checks are temporarily unavailable. Please retry later.',
         };

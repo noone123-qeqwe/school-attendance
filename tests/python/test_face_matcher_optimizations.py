@@ -180,6 +180,59 @@ class FaceMatcherOptimizationTests(unittest.TestCase):
                 matcher.detect_primary_face(img, det, "LIVE", size_state=state, fast_max_side=320)
             self.assertEqual(dm.call_count, 1)
 
+    def test_precise_liveness_detection_uses_full_resolution_even_when_fast_score_is_high(self):
+        if matcher.np is None:
+            self.skipTest("NumPy not installed")
+        np = matcher.np
+        img = np.zeros((640, 640, 3), dtype=np.uint8)
+        full_face = [np.array([10, 10, 100, 100] + [0] * 10 + [0.95], dtype=np.float32)]
+        det = mock.MagicMock()
+        state = [None]
+
+        with mock.patch.object(matcher, "_detect_at_scale", return_value=full_face) as detect:
+            face, _, _ = matcher.detect_primary_face(
+                img,
+                det,
+                "LIVE",
+                size_state=state,
+                fast_max_side=320,
+                require_precise_landmarks=True,
+            )
+
+        self.assertEqual(detect.call_count, 1, "liveness must use one full-resolution landmark detection")
+        detect.assert_called_once_with(img, det, 1.0, 640, 640, state)
+        self.assertAlmostEqual(float(face[0]), 10.0, places=3)
+
+    def test_attendance_frame_inspection_requires_precise_landmarks(self):
+        with mock.patch.object(matcher, "_decode_image", return_value=object()), mock.patch.object(
+            matcher, "detect_primary_face", side_effect=ValueError("LIVE_FACE_NOT_FOUND")
+        ) as detect:
+            with self.assertRaisesRegex(ValueError, "LIVE_FACE_NOT_FOUND"):
+                matcher.inspect_attendance_frame(b"frame", mock.MagicMock(), mock.MagicMock(), fast_max_side=320)
+
+        self.assertIs(detect.call_args.kwargs.get("require_precise_landmarks"), True)
+
+    def test_attendance_motion_accepts_natural_ordered_turns_and_rejects_missing_turn(self):
+        poses = ["front", "left", "right", "up", "down"]
+        measured = [
+            (0.00, 0.50), (0.01, 0.50),
+            (0.00, 0.50), (0.19, 0.50), (0.20, 0.51),
+            (0.01, 0.50), (-0.19, 0.50), (-0.20, 0.49),
+            (0.00, 0.50), (0.00, 0.35), (0.01, 0.36),
+            (0.00, 0.50), (0.00, 0.65), (-0.01, 0.64),
+        ]
+        box = (0.5, 0.5, 0.4, 0.5)
+        samples = [
+            (pose, box, 0.98, "feature", DummyPixels(index * 10))
+            for index, pose in enumerate(measured)
+        ]
+
+        self.assertTrue(matcher.attendance_motion(samples, poses))
+
+        missing_left_turn = list(samples)
+        missing_left_turn[3] = ((0.08, 0.50), box, 0.98, "feature", DummyPixels(30))
+        self.assertFalse(matcher.attendance_motion(missing_left_turn, poses))
+
     def test_thumb_roundtrip_and_precomputed_attendance_skips_streamed_frames(self):
         if matcher.np is None:
             self.skipTest("NumPy not installed")

@@ -210,16 +210,30 @@ def _get_clahe():
     return _CLAHE
 
 
+def _has_valid_jpeg_eoi(raw_bytes):
+    """Reject truncated JPEG streams missing an End-Of-Image marker near the tail."""
+    if len(raw_bytes) >= 2 and raw_bytes[:2] == b"\xff\xd8":
+        tail = raw_bytes[-min(2048, len(raw_bytes)):]
+        return b"\xff\xd9" in tail
+    return True
+
+
 def _decode_image(source, kind):
+    raw_bytes = None
     if isinstance(source, (bytes, bytearray, memoryview)):
-        if np is None:
-            raise RuntimeError("NumPy unavailable")
-        arr = np.frombuffer(source, dtype=np.uint8)
-        image = cv2.imdecode(arr, cv2.IMREAD_COLOR) if arr.size > 0 else None
+        raw_bytes = bytes(source)
     elif isinstance(source, str):
-        image = cv2.imread(source, cv2.IMREAD_COLOR)
-    else:
-        image = None
+        try:
+            with open(source, "rb") as handle:
+                raw_bytes = handle.read()
+        except OSError:
+            raw_bytes = None
+    if raw_bytes is None or not raw_bytes or not _has_valid_jpeg_eoi(raw_bytes):
+        raise ValueError(f"{kind}_IMAGE_UNREADABLE")
+    if np is None:
+        raise RuntimeError("NumPy unavailable")
+    arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+    image = cv2.imdecode(arr, cv2.IMREAD_COLOR) if arr.size > 0 else None
     if image is None:
         raise ValueError(f"{kind}_IMAGE_UNREADABLE")
     height, width = image.shape[:2]
@@ -456,14 +470,15 @@ def _unscale_face(face, det_scale):
 
 
 @timed_stage("detection")
-def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=None):
+def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=None, require_precise_landmarks=False):
     """Detect a single face using optional two-stage fast->full YuNet detection."""
     height, width = image.shape[:2]
     max_side = max(width, height)
 
-    # For centered live captures, try YuNet's native smaller window first and fall
-    # back to full resolution whenever confidence is below 0.92 or no face is found.
-    if kind == "LIVE" and fast_max_side and max_side > fast_max_side:
+    # A high face-detection score does not guarantee that eye and mouth landmarks
+    # are precise enough for small liveness movements. Use the full frame whenever
+    # the caller relies on those landmarks to verify a challenge.
+    if kind == "LIVE" and fast_max_side and max_side > fast_max_side and not require_precise_landmarks:
         fast_scale = float(fast_max_side) / max_side
         fast_faces = _detect_at_scale(image, detector, fast_scale, width, height, size_state)
         if fast_faces is not None and len(fast_faces) > 1:
@@ -508,28 +523,72 @@ def scale_invariant_blur_variance(gray_crop):
     return float(cv2.Laplacian(sample, cv2.CV_64F).var())
 
 
+def denoised_aligned_blur_variance(aligned_gray):
+    """Measure aligned facial detail after suppressing single-pixel noise/JPEG ringing."""
+    smoothed = cv2.GaussianBlur(aligned_gray, (5, 5), 1.10)
+    return float(cv2.Laplacian(smoothed, cv2.CV_64F).var())
+
+
+def _validate_aligned_crop(aligned, kind):
+    """Enforce consistent focus (noise-resistant) and landmark-region visibility across modes."""
+    aligned_gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
+    if aligned_gray.shape != (112, 112):
+        raise RuntimeError("Incompatible SFace alignment")
+    focus = float(cv2.Laplacian(aligned_gray, cv2.CV_64F).var())
+    if focus < 18.0 or denoised_aligned_blur_variance(aligned_gray) < 15.0:
+        raise ValueError(f"{kind}_IMAGE_BLURRY")
+    # Look for completely featureless or clipped landmark regions. Never
+    # classify glasses or skin colour. These regions are not recognition crops.
+    for region in (aligned_gray[46:57, 28:49], aligned_gray[46:57, 63:84], aligned_gray[85:97, 34:78]):
+        if region.std() < 4 or np.mean((region < 5) | (region > 250)) > .85:
+            raise ValueError(f"{kind}_FACE_OBSTRUCTED")
+    return aligned_gray, focus
+
+
+def _check_landmark_geometry(face, x, y, w, h, kind):
+    """Validate all 5 YuNet landmarks lie inside the face box with valid eye/mouth geometry."""
+    if not all(x <= float(px) <= x + w and y <= float(py) <= y + h
+               for px, py in zip(face[4:14:2], face[5:14:2])):
+        raise ValueError(f"{kind}_FACE_OBSTRUCTED")
+    left, right = sorted([(float(face[4]), float(face[5])), (float(face[6]), float(face[7]))])
+    dx, dy = right[0] - left[0], right[1] - left[1]
+    eye_length = math.hypot(dx, dy)
+    if eye_length < 16 or abs(dy / eye_length) > 0.33:
+        raise ValueError("LIVE_POSE_MISMATCH" if kind == "LIVE" else f"{kind}_IMAGE_QUALITY")
+    ex, ey = (left[0] + right[0]) / 2, (left[1] + right[1]) / 2
+    nx, ny = float(face[8]) - ex, float(face[9]) - ey
+    mx, my = (float(face[10]) + float(face[12])) / 2 - ex, (float(face[11]) + float(face[13])) / 2 - ey
+    mouth_height = (my * dx - mx * dy) / eye_length
+    if mouth_height < 12:
+        raise ValueError("LIVE_POSE_MISMATCH" if kind == "LIVE" else f"{kind}_IMAGE_QUALITY")
+    return ((nx * dx + ny * dy) / eye_length ** 2, (ny * dx - nx * dy) / eye_length / mouth_height)
+
+
 @timed_stage("quality")
 def face_feature(image_source, detector, recognizer, kind, include_pose=False, size_state=None):
     image = _decode_image(image_source, kind)
     face, width, height = detect_primary_face(image, detector, kind, size_state=size_state)
     x, y, w, h = map(float, face[:4])
-    if w < 60 or h < 60:
+    min_w_ratio, min_h_ratio = (0.23, 0.27) if kind == "LIVE" else (0.16, 0.18)
+    if min(w, h) < 65 or w < width * min_w_ratio or h < height * min_h_ratio:
         raise ValueError(f"{kind}_FACE_TOO_SMALL")
+    if x < 0 or y < 0 or x + w > width or y + h > height:
+        raise ValueError(f"{kind}_FACE_POSITION")
 
     x0, y0 = max(0, int(x)), max(0, int(y))
     x1, y1 = min(width, math.ceil(x + w)), min(height, math.ceil(y + h))
     if x1 - x0 >= 32 and y1 - y0 >= 32:
         native_gray = cv2.cvtColor(image[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
         mean, contrast = float(native_gray.mean()), float(native_gray.std())
-        if mean < 32 or mean > 235 or contrast < 11:
+        if mean < 45 or mean > 225 or contrast < 13:
             raise ValueError("LIVE_IMAGE_LIGHTING" if kind == "LIVE" else f"{kind}_IMAGE_QUALITY")
         if scale_invariant_blur_variance(native_gray) < 20.0:
             raise ValueError(f"{kind}_IMAGE_BLURRY")
 
+    _check_landmark_geometry(face, x, y, w, h, kind)
+
     aligned = recognizer.alignCrop(image, face)
-    aligned_gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
-    if float(cv2.Laplacian(aligned_gray, cv2.CV_64F).var()) < 18.0:
-        raise ValueError(f"{kind}_IMAGE_BLURRY")
+    _validate_aligned_crop(aligned, kind)
 
     # Apply identical luminance normalization to enrollment and live crops. This
     # helps SFace compare faces captured under different indoor lighting while
@@ -571,7 +630,14 @@ def _score_pad_crop(pad_crop_128, pad):
 def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast_max_side=None):
     """Phase 1: detect, validate quality & pose, and return compact PAD/aligned crops."""
     image = _decode_image(source, "LIVE")
-    face, width, height = detect_primary_face(image, detector, "LIVE", size_state=size_state, fast_max_side=fast_max_side)
+    face, width, height = detect_primary_face(
+        image,
+        detector,
+        "LIVE",
+        size_state=size_state,
+        fast_max_side=fast_max_side,
+        require_precise_landmarks=True,
+    )
     x, y, w, h = map(float, face[:4])
     if min(w, h) < 65 or w < width * 0.23 or h < height * 0.27:
         raise ValueError("LIVE_FACE_TOO_SMALL")
@@ -589,24 +655,7 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
     if scale_invariant_blur_variance(gray) < 20.0:
         raise ValueError("LIVE_IMAGE_BLURRY")
 
-    if not all(x <= float(px) <= x+w and y <= float(py) <= y+h
-               for px, py in zip(face[4:14:2], face[5:14:2])):
-        raise ValueError("LIVE_FACE_OBSTRUCTED")
-
-    # Order eyes in the unmirrored image. Use the perpendicular eye axis
-    # and mouth height to measure a change in pitch relative to the front view.
-    left, right = sorted([(float(face[4]), float(face[5])), (float(face[6]), float(face[7]))])
-    dx, dy = right[0] - left[0], right[1] - left[1]
-    eye_length = math.hypot(dx, dy)
-    if eye_length < 16 or abs(dy / eye_length) > 0.33:
-        raise ValueError("LIVE_POSE_MISMATCH")
-    ex, ey = (left[0] + right[0]) / 2, (left[1] + right[1]) / 2
-    nx, ny = float(face[8]) - ex, float(face[9]) - ey
-    mx, my = (float(face[10]) + float(face[12])) / 2 - ex, (float(face[11]) + float(face[13])) / 2 - ey
-    mouth_height = (my * dx - mx * dy) / eye_length
-    if mouth_height < 12:
-        raise ValueError("LIVE_POSE_MISMATCH")
-    pose = ((nx * dx + ny * dy) / eye_length ** 2, (ny * dx - nx * dy) / eye_length / mouth_height)
+    pose = _check_landmark_geometry(face, x, y, w, h, "LIVE")
 
     pad_crop = cv2.resize(crop, (128, 128))
     aligned = recognizer.alignCrop(image, face)
@@ -1057,8 +1106,10 @@ def _run_compare_pipeline(live_sources, ref_embeddings_b64, ref_sources, runtime
     if not frame_consistent:
         out = build_result(False, "LIVE_FRAME_INCONSISTENT", similarity, frame_count, False)
     else:
-        matched = all(value >= threshold for value in similarities)
-        out = build_result(matched, "MATCH" if matched else "BIOMETRIC_MISMATCH", similarity, frame_count, True)
+        cutoff = min(1.0, threshold + 0.025)
+        matched = all(value >= cutoff for value in similarities)
+        code = "MATCH" if matched else ("IDENTITY_UNCERTAIN" if similarity >= threshold else "BIOMETRIC_MISMATCH")
+        out = build_result(matched, code, similarity, frame_count, True)
     if emitted is not None:
         out["computed_reference_embeddings"] = emitted
     return out
@@ -1095,17 +1146,7 @@ def _frontal_frame(source, detector, recognizer, state):
         raise ValueError("LIVE_FACE_TOO_CLOSE")
     if abs(pose[0]) > 0.18 or not 0.32 <= pose[1] <= 0.76:
         raise ValueError("LIVE_POSE_MISMATCH")
-    gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
-    if gray.shape != (112, 112):
-        raise RuntimeError("Incompatible SFace alignment")
-    focus = float(cv2.Laplacian(gray, cv2.CV_64F).var())
-    if focus < 18.0:
-        raise ValueError("LIVE_IMAGE_BLURRY")
-    # Look for completely featureless or clipped landmark regions. Never
-    # classify glasses or skin colour. These regions are not recognition crops.
-    for region in (gray[46:57, 28:49], gray[46:57, 63:84], gray[85:97, 34:78]):
-        if region.std() < 4 or np.mean((region < 5) | (region > 250)) > .85:
-            raise ValueError("LIVE_FACE_OBSTRUCTED")
+    gray, focus = _validate_aligned_crop(aligned, "LIVE")
     return pose, box, pad_crop, aligned, gray, focus
 
 
