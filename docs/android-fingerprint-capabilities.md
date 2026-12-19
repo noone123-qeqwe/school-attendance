@@ -62,6 +62,12 @@ connected. Physical fingerprint authentication, sensor technology coverage
 and a production-signed APK update remain unverified.
 The existing downloadable APK has not been replaced with a debug-signed build.
 
+The opt-in probe now creates and checks its disposable key through the same
+`AndroidBiometricKeyPolicy` used for account enrollment. The latest local
+Android build, lint, unit and capability checks passed. The authentication
+regression run passed 36 PHP tests and 31 device-capability JavaScript tests.
+These software checks do not establish physical fingerprint authentication.
+
 ## Implementation report
 
 1. The earlier detection combined sensor presence, enrollment and general biometric availability.

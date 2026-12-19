@@ -6,24 +6,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.hardware.fingerprint.FingerprintManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
-import com.school.attendance.MainActivity;
+import com.school.attendance.biometrics.enrollment.AndroidBiometricKeyPolicy;
 import com.school.attendance.biometrics.enrollment.AndroidFingerprintCapabilities;
 import com.school.attendance.biometrics.enrollment.AndroidFingerprintVerifier;
 import com.school.attendance.biometrics.enrollment.EnrollmentErrorCode;
 import org.json.JSONObject;
 
 import java.security.KeyPair;
-import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.Signature;
-import java.security.spec.ECGenParameterSpec;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -105,20 +100,9 @@ public final class FingerprintProbeInstrumentation extends Instrumentation {
         store.load(null);
         CancellationSignal cancellation = new CancellationSignal();
         try {
-            KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
-                    .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
-                    .setDigests(KeyProperties.DIGEST_SHA256).setUserAuthenticationRequired(true)
-                    .setInvalidatedByBiometricEnrollment(true);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-                spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
-            else spec.setUserAuthenticationValidityDurationSeconds(-1);
-            KeyPairGenerator generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
-            generator.initialize(spec.build());
-            KeyPair key = generator.generateKeyPair();
-            // Apply the production key policy without relaxing it for emulators.
-            java.lang.reflect.Method policy = MainActivity.class.getDeclaredMethod("isBiometricKey", java.security.PrivateKey.class);
-            policy.setAccessible(true);
-            if (!Boolean.TRUE.equals(policy.invoke(null, key.getPrivate())))
+            // Use the same key creation and policy as account enrollment.
+            KeyPair key = AndroidBiometricKeyPolicy.generate(alias);
+            if (!AndroidBiometricKeyPolicy.accepts(key.getPrivate()))
                 throw new SecurityException("Production hardware-backed key policy not satisfied");
             Signature signature = Signature.getInstance("SHA256withECDSA");
             signature.initSign(key.getPrivate());
