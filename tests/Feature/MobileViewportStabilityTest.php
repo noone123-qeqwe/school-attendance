@@ -149,8 +149,10 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertStringContainsString('html.oc-vh-locked.oc-scroll-page > body', $sharedCss);
         $this->assertStringContainsString('height: var(--oc-usable-h,', $sharedCss);
         $this->assertStringContainsString('.oc-sys-nav-scrim', $sharedCss);
-        $this->assertStringContainsString('rgba(8, 6, 8, 0.22)', $sharedCss);
-        $this->assertStringContainsString('blur(8px)', $sharedCss);
+        $this->assertMatchesRegularExpression(
+            '/html:is\(\.oc-edge-to-edge, \.oc-vh-locked\)\.oc-has-sab:not\(\.oc-kb-open\)[^{]*\.oc-sys-nav-scrim\s*\{[^}]*background:\s*rgba\(0, 0, 0, 0\.10\);[^}]*backdrop-filter:\s*none;/s',
+            $sharedCss
+        );
         $this->assertStringContainsString('.oc-sys-nav-ripple', $sharedCss);
         $this->assertStringContainsString('.oc-sys-status-scrim', $sharedCss);
         $this->assertStringContainsString('.oc-transient-bars', $sharedCss);
@@ -172,10 +174,17 @@ class MobileViewportStabilityTest extends TestCase
         $this->assertIsString($sidebarCss);
         $this->assertStringContainsString('html:is(.oc-native-app, .oc-edge-to-edge)', $sidebarCss);
 
-        // Zero 100dvh fallbacks remain in public CSS stylesheets (100dvh shifts layout on system/browser bar changes)
+        // Mobile login scrolls with the keyboard. Other shells retain stable heights.
         foreach (glob(public_path('css/*.css')) ?: [] as $stylesheetPath) {
             $cssContent = file_get_contents($stylesheetPath);
             $this->assertIsString($cssContent);
+            if (basename($stylesheetPath) === 'auth-login.css') {
+                $this->assertMatchesRegularExpression(
+                    '/html\.login-page[^{}]*\{[^}]*height:\s*auto;[^}]*min-height:\s*100vh;[^}]*min-height:\s*100dvh;/s',
+                    $cssContent
+                );
+                continue;
+            }
             $this->assertStringNotContainsString('100dvh', $cssContent, basename($stylesheetPath) . ' must not use dynamic 100dvh');
         }
 

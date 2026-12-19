@@ -120,14 +120,15 @@ class FaceMatcherOptimizationTests(unittest.TestCase):
             model_path = tf.name
         try:
             rt = matcher.MatcherRuntime()
-            with mock.patch.object(matcher.cv2, "FaceDetectorYN") as det_cls:
+            with mock.patch.object(matcher.cv2, "FaceDetectorYN") as det_cls, \
+                 mock.patch.object(matcher.time, "monotonic", return_value=1000) as clock:
                 det_cls.create.side_effect = [mock.MagicMock(name="d1"), mock.MagicMock(name="d2")]
                 d1, _ = rt.detector(model_path)
                 d1_again, _ = rt.detector(model_path)
                 self.assertIs(d1, d1_again)
                 self.assertEqual(det_cls.create.call_count, 1)
 
-                rt._last_used -= 400
+                clock.return_value = 1400
                 rt.maybe_unload(300)
                 d2, _ = rt.detector(model_path)
                 self.assertIsNot(d1, d2)
