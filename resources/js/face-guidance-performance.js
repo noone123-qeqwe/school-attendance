@@ -56,6 +56,11 @@ export function createGuidancePerformance(capabilities = {}, readRuntime = () =>
         interval(selecting) {
             return selecting ? 125 : profile === 'lightweight' ? 240 : profile === 'balanced' ? 165 : 125;
         },
+        // Between captured samples, keep checking the face while avoiding
+        // unnecessary inference on constrained devices. Selection stays at 125 ms.
+        idleInterval() {
+            return profile === 'lightweight' ? 500 : profile === 'balanced' ? 350 : 280;
+        },
     };
 }
 

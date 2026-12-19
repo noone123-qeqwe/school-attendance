@@ -8,15 +8,18 @@ test('profiles adapt to measured cost and preserve selection cadence', () => {
     assert.equal(low.profile, 'lightweight');
     assert.equal(low.interval(false), 240);
     assert.equal(low.interval(true), 125);
+    assert.equal(low.idleInterval(), 500);
     const high = createGuidancePerformance({ hardwareConcurrency: 8, deviceMemory: 8 });
     for (let i = 0; i < 3; i++) high.observe(20);
     assert.equal(high.profile, 'high');
+    assert.equal(high.idleInterval(), 280);
     for (let i = 0; i < 12; i++) high.observe(130);
     assert.equal(high.profile, 'lightweight');
     const unknown = createGuidancePerformance({});
     unknown.observe(NaN);
     unknown.observe(30);
     assert.equal(unknown.profile, 'balanced');
+    assert.equal(unknown.idleInterval(), 350);
 });
 
 test('native pressure and camera rate constrain guidance without changing capture cadence', () => {

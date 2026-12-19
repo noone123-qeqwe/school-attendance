@@ -421,7 +421,11 @@ export async function captureSequence({
                     }
                 }
             }
-            const interval = !best && nextSample > now ? Math.min(280, nextSample - now) : (performanceProfile?.interval(!!best) ?? 125);
+            // Only reduce work in the gap after a usable sample. Reacquisition,
+            // quality failures and candidate selection retain their existing cadence.
+            const idleInterval = !sample.message && frames.length && performanceProfile
+                ? performanceProfile.idleInterval() : 280;
+            const interval = !best && nextSample > now ? Math.min(idleInterval, nextSample - now) : (performanceProfile?.interval(!!best) ?? 125);
             await waitWithSignal(Math.max(40, interval - (performance.now() - now)), signal);
         }
         if (performance.now() >= deadline) throw new Error('The camera check expired. Try again.');

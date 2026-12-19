@@ -31,7 +31,8 @@ const page = `<!doctype html><meta charset="utf-8"><title>Face guidance test</ti
 const profile = new URL(location.href).searchParams.get('profile');
 Object.defineProperty(navigator, 'hardwareConcurrency', { value: profile === 'low' ? 2 : 8 });
 Object.defineProperty(navigator, 'deviceMemory', { value: profile === 'low' ? 2 : 8 });
-let lastGuide = '', stream, detector, mod, timer;
+let lastGuide = '', stream, detector, mod, timer, blankUntil = 0, interrupted = false, resets = 0;
+const progress = [];
 try {
   window.__faceSmokeStage = 'loading module';
   mod = await import(profile === 'baseline' ? '/guidance-baseline.js' : '/guidance.js');
@@ -40,7 +41,7 @@ try {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 640;
   const ctx = canvas.getContext('2d');
   const draw = () => {
-    if (profile === 'cancel') { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, 640, 640); }
+    if (profile === 'cancel' || performance.now() < blankUntil) { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, 640, 640); }
     else ctx.drawImage(image, 0, 0);
   };
   draw(); timer = setInterval(draw, 33); stream = canvas.captureStream(30);
@@ -55,9 +56,16 @@ try {
   try {
     const frames = await mod.captureSequence({ video, canvas: document.createElement('canvas'), detector,
       poses: Array(5).fill('front'), signal: controller.signal, expiresIn: 30, startedAt: start,
-      onGuide: message => { lastGuide = message; }, onProgress: () => {} });
+      onGuide: message => { lastGuide = message; },
+      onProgress: count => {
+        progress.push(count);
+        if (profile === 'reacquire' && count === 2 && !interrupted) {
+          interrupted = true; blankUntil = performance.now() + 2500;
+        }
+      },
+      onChunk: () => {}, onReset: () => { resets++; } });
     window.__faceSmokeResult = { profile, frames: frames.length, elapsedMs: Math.round(performance.now() - start),
-      diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide };
+      diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide, resets, progress };
   } catch (error) {
     if (profile === 'cancel' && controller.signal.aborted && error.name === 'AbortError') {
       window.__faceSmokeResult = { profile, cancelled: true, diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide };
@@ -157,14 +165,15 @@ try {
         const file = join(profileDir, 'DevToolsActivePort');
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
-    for (const profile of ['baseline', 'low', 'high', 'cancel']) {
+    for (const profile of ['baseline', 'low', 'high', 'reacquire', 'cancel']) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
         const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json();
         const result = await evaluate(target.webSocketDebuggerUrl);
         console.log(JSON.stringify(result));
         await fetch(`http://127.0.0.1:${debugPort}/json/close/${target.id}`);
         const passed = profile === 'cancel' ? result.cancelled && result.diagnostics?.completed === 0
-            : result.frames === 5 && result.diagnostics?.completed === 1;
+            : result.frames === 5 && result.diagnostics?.completed === 1 &&
+                (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0)));
         if (result.error || !passed) {
             throw new Error(`Real MediaPipe capture failed for ${profile}.`);
         }
