@@ -3121,6 +3121,13 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
         toast.replaceChildren();
 
+        if (cleanTitle === 'Smart Attendance installed') {
+            toast.textContent = cleanSub ? `${cleanTitle}. ${cleanSub}` : cleanTitle;
+            toast.className = 'pwa-network-toast pwa-toast-text show';
+            networkToastTimer = setTimeout(hideNetworkToast, 2000);
+            return;
+        }
+
         const iconWrap = document.createElement('span');
         iconWrap.className = 'pwa-nt-icon';
         iconWrap.setAttribute('aria-hidden', 'true');
