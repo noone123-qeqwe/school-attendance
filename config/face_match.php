@@ -8,11 +8,13 @@ return [
     'daemon_socket' => env('FACE_MATCH_DAEMON_SOCKET', ''),
     'daemon_idle_unload' => max(30, (int) env('FACE_MATCH_IDLE_UNLOAD', 300)),
     'threads' => (string) env('FACE_MATCH_THREADS', '1'),
+    'diagnostics' => (bool) env('FACE_MATCH_DIAGNOSTICS', false),
     'reference_cache_ttl' => max(0, (int) env('FACE_MATCH_REFERENCE_CACHE_TTL', 86400)),
     'attendance_enabled' => (bool) env('FACE_ATTENDANCE_LIVENESS_ENABLED', false),
     'attendance_pad_threshold' => env('FACE_ATTENDANCE_PAD_THRESHOLD', 0.90),
     'threshold' => (function () {
         $threshold = env('FACE_MATCH_THRESHOLD');
+
         return $threshold === null || $threshold === '' ? 0.363 : $threshold;
     })(),
 ];

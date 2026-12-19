@@ -14,10 +14,37 @@ class FaceMatcherProcess
     private const MAX_RESPONSE_BYTES = 1024 * 1024;
 
     /**
-     * @param array<string, mixed> $payload
+     * @param  array<string, mixed>  $payload
      * @return array<string, mixed>|null
      */
     public function run(array $payload, int $timeoutSeconds = 20): ?array
+    {
+        if (! config('face_match.diagnostics')) {
+            return $this->execute($payload, $timeoutSeconds);
+        }
+
+        $start = hrtime(true);
+        $result = null;
+        try {
+            return $result = $this->execute($payload, $timeoutSeconds);
+        } finally {
+            try {
+                $mode = $payload['mode'] ?? '';
+                if (is_string($mode)) {
+                    $available = $result !== null && ($result['code'] ?? '') !== 'MATCHER_UNAVAILABLE';
+                    app(FacePerformanceMetrics::class)->record($mode, (hrtime(true) - $start) / 1e6, $available);
+                }
+            } catch (\Throwable) {
+                // Instrumentation must not change the matcher result.
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>|null
+     */
+    private function execute(array $payload, int $timeoutSeconds): ?array
     {
         // A map beginning with indices 0,1 would otherwise become a JSON list.
         foreach (['frames_by_index', 'precomputed_samples'] as $field) {
@@ -26,10 +53,10 @@ class FaceMatcherProcess
             }
         }
         $encoded = json_encode($payload, JSON_UNESCAPED_SLASHES);
-        if (!is_string($encoded) || $encoded === '') {
+        if (! is_string($encoded) || $encoded === '') {
             return null;
         }
-        $line = $encoded . "\n";
+        $line = $encoded."\n";
 
         $socketPath = trim((string) config('face_match.daemon_socket', ''));
         if ($socketPath !== '' && DIRECTORY_SEPARATOR === '/' && @file_exists($socketPath)) {
@@ -50,12 +77,12 @@ class FaceMatcherProcess
         $errno = 0;
         $errstr = '';
         $stream = @stream_socket_client(
-            'unix://' . $socketPath,
+            'unix://'.$socketPath,
             $errno,
             $errstr,
             min(2.0, (float) max(1, $timeoutSeconds))
         );
-        if (!is_resource($stream)) {
+        if (! is_resource($stream)) {
             return ['connected' => false, 'result' => null];
         }
 
@@ -67,7 +94,7 @@ class FaceMatcherProcess
             $written = 0;
             while ($written < $length) {
                 $chunk = @fwrite($stream, substr($line, $written));
-                if (!is_int($chunk) || $chunk <= 0) {
+                if (! is_int($chunk) || $chunk <= 0) {
                     return ['connected' => $written > 0, 'result' => null];
                 }
                 $written += $chunk;
@@ -76,11 +103,12 @@ class FaceMatcherProcess
 
             $response = @stream_get_line($stream, self::MAX_RESPONSE_BYTES, "\n");
             $meta = stream_get_meta_data($stream);
-            if (!is_string($response) || $response === '' || !empty($meta['timed_out'])) {
+            if (! is_string($response) || $response === '' || ! empty($meta['timed_out'])) {
                 return ['connected' => true, 'result' => null];
             }
 
             $decoded = json_decode(trim($response), true);
+
             return ['connected' => true, 'result' => is_array($decoded) ? $decoded : null];
         } finally {
             @fclose($stream);
@@ -110,11 +138,12 @@ class FaceMatcherProcess
             'OPENCV_LOG_LEVEL' => 'ERROR',
         ]);
 
-        if (!$process->isSuccessful()) {
+        if (! $process->isSuccessful()) {
             return null;
         }
 
         $decoded = json_decode(trim($process->getOutput()), true);
+
         return is_array($decoded) ? $decoded : null;
     }
 }
