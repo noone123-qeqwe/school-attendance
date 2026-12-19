@@ -2789,7 +2789,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             }
             if (platformEl) platformEl.textContent = 'Android';
             if (sizeEl) sizeEl.textContent = '~4 MB';
-            if (taglineEl) taglineEl.textContent = 'Install for faster clock-in, biometric access &amp; instant alerts.';
+            if (taglineEl) taglineEl.textContent = 'Install for faster clock-in, biometric access & instant alerts.';
             if (heroDlBtn) {
                 heroDlBtn.setAttribute('data-action', 'download');
                 heroDlBtn.style.background = 'linear-gradient(135deg, #E8C064 0%, #CFA46F 100%)';
@@ -2844,12 +2844,14 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             apkBannerBtn.style.display = 'inline-flex';
         }
 
+        document.body.classList.add('pwa-guide-open');
         modal.style.display = 'flex';
     }
 
     function closePwaGuideModal() {
         const modal = document.getElementById('pwaIosModal');
         if (modal) modal.style.display = 'none';
+        document.body.classList.remove('pwa-guide-open');
         localStorage.setItem('pwa_ios_prompt_dismissed', 'true');
     }
 
@@ -3079,6 +3081,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         const downloadRow = document.getElementById('smartAppDownloadRow');
         if (installBanner) installBanner.style.display = 'none';
         if (iosModal) iosModal.style.display = 'none';
+        document.body.classList.remove('pwa-guide-open');
         if (downloadRow) downloadRow.style.display = 'none';
         localStorage.setItem('pwa_prompt_dismissed', 'true');
         localStorage.setItem('pwa_app_installed', 'true');

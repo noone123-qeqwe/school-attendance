@@ -223,6 +223,48 @@
         line-height: 1.35;
     }
 
+    /* Keep the install prompt behind the guide, including if its timer fires
+       while the guide is already open. */
+    body.pwa-guide-open #pwaInstallBanner {
+        display: none !important;
+    }
+
+    @media (max-width: 480px) {
+        .pwa-install-banner {
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 12px;
+        }
+
+        .pwa-banner-content {
+            flex: 1 1 calc(100% - 54px);
+            padding-inline-end: 38px;
+            box-sizing: border-box;
+        }
+
+        .pwa-banner-title {
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+        }
+
+        .pwa-banner-actions {
+            flex: 1 1 100%;
+            flex-wrap: wrap;
+        }
+
+        .pwa-banner-actions > * {
+            min-height: 40px;
+            box-sizing: border-box;
+            justify-content: center;
+        }
+
+        #pwaInstallBanner > .alert-dismiss-button {
+            inset-block-start: 6px;
+            inset-inline-end: 6px;
+        }
+    }
+
     .pwa-banner-actions {
         display: flex;
         align-items: center;
