@@ -581,6 +581,7 @@
     //  Roster Cache (for offline class lists)
     // ──────────────────────────────────────────────
     function fetchAndCacheRoster() {
+        if (!initialized) return Promise.resolve(null);
         return fetch(ROSTER_ENDPOINT, {
             method: 'GET',
             headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -606,6 +607,7 @@
     }
 
     function getCachedRoster(overrideTeacherId) {
+        if (!initialized) return Promise.resolve([]);
         var tid = overrideTeacherId || teacherId;
         return openDB().then(function(database) {
             return new Promise(function(resolve) {
@@ -629,6 +631,7 @@
     }
 
     function getCachedSubject(code, overrideTeacherId) {
+        if (!initialized) return Promise.resolve(null);
         var tid = overrideTeacherId || teacherId;
         return openDB().then(function(database) {
             return new Promise(function(resolve) {
@@ -822,6 +825,7 @@
     //  Classroom Form Interception
     // ──────────────────────────────────────────────
     function interceptClassroomForm(formEl, subjectCode, subjectName) {
+        if (!initialized) return;
         if (!formEl || formEl.dataset.oaIntercepted) return;
         formEl.dataset.oaIntercepted = 'true';
 
@@ -902,6 +906,7 @@
     //  Public API
     // ──────────────────────────────────────────────
     function init(config) {
+        if (document.querySelector('meta[name="device-usage-mode"]')?.content !== 'personal') return;
         config = config || {};
         if (initialized) {
             if (config.teacherId && !teacherId) teacherId = config.teacherId;

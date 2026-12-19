@@ -20,7 +20,7 @@ class CheckPasswordChange
 
         if ($user && $user->ensurePasswordChangeRequired()) {
             // Allow them to visit the password reset form and submission route
-            if (!$request->routeIs('password.change.form') && !$request->routeIs('password.change.submit') && !$request->routeIs('logout')) {
+            if (!$request->routeIs('password.change.form', 'password.change.submit', 'logout', 'device.usage.status')) {
                 if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
                     return response()->json([
                         'success' => false,

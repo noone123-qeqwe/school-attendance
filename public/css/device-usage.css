@@ -1,0 +1,49 @@
+.device-usage-dialog {
+    width: min(92vw, 440px);
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100svh - 2rem);
+    overflow: auto;
+    padding: 1.5rem;
+    border: 1px solid #66434a;
+    border-radius: 20px;
+    background: #24171c;
+    color: #f7eeeb;
+    box-shadow: 0 18px 60px #0008;
+}
+.device-usage-dialog::backdrop { background: #0b070bb8; }
+.device-usage-dialog h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
+.device-usage-dialog p, .device-usage-dialog small { color: #cbbab9; }
+.device-usage-option {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    border: 1px solid #63434a;
+    border-radius: 12px;
+    padding: .85rem;
+    margin: .7rem 0;
+    cursor: pointer;
+}
+.device-usage-option:has(input:checked) { border-color: #e4a4a7; background: #42252d; }
+.device-usage-dialog input { accent-color: #d7858b; }
+.device-usage-dialog small { display: block; font-size: .82rem; margin-top: .25rem; }
+.device-usage-personal:not([hidden]) { display: grid; gap: .75rem; margin: .8rem 0; }
+.device-usage-personal input[type=password] {
+    display: block;
+    width: 100%;
+    margin-top: .35rem;
+    padding: .6rem;
+    border: 1px solid #63434a;
+    border-radius: 8px;
+    color: inherit;
+    background: #190f13;
+}
+.device-usage-dialog button {
+    width: 100%;
+    padding: .75rem;
+    border: 0;
+    border-radius: 10px;
+    background: #f0dfda;
+    color: #28171c;
+    font-weight: 700;
+    margin-top: .5rem;
+}

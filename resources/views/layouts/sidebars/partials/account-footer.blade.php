@@ -30,6 +30,9 @@
                 <span>{{ $item['label'] }}</span>
             </a>
         @endforeach
+        <a href="{{ route('device.usage.show') }}" class="{{ $popoverItemClass }}" role="menuitem" data-device-usage-open>
+            <span>Device usage</span>
+        </a>
         <button type="button"
                 class="{{ $popoverItemClass }} is-danger"
                 @foreach($logoutAttrs as $lKey => $lVal)

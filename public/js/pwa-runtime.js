@@ -189,10 +189,24 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 };
             } catch(e) {}
         }
-        try { restoreFromIndexedDb(); } catch(e) {}
+        // Restore a device key only when an explicit device operation requests it.
 
         // Multi-tier device key accessor & healing engine (memoized per page)
-        window.getOrCreateDeviceKey = function() {
+        var temporaryDeviceKey = '';
+        window.getOrCreateDeviceKey = function(persist) {
+            if (persist !== true) {
+                var personal = document.querySelector('meta[name="device-usage-mode"]')?.content === 'personal';
+                if (personal) {
+                    try {
+                        var existing = localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid');
+                        if (existing) return existing;
+                        if (window.AndroidDeviceBridge?.getNativeDeviceId) return window.AndroidDeviceBridge.getNativeDeviceId();
+                    } catch (_) {}
+                }
+                if (!temporaryDeviceKey) temporaryDeviceKey = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                    ? crypto.randomUUID() : 'temporary_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+                return temporaryDeviceKey;
+            }
             if (_cachedDeviceKey && _deviceKeySynced) {
                 return _cachedDeviceKey;
             }
@@ -250,7 +264,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             }
         };
 
-        try { window.getOrCreateDeviceKey(); } catch(e) {}
+        // Device keys are created on demand during explicit registration.
 
         var LIGHTWEIGHT_READONLY_PATHS = [
             '/pwa/version',
@@ -2271,6 +2285,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
         setTimeout(() => {
             if (checkIsStandalone()) return;
+            if (document.body.classList.contains('pwa-guide-open')) return;
             if (localStorage.getItem('pwa_app_installed') === 'true' || localStorage.getItem('pwa_apk_downloaded') === 'true') return;
             const banner = document.getElementById('pwaInstallBanner');
             if (banner && banner.style.display !== 'flex') {
@@ -2490,9 +2505,15 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         showNetworkToast('Checking app... Open your Downloads folder and tap the APK to install.', 'online');
     }
 
+    let installBannerBeforeGuide = false;
     function showPwaGuideModal(forceMode = null) {
         ensurePwaModalsInBody();
         const modal = document.getElementById('pwaIosModal');
+        const banner = document.getElementById('pwaInstallBanner');
+        if (banner && !document.body.classList.contains('pwa-guide-open')) {
+            installBannerBeforeGuide = banner.style.display === 'flex';
+            banner.style.display = 'none';
+        }
         const titleEl = document.getElementById('pwaModalTitle');
         const badgeEl = document.getElementById('pwaHeroBadge');
         const verifiedEl = document.getElementById('pwaHeroVerified');
@@ -2850,8 +2871,13 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
     function closePwaGuideModal() {
         const modal = document.getElementById('pwaIosModal');
+        const wasOpen = document.body.classList.contains('pwa-guide-open');
         if (modal) modal.style.display = 'none';
         document.body.classList.remove('pwa-guide-open');
+        const banner = document.getElementById('pwaInstallBanner');
+        if (wasOpen && banner && installBannerBeforeGuide && !__PWA_CFG__.isAuthenticated
+            && sessionStorage.getItem('pwa_banner_dismissed') !== 'true') banner.style.display = 'flex';
+        installBannerBeforeGuide = false;
         localStorage.setItem('pwa_ios_prompt_dismissed', 'true');
     }
 
@@ -2884,7 +2910,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 if (triggerEl) triggerEl.classList.add('pwa-btn-loading');
                 const promptEvent = deferredPrompt;
                 deferredPrompt = null;
-                promptEvent.prompt();
+                await promptEvent.prompt();
                 const choice = await promptEvent.userChoice;
                 if (triggerEl) triggerEl.classList.remove('pwa-btn-loading');
                 
@@ -2939,7 +2965,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                     try {
                         const promptEvent = deferredPrompt;
                         deferredPrompt = null;
-                        promptEvent.prompt();
+                        await promptEvent.prompt();
                         const choice = await promptEvent.userChoice;
                         if (choice && choice.outcome === 'accepted') {
                             localStorage.setItem('pwa_app_installed', 'true');

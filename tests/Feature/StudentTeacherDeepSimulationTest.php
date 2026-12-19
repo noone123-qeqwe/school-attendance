@@ -54,7 +54,10 @@ class StudentTeacherDeepSimulationTest extends TestCase
     {
         $this->flushSession();
 
-        return $this->actingAs($user);
+        return $this->actingAs($user)->withSession(['device_usage' => [
+            'mode' => 'personal', 'authenticated_at' => now()->timestamp,
+            'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => false,
+        ]]);
     }
 
     private function seedTwoTeacherCampus(): array
@@ -199,7 +202,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
 
             // s1 checks in via QR, then stops pinging and gets marked Escaped, then Teacher overrides s1 back to Present
             $s1Dev = 'dev-s1-' . bin2hex(random_bytes(6));
-            $this->asActor($s1)->withHeaders(['X-Device-Key' => $s1Dev])->postJson(route('device.bind'), ['device_key' => $s1Dev])->assertOk();
+            $this->asActor($s1)->withHeaders(['X-Device-Key' => $s1Dev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $s1Dev])->assertOk();
             $this->asActor($s1)->withHeaders(['X-Device-Key' => $s1Dev])->postJson(route('qr.scan.direct'), [
                 'token' => $token,
                 'latitude' => self::CLASSROOM_LAT,
@@ -526,7 +529,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
             $this->assertStringStartsWith('aqr.', $emergToken);
 
             $s2Dev = 'dev-s2-' . bin2hex(random_bytes(6));
-            $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('device.bind'), ['device_key' => $s2Dev])->assertOk();
+            $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $s2Dev])->assertOk();
             $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('qr.scan.direct'), [
                 'token' => $emergToken,
                 'latitude' => self::CLASSROOM_LAT,
@@ -551,7 +554,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
 
             // Student s3 checks in via /attendance/store (manual GPS flow when require_biometric = 0)
             $s3Dev = 'dev-s3-' . bin2hex(random_bytes(6));
-            $this->asActor($s3)->withHeaders(['X-Device-Key' => $s3Dev])->postJson(route('device.bind'), ['device_key' => $s3Dev])->assertOk();
+            $this->asActor($s3)->withHeaders(['X-Device-Key' => $s3Dev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $s3Dev])->assertOk();
             $this->asActor($s3)->withHeaders(['X-Device-Key' => $s3Dev])->postJson(route('attendance.store'), [
                 'subject_code' => $subjectA->code,
                 'latitude' => self::CLASSROOM_LAT,
@@ -774,8 +777,8 @@ class StudentTeacherDeepSimulationTest extends TestCase
             // Bind s1 & s2 devices
             $s1Dev = 'dev-geo-s1-' . bin2hex(random_bytes(6));
             $s2Dev = 'dev-geo-s2-' . bin2hex(random_bytes(6));
-            $this->asActor($s1)->withHeaders(['X-Device-Key' => $s1Dev])->postJson(route('device.bind'), ['device_key' => $s1Dev])->assertOk();
-            $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('device.bind'), ['device_key' => $s2Dev])->assertOk();
+            $this->asActor($s1)->withHeaders(['X-Device-Key' => $s1Dev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $s1Dev])->assertOk();
+            $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $s2Dev])->assertOk();
 
             // 2. Student GPS integrity guards on QR scan
             // Poor accuracy (85m)
@@ -942,7 +945,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
 
             // s2 attempts to scan s1's revoked signed QR -> rejected (422)
             $s2Dev = 'dev-rev-s2-' . bin2hex(random_bytes(6));
-            $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('device.bind'), ['device_key' => $s2Dev])->assertOk();
+            $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $s2Dev])->assertOk();
             $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('qr.scan.direct'), [
                 'token' => $signedToken,
                 'latitude' => self::CLASSROOM_LAT,

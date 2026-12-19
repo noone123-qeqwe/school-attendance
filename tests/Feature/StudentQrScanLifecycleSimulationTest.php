@@ -51,7 +51,10 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
     {
         $this->flushSession();
 
-        return $this->actingAs($user);
+        return $this->actingAs($user)->withSession(['device_usage' => [
+            'mode' => 'personal', 'authenticated_at' => now()->timestamp,
+            'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => false,
+        ]]);
     }
 
     private function createEcKeyPair()
@@ -244,11 +247,7 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             $credIdB64Url = $webauthn->base64UrlEncode($rawCredId);
             $aliceDeviceKey = 'dev-bio-alice-' . bin2hex(random_bytes(8));
 
-            $setupOpts = $this->postJson(route('webauthn.setup.options'), [
-                'consent_accepted' => true,
-                'identifier' => $alice->email,
-                'password' => 'StudentPass#2026',
-            ])->assertOk()->json();
+            $setupOpts = $this->asActor($alice)->getJson(route('webauthn.register.options'))->assertOk()->json();
 
             $registerClientData = json_encode([
                 'type' => 'webauthn.create',
@@ -257,7 +256,8 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             ], JSON_THROW_ON_ERROR);
             $attestation = $this->buildAttestationObject($key, $rpId, $rawCredId, 1);
 
-            $this->postJson(route('webauthn.setup.register'), [
+            $this->postJson(route('webauthn.register'), [
+                'current_password' => 'StudentPass#2026',
                 'consent_accepted' => true,
                 'credential_id' => $credIdB64Url,
                 'transports' => ['internal'],
@@ -463,7 +463,7 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
                 $devices[$student->id] = $devKey;
                 $this->asActor($student)
                     ->withHeaders(['X-Device-Key' => $devKey])
-                    ->postJson(route('device.bind'), ['device_key' => $devKey])
+                    ->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $devKey])
                     ->assertOk();
             }
             $this->asActor($s1)->get(route('mobile.scan'))->assertOk();
@@ -627,7 +627,7 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
 
             // 2. Alice (bound device, already Present in this session) vouches for Bob via Peer Snap!
             $aliceDev = 'dev-peer-alice-' . bin2hex(random_bytes(6));
-            $this->asActor($alice)->withHeaders(['X-Device-Key' => $aliceDev])->postJson(route('device.bind'), ['device_key' => $aliceDev])->assertOk();
+            $this->asActor($alice)->withHeaders(['X-Device-Key' => $aliceDev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $aliceDev])->assertOk();
 
             Attendance::create([
                 'user_id' => $alice->id,

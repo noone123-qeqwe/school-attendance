@@ -35,6 +35,7 @@ function createLogin({
     setupReply = [401, { success: false, message: 'Incorrect password' }],
     availableMethodsReply = [200, { success: true, discoverable: true, available_methods: ['fingerprint', 'face'], face_login_enabled: true }],
     loginOptionsReply = null,
+    optionsRequirePassword = false,
     faceOptionsReply = [404, { success: false, code: 'FACE_LOGIN_UNAVAILABLE', message: 'No registered face profile was found for those sign-in details.' }]
 } = {}) {
     const bridge = new EventTarget();
@@ -121,6 +122,7 @@ function createLogin({
                 success: true,
                 challenge: 'DA0',
                 rpId: 'attendance.example.test',
+                requires_password: optionsRequirePassword,
                 hints: ['client-device'],
                 timeout: 45000,
                 face_login_enabled: true,
@@ -220,7 +222,7 @@ test('Android sign-in sends the password only to the account endpoint alongside 
     assert.equal(request.publicKey.challenge, 'DA0');
     assert.equal(request.publicKey.rpId, 'attendance.example.test');
     assert.equal(request.publicKey.userVerification, 'required');
-    assert.deepEqual(request.publicKey.hints, ['client-device']);
+    assert.equal(request.publicKey.hints, undefined);
     assert.equal(request.publicKey.allowCredentials[0].id, credentialId);
     assert.deepEqual(request.publicKey.allowCredentials[0].transports, ['internal']);
     assert.equal(login.browserRequests.length, 0);
@@ -254,7 +256,7 @@ test('a local Android miss offers in-modal device registration, face verificatio
 
     assert.deepEqual(
         Array.from(login.modal.methods, method => method.id),
-        ['face', 'password', 'setup_device']
+        ['face', 'password']
     );
     assert.equal(login.modal.message.includes('registered on another browser or device'), false);
 });
@@ -348,32 +350,38 @@ test('a late Android assertion after cancellation cannot complete sign-in', asyn
     assert.deepEqual(login.redirects, []);
 });
 
-test('an unsupported Android provider falls back to browser WebAuthn targeting internal authenticator', async () => {
-    const login = createLogin({ androidBridgeExtra: { isNativeApp: () => false, getFingerprintDiagnostics: () => null } });
+test('an unsupported Android provider falls back to browser WebAuthn outside the native app', async () => {
+    const login = createLogin({ optionsRequirePassword: true, androidBridgeExtra: { isNativeApp: () => false, getFingerprintDiagnostics: () => null } });
     await login.context.handleBiometricLogin();
     login.select('fingerprint');
     await settle();
+    await settle();
+    login.password.value = 'fixture-password';
+    login.modal.onPrimaryClick();
     await settle();
     login.reply({ id: login.nativeRequests[0].id, error: 'NotSupportedError' });
     await settle();
 
     assert.equal(login.browserRequests.length, 1);
-    assert.equal(login.browserRequests[0].publicKey.hints[0], 'client-device');
+    assert.equal(login.browserRequests[0].publicKey.hints, undefined);
     assert.deepEqual(Array.from(login.browserRequests[0].publicKey.allowCredentials[0].id), [1, 2, 3]);
-    assert.deepEqual(Array.from(login.browserRequests[0].publicKey.allowCredentials[0].transports), ['internal']);
+    assert.deepEqual(Array.from(login.browserRequests[0].publicKey.allowCredentials[0].transports), ['internal', 'hybrid']);
 });
 
-test('without the Android bridge browser WebAuthn targets internal platform authenticator to avoid NFC/USB chooser', async () => {
-    const login = createLogin({ native: false });
+test('without the Android bridge browser WebAuthn permits the account credential transports', async () => {
+    const login = createLogin({ native: false, optionsRequirePassword: true });
     await login.context.handleBiometricLogin();
     login.select('fingerprint');
     await settle();
     await settle();
+    login.password.value = 'fixture-password';
+    login.modal.onPrimaryClick();
+    await settle();
 
     assert.equal(login.browserRequests.length, 1);
-    assert.equal(login.browserRequests[0].publicKey.hints[0], 'client-device');
+    assert.equal(login.browserRequests[0].publicKey.hints, undefined);
     assert.deepEqual(Array.from(login.browserRequests[0].publicKey.allowCredentials[0].id), [1, 2, 3]);
-    assert.deepEqual(Array.from(login.browserRequests[0].publicKey.allowCredentials[0].transports), ['internal']);
+    assert.deepEqual(Array.from(login.browserRequests[0].publicKey.allowCredentials[0].transports), ['internal', 'hybrid']);
 });
 
 test('selecting Fingerprint verification without an identifier always prompts for account ID first (DB-first)', async () => {
@@ -426,7 +434,7 @@ test('fingerprint lookup with no DB credentials never invokes device prompt and 
     assert.equal(login.modal.title, 'No matching key for this account');
     assert.deepEqual(
         Array.from(login.modal.methods, method => method.id),
-        ['face', 'password', 'setup_device']
+        ['face', 'password']
     );
 });
 
@@ -460,7 +468,7 @@ test('a borrowed Android phone with only the other account’s key stops before 
         assert.deepEqual(lists, [[selected.id]]);
         assert.equal(login.modal.identifier, selected.email);
         assert.notEqual(login.modal.showPassword, true);
-        assert.deepEqual(Array.from(login.modal.methods, method => method.id), ['face', 'password', 'setup_device']);
+        assert.deepEqual(Array.from(login.modal.methods, method => method.id), ['face', 'password']);
         assert.deepEqual(login.requests.map(r => r.url), ['/webauthn.login.options']);
         assert.deepEqual(login.nativeRequests, []);
         assert.deepEqual(login.browserRequests, []);
@@ -494,7 +502,7 @@ test('native app shows registration and never offers or triggers a system saved-
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
     assert.deepEqual(Array.from(login.modal.methods, method => method.id),
-        ['face', 'password', 'setup_device']);
+        ['face', 'password']);
 });
 
 test('after logout a browser without local hints can still check this account’s allowed key', async () => {
@@ -654,7 +662,7 @@ test('revoked credential response during login clears remembered passkey and off
     await settle();
 
     assert.equal(login.redirects.length, 0);
-    assert.equal(login.modal.methods.some(m => m.id === 'setup_device'), true);
+    assert.equal(login.modal.methods.some(m => m.id === 'setup_device'), false);
 });
 
 test('clicking Sign in with Biometrics never flashes a Checking biometric options modal and opens instantly when preloaded', async () => {
@@ -697,7 +705,7 @@ test('only face and fingerprint are offered, with honest platform and availabili
         const method = login.modal.methods.find(m => m.id === 'fingerprint');
         assert.deepEqual(Array.from(login.modal.methods, m => m.id), ['face', 'fingerprint']);
         assert.equal(login.modal.methods[0].desc, 'Use your registered face to verify your identity securely.');
-        assert.equal(method.desc, "Use your device's fingerprint authentication to verify your identity securely.");
+        assert.match(method.desc, /account passkey.*fingerprint, face, or screen lock/);
         assert.equal(method.disabled, !available);
         assert.equal(method.verificationMethod, available ? 'device-biometric' : null);
         assert.match(method.availabilityNote, available ? /screen lock/ : /unavailable/i);

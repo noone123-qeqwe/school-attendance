@@ -231,3 +231,4 @@ window.__PWA_CONFIG__ = @json($pwaRuntimeConfig);
 </script>
 <script @cspNonce src="{{ asset('js/password-toggle.js') }}?v={{ file_exists(public_path('js/password-toggle.js')) ? filemtime(public_path('js/password-toggle.js')) : time() }}" defer></script>
 <script @cspNonce src="{{ asset('js/pwa-runtime.js') }}?v={{ filemtime(public_path('js/pwa-runtime.js')) }}" defer></script>
+@include('partials.device-usage')

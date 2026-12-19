@@ -390,10 +390,7 @@ if (document.readyState === 'loading') {
                     <div class="invalid-feedback-custom" id="passwordError">{{ $message }}</div>
                 @enderror
                 <div class="login-forgot-row">
-                    <label class="glass-remember-label" for="rememberMe">
-                        <input type="checkbox" name="remember" id="rememberMe" value="1" class="glass-remember-check">
-                        <span>Remember me</span>
-                    </label>
+                    <span class="glass-remember-label">Temporary session by default</span>
                     <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
                 </div>
             </div>
@@ -602,219 +599,29 @@ if (document.readyState === 'loading') {
 
 <script src="{{ asset('js/device-passkey-capabilities.js') }}?v={{ filemtime(public_path('js/device-passkey-capabilities.js')) }}" @cspNonce></script>
 <script @cspNonce>
-// Reliable Device Fingerprint & Key initialization
-(function() {
-    function initDeviceTokens() {
-        var devKey = (typeof window.getOrCreateDeviceKey === 'function')
-            ? window.getOrCreateDeviceKey()
-            : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '');
-        var fpInput = document.getElementById('deviceFingerprint');
-        var keyInput = document.getElementById('deviceKey');
-        var rfpInput = document.getElementById('recoveryDeviceFingerprint');
-        var rkeyInput = document.getElementById('recoveryDeviceKey');
-
-        if (fpInput && !fpInput.value && devKey) fpInput.value = devKey;
-        if (keyInput && !keyInput.value && devKey) keyInput.value = devKey;
-        if (rfpInput && !rfpInput.value && devKey) rfpInput.value = devKey;
-        if (rkeyInput && !rkeyInput.value && devKey) rkeyInput.value = devKey;
-    }
-    initDeviceTokens();
-
-    // Only import external FingerprintJS fallback if initDeviceTokens() could not populate #deviceFingerprint.
-    function loadFingerprintFallbackIfNeeded() {
-        initDeviceTokens();
-        var fpInput = document.getElementById('deviceFingerprint');
-        if (fpInput && fpInput.value) return;
-        try {
-            const fpPromise = import('https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@4/+esm')
-                .then(FingerprintJS => FingerprintJS.load())
-                .catch(() => null);
-
-            if (fpPromise) {
-                fpPromise.then(fp => {
-                    if (!fp) return;
-                    return fp.get();
-                }).then(result => {
-                    if (!result || !result.visitorId) return;
-                    var targetInput = document.getElementById('deviceFingerprint');
-                    if (targetInput && !targetInput.value) {
-                        targetInput.value = result.visitorId;
-                    }
-                }).catch(() => {});
-            }
-        } catch (e) {}
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', loadFingerprintFallbackIfNeeded, { once: true });
-    } else {
-        loadFingerprintFallbackIfNeeded();
-    }
-    window.addEventListener('load', initDeviceTokens, { once: true });
-})();
-
-// Multi-Account Storage & Account Switcher on Device
+// Account identifiers are never persisted by the portal.
 var idInput = document.getElementById('idInput');
-var rememberCheckbox = document.getElementById('rememberMe');
 var clearIdBtn = document.getElementById('clearIdBtn');
-
-function getSavedAccounts() {
-    var accounts = [];
-    try {
-        var raw = localStorage.getItem('attendance_saved_accounts');
-        if (raw) {
-            var parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-                accounts = parsed.filter(function(a) { 
-                    return a && a.identifier && typeof a.identifier === 'string' && a.identifier.trim(); 
-                });
-            }
-        }
-    } catch (e) {}
-
-    // Legacy migration: If single saved identifier exists and not yet in accounts list
-    try {
-        var legacyId = localStorage.getItem('attendance_saved_identifier');
-        if (legacyId && legacyId.trim()) {
-            var trimmed = legacyId.trim();
-            var exists = accounts.some(function(a) { return a.identifier.toLowerCase() === trimmed.toLowerCase(); });
-            if (!exists) {
-                accounts.unshift({
-                    identifier: trimmed,
-                    name: trimmed,
-                    role: '',
-                    lastLogin: Date.now()
-                });
-                localStorage.setItem('attendance_saved_accounts', JSON.stringify(accounts));
-            }
-        }
-    } catch (e) {}
-
-    return accounts;
-}
-window.getSavedAccounts = getSavedAccounts;
-
-function saveAccount(acc) {
-    if (!acc || !acc.identifier || typeof acc.identifier !== 'string') return;
-    var id = acc.identifier.trim();
-    if (!id) return;
-
-    try {
-        var accounts = getSavedAccounts();
-        // Remove existing entry for this identifier (case-insensitive)
-        accounts = accounts.filter(function(a) {
-            return a.identifier.toLowerCase() !== id.toLowerCase();
-        });
-        accounts.unshift({
-            identifier: id,
-            name: (acc.name && acc.name.trim()) ? acc.name.trim() : id,
-            role: acc.role || '',
-            lastLogin: Date.now()
-        });
-        if (accounts.length > 8) {
-            accounts = accounts.slice(0, 8);
-        }
-        localStorage.setItem('attendance_saved_accounts', JSON.stringify(accounts));
-        localStorage.setItem('attendance_saved_identifier', id);
-        localStorage.setItem('attendance_remember_identifier', '1');
-        if (window.AndroidDeviceBridge && typeof window.AndroidDeviceBridge.setLastIdentifier === 'function') {
-            window.AndroidDeviceBridge.setLastIdentifier(id);
-        }
-    } catch (e) {}
-    updateAccountBanner();
-}
-window.saveAccount = saveAccount;
-
-function removeSavedAccount(identifier) {
-    if (!identifier) return;
-    var id = identifier.trim().toLowerCase();
-    try {
-        var accounts = getSavedAccounts().filter(function(a) {
-            return a.identifier.toLowerCase() !== id;
-        });
-        localStorage.setItem('attendance_saved_accounts', JSON.stringify(accounts));
-        var activeId = (localStorage.getItem('attendance_saved_identifier') || '').toLowerCase();
-        if (activeId === id) {
-            if (accounts.length > 0) {
-                localStorage.setItem('attendance_saved_identifier', accounts[0].identifier);
-                if (idInput && idInput.value.toLowerCase() === id) {
-                    idInput.value = accounts[0].identifier;
-                }
-            } else {
-                localStorage.removeItem('attendance_saved_identifier');
-                if (idInput && idInput.value.toLowerCase() === id) {
-                    idInput.value = '';
-                }
-            }
-        }
-    } catch (e) {}
-    updateAccountBanner();
-}
-window.removeSavedAccount = removeSavedAccount;
-
 function forgetLoginHints() {
     try {
-        localStorage.removeItem('attendance_saved_accounts');
-        localStorage.removeItem('attendance_saved_identifier');
-        localStorage.removeItem('attendance_remember_identifier');
-        localStorage.removeItem('attendance_browser_passkeys');
-    } catch (e) {}
-    try {
-        if (window.AndroidDeviceBridge && typeof window.AndroidDeviceBridge.setLastIdentifier === 'function') {
-            window.AndroidDeviceBridge.setLastIdentifier('');
-        }
-    } catch (e) {}
+        ['attendance_saved_accounts', 'attendance_saved_identifier', 'attendance_remember_identifier',
+            'attendance_browser_passkeys'].forEach(function (key) { localStorage.removeItem(key); });
+        window.AndroidDeviceBridge?.setLastIdentifier?.('');
+    } catch (_) {}
 }
-
-function clearAllSavedAccounts() {
-    forgetLoginHints();
-    if (rememberCheckbox) rememberCheckbox.checked = false;
-    if (idInput) idInput.value = '';
-    var pass = document.getElementById('loginPassword');
-    if (pass) pass.value = '';
-    updateAccountBanner();
-    hideFpMessage();
-}
-window.clearAllSavedAccounts = clearAllSavedAccounts;
-
-function renderSavedAccounts() {
-    // Multi-account switcher on device removed per design
-}
-
-function updateBiometricHint() {
-    // Web login keeps the biometric button clean without an extra hint line below it.
-}
-
 function updateAccountBanner() {
-    updateClearBtnVisibility();
-    renderSavedAccounts();
-    updateBiometricHint();
+    if (clearIdBtn && idInput) clearIdBtn.hidden = !idInput.value.trim();
 }
-
-function updateClearBtnVisibility() {
-    if (!clearIdBtn || !idInput) return;
-    clearIdBtn.hidden = !idInput.value.trim();
-}
-
 function clearSavedAccount() {
-    clearAllSavedAccounts();
-    idInput?.focus();
+    forgetLoginHints();
+    if (idInput) { idInput.value = ''; idInput.focus(); }
+    var password = document.getElementById('loginPassword');
+    if (password) password.value = '';
+    updateAccountBanner();
     if (typeof updateForgotHref === 'function') updateForgotHref();
 }
-
-@if(session('clear_login_hints'))
-clearAllSavedAccounts();
-@else
-try {
-    // Older versions silently saved identifiers. Only restore an explicit opt-in.
-    var savedId = localStorage.getItem('attendance_remember_identifier') === '1'
-        ? localStorage.getItem('attendance_saved_identifier') : null;
-    if (savedId && idInput && !idInput.value) {
-        idInput.value = savedId;
-        if (rememberCheckbox) rememberCheckbox.checked = true;
-    }
-} catch (e) {}
-@endif
+window.clearAllSavedAccounts = clearSavedAccount;
+forgetLoginHints();
 updateAccountBanner();
 
 if (clearIdBtn) {
@@ -846,7 +653,7 @@ if (passInput) {
     passInput.addEventListener('input', clearErrorStates);
 }
 
-// Loading state and remember credentials on submit
+// Show the loading state on submit.
 var loginForm = document.getElementById('loginForm');
 if (loginForm) {
     loginForm.addEventListener('submit', function() {
@@ -855,26 +662,6 @@ if (loginForm) {
         if (idInput && idInput.value) {
             idInput.value = idInput.value.trim();
         }
-
-        try {
-            var devKey = (window.AndroidDeviceBridge && typeof window.AndroidDeviceBridge.getNativeDeviceId === 'function')
-                ? window.AndroidDeviceBridge.getNativeDeviceId()
-                : ((typeof window.getOrCreateDeviceKey === 'function')
-                    ? window.getOrCreateDeviceKey()
-                    : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || ''));
-            var fpInput = document.getElementById('deviceFingerprint');
-            var keyInput = document.getElementById('deviceKey');
-            if (fpInput && devKey) fpInput.value = devKey;
-            if (keyInput && devKey) keyInput.value = devKey;
-        } catch (e) {}
-
-        try {
-            if (rememberCheckbox && rememberCheckbox.checked && idInput && idInput.value) {
-                saveAccount({ identifier: idInput.value.trim(), name: idInput.value.trim() });
-            } else if (rememberCheckbox && !rememberCheckbox.checked && idInput && idInput.value) {
-                forgetLoginHints();
-            }
-        } catch (e) {}
 
         var btn = document.getElementById('loginSubmitBtn');
         if (btn) {
@@ -1336,17 +1123,7 @@ function completeBiometricLogin(result) {
     // calls. A slow device bridge must not hold up the dashboard request.
     window.location.replace(result.redirect || '{{ route("home") }}');
 
-    if (!document.getElementById('rememberMe')?.checked) {
-        if (typeof forgetLoginHints === 'function') forgetLoginHints();
-    } else if (result.user && result.user.identifier) {
-        try {
-            saveAccount({
-                identifier: result.user.identifier,
-                name: result.user.name,
-                role: result.user.role
-            });
-        } catch (e) {}
-    }
+    forgetLoginHints();
 }
 
 function resetBiometricButton() {
@@ -1423,6 +1200,9 @@ function signInIcon(icon, size) {
 
 function openBiometricModal(config) {
     config = config || {};
+    if (Array.isArray(config.methods)) {
+        config.methods = config.methods.filter(function (method) { return method.id !== 'setup_device'; });
+    }
     var modal = document.getElementById('biometricModal');
     if (!modal) return;
     
@@ -1896,7 +1676,7 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
                 device_name: capability?.defaultDeviceName || undefined,
                 biometric_type: capability?.biometricType || 'device_lock',
                 consent_accepted: consentAccepted,
-                remember: Boolean(document.getElementById('rememberMe')?.checked),
+                remember: false,
                 device_key: setupDeviceKey,
                 qr_token: biometricQrToken
             })
@@ -1909,17 +1689,8 @@ async function startBiometricRegistration(identifier, password, consentAccepted)
         if (saveRes.ok && regResult && regResult.success) {
             window.DevicePasskeys.confirmRegistration(registration);
             resetBiometricButton();
-            try {
-                if (document.getElementById('rememberMe')?.checked) {
-                    saveAccount({ identifier: identifier, name: identifier });
-                } else {
-                    forgetLoginHints();
-                }
-                if (idInput) {
-                    idInput.value = identifier;
-                    if (typeof updateAccountBanner === 'function') updateAccountBanner();
-                }
-            } catch (e) {}
+            forgetLoginHints();
+            if (idInput) { idInput.value = identifier; updateAccountBanner(); }
 
             openBiometricModal({
                 title: 'Biometrics ready',
@@ -2155,32 +1926,27 @@ async function fetchFingerprintLoginOptions(identifier, attemptObj) {
 }
 
 function showMissingDeviceKey(identifier, options) {
-    var copy = getActiveDeviceCopy();
     var methods = [];
     var canUseCamera = canRequestFaceSignIn(options);
     if (canUseCamera) methods.push(buildFaceSignInOption());
     methods.push({
         id: 'password', name: 'Enter password', desc: 'Sign in to this account without linking the device.',
         icon: 'bi-lock-fill', accentClass: 'bio-method-icon-box--password'
-    }, {
-        id: 'setup_device', name: 'Register this device', desc: copy.passkeyRegisterDesc,
-        icon: copy.passkeyIcon, accentClass: 'bio-method-icon-box--fingerprint'
     });
     openBiometricModal({
         title: 'No matching key for this account',
-        headerIcon: copy.passkeyIcon,
+        headerIcon: getActiveDeviceCopy().passkeyIcon,
         identifier: identifier,
         badgeType: 'warning',
         message: 'On a borrowed device, sign in with your password'
             + (canUseCamera ? ' or use the app’s camera to verify your face.' : '.')
-            + ' Only register a device you trust.',
+            + ' You can enroll a credential in Settings on a personal device.',
         methods: methods,
         hidePrimaryBtn: true,
         secondaryBtnText: false,
         showCancelBtn: true,
         onMethodSelect: function(selected) {
-            if (selected.id === 'setup_device') openBiometricSetupModal(identifier);
-            else if (selected.id === 'face') startFaceVerificationLogin(identifier);
+            if (selected.id === 'face') startFaceVerificationLogin(identifier);
             else closeBiometricModalAndFocusPassword();
         }
     });
@@ -2488,12 +2254,10 @@ async function startFaceVerificationLogin(identifier) {
         var framePayload = streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames };
         if (isStaleBiometricAttempt(attemptObj)) return;
 
-        var devKey = (typeof window.getOrCreateDeviceKey === 'function')
-            ? window.getOrCreateDeviceKey()
-            : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '');
+        var devKey = '';
 
         var loginBody = Object.assign({
-            remember: Boolean(document.getElementById('rememberMe')?.checked),
+            remember: false,
             identifier: resolvedIdentifier,
             student_number: resolvedIdentifier,
             face_challenge: optData.face_challenge.id,
@@ -2627,7 +2391,9 @@ async function openBiometricSignInChoices(identifier) {
                 : 'Fingerprint authentication is unavailable here. Use your password or face verification.';
         var fingerprintOption = {
             id: 'fingerprint', name: 'Fingerprint Verification',
-            desc: "Use your device's fingerprint authentication to verify your identity securely.",
+            desc: verificationMethod === 'fingerprint'
+                ? "Use your device's fingerprint and your account password."
+                : 'Use an account passkey and your password. Your authenticator may use a fingerprint, face, or screen lock.',
             icon: 'bi-fingerprint', accentClass: 'bio-method-icon-box--fingerprint',
             disabled: !fingerprintReady, verificationMethod: verificationMethod,
             availabilityNote: fingerprintReady
@@ -2681,9 +2447,7 @@ async function performBiometricLogin(studentNumber, opts, password, authenticati
         const credentialId = assertionData.id;
         showBiometricProgress('Finishing sign-in', 'Checking your device verification.', studentNumber, 'Completing sign-in…', { allowPassword: true });
 
-        var devKey = (typeof window.getOrCreateDeviceKey === 'function')
-            ? window.getOrCreateDeviceKey()
-            : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '');
+        var devKey = '';
 
         var loginFetch = await fetchJsonWithTimeout('{{ route("webauthn.login") }}', {
             method: 'POST',
@@ -2699,7 +2463,7 @@ async function performBiometricLogin(studentNumber, opts, password, authenticati
                 credential_id: credentialId,
                 assertion: assertionData,
                 current_password: password,
-                remember: Boolean(document.getElementById('rememberMe')?.checked),
+                remember: false,
                 student_number: studentNumber,
                 identifier: studentNumber,
                 biometric_method: 'device_lock',
@@ -2844,15 +2608,6 @@ function handleBiometricSignInError(err, studentNumber, opts, authenticationMeth
                     accentClass: 'bio-method-icon-box--fingerprint'
                 });
             }
-            if (studentNumber) {
-                fallbackMethods.push({
-                    id: 'setup_device',
-                    name: 'Register this device',
-                    desc: copy.passkeyRegisterDesc,
-                    icon: copy.passkeyIcon,
-                    accentClass: 'bio-method-icon-box--fingerprint'
-                });
-            }
             if (canRequestFaceSignIn(opts)) {
                 fallbackMethods.push(buildFaceSignInOption());
             }
@@ -2877,8 +2632,6 @@ function handleBiometricSignInError(err, studentNumber, opts, authenticationMeth
                 onMethodSelect: function(selected) {
                     if (selected.id === 'retry_local') {
                         startFingerprintWithIdentifier(studentNumber, authenticationMethod);
-                    } else if (selected.id === 'setup_device') {
-                        openBiometricSetupModal(studentNumber);
                     } else if (selected.id === 'face') {
                         startFaceVerificationLogin(studentNumber);
                     } else {
@@ -3035,7 +2788,6 @@ window.addEventListener('pageshow', function(e) {
         biometricRedirectStarted = false;
         if (idInput) idInput.value = '';
         if (passInput) passInput.value = '';
-        if (rememberCheckbox) rememberCheckbox.checked = false;
         updateAccountBanner();
         resetBiometricButton();
         closeBiometricModal();

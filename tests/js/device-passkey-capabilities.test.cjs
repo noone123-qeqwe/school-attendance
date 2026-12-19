@@ -189,10 +189,10 @@ test('does not offer a passkey when the browser reports no platform authenticato
 });
 
 for (const key of ['passkeyPlatformAuthenticator', 'hybridTransport']) {
-    test(`does not offer passkey when browser reports ${key} without a local authenticator`, async () => {
+    test(`only permits sign-in when ${key} supplies a cross-device transport`, async () => {
         const passkeys = loadPasskeys({ ...platform(false), ...browserCapabilities({ [key]: true }) });
         const signIn = await passkeys.check('get');
-        assert.equal(signIn.available, false);
+        assert.equal(signIn.available, key === 'hybridTransport');
         assert.equal(signIn.platformAvailable, false);
         assert.equal((await passkeys.check('create')).available, false);
     });
@@ -637,41 +637,20 @@ test('registerFingerprint preserves NotReadableError when fallback loses user ac
     );
 });
 
-test('verifyFingerprint retries without hints on NotReadableError while keeping allowCredentials and userVerification', async () => {
+test('browser verification reports NotReadableError without starting a second prompt', async () => {
     const calls = [];
-    const store = new Map([['attendance_browser_passkeys', JSON.stringify(['AQI'])]]);
     const passkeys = loadPasskeys(platform(true), {
-        storage: store,
-        credentials: {
-            async get(options) {
-                calls.push(options);
-                if (calls.length === 1) {
-                    throw new DOMException('An unknown error occurred while talking to the credential manager.', 'NotReadableError');
-                }
-                return {
-                    rawId: Uint8Array.of(1, 2),
-                    response: {
-                        clientDataJSON: Uint8Array.of(3),
-                        authenticatorData: Uint8Array.of(4),
-                        signature: Uint8Array.of(5)
-                    }
-                };
-            }
-        }
+        credentials: { async get(options) {
+            calls.push(options);
+            throw new DOMException('Credential manager unavailable.', 'NotReadableError');
+        } }
     });
-
-    const signed = await passkeys.verifyFingerprint({
-        rpId: 'example.test',
-        challenge: 'Bwg',
-        allowCredentials: [{ id: 'AQI' }]
-    });
-
-    assert.equal(calls.length, 2);
-    assert.deepEqual(Array.from(calls[0].publicKey.hints), ['client-device']);
-    assert.equal('hints' in calls[1].publicKey, false);
-    assert.equal(calls[1].publicKey.userVerification, 'required');
-    assert.deepEqual(Array.from(calls[1].publicKey.allowCredentials[0].transports), ['internal']);
-    assert.equal(signed.id, 'AQI');
+    await assert.rejects(passkeys.verifyFingerprint({ rpId: 'example.test', challenge: 'Bwg',
+        allowCredentials: [{ id: 'AQI', transports: ['internal', 'hybrid'] }] }), { name: 'NotReadableError' });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].publicKey.hints, undefined);
+    assert.equal(calls[0].publicKey.userVerification, 'required');
+    assert.deepEqual(Array.from(calls[0].publicKey.allowCredentials[0].transports), ['internal', 'hybrid']);
 });
 
 test('browser WebAuthn remains usable when the native bridge is absent', async () => {
@@ -703,7 +682,7 @@ test('browser WebAuthn remains usable when the native bridge is absent', async (
     assert.equal(calls[0][1].publicKey.authenticatorSelection.authenticatorAttachment, 'platform');
     assert.equal(calls[0][1].publicKey.authenticatorSelection.userVerification, 'required');
     assert.equal(calls[1][1].publicKey.userVerification, 'required');
-    assert.equal(calls[1][1].publicKey.allowCredentials[0].transports[0], 'internal');
+    assert.equal(calls[1][1].publicKey.allowCredentials[0].transports, undefined);
     const unsupported = loadPasskeys(null, { native: { isNativeApp: () => true }, androidPasskeyBridge: null,
         credentials: {} });
     assert.equal((await unsupported.check('get')).reason, 'update-app');

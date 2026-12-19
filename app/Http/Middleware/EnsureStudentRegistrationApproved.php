@@ -18,7 +18,7 @@ class EnsureStudentRegistrationApproved
             return $next($request);
         }
 
-        if ($request->routeIs('student.pending-approval', 'logout', 'api.logout')) {
+        if ($request->routeIs('student.pending-approval', 'logout', 'api.logout', 'device.usage.status')) {
             return $next($request);
         }
 

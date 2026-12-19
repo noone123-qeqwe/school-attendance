@@ -46,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: [
+            \App\Http\Middleware\EnforceDeviceUsage::class,
             \Illuminate\Session\Middleware\AuthenticateSession::class,
             \App\Http\Middleware\CheckAccountStatus::class,
             \App\Http\Middleware\EnsureStudentRegistrationApproved::class,
@@ -53,7 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->api(
-            prepend: ['throttle:api'],
+            prepend: [\App\Http\Middleware\EnforceMobileDeviceToken::class, 'throttle:api'],
             append: [
                 \App\Http\Middleware\CheckAccountStatus::class,
                 \App\Http\Middleware\EnsureStudentRegistrationApproved::class,

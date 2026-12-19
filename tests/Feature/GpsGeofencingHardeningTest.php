@@ -391,6 +391,7 @@ class GpsGeofencingHardeningTest extends TestCase
             ]);
 
             // 1. Teleporting back into classroom only 2 seconds later MUST NOT bypass velocity check
+            $this->bindStudentDeviceFixture($student, 'attendance-fixture-'.$student->id);
             $this->actingAs($student)->postJson(route('student.presence.verify'), [
                 'session_id' => $session->id,
                 'latitude' => self::CLASSROOM_LAT,
@@ -492,6 +493,7 @@ class GpsGeofencingHardeningTest extends TestCase
             ]);
 
             // Attacker sends coarse 10,000m ping attempting to poison last_accuracy
+            $this->bindStudentDeviceFixture($student, 'attendance-fixture-'.$student->id);
             $this->actingAs($student)->postJson(route('student.presence.verify'), [
                 'session_id' => $session->id,
                 'latitude' => self::CLASSROOM_LAT,
@@ -720,6 +722,7 @@ class GpsGeofencingHardeningTest extends TestCase
 
             // 1. Submitting an OLD ended session_id for the same subject MUST NOT flip live session to completed!
             $studentHeaders = ['X-Device-Key' => 'pass3-student-dev-key'];
+            $this->bindStudentDeviceFixture($student, 'pass3-student-dev-key');
             $this->actingAs($student)->withHeaders($studentHeaders)->postJson(route('student.presence.verify'), [
                 'session_id' => $endedSession->id,
             ])->assertOk();

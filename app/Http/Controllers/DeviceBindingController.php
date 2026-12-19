@@ -54,21 +54,17 @@ class DeviceBindingController extends Controller
     public function bind(Request $request, DeviceBindingService $service): JsonResponse|RedirectResponse
     {
         $user = $request->user();
+        if ($request->session()->get('device_usage.mode') !== 'personal') {
+            $message = 'Choose Personal Device before registering this device for attendance.';
+            return $request->expectsJson() ? response()->json(['success' => false, 'message' => $message], 403) : back()->with('error', $message);
+        }
+        $request->validate(['password' => 'required|string|max:1024']);
+        if (!Hash::check($request->input('password'), $user->password)) {
+            $message = 'Incorrect password confirmation for device binding.';
+            return $request->expectsJson() ? response()->json(['success' => false, 'message' => $message], 422) : back()->with('error', $message);
+        }
         $oldBinding = DeviceBinding::where('user_id', $user->id)->first();
         $user->setRelation('deviceBinding', $oldBinding);
-
-        if ($oldBinding) {
-            $request->validate(['password' => 'required|string']);
-            if (!Hash::check($request->input('password'), $user->password)) {
-                if ($request->expectsJson() || $request->ajax()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Incorrect password confirmation for device binding.',
-                    ], 422);
-                }
-                return back()->with('error', 'Incorrect password confirmation for device binding.');
-            }
-        }
 
         if ($oldBinding?->isLocked()) {
             return $request->expectsJson() || $request->ajax()

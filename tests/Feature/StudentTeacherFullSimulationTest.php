@@ -64,7 +64,10 @@ class StudentTeacherFullSimulationTest extends TestCase
     {
         $this->flushSession();
 
-        return $this->actingAs($user);
+        return $this->actingAs($user)->withSession(['device_usage' => [
+            'mode' => 'personal', 'authenticated_at' => now()->timestamp,
+            'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => false,
+        ]]);
     }
 
     private function seedAcademicEnvironment(): array
@@ -297,19 +300,19 @@ class StudentTeacherFullSimulationTest extends TestCase
 
             $this->asActor($alice)
                 ->withHeaders(['X-Device-Key' => $aliceDeviceKey])
-                ->postJson(route('device.bind'), ['device_key' => $aliceDeviceKey])
+                ->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $aliceDeviceKey])
                 ->assertOk()
                 ->assertJsonPath('is_bound', true);
 
             $this->asActor($bob)
                 ->withHeaders(['X-Device-Key' => $bobDeviceKey])
-                ->postJson(route('device.bind'), ['device_key' => $bobDeviceKey])
+                ->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $bobDeviceKey])
                 ->assertOk()
                 ->assertJsonPath('is_bound', true);
 
             $this->asActor($dave)
                 ->withHeaders(['X-Device-Key' => $daveDeviceKey])
-                ->postJson(route('device.bind'), ['device_key' => $daveDeviceKey])
+                ->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $daveDeviceKey])
                 ->assertOk()
                 ->assertJsonPath('is_bound', true);
 
@@ -930,7 +933,7 @@ class StudentTeacherFullSimulationTest extends TestCase
             $aliceDeviceKey = 'dev-escape-' . bin2hex(random_bytes(8));
             $this->asActor($alice)
                 ->withHeaders(['X-Device-Key' => $aliceDeviceKey])
-                ->postJson(route('device.bind'), ['device_key' => $aliceDeviceKey])
+                ->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $aliceDeviceKey])
                 ->assertOk();
 
             $this->asActor($alice)

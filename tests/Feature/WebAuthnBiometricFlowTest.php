@@ -12,6 +12,14 @@ class WebAuthnBiometricFlowTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function asPersonal(User $user): self
+    {
+        return $this->withSession(['device_usage' => [
+            'mode' => 'personal', 'authenticated_at' => now()->timestamp,
+            'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => false,
+        ]])->actingAs($user);
+    }
+
     private function createEcKeyPair()
     {
         $opensslConfig = tempnam(sys_get_temp_dir(), 'attendance-webauthn-');
@@ -235,35 +243,34 @@ class WebAuthnBiometricFlowTest extends TestCase
         $one = $this->createStudent();
         $two = $this->createStudent('2026-8802', 'other@example.test');
         $setup = function (User $user, string $device, string $rawId) {
-            $challenge = $this->postJson(route('webauthn.setup.options'), [
-                'identifier' => $user->email, 'password' => 'StrongStudentPass123!', 'consent_accepted' => true,
-            ])->assertOk()->json('challenge');
+            $this->post(route('login.submit'), ['identifier' => $user->email, 'password' => 'StrongStudentPass123!'])->assertRedirect();
+            $this->post(route('device.usage.choose'), ['mode' => 'personal'])->assertRedirect();
+            $challenge = $this->getJson(route('webauthn.register.options'))->assertOk()->json('challenge');
             $fixture = $this->registrationFixture($challenge, $rawId, $this->createEcKeyPair());
-
-            return $this->postJson(route('webauthn.setup.register'), $fixture + ['device_key' => $device]);
+            return $this->postJson(route('webauthn.register'), $fixture + ['current_password' => 'StrongStudentPass123!']);
         };
         $first = random_bytes(32);
         $setup($one, 'phone-1', $first)->assertOk()->assertCookieMissing(auth()->getRecallerName());
         $this->assertAuthenticatedAs($one);
-        $original = $one->deviceBinding()->firstOrFail()->device_hash;
+        $this->assertNull($one->deviceBinding()->first());
         $this->post(route('logout'));
         $setup($two, 'phone-2', random_bytes(32))->assertOk();
         $this->assertAuthenticatedAs($two);
-        $second = $two->deviceBinding()->firstOrFail()->device_hash;
-        $this->assertNotSame($original, $second);
+        $this->assertNull($two->deviceBinding()->first());
         $this->post(route('logout'));
         $setup($one, 'phone-2', random_bytes(32))->assertOk();
         $this->assertAuthenticatedAs($one);
-        $this->assertSame($original, $one->deviceBinding()->firstOrFail()->device_hash);
-        $this->assertSame($second, $two->deviceBinding()->firstOrFail()->device_hash);
+        $this->assertNull($one->deviceBinding()->first());
+        $this->assertNull($two->deviceBinding()->first());
         $this->assertSame(2, $one->webauthnCredentials()->active()->count());
         $this->assertSame(1, $two->webauthnCredentials()->active()->count());
         $credential = $one->webauthnCredentials()->oldest('id')->firstOrFail();
         $credential->revoke();
         $this->post(route('logout'));
         $setup($two, 'phone-2', $first)->assertConflict()->assertJsonPath('code', 'CREDENTIAL_ALREADY_REGISTERED');
-        $this->assertGuest();
+        $this->assertAuthenticatedAs($two);
         $this->assertFalse($credential->refresh()->isActive());
+        $this->post(route('logout'));
         $this->travel(61)->seconds();
         $setup($one, 'phone-1', $first)->assertOk();
         $this->assertTrue($credential->refresh()->isActive());
@@ -285,13 +292,9 @@ class WebAuthnBiometricFlowTest extends TestCase
         $rawCredId = random_bytes(32);
         $credIdB64Url = $webauthn->base64UrlEncode($rawCredId);
 
-        $setupOptions = $this->postJson(route('webauthn.setup.options'), [
-            'consent_accepted' => true,
-            'identifier' => $student->student_number,
-            'password' => 'StrongStudentPass123!',
-        ])->assertOk()
-            ->assertJsonPath('success', true)
-            ->json();
+        $this->post(route('login.submit'), ['identifier' => $student->email, 'password' => 'StrongStudentPass123!'])->assertRedirect();
+        $this->post(route('device.usage.choose'), ['mode' => 'personal'])->assertRedirect();
+        $setupOptions = $this->getJson(route('webauthn.register.options'))->assertOk()->json();
 
         $registerClientData = json_encode([
             'type' => 'webauthn.create',
@@ -302,7 +305,8 @@ class WebAuthnBiometricFlowTest extends TestCase
         $attestation = $this->buildAttestationObject($key, 'attendance.example', $rawCredId, 1);
 
         $this->withHeaders(['User-Agent' => 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/125.0 Mobile'])
-            ->postJson(route('webauthn.setup.register'), [
+            ->postJson(route('webauthn.register'), [
+                'current_password' => 'StrongStudentPass123!',
                 'consent_accepted' => true,
                 'credential_id' => $credIdB64Url,
                 'transports' => ['hybrid', 'internal'],
@@ -443,8 +447,7 @@ class WebAuthnBiometricFlowTest extends TestCase
             'consent_accepted' => true,
             'identifier' => $student->email,
             'password' => 'StrongStudentPass123!',
-        ])->assertForbidden()
-            ->assertJsonPath('code', 'password_reset_required')
+        ])->assertForbidden()->assertJsonPath('success', false)
             ->assertSessionMissing('webauthn.register_challenge');
         $this->assertGuest();
     }
@@ -564,7 +567,7 @@ class WebAuthnBiometricFlowTest extends TestCase
             'transports' => ['internal', 'hybrid'],
         ]);
 
-        $this->actingAs($student)
+        $this->asPersonal($student)
             ->getJson(route('webauthn.devices'))
             ->assertOk()
             ->assertJsonPath('0.transports', ['internal', 'hybrid'])
@@ -676,17 +679,11 @@ class WebAuthnBiometricFlowTest extends TestCase
         $missing = [[], ['consent_accepted' => null], ['consent_accepted' => false]];
 
         foreach ($missing as $payload) {
-            $this->postJson(route('webauthn.setup.options'), $account + $payload)
-                ->assertStatus(422)->assertJsonPath('code', 'CONSENT_REQUIRED')
-                ->assertSessionMissing('webauthn.register_challenge');
+            $this->postJson(route('webauthn.setup.options'), $account + $payload)->assertForbidden();
         }
-
-        $this->postJson(route('webauthn.setup.options'), $account + ['consent_accepted' => true])->assertOk();
-        $this->postJson(route('webauthn.setup.register'), [])
-            ->assertStatus(422)->assertJsonPath('code', 'CONSENT_REQUIRED');
+        $this->postJson(route('webauthn.setup.register'), [])->assertForbidden();
         $this->assertGuest();
-
-        $this->actingAs($student)->getJson(route('webauthn.register.options'))->assertOk();
+        $this->asPersonal($student)->getJson(route('webauthn.register.options'))->assertOk();
         foreach ($missing as $payload) {
             $this->postJson(route('webauthn.register'), $payload)
                 ->assertStatus(422)->assertJsonPath('code', 'CONSENT_REQUIRED');
@@ -710,7 +707,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $credId = $webauthn->base64UrlEncode($rawCredId);
 
         // 1. Explicit consent_accepted = false is rejected
-        $optsA = $this->actingAs($studentA)->getJson(route('webauthn.register.options'))
+        $optsA = $this->asPersonal($studentA)->getJson(route('webauthn.register.options'))
             ->assertOk()
             ->assertJsonPath('authenticatorSelection.authenticatorAttachment', 'platform')
             ->assertJsonPath('authenticatorSelection.userVerification', 'required')
@@ -723,7 +720,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         ], JSON_THROW_ON_ERROR);
         $attestation = $this->buildAttestationObject($key, 'attendance.example', $rawCredId, 1);
 
-        $this->actingAs($studentA)->postJson(route('webauthn.register'), [
+        $this->asPersonal($studentA)->postJson(route('webauthn.register'), [
             'current_password' => 'StrongStudentPass123!',
             'credential_id' => $credId,
             'consent_accepted' => false,
@@ -740,14 +737,14 @@ class WebAuthnBiometricFlowTest extends TestCase
             ->assertJsonPath('code', 'CONSENT_REQUIRED');
 
         // 2. First-time registration with consent succeeds and records safe metadata (never raw biometric data)
-        $optsA = $this->actingAs($studentA)->getJson(route('webauthn.register.options'))->assertOk()->json();
+        $optsA = $this->asPersonal($studentA)->getJson(route('webauthn.register.options'))->assertOk()->json();
         $clientDataA = json_encode([
             'type' => 'webauthn.create',
             'challenge' => $optsA['challenge'],
             'origin' => $origin,
         ], JSON_THROW_ON_ERROR);
 
-        $this->actingAs($studentA)
+        $this->asPersonal($studentA)
             ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0'])
             ->postJson(route('webauthn.register'), [
                 'current_password' => 'StrongStudentPass123!',
@@ -777,22 +774,23 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->assertSame('00000000-0000-0000-0000-000000000000', $stored->aaguid);
         $this->assertSame('Chrome on Windows PC', $stored->user_agent_summary);
 
-        // 3. Duplicate registration by the same user is blocked (409) AND setupOptions preserves excludeCredentials
-        $setupOpts = $this->postJson(route('webauthn.setup.options'), [
+        // Guest setup cannot enroll a borrowed device.
+        $this->postJson(route('webauthn.setup.options'), [
             'identifier' => $studentA->email,
             'password' => 'StrongStudentPass123!',
             'consent_accepted' => true,
-        ])->assertOk()->json();
+        ])->assertForbidden();
+        $setupOpts = $this->asPersonal($studentA)->getJson(route('webauthn.register.options'))->assertOk()->json();
         $this->assertSame($credId, $setupOpts['excludeCredentials'][0]['id'] ?? null);
 
-        $optsDup = $this->actingAs($studentA)->getJson(route('webauthn.register.options'))->assertOk()->json();
+        $optsDup = $this->asPersonal($studentA)->getJson(route('webauthn.register.options'))->assertOk()->json();
         $clientDataDup = json_encode([
             'type' => 'webauthn.create',
             'challenge' => $optsDup['challenge'],
             'origin' => $origin,
         ], JSON_THROW_ON_ERROR);
 
-        $this->actingAs($studentA)->postJson(route('webauthn.register'), [
+        $this->asPersonal($studentA)->postJson(route('webauthn.register'), [
             'current_password' => 'StrongStudentPass123!',
             'credential_id' => $credId,
             'consent_accepted' => true,
@@ -811,14 +809,14 @@ class WebAuthnBiometricFlowTest extends TestCase
         // 4. Cross-account hijack attempt: studentB tries to register studentA's credential ID -> 409
         auth()->logout();
         $this->flushSession();
-        $optsB = $this->actingAs($studentB)->getJson(route('webauthn.register.options'))->assertOk()->json();
+        $optsB = $this->asPersonal($studentB)->getJson(route('webauthn.register.options'))->assertOk()->json();
         $clientDataB = json_encode([
             'type' => 'webauthn.create',
             'challenge' => $optsB['challenge'],
             'origin' => $origin,
         ], JSON_THROW_ON_ERROR);
 
-        $this->actingAs($studentB)->postJson(route('webauthn.register'), [
+        $this->asPersonal($studentB)->postJson(route('webauthn.register'), [
             'current_password' => 'StrongStudentPass123!',
             'credential_id' => $credId,
             'consent_accepted' => true,
@@ -862,11 +860,11 @@ class WebAuthnBiometricFlowTest extends TestCase
         ]);
 
         // Unauthorized user cannot revoke or rename owner's credential
-        $this->actingAs($other)->deleteJson(route('webauthn.remove'), [
+        $this->asPersonal($other)->deleteJson(route('webauthn.remove'), [
             'credential_id' => $credId,
         ])->assertNotFound()->assertJsonPath('code', 'CREDENTIAL_NOT_FOUND');
 
-        $this->actingAs($other)->patchJson(route('webauthn.rename'), [
+        $this->asPersonal($other)->patchJson(route('webauthn.rename'), [
             'credential_id' => $credId,
             'device_name' => 'Hacked Device',
         ])->assertNotFound();
@@ -874,22 +872,22 @@ class WebAuthnBiometricFlowTest extends TestCase
         // Owner can rename their own credential
         auth()->logout();
         $this->flushSession();
-        $this->actingAs($owner)->patchJson(route('webauthn.rename'), [
+        $this->asPersonal($owner)->patchJson(route('webauthn.rename'), [
             'credential_id' => $credId,
             'device_name' => 'Renamed Phone',
         ])->assertOk()->assertJsonPath('device.device_name', 'Renamed Phone');
 
         // Owner revokes their credential
-        $this->actingAs($owner)->deleteJson(route('webauthn.remove'), [
+        $this->asPersonal($owner)->deleteJson(route('webauthn.remove'), [
             'credential_id' => $credId,
         ])->assertStatus(422)->assertJsonPath('code', 'REAUTHENTICATION_REQUIRED');
 
-        $this->actingAs($owner)->deleteJson(route('webauthn.remove'), [
+        $this->asPersonal($owner)->deleteJson(route('webauthn.remove'), [
             'credential_id' => $credId,
             'current_password' => 'incorrect password',
         ])->assertStatus(422)->assertJsonPath('code', 'REAUTHENTICATION_FAILED');
 
-        $this->actingAs($owner)->deleteJson(route('webauthn.remove'), [
+        $this->asPersonal($owner)->deleteJson(route('webauthn.remove'), [
             'credential_id' => $credId,
             'reason' => 'lost_device',
             'current_password' => 'StrongStudentPass123!',
@@ -916,7 +914,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         ]);
 
         // Revoked credential is no longer returned in /webauthn/devices or login options
-        $this->actingAs($owner)->getJson(route('webauthn.devices'))
+        $this->asPersonal($owner)->getJson(route('webauthn.devices'))
             ->assertOk()
             ->assertJsonCount(0);
 
@@ -952,7 +950,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $newKey = $this->createEcKeyPair();
         $newRawId = random_bytes(20);
         $newCredId = $webauthn->base64UrlEncode($newRawId);
-        $regOpts = $this->actingAs($owner)->getJson(route('webauthn.register.options'))
+        $regOpts = $this->asPersonal($owner)->getJson(route('webauthn.register.options'))
             ->assertOk()
             ->assertJsonCount(0, 'excludeCredentials')
             ->json();
@@ -964,7 +962,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         ], JSON_THROW_ON_ERROR);
         $attestation = $this->buildAttestationObject($newKey, 'attendance.example', $newRawId, 1);
 
-        $this->actingAs($owner)->postJson(route('webauthn.register'), [
+        $this->asPersonal($owner)->postJson(route('webauthn.register'), [
             'current_password' => 'StrongStudentPass123!',
             'credential_id' => $newCredId,
             'consent_accepted' => true,
@@ -979,7 +977,7 @@ class WebAuthnBiometricFlowTest extends TestCase
             ],
         ])->assertOk()->assertJsonPath('success', true);
 
-        $this->actingAs($owner)->getJson(route('webauthn.devices'))
+        $this->asPersonal($owner)->getJson(route('webauthn.devices'))
             ->assertOk()
             ->assertJsonCount(1)
             ->assertJsonPath('0.credential_id', $newCredId);
@@ -1033,7 +1031,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->assertGuest();
 
         // 2. Malformed / DoS CBOR payload (huge map count 0xba 0xff 0xff 0xff 0xff) is rejected cleanly without crashing
-        $regOpts = $this->actingAs($student)->getJson(route('webauthn.register.options'))->assertOk()->json();
+        $regOpts = $this->asPersonal($student)->getJson(route('webauthn.register.options'))->assertOk()->json();
         $regClientData = json_encode([
             'type' => 'webauthn.create',
             'challenge' => $regOpts['challenge'],
@@ -1041,7 +1039,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         ], JSON_THROW_ON_ERROR);
         $dosCbor = "\xba\xff\xff\xff\xff";
 
-        $this->actingAs($student)->postJson(route('webauthn.register'), [
+        $this->asPersonal($student)->postJson(route('webauthn.register'), [
             'current_password' => 'StrongStudentPass123!',
             'credential_id' => 'dos-test-cred',
             'consent_accepted' => true,
@@ -1060,7 +1058,7 @@ class WebAuthnBiometricFlowTest extends TestCase
     public function test_fingerprint_registration_view_enforces_explicit_consent_and_has_no_fake_scan_animation(): void
     {
         $student = $this->createStudent('2026-8815', 'ui-check@example.test');
-        $html = $this->actingAs($student)->get(route('settings.biometrics.fingerprint'))->assertOk()->getContent();
+        $html = $this->asPersonal($student)->get(route('settings.biometrics.fingerprint'))->assertOk()->getContent();
 
         $this->assertStringContainsString('id="bioConsentCheckbox"', $html);
         $this->assertStringContainsString('id="bioDeviceNameInput"', $html);

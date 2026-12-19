@@ -266,19 +266,11 @@ class AuthController extends Controller
 
             $this->lockoutService->clearForUser($user, $identifier);
 
-            $deviceBound = null;
-            if ($user->isStudent()) {
-                $bindingService = app(\App\Services\DeviceBindingService::class);
-                $bindingService->bind($user, $request);
-                $deviceBound = $bindingService->isCurrentDevice($user, $request);
-            }
-
-            $tokenExpiry = $user->isAdmin()
-                ? now()->addHours(max(1, (int) config('security.admin_api_token_lifetime_hours', 24)))
-                : now()->addDays(max(1, (int) config('security.api_token_lifetime_days', 30)));
+            $deviceBound = false;
+            $tokenExpiry = now()->addHours(max(1, (int) config('device_usage.temporary_max_hours')));
 
             $token = $user->createToken(
-                'mobile-app',
+                'mobile-app-temporary',
                 $user->isAdmin() ? ['admin-2fa-verified'] : ['*'],
                 $tokenExpiry
             )->plainTextToken;
@@ -314,6 +306,7 @@ class AuthController extends Controller
                 'token' => $token,
                 'role' => $user->role,
                 'device_bound' => $deviceBound,
+                'device_usage' => 'temporary',
                 'device_name' => $user->deviceBinding?->device_name,
                 'dashboard_url' => $dashboardUrl,
             ], 200, ['Cache-Control' => 'private, no-store, max-age=0']);
@@ -342,6 +335,31 @@ class AuthController extends Controller
                 'identifier' => ['Incorrect ID/email or password.'],
             ],
         ], 401);
+    }
+
+    public function deviceUsage(Request $request)
+    {
+        $data = $request->validate([
+            'mode' => ['required', 'in:temporary,personal'],
+            'password' => ['required', 'string', 'max:1024'],
+        ]);
+        $user = $request->user();
+        $token = $user->currentAccessToken();
+        if (!$token instanceof \Laravel\Sanctum\PersonalAccessToken
+            || !in_array($token->name, ['mobile-app-temporary', 'mobile-app-personal'], true)
+            || !Hash::check($data['password'], $user->password)) {
+            return response()->json(['message' => 'Confirm your account password to change device usage.'], 403)
+                ->header('Cache-Control', 'private, no-store');
+        }
+
+        $personal = $data['mode'] === 'personal';
+        $expiry = $personal
+            ? now()->addDays(max(1, (int) config('device_usage.remember_days')))
+            : now()->addHours(max(1, (int) config('device_usage.temporary_max_hours')));
+        $replacement = $user->createToken($personal ? 'mobile-app-personal' : 'mobile-app-temporary', $token->abilities, $expiry);
+        $token->delete();
+        return response()->json(['token' => $replacement->plainTextToken, 'device_usage' => $data['mode']], 200)
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function logout(Request $request)

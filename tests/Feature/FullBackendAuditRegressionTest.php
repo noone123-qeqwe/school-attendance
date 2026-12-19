@@ -234,22 +234,23 @@ class FullBackendAuditRegressionTest extends TestCase
         $admin = $this->makeUser('admin', ['admin_sub_role' => 'super_admin']);
         $student = $this->makeUser('student');
 
-        // Admin passkey setup must remain blocked (403)
+        // Guest enrollment is unavailable for every role.
         $this->postJson(route('webauthn.setup.options'), [
             'identifier' => $admin->email,
             'password' => 'StrongPass#12345',
             'consent_accepted' => true,
-        ])->assertStatus(403)
-            ->assertJson(['code' => 'ADMIN_2FA_REQUIRED']);
+        ])->assertStatus(403);
 
-        // Student JSON setup-options must NOT be blocked by Turnstile 422 (route uses bot.protect:honeypot)
         $this->postJson(route('webauthn.setup.options'), [
             'identifier' => $student->student_number,
             'password' => 'StrongPass#12345',
             'consent_accepted' => true,
             'biometric_type' => 'fingerprint',
-        ])->assertOk()
-            ->assertJson(['success' => true]);
+        ])->assertForbidden();
+
+        $this->actingAs($student)->withSession(['device_usage' => ['mode' => 'personal',
+            'authenticated_at' => now()->timestamp, 'last_activity' => now()->timestamp]])
+            ->getJson(route('webauthn.register.options'))->assertOk()->assertJsonStructure(['challenge']);
     }
 
     public function test_change_email_requires_session_target_rejects_soft_deleted_duplicate_and_revokes_other_sessions(): void
@@ -824,6 +825,7 @@ class FullBackendAuditRegressionTest extends TestCase
         ])->assertStatus(422);
 
         // Non-scalar token on QR scan endpoint must not crash AuditAttendanceQrScan into 500
+        $this->bindStudentDeviceFixture($student, 'audit-qr-device');
         $this->actingAs($student)
             ->postJson(route('qr.scan.direct'), ['token' => ['bad-array']])
             ->assertStatus(422);

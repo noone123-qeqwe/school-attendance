@@ -117,6 +117,7 @@ function createHarness(options = {}) {
         },
         querySelector(sel) {
             if (sel === 'meta[name="csrf-token"]') return { content: 'test-csrf' };
+            if (sel === 'meta[name="device-usage-mode"]') return { content: options.deviceMode || 'personal' };
             return null;
         },
         createElement(tag) {
@@ -262,6 +263,15 @@ function createHarness(options = {}) {
         },
     };
 }
+
+test('temporary sessions never initialize offline account storage', async () => {
+    const h = createHarness({ onLine: true, deviceMode: 'temporary' });
+    h.api.init({ csrfToken: 'abc', teacherId: 42 });
+    await h.flush();
+    assert.equal(h.elementsById.has('offlineAttendanceStatus'), false);
+    assert.equal(h.fetchCalls.length, 0);
+    assert.equal((await h.api.getCachedRoster()).length, 0);
+});
 
 test('starts online and keeps status pill hidden when navigator.onLine is true and queue is empty', async () => {
     const h = createHarness({ onLine: true });

@@ -83,14 +83,17 @@ class LiveAttendanceMonitorTest extends TestCase
         $this->defaultCookies = [];
         $this->flushSession();
 
-        return $this->actingAs($user);
+        return $this->actingAs($user)->withSession(['device_usage' => [
+            'mode' => 'personal', 'authenticated_at' => now()->timestamp,
+            'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => false,
+        ]]);
     }
 
     private function bindStudentDevice(User $student, string $deviceKey): void
     {
         $this->asActor($student)
             ->withHeaders(['X-Device-Key' => $deviceKey])
-            ->postJson(route('device.bind'), ['device_key' => $deviceKey])
+            ->postJson(route('device.bind'), ['password' => 'StrongPass123!', 'device_key' => $deviceKey])
             ->assertOk();
     }
 
@@ -181,6 +184,7 @@ class LiveAttendanceMonitorTest extends TestCase
         $this->assertSame(0, $late->consecutive_outside_count);
 
         $this->travel(6)->minutes();
+        $this->bindStudentDeviceFixture($late->user, 'approved-departure-device');
         $this->asActor($late->user)->getJson(route('student.presence.active'))
             ->assertOk()->assertJsonPath('has_active_session', false);
         $this->withHeaders(['X-Device-Key' => 'approved-departure-device'])

@@ -77,17 +77,13 @@ class RecoveryCodeController extends Controller
         $lockoutService->clearForUser($user, $identifier);
 
         // Log the user in
-        Auth::login($user, true);
+        Auth::login($user, false);
         $request->session()->regenerate();
         \App\Http\Middleware\AdminTwoFactor::clear($request);
         $request->session()->put('user_role', $user->role);
         $request->session()->put('login_timestamp', now()->toString());
 
-        // Bind device on recovery login (same as password login)
-        if ($user->isStudent()) {
-            app(\App\Services\DeviceBindingService::class)->bind($user, $request);
-            $request->session()->save();
-        }
+        app(\App\Services\DeviceUsageService::class)->startTemporary($request);
 
         if ($user->ensurePasswordChangeRequired()) {
             return redirect()->route('password.change.form');

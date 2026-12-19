@@ -444,8 +444,11 @@
         var publicKey = {
             rpId: options.rpId,
             challenge: options.challenge,
-            allowCredentials: localCredentials(options.allowCredentials, false),
-            hints: ['client-device'],
+            allowCredentials: usesAndroid('get', options) ? localCredentials(options.allowCredentials, false) : options.allowCredentials.map(function (item) {
+                var descriptor = { type: 'public-key', id: decodeBase64Url(item.id) };
+                if (Array.isArray(item.transports) && item.transports.length) descriptor.transports = item.transports;
+                return descriptor;
+            }),
             userVerification: 'required',
             timeout: options.timeout || 60000
         };
@@ -473,22 +476,16 @@
                 throw new DOMException('WebAuthn verification is not supported in this browser.', 'NotSupportedError');
             }
             publicKey.challenge = decodeBase64Url(options.challenge);
-            publicKey.allowCredentials = localCredentials(options.allowCredentials, true);
-            try {
-                assertion = await navigator.credentials.get({ publicKey: publicKey, signal: signal });
-            } catch (error) {
-                if (signal?.aborted || !publicKey.hints
-                    || !['NotSupportedError', 'ConstraintError', 'NotReadableError', 'UnknownError'].includes(error.name)) {
-                    throw error;
-                }
-                var fallbackGet = Object.assign({}, publicKey);
-                delete fallbackGet.hints;
-                assertion = await navigator.credentials.get({ publicKey: fallbackGet, signal: signal });
-            }
+            // A native-provider fallback must also use browser BufferSource IDs.
+            publicKey.allowCredentials = options.allowCredentials.map(function (item) {
+                var descriptor = { type: 'public-key', id: decodeBase64Url(item.id) };
+                if (Array.isArray(item.transports) && item.transports.length) descriptor.transports = item.transports;
+                return descriptor;
+            });
+            assertion = await navigator.credentials.get({ publicKey: publicKey, signal: signal });
             if (!assertion) {
                 throw new DOMException('Verification was cancelled.', 'NotAllowedError');
             }
-            rememberBrowserPasskey(encodeBase64Url(assertion.rawId || assertion.id));
         }
 
         var response = assertion.response || {};
@@ -869,7 +866,11 @@
             }
         }
 
-        var available = platformAvailable !== false;
+        var hybridAvailable = false;
+        if (operation === 'get' && typeof credential.getClientCapabilities === 'function') {
+            try { hybridAvailable = (await credential.getClientCapabilities())?.hybridTransport === true; } catch (_) {}
+        }
+        var available = platformAvailable !== false || hybridAvailable;
         return buildCapabilityDetail({ available: available, platformAvailable: platformAvailable,
             androidBridge: false, reason: available ? null : 'unavailable' });
     }

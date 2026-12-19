@@ -266,16 +266,22 @@ class AuthOtpAndRbacHardeningTest extends TestCase
             'role' => 'student',
             'student_number' => '2026-4401',
         ]);
+        $this->withSession(['device_usage' => ['mode' => 'personal', 'authenticated_at' => now()->timestamp,
+            'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => false]]);
 
         for ($i = 0; $i < 10; $i++) {
             $this->actingAs($student)->postJson(route('device.bind'), [
                 'device_name' => 'Phone',
+                'password' => 'StrongPass#12345',
+                'device_key' => 'rate-limit-test-device',
                 'password' => 'StrongPass#12345',
             ])->assertStatus(200);
         }
 
         $this->actingAs($student)->postJson(route('device.bind'), [
             'device_name' => 'Phone',
+            'password' => 'StrongPass#12345',
+            'device_key' => 'rate-limit-test-device',
             'password' => 'StrongPass#12345',
         ])->assertStatus(429);
     }

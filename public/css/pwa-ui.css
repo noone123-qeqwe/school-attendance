@@ -298,7 +298,7 @@
         background: rgba(0, 0, 0, 0.78);
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
-        z-index: 1900;
+        z-index: 2000;
         display: none;
         align-items: flex-end;
         justify-content: center;

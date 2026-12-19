@@ -4,8 +4,6 @@
     const panels = [...document.querySelectorAll('[data-parent-child-panel]')];
     const tabs = [...document.querySelectorAll('[data-parent-child-tab]')];
     const picker = document.querySelector('[data-parent-child-picker]');
-    const account = document.querySelector('meta[name="auth-user-id"]')?.content || '';
-    const storageKey = `parentSelectedChild:${account}`;
     const serverSelectedChild = document.querySelector('[data-parent-selected-child]')?.dataset.parentSelectedChild || '';
     function updateChildAwareLinks(id) {
         document.querySelectorAll('[data-parent-child-context]').forEach(link => {
@@ -38,14 +36,11 @@
             if (selected && focus) tab.focus();
         });
         if (picker) picker.value = id;
-        try { localStorage.setItem(storageKey, id); } catch (_) { /* Selection works when storage is unavailable. */ }
         updateChildAwareLinks(id);
         return true;
     }
     if (panels.length) {
-        let saved;
-        try { saved = localStorage.getItem(storageKey); } catch (_) { /* Use the first linked child. */ }
-        if (!(serverSelectedChild && selectChild(serverSelectedChild)) && (!saved || !selectChild(saved))) {
+        if (!(serverSelectedChild && selectChild(serverSelectedChild))) {
             selectChild(panels[0].dataset.parentChildPanel);
         }
         tabs.forEach((tab, index) => {

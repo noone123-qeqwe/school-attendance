@@ -43,6 +43,7 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 @endif
 
+<meta name="device-usage-mode" content="{{ auth()->check() ? session('device_usage.mode', 'temporary') : 'temporary' }}">
 <!-- PWA Manifest & Icons -->
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/images/icons/icon-192x192.png">

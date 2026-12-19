@@ -106,7 +106,7 @@ class SharedDeviceBiometricTest extends TestCase
         $two = $this->student(2);
         $this->postJson(route('webauthn.setup.options'), [
             'identifier' => $one->email, 'password' => 'Fixture!1231', 'consent_accepted' => true,
-        ])->assertOk()->assertSessionHas('webauthn.setup_user_id', $one->id);
+        ])->assertForbidden()->assertSessionMissing('webauthn.setup_user_id');
         $this->postJson(route('webauthn.login.options'), ['identifier' => $two->email])
             ->assertSessionMissing('webauthn.setup_user_id')->assertSessionMissing('webauthn.register_challenge');
 
@@ -119,8 +119,10 @@ class SharedDeviceBiometricTest extends TestCase
 
         $this->postJson(route('webauthn.setup.options'), [
             'identifier' => $one->email, 'password' => 'Fixture!1231', 'consent_accepted' => true,
-        ])->assertStatus(409)->assertSessionMissing('webauthn.setup_user_id');
+        ])->assertForbidden()->assertSessionMissing('webauthn.setup_user_id');
         $this->assertAuthenticatedAs($two);
+        $this->getJson(route('webauthn.register.options'))->assertForbidden();
+        $this->post(route('device.usage.choose'), ['mode' => 'personal'])->assertRedirect();
         $this->getJson(route('webauthn.register.options'))->assertOk()->assertSessionHas('webauthn.register_challenge');
         $this->post(route('logout'))->assertRedirect(route('login'))->assertSessionMissing('webauthn')
             ->assertSessionMissing('bound_device_hash');
@@ -140,6 +142,8 @@ class SharedDeviceBiometricTest extends TestCase
         $proof = ['current_password' => 'Fixture!1231'] + $consent;
         $this->postJson(route('profile.face.start'), $proof + ['student_id' => $two->id])
             ->assertUnprocessable()->assertJsonValidationErrors('student_id');
+        $this->post(route('device.usage.choose'), ['mode' => 'personal'])->assertRedirect();
+        $this->withCookie(config('session.cookie'), app('session')->getId());
         $this->postJson(route('webauthn.register'), $proof + ['user_id' => $two->id])
             ->assertUnprocessable()->assertJsonValidationErrors('user_id');
         $this->postJson(route('webauthn.register'), $consent + ['current_password' => 'Fixture!1232'])

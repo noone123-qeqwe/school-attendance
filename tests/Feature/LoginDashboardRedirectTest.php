@@ -40,7 +40,7 @@ class LoginDashboardRedirectTest extends TestCase
             'password' => 'Str0ng!Pass2026',
             'website_hp' => '',
             'device_key' => 'different-device-key',
-        ])->assertRedirect(route('home'))->assertSessionHas('error');
+        ])->assertRedirect(route('home'))->assertSessionHas('device_usage.mode', 'temporary')->assertSessionMissing('error');
 
         $this->assertAuthenticatedAs($student);
         $this->assertSame($originalHash, $binding->refresh()->device_hash);

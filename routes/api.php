@@ -39,6 +39,9 @@ Route::post('/email/resend', [OtpApiController::class, 'sendEmailVerification'])
 // Authenticated API Routes
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
+    Route::post('/device-usage', [AuthController::class, 'deviceUsage'])->middleware('throttle:10,1')->name('api.device.usage');
+    // Native clients call this for foreground user interaction, never for background polling.
+    Route::post('/device-usage/activity', fn () => response()->noContent())->middleware('throttle:60,1');
 
     Route::middleware('password.rotate.api')->group(function () {
         Route::get('/user', function (Request $request) {

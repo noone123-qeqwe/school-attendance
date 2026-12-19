@@ -26,13 +26,8 @@ class LoginPageUiTest extends TestCase
         $this->assertSame('Welcome Back', $xpath->evaluate('normalize-space(//h1)'));
         $this->assertSame('ID Number, Email, or Mobile', $xpath->evaluate('normalize-space(.//label[@for="idInput"])', $form));
         $this->assertSame('Password', $xpath->evaluate('normalize-space(.//label[@for="loginPassword"])', $form));
-        $this->assertSame('Remember me', $xpath->evaluate('normalize-space(.//label[@for="rememberMe" or .//input[@id="rememberMe"]])', $form));
-        $response->assertDontSee('Keep me signed in on this device', false);
-        $this->assertSame(
-            1,
-            $xpath->query('.//div[contains(@class, "login-field-group--password")]//div[contains(@class, "login-forgot-row")][.//a[@id="forgotPasswordLink"] and .//label[@for="rememberMe"]]', $form)->length,
-            'Remember me should be positioned inside the row directly below the password input alongside Forgot password.'
-        );
+        $this->assertSame(0, $xpath->query('.//input[@name="remember"]', $form)->length);
+        $this->assertSame(1, $xpath->query('.//a[@id="forgotPasswordLink"]', $form)->length);
         $this->assertSame('Sign in with Biometrics', $xpath->evaluate('normalize-space(.//*[@id="fpLabel"])', $form));
 
         $honeypot = $xpath->query('.//input[@name="website_hp"]', $form)->item(0);
@@ -43,7 +38,7 @@ class LoginPageUiTest extends TestCase
         $this->assertSame('true', $honeypot->getAttribute('data-lpignore'));
 
         $controls = $xpath->query('.//*[
-            self::input[@id="idInput" or @id="loginPassword" or @id="rememberMe"]
+            self::input[@id="idInput" or @id="loginPassword"]
             or self::a[@id="forgotPasswordLink"]
             or self::button[@id="loginSubmitBtn" and @type="submit"]
             or self::button[@id="fpRowBtn" and @type="button"]
@@ -54,7 +49,7 @@ class LoginPageUiTest extends TestCase
         foreach ($controls as $control) {
             $order[] = strcasecmp(trim($control->textContent), 'OR') === 0 ? 'OR' : $control->getAttribute('id');
         }
-        $this->assertSame(['idInput', 'loginPassword', 'rememberMe', 'forgotPasswordLink', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
+        $this->assertSame(['idInput', 'loginPassword', 'forgotPasswordLink', 'loginSubmitBtn', 'OR', 'fpRowBtn'], $order);
     }
 
     public function test_recovery_form_labels_both_fields_and_keeps_back_separate_from_submit(): void
@@ -89,12 +84,12 @@ class LoginPageUiTest extends TestCase
         $response->assertSee("name: 'Fingerprint Verification'", false);
         $response->assertSee('DevicePasskeys.verificationMethod(capability)', false);
         $response->assertSee('startFingerprintWithIdentifier(identifier, method.verificationMethod)', false);
-        $response->assertSee('Use the verification method selected by your device', false);
+        $response->assertSee('Your authenticator may use a fingerprint, face, or screen lock.', false);
         $response->assertDontSee('This browser cannot inspect fingerprint hardware', false);
         $response->assertSee('verifyFingerprint(opts, attemptObj.signal, authenticationMethod)', false);
         $this->assertStringNotContainsString('this platform does not identify fingerprint-only sign-in', $response->getContent());
         $response->assertSee('if (method.disabled) return;', false);
-        $response->assertSee("showChoices('Choose a verification method.", false);
+        $response->assertSee("showChoices('Choose a verification method to securely sign in", false);
         $response->assertSee("secondaryBtnText: 'Use password'", false);
         $response->assertSee("id: 'face'", false);
         $response->assertSee("id: 'fingerprint'", false);

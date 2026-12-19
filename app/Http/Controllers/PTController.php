@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Barryvdh\DomPDF\Facade\Pdf;
-use App\Services\DeviceBindingService;
+use App\Services\DeviceUsageService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 
@@ -104,15 +104,12 @@ class PTController extends Controller
         }
 
         // 4. Log them in and redirect based on role
-        Auth::login($user, true);
+        Auth::login($user, false);
         $request->session()->regenerate();
+        app(DeviceUsageService::class)->startTemporary($request);
         $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext((string) $request->password), $request);
         
         if ($user->isStudent()) {
-            // Binding a device does not grant access while the registration is
-            // pending, and keeps attendance ready after an administrator approves.
-            app(DeviceBindingService::class)->bind($user, $request);
-            $request->session()->save();
             return redirect()->route('student.pending-approval');
         } elseif ($request->role === 'parent') {
             return redirect()->route('parent.dashboard')->with(
@@ -152,7 +149,6 @@ class PTController extends Controller
             ?: $request->input('user_password')
             ?: ''
         );
-        $remember = $request->boolean('remember');
         $lockoutService = app(\App\Services\AccountLockoutService::class);
 
         // 1. Check account lockout (both raw identifier and canonical resolved user ID)
@@ -216,7 +212,7 @@ class PTController extends Controller
 
         $authenticated = $resolution['status'] === 'ok' && $user !== null;
         if ($authenticated) {
-            Auth::login($user, $remember);
+            Auth::login($user, false);
         }
 
         if ($authenticated) {
@@ -229,6 +225,7 @@ class PTController extends Controller
             ]);
 
             $request->session()->regenerate();
+            app(DeviceUsageService::class)->startTemporary($request);
             $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext($password), $request);
             $request->session()->put('user_role', $user->role);
             $request->session()->put('login_timestamp', now()->toString());
@@ -240,15 +237,8 @@ class PTController extends Controller
                 $request->session()->put('user_role', 'student');
                 $request->session()->put('login_timestamp', now());
 
-                $bindingService = app(DeviceBindingService::class);
-                $bindingService->bind($user, $request);
-                $needsDeviceRebind = !$bindingService->isCurrentDevice($user, $request);
                 $request->session()->forget('url.intended');
-                $request->session()->save();
-
-                if ($needsDeviceRebind) {
-                    $request->session()->flash('error', 'This device is not registered for attendance. Confirm your password in Device Binding to switch devices.');
-                } elseif ($request->filled('qr_token')) {
+                if ($request->filled('qr_token')) {
                     $targetUrl = route('qr.scan', ['token' => $request->qr_token]);
                 }
             } elseif ($user->isAdmin()) {
@@ -333,10 +323,13 @@ class PTController extends Controller
 
     public function logout(Request $request)
     {
-        Auth::logout();
+        Auth::guard('web')->logout();
+        \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget(DeviceUsageService::PERSONAL_COOKIE));
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('login')->with('clear_login_hints', true);
+        return redirect()->route('login')->with('clear_login_hints', true)
+            ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Clear-Site-Data', '"cache"');
     }
 
     public function profile()

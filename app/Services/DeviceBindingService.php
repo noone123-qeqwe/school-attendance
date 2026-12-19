@@ -17,7 +17,7 @@ class DeviceBindingService
     private const COOKIE_MINUTES = 60 * 24 * 365; // 1 year
 
     /**
-     * Bind the current device to the user on successful login or settings action.
+     * Bind the current device after an explicit settings action.
      *
      * An existing device can only be replaced after an explicit password check.
      */
@@ -221,9 +221,9 @@ class DeviceBindingService
             return false;
         }
 
-        // No binding exists yet — first-time user, allow through and bind on action
+        // Attendance checks must never enroll a borrowed device implicitly.
         if (!$binding) {
-            return $this->bind($user, $request) !== null;
+            return false;
         }
 
         $presented = $this->presentedDeviceKey($request);

@@ -403,6 +403,7 @@ class AllRolesBackendSecurityAuditTest extends TestCase
         ]);
 
         // 1. Accuracy = 0 must NOT refresh last_location_check_at or clear 'warning'
+        $this->bindStudentDeviceFixture($student, 'attendance-fixture-'.$student->id);
         $this->actingAs($student)
             ->postJson(route('student.presence.verify'), [
                 'session_id' => $session->id,

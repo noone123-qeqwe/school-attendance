@@ -300,7 +300,11 @@ async function requestConfirmation(title, message, confirmLabel = 'Confirm', dan
 // ── Attendance Device Binding API Handlers ──
 window.deviceBindingExists = Boolean((window.__SETTINGS_CONFIG__ || {}).deviceBindingExists);
 window.handleBindCurrentDevice = async function(stepUpPassword = null) {
-    if (window.deviceBindingExists && !stepUpPassword) {
+    if (document.querySelector('meta[name="device-usage-mode"]')?.content !== 'personal') {
+        document.querySelector('[data-device-usage-open]')?.click();
+        return;
+    }
+    if (!stepUpPassword) {
         stepUpPassword = await requestMaskedPassword(
             'Verify Device Change',
             'Enter your account password to switch or re-verify this attendance device.',
@@ -319,7 +323,7 @@ window.handleBindCurrentDevice = async function(stepUpPassword = null) {
 
     try {
         let devKey = (typeof window.getOrCreateDeviceKey === 'function')
-            ? window.getOrCreateDeviceKey()
+            ? window.getOrCreateDeviceKey(true)
             : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '');
         let devFp = localStorage.getItem('saas_device_fp') || '';
         let devModel = '';
