@@ -2285,7 +2285,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
         setTimeout(() => {
             if (checkIsStandalone()) return;
-            if (document.body.classList.contains('pwa-guide-open')) return;
+            if (document.body.classList.contains('pwa-guide-open') || sessionStorage.getItem('pwa_banner_dismissed') === 'true') return;
             if (localStorage.getItem('pwa_app_installed') === 'true' || localStorage.getItem('pwa_apk_downloaded') === 'true') return;
             const banner = document.getElementById('pwaInstallBanner');
             if (banner && banner.style.display !== 'flex') {
@@ -2505,15 +2505,11 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         showNetworkToast('Checking app... Open your Downloads folder and tap the APK to install.', 'online');
     }
 
-    let installBannerBeforeGuide = false;
     function showPwaGuideModal(forceMode = null) {
         ensurePwaModalsInBody();
         const modal = document.getElementById('pwaIosModal');
         const banner = document.getElementById('pwaInstallBanner');
-        if (banner && !document.body.classList.contains('pwa-guide-open')) {
-            installBannerBeforeGuide = banner.style.display === 'flex';
-            banner.style.display = 'none';
-        }
+        if (banner) banner.style.display = 'none';
         const titleEl = document.getElementById('pwaModalTitle');
         const badgeEl = document.getElementById('pwaHeroBadge');
         const verifiedEl = document.getElementById('pwaHeroVerified');
@@ -2810,7 +2806,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             }
             if (platformEl) platformEl.textContent = 'Android';
             if (sizeEl) sizeEl.textContent = '~4 MB';
-            if (taglineEl) taglineEl.textContent = 'Install for faster clock-in, biometric access & instant alerts.';
+            if (taglineEl) taglineEl.textContent = 'Install for faster clock-in, biometric access and instant alerts.';
             if (heroDlBtn) {
                 heroDlBtn.setAttribute('data-action', 'download');
                 heroDlBtn.style.background = 'linear-gradient(135deg, #E8C064 0%, #CFA46F 100%)';
@@ -2860,11 +2856,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             }
         }
 
-        const apkBannerBtn = document.getElementById('pwaBannerApkBtn');
-        if (isAndroid && apkBannerBtn) {
-            apkBannerBtn.style.display = 'inline-flex';
-        }
-
         document.body.classList.add('pwa-guide-open');
         modal.style.display = 'flex';
     }
@@ -2874,10 +2865,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         const wasOpen = document.body.classList.contains('pwa-guide-open');
         if (modal) modal.style.display = 'none';
         document.body.classList.remove('pwa-guide-open');
-        const banner = document.getElementById('pwaInstallBanner');
-        if (wasOpen && banner && installBannerBeforeGuide && !__PWA_CFG__.isAuthenticated
-            && sessionStorage.getItem('pwa_banner_dismissed') !== 'true') banner.style.display = 'flex';
-        installBannerBeforeGuide = false;
+        if (wasOpen) hideInstallBanner();
         localStorage.setItem('pwa_ios_prompt_dismissed', 'true');
     }
 
@@ -3008,7 +2996,11 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         if (installTrigger) {
             e.preventDefault();
             e.stopPropagation();
-            triggerPwaInstall(installTrigger);
+            if (installTrigger.id === 'pwaBannerInstallBtn' && /android/i.test(navigator.userAgent)) {
+                showPwaGuideModal();
+            } else {
+                triggerPwaInstall(installTrigger);
+            }
             return;
         }
 
@@ -3020,8 +3012,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             return;
         }
 
-        // Direct APK download links (login page or floating banner)
-        const apkDirectLink = target.closest('a[download="SmartAttendance.apk"], #pwaBannerApkBtn');
+        // Direct APK download links (login page)
+        const apkDirectLink = target.closest('a[download="SmartAttendance.apk"]');
         if (apkDirectLink) {
             try {
                 localStorage.setItem('pwa_apk_downloaded', 'true');

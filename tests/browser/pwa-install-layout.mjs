@@ -16,6 +16,8 @@ const markup = partial.slice(partial.indexOf('<!-- Floating PWA Install Banner -
     partial.indexOf('<!-- Automatic "System Updated'))
     .replace(/@endunless/g, '').replace(/\{\{[\s\S]*?\}\}/g, 'test');
 const files = new Map([
+    ['/student.css', ['text/css', 'public/css/student-frontend.css']],
+    ['/student.js', ['text/javascript', 'public/js/student-frontend.js']],
     ['/pwa.css', ['text/css', 'public/css/pwa-ui.css']],
     ['/alerts.css', ['text/css', 'public/css/alert-banners.css']],
     ['/runtime.js', ['text/javascript', 'public/js/pwa-runtime.js']],
@@ -26,7 +28,7 @@ const server = createServer((req, res) => {
     if (req.url.split('?')[0] !== '/') { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-        <link rel="stylesheet" href="/pwa.css"><link rel="stylesheet" href="/alerts.css">
+        <link rel="stylesheet" href="/student.css"><div class="sf-toast-container" id="toastContainer"></div><script src="/student.js"></script><link rel="stylesheet" href="/pwa.css"><link rel="stylesheet" href="/alerts.css">
         ${markup}<script>window.__PWA_CONFIG__ = {};</script><script src="/runtime.js"></script>`);
 });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -66,16 +68,20 @@ try {
         await command('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 16) Chrome/140.0 Mobile Safari/537.36' });
         await command('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?width=${width}` });
         await waitFor(() => evaluate(`location.search === '?width=${width}' && typeof showPwaGuideModal === 'function' && document.readyState === 'complete'`));
-        await evaluate('showPwaGuideModal()');
-        await sleep(2500); // Include the delayed install banner timer.
-        assert.equal(await evaluate(`getComputedStyle(document.querySelector('#pwaInstallBanner')).display`), 'none');
-        assert.equal(await evaluate(`document.querySelector('#pwaHeroTagline').textContent.includes('&amp;')`), false);
-        await evaluate(`document.querySelector('#pwaModalCloseIcon').click()`);
-        assert.equal(await evaluate(`getComputedStyle(document.querySelector('#pwaInstallBanner')).display`), 'flex');
-        const layout = await evaluate(`(() => { const b = document.querySelector('#pwaInstallBanner').getBoundingClientRect();
-            const t = document.querySelector('.pwa-banner-title'); const a = document.querySelector('.pwa-banner-actions').getBoundingClientRect();
-            return { left: b.left, right: b.right, titleFits: t.scrollWidth <= t.clientWidth, actionsRight: a.right }; })()`);
-        assert.ok(layout.left >= 0 && layout.right <= width && layout.actionsRight <= width && layout.titleFits, JSON.stringify(layout));
+        await evaluate("showToast('Device preference updated.')");
+        assert.ok(await evaluate("document.querySelector('.sf-toast').getAnimations({subtree:true}).length === 0 && !document.querySelector('.sf-toast-bar')"));
+        await evaluate("document.querySelector('.sf-toast').click()");
+        assert.ok(await evaluate("!document.querySelector('.sf-toast')"));
+        await waitFor(() => evaluate("getComputedStyle(document.querySelector('#pwaInstallBanner')).display === 'flex'"));
+        assert.equal(await evaluate("document.querySelectorAll('.pwa-banner-actions > *').length"), 1);
+        await evaluate("document.querySelector('#pwaBannerInstallBtn').click()");
+        await sleep(2500);
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('#pwaInstallBanner')).display"), 'none');
+        assert.ok(await evaluate("document.querySelector('#pwaModalDownloadApkBtn').offsetWidth > 0 && !document.querySelector('#pwaHeroTagline').textContent.includes('&amp;')"));
+        assert.ok(await evaluate("document.querySelector('.pwa-ios-sheet').scrollWidth <= innerWidth"));
+        await evaluate("document.querySelector('#pwaModalCloseIcon').click()");
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('#pwaInstallBanner')).display"), 'none');
+        await evaluate("sessionStorage.removeItem('pwa_banner_dismissed')");
         console.log(`Install guide and banner passed at ${width}px`);
     }
 } finally {

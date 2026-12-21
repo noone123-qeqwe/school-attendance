@@ -50,7 +50,6 @@
 
         const toast = document.createElement('div');
         toast.className = 'sf-toast is-' + tone;
-        toast.style.setProperty('--sf-toast-dur', duration + 'ms');
 
         const iconSpan = document.createElement('span');
         iconSpan.style.display = 'inline-flex';
@@ -60,19 +59,13 @@
         msgSpan.style.flex = '1';
         msgSpan.textContent = String(message ?? '');
 
-        const bar = document.createElement('span');
-        bar.className = 'sf-toast-bar';
-
-        toast.append(iconSpan, msgSpan, bar);
+        toast.append(iconSpan, msgSpan);
         container.appendChild(toast);
-
-        const remove = () => {
-            toast.style.opacity = '0';
-            toast.style.transition = 'opacity 180ms ease';
-            setTimeout(() => toast.remove(), 200);
-        };
-        toast.addEventListener('click', remove);
-        setTimeout(remove, duration);
+        const timer = setTimeout(() => toast.remove(), duration);
+        toast.addEventListener('click', () => {
+            clearTimeout(timer);
+            toast.remove();
+        }, { once: true });
     };
     window.showPremiumToast = window.showToast;
 

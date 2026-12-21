@@ -4500,32 +4500,8 @@ body.sf-scanner-mode .presence-guardian-float {
     font-size: 12.5px;
     font-weight: 600;
     box-shadow: var(--sf-shadow-modal);
-    animation: sfToastIn 180ms var(--sf-ease);
-}
-
-.sf-toast-bar {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    height: 2px;
-    width: 100%;
-    background: var(--sf-emerald);
-    transform-origin: left;
-    animation: sfToastBar var(--sf-toast-dur, 4200ms) linear forwards;
-}
-
-.sf-toast.is-error .sf-toast-bar { background: var(--sf-danger); }
-.sf-toast.is-warning .sf-toast-bar { background: var(--sf-amber); }
-.sf-toast.is-info .sf-toast-bar { background: var(--sf-rose); }
-
-@keyframes sfToastIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes sfToastBar {
-    from { transform: scaleX(1); }
-    to { transform: scaleX(0); }
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
 }
 
 /* ── RESPONSIVE BREAKPOINTS ──────────────────────────────────────────────── */

@@ -17,15 +17,11 @@
         <img src="/images/icons/icon-72x72.png" alt="Smart Attendance">
     </div>
     <div class="pwa-banner-content">
-        <div class="pwa-banner-title">Install Smart Attendance</div>
-        <div class="pwa-banner-subtitle">Fast attendance clock-in, offline mode &amp; alerts</div>
+        <div class="pwa-banner-title">Smart Attendance</div>
+        <div class="pwa-banner-subtitle">Quick check-in and alerts</div>
     </div>
     <div class="pwa-banner-actions">
-        <button type="button" class="pwa-btn-install pwa-install-trigger" id="pwaBannerInstallBtn">Install</button>
-        <a href="/download/apk" id="pwaBannerApkBtn" download="SmartAttendance.apk"
-           style="display:none; background:linear-gradient(135deg,#22C55E 0%,#16A34A 100%); color:#fff; border:none; border-radius:10px; padding:9px 14px; font-size:0.82rem; font-weight:700; cursor:pointer; text-decoration:none; align-items:center; gap:5px; white-space:nowrap;">
-            ⬇ APK
-        </a>
+        <button type="button" class="pwa-btn-install pwa-install-trigger" id="pwaBannerInstallBtn">Get app</button>
     </div>
     <button type="button" class="alert-dismiss-button" id="pwaBannerCloseBtn" aria-label="Dismiss install banner">
         <span aria-hidden="true">&times;</span>
@@ -65,7 +61,7 @@
                 </div>
             </div>
 
-            <p class="pwa-hero-tagline" id="pwaHeroTagline">Install for faster clock-in, biometric access &amp; instant alerts.</p>
+            <p class="pwa-hero-tagline" id="pwaHeroTagline">Install for faster clock-in, biometric access and instant alerts.</p>
 
             <!-- Main CTA Download / Action Button -->
             <div class="pwa-cta-container">

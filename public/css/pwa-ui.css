@@ -254,6 +254,7 @@
         }
 
         .pwa-banner-actions > * {
+            width: 100%;
             min-height: 40px;
             box-sizing: border-box;
             justify-content: center;
@@ -314,6 +315,8 @@
     }
 
     .pwa-ios-sheet {
+        box-sizing: border-box;
+        overscroll-behavior: contain;
         background: linear-gradient(180deg, #1C1111 0%, #120A0A 100%);
         border: 1.5px solid rgba(207, 164, 111, 0.35);
         border-bottom: none;
@@ -475,9 +478,8 @@
         letter-spacing: 0.2px;
         line-height: 1.25;
         margin: 4px 0 2px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     .pwa-hero-meta {
