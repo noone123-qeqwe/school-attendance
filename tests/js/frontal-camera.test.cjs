@@ -84,9 +84,43 @@ test('frontal capture selects the sharper candidate, tolerates a lost frame and 
     assert.deepEqual(c.progress, [1, 2, 3, 4, 5]);
     assert.equal(c.chunks.length, 1);
     assert.deepEqual(c.chunks[0], frames.slice(0, 2));
+    assert.ok(c.hints.includes('Center your full face in the oval and clear the camera view.'));
     assert.ok(c.elapsed() >= 3500 && c.elapsed() < 5000);
     assert.ok(calls < 35);
     assert.equal(c.options.canvas.width, 0);
+});
+
+test('continuous autofocus is capability checked and cannot block capture when unsupported', async () => {
+    const c = camera();
+    c.context.setTimeout = () => 1;
+    c.context.clearTimeout = () => {};
+    let requested = null;
+    const supported = await c.context.requestContinuousAutofocus({
+        getCapabilities: () => ({ focusMode: ['manual', 'continuous'] }),
+        applyConstraints: async constraints => { requested = constraints; },
+    });
+    assert.equal(supported, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(requested)), { advanced: [{ focusMode: 'continuous' }] });
+
+    const unsupported = await c.context.requestContinuousAutofocus({
+        getCapabilities: () => ({ focusMode: ['manual'] }),
+        applyConstraints: async () => assert.fail('unsupported focus should not be requested'),
+    });
+    assert.equal(unsupported, false);
+    const failed = await c.context.requestContinuousAutofocus({
+        getCapabilities: () => ({ focusMode: ['continuous'] }),
+        applyConstraints: async () => { throw new Error('camera refused focus setting'); },
+    });
+    assert.equal(failed, false);
+});
+
+test('face guidance gives an unobstructed alignment prompt when facial landmarks are missing', () => {
+    const c = camera();
+    const guidance = c.context.inspectFace(c.options.canvas, c.options.canvas.getContext('2d'), {
+        boundingBox: { originX: 70, originY: 70, width: 100, height: 100 },
+        keypoints: [],
+    });
+    assert.equal(guidance.message, 'Keep both eyes and the center of your face unobstructed.');
 });
 
 test('adaptive lightweight capture preserves sample count and minimum duration', async () => {

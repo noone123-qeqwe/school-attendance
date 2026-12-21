@@ -2072,6 +2072,16 @@ async function startFaceVerificationLogin(identifier) {
     var faceGuidanceUrl = modalEl?.dataset?.faceGuidanceUrl;
     var faceOptionsUrl = modalEl?.dataset?.faceOptionsUrl || '{{ route("webauthn.face.options") }}';
     var faceLoginUrl = modalEl?.dataset?.faceLoginUrl || '{{ route("webauthn.face.login") }}';
+    var faceCameraErrorMessage = function(err) {
+        if (err?.name === 'NotAllowedError') return 'Camera access was denied or canceled. Allow camera access in your browser settings, then try again.';
+        if (err?.name === 'NotFoundError') return 'No camera was found. Connect a camera or use another device, then try again.';
+        if (err?.name === 'NotReadableError') return 'The camera is busy. Close other camera apps and try again.';
+        if (err?.name === 'SecurityError') return 'Camera access needs a secure HTTPS connection. Open the secure site and try again.';
+        if (err?.name === 'OverconstrainedError' || err?.name === 'ConstraintNotSatisfiedError') return 'This camera could not use the requested settings. Close other camera apps and try again.';
+        if (err?.name === 'AbortError') return 'Camera startup was interrupted. Choose Try face again to retry.';
+        if (err?.name === 'TypeError') return 'The camera could not start with this browser configuration. Reload the page and try again.';
+        return err?.message || 'The camera could not start. Check permission and try again.';
+    };
 
     var attemptObj = startNewBiometricAttempt();
     isBioPending = true;
@@ -2136,7 +2146,7 @@ async function startFaceVerificationLogin(identifier) {
             title: 'Face verification',
             headerIcon: 'bi-person-bounding-box',
             identifier: resolvedIdentifier,
-            message: 'Center your face and look straight at the camera. Five samples are captured automatically.',
+            message: 'Keep your full face and both eyes visible in the oval. Hold still while five live samples are captured and checked.',
             showFaceCapture: true,
             hidePrimaryBtn: true,
             secondaryBtnText: 'Use password',
@@ -2158,7 +2168,7 @@ async function startFaceVerificationLogin(identifier) {
         if (progressFill?.parentElement) progressFill.parentElement.setAttribute('aria-valuenow', '0');
         if (faceGuideEl) faceGuideEl.dataset.state = 'searching';
         if (progressLabel) progressLabel.textContent = '0/5 samples captured';
-        if (instructionEl) instructionEl.textContent = 'Position your face inside the oval.';
+        if (instructionEl) instructionEl.textContent = 'Center your full face inside the oval.';
         if (confirmEl) confirmEl.textContent = '';
         updateFaceCaptureStatus('Starting camera…', 'Liveness check pending');
 
@@ -2175,6 +2185,11 @@ async function startFaceVerificationLogin(identifier) {
                     return null;
                 }
                 return opened;
+            }).catch(function(error) {
+                var cameraError = new Error(faceCameraErrorMessage(error));
+                cameraError.name = error?.name || 'CameraError';
+                cameraError.code = 'CAMERA_STARTUP';
+                return Promise.reject(cameraError);
             });
         }, 25000, attemptObj);
         var cameraInitMs = performance.now() - cameraStartedAt;
@@ -2194,15 +2209,16 @@ async function startFaceVerificationLogin(identifier) {
         }
         if (isStaleBiometricAttempt(attemptObj)) return;
 
-        getBioFaceLightControl()?.start?.(stream);
-        updateFaceCaptureStatus('Preparing face detection…', 'Loading camera guidance');
-
         var loadedGuidance = await runWithCredentialWatchdog(function() {
             return guidanceWarmPromise;
         }, 15000, attemptObj);
         if (isStaleBiometricAttempt(attemptObj)) return;
         var guidance = loadedGuidance.guidance;
         bioFaceDetector = loadedGuidance.detector;
+        await guidance.requestContinuousAutofocus?.(stream.getVideoTracks?.()[0]);
+        if (isStaleBiometricAttempt(attemptObj)) return;
+        getBioFaceLightControl()?.start?.(stream);
+        updateFaceCaptureStatus('Preparing face detection…', 'Loading camera guidance');
 
         var faceChunkUrl = modalEl?.dataset?.faceChunkUrl || null;
         var streamer = (faceChunkUrl && typeof guidance.createChunkStreamer === 'function')
@@ -2303,7 +2319,9 @@ async function startFaceVerificationLogin(identifier) {
         stopFaceLoginCapture();
         resetBiometricButton();
 
-        var message = err?.name === 'NotAllowedError'
+        var message = err?.code === 'CAMERA_STARTUP'
+            ? err.message
+            : err?.name === 'NotAllowedError'
             ? 'Camera access was denied. Allow camera permission in your browser settings, or use your password.'
             : err?.name === 'NotFoundError'
                 ? 'No camera was found. Use another device or sign in with your password.'

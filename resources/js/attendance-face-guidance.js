@@ -77,6 +77,27 @@ export function nextVideoTimestamp(now = performance.now()) {
     return lastVideoTimestampMs;
 }
 
+// Request continuous autofocus only when the browser advertises support. Keep
+// camera startup responsive on devices whose focus control is slow or absent.
+export async function requestContinuousAutofocus(track, timeoutMs = 350) {
+    if (!track || typeof track.applyConstraints !== 'function') return false;
+    let focusModes;
+    try { focusModes = track.getCapabilities?.().focusMode; } catch (_) { return false; }
+    if (!Array.isArray(focusModes) || !focusModes.includes('continuous')) return false;
+
+    let timeout;
+    try {
+        return await Promise.race([
+            track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).then(() => true),
+            new Promise(resolve => { timeout = setTimeout(() => resolve(false), timeoutMs); }),
+        ]);
+    } catch (_) {
+        return false;
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
 function poseFromEyes(keypoints, width, height) {
     if (keypoints.length < 4) return null;
     const [first, second, nose, mouth] = keypoints;
@@ -104,7 +125,7 @@ export function inspectFace(canvas, ctx, detection) {
         return { message: 'Move a little closer.' };
     }
     if (x < 0 || y < 0 || x + w > width || y + h > height || w > width * 0.84 || h > height * 0.89) {
-        return { message: 'Move back so your whole face is visible.' };
+        return { message: 'Move back slightly so your full face stays in view.' };
     }
     const cx = (x + w / 2) / width;
     const cy = (y + h / 2) / height;
@@ -132,10 +153,14 @@ export function inspectFace(canvas, ctx, detection) {
     if (brightness < 49) return { message: 'Add light in front of your face.' };
     if (brightness > 219) return { message: 'Reduce the light on your face.' };
     if (squared / count - brightness ** 2 < 196) return { message: 'Use even light from the front.' };
-    if (detail / count < 24) return { message: 'Hold still so the camera can focus.' };
-    const pose = poseFromEyes(detection.keypoints || [], width, height);
+    if (detail / count < 24) return { message: 'Hold still and let the camera focus.' };
+    const keypoints = detection.keypoints || [];
+    if (keypoints.length < 4) {
+        return { message: 'Keep both eyes and the center of your face unobstructed.' };
+    }
+    const pose = poseFromEyes(keypoints, width, height);
     if (!pose || !Number.isFinite(pose.yaw) || !Number.isFinite(pose.pitch)) {
-        return { message: 'Keep your head level and both eyes visible.' };
+        return { message: 'Keep both eyes visible and face straight ahead.' };
     }
     if (Math.abs(pose.yaw) > 0.18 || pose.pitch < 0.32 || pose.pitch > 0.76) {
         return { message: 'Look straight at the camera.' };
@@ -360,7 +385,7 @@ export async function captureSequence({
             }
             const { detections } = detectionResult;
             const sample = detections.length === 1 ? inspectFace(canvas, ctx, detections[0]) : {
-                message: detections.length ? 'Only one person should be visible.' : 'Position your face inside the oval.',
+                message: detections.length ? 'Only one person should be visible.' : 'Center your full face in the oval and clear the camera view.',
             };
             performanceProfile?.observe(performance.now() - analysisStart, performance.now());
             if (timing && timing.analysisMs.length < 256) timing.analysisMs.push(performance.now() - analysisStart);

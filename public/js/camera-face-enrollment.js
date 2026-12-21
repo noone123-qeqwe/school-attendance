@@ -106,6 +106,16 @@
             return result;
         }
 
+        function cameraErrorMessage(error) {
+            if (error?.name === 'NotAllowedError') return 'Camera access was denied or canceled. Allow camera access in your browser settings, then try again.';
+            if (error?.name === 'NotFoundError') return 'No camera was found. Connect a camera or use another device, then try again.';
+            if (error?.name === 'NotReadableError') return 'The camera is busy. Close other camera apps and try again.';
+            if (error?.name === 'SecurityError' || error instanceof TypeError) return 'Camera access needs a secure HTTPS connection. Open the secure site and try again.';
+            if (error?.name === 'OverconstrainedError' || error?.name === 'ConstraintNotSatisfiedError') return 'This camera could not use the requested settings. Close other camera apps and try again.';
+            if (error?.name === 'AbortError') return 'Camera startup was interrupted. Tap Start scan to try again.';
+            return error?.message || 'The camera could not start. Check permission and try again.';
+        }
+
         async function scan() {
             if (!consentCheckbox.checked || root.dataset.phase === 'saving') return;
             const currentPassword = await window.requestBiometricPassword(root.dataset.replace === '1' ? 'replace your registered face' : 'register your face');
@@ -123,7 +133,7 @@
                 const challenge = await post(root.dataset.challengeUrl, proof, signal);
                 signal.throwIfAborted();
                 const issued = { ...challenge, startedAt: performance.now() };
-                status.textContent = 'Allow camera access if prompted, then center your face in the frame.';
+                status.textContent = 'Allow camera access if prompted. Keep your full face and both eyes visible.';
                 const model = import(root.dataset.guidanceUrl).then(async mod => [mod, await mod.acquireDetector()]);
                 const cameraStartedAt = performance.now();
                 let cameraInitMs;
@@ -137,7 +147,7 @@
                     }
                     stream = opened;
                     phase('capture');
-                    status.textContent = 'Center your face in the frame and hold still.';
+                    status.textContent = 'Center your face in the oval and hold still while the live samples are captured.';
                     guideLabel.textContent = 'Starting camera…';
                     guide.dataset.state = 'searching';
                     guide.style.setProperty('--face-stability-progress', '0');
@@ -146,10 +156,14 @@
                         if (!signal.aborted && stream === opened) reset('Camera disconnected. Start a new scan.');
                     }, { once: true });
                     await video.play();
+                }).catch(error => {
+                    throw new Error(cameraErrorMessage(error));
                 });
                 const [[guidance, detector]] = await Promise.all([model, camera]);
                 signal.throwIfAborted();
                 if (!issued.id || issued.frame_count !== 3) throw new Error('Unable to prepare the scan. Refresh the page.');
+                await guidance.requestContinuousAutofocus?.(stream?.getVideoTracks?.()[0]);
+                signal.throwIfAborted();
                 ticket = issued;
                 clearTimeout(timer);
                 timer = setTimeout(() => reset('Scan expired. Start a new scan.'),
@@ -192,8 +206,8 @@
                 save.focus({ preventScroll: true });
             } catch (error) {
                 if (signal.aborted) return;
-                reset(error.name === 'NotAllowedError' ? 'Allow camera access, then try again.' :
-                    error instanceof TypeError ? 'Could not start the scan. Check your connection and try again.' : error.message);
+                reset(error instanceof TypeError ? 'The scan could not connect. Check your connection and try again.' :
+                    error.message || cameraErrorMessage(error));
             }
         }
 
