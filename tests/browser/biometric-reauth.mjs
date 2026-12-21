@@ -40,7 +40,7 @@ try {
             const styleEl = document.createElement('style');
             styleEl.textContent = ${JSON.stringify(toggleCss)};
             document.head.appendChild(styleEl);
-            document.body.innerHTML = '<main style="padding:16px"><label>Settings Password<input type="password" id="barePwd" value="SecretPass!123" style="width:100%;padding:10px"></label></main>';
+            document.body.innerHTML = '<main style="padding:16px"><form id="bareForm"><label>Settings Password<input type="password" id="barePwd" value="SecretPass!123" style="width:100%;padding:10px"></label></form><div style="position:relative"><input type="password" id="rolePwd" value="RolePass!1"><button type="button" class="ts-eye-btn" data-tf-toggle-pw="rolePwd" aria-label="Show password"><i class="bi bi-eye-slash"></i></button></div></main>';
             window.__grants = new Map();
             window.__expired = new Set();
             window.fetch = async (url, opts) => {
@@ -114,6 +114,24 @@ try {
         assert.deepEqual(bareCheck.hiddenInit, { type: 'password', val: 'SecretPass!123', label: 'Show password', eyeOffVisible: true, eyeOpenHidden: true, insideRight: true });
         assert.deepEqual(bareCheck.shown, { type: 'text', val: 'SecretPass!123', label: 'Hide password', eyeOpenVisible: true, eyeOffHidden: true });
         assert.deepEqual(bareCheck.hiddenAgain, { type: 'password', val: 'SecretPass!123', label: 'Show password', eyeOffVisible: true });
+
+        // 1b. Verify form.reset() reverts a revealed password input to masked + eye-off,
+        //     and role-specific custom toggles (data-tf-toggle-pw) are never duplicated or double-toggled.
+        const extraCheck = await evaluate(`(() => {
+            const input = document.getElementById('barePwd');
+            const btn = document.querySelector('[data-toggle-password="barePwd"]');
+            btn.click(); // reveal
+            document.getElementById('bareForm').reset();
+            const roleWrapCount = document.querySelectorAll('#rolePwd').length;
+            const roleParentBtns = document.getElementById('rolePwd').parentElement.querySelectorAll('button').length;
+            return {
+                resetType: input.type,
+                resetEyeOff: !btn.querySelector('.eye-svg--hide').hasAttribute('hidden'),
+                roleWrapCount,
+                roleParentBtns,
+            };
+        })()`);
+        assert.deepEqual(extraCheck, { resetType: 'password', resetEyeOff: true, roleWrapCount: 1, roleParentBtns: 1 });
 
         // 2. Verify "Verify Your Identity" dialog geometry, inline right-side eye-off/eye icon, wrong password message, and retry persistence.
         await evaluate(`

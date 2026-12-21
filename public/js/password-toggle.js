@@ -8,7 +8,8 @@
 (function (window, document) {
     'use strict';
 
-    const TOGGLE_SELECTOR = '.eye-toggle, .eye-btn, .ts-eye-btn, [data-toggle-password], [id^="btn-toggle-password"]';
+    const TOGGLE_SELECTOR = '.eye-toggle, .eye-btn, [data-toggle-password], [id^="btn-toggle-password"]';
+    const EXISTING_TOGGLE_SELECTOR = '.eye-toggle, .eye-btn, .ts-eye-btn, .pf-eye-btn, [data-toggle-password], [data-pf-toggle-pw], [data-sf-toggle-pw], [data-tf-toggle-pw], [data-af-toggle-pw], [data-pw-toggle]';
     const EYE_OPEN_SVG = '<svg class="eye-svg eye-svg--show" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
     const EYE_OFF_SVG = '<svg class="eye-svg eye-svg--hide" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
 
@@ -138,15 +139,13 @@
         if (input.id && window.CSS && typeof window.CSS.escape === 'function') {
             const escaped = window.CSS.escape(input.id);
             const byAttr = document.querySelector(
-                `button[data-toggle-password="${escaped}"], button[aria-controls="${escaped}"], button[data-pf-toggle-pw="${escaped}"]`
+                `button[data-toggle-password="${escaped}"], button[aria-controls="${escaped}"], button[data-pf-toggle-pw="${escaped}"], button[data-sf-toggle-pw="${escaped}"], button[data-tf-toggle-pw="${escaped}"], button[data-af-toggle-pw="${escaped}"]`
             );
             if (byAttr) return byAttr;
         }
         const parent = input.parentElement;
         if (!parent) return null;
-        return parent.querySelector(
-            '.eye-toggle, .eye-btn, .ts-eye-btn, [data-toggle-password], [data-pf-toggle-pw], [data-pw-toggle]'
-        );
+        return parent.querySelector(EXISTING_TOGGLE_SELECTOR);
     }
 
     function enhancePasswordInput(input) {
@@ -260,6 +259,18 @@
                 }
 
                 togglePasswordVisibility(resolveInputForButton(btn), btn, e);
+            });
+
+            document.addEventListener('reset', function (e) {
+                const form = e.target;
+                if (!form || typeof form.querySelectorAll !== 'function') return;
+                form.querySelectorAll('input[data-pw-toggle-enhanced="1"]').forEach(input => {
+                    if (input.type === 'text') {
+                        input.type = 'password';
+                    }
+                    const btn = findExistingToggleForInput(input);
+                    if (btn) syncButtonVisualState(btn, input);
+                });
             });
         }
 

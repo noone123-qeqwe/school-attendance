@@ -83,15 +83,15 @@
 
 <script @cspNonce>
 function togglePw(id, btn, e) {
+    if (window.togglePassword && window.togglePassword !== togglePw) {
+        window.togglePassword(id, btn, e);
+        return;
+    }
     if (e) {
         if (e._pwToggled) return;
         e._pwToggled = true;
         if (e.preventDefault) e.preventDefault();
         if (e.stopPropagation) e.stopPropagation();
-    }
-    if (window.togglePassword) {
-        window.togglePassword(id, btn, e);
-        return;
     }
     let button = btn;
     if (!button && e && e.target) {

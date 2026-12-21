@@ -270,6 +270,8 @@
                 submitBtn.className = 'sf-btn ' + (options.danger ? 'sf-btn-danger' : 'sf-btn-primary');
             }
             input.value = '';
+            input.type = 'password';
+            window.enhancePasswordToggles?.(modal);
 
             let settled = false;
             const finish = (value) => {
@@ -281,6 +283,8 @@
                 modal.removeEventListener('click', onBackdrop);
                 document.removeEventListener('keydown', onEsc, true);
                 input.value = '';
+                input.type = 'password';
+                window.enhancePasswordToggles?.(modal);
                 window.closeSfModal('sfPasswordConfirmModal');
                 resolve(value);
             };
