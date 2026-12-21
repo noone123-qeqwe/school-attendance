@@ -1,33 +1,33 @@
 {
-    "version": "9.1.208",
-    "installed_version": "9.1.208",
-    "release_id": "20261221.004",
-    "build": "20261221.004",
-    "commit": "5029d6d",
+    "version": "9.1.209",
+    "installed_version": "9.1.209",
+    "release_id": "20261221.005",
+    "build": "20261221.005",
+    "commit": "29e4b7f",
     "release_date": "2026-12-21",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.208",
+        "version": "9.1.209",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Enforce strict face oval containment, quality gating, and 3-state live feedback"
+            "Implement borrowed-device multi-factor authorization and security audit system"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.208",
-            "build": "20261221.004",
+            "version": "9.1.209",
+            "build": "20261221.005",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.208",
-            "build": "20261221.004",
-            "sw_version": "v20261221004",
+            "version": "9.1.209",
+            "build": "20261221.005",
+            "sw_version": "v20261221005",
             "min_supported_version": null
         },
         "android": {
