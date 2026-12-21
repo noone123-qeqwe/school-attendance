@@ -1,37 +1,33 @@
 {
-    "version": "9.1.205",
-    "installed_version": "9.1.205",
-    "release_id": "20261221.001",
-    "build": "20261221.001",
-    "commit": "9df68e9",
+    "version": "9.1.206",
+    "installed_version": "9.1.206",
+    "release_id": "20261221.002",
+    "build": "20261221.002",
+    "commit": "f6c7345",
     "release_date": "2026-12-21",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.205",
+        "version": "9.1.206",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Improve live face capture, review and exposure-aware liveness checks",
-            "Improve live face capture reliability",
-            "Improve live face capture workflow",
-            "Improve live face capture feedback",
-            "Cover held Delete key behavior"
+            "Require account-bound device authorization for remembered sign-ins"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.205",
-            "build": "20261221.001",
+            "version": "9.1.206",
+            "build": "20261221.002",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.205",
-            "build": "20261221.001",
-            "sw_version": "v20261221001",
+            "version": "9.1.206",
+            "build": "20261221.002",
+            "sw_version": "v20261221002",
             "min_supported_version": null
         },
         "android": {
