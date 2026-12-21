@@ -1632,3 +1632,83 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 #biometricModal .bio-capability-diagnostics summary { cursor: pointer; }
 #biometricModal .bio-capability-diagnostics p { margin: 6px 0 0; }
+
+/* Face enrollment keeps the preview and instructions in one visual sequence. */
+.face-registration-page .bio-back {
+    width: auto;
+    padding-inline: 12px 16px;
+    border: 1px solid var(--bio-line);
+    border-radius: 999px;
+    background: #ffffff06;
+}
+.face-registration-page .bio-back span {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+}
+.face-registration-page :is(.bio-back, .flow-button):focus-visible {
+    outline: 2px solid var(--bio-accent);
+    outline-offset: 3px;
+}
+#cameraFaceEnrollment .bio-steps {
+    background: #130a0e80;
+    border-top: 1px solid var(--bio-line);
+    padding: 17px clamp(12px, 5vw, 36px);
+}
+#cameraFaceEnrollment .bio-state-pill {
+    background: #180c11cc;
+    border: 1px solid var(--bio-line);
+    padding: 6px 10px;
+    border-radius: 999px;
+}
+#cameraFaceEnrollment:is([data-phase="opening"], [data-phase="saving"]) .bio-state-pill {
+    color: var(--bio-accent);
+}
+#cameraFaceEnrollment:is([data-phase="opening"], [data-phase="saving"]) .bio-state-pill i {
+    display: none;
+}
+#cameraFaceEnrollment:is([data-phase="opening"], [data-phase="saving"]) .bio-state-pill::before {
+    content: "";
+    width: 11px;
+    height: 11px;
+    border: 2px solid #f3b9ab44;
+    border-top-color: currentColor;
+    border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+    #cameraFaceEnrollment .bio-state-pill::before { animation: facePending 1s linear infinite; }
+}
+@keyframes facePending { to { transform: rotate(1turn); } }
+#cameraFaceEnrollment:is([data-phase="opening"], [data-phase="saving"], [data-phase="saved"]) .bio-panel {
+    text-align: center;
+}
+#cameraFaceEnrollment[data-phase="opening"] .biometric-flow-status {
+    margin: 10px auto 22px;
+    max-width: 34ch;
+    text-wrap: pretty;
+}
+#cameraFaceEnrollment #cameraFaceCancelBtn {
+    min-height: 46px;
+    background: #ffffff05;
+    color: #f1dad7;
+    border-color: #f3b9ab38;
+}
+@media (max-width: 760px) {
+    #cameraFaceEnrollment:is([data-phase="opening"], [data-phase="saving"], [data-phase="saved"]) .face-camera-stage {
+        height: clamp(198px, 37svh, 322px);
+    }
+    #cameraFaceEnrollment:not([data-phase="idle"]) .face-camera-stage:not(.is-active) .bio-illustration {
+        inset: 14% 6% 2%;
+    }
+    #cameraFaceEnrollment:not([data-phase="idle"]) .bio-viewfinder-corner {
+        inset: 21% 18% 9%;
+    }
+    #cameraFaceEnrollment .bio-steps li { white-space: nowrap; }
+    #cameraFaceEnrollment .bio-panel { padding: clamp(18px, 5.5vw, 28px); }
+}
+@media (max-width: 360px) {
+    #cameraFaceEnrollment .bio-steps { padding-inline: 10px; }
+    #cameraFaceEnrollment .bio-steps li { font-size: 11px; gap: 4px; }
+    #cameraFaceEnrollment .bio-steps li:not(:last-child)::after { margin-inline: 3px; }
+}

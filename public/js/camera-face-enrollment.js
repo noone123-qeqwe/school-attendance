@@ -38,7 +38,11 @@
             const review = name === 'review';
             const busy = name === 'saving';
             cameraState.querySelector('i').className = live ? 'bi bi-camera-video' : 'bi bi-camera-video-off';
-            cameraState.querySelector('span').textContent = live ? 'Camera on' : 'Camera off';
+            cameraState.querySelector('span').textContent = ({
+                opening: 'Preparing scan', capture: 'Camera on', review: 'Preview',
+                saving: 'Checking scan', saved: 'Camera off',
+            })[name] || 'Camera off';
+            cancel.textContent = name === 'opening' ? 'Cancel' : 'Cancel capture';
             heading.textContent = ({
                 capture: 'Look straight ahead', review: 'Review your scan',
                 saving: 'Checking your scan', saved: 'Face registered',
@@ -112,14 +116,14 @@
             attempt = new AbortController();
             const { signal } = attempt;
             phase('opening');
-            status.textContent = 'Confirming your account…';
+            status.textContent = 'Confirming your account before the camera opens…';
             timer = setTimeout(() => reset('The camera took too long to open. Check permission and try again.'), 30000);
             try {
                 if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera unavailable. Use a secure browser or ask your teacher for help.');
                 const challenge = await post(root.dataset.challengeUrl, proof, signal);
                 signal.throwIfAborted();
                 const issued = { ...challenge, startedAt: performance.now() };
-                status.textContent = 'Preparing your camera…';
+                status.textContent = 'Allow camera access if prompted, then center your face in the frame.';
                 const model = import(root.dataset.guidanceUrl).then(async mod => [mod, await mod.acquireDetector()]);
                 const cameraStartedAt = performance.now();
                 let cameraInitMs;
@@ -133,6 +137,7 @@
                     }
                     stream = opened;
                     phase('capture');
+                    status.textContent = 'Center your face in the frame and hold still.';
                     guideLabel.textContent = 'Starting camera…';
                     guide.dataset.state = 'searching';
                     guide.style.setProperty('--face-stability-progress', '0');
