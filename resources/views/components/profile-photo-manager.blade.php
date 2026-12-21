@@ -699,8 +699,8 @@
     };
 
     window.ppmExecuteRemove = async function() {
-        const currentPassword = await window.requestBiometricPassword('remove your profile picture and any face enrollment');
-        if (!currentPassword) return;
+        const authorization = await window.requestBiometricAuthorization('remove your profile picture and any face enrollment', 'profile.image.delete');
+        if (!authorization) return;
         const csrfToken = getCsrfToken();
         const btn = document.getElementById('ppmConfirmRemoveBtn');
         const cancelBtn = document.getElementById('ppmCancelRemoveBtn');
@@ -718,9 +718,10 @@
                 'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': csrfToken,
+                'X-Biometric-Authorization': authorization,
                 'X-HTTP-Method-Override': 'DELETE',
             },
-            body: JSON.stringify({ _token: csrfToken, _method: 'DELETE', current_password: currentPassword })
+            body: JSON.stringify({ _token: csrfToken, _method: 'DELETE' })
         })
         .then(res => res.json())
         .then(data => {
@@ -728,7 +729,11 @@
                 ppmApplyNewAvatar(data.versioned_url || data.image_url, false);
                 ppmShowToast('Profile picture removed successfully.', 'success');
                 ppmCloseRemoveModal();
+                window.revokeBiometricAuthorization?.('profile.image.delete');
             } else {
+                if (['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(data.code)) {
+                    window.invalidateBiometricAuthorization?.('profile.image.delete', authorization);
+                }
                 ppmShowToast(data.message || 'Unable to remove profile picture.', 'error');
             }
         })

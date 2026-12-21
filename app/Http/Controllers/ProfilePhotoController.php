@@ -89,7 +89,6 @@ class ProfilePhotoController extends Controller
             if ($version !== null && !$request->boolean('replace_existing')) {
                 return response()->json(['success' => false, 'message' => 'Confirm that you want to replace your saved face.'], 409);
             }
-            $request->validate(['current_password' => ['required', 'string', 'max:1024', 'current_password:web']]);
             if (!app(LiveProfileFaceMatcher::class)->attendanceReady()) {
                 return response()->json(['success' => false, 'message' => 'Camera checks are temporarily unavailable.'], 503);
             }

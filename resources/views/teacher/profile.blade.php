@@ -345,7 +345,7 @@
                                                 aria-label="Show current password"
                                                 title="Show current password"
                                                 aria-pressed="false">
-                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
                                         </button>
                                     </div>
                                 </div>
@@ -451,7 +451,7 @@
                                                 aria-label="Show password"
                                                 title="Show password"
                                                 aria-pressed="false">
-                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
                                         </button>
                                     </div>
 
@@ -488,7 +488,7 @@
                                                 aria-label="Show password confirmation"
                                                 title="Show password confirmation"
                                                 aria-pressed="false">
-                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
                                         </button>
                                     </div>
                                     <div id="teacherPwMatchHint" class="ts-field-hint" aria-live="polite" hidden></div>

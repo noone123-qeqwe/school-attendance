@@ -97,7 +97,7 @@
                 <details class="face-match-details">
                     <summary>How we use your camera</summary>
                     <p>The school server temporarily processes still images to check liveness and compare them with your encrypted face profile. One encrypted check-in photo may be kept for attendance review by your teacher. No video is saved. You can use a registered device or ask your teacher for help instead. <a href="{{ route('privacy') }}">Privacy notice</a></p>
-                    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" id="qrWithdrawConsentForm" data-biometric-reauth="withdraw camera attendance consent and delete your face profile">
+                    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" id="qrWithdrawConsentForm" data-biometric-reauth="withdraw camera attendance consent and delete your face profile" data-biometric-reauth-scope="student.face-attendance-consent.withdraw">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn-retry-face" id="qrWithdrawConsentBtn">Withdraw camera attendance consent</button>

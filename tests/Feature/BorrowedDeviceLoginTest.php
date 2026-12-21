@@ -67,7 +67,9 @@ class BorrowedDeviceLoginTest extends TestCase
         $this->authorizeBrowser('Password!1');
         $this->assertDatabaseCount('device_bindings', 0);
         $this->assertDatabaseCount('biometric_credentials', 0);
-        $this->getJson(route('webauthn.register.options'))->assertOk();
+        $authorization = $this->confirmBiometricAction('webauthn.register', 'Password!1');
+        $this->withHeaders(['X-Biometric-Authorization' => $authorization])
+            ->getJson(route('webauthn.register.options'))->assertOk();
         $this->postJson(route('device.bind'), ['password' => 'wrong'])->assertUnprocessable();
         $this->postJson(route('device.bind'), ['password' => 'Password!1', 'device_key' => 'explicit-key'])->assertOk();
         $this->assertDatabaseCount('device_bindings', 1);

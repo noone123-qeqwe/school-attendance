@@ -79,7 +79,13 @@
     color: inherit;
     background: #190f13;
 }
-.device-usage-dialog button {
+.device-usage-personal .pw-toggle-wrap {
+    margin-top: .35rem;
+}
+.device-usage-personal .pw-toggle-wrap input {
+    margin-top: 0;
+}
+.device-usage-dialog button:not(.pw-toggle-btn) {
     width: 100%;
     padding: .75rem;
     border: 0;

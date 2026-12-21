@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WebauthnCredential;
 use App\Services\AccountLockoutService;
 use App\Services\BiometricAuthenticationLogService;
+use App\Services\BiometricReauthGrantService;
 use App\Services\BiometricVerificationAuditService;
 use App\Services\DeviceUsageService;
 use App\Services\FaceAttendanceChallenge;
@@ -33,6 +34,22 @@ class WebAuthnController extends Controller
     {
         if ($request->session()->get('device_usage.mode') !== 'personal') {
             return response()->json(['success' => false, 'message' => 'Authorize this browser in Settings before registering a credential.'], 403);
+        }
+        $authorization = $request->session()->pull('biometric_registration_authorized');
+        $legacyAuthorized = is_array($authorization) && (int) ($authorization['user_id'] ?? 0) === (int) Auth::id()
+            && (int) ($authorization['expires_at'] ?? 0) > now()->timestamp;
+        $token = $request->header('X-Biometric-Authorization') ?: $request->input('_biometric_reauth_token');
+        $grant = app(BiometricReauthGrantService::class)->authorize($request, Auth::user(),
+            'webauthn.register.options', is_string($token) ? $token : null);
+        if (!$legacyAuthorized && !$grant['allowed']) {
+            $code = $grant['code'];
+            $message = $code === 'REAUTHORIZATION_EXPIRED'
+                ? 'Your verification session has expired. Please verify your identity again.'
+                : ($code === 'REAUTHORIZATION_REVOKED'
+                    ? 'Your verification session has ended. Please verify your identity again.'
+                    : 'Verify your account password before starting registration.');
+            return response()->json(['success' => false, 'code' => $code, 'message' => $message], 403)
+                ->header('Cache-Control', 'private, no-store');
         }
         $request->session()->forget('webauthn');
         $user = Auth::user();
@@ -70,8 +87,6 @@ class WebAuthnController extends Controller
                 'message' => 'Explicit consent is required before registering a device credential.',
             ], 422);
         }
-
-        $request->validate(['current_password' => ['required', 'string', 'max:1024', 'current_password:web']]);
 
         if ($request->has('face_descriptor') || $request->has('face_data')) {
             $audit->record($user, null, 'registration', 'failure', 'webauthn_registration', 'SECURE_FACE_CREDENTIAL_REQUIRED');
@@ -921,7 +936,6 @@ class WebAuthnController extends Controller
         $validated = $request->validate([
             'credential_id' => ['required', 'string', 'max:2048'],
             'reason' => ['nullable', 'string', 'max:120'],
-            'current_password' => ['nullable', 'string', 'max:1024'],
         ]);
 
         $variants = $webauthn->credentialIdVariants($validated['credential_id']);
@@ -937,24 +951,6 @@ class WebAuthnController extends Controller
                 'code' => 'CREDENTIAL_NOT_FOUND',
                 'message' => 'Registered device credential not found on your account.',
             ], 404);
-        }
-
-        if (empty($validated['current_password'])) {
-            $audit->record(Auth::user(), $credential->normalizedCredentialId(), 'revocation', 'failure', 'credential_revocation', 'REAUTHENTICATION_REQUIRED');
-            return response()->json([
-                'success' => false,
-                'code' => 'REAUTHENTICATION_REQUIRED',
-                'message' => 'Enter your account password to remove a device credential.',
-            ], 422)->header('Cache-Control', 'private, no-store');
-        }
-
-        if (!Hash::check((string) $validated['current_password'], (string) Auth::user()->password)) {
-            $audit->record(Auth::user(), $credential->normalizedCredentialId(), 'revocation', 'failure', 'credential_revocation', 'REAUTHENTICATION_FAILED');
-            return response()->json([
-                'success' => false,
-                'code' => 'REAUTHENTICATION_FAILED',
-                'message' => 'Your password could not be verified. Device biometric sign-in was not removed.',
-            ], 422)->header('Cache-Control', 'private, no-store');
         }
 
         try {

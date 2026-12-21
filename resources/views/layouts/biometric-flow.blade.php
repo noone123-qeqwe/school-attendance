@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="{{ asset('css/student-frontend.css') }}?v={{ filemtime(public_path('css/student-frontend.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/biometric-flow.css') }}?v={{ filemtime(public_path('css/biometric-flow.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/face-capture-feedback.css') }}?v={{ filemtime(public_path('css/face-capture-feedback.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/password-toggle.css') }}?v={{ filemtime(public_path('css/password-toggle.css')) }}">
     <script @cspNonce src="{{ asset('js/viewport-lock.js') }}?v={{ filemtime(public_path('js/viewport-lock.js')) }}"></script>
     @stack('styles')
 </head>
@@ -53,6 +54,7 @@
         @yield('content')
     </main>
     @include('partials.face-camera-capture-script')
+    <script @cspNonce src="{{ asset('js/password-toggle.js') }}?v={{ filemtime(public_path('js/password-toggle.js')) }}" defer></script>
     @stack('scripts')
 </body>
 </html>

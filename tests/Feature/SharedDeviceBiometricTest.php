@@ -113,7 +113,7 @@ class SharedDeviceBiometricTest extends TestCase
 
         $this->withSession(['webauthn' => ['face_binding' => 'old', 'login' => ['user_id' => $one->id]],
             'bound_device_hash' => 'previous-device']);
-        $this->post(route('login.submit'), ['identifier' => $two->email, 'password' => 'Fixture!1232', 'device_key' => 'fixture-2'])
+        $login = $this->post(route('login.submit'), ['identifier' => $two->email, 'password' => 'Fixture!1232', 'device_key' => 'fixture-2'])
             ->assertRedirect()->assertSessionMissing('webauthn')->assertCookieMissing(auth()->getRecallerName());
         $this->assertAuthenticatedAs($two);
         $this->assertNotSame('previous-device', session('bound_device_hash'));
@@ -124,7 +124,7 @@ class SharedDeviceBiometricTest extends TestCase
         $this->assertAuthenticatedAs($two);
         $this->getJson(route('webauthn.register.options'))->assertForbidden();
         $this->authorizeBrowser('Fixture!1232');
-        $this->getJson(route('webauthn.register.options'))->assertOk()->assertSessionHas('webauthn.register_challenge');
+        $this->authorizedBiometricOptions()->assertOk()->assertSessionHas('webauthn.register_challenge');
         $this->post(route('logout'))->assertRedirect(route('login'))->assertSessionMissing('webauthn')
             ->assertSessionMissing('bound_device_hash');
         $this->assertGuest();
@@ -149,10 +149,16 @@ class SharedDeviceBiometricTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('user_id');
         $this->postJson(route('webauthn.register'), $consent + ['current_password' => 'Fixture!1232'])
             ->assertUnprocessable()->assertJsonValidationErrors('current_password');
-        $ticket = $this->postJson(route('profile.face.start'), $proof)->assertOk()->json('id');
+        $faceAuthorization = $this->confirmBiometricAction('profile.face.start', 'Fixture!1231');
+        $ticket = $this->withHeaders(['X-Biometric-Authorization' => $faceAuthorization])
+            ->postJson(route('profile.face.start'), $consent)->assertOk()->json('id');
         $this->travel(4)->seconds();
-        $this->post(route('logout'))->assertRedirect(route('login'));
-        $this->actingAs($two)->withCookie(config('session.cookie'), app('session')->getId())
+        $logout = $this->post(route('logout'));
+        $logout->assertRedirect(route('login'));
+        $this->rememberSessionCookie($logout);
+        $this->actingAs($two);
+        $otherAuthorization = $this->confirmBiometricAction('profile.face.start', 'Fixture!1232');
+        $this->withHeaders(['X-Biometric-Authorization' => $otherAuthorization])
             ->postJson(route('profile.face.enroll'), $consent + [
                 'face_challenge' => $ticket,
                 'face_images' => array_map(fn ($i) => UploadedFile::fake()->image("$i.jpg", 240 + $i, 240), [0, 1, 2]),

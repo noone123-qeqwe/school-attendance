@@ -125,7 +125,7 @@
     </div>
 </section>
 @if(!empty($hasCameraFaceEnrollment) || !empty($hasFaceConsent))
-    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" class="bio-withdraw-form" id="bioWithdrawConsentForm" data-biometric-reauth="withdraw consent and delete your face profile">
+    <form method="POST" action="{{ route('student.face-attendance-consent.withdraw') }}" class="bio-withdraw-form" id="bioWithdrawConsentForm" data-biometric-reauth="withdraw consent and delete your face profile" data-biometric-reauth-scope="student.face-attendance-consent.withdraw">
         @csrf
         @method('DELETE')
         <button type="submit" class="flow-button flow-danger" id="bioWithdrawConsentBtn">

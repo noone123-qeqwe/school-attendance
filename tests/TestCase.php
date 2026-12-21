@@ -6,6 +6,35 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    // Existing cryptographic fixtures start at the registration ceremony.
+    protected function authorizedBiometricOptions(): \Illuminate\Testing\TestResponse
+    {
+        $this->withSession(['biometric_registration_authorized' => [
+            'user_id' => auth()->id(), 'expires_at' => now()->addMinutes(3)->timestamp,
+        ]]);
+        return $this->getJson(route('webauthn.register.options'));
+    }
+
+    /** Confirm one sensitive action and keep the test client's session cookie like a browser does. */
+    protected function confirmBiometricAction(string $scope, string $password): string
+    {
+        $this->withCredentials();
+        $response = $this->postJson(route('biometrics.verify-password'), [
+            'scope' => $scope,
+            'current_password' => $password,
+        ])->assertOk()->assertJsonPath('success', true)->assertJsonPath('scope', $scope);
+        $this->rememberSessionCookie($response);
+
+        return (string) $response->json('token');
+    }
+
+    protected function rememberSessionCookie(\Illuminate\Testing\TestResponse $response): void
+    {
+        $cookie = $response->getCookie(config('session.cookie'));
+        if ($cookie) {
+            $this->withCookie(config('session.cookie'), $cookie->getValue());
+        }
+    }
     // Attendance simulations that require a trusted device explicitly seed one.
     protected function bindStudentDeviceFixture(\App\Models\User $student, string $key): void
     {

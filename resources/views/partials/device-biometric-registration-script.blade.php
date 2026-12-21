@@ -303,9 +303,12 @@ async function loadDevices() {
                             </div>
                         </div>
                     </div>
-                    <button class="device-remove-btn" type="button" title="Remove biometric sign-in">
-                        <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Remove
-                    </button>`;
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button class="device-remove-btn" type="button" data-rename-device>Rename</button>
+                        <button class="device-remove-btn" type="button" title="Remove biometric sign-in">
+                            <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Remove
+                        </button>
+                    </div>`;
                 const rawName = (d.name || d.device_name || '').trim();
                 const displayName = @if($isFingerprintOnly) (rawName && rawName.toLowerCase() !== 'device passkey') ? rawName : 'Registered device' @else rawName || 'Registered device' @endif;
                 div.querySelector('[data-device-name]').textContent = displayName;
@@ -313,7 +316,10 @@ async function loadDevices() {
                 div.querySelector('[data-device-meta]').textContent = d.user_agent_summary
                     ? `${attachmentLabel} · ${d.user_agent_summary}`
                     : attachmentLabel;
-                const removeButton = div.querySelector('.device-remove-btn');
+                const renameButton = div.querySelector('[data-rename-device]');
+                renameButton.setAttribute('aria-label', 'Rename ' + displayName);
+                renameButton.addEventListener('click', () => renameRegisteredDevice(d.credential_id, displayName));
+                const removeButton = div.querySelector('.device-remove-btn[title]');
                 removeButton.setAttribute('aria-label', 'Remove ' + displayName);
                 removeButton.addEventListener('click', () => removeDevice(d.credential_id, removeButton));
                 list.appendChild(div);
@@ -358,8 +364,36 @@ async function loadDevices() {
     }
 }
 
-function requestCredentialPassword(registering = false) {
-    return window.requestBiometricPassword(registering ? 'set up biometric authentication' : 'remove this device credential');
+function requestCredentialAuthorization(scope, action) {
+    return window.requestBiometricAuthorization(action, scope);
+}
+
+async function renameRegisteredDevice(credentialId, currentName) {
+    const name = window.prompt('Enter a name for this passkey', currentName)?.trim();
+    if (!name || name === currentName) return;
+    if (name.length > 80) { showDeviceActionStatus('Use a name of 80 characters or fewer.'); return; }
+    const authorization = await requestCredentialAuthorization('webauthn.rename', 'rename this registered passkey');
+    if (!authorization) return;
+    try {
+        const response = await fetch('{{ route("webauthn.rename") }}', {
+            method: 'PATCH', credentials: 'same-origin',
+            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json', 'Accept': 'application/json',
+                'X-Biometric-Authorization': authorization },
+            body: JSON.stringify({ credential_id: credentialId, device_name: name })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) {
+            if (['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(data.code)) {
+                window.invalidateBiometricAuthorization?.('webauthn.rename', authorization);
+            }
+            throw new Error(data.message || 'Could not rename this passkey.');
+        }
+        await window.revokeBiometricAuthorization?.('webauthn.rename');
+        await loadDevices();
+        showDeviceActionStatus('Passkey renamed.');
+    } catch (error) {
+        showDeviceActionStatus(error.message || 'Could not rename this passkey.');
+    }
 }
 
 async function removeDevice(credentialId, btn) {
@@ -372,8 +406,8 @@ async function removeDevice(credentialId, btn) {
         })
         : window.confirm('Remove biometric sign-in from this device? It will stop working for sign-in and attendance until registered again.');
     if (!confirmed) return;
-    let currentPassword = await requestCredentialPassword();
-    if (!currentPassword) return;
+    const authorization = await requestCredentialAuthorization('webauthn.remove', 'remove this device credential');
+    if (!authorization) return;
     showDeviceActionStatus('');
     try {
         if (btn) {
@@ -387,15 +421,19 @@ async function removeDevice(credentialId, btn) {
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 'Content-Type': 'application/json',
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'X-Biometric-Authorization': authorization
             },
-            body: JSON.stringify({ credential_id: credentialId, reason: 'user_revoked', current_password: currentPassword })
+            body: JSON.stringify({ credential_id: credentialId, reason: 'user_revoked' })
         });
-        currentPassword = '';
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.success === false) {
+            if (['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(data.code)) {
+                window.invalidateBiometricAuthorization?.('webauthn.remove', authorization);
+            }
             throw new Error(data.message || 'Could not remove biometric sign-in. Please try again.');
         }
+        await window.revokeBiometricAuthorization?.('webauthn.remove');
         window.DevicePasskeys?.forgetBrowserPasskey?.(credentialId);
         await loadDevices();
         showDeviceActionStatus(data.message || 'Biometric sign-in removed from this device.');
@@ -403,7 +441,6 @@ async function removeDevice(credentialId, btn) {
             showToast(data.message || 'Biometric sign-in removed from this device.', 'info');
         }
     } catch (err) {
-        currentPassword = '';
         console.error('Failed to revoke biometric device', err);
         if (btn) {
             btn.disabled = false;
@@ -446,6 +483,7 @@ async function beginDevicePasskeyRegistration() {
         focusBiometricHeading(errorTitle);
     }
 
+    let authorization = null;
     try {
         const available = await refreshDevicePasskeySupport();
         if (controller.signal.aborted) return;
@@ -456,8 +494,8 @@ async function beginDevicePasskeyRegistration() {
         }
 
         if (activeLabel) activeLabel.textContent = 'Connecting…';
-        const currentPassword = await requestCredentialPassword(true);
-        if (!currentPassword || controller.signal.aborted) return;
+        authorization = await requestCredentialAuthorization('webauthn.register', 'set up biometric authentication');
+        if (!authorization || controller.signal.aborted) return;
         if (statusTitle) statusTitle.textContent = 'Preparing biometric verification';
         if (statusText) statusText.textContent = 'Your device will ask you to verify your identity.';
         showRegistrationView('bioScanningView');
@@ -469,6 +507,7 @@ async function beginDevicePasskeyRegistration() {
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 'Accept': 'application/json',
+                'X-Biometric-Authorization': authorization,
                 'ngrok-skip-browser-warning': 'true'
             },
             signal: controller.signal
@@ -522,13 +561,13 @@ async function beginDevicePasskeyRegistration() {
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 'Content-Type': 'application/json',
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'X-Biometric-Authorization': authorization
             },
             body: JSON.stringify({
                 ...registration,
                 device_name: chosenName,
                 biometric_type: lastCapabilityResult?.biometricType || 'device_lock',
-                current_password: currentPassword,
                 consent_accepted: isConsentSatisfied()
             })
         });
@@ -542,6 +581,7 @@ async function beginDevicePasskeyRegistration() {
             throw saveErr;
         }
 
+        await window.revokeBiometricAuthorization?.('webauthn.register');
         // Only show registration success AFTER server-side cryptographic validation returns 200 OK.
         window.DevicePasskeys.confirmRegistration(registration);
         setBioRegistrationStage(4);
@@ -555,6 +595,9 @@ async function beginDevicePasskeyRegistration() {
         await loadDevices();
     } catch (error) {
         if (controller.signal.aborted) return;
+        if (['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(error.code)) {
+            window.invalidateBiometricAuthorization?.('webauthn.register', authorization);
+        }
         const classified = window.DevicePasskeys?.classifyError
             ? window.DevicePasskeys.classifyError(error, 'register')
             : { title: 'Registration failed', message: error.message || 'Please try again.', retryable: true };

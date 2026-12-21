@@ -30,7 +30,7 @@
             'Accept': 'application/json',
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
         };
-        let stream, attempt, ticket, timer;
+        let stream, attempt, ticket, timer, faceAuthorization = null;
         let frames = [];
 
         function phase(name) {
@@ -101,41 +101,61 @@
             };
         }
 
-        async function post(url, body, signal) {
-            const response = await fetch(url, { method: 'POST', credentials: 'same-origin', headers, body, signal });
+        async function post(url, body, signal, authorization = null) {
+            const requestHeaders = authorization ? { ...headers, 'X-Biometric-Authorization': authorization } : headers;
+            const response = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: requestHeaders, body, signal });
             const result = await response.json().catch(() => null);
             if (!response.ok || !result) {
                 if (response.status === 429) throw new Error('Too many scans. Wait a minute before trying again.');
-                throw new Error(result?.message || 'Could not confirm the scan. Refresh and check your profile.');
+                const error = new Error(result?.message || 'Could not confirm the scan. Refresh and check your profile.');
+                error.code = result?.code;
+                throw error;
             }
             return result;
         }
 
         function cameraErrorMessage(error) {
-            if (error?.name === 'NotAllowedError') return 'Camera access was denied or canceled. Allow camera access in your browser settings, then try again.';
+            if (error?.name === 'NotAllowedError') return 'Unable to access your camera. Please check your camera permissions.';
             if (error?.name === 'NotFoundError') return 'No camera was found. Connect a camera or use another device, then try again.';
             if (error?.name === 'NotReadableError') return 'The camera is busy. Close other camera apps and try again.';
             if (error?.name === 'SecurityError' || error instanceof TypeError) return 'Camera access needs a secure HTTPS connection. Open the secure site and try again.';
             if (error?.name === 'OverconstrainedError' || error?.name === 'ConstraintNotSatisfiedError') return 'This camera could not use the requested settings. Close other camera apps and try again.';
-            if (error?.name === 'AbortError') return 'Camera startup was interrupted. Tap Start scan to try again.';
-            return error?.message || 'The camera could not start. Check permission and try again.';
+            if (error?.name === 'AbortError') return 'Camera startup was interrupted. Tap Try scan again.';
+            return error?.message || 'Unable to access your camera. Please check your camera permissions.';
+        }
+
+        function friendlyEnrollmentError(error) {
+            if (error instanceof TypeError) {
+                return 'Connection lost. Refresh to check your saved face before trying again.';
+            }
+            if (error?.code === 'REAUTHORIZATION_EXPIRED') {
+                return 'Your verification session has expired. Please verify your identity again.';
+            }
+            if (['LIVE_IMAGE_BLURRY', 'LIVE_FACE_NOT_FOUND', 'LIVE_IMAGE_QUALITY', 'LIVE_IMAGE_UNREADABLE'].includes(error?.code)) {
+                return error.message || "We couldn't capture your face clearly. Please try again.";
+            }
+            return error?.message || "We couldn't capture your face clearly. Please try again.";
         }
 
         async function scan() {
             if (!consentCheckbox.checked || root.dataset.phase === 'saving') return;
-            const currentPassword = await window.requestBiometricPassword(root.dataset.replace === '1' ? 'replace your registered face' : 'register your face');
-            if (!currentPassword) return;
-            const proof = new URLSearchParams({ ...consent(), current_password: currentPassword });
+            const authorization = await window.requestBiometricAuthorization(
+                root.dataset.replace === '1' ? 'replace your registered face' : 'register your face',
+                'profile.face.start'
+            );
+            if (!authorization) return;
+            faceAuthorization = authorization;
+            const proof = new URLSearchParams(consent());
             password.value = '';
             reset();
             attempt = new AbortController();
             const { signal } = attempt;
             phase('opening');
-            status.textContent = 'Confirming your account before the camera opens…';
+            status.textContent = 'Preparing your secure camera scan…';
             timer = setTimeout(() => reset('The camera took too long to open. Check permission and try again.'), 30000);
             try {
                 if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera unavailable. Use a secure browser or ask your teacher for help.');
-                const challenge = await post(root.dataset.challengeUrl, proof, signal);
+                const challenge = await post(root.dataset.challengeUrl, proof, signal, authorization);
                 signal.throwIfAborted();
                 const issued = { ...challenge, startedAt: performance.now() };
                 status.textContent = 'Allow camera access if prompted. Keep your full face and both eyes visible.';
@@ -226,6 +246,10 @@
                 if (signal.aborted) return;
                 reset(error instanceof TypeError ? 'The scan could not connect. Check your connection and try again.' :
                     error.message || cameraErrorMessage(error));
+                if (['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(error.code)) {
+                    window.invalidateBiometricAuthorization?.('profile.face.start', authorization);
+                    faceAuthorization = null;
+                }
             }
         }
 
@@ -243,14 +267,22 @@
             clearTimeout(timer);
             timer = setTimeout(() => reset('No confirmation received. Refresh to check your saved face before retrying.'), 30000);
             try {
-                const result = await post(root.dataset.enrollmentUrl, data, signal);
+                const result = await post(root.dataset.enrollmentUrl, data, signal, faceAuthorization);
                 signal.throwIfAborted();
                 if (result.success !== true) throw new Error('Unable to confirm registration. Check your saved face before retrying.');
+                await window.revokeBiometricAuthorization?.('profile.face.start');
+                faceAuthorization = null;
                 reset(result.message || 'Your face was registered securely.');
                 phase('saved');
                 done.focus();
             } catch (error) {
-                if (!signal.aborted) reset(error instanceof TypeError ? 'Connection lost. Refresh to check your saved face.' : error.message);
+                if (!signal.aborted) {
+                    if (['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(error.code)) {
+                        window.invalidateBiometricAuthorization?.('profile.face.start', faceAuthorization);
+                        faceAuthorization = null;
+                    }
+                    reset(friendlyEnrollmentError(error));
+                }
             }
         });
         consentCheckbox.addEventListener('change', () => {
@@ -259,8 +291,10 @@
         });
         start.addEventListener('click', scan);
         retake.addEventListener('click', scan);
-        cancel.addEventListener('click', () => {
+        cancel.addEventListener('click', async () => {
             reset('Capture canceled.');
+            await window.revokeBiometricAuthorization?.('profile.face.start');
+            faceAuthorization = null;
             start.focus({ preventScroll: true });
         });
         document.addEventListener('visibilitychange', () => {

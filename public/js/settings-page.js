@@ -304,14 +304,20 @@ window.handleBindCurrentDevice = async function(stepUpPassword = null) {
         document.querySelector('[data-device-usage-open]')?.click();
         return;
     }
+    let bindAuthorization = null;
     if (!stepUpPassword) {
-        stepUpPassword = await requestMaskedPassword(
-            'Verify Device Change',
-            'Enter your account password to switch or re-verify this attendance device.',
-            'Verify & Bind',
-            false
-        );
-        if (!stepUpPassword) return;
+        if (typeof window.requestBiometricAuthorization === 'function') {
+            bindAuthorization = await window.requestBiometricAuthorization('bind or re-verify this attendance device', 'device.bind');
+            if (!bindAuthorization) return;
+        } else {
+            stepUpPassword = await requestMaskedPassword(
+                'Verify Device Change',
+                'Enter your account password to switch or re-verify this attendance device.',
+                'Verify & Bind',
+                false
+            );
+            if (!stepUpPassword) return;
+        }
     }
 
     const bindBtns = document.querySelectorAll('#tabDeviceBindBtn, #secQuickBindBtn');
@@ -346,29 +352,41 @@ window.handleBindCurrentDevice = async function(stepUpPassword = null) {
 
         const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ((window.__SETTINGS_CONFIG__ || {}).csrfToken || '');
 
+        const requestHeaders = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': token,
+            'X-Device-Key': devKey,
+            'X-Device-Fingerprint': devFp,
+            'X-Device-Model': devModel,
+            'X-Device-Metadata': JSON.stringify(devMeta),
+        };
+        if (bindAuthorization) {
+            requestHeaders['X-Biometric-Authorization'] = bindAuthorization;
+        }
+
+        const payload = {
+            device_key: devKey,
+            device_fingerprint: devFp,
+            device_model: devModel,
+            device_metadata: devMeta,
+            _token: token,
+        };
+        if (stepUpPassword) {
+            payload.password = stepUpPassword;
+        }
+
         const resp = await fetch(((window.__SETTINGS_CONFIG__ || {}).routes?.deviceBind || ''), {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': token,
-                'X-Device-Key': devKey,
-                'X-Device-Fingerprint': devFp,
-                'X-Device-Model': devModel,
-                'X-Device-Metadata': JSON.stringify(devMeta),
-            },
-            body: JSON.stringify({
-                device_key: devKey,
-                device_fingerprint: devFp,
-                device_model: devModel,
-                device_metadata: devMeta,
-                password: stepUpPassword,
-                _token: token,
-            }),
+            headers: requestHeaders,
+            body: JSON.stringify(payload),
         });
 
         const data = await resp.json();
         if (resp.ok && data.success) {
+            if (bindAuthorization) {
+                window.invalidateBiometricAuthorization?.('device.bind', bindAuthorization);
+            }
             updateDeviceBindingUI(data);
             if (typeof showToast === 'function') {
                 showToast(data.message || 'Device bound successfully!', 'success');
@@ -377,6 +395,9 @@ window.handleBindCurrentDevice = async function(stepUpPassword = null) {
             }
             if (window.triggerHaptic) window.triggerHaptic('success');
         } else {
+            if (bindAuthorization && ['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(data.code)) {
+                window.invalidateBiometricAuthorization?.('device.bind', bindAuthorization);
+            }
             const err = data.message || 'Failed to bind device. Please try again.';
             if (typeof showToast === 'function') showToast(err, 'error');
             else alert(err);
@@ -447,13 +468,20 @@ window.handleLockDevice = async function() {
 };
 
 window.handleUnlockDevice = async function() {
-    const pw = await requestMaskedPassword(
-        'Unlock Attendance Device',
-        'Enter your account password to unlock attendance clock-ins for this device.',
-        'Unlock Device',
-        false
-    );
-    if (!pw) return;
+    let unlockAuthorization = null;
+    let pw = null;
+    if (typeof window.requestBiometricAuthorization === 'function') {
+        unlockAuthorization = await window.requestBiometricAuthorization('unlock your attendance device', 'device.unlock');
+        if (!unlockAuthorization) return;
+    } else {
+        pw = await requestMaskedPassword(
+            'Unlock Attendance Device',
+            'Enter your account password to unlock attendance clock-ins for this device.',
+            'Unlock Device',
+            false
+        );
+        if (!pw) return;
+    }
 
     const unlockBtn = document.getElementById('tabDeviceUnlockBtn');
     if (unlockBtn) {
@@ -463,25 +491,35 @@ window.handleUnlockDevice = async function() {
 
     try {
         const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ((window.__SETTINGS_CONFIG__ || {}).csrfToken || '');
+        const requestHeaders = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': token,
+        };
+        if (unlockAuthorization) {
+            requestHeaders['X-Biometric-Authorization'] = unlockAuthorization;
+        }
+        const payload = { _token: token };
+        if (pw) payload.password = pw;
+
         const resp = await fetch(((window.__SETTINGS_CONFIG__ || {}).routes?.deviceUnlock || ''), {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': token,
-            },
-            body: JSON.stringify({
-                password: pw,
-                _token: token,
-            }),
+            headers: requestHeaders,
+            body: JSON.stringify(payload),
         });
 
         const data = await resp.json();
         if (resp.ok && data.success) {
+            if (unlockAuthorization) {
+                window.invalidateBiometricAuthorization?.('device.unlock', unlockAuthorization);
+            }
             if (typeof showToast === 'function') showToast(data.message, 'success');
             else alert(data.message);
             window.checkDeviceBindingStatus();
         } else {
+            if (unlockAuthorization && ['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(data.code)) {
+                window.invalidateBiometricAuthorization?.('device.unlock', unlockAuthorization);
+            }
             const err = data.message || 'Incorrect password or failed to unlock.';
             if (typeof showToast === 'function') showToast(err, 'error');
             else alert(err);
@@ -508,13 +546,20 @@ window.handleUnbindDevice = async function() {
         return;
     }
 
-    const password = await requestMaskedPassword(
-        'Confirm Device Unbind',
-        'Enter your account password to unbind this attendance device.',
-        'Unbind Device',
-        true
-    );
-    if (!password) return;
+    let unbindAuthorization = null;
+    let password = null;
+    if (typeof window.requestBiometricAuthorization === 'function') {
+        unbindAuthorization = await window.requestBiometricAuthorization('unbind this attendance device', 'device.unbind');
+        if (!unbindAuthorization) return;
+    } else {
+        password = await requestMaskedPassword(
+            'Confirm Device Unbind',
+            'Enter your account password to unbind this attendance device.',
+            'Unbind Device',
+            true
+        );
+        if (!password) return;
+    }
 
     const unbindBtns = document.querySelectorAll('#tabDeviceUnbindBtn, #secQuickUnbindBtn');
     unbindBtns.forEach(b => {
@@ -525,22 +570,28 @@ window.handleUnbindDevice = async function() {
 
     try {
         const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ((window.__SETTINGS_CONFIG__ || {}).csrfToken || '');
+        const requestHeaders = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': token,
+        };
+        if (unbindAuthorization) {
+            requestHeaders['X-Biometric-Authorization'] = unbindAuthorization;
+        }
+        const payload = { _token: token };
+        if (password) payload.password = password;
 
         const resp = await fetch(((window.__SETTINGS_CONFIG__ || {}).routes?.deviceUnbind || ''), {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': token,
-            },
-            body: JSON.stringify({
-                password: password,
-                _token: token,
-            }),
+            headers: requestHeaders,
+            body: JSON.stringify(payload),
         });
 
         const data = await resp.json();
         if (resp.ok && data.success) {
+            if (unbindAuthorization) {
+                window.invalidateBiometricAuthorization?.('device.unbind', unbindAuthorization);
+            }
             updateDeviceBindingUI(data);
             if (typeof showToast === 'function') {
                 showToast(data.message || 'Device unbound successfully.', 'success');
@@ -549,6 +600,9 @@ window.handleUnbindDevice = async function() {
             }
             if (window.triggerHaptic) window.triggerHaptic('medium');
         } else {
+            if (unbindAuthorization && ['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(data.code)) {
+                window.invalidateBiometricAuthorization?.('device.unbind', unbindAuthorization);
+            }
             const err = data.message || 'Failed to unbind device. Please try again.';
             if (typeof showToast === 'function') showToast(err, 'error');
             else alert(err);

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\DeviceBinding;
+use App\Models\User;
+use App\Services\BiometricReauthGrantService;
 use App\Services\DeviceBindingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -12,6 +14,66 @@ use Illuminate\Support\Facades\Hash;
 
 class DeviceBindingController extends Controller
 {
+    /**
+     * Authorize a sensitive device-binding operation via either a scoped session
+     * reauth grant (X-Biometric-Authorization) or an explicit password field.
+     *
+     * @return array{ok: bool, grant_token: ?string, response?: JsonResponse|RedirectResponse}
+     */
+    private function verifyStepUp(Request $request, User $user, string $routeName): array
+    {
+        $grants = app(BiometricReauthGrantService::class);
+        $token = $request->header('X-Biometric-Authorization') ?: $request->input('_biometric_reauth_token');
+        $grantCheck = null;
+        if (is_string($token) && $token !== '') {
+            $grantCheck = $grants->authorize($request, $user, $routeName, $token);
+            if ($grantCheck['allowed']) {
+                return ['ok' => true, 'grant_token' => $token];
+            }
+        }
+
+        $password = $request->input('password');
+        if (is_string($password) && $password !== '' && strlen($password) <= 1024) {
+            if (!Hash::check($password, (string) $user->password)) {
+                $message = 'The password you entered is incorrect. Please try again.';
+                $resp = ($request->expectsJson() || $request->ajax())
+                    ? response()->json(['success' => false, 'code' => 'REAUTHENTICATION_FAILED', 'message' => $message], 422)
+                        ->header('Cache-Control', 'private, no-store, max-age=0')
+                    : back()->with('error', $message);
+
+                return ['ok' => false, 'grant_token' => null, 'response' => $resp];
+            }
+
+            return ['ok' => true, 'grant_token' => null];
+        }
+
+        if ($grantCheck !== null) {
+            $code = $grantCheck['code'];
+            $message = match ($code) {
+                'REAUTHORIZATION_EXPIRED' => 'Your verification session has expired. Please verify your identity again.',
+                'REAUTHORIZATION_REVOKED' => 'Your verification session has ended. Please verify your identity again.',
+                default => 'Confirm your account password to continue.',
+            };
+            $status = $code === 'REAUTHENTICATION_REQUIRED' ? 422 : 403;
+            $resp = ($request->expectsJson() || $request->ajax())
+                ? response()->json(['success' => false, 'code' => $code, 'message' => $message], $status)
+                    ->header('Cache-Control', 'private, no-store, max-age=0')
+                : back()->with('error', $message);
+
+            return ['ok' => false, 'grant_token' => null, 'response' => $resp];
+        }
+
+        $request->validate(['password' => 'required|string|max:1024']);
+
+        return ['ok' => false, 'grant_token' => null];
+    }
+
+    private function revokeStepUp(Request $request, User $user, string $scope, ?string $token): void
+    {
+        if (is_string($token) && $token !== '') {
+            app(BiometricReauthGrantService::class)->revoke($request, $user, $scope, $token);
+        }
+    }
     /**
      * Get the device binding status for the authenticated user and current device.
      */
@@ -58,10 +120,9 @@ class DeviceBindingController extends Controller
             $message = 'Authorize this browser in Settings before registering this device for attendance.';
             return $request->expectsJson() ? response()->json(['success' => false, 'message' => $message], 403) : back()->with('error', $message);
         }
-        $request->validate(['password' => 'required|string|max:1024']);
-        if (!Hash::check($request->input('password'), $user->password)) {
-            $message = 'Incorrect password confirmation for device binding.';
-            return $request->expectsJson() ? response()->json(['success' => false, 'message' => $message], 422) : back()->with('error', $message);
+        $stepUp = $this->verifyStepUp($request, $user, 'device.bind');
+        if (!$stepUp['ok']) {
+            return $stepUp['response'];
         }
         $oldBinding = DeviceBinding::where('user_id', $user->id)->first();
         $user->setRelation('deviceBinding', $oldBinding);
@@ -80,6 +141,8 @@ class DeviceBindingController extends Controller
                 ? response()->json(['success' => false, 'message' => $message], 422)
                 : back()->with('error', $message);
         }
+
+        $this->revokeStepUp($request, $user, 'device.bind', $stepUp['grant_token']);
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
@@ -116,11 +179,9 @@ class DeviceBindingController extends Controller
     public function unbind(Request $request, DeviceBindingService $service): JsonResponse|RedirectResponse
     {
         $user = $request->user();
-        $request->validate(['password' => 'required|string']);
-        if (!Hash::check($request->input('password'), $user->password)) {
-            return $request->expectsJson() || $request->ajax()
-                ? response()->json(['success' => false, 'message' => 'Incorrect password.'], 422)
-                : back()->with('error', 'Incorrect password.');
+        $stepUp = $this->verifyStepUp($request, $user, 'device.unbind');
+        if (!$stepUp['ok']) {
+            return $stepUp['response'];
         }
 
         $unbindResult = DB::transaction(function () use ($user, $service): array {
@@ -157,6 +218,8 @@ class DeviceBindingController extends Controller
         $previousDeviceName = $unbindResult['previous_device'];
         $previousChangeCount = $unbindResult['previous_change_count'];
         $wasBound = $unbindResult['was_bound'];
+
+        $this->revokeStepUp($request, $user, 'device.unbind', $stepUp['grant_token']);
 
         if ($wasBound) {
             activity('security')
@@ -264,16 +327,10 @@ class DeviceBindingController extends Controller
     {
         $user = $request->user();
 
-        // Require password confirmation to unlock
-        $request->validate(['password' => 'required|string']);
-        if (!Hash::check($request->input('password'), $user->password)) {
-            if ($request->expectsJson() || $request->ajax()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Incorrect password.',
-                ], 422);
-            }
-            return back()->with('error', 'Incorrect password.');
+        // Require password confirmation or scoped authorization grant to unlock
+        $stepUp = $this->verifyStepUp($request, $user, 'device.unlock');
+        if (!$stepUp['ok']) {
+            return $stepUp['response'];
         }
 
         $outcome = DB::transaction(function () use ($user, $service): string {
@@ -305,6 +362,8 @@ class DeviceBindingController extends Controller
             }
             return back()->with('error', $msg);
         }
+
+        $this->revokeStepUp($request, $user, 'device.unlock', $stepUp['grant_token']);
 
         $msg = 'Device has been unlocked successfully. You can now record attendance.';
         if ($request->expectsJson() || $request->ajax()) {

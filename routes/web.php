@@ -429,7 +429,7 @@ Route::middleware('auth')->group(function () {
 
         // Profile Image Management (all authenticated roles)
         Route::post('/profile/face-enrollment/challenge', [App\Http\Controllers\ProfilePhotoController::class, 'startFaceEnrollment'])->middleware(['throttle:10,1,face-enrollment-start', App\Http\Middleware\RequireBiometricPassword::class])->name('profile.face.start');
-        Route::post('/profile/face-enrollment', [App\Http\Controllers\ProfilePhotoController::class, 'enrollFace'])->middleware('throttle:profile-photo')->name('profile.face.enroll');
+        Route::post('/profile/face-enrollment', [App\Http\Controllers\ProfilePhotoController::class, 'enrollFace'])->middleware(['throttle:profile-photo', App\Http\Middleware\RequireBiometricPassword::class])->name('profile.face.enroll');
         Route::post('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'update'])->middleware('throttle:profile-photo')->name('profile.image.update');
         Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('profile.image.delete');
         Route::post('/profile/image/remove', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('profile.image.remove');
@@ -575,7 +575,10 @@ Route::middleware(['auth', 'admin.ip', 'admin.2fa', 'throttle:webauthn.manage'])
     Route::get('/webauthn/devices', [App\Http\Controllers\WebAuthnController::class, 'devices'])->name('webauthn.devices');
     Route::patch('/webauthn/device', [App\Http\Controllers\WebAuthnController::class, 'renameDevice'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->block(10, 10)->name('webauthn.rename');
     Route::match(['delete', 'post'], '/webauthn/device', [App\Http\Controllers\WebAuthnController::class, 'removeDevice'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->block(10, 10)->name('webauthn.remove');
-    Route::post('/biometrics/verify-password', fn () => response()->json(['success' => true])->header('Cache-Control', 'private, no-store'))->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('biometrics.verify-password');
+    Route::post('/biometrics/verify-password', [App\Http\Controllers\BiometricReauthController::class, 'verify'])
+        ->name('biometrics.verify-password');
+    Route::post('/biometrics/revoke-authorization', [App\Http\Controllers\BiometricReauthController::class, 'revoke'])
+        ->name('biometrics.revoke-authorization');
 });
 
 // Teacher Routes (Teachers only)
