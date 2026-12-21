@@ -124,7 +124,7 @@ jobs:
         run: python tests/python/benchmark_face_stages.py "$RUNNER_TEMP/face-models" --runs 12 --calibrate --drawn-face > "$RUNNER_TEMP/face-benchmark.json"
 
       - name: Publish synthetic benchmark
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: face-benchmark-linux
           path: ${{ runner.temp }}/face-benchmark.json
