@@ -3496,7 +3496,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 #tab-profile .sf-profile-identity {
-    flex: 1 1 0;
+    flex: 1 1 calc(100% - 80px);
     min-width: 0;
     font-size: 13px;
     color: var(--sf-text-secondary);
@@ -3517,13 +3517,20 @@ body.sf-gate-mode .sf-main-wrap {
     white-space: normal;
 }
 
-#tab-profile .sf-profile-email {
-    flex: 0 0 100%;
+.sf-contact-details,
+.sf-contact-details dd {
+    margin: 0;
+}
+
+.sf-contact-details dd {
     overflow-wrap: anywhere;
-    font-size: 13px;
-    color: var(--sf-text-secondary);
-    border-bottom: 1px solid var(--sf-border);
-    padding-bottom: 12px;
+    font-size: 14px;
+    color: var(--sf-text);
+}
+
+.sf-contact-details dd + dt,
+.sf-contact-details + .sf-label {
+    margin-top: 16px;
 }
 
 #tab-profile .sf-avatar-cam-btn,

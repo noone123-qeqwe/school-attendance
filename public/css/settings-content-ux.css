@@ -341,13 +341,7 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
         width: 100%;
     }
 
-    /* Keep the photo identity readable and place both photo actions on one row. */
-    body.sf-body #tab-profile .sf-profile-email {
-        flex: 1 1 100%;
-        width: 100%;
-        min-width: 0;
-    }
-
+    /* Place both photo actions on one row. */
     body.sf-body #tab-profile :is(.sf-avatar-cam-btn, .ppm-action-buttons) {
         order: 1;
         flex: 1 1 calc(50% - 6px);

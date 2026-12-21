@@ -1079,6 +1079,7 @@ class StudentDashboardAndSidebarTest extends TestCase
             ->get(route('settings'))
             ->assertOk()
             ->assertSee('class="sf-avatar-cam-btn"', false)
+            ->assertSeeInOrder(['Change photo', 'Contact details', 'Email address', $student->email, 'Mobile phone number'])
             ->assertSee('for="ppmFileInput"', false)
             ->assertSee('Change photo', false)
             ->assertDontSee('id="ppmCameraBadge"', false)
@@ -1088,7 +1089,8 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->actingAs($student)
             ->get(route('profile'))
             ->assertOk()
-            ->assertSee('aria-label="Student profile summary"', false);
+            ->assertSee('aria-label="Student profile summary"', false)
+            ->assertSeeInOrder(['Change photo', 'Contact details', 'Email address', $student->email, 'Mobile phone number']);
     }
 
     public function test_student_sidebar_omits_redundant_section_labels(): void

@@ -38,7 +38,6 @@
             <div style="min-width:0;">
                 <h2 style="margin:0 0 3px;font-size:18px;font-weight:700;color:var(--sf-text);">{{ $authUser->name }}</h2>
                 <div style="font-size:12.5px;color:var(--sf-text-secondary);">{{ $academicSubtitle }}</div>
-                <div style="font-size:12px;color:var(--sf-text-muted);margin-top:2px;">{{ $authUser->email }}</div>
             </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -49,6 +48,18 @@
                 </button>
             @endif
         </div>
+    </section>
+
+    <section class="sf-card">
+        <div class="sf-card-head">
+            <h2 class="sf-card-title">Contact details</h2>
+        </div>
+        <dl class="sf-card-body sf-contact-details">
+            <dt class="sf-label">Email address</dt>
+            <dd>{{ $authUser->email ?: 'Not provided' }}</dd>
+            <dt class="sf-label">Mobile phone number</dt>
+            <dd>{{ $authUser->phone ?: 'Not provided' }}</dd>
+        </dl>
     </section>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
