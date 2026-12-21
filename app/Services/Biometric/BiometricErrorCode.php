@@ -21,12 +21,15 @@ final class BiometricErrorCode
     public const POOR_LIGHTING = 'POOR_LIGHTING';
     public const FACE_IMAGE_TOO_BLURRY = 'FACE_IMAGE_TOO_BLURRY';
     public const FACE_OBSTRUCTED = 'FACE_OBSTRUCTED';
+    public const FACE_GLARE_DETECTED = 'FACE_GLARE_DETECTED';
     public const INCOMPLETE_CAPTURE = 'INCOMPLETE_CAPTURE';
     public const INSUFFICIENT_SAMPLES = 'INSUFFICIENT_SAMPLES';
     public const LIVENESS_SESSION_CREATION_FAILED = 'LIVENESS_SESSION_CREATION_FAILED';
     public const LIVENESS_SESSION_EXPIRED = 'LIVENESS_SESSION_EXPIRED';
     public const LIVENESS_SESSION_MISMATCH = 'LIVENESS_SESSION_MISMATCH';
     public const LIVENESS_NETWORK_TIMEOUT = 'LIVENESS_NETWORK_TIMEOUT';
+    public const LIVENESS_MOTION_REQUIRED = 'LIVENESS_MOTION_REQUIRED';
+    public const LIVENESS_RATE_LIMITED = 'LIVENESS_RATE_LIMITED';
     public const LIVENESS_VERIFICATION_FAILED = 'LIVENESS_VERIFICATION_FAILED';
     public const FACE_MATCH_FAILED = 'FACE_MATCH_FAILED';
     public const BIOMETRIC_STORAGE_FAILED = 'BIOMETRIC_STORAGE_FAILED';
@@ -49,12 +52,15 @@ final class BiometricErrorCode
             self::POOR_LIGHTING,
             self::FACE_IMAGE_TOO_BLURRY,
             self::FACE_OBSTRUCTED,
+            self::FACE_GLARE_DETECTED,
             self::INCOMPLETE_CAPTURE,
             self::INSUFFICIENT_SAMPLES,
             self::LIVENESS_SESSION_CREATION_FAILED,
             self::LIVENESS_SESSION_EXPIRED,
             self::LIVENESS_SESSION_MISMATCH,
             self::LIVENESS_NETWORK_TIMEOUT,
+            self::LIVENESS_MOTION_REQUIRED,
+            self::LIVENESS_RATE_LIMITED,
             self::LIVENESS_VERIFICATION_FAILED,
             self::FACE_MATCH_FAILED,
             self::BIOMETRIC_STORAGE_FAILED,
@@ -80,12 +86,16 @@ final class BiometricErrorCode
             'LIVE_IMAGE_LIGHTING' => self::POOR_LIGHTING,
             'LIVE_IMAGE_BLURRY', 'PROFILE_IMAGE_BLURRY' => self::FACE_IMAGE_TOO_BLURRY,
             'LIVE_FACE_OBSTRUCTED', 'PROFILE_FACE_OBSTRUCTED' => self::FACE_OBSTRUCTED,
+            'LIVE_FACE_GLARE', 'PROFILE_FACE_GLARE', 'EYEGLASS_GLARE' => self::FACE_GLARE_DETECTED,
             'INCOMPLETE_MULTI_FRAME_CAPTURE', 'LIVE_FRAME_INCONSISTENT', 'INVALID_LIVE_FRAME',
             'LIVE_IMAGE_UNREADABLE', 'LIVE_IMAGE_QUALITY', 'PROFILE_IMAGE_UNREADABLE',
             'PROFILE_IMAGE_QUALITY' => self::INCOMPLETE_CAPTURE,
             'PROFILE_POSES_REQUIRED' => self::INSUFFICIENT_SAMPLES,
             'FACE_CHALLENGE_INVALID', 'CHALLENGE_EXPIRED' => self::LIVENESS_SESSION_EXPIRED,
-            'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN' => self::LIVENESS_VERIFICATION_FAILED,
+            'LIVENESS_UNCERTAIN', 'LIVENESS_MOTION_INSUFFICIENT' => self::LIVENESS_MOTION_REQUIRED,
+            'LIVENESS_FAILED' => self::LIVENESS_VERIFICATION_FAILED,
+            'MATCHER_TIMEOUT' => self::LIVENESS_NETWORK_TIMEOUT,
+            'FACE_ATTEMPTS_EXHAUSTED', 'ACCOUNT_LOCKED', 'TOO_MANY_ATTEMPTS' => self::LIVENESS_RATE_LIMITED,
             'BIOMETRIC_MISMATCH', 'IDENTITY_UNCERTAIN', 'PROFILE_IDENTITY_MISMATCH',
             'NO_PROFILE_PHOTO' => self::FACE_MATCH_FAILED,
             'MATCHER_UNAVAILABLE', 'FACE_VERIFICATION_UNAVAILABLE' => self::LIVENESS_SESSION_CREATION_FAILED,
@@ -102,6 +112,7 @@ final class BiometricErrorCode
             self::FACE_MATCH_FAILED => 401,
             self::LIVENESS_SESSION_CREATION_FAILED => 503,
             self::LIVENESS_NETWORK_TIMEOUT => 504,
+            self::LIVENESS_RATE_LIMITED => 429,
             self::BIOMETRIC_STORAGE_FAILED => 500,
             self::BACKEND_VERIFICATION_ERROR => 502,
             default => 422,
@@ -142,6 +153,8 @@ final class BiometricErrorCode
                 'The capture was too blurry. Hold still while the camera focuses and try again.',
             self::FACE_OBSTRUCTED =>
                 'Remove anything covering your face and make sure both eyes, nose, and mouth are visible.',
+            self::FACE_GLARE_DETECTED =>
+                'Bright glare was detected on your glasses or face. Tilt your chin slightly down or turn away from direct light and retry.',
             self::INCOMPLETE_CAPTURE =>
                 'The live face capture did not complete. Tap Retry to start a fresh live scan.',
             self::INSUFFICIENT_SAMPLES =>
@@ -153,7 +166,11 @@ final class BiometricErrorCode
             self::LIVENESS_SESSION_MISMATCH =>
                 'This verification session does not match your active account or device. Start a new scan.',
             self::LIVENESS_NETWORK_TIMEOUT =>
-                'Verification timed out while contacting the liveness service. Check your connection and retry.',
+                'Connection timed out while verifying your scan — please check your network and retry.',
+            self::LIVENESS_MOTION_REQUIRED =>
+                'Subtle live movement is required to confirm presence. Look at the camera and blink naturally or gently nod while retrying.',
+            self::LIVENESS_RATE_LIMITED =>
+                'Too many verification attempts in a short period. Please wait a moment before trying again.',
             self::LIVENESS_VERIFICATION_FAILED =>
                 'Live human presence could not be verified. Use the live camera directly in even light (static photos cannot verify liveness), or use device verification.',
             self::FACE_MATCH_FAILED =>

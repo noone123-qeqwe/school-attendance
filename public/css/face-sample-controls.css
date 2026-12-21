@@ -124,6 +124,13 @@
     justify-content: center;
     gap: .3rem .6rem;
 }
+.face-sample-actions {
+    min-height: 44px;
+}
+.face-sample-actions[data-capturing="1"] {
+    visibility: hidden;
+    pointer-events: none;
+}
 .face-sample-checks { font-size: .8rem; font-weight: 600; margin-bottom: .45rem; }
 .face-sample-checks span { white-space: nowrap; }
 .face-sample-checks [data-state="ready"] { color: var(--face-ok, #67e9ba); }

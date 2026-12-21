@@ -420,11 +420,16 @@ html.oc-vh-locked body.biometric-flow-page {
 #cameraFaceEnrollment:not([data-phase="idle"]) .bio-privacy-note,
 .face-camera-stage.is-active .face-camera-placeholder,
 .face-camera-stage.is-active .bio-viewfinder-corner { display: none; }
-#cameraFaceEnrollment[data-phase="capture"] #cameraFacePoseInstruction { display: block; }
+#cameraFaceEnrollment[data-phase="capture"] #cameraFacePoseInstruction,
+#cameraFaceEnrollment[data-phase="liveness_live"] #cameraFacePoseInstruction { display: block; }
 #cameraFaceEnrollment #cameraFaceCanvas { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 #cameraFaceEnrollment:not([data-phase="idle"]) .bio-enrollment-summary { display: none; }
-#cameraFaceEnrollment[data-phase="review"] .biometric-flow-actions { margin-top: 18px; }
-#cameraFaceEnrollment[data-phase="review"] #cameraFaceSaveBtn { flex-basis: 100%; }
+#cameraFaceEnrollment:is([data-phase="review"], [data-phase="liveness_failed"]) .biometric-flow-actions {
+    margin-top: 16px;
+}
+#cameraFaceEnrollment:is([data-phase="review"], [data-phase="liveness_failed"]) .biometric-flow-actions > .flow-button {
+    flex: 1 1 11rem;
+}
 #cameraFaceEnrollment[data-phase="saved"] .biometric-flow-status { margin: 16px 0 22px; }
 .bio-withdraw-form { text-align: right; margin-top: 14px; }
 .face-camera-stage.is-active .bio-state-pill {
@@ -530,31 +535,44 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 
 .face-registration-page #cameraFaceGuide .face-guide-stability {
-    position: absolute;
-    z-index: 2;
-    right: 20%;
-    bottom: 8%;
-    left: 20%;
-    display: block;
-    height: 5px;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 999px;
-    background: rgba(28, 18, 18, 0.78);
-    opacity: 0;
-    transform: scaleX(0.84);
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    display: none !important;
 }
 
-.face-registration-page #cameraFaceGuide .face-guide-stability > span {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    background: #4ADE80;
-    transform: scaleX(var(--face-stability-progress, 0));
-    transform-origin: left center;
-    transition: transform 0.18s ease-out;
+/* Smooth oval-aligned SVG progress ring replacing the clipping horizontal bar. */
+.face-registration-page #cameraFaceGuide .face-guide-ring {
+    position: absolute;
+    inset: -5px;
+    width: calc(100% + 10px);
+    height: calc(100% + 10px);
+    pointer-events: none;
+    overflow: visible;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.face-registration-page #cameraFaceGuide .face-guide-ring-track {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.16);
+    stroke-width: 4;
+}
+
+.face-registration-page #cameraFaceGuide .face-guide-ring-fill {
+    fill: none;
+    stroke: #34d399;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 - (var(--face-countdown-progress, 0) * 100));
+    transform: rotate(-90deg);
+    transform-origin: 100px 128px;
+    transition: stroke-dashoffset 0.16s linear;
+}
+
+.face-registration-page #cameraFaceGuide[data-state="valid"] .face-guide-ring,
+.face-registration-page #cameraFaceGuide[data-state="ready"] .face-guide-ring,
+.face-registration-page #cameraFaceGuide[data-state="capturing"] .face-guide-ring,
+.face-registration-page #cameraFaceGuide[data-state="complete"] .face-guide-ring {
+    opacity: 1;
 }
 
 .face-registration-page #cameraFacePreviewWrap::after {
@@ -1691,17 +1709,70 @@ html.oc-vh-locked body.biometric-flow-page {
     border-color: #f3b9ab38;
 }
 @media (max-width: 760px) {
+    body.biometric-flow-page {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    #cameraFaceEnrollment .face-camera-stage.is-active {
+        height: clamp(212px, 33svh, 296px);
+    }
     #cameraFaceEnrollment:is([data-phase="opening"], [data-phase="saving"], [data-phase="saved"]) .face-camera-stage {
-        height: clamp(198px, 37svh, 322px);
+        height: clamp(128px, 19svh, 184px);
+    }
+    #cameraFaceEnrollment:is([data-phase="review"], [data-phase="liveness_failed"]) .face-camera-stage {
+        height: clamp(176px, 27svh, 244px);
     }
     #cameraFaceEnrollment:not([data-phase="idle"]) .face-camera-stage:not(.is-active) .bio-illustration {
-        inset: 14% 6% 2%;
+        inset: 12% 6% 2%;
     }
     #cameraFaceEnrollment:not([data-phase="idle"]) .bio-viewfinder-corner {
-        inset: 21% 18% 9%;
+        inset: 18% 18% 8%;
+    }
+    #cameraFaceEnrollment .bio-steps {
+        padding: 10px clamp(12px, 4vw, 24px);
     }
     #cameraFaceEnrollment .bio-steps li { white-space: nowrap; }
-    #cameraFaceEnrollment .bio-panel { padding: clamp(18px, 5.5vw, 28px); }
+    #cameraFaceEnrollment .bio-panel { padding: clamp(14px, 4vw, 20px) clamp(16px, 4.5vw, 22px) 14px; }
+    #cameraFaceEnrollment:not([data-phase="idle"]) h1 {
+        font-size: 20px;
+        line-height: 1.18;
+    }
+    #cameraFaceEnrollment:not([data-phase="idle"]) .biometric-flow-status {
+        margin: 6px 0;
+        min-height: 2.5em;
+        font-size: 13px;
+        line-height: 1.4;
+    }
+    #cameraFaceEnrollment:not([data-phase="idle"]) #cameraFacePoseInstruction {
+        margin-top: 4px;
+        font-size: 12.5px;
+    }
+    #cameraFaceEnrollment .bio-verify-stages {
+        gap: 5px;
+        margin: 8px 0 10px;
+        padding: 10px 12px;
+    }
+    #cameraFaceEnrollment .bio-verify-stages li {
+        font-size: 12px;
+        line-height: 1.28;
+    }
+    #cameraFaceEnrollment .bio-slow-banner,
+    #cameraFaceEnrollment .bio-error-banner {
+        margin: 8px 0 10px;
+        padding: 10px 12px;
+        font-size: 12.5px;
+    }
+    /* Keep Cancel / Retry / Register actions pinned in view even when slow or error banners appear. */
+    #cameraFaceEnrollment:not([data-phase="idle"]):not([data-phase="saved"]) .biometric-flow-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 12;
+        margin: 10px -12px -12px;
+        padding: 10px 12px max(10px, env(safe-area-inset-bottom, 0px));
+        background: linear-gradient(180deg, rgba(27, 16, 20, 0.90) 0%, #1b1014 30%);
+        border-top: 1px solid var(--bio-line);
+        border-radius: 0 0 calc(var(--bio-radius) - 1px) calc(var(--bio-radius) - 1px);
+    }
 }
 @media (max-width: 360px) {
     #cameraFaceEnrollment .bio-steps { padding-inline: 10px; }

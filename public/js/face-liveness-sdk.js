@@ -15,12 +15,15 @@
         POOR_LIGHTING: 'Improve the lighting. Face an even light source and avoid strong backlight.',
         FACE_IMAGE_TOO_BLURRY: 'The image was too blurry. Hold still while the camera focuses.',
         FACE_OBSTRUCTED: 'Remove anything covering your face so both eyes, nose, and mouth are visible.',
+        FACE_GLARE_DETECTED: 'Reduce glare on your glasses or face. Tilt your chin slightly down or turn away from bright direct light, then retry.',
         INCOMPLETE_CAPTURE: 'Live verification capture did not finish. Tap Retry to start a new scan.',
         INSUFFICIENT_SAMPLES: 'Three distinct, clear face samples are required before registration can continue.',
         LIVENESS_SESSION_CREATION_FAILED: 'Could not start a live verification session. Retry shortly, use device verification, or ask your teacher for help.',
         LIVENESS_SESSION_EXPIRED: 'Your live verification session expired. Tap Retry to start a fresh session.',
         LIVENESS_SESSION_MISMATCH: 'This verification session does not match your account or device. Start a new scan.',
-        LIVENESS_NETWORK_TIMEOUT: 'Verification timed out while contacting the liveness service. Check your connection and retry.',
+        LIVENESS_NETWORK_TIMEOUT: 'Connection timed out while verifying your scan — please check your network and retry.',
+        LIVENESS_MOTION_REQUIRED: 'Subtle live movement is needed to confirm presence. Look at the camera and blink naturally or gently nod while retrying.',
+        LIVENESS_RATE_LIMITED: 'Too many scan attempts in a short time. Wait a moment before trying again.',
         LIVENESS_VERIFICATION_FAILED: 'Live human presence could not be verified. Look directly into the live camera in even light (static photos cannot verify liveness), or use device verification.',
         FACE_MATCH_FAILED: 'Your live face did not match the registered biometric profile. Retry in even lighting.',
         BIOMETRIC_STORAGE_FAILED: 'Your biometric registration could not be saved securely. Please retry.',
@@ -242,6 +245,21 @@
             }
             if (state.includes('MULTIPLE_FACES')) {
                 throw createBiometricError('MULTIPLE_FACES_DETECTED');
+            }
+            if (state.includes('NO_FACE') || state.includes('FACE_NOT_DETECTED')) {
+                throw createBiometricError('NO_FACE_DETECTED');
+            }
+            if (state.includes('GLARE')) {
+                throw createBiometricError('FACE_GLARE_DETECTED');
+            }
+            if (state.includes('LIGHT') || state.includes('DARK') || state.includes('BRIGHT')) {
+                throw createBiometricError('POOR_LIGHTING');
+            }
+            if (state.includes('BLUR') || state.includes('FOCUS')) {
+                throw createBiometricError('FACE_IMAGE_TOO_BLURRY');
+            }
+            if (state.includes('CANCEL') || state.includes('ABORT')) {
+                throw createBiometricError('INCOMPLETE_CAPTURE', 'Live verification was canceled.');
             }
             throw createBiometricError('LIVENESS_VERIFICATION_FAILED', err?.message);
         }

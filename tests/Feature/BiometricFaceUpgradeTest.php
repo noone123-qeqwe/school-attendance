@@ -383,15 +383,93 @@ class BiometricFaceUpgradeTest extends TestCase
             ->assertJsonPath('error_code', BiometricErrorCode::INSUFFICIENT_SAMPLES);
     }
 
-    public function test_all_twenty_three_canonical_error_codes_have_safe_messages(): void
+    public function test_all_twenty_six_canonical_error_codes_have_safe_messages(): void
     {
         $codes = BiometricErrorCode::all();
-        $this->assertCount(23, $codes);
+        $this->assertCount(26, $codes);
         foreach ($codes as $code) {
             $payload = BiometricErrorCode::payload($code);
             $this->assertSame($code, $payload['error_code']);
             $this->assertNotEmpty($payload['message']);
             $this->assertFalse($payload['success']);
         }
+    }
+
+    public function test_distinct_failure_reasons_map_to_actionable_diagnostic_codes_without_collapsing(): void
+    {
+        $glare = BiometricErrorCode::payload('LIVE_FACE_GLARE');
+        $this->assertSame(BiometricErrorCode::FACE_GLARE_DETECTED, $glare['error_code']);
+        $this->assertSame(422, BiometricErrorCode::httpStatus($glare['error_code']));
+        $this->assertStringContainsStringIgnoringCase('glare', $glare['message']);
+
+        $motion = BiometricErrorCode::payload('LIVENESS_UNCERTAIN');
+        $this->assertSame(BiometricErrorCode::LIVENESS_MOTION_REQUIRED, $motion['error_code']);
+        $this->assertSame(422, BiometricErrorCode::httpStatus($motion['error_code']));
+        $this->assertStringContainsStringIgnoringCase('blink', $motion['message']);
+
+        $timeout = BiometricErrorCode::payload('MATCHER_TIMEOUT');
+        $this->assertSame(BiometricErrorCode::LIVENESS_NETWORK_TIMEOUT, $timeout['error_code']);
+        $this->assertSame(504, BiometricErrorCode::httpStatus($timeout['error_code']));
+        $this->assertStringContainsStringIgnoringCase('timed out', $timeout['message']);
+
+        $spoof = BiometricErrorCode::payload('LIVENESS_FAILED');
+        $this->assertSame(BiometricErrorCode::LIVENESS_VERIFICATION_FAILED, $spoof['error_code']);
+
+        $rateLimit = BiometricErrorCode::payload('FACE_ATTEMPTS_EXHAUSTED');
+        $this->assertSame(BiometricErrorCode::LIVENESS_RATE_LIMITED, $rateLimit['error_code']);
+        $this->assertSame(429, BiometricErrorCode::httpStatus($rateLimit['error_code']));
+    }
+
+    public function test_local_live_enrollment_returns_specific_glare_and_timeout_diagnostic_codes(): void
+    {
+        config([
+            'biometric.face_provider' => 'local_live',
+            'face_match.detector_model' => __FILE__,
+            'face_match.recognizer_model' => __FILE__,
+            'face_match.attendance_pad_model' => __FILE__,
+        ]);
+        $student = $this->createStudent('2026-7707');
+        $this->actingAs($student)->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
+
+        $this->mock(FaceMatcherProcess::class)->shouldReceive('run')
+            ->twice()
+            ->andReturn(
+                ['valid' => false, 'code' => 'LIVE_FACE_GLARE'],
+                ['valid' => false, 'ok' => false, 'match' => false, 'code' => 'MATCHER_TIMEOUT']
+            );
+
+        $authToken = $this->confirmBiometricAction('profile.face.start', 'StudentPass123!');
+
+        // Attempt 1: glare on glasses returns FACE_GLARE_DETECTED (not LIVENESS_VERIFICATION_FAILED)
+        $s1 = $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.session'), ['consent_accepted' => true, 'adult_confirmed' => true])
+            ->assertOk()->json('session_id');
+        $frames1 = [
+            UploadedFile::fake()->image('g1.jpg', 240, 240),
+            UploadedFile::fake()->image('g2.jpg', 241, 240),
+            UploadedFile::fake()->image('g3.jpg', 242, 240),
+        ];
+        $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.complete'), [
+                'session_id' => $s1,
+                'face_images' => $frames1,
+            ])->assertUnprocessable()
+            ->assertJsonPath('error_code', BiometricErrorCode::FACE_GLARE_DETECTED);
+
+        // Attempt 2: matcher timeout returns 504 LIVENESS_NETWORK_TIMEOUT
+        $s2 = $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.session'), ['consent_accepted' => true, 'adult_confirmed' => true])
+            ->assertOk()->json('session_id');
+        $frames2 = [
+            UploadedFile::fake()->image('t1.jpg', 243, 240),
+            UploadedFile::fake()->image('t2.jpg', 244, 240),
+            UploadedFile::fake()->image('t3.jpg', 245, 240),
+        ];
+        $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.complete'), [
+                'session_id' => $s2,
+                'face_images' => $frames2,
+            ])->assertStatus(504)
+            ->assertJsonPath('error_code', BiometricErrorCode::LIVENESS_NETWORK_TIMEOUT);
     }
 }

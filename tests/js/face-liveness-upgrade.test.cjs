@@ -228,7 +228,10 @@ test('FaceLivenessSDK runs AWS Rekognition Amplify session and maps timeout erro
     );
 });
 
-test('FaceLivenessSDK exposes all 23 canonical structured error messages', () => {
+test('FaceLivenessSDK exposes all 26 canonical structured error messages including glare, motion, and rate limit', () => {
     const env = makeEnv();
-    assert.equal(Object.keys(env.FaceLivenessSDK.ERROR_MESSAGES).length, 23);
+    assert.equal(Object.keys(env.FaceLivenessSDK.ERROR_MESSAGES).length, 26);
+    assert.ok(env.FaceLivenessSDK.ERROR_MESSAGES.FACE_GLARE_DETECTED.toLowerCase().includes('glare'));
+    assert.ok(env.FaceLivenessSDK.ERROR_MESSAGES.LIVENESS_MOTION_REQUIRED.toLowerCase().includes('blink'));
+    assert.ok(env.FaceLivenessSDK.ERROR_MESSAGES.LIVENESS_RATE_LIMITED.toLowerCase().includes('attempts'));
 });

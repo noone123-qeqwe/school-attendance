@@ -33,7 +33,10 @@
                     <video id="cameraFaceVideo" autoplay muted playsinline aria-label="Live camera preview"></video>
                     <div class="biometric-face-guide" id="cameraFaceGuide" aria-hidden="true">
                         <span>Center your face</span>
-                        <span class="face-guide-stability"><span></span></span>
+                        <svg class="face-guide-ring" viewBox="0 0 200 256" preserveAspectRatio="none" aria-hidden="true">
+                            <ellipse class="face-guide-ring-track" cx="100" cy="128" rx="96" ry="124" pathLength="100"></ellipse>
+                            <ellipse class="face-guide-ring-fill" cx="100" cy="128" rx="96" ry="124" pathLength="100"></ellipse>
+                        </svg>
                     </div>
                     <canvas id="cameraFaceCanvas" style="display:none"></canvas>
                 </div>
@@ -156,7 +159,13 @@
                 </button>
                 <button type="button" id="cameraFaceSaveBtn" hidden class="flow-button flow-primary">{{ $hasCameraFaceEnrollment ? 'Verify & replace saved face' : 'Register face' }}</button>
                 <button type="button" id="cameraFaceRetakeBtn" hidden class="flow-button">
-                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Retake
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Retake scan
+                </button>
+                <button type="button" id="cameraFaceRetryLivenessBtn" hidden class="flow-button flow-primary">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Retry liveness check
+                </button>
+                <button type="button" id="cameraFaceStartOverBtn" hidden class="flow-button">
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Start over
                 </button>
                 <button type="button" id="cameraFaceCancelBtn" hidden class="flow-button">Cancel capture</button>
                 <a id="cameraFaceDone" class="flow-button flow-primary" href="{{ route('settings') }}#tab-biometrics" hidden>

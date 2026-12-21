@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -120,7 +121,13 @@ class FaceMatcherProcess
 
             $response = @stream_get_line($stream, self::MAX_RESPONSE_BYTES, "\n");
             $meta = stream_get_meta_data($stream);
-            if (! is_string($response) || $response === '' || ! empty($meta['timed_out'])) {
+            if (! empty($meta['timed_out'])) {
+                return [
+                    'connected' => true,
+                    'result' => ['valid' => false, 'ok' => false, 'match' => false, 'code' => 'MATCHER_TIMEOUT'],
+                ];
+            }
+            if (! is_string($response) || $response === '') {
                 return ['connected' => true, 'result' => null];
             }
 
@@ -148,12 +155,16 @@ class FaceMatcherProcess
         ]);
         $process->setTimeout(max(1, $timeoutSeconds));
         $process->setInput($line);
-        $process->run(null, [
-            'FACE_MATCH_THREADS' => $threads,
-            'OMP_NUM_THREADS' => $blasThreads,
-            'OPENBLAS_NUM_THREADS' => $blasThreads,
-            'OPENCV_LOG_LEVEL' => 'ERROR',
-        ]);
+        try {
+            $process->run(null, [
+                'FACE_MATCH_THREADS' => $threads,
+                'OMP_NUM_THREADS' => $blasThreads,
+                'OPENBLAS_NUM_THREADS' => $blasThreads,
+                'OPENCV_LOG_LEVEL' => 'ERROR',
+            ]);
+        } catch (ProcessTimedOutException) {
+            return ['valid' => false, 'ok' => false, 'match' => false, 'code' => 'MATCHER_TIMEOUT'];
+        }
 
         if (! $process->isSuccessful()) {
             return null;

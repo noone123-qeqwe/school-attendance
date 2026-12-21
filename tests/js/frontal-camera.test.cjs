@@ -438,3 +438,103 @@ test('only acknowledged frame indices are omitted from the final upload and rese
     slow.enqueue(0, all.slice(0, 2));
     assert.equal((await slow.buildFinalPayload(all)).live_frames, all);
 });
+
+test('quality hysteresis holds brief <=400ms soft adjust dips without resetting countdown while failing hard errors immediately', () => {
+    const { context } = camera();
+    const h = context.createQualityHysteresis({ graceMs: 420, livenessMode: false });
+    const validSample = { cx: 0.5, cy: 0.5, positioned: true, lit: true, sharp: true, state: 'valid' };
+    assert.equal(h.observe(validSample, true, 1000).gateSatisfied, true);
+
+    // Soft lighting adjust dip for 250ms stays held without resetting countdown.
+    const softDip = { cx: 0.505, cy: 0.5, code: 'INSUFFICIENT_LIGHTING', state: 'adjust', message: 'Improve the lighting.', positioned: true };
+    const held = h.observe(softDip, false, 1250);
+    assert.equal(held.gateSatisfied, true);
+    assert.equal(held.isGraceHold, true);
+
+    // Persisting beyond graceMs (420ms) cleanly releases back to adjust.
+    const expired = h.observe(softDip, false, 1700);
+    assert.equal(expired.gateSatisfied, false);
+
+    // Hard safety failures (e.g. face outside oval) bypass grace immediately (0ms).
+    assert.equal(h.observe(validSample, true, 2000).gateSatisfied, true);
+    const hardFail = h.observe({ cx: 0.5, cy: 0.5, code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: 'Move your face inside the oval.' }, false, 2050);
+    assert.equal(hardFail.gateSatisfied, false);
+    assert.equal(hardFail.isGraceHold, false);
+});
+
+test('livenessMode permits natural eyelid blinks, prompts for natural motion, counts down 3-2-1, and disables manual capture', async () => {
+    const c = camera();
+    // Simulate a natural blink (upper eyelid y >= lower eyelid y) in landmarks.
+    const blinkLandmarks = landmarks();
+    blinkLandmarks.faceLandmarks[0][159].y = 0.52;
+    blinkLandmarks.faceLandmarks[0][145].y = 0.50;
+    const normalResult = c.context.inspectLandmarks(blinkLandmarks, 640, 640, c.context.captureQuality);
+    assert.equal(normalResult.code, 'LANDMARK_DETECTION_FAILED');
+    const livenessLimits = c.context.resolveCaptureLimits(c.context.captureQuality, { livenessMode: true });
+    const liveResult = c.context.inspectLandmarks(blinkLandmarks, 640, 640, livenessLimits);
+    assert.equal(liveResult.message, undefined, 'livenessMode should allow natural blinks');
+
+    // Run 3-frame livenessMode capture with 2400ms countdown and verify 3 -> 2 -> 1 + motion prompt.
+    const seenSeconds = [];
+    const seenMessages = [];
+    const frames = await c.context.captureSequence({
+        ...c.options,
+        count: 3,
+        asBlobs: true,
+        poses: null,
+        onChunk: null,
+        livenessMode: true,
+        allowManual: false,
+        countdownMs: 2400,
+        onGuide(msg, state, _dir, secs) {
+            seenMessages.push(msg);
+            if (state === 'valid' && secs) seenSeconds.push(secs);
+        },
+    });
+    assert.equal(frames.length, 3);
+    assert.ok(seenSeconds.includes(3) && seenSeconds.includes(2) && seenSeconds.includes(1),
+        `expected 3, 2, 1 countdown steps, saw: ${seenSeconds.join(',')}`);
+    assert.ok(seenMessages.some(m => m.includes('Blink naturally')));
+    assert.equal(seenMessages.some(m => m.includes('Hold still for liveness')), false);
+});
+
+test('capture controls preserve fixed action height with data-capturing instead of display:none and omit actions when allowManual is false', () => {
+    const { context } = camera();
+    const created = [];
+    function makeEl(tag) {
+        const el = {
+            tagName: tag.toUpperCase(),
+            className: '',
+            hidden: false,
+            disabled: false,
+            textContent: '',
+            dataset: {},
+            children: [],
+            style: { setProperty() {}, removeProperty() {} },
+            append(...items) { items.forEach(i => { i.parentNode = el; el.children.push(i); }); },
+            after(item) { created.push(item); },
+            remove() {},
+        };
+        return el;
+    }
+    context.document.createElement = makeEl;
+    const anchor = makeEl('p');
+    const box = makeEl('div');
+    const video = { parentElement: box, videoWidth: 640, videoHeight: 480, clientWidth: 320, clientHeight: 240, addEventListener() {}, removeEventListener() {} };
+
+    const withManual = context.createCaptureControls(anchor, video, { allowManual: true });
+    const panel1 = created[0];
+    const actionsEl = panel1.children.find(c => c.className === 'face-sample-actions');
+    assert.ok(actionsEl, 'expected actions row when allowManual is true');
+    withManual.update({ positioned: true, lit: true, sharp: true, state: 'valid' }, true, true);
+    assert.equal(actionsEl.hidden, false, 'actions container must NOT collapse via hidden during capture');
+    assert.equal(actionsEl.dataset.capturing, '1');
+    withManual.dispose();
+
+    created.length = 0;
+    const noManual = context.createCaptureControls(anchor, video, { allowManual: false });
+    const panel2 = created[0];
+    assert.equal(panel2.dataset.manualDisabled, '1');
+    assert.equal(panel2.children.some(c => c.className === 'face-sample-actions'), false);
+    noManual.dispose();
+});

@@ -1,7 +1,7 @@
 // Shared by account enrollment, login, attendance and local peer verification.
 import { getOvalBounds } from './face-capture-quality.js';
 
-export function createCaptureControls(after, video) {
+export function createCaptureControls(after, video, { allowManual = true } = {}) {
     if (!after) return null;
     const panel = document.createElement('div');
     panel.className = 'face-sample-controls';
@@ -16,13 +16,20 @@ export function createCaptureControls(after, video) {
     });
     const actions = document.createElement('div');
     actions.className = 'face-sample-actions';
+    actions.dataset.capturing = '0';
     const secondary = document.createElement('button'), primary = document.createElement('button');
     secondary.type = primary.type = 'button';
     secondary.textContent = 'Use manual capture';
     primary.textContent = 'Capture';
     primary.hidden = true;
     actions.append(secondary, primary);
-    panel.append(row, actions);
+    if (allowManual) {
+        panel.append(row, actions);
+    } else {
+        panel.dataset.manualDisabled = '1';
+        actions.hidden = true;
+        panel.append(row);
+    }
     after.after(panel);
     const box = video.parentElement;
     // Synchronize the visual CSS oval dimensions 1:1 with the canonical validation ellipse.
@@ -68,8 +75,12 @@ export function createCaptureControls(after, video) {
     live();
 
     function update(sample, stable, capturing) {
-        actions.hidden = capturing;
-        primary.disabled = !stable;
+        if (allowManual) {
+            // Preserve container height via visibility instead of display:none so checklist below never jumps upward.
+            actions.dataset.capturing = capturing ? '1' : '0';
+            secondary.disabled = Boolean(capturing);
+            primary.disabled = Boolean(capturing) || !stable;
+        }
         if (!stable) requested = false;
         const passed = [Boolean(sample?.positioned), Boolean(sample?.lit), Boolean(sample?.sharp), Boolean(stable)];
         const isInvalid = sample?.state === 'invalid';
@@ -93,7 +104,10 @@ export function createCaptureControls(after, video) {
         tracks.forEach(track => { track.enabled = false; });
         lighting?.stop();
         row.hidden = true;
+        if (!actions.parentNode) panel.append(actions);
         actions.hidden = false;
+        actions.dataset.capturing = '0';
+        secondary.disabled = false;
         secondary.textContent = 'Retake';
         primary.hidden = false;
         primary.textContent = 'Confirm';
@@ -146,5 +160,5 @@ export function createCaptureControls(after, video) {
         box.style.removeProperty('--sample-oval');
         panel.remove();
     }
-    return { update, review, get manual() { return manual; }, get requested() { return requested; }, dispose };
+    return { update, review, get manual() { return allowManual && manual; }, get requested() { return allowManual && requested; }, dispose };
 }

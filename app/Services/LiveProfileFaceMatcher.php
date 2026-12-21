@@ -296,6 +296,9 @@ class LiveProfileFaceMatcher
         if (!is_array($result) || !is_bool($result['match'] ?? null)) {
             return $this->failure('MATCHER_UNAVAILABLE');
         }
+        if (($result['code'] ?? null) === 'MATCHER_TIMEOUT') {
+            return $this->failure('MATCHER_TIMEOUT');
+        }
 
         if ($cacheMetaToPopulate !== null && is_array($result['computed_reference_embeddings'] ?? null)) {
             $embeddingCache->put($userId, $cacheMetaToPopulate['version'], $result['computed_reference_embeddings']);
@@ -317,9 +320,10 @@ class LiveProfileFaceMatcher
             'LIVE_IMAGE_QUALITY', 'LIVE_FACE_NOT_FOUND',
             'LIVE_MULTIPLE_FACES', 'LIVE_FACE_TOO_SMALL',
             'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT', 'LIVE_FACE_TOO_CLOSE', 'LIVE_FACE_OBSTRUCTED',
+            'LIVE_FACE_GLARE', 'PROFILE_FACE_GLARE',
             'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH',
-            'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN', 'IDENTITY_UNCERTAIN',
-            'INCOMPLETE_MULTI_FRAME_CAPTURE',
+            'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN', 'LIVENESS_MOTION_INSUFFICIENT', 'IDENTITY_UNCERTAIN',
+            'INCOMPLETE_MULTI_FRAME_CAPTURE', 'MATCHER_TIMEOUT',
         ];
         if (!in_array($code, $allowedCodes, true)) {
             return $this->failure('MATCHER_UNAVAILABLE');
@@ -416,6 +420,7 @@ class LiveProfileFaceMatcher
             'LIVE_FACE_TOO_SMALL' => 'Move closer to the camera and try again.',
             'LIVE_FACE_TOO_CLOSE' => 'Move slightly farther away so your whole face is visible.',
             'LIVE_FACE_OBSTRUCTED' => 'Keep both eyes, your nose and mouth visible. Check for glare.',
+            'LIVE_FACE_GLARE', 'PROFILE_FACE_GLARE' => 'Reduce glare on your glasses or face. Tilt your chin slightly down or turn away from direct light, then retry.',
             'LIVE_IMAGE_BLURRY' => 'Keep the phone steady while the camera focuses.',
             'LIVE_IMAGE_QUALITY' => 'Clean the lens and use even light, then try again.',
             'LIVE_MULTIPLE_FACES' => 'Only one person can be in the camera frame. Please try again.',
@@ -425,8 +430,9 @@ class LiveProfileFaceMatcher
             'LIVE_POSE_MISMATCH' => 'Look straight at the camera with your face centered and your head level.',
             'LIVENESS_FAILED' => 'Liveness could not be verified. Use the live camera, device verification, or ask your teacher for help.',
             'IDENTITY_UNCERTAIN' => 'The face match was unclear. Try again in even light or ask your teacher for help.',
-            'LIVENESS_UNCERTAIN' =>
-                'The camera check was inconclusive. Try again in even light, use device verification, or ask your teacher for help.',
+            'LIVENESS_UNCERTAIN', 'LIVENESS_MOTION_INSUFFICIENT' =>
+                'Subtle live movement is needed to confirm presence. Look at the camera and blink naturally or gently nod while retrying.',
+            'MATCHER_TIMEOUT' => 'Connection timed out while verifying your scan — please retry.',
             'INCOMPLETE_MULTI_FRAME_CAPTURE' => 'The camera capture was incomplete. Please retry the face check.',
             'INVALID_LIVE_FRAME', 'LIVE_IMAGE_UNREADABLE' => 'The camera frame could not be read. Please retry the camera scan.',
             'BIOMETRIC_MISMATCH' => 'Your face samples did not match your registered face profile. Please try again in good lighting.',

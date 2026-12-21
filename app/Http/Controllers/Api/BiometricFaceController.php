@@ -117,7 +117,7 @@ class BiometricFaceController extends Controller
             return $this->json([
                 'success' => false,
                 'code' => 'FACE_ATTEMPTS_EXHAUSTED',
-                'error_code' => BiometricErrorCode::LIVENESS_VERIFICATION_FAILED,
+                'error_code' => BiometricErrorCode::LIVENESS_RATE_LIMITED,
                 'retryable' => false,
                 'message' => 'Too many unsuccessful face checks. Wait before retrying or sign in with your password.',
             ], 429)->header('Retry-After', (string) max(1, $limiter->secondsUntilRetry($user, 0)));
@@ -161,7 +161,7 @@ class BiometricFaceController extends Controller
             return $this->json([
                 'success' => false,
                 'code' => 'FACE_ATTEMPTS_EXHAUSTED',
-                'error_code' => BiometricErrorCode::LIVENESS_VERIFICATION_FAILED,
+                'error_code' => BiometricErrorCode::LIVENESS_RATE_LIMITED,
                 'retryable' => false,
                 'message' => 'Too many unsuccessful face checks. Wait before retrying or sign in with your password.',
             ], 429)->header('Retry-After', (string) max(1, $limiter->secondsUntilRetry($user, 0)));
@@ -179,7 +179,7 @@ class BiometricFaceController extends Controller
                         return $this->json([
                             'success' => false,
                             'code' => 'ACCOUNT_LOCKED',
-                            'error_code' => BiometricErrorCode::LIVENESS_VERIFICATION_FAILED,
+                            'error_code' => BiometricErrorCode::LIVENESS_RATE_LIMITED,
                             'retryable' => false,
                             'message' => 'Too many unsuccessful attempts. Please wait before trying again.',
                         ], 429)->header('Retry-After', (string) max(1, $attempt['lockout_seconds']));
@@ -288,7 +288,7 @@ class BiometricFaceController extends Controller
             return [null, $this->json([
                 'success' => false,
                 'code' => 'ACCOUNT_LOCKED',
-                'error_code' => BiometricErrorCode::LIVENESS_VERIFICATION_FAILED,
+                'error_code' => BiometricErrorCode::LIVENESS_RATE_LIMITED,
                 'retryable' => false,
                 'message' => 'Too many unsuccessful attempts. Please wait before trying again.',
             ], 429)->header('Retry-After', (string) max(1, $lockout->getRemainingSeconds($identifier, $ip))), $identifier];
@@ -309,7 +309,7 @@ class BiometricFaceController extends Controller
             return [null, $this->json([
                 'success' => false,
                 'code' => 'ACCOUNT_LOCKED',
-                'error_code' => BiometricErrorCode::LIVENESS_VERIFICATION_FAILED,
+                'error_code' => BiometricErrorCode::LIVENESS_RATE_LIMITED,
                 'retryable' => false,
                 'message' => 'Too many unsuccessful attempts. Please wait before trying again.',
             ], 429), $identifier];

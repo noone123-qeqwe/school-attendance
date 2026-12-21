@@ -40,7 +40,10 @@
         const stage = document.getElementById('cameraFaceStage');
         const save = document.getElementById('cameraFaceSaveBtn');
         const retake = document.getElementById('cameraFaceRetakeBtn');
+        const retryLiveness = document.getElementById('cameraFaceRetryLivenessBtn');
+        const startOver = document.getElementById('cameraFaceStartOverBtn');
         const cancel = document.getElementById('cameraFaceCancelBtn');
+        const captureCanvas = document.createElement('canvas');
         const status = document.getElementById('cameraFaceStatus');
         const instruction = document.getElementById('cameraFacePoseInstruction');
         const guide = document.getElementById('cameraFaceGuide');
@@ -76,6 +79,7 @@
         let activeSession = null;
         let timer = null;
         let slowTimer = null;
+        let verificationTimedOut = false;
         let faceAuthorization = null;
         let reviewedSamples = [];
         let sampleHashes = [];
@@ -87,10 +91,75 @@
             if (item) item.dataset.state = state;
         }
 
+        // Strict sequential checklist transition: guarantees at most ONE stage is active at any time.
+        function activateStage(targetKey) {
+            if (!stagesEl) return;
+            const targetIdx = STAGE_ORDER.indexOf(targetKey);
+            if (targetIdx === -1) return;
+            STAGE_ORDER.forEach((key, idx) => {
+                if (idx < targetIdx) setStageState(key, 'done');
+                else if (idx === targetIdx) setStageState(key, 'active');
+                else setStageState(key, 'pending');
+            });
+        }
+
+        function failStage(targetKey) {
+            if (!stagesEl) return;
+            const targetIdx = STAGE_ORDER.indexOf(targetKey);
+            if (targetIdx === -1) return;
+            STAGE_ORDER.forEach((key, idx) => {
+                if (idx < targetIdx) setStageState(key, 'done');
+                else if (idx === targetIdx) setStageState(key, 'failed');
+                else setStageState(key, 'pending');
+            });
+        }
+
+        function completeAllStages() {
+            if (!stagesEl) return;
+            STAGE_ORDER.forEach(key => setStageState(key, 'done'));
+        }
+
         function resetStages(visible = false) {
             if (!stagesEl) return;
             stagesEl.hidden = !visible;
             STAGE_ORDER.forEach(key => setStageState(key, 'pending'));
+        }
+
+        function resetGuideVisual(labelText = 'Position your face') {
+            if (guideLabel) guideLabel.textContent = labelText;
+            if (guide) {
+                guide.dataset.state = 'invalid';
+                guide.style.setProperty('--face-stability-progress', '0');
+                guide.style.setProperty('--face-countdown-progress', '0');
+            }
+        }
+
+        async function renderReviewPreview(blob = null, signal = null) {
+            const source = blob || reviewedSamples[0];
+            if (!source || !canvas) return;
+            if (!blob && canvas.width > 0 && canvas.height > 0) return;
+            if (typeof URL?.createObjectURL !== 'function' || typeof Image === 'undefined') return;
+            const previewUrl = URL.createObjectURL(source);
+            try {
+                const preview = new Image();
+                preview.src = previewUrl;
+                if (typeof preview.decode === 'function') {
+                    await preview.decode();
+                } else {
+                    await new Promise((resolve, reject) => {
+                        preview.onload = resolve;
+                        preview.onerror = reject;
+                    });
+                }
+                signal?.throwIfAborted?.();
+                const w = preview.naturalWidth || 240;
+                const h = preview.naturalHeight || 240;
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext?.('2d')?.drawImage?.(preview, 0, 0);
+            } finally {
+                URL.revokeObjectURL(previewUrl);
+            }
         }
 
         function clearError() {
@@ -128,6 +197,20 @@
             if (slowBanner) slowBanner.hidden = true;
         }
 
+        function startVerificationTimers(abortCtrl, { slowMs = 6000, timeoutMs = 20000 } = {}) {
+            clearTimers();
+            verificationTimedOut = false;
+            slowTimer = setTimeout(() => {
+                if (slowBanner && root.dataset.phase === 'saving') {
+                    slowBanner.hidden = false;
+                }
+            }, slowMs);
+            timer = setTimeout(() => {
+                verificationTimedOut = true;
+                abortCtrl?.abort?.();
+            }, timeoutMs);
+        }
+
         function stopCamera() {
             lighting?.stop();
             if (managedCamera) {
@@ -143,6 +226,8 @@
             root.dataset.phase = name;
             const live = name === 'capture' || name === 'liveness_live';
             const review = name === 'review';
+            const livenessFailed = name === 'liveness_failed';
+            const hasPreview = review || livenessFailed;
             const busy = name === 'saving' || name === 'opening' || name === 'liveness_live';
 
             const iconEl = cameraState?.querySelector('i');
@@ -154,6 +239,7 @@
                     capture: 'Camera on',
                     review: 'Preview ready',
                     liveness_live: 'Live liveness check',
+                    liveness_failed: 'Ready to retry',
                     saving: 'Verifying scan',
                     saved: 'Enrolled',
                 })[name] || 'Camera off';
@@ -165,22 +251,23 @@
                 capture: 'Look straight ahead',
                 review: 'Review your scan',
                 liveness_live: 'Live liveness check',
+                liveness_failed: 'Liveness check needed',
                 saving: 'Verifying your scan',
                 saved: 'Face registered',
             })[name] || originalHeading;
 
-            const step = { review: 1, liveness_live: 2, saving: 2, saved: 3 }[name] || 0;
+            const step = { review: 1, liveness_live: 2, saving: 2, liveness_failed: 2, saved: 3 }[name] || 0;
             root.querySelectorAll('[data-face-step]').forEach((el, index) => {
                 el.dataset.complete = String(index < step);
                 if (index === step) el.setAttribute('aria-current', 'step');
                 else el.removeAttribute('aria-current');
             });
 
-            stage.classList.toggle('is-active', live || review);
-            wrap.style.display = (live || review) ? 'block' : 'none';
+            stage.classList.toggle('is-active', live || hasPreview);
+            wrap.style.display = (live || hasPreview) ? 'block' : 'none';
             video.style.display = live ? 'block' : 'none';
             if (guide) guide.style.display = live ? '' : 'none';
-            canvas.style.display = review ? 'block' : 'none';
+            canvas.style.display = hasPreview ? 'block' : 'none';
             if (livenessHost) livenessHost.hidden = name !== 'liveness_live' || !livenessHost.hasChildNodes();
 
             passwordGroup.hidden = true;
@@ -189,7 +276,12 @@
             save.hidden = !review;
             save.disabled = !consentCheckbox.checked;
             retake.hidden = !review;
-            cancel.hidden = !['opening', 'capture', 'review', 'liveness_live', 'saving'].includes(name);
+            if (retryLiveness) {
+                retryLiveness.hidden = !livenessFailed;
+                retryLiveness.disabled = !consentCheckbox.checked;
+            }
+            if (startOver) startOver.hidden = !livenessFailed;
+            cancel.hidden = !['opening', 'capture', 'liveness_live', 'saving'].includes(name);
             done.hidden = name !== 'saved';
             root.setAttribute('aria-busy', String(busy));
             if (name !== 'capture' && name !== 'liveness_live') {
@@ -219,8 +311,28 @@
             } catch (_) {}
         }
 
+        function failLivenessKeepSamples(message, errorCode, failedStageKey = 'verify_liveness') {
+            clearTimers();
+            verificationTimedOut = false;
+            attempt?.abort();
+            attempt = null;
+            stopCamera();
+            if (reviewedSamples.length !== 3) {
+                reset(message, errorCode);
+                return;
+            }
+            phase('liveness_failed');
+            if (stagesEl) stagesEl.hidden = false;
+            failStage(failedStageKey);
+            showError(errorCode, message, 'Live verification incomplete');
+            status.textContent = 'Your 3 reference samples from Step 1 are still ready. Retry the live check or start over.';
+            renderReviewPreview().catch(() => {});
+            retryLiveness?.focus?.({ preventScroll: true });
+        }
+
         function reset(message = '', errorCode = null, keepReviewed = false) {
             clearTimers();
+            verificationTimedOut = false;
             attempt?.abort();
             attempt = null;
             stopCamera();
@@ -284,7 +396,12 @@
             if (!response.ok || !data) {
                 if (response.status === 429) {
                     const err = new Error('Too many scan attempts. Wait a minute before trying again.');
-                    err.error_code = 'BACKEND_VERIFICATION_ERROR';
+                    err.error_code = 'LIVENESS_RATE_LIMITED';
+                    throw err;
+                }
+                if (response.status === 504) {
+                    const err = new Error(data?.message || 'Connection timed out while verifying your scan — please retry.');
+                    err.error_code = 'LIVENESS_NETWORK_TIMEOUT';
                     throw err;
                 }
                 const err = new Error(data?.message || 'Could not confirm biometric request. Please retry.');
@@ -312,7 +429,12 @@
             if (!response.ok || !data) {
                 if (response.status === 429) {
                     const err = new Error('Too many scan attempts. Wait a minute before trying again.');
-                    err.error_code = 'BACKEND_VERIFICATION_ERROR';
+                    err.error_code = 'LIVENESS_RATE_LIMITED';
+                    throw err;
+                }
+                if (response.status === 504) {
+                    const err = new Error(data?.message || 'Connection timed out while verifying your scan — please retry.');
+                    err.error_code = 'LIVENESS_NETWORK_TIMEOUT';
                     throw err;
                 }
                 const err = new Error(data?.message || 'Could not verify your scan. Please retry.');
@@ -404,8 +526,8 @@
             }
         }
 
-        async function openLiveCamera(signal) {
-            setStageState('init_camera', 'active');
+        async function openLiveCamera(signal, { updateStage = true } = {}) {
+            if (updateStage) activateStage('init_camera');
             const startedAt = performance.now();
             const cam = await window.FaceCameraCapture.openManaged({
                 video,
@@ -413,14 +535,18 @@
                 timeoutMs: 10000,
                 onInterrupted(info) {
                     if (!signal.aborted && root.dataset.phase !== 'saving' && root.dataset.phase !== 'saved') {
-                        reset(info.message, info.code);
+                        if (root.dataset.phase === 'liveness_live' && reviewedSamples.length === 3) {
+                            failLivenessKeepSamples(info.message, info.code, 'capture_live');
+                        } else {
+                            reset(info.message, info.code);
+                        }
                     }
                 },
             });
             managedCamera = cam;
             await window.FaceCameraCapture.requestContinuousAutofocus(cam.track);
-            lighting?.start(cam.stream);
-            setStageState('init_camera', 'done');
+            lighting?.start(cam.stream, { video, stage });
+            if (updateStage) setStageState('init_camera', 'done');
             return { cam, cameraInitMs: performance.now() - startedAt };
         }
 
@@ -458,13 +584,9 @@
                 signal.throwIfAborted();
 
                 phase('capture');
-                setStageState('detect_face', 'active');
+                activateStage('detect_face');
                 status.textContent = 'Move your face into the oval.';
-                if (guideLabel) guideLabel.textContent = 'Position your face';
-                if (guide) {
-                    guide.dataset.state = 'invalid';
-                    guide.style.setProperty('--face-stability-progress', '0');
-                }
+                resetGuideVisual('Position your face');
 
                 const { mod: guidance, detector } = await guidancePromise;
                 signal.throwIfAborted();
@@ -474,7 +596,7 @@
                     'Capture timed out. Position your face in even light and tap Retry.',
                     'INCOMPLETE_CAPTURE'
                 ), 65000);
-                stage.scrollIntoView({ block: 'nearest' });
+                stage.scrollIntoView?.({ block: 'nearest' });
 
                 let capturedCount = 0;
                 const onProgress = count => {
@@ -484,41 +606,52 @@
                         guideLabel.textContent = count ? (count + ' / 3 samples captured') : 'Move your face into the oval';
                     }
                     if (guide) {
-                        guide.style.setProperty('--face-stability-progress', String(count / 3));
+                        const progressFrac = String(count / 3);
+                        guide.style.setProperty('--face-stability-progress', progressFrac);
+                        guide.style.setProperty('--face-countdown-progress', progressFrac);
                         guide.dataset.state = count >= 3 ? 'complete' : count > 0 ? 'capturing' : 'invalid';
                     }
-                    if (count >= 1) setStageState('detect_face', 'done');
-                    if (count >= 2) setStageState('check_quality', 'active');
+                    if (count >= 1) activateStage('check_quality');
                 };
                 onProgress(0);
 
                 const samples = await guidance.captureSequence({
                     video,
-                    canvas,
+                    canvas: captureCanvas,
                     detector,
                     signal,
                     count: 3,
                     asBlobs: true,
                     cameraInitMs,
                     controlsAfter: status,
+                    allowManual: true,
+                    countdownMs: 2400,
                     expiresIn: 65,
                     startedAt: performance.now(),
                     onGuide(message, state, direction, seconds, details) {
                         status.textContent = message;
                         const visualState = state === 'valid' || state === 'detected' ? 'valid'
                             : state === 'adjust' ? 'adjust' : 'invalid';
+                        const activeSeconds = visualState === 'valid' ? Number(seconds || 0) : 0;
                         if (guide) {
                             guide.dataset.state = visualState;
+                            const ringProgress = visualState === 'valid'
+                                ? (capturedCount > 0
+                                    ? capturedCount / 3
+                                    : (Number.isFinite(details?.countdownProgress)
+                                        ? details.countdownProgress
+                                        : (activeSeconds ? (4 - activeSeconds) / 3 : 1)))
+                                : 0;
+                            guide.style.setProperty('--face-countdown-progress', String(Math.max(0, Math.min(1, ringProgress))));
                             if (capturedCount === 0 && details && Number.isFinite(details.stability)) {
                                 guide.style.setProperty('--face-stability-progress', String(details.stability));
                             }
                         }
                         if (visualState === 'valid') {
-                            setStageState('detect_face', 'done');
-                            setStageState('check_quality', 'active');
+                            activateStage('check_quality');
                         }
                         if (guideLabel) {
-                            if (seconds) guideLabel.textContent = 'Hold still · ' + seconds;
+                            if (activeSeconds) guideLabel.textContent = 'Hold still · ' + activeSeconds;
                             else if (capturedCount > 0 && visualState === 'valid') guideLabel.textContent = capturedCount + ' / 3 samples';
                             else guideLabel.textContent = visualState === 'valid' ? 'Hold still' : message;
                         }
@@ -536,24 +669,12 @@
                 managedCamera?.pausePreview?.();
                 lighting?.stop();
 
-                const previewUrl = URL.createObjectURL(samples[0]);
-                try {
-                    const preview = new Image();
-                    preview.src = previewUrl;
-                    await preview.decode();
-                    signal.throwIfAborted();
-                    canvas.width = preview.naturalWidth;
-                    canvas.height = preview.naturalHeight;
-                    canvas.getContext('2d').drawImage(preview, 0, 0);
-                } finally {
-                    URL.revokeObjectURL(previewUrl);
-                }
-
                 reviewedSamples = samples;
                 sampleHashes = (await Promise.all(samples.map(sha256Blob))).filter(Boolean);
+                await renderReviewPreview(samples[0], signal);
                 clearTimers();
                 phase('review');
-                status.textContent = 'Three quality reference samples ready. Tap Register face to complete live liveness verification and save.';
+                status.textContent = 'Three quality reference samples ready. Tap Register face to verify live presence, or Retake scan.';
                 save.focus({ preventScroll: true });
             } catch (error) {
                 if (signal.aborted) return;
@@ -572,42 +693,30 @@
          * after confirmed backend storage.
          */
         async function completeRegistrationWithLiveLiveness() {
-            if (!consentCheckbox.checked || reviewedSamples.length !== 3 || root.dataset.phase !== 'review') return;
+            if (!consentCheckbox.checked || reviewedSamples.length !== 3
+                || !['review', 'liveness_failed'].includes(root.dataset.phase)) {
+                return;
+            }
 
             const authorization = faceAuthorization || await ensureAuthorization();
             if (!authorization) return;
 
             clearError();
             clearTimers();
-            if (!attempt || attempt.signal.aborted) {
-                attempt = new AbortController();
-            }
+            verificationTimedOut = false;
+            attempt?.abort();
+            attempt = new AbortController();
             const { signal } = attempt;
 
             phase('saving');
             resetStages(true);
-            setStageState('init_camera', 'done');
-            setStageState('detect_face', 'done');
-            setStageState('check_quality', 'done');
-            setStageState('capture_live', 'active');
+            activateStage('capture_live');
             status.textContent = 'Starting live verification session…';
-
-            slowTimer = setTimeout(() => {
-                if (slowBanner && ['saving', 'liveness_live'].includes(root.dataset.phase)) {
-                    slowBanner.hidden = false;
-                }
-            }, 9000);
-            timer = setTimeout(async () => {
-                await cancelBackendSessionIfActive();
-                reset(
-                    'Verification timed out before confirmation was received. Refresh or tap Retry to try again.',
-                    'LIVENESS_NETWORK_TIMEOUT'
-                );
-            }, 45000);
 
             let providerCaptureResult = null;
             try {
                 // Step 1: Create a fresh single-use backend liveness session bound to this account & device.
+                startVerificationTimers(attempt, { slowMs: 6000, timeoutMs: 18000 });
                 const sessionResp = await postJson(
                     root.dataset.enrollSessionUrl,
                     {
@@ -617,6 +726,7 @@
                     signal,
                     authorization
                 );
+                clearTimers();
                 signal.throwIfAborted();
                 activeSession = sessionResp;
 
@@ -627,6 +737,7 @@
                     // Release our preview camera cleanly so the official FaceTec / AWS SDK owns the hardware camera.
                     stopCamera();
                     phase('liveness_live');
+                    activateStage('capture_live');
                     status.textContent = provider === 'facetec'
                         ? 'Follow the on-screen 3D liveness guide to verify you are physically present.'
                         : 'Follow the live verification oval to confirm real human presence.';
@@ -637,21 +748,18 @@
                         onStage(stageName, msg) {
                             if (msg) status.textContent = msg;
                             if (stageName === 'liveness') {
-                                setStageState('capture_live', 'done');
-                                setStageState('verify_liveness', 'active');
+                                activateStage('verify_liveness');
                             }
                         },
                     });
                     signal.throwIfAborted();
-                    setStageState('capture_live', 'done');
 
                     phase('saving');
-                    setStageState('verify_liveness', 'active');
+                    activateStage('verify_liveness');
                     status.textContent = 'Verifying live human presence on the server…';
 
                     const sampleDataUrls = await Promise.all(reviewedSamples.map(blobToDataUrl));
-                    setStageState('compare_face', 'active');
-                    setStageState('save_enrollment', 'active');
+                    startVerificationTimers(attempt, { slowMs: 6000, timeoutMs: 20000 });
 
                     const completeResp = await postJson(
                         root.dataset.enrollCompleteUrl,
@@ -667,6 +775,7 @@
                         signal,
                         authorization
                     );
+                    clearTimers();
                     signal.throwIfAborted();
                     window.FaceLivenessSDK.completeProviderUI(providerCaptureResult, completeResp);
 
@@ -677,6 +786,8 @@
                         );
                     }
 
+                    activateStage('compare_face');
+                    activateStage('save_enrollment');
                     await finalizeSuccessfulEnrollment(completeResp);
                     return;
                 }
@@ -684,50 +795,84 @@
                 // Step 2 (Local Live Interactive Mode):
                 // Re-activate the live camera and collect a genuine live temporal burst (NEVER trust the static review image alone).
                 phase('liveness_live');
-                status.textContent = 'Look at the live camera to verify real human presence…';
+                activateStage('capture_live');
+                resetGuideVisual('Position your face');
+                status.textContent = 'Look at the camera and blink naturally (or gently nod) to confirm live presence.';
+
                 let resumed = managedCamera ? await managedCamera.resumePreview() : false;
                 if (!resumed || !managedCamera?.isActive()) {
                     stopCamera();
-                    await openLiveCamera(signal);
+                    await openLiveCamera(signal, { updateStage: false });
                 } else {
-                    lighting?.start(managedCamera.stream);
+                    lighting?.start(managedCamera.stream, { video, stage });
                 }
                 signal.throwIfAborted();
 
                 const { mod: guidance, detector } = await loadGuidance();
                 signal.throwIfAborted();
 
+                let liveCapturedCount = 0;
                 const liveSamples = await guidance.captureSequence({
                     video,
-                    canvas,
+                    canvas: captureCanvas,
                     detector,
                     signal,
                     count: 3,
                     asBlobs: true,
                     controlsAfter: status,
+                    livenessMode: true,
+                    allowManual: false,
+                    countdownMs: 2400,
                     expiresIn: sessionResp.expires_in_seconds || 60,
                     startedAt: performance.now(),
-                    onGuide(message, state, direction, seconds) {
+                    onGuide(message, state, direction, seconds, details) {
                         status.textContent = message;
                         const visualState = state === 'valid' || state === 'detected' ? 'valid'
                             : state === 'adjust' ? 'adjust' : 'invalid';
-                        if (guide) guide.dataset.state = visualState;
+                        const activeSeconds = visualState === 'valid' ? Number(seconds || 0) : 0;
+                        if (guide) {
+                            guide.dataset.state = visualState;
+                            const ringProgress = visualState === 'valid'
+                                ? (liveCapturedCount > 0
+                                    ? liveCapturedCount / 3
+                                    : (Number.isFinite(details?.countdownProgress)
+                                        ? details.countdownProgress
+                                        : (activeSeconds ? (4 - activeSeconds) / 3 : 1)))
+                                : 0;
+                            guide.style.setProperty('--face-countdown-progress', String(Math.max(0, Math.min(1, ringProgress))));
+                            guide.style.setProperty('--face-stability-progress', '0');
+                        }
                         if (guideLabel) {
-                            guideLabel.textContent = seconds ? ('Verifying live · ' + seconds) : (visualState === 'valid' ? 'Hold still for liveness' : message);
+                            if (activeSeconds) {
+                                guideLabel.textContent = 'Blink naturally · ' + activeSeconds;
+                            } else if (visualState === 'valid') {
+                                guideLabel.textContent = liveCapturedCount > 0
+                                    ? ('Verifying live · ' + liveCapturedCount + ' / 3')
+                                    : 'Blink naturally';
+                            } else {
+                                guideLabel.textContent = message;
+                            }
                         }
                     },
                     onProgress(count) {
+                        liveCapturedCount = count;
                         instruction.textContent = 'Live verification capture ' + count + ' of 3';
+                        if (guide) {
+                            guide.style.setProperty('--face-countdown-progress', String(count / 3));
+                            guide.dataset.state = count >= 3 ? 'complete' : 'capturing';
+                        }
+                        if (guideLabel && count > 0) {
+                            guideLabel.textContent = 'Verifying live · ' + count + ' / 3';
+                        }
                     },
                 });
 
                 signal.throwIfAborted();
                 stopCamera();
-                setStageState('capture_live', 'done');
 
                 phase('saving');
-                setStageState('verify_liveness', 'active');
-                status.textContent = 'Checking live liveness, face consistency, and saving registration…';
+                activateStage('verify_liveness');
+                status.textContent = 'Verifying live human presence on the server…';
 
                 const formData = new FormData();
                 formData.append('session_id', sessionResp.session_id);
@@ -737,8 +882,9 @@
                 formData.append('replace_existing', consent.replace_existing ? '1' : '0');
                 liveSamples.forEach((blob, idx) => formData.append('face_images[' + idx + ']', blob, 'live-sample-' + idx + '.jpg'));
 
-                setStageState('compare_face', 'active');
+                startVerificationTimers(attempt, { slowMs: 6000, timeoutMs: 20000 });
                 const completeResp = await postForm(root.dataset.enrollCompleteUrl, formData, signal, authorization);
+                clearTimers();
                 signal.throwIfAborted();
 
                 if (completeResp.success !== true || completeResp.enrolled !== true) {
@@ -748,22 +894,37 @@
                     );
                 }
 
+                activateStage('compare_face');
+                activateStage('save_enrollment');
                 await finalizeSuccessfulEnrollment(completeResp);
             } catch (error) {
                 window.FaceLivenessSDK?.completeProviderUI?.(providerCaptureResult, { success: false });
+                if (verificationTimedOut) {
+                    await cancelBackendSessionIfActive();
+                    failLivenessKeepSamples(
+                        'Connection timed out while verifying your scan — please check your network and retry.',
+                        'LIVENESS_NETWORK_TIMEOUT',
+                        'verify_liveness'
+                    );
+                    return;
+                }
                 if (signal.aborted) return;
                 await cancelBackendSessionIfActive();
                 handleReauthInvalidation(error);
                 const mapped = classifyErrorObject(error);
-                setStageState('verify_liveness', 'failed');
-                reset(mapped.message, mapped.code);
+                const failedStage = (mapped.code === 'FACE_MATCH_FAILED' || mapped.code === 'PROFILE_IDENTITY_MISMATCH')
+                    ? 'compare_face'
+                    : mapped.code === 'BIOMETRIC_STORAGE_FAILED'
+                        ? 'save_enrollment'
+                        : (mapped.code === 'INCOMPLETE_CAPTURE' || String(mapped.code || '').startsWith('CAMERA_'))
+                            ? 'capture_live'
+                            : 'verify_liveness';
+                failLivenessKeepSamples(mapped.message, mapped.code, failedStage);
             }
         }
 
         async function finalizeSuccessfulEnrollment(completeResp) {
-            setStageState('verify_liveness', 'done');
-            setStageState('compare_face', 'done');
-            setStageState('save_enrollment', 'done');
+            completeAllStages();
             clearTimers();
             stopCamera();
             activeSession = null;
@@ -795,14 +956,36 @@
             } else {
                 start.disabled = false;
                 save.disabled = false;
+                if (retryLiveness) retryLiveness.disabled = false;
             }
         });
 
         start.addEventListener('click', startSampleCapture);
         retake.addEventListener('click', startSampleCapture);
         save.addEventListener('click', completeRegistrationWithLiveLiveness);
+        retryLiveness?.addEventListener('click', completeRegistrationWithLiveLiveness);
+        startOver?.addEventListener('click', async () => {
+            await cancelBackendSessionIfActive();
+            reset('');
+            start.focus({ preventScroll: true });
+        });
 
         cancel.addEventListener('click', async () => {
+            if (['liveness_live', 'saving'].includes(root.dataset.phase) && reviewedSamples.length === 3) {
+                clearTimers();
+                verificationTimedOut = false;
+                attempt?.abort();
+                attempt = null;
+                stopCamera();
+                await cancelBackendSessionIfActive();
+                clearError();
+                resetStages(false);
+                phase('review');
+                await renderReviewPreview().catch(() => {});
+                status.textContent = 'Live verification canceled. Your 3 reference samples are still ready — tap Register face to retry, or Retake scan.';
+                save.focus({ preventScroll: true });
+                return;
+            }
             await cancelBackendSessionIfActive();
             reset('Capture canceled.');
             await window.revokeBiometricAuthorization?.('profile.face.start');

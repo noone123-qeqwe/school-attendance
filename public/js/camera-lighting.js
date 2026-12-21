@@ -1,16 +1,17 @@
 (function (globalScope) {
     'use strict';
 
-    const TARGET_LUMA = 122;
-    const ACTIVATE_LUMA = 92;
-    const HOLD_LOW_LUMA = 104;
+    const TARGET_LUMA = 112;
+    const ACTIVATE_LUMA = 82;
+    const HOLD_LOW_LUMA = 94;
     const HOLD_HIGH_LUMA = 146;
     const TRIM_LUMA = 188;
     const TRIM_RELEASE_LUMA = 158;
-    const HIGHLIGHT_SOFT = 0.08;
-    const HIGHLIGHT_HARD = 0.14;
+    const HIGHLIGHT_SOFT = 0.045;
+    const HIGHLIGHT_HARD = 0.09;
     const MIN_BOOST = -0.25;
     const MAX_BOOST = 1.0;
+    const MAX_SCREEN_FILL = 0.72;
 
     const SAMPLE_WIDTH = 64;
     const SAMPLE_HEIGHT = 48;
@@ -33,7 +34,7 @@
     const NATIVE_FILL_ON_THRESHOLD = 0.22;
     const NATIVE_FILL_OFF_THRESHOLD = 0.14;
     const NATIVE_BRIGHTNESS_MIN = 0.55;
-    const NATIVE_BRIGHTNESS_MAX = 1.0;
+    const NATIVE_BRIGHTNESS_MAX = 0.78;
     const NATIVE_BRIGHTNESS_STEP = 0.05;
 
     const instances = new WeakMap();
@@ -300,17 +301,18 @@
 
         let screenFill = 0;
         if (boost > 0) {
-            const fillStart = hasExposure ? 0.25 : 0.04;
+            const fillStart = hasExposure ? 0.28 : 0.10;
             if (boost > fillStart) {
                 const linear = clamp((boost - fillStart) / (1 - fillStart), 0, 1);
-                screenFill = round3(Math.pow(linear, 1.15));
+                screenFill = round3(clamp(Math.pow(linear, 1.12) * MAX_SCREEN_FILL, 0, MAX_SCREEN_FILL));
             }
         }
 
         let nativeBrightness = null;
         if (caps.nativeBrightness) {
             if (screenFill >= NATIVE_FILL_ON_THRESHOLD || (caps.nativeBrightnessActive && screenFill >= NATIVE_FILL_OFF_THRESHOLD)) {
-                const frac = clamp((screenFill - NATIVE_FILL_OFF_THRESHOLD) / (1 - NATIVE_FILL_OFF_THRESHOLD), 0, 1);
+                const denom = Math.max(0.05, MAX_SCREEN_FILL - NATIVE_FILL_OFF_THRESHOLD);
+                const frac = clamp((screenFill - NATIVE_FILL_OFF_THRESHOLD) / denom, 0, 1);
                 const raw = NATIVE_BRIGHTNESS_MIN + frac * (NATIVE_BRIGHTNESS_MAX - NATIVE_BRIGHTNESS_MIN);
                 const snapped = Math.round(raw / NATIVE_BRIGHTNESS_STEP) * NATIVE_BRIGHTNESS_STEP;
                 nativeBrightness = round3(clamp(snapped, NATIVE_BRIGHTNESS_MIN, NATIVE_BRIGHTNESS_MAX));
@@ -376,6 +378,10 @@
         let track = null;
         let activeStream = null;
         let explicitVideo = null;
+        let explicitStage = null;
+        let taggedStage = null;
+        let stageObserver = null;
+        let geometryListenersBound = false;
         let cachedVideo = null;
         let locked = false;
         let suspended = false;
@@ -451,9 +457,96 @@
             }
         }
 
+        function resolveStageElement() {
+            if (explicitStage && typeof explicitStage.getBoundingClientRect === 'function') {
+                return explicitStage;
+            }
+            const video = resolveVideo();
+            if (!video) return null;
+            const matched = typeof video.closest === 'function'
+                ? video.closest('.face-camera-stage, .bio-login-camera-box, .peer-viewport, .qr-camera-frame, .biometric-camera-preview')
+                : null;
+            const candidate = matched || video.parentElement || null;
+            if (candidate && typeof candidate.getBoundingClientRect === 'function') {
+                return candidate;
+            }
+            return null;
+        }
+
+        function syncFillGeometry() {
+            const el = ensureFill();
+            const stageEl = resolveStageElement();
+            const rect = stageEl?.getBoundingClientRect?.();
+            if (rect && Number.isFinite(rect.width) && Number.isFinite(rect.height) && rect.width > 0 && rect.height > 0) {
+                el.classList?.add('is-stage-bezel');
+                el.style.setProperty('--camera-fill-top', Math.round(rect.top) + 'px');
+                el.style.setProperty('--camera-fill-left', Math.round(rect.left) + 'px');
+                el.style.setProperty('--camera-fill-width', Math.round(rect.width) + 'px');
+                el.style.setProperty('--camera-fill-height', Math.round(rect.height) + 'px');
+                try {
+                    const radius = win?.getComputedStyle?.(stageEl)?.borderRadius;
+                    if (radius) el.style.setProperty('--camera-fill-radius', radius);
+                } catch (_) {}
+                return stageEl;
+            }
+            el.classList?.remove('is-stage-bezel');
+            return null;
+        }
+
+        function onViewportGeometryChange() {
+            if (currentFill > 0) syncFillGeometry();
+        }
+
+        function bindGeometryTracking(stageEl) {
+            if (!geometryListenersBound && typeof win?.addEventListener === 'function') {
+                win.addEventListener('resize', onViewportGeometryChange, { passive: true });
+                win.addEventListener('scroll', onViewportGeometryChange, { passive: true, capture: true });
+                geometryListenersBound = true;
+            }
+            if (stageEl && typeof win?.ResizeObserver === 'function' && !stageObserver) {
+                try {
+                    stageObserver = new win.ResizeObserver(onViewportGeometryChange);
+                    stageObserver.observe(stageEl);
+                } catch (_) {
+                    stageObserver = null;
+                }
+            }
+        }
+
+        function unbindGeometryTracking() {
+            if (geometryListenersBound && typeof win?.removeEventListener === 'function') {
+                win.removeEventListener('resize', onViewportGeometryChange);
+                win.removeEventListener('scroll', onViewportGeometryChange, true);
+                geometryListenersBound = false;
+            }
+            if (stageObserver) {
+                try { stageObserver.disconnect(); } catch (_) {}
+                stageObserver = null;
+            }
+        }
+
+        function setFillActiveAttributes(active, stageEl) {
+            if (active) {
+                doc.documentElement?.setAttribute?.('data-camera-fill-active', '1');
+                if (taggedStage && taggedStage !== stageEl) {
+                    taggedStage.removeAttribute?.('data-camera-fill-active');
+                }
+                if (stageEl) {
+                    stageEl.setAttribute?.('data-camera-fill-active', '1');
+                    taggedStage = stageEl;
+                }
+            } else {
+                doc.documentElement?.removeAttribute?.('data-camera-fill-active');
+                if (taggedStage) {
+                    taggedStage.removeAttribute?.('data-camera-fill-active');
+                    taggedStage = null;
+                }
+            }
+        }
+
         function setFillOpacity(nextOpacity, immediate) {
             const el = ensureFill();
-            const rounded = round3(clamp(nextOpacity, 0, 1));
+            const rounded = round3(clamp(nextOpacity, 0, MAX_SCREEN_FILL));
             if (rounded <= 0) {
                 currentFill = 0;
                 if (fillShowFrame !== null && typeof win.cancelAnimationFrame === 'function') {
@@ -461,18 +554,22 @@
                     fillShowFrame = null;
                 }
                 el.style.setProperty('--camera-fill-opacity', '0');
+                setFillActiveAttributes(false, null);
+                unbindGeometryTracking();
                 if (immediate) {
                     if (fillHideTimer !== null) {
                         win.clearTimeout(fillHideTimer);
                         fillHideTimer = null;
                     }
                     el.classList?.remove('is-active');
+                    el.classList?.remove('is-stage-bezel');
                     el.hidden = true;
                 } else if (!el.hidden && fillHideTimer === null) {
                     fillHideTimer = win.setTimeout(() => {
                         fillHideTimer = null;
                         if (currentFill === 0) {
                             el.classList?.remove('is-active');
+                            el.classList?.remove('is-stage-bezel');
                             el.hidden = true;
                         }
                     }, FILL_FADE_MS);
@@ -485,6 +582,9 @@
                 fillHideTimer = null;
             }
             currentFill = rounded;
+            const stageEl = syncFillGeometry();
+            bindGeometryTracking(stageEl);
+            setFillActiveAttributes(true, stageEl);
             el.classList?.add('is-active');
             if (el.hidden) {
                 el.style.setProperty('--camera-fill-opacity', '0');
@@ -905,7 +1005,9 @@
             track = null;
             activeStream = null;
             explicitVideo = null;
+            explicitStage = null;
             cachedVideo = null;
+            unbindGeometryTracking();
             locked = false;
             suspended = false;
             originalConstraints = {};
@@ -964,6 +1066,9 @@
                 explicitVideo = (options && typeof options === 'object' && options.video)
                     ? options.video
                     : (options && typeof options === 'object' && 'readyState' in options ? options : null);
+                explicitStage = (options && typeof options === 'object' && options.stage)
+                    ? options.stage
+                    : null;
                 cachedVideo = null;
 
                 let capabilities = {};
@@ -1088,6 +1193,7 @@
                 TRIM_RELEASE_LUMA,
                 HIGHLIGHT_SOFT,
                 HIGHLIGHT_HARD,
+                MAX_SCREEN_FILL,
                 INITIAL_SAMPLE_DELAY_MS,
                 SAMPLE_INTERVAL_MS,
                 MIN_HARDWARE_INTERVAL_MS,

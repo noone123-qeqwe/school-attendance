@@ -51,14 +51,19 @@ class ProfileFaceEnrollmentService
                 ];
             }
             $code = $result['code'] ?? null;
+            if ($code === 'MATCHER_TIMEOUT') {
+                return ['valid' => false, 'code' => 'MATCHER_TIMEOUT', 'message' => 'Connection timed out while verifying your scan — please retry.'];
+            }
             if (in_array($code, ['LIVE_IMAGE_UNREADABLE', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_NOT_FOUND',
                 'LIVE_MULTIPLE_FACES', 'LIVE_FACE_TOO_SMALL', 'LIVE_FACE_TOO_CLOSE', 'LIVE_FACE_OBSTRUCTED',
-                'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT', 'LIVE_IMAGE_LIGHTING', 'LIVE_FACE_POSITION',
-                'LIVE_POSE_MISMATCH', 'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN'], true)) {
+                'LIVE_FACE_GLARE', 'LIVE_IMAGE_BLURRY', 'LIVE_FRAME_INCONSISTENT', 'LIVE_IMAGE_LIGHTING',
+                'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH', 'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN',
+                'LIVENESS_MOTION_INSUFFICIENT'], true)) {
                 return ['valid' => false, 'code' => $code, 'message' => app(LiveProfileFaceMatcher::class)->message($code)];
             }
             $allowed = ['PROFILE_IMAGE_UNREADABLE', 'PROFILE_IMAGE_QUALITY', 'PROFILE_FACE_NOT_FOUND',
                 'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY',
+                'PROFILE_FACE_OBSTRUCTED', 'PROFILE_FACE_POSITION', 'PROFILE_FACE_GLARE',
                 'PROFILE_IDENTITY_MISMATCH'];
             return $this->failure(in_array($result['code'] ?? '', $allowed, true) ? $result['code'] : 'MATCHER_UNAVAILABLE');
         } catch (\Throwable) {
@@ -128,8 +133,12 @@ class ProfileFaceEnrollmentService
                 'This photo is too blurry for face matching. Choose a sharper photo with good lighting.',
             'PROFILE_FACE_OBSTRUCTED' =>
                 'Keep both eyes, your nose, and your mouth clearly visible without obstructions.',
+            'PROFILE_FACE_GLARE' =>
+                'Reduce glare on your glasses or face. Tilt your chin slightly down or adjust lighting, then retry.',
             'PROFILE_FACE_POSITION' =>
                 'Center your whole face inside the photo frame without cropping the edges.',
+            'MATCHER_TIMEOUT' =>
+                'Connection timed out while verifying your scan — please retry.',
             default =>
                 'Face-photo checks are temporarily unavailable. Please retry later.',
         };

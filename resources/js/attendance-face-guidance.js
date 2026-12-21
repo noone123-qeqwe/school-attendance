@@ -1,9 +1,13 @@
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import {
-    captureMessages, captureQuality, createStabilityWindow, drawPreview, getOvalBounds, inspectFace, inspectLandmarks,
+    captureMessages, captureQuality, createQualityHysteresis, createStabilityWindow, drawPreview, getOvalBounds,
+    inspectFace, inspectLandmarks, resolveCaptureLimits,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
-export { captureMessages, captureQuality, drawPreview, getOvalBounds, inspectFace, inspectLandmarks };
+export {
+    captureMessages, captureQuality, createQualityHysteresis, drawPreview, getOvalBounds,
+    inspectFace, inspectLandmarks, resolveCaptureLimits,
+};
 import { canProbeGuidanceGpu, createGuidancePerformance, probeGuidanceGpu, readFaceRuntimeCapabilities } from './face-guidance-performance.js';
 import { createFaceDiagnostics, createFaceVerificationDiagnostics } from './face-guidance-diagnostics.js';
 
@@ -273,11 +277,12 @@ async function repeatedFrame(frame, frames) {
     return false;
 }
 
-// Compare two clear candidates per time window. Encode only the winner, from
-// the exact pixels inspected. The server independently checks every sample.
+// Strict capture gate: continuously analyze frames, verify full-face oval containment,
+// quality, pose, visibility and consecutive-frame stability before counting any sample.
 export async function captureSequence({
     video, canvas, detector, poses, signal, expiresIn, startedAt = performance.now(), cameraInitMs,
     count = 5, asBlobs = false, onGuide, onProgress, onChunk, onReset, controlsAfter, lighting,
+    livenessMode = false, allowManual = !livenessMode, countdownMs = captureQuality.countdownMs,
 }) {
     if (![3, 5].includes(count) || (poses && (poses.length !== count || poses.some(p => p !== 'front')))) {
         throw new Error('This camera check has changed. Refresh the page and retry.');
@@ -289,17 +294,21 @@ export async function captureSequence({
     const candidate = document.createElement('canvas');
     const copy = candidate.getContext('2d', { willReadFrequently: true });
     if (!ctx || !copy) throw new Error('Camera capture is unavailable. Use another verification method.');
+    const activeLimits = resolveCaptureLimits(captureQuality, { livenessMode });
+    const effectiveCountdownMs = Number.isFinite(countdownMs) && countdownMs > 0
+        ? countdownMs
+        : activeLimits.countdownMs;
     const start = performance.now();
-    const timing = diagnosticsEnabled ? { cameraMs: cameraInitMs, analysisMs: [], encodeMs: [], completed: false } : null;
+    const timing = diagnosticsEnabled ? { cameraMs: cameraInitMs, analysisMs: [], encodeMs: [], completed: false,
+        execution: { profiles: {}, gpu: {} } } : null;
     const ticketEnd = startedAt + (Number(expiresIn) * 1000) - 1500;
     let deadline = Math.min(start + 40000, ticketEnd);
     if (!Number.isFinite(deadline)) throw new Error('Invalid scan. Start a new camera check.');
-    // Spread samples over the ticket minimum. A slow camera startup already
-    // counts toward it, but still allow enough time to observe natural motion.
-    const controls = createCaptureControls(controlsAfter, video);
+    const controls = createCaptureControls(controlsAfter, video, { allowManual });
     const review = count === 5 && !!controls;
     const counts = diagnosticsEnabled ? { analyzed: 0, singleFace: 0, selected: 0 } : null;
-    const stability = createStabilityWindow();
+    const stability = createStabilityWindow(activeLimits);
+    const hysteresis = createQualityHysteresis({ graceMs: 420, livenessMode });
     let countdownEnd = 0;
     let poseCheckedAt = -Infinity;
     let gap = 0;
@@ -316,7 +325,10 @@ export async function captureSequence({
     let lastGuideKey = '';
     let streamed = false;
     const guide = (message, state = 'invalid', seconds = 0, details = null) => {
-        const key = `${state}|${seconds}|${message}`;
+        const ringStep = effectiveCountdownMs >= 1800 && details && Number.isFinite(details.countdownProgress)
+            ? Math.round(details.countdownProgress * 20)
+            : '';
+        const key = `${state}|${seconds}|${ringStep}|${message}`;
         if (lastGuideKey !== key) {
             const direction = state === 'review' ? 'Review your sample before sending.' : message;
             onGuide(message, state, direction, seconds, details);
@@ -325,6 +337,7 @@ export async function captureSequence({
     };
     const clearGate = () => {
         stability.clear();
+        hysteresis.clear();
         countdownEnd = 0;
         poseCheckedAt = -Infinity;
         best = null;
@@ -360,6 +373,7 @@ export async function captureSequence({
             try {
                 detectionResult = guidanceDetector.detectForVideo(canvas, nextVideoTimestamp(now));
                 if (guidanceDetector !== detector && !detectionResult.detections?.length) {
+                    if (timing) timing.execution.gpu.fallbackNoDetection = 1;
                     try { guidanceDetector.close(); } catch (_) {}
                     guidanceDetector = detector;
                     detectionResult = detector.detectForVideo(canvas, nextVideoTimestamp());
@@ -367,6 +381,7 @@ export async function captureSequence({
                 }
             } catch (error) {
                 if (guidanceDetector === detector) throw error;
+                if (timing) timing.execution.gpu.fallbackError = 1;
                 try { guidanceDetector.close(); } catch (_) {}
                 guidanceDetector = detector;
                 gpuProbeRejected = true;
@@ -377,40 +392,34 @@ export async function captureSequence({
                 counts.analyzed++;
                 if (detections.length === 1) counts.singleFace++;
             }
-            const sample = detections.length === 1 ? inspectFace(canvas, ctx, detections[0]) : {
-                code: detections.length ? 'MULTIPLE_FACES' : 'FACE_NOT_DETECTED',
-                state: 'invalid',
-                message: detections.length ? captureMessages.multipleFaces : captureMessages.insideOval,
-            };
+            const sample = detections.length === 1
+                ? inspectFace(canvas, ctx, detections[0], activeLimits, hysteresis.holdState)
+                : {
+                    code: detections.length ? 'MULTIPLE_FACES' : 'FACE_NOT_DETECTED',
+                    state: 'invalid',
+                    message: detections.length ? captureMessages.multipleFaces : captureMessages.insideOval,
+                };
             performanceProfile?.observe(performance.now() - analysisStart, performance.now());
+            if (timing) {
+                const profile = performanceProfile?.profile || 'baseline';
+                timing.execution.profiles[profile] = (timing.execution.profiles[profile] || 0) + 1;
+            }
             if (timing && timing.analysisMs.length < 256) timing.analysisMs.push(performance.now() - analysisStart);
             if (guidanceDetector !== detector && performanceProfile?.profile !== 'high') {
+                if (timing) timing.execution.gpu.fallbackPressure = 1;
                 try { guidanceDetector.close(); } catch (_) {}
                 guidanceDetector = detector;
                 gpuProbeRejected = true;
             }
-            // Probe only between captured samples, with a clear frame and enough
-            // time left. No images or measurements leave the device.
-            if (!gpuProbeAttempted && !gpuProbeRejected && frames.length && !best && !sample.message &&
-                nextSample - now >= 550 && deadline - now >= 6000 &&
-                performanceProfile?.profile === 'high' && canProbeGuidanceGpu()) {
-                gpuProbeAttempted = true;
-                const gpu = await probeGuidanceGpu({
-                    cpu: detector, createGpu: () => createDetector('GPU'), canvas,
-                    timestamp: () => nextVideoTimestamp(), signal,
-                });
-                if (gpu) guidanceDetector = gpu;
-                else gpuProbeRejected = true;
-            }
             if (detections.length > 1 || (lastGood && (now - lastGood.at > 1400 ||
-                (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > 0.14)))) {
+                (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > (livenessMode ? 0.18 : 0.14))))) {
                 reset();
             }
             const stable = stability.observe(sample, now);
-            const gateReady = frames.length ? stable.sampleReady : stable.ready;
+            const rawGateReady = frames.length ? stable.sampleReady : stable.ready;
             let initialPose;
-            if (gateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
-                initialPose = inspectLandmarks(landmarker.detect(canvas), canvas.width, canvas.height);
+            if (rawGateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
+                initialPose = inspectLandmarks(landmarker.detect(canvas), canvas.width, canvas.height, activeLimits);
                 poseCheckedAt = now;
                 if (initialPose.message) {
                     Object.assign(sample, initialPose, { positioned: false, sharp: false });
@@ -420,34 +429,59 @@ export async function captureSequence({
                 }
             }
             recordQuality(video, sample, stable, counts, initialPose);
-            const isGateSatisfied = frames.length ? stable.sampleReady : stable.ready;
-            controls?.update(sample, isGateSatisfied, frames.length > 0);
+            const rawGateSatisfied = frames.length ? stable.sampleReady : stable.ready;
+            const stabilized = hysteresis.observe(sample, rawGateSatisfied, now);
+            const effectiveSample = stabilized.sample;
+            const isGateSatisfied = stabilized.gateSatisfied;
+            controls?.update(effectiveSample, isGateSatisfied, frames.length > 0);
             if (!sample.message) lastGood = { ...sample, at: now, sourceWidth: video.videoWidth, sourceHeight: video.videoHeight };
             if (!isGateSatisfied) {
                 countdownEnd = 0;
                 poseCheckedAt = -Infinity;
                 best = null;
                 if (sample.message) {
-                    guide(sample.message, sample.state || 'invalid', 0, { code: sample.code, stability: stable.progress });
+                    guide(sample.message, sample.state || 'invalid', 0, {
+                        code: sample.code, stability: stable.progress, countdownProgress: 0,
+                    });
                 } else {
-                    guide(captureMessages.holdStill, 'adjust', 0, { code: stable.moving ? 'FACE_MOVING' : 'FACE_NOT_STABLE', stability: stable.progress });
+                    const adjustMsg = livenessMode
+                        ? 'Keep your face inside the oval and blink naturally.'
+                        : captureMessages.holdStill;
+                    guide(adjustMsg, 'adjust', 0, {
+                        code: stable.moving ? 'FACE_MOVING' : 'FACE_NOT_STABLE',
+                        stability: stable.progress,
+                        countdownProgress: 0,
+                    });
                 }
                 if (initialPose?.message) await waitWithSignal(450, signal);
             } else if (!frames.length && controls?.manual && !controls.requested) {
                 best = null;
                 countdownEnd = 0;
-                guide('Ready. Tap Capture and hold still.', 'valid', 0, { code: 'READY', stability: 1 });
+                guide('Ready. Tap Capture and hold still.', 'valid', 0, {
+                    code: 'READY', stability: 1, countdownProgress: 1,
+                });
             } else {
-                if (!countdownEnd) countdownEnd = now + (frames.length || controls?.manual ? 0 : captureQuality.countdownMs);
-                const remaining = countdownEnd - now;
-                const seconds = Math.max(0, Math.ceil(remaining / 1000));
-                guide(seconds ? 'Hold still. Capturing in ' + seconds + '…' : 'Hold still.', 'valid', seconds, {
-                    code: 'READY', stability: 1,
+                if (!countdownEnd) countdownEnd = now + (frames.length || controls?.manual ? 0 : effectiveCountdownMs);
+                const remaining = Math.max(0, countdownEnd - now);
+                const stepMs = effectiveCountdownMs >= 1800 ? effectiveCountdownMs / 3 : 1000;
+                const seconds = remaining > 0
+                    ? (effectiveCountdownMs >= 1800
+                        ? Math.min(3, Math.max(1, Math.ceil(remaining / stepMs)))
+                        : Math.ceil(remaining / 1000))
+                    : 0;
+                const countdownProgress = effectiveCountdownMs > 0 && !frames.length
+                    ? Math.max(0, Math.min(1, 1 - remaining / effectiveCountdownMs))
+                    : 1;
+                const readyMsg = livenessMode
+                    ? (seconds ? 'Blink naturally or nod slightly · ' + seconds + '…' : 'Blink naturally or nod slightly…')
+                    : (seconds ? 'Hold still. Capturing in ' + seconds + '…' : 'Hold still.');
+                guide(readyMsg, 'valid', seconds, {
+                    code: 'READY', stability: 1, countdownProgress,
                 });
                 const target = Math.max(nextSample, countdownEnd);
                 if (now >= target - 125) {
                     const ready = best !== null && now >= target;
-                    if (!best || sample.quality > best.quality) {
+                    if (!stabilized.isGraceHold && !sample.message && (!best || sample.quality > best.quality)) {
                         if (candidate.width !== canvas.width || candidate.height !== canvas.height) {
                             candidate.width = canvas.width;
                             candidate.height = canvas.height;
@@ -456,7 +490,7 @@ export async function captureSequence({
                         best = sample;
                     }
                     if (ready) {
-                        const angles = inspectLandmarks(landmarker.detect(candidate), candidate.width, candidate.height);
+                        const angles = inspectLandmarks(landmarker.detect(candidate), candidate.width, candidate.height, activeLimits);
                         if (angles.message) {
                             recordQuality(video, best, stable, counts, angles);
                             if (angles.code === 'MULTIPLE_FACES') reset();
@@ -502,11 +536,35 @@ export async function captureSequence({
                             continue;
                         }
                         if (frames.length === 1) {
-                            gap = Math.max(400, (startedAt + 3600 - now) / (count - 1));
+                            const minGap = livenessMode ? 600 : 400;
+                            gap = Math.max(minGap, (startedAt + 3600 - now) / (count - 1));
                             nextSample = now;
                         }
-                        nextSample = Math.max(nextSample + gap, now + 300);
+                        nextSample = Math.max(nextSample + gap, now + (livenessMode ? 500 : 300));
                         best = null;
+                    }
+                }
+            }
+            // Probe immediately after a capture, while the current frame is clear
+            // and there is time before the next sample. Keep the CPU on failure.
+            const probeNow = performance.now();
+            if (!gpuProbeAttempted && !gpuProbeRejected && frames.length && !best && !sample.message
+                && nextSample - probeNow >= 400 && deadline - probeNow >= 6000
+                && performanceProfile?.profile === 'high') {
+                gpuProbeAttempted = true;
+                if (!canProbeGuidanceGpu()) {
+                    if (timing) timing.execution.gpu.unavailable = 1;
+                } else {
+                    const gpu = await probeGuidanceGpu({
+                        cpu: detector, createGpu: () => createDetector('GPU'), canvas,
+                        timestamp: () => nextVideoTimestamp(), signal,
+                    });
+                    if (gpu) {
+                        guidanceDetector = gpu;
+                        if (timing) timing.execution.gpu.selected = 1;
+                    } else {
+                        gpuProbeRejected = true;
+                        if (timing) timing.execution.gpu.rejected = 1;
                     }
                 }
             }

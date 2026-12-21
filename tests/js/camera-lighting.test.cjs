@@ -591,3 +591,41 @@ test('track ended and pagehide stop lighting without leaking fill or native brig
     assert.equal(api.getState().active, false);
     assert.equal(h.getFill().hidden, true);
 });
+
+test('scopes fill light strictly to camera preview bezel and caps maximum glare opacity', async () => {
+    const h = createHarness({ initialPixels: makeSolidRgb(15) });
+    const docAttrs = new Map();
+    h.doc.documentElement = {
+        setAttribute(k, v) { docAttrs.set(k, String(v)); },
+        removeAttribute(k) { docAttrs.delete(k); },
+        getAttribute(k) { return docAttrs.get(k) ?? null; },
+    };
+    const stageAttrs = new Map();
+    const stage = {
+        getBoundingClientRect: () => ({ top: 64, left: 16, width: 340, height: 260 }),
+        setAttribute(k, v) { stageAttrs.set(k, String(v)); },
+        removeAttribute(k) { stageAttrs.delete(k); },
+    };
+    const track = h.makeTrack({ applyConstraints: false });
+    const stream = h.makeStream(track);
+    const video = h.attachVideo(stream);
+
+    const api = CameraLighting.mount(h.root);
+    api.start(stream, { video, stage });
+    await h.advance(4500);
+
+    const state = api.getState();
+    const fill = h.getFill();
+    assert.ok(state.screenFill > 0.5 && state.screenFill <= constants.MAX_SCREEN_FILL,
+        `expected capped screenFill <= ${constants.MAX_SCREEN_FILL}, got ${state.screenFill}`);
+    assert.equal(fill.classList.contains('is-stage-bezel'), true);
+    assert.equal(fill.style.getPropertyValue('--camera-fill-top'), '64px');
+    assert.equal(fill.style.getPropertyValue('--camera-fill-width'), '340px');
+    assert.equal(docAttrs.get('data-camera-fill-active'), '1');
+    assert.equal(stageAttrs.get('data-camera-fill-active'), '1');
+
+    api.stop();
+    assert.equal(docAttrs.has('data-camera-fill-active'), false);
+    assert.equal(stageAttrs.has('data-camera-fill-active'), false);
+    assert.equal(fill.classList.contains('is-stage-bezel'), false);
+});

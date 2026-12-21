@@ -1209,13 +1209,57 @@ def _frontal_frame(source, detector, recognizer, state):
     return pose, box, pad_crop, aligned, gray, focus
 
 
+def _has_specular_eye_glare(aligned_gray):
+    """Detect localized specular glare on eyeglass lenses without flagging normal bright scenes or noise."""
+    if np is None or aligned_gray is None or getattr(aligned_gray, "shape", None) != (112, 112):
+        return False, False
+    smoothed = cv2.GaussianBlur(aligned_gray, (3, 3), 0)
+    lower_face = smoothed[64:96, 30:82]
+    lower_median = float(np.median(lower_face))
+    if lower_median >= 205.0:
+        return False, False
+    severe = False
+    moderate = False
+    for eye in (smoothed[44:60, 24:52], smoothed[44:60, 60:88]):
+        hot_frac = float(np.mean(eye >= 238))
+        p95 = float(np.percentile(eye, 95))
+        if hot_frac >= 0.36 and (p95 - lower_median) >= 75.0:
+            severe = True
+            moderate = True
+        elif hot_frac >= 0.14 and (p95 - lower_median) >= 65.0:
+            moderate = True
+    return severe, moderate
+
+
+def _select_motion_points(first):
+    """Ensure tracking points include brow/cheek/mouth skin so rigid eyeglass rims cannot dominate RANSAC."""
+    if np is not None and getattr(first, "shape", None) == (112, 112):
+        mask = np.full((112, 112), 255, dtype=np.uint8)
+        mask[38:63, :] = 0
+        skin_pts = cv2.goodFeaturesToTrack(first, 55, .01, 5, mask=mask, blockSize=5)
+        full_pts = cv2.goodFeaturesToTrack(first, 45, .01, 5, blockSize=5)
+        if skin_pts is not None and full_pts is not None:
+            combined = list(skin_pts)
+            skin_xy = skin_pts.reshape(-1, 2)
+            for pt in full_pts:
+                xy = pt.reshape(2)
+                if np.min(np.linalg.norm(skin_xy - xy, axis=1)) >= 4.0:
+                    combined.append(pt)
+            return np.array(combined[:90], dtype=np.float32)
+        if skin_pts is not None:
+            return skin_pts
+        if full_pts is not None:
+            return full_pts
+    return cv2.goodFeaturesToTrack(first, 90, .01, 5, blockSize=5)
+
+
 def _local_motion(first, current):
     """Measure non-planar change, in pixels, after removing camera/flat-image motion.
 
     This is a veto for ambiguous sequences, not a substitute for MN3. A replay
     of a real moving face can also contain local motion.
     """
-    points = cv2.goodFeaturesToTrack(first, 90, .01, 5, blockSize=5)
+    points = _select_motion_points(first)
     if points is None or len(points) < 12:
         return None
     opts = dict(winSize=(13, 13), maxLevel=2)
@@ -1273,6 +1317,17 @@ def check_frontal_sequence(samples):
                     corrected = _exposure_matched_motion(anchor, gray)
                     evidence = corrected is not None and math.isfinite(corrected) and corrected >= .20
         previous = box
+    # If anchor comparisons were inconclusive (e.g. blink/nod occurred between frames 1 and 2
+    # or frame 0 had brief lens glare), check consecutive non-anchor pairs under the exact same veto.
+    if not evidence and len(samples) >= 3:
+        for i in range(2, len(samples)):
+            prev_gray, gray = samples[i - 1][4], samples[i][4]
+            change = _local_motion(prev_gray, gray)
+            if change is not None and math.isfinite(change):
+                tracked += 1
+                if change >= .20 and not evidence:
+                    corrected = _exposure_matched_motion(prev_gray, gray)
+                    evidence = corrected is not None and math.isfinite(corrected) and corrected >= .20
     # Static, translated test portraits had residuals up to 0.17px. Insufficient
     # evidence is uncertain, even if all individual MN3 scores are high.
     if tracked < (len(samples) // 2) or not evidence:
@@ -1293,8 +1348,13 @@ def _checked_feature(recognizer, aligned):
 
 def _frontal_sample(source, detector, recognizer, state, pad, pad_threshold):
     pose, box, crop, aligned, gray, focus = _frontal_frame(source, detector, recognizer, state)
+    severe_glare, moderate_glare = _has_specular_eye_glare(gray)
+    if severe_glare:
+        raise ValueError("LIVE_FACE_GLARE")
     score = _score_pad_crop(crop, pad)
     if score < pad_threshold:
+        if moderate_glare and score >= 0.35:
+            raise ValueError("LIVE_FACE_GLARE")
         raise ValueError("LIVENESS_FAILED" if score < .5 else "LIVENESS_UNCERTAIN")
     return pose, box, score, aligned, gray, focus
 

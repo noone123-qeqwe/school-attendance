@@ -189,3 +189,37 @@ class FrontalMatcherTests(unittest.TestCase):
         # Landmark protruding outside oval fails even if box is marginal.
         bad_lm = [200, 170, 240, 300, 50, 320, 360, 280, 320, 320, 290, 390, 350, 390, 0.99]
         self.assertFalse(m.face_in_oval(200, 170, 240, 300, 640, 640, face=bad_lm))
+
+    def test_specular_eyeglass_glare_detection_separates_glare_from_spoof_and_noise(self):
+        # Uniform random noise should never trigger specular eye glare.
+        noise_gray = m.cv2.cvtColor(self.images[0], m.cv2.COLOR_BGR2GRAY)
+        self.assertEqual(m._has_specular_eye_glare(noise_gray), (False, False))
+
+        # Face with moderate specular white glare patch on left lens and lower-face skin median ~125.
+        glare_face = m.np.full((112, 112), 125, dtype=m.np.uint8)
+        glare_face[46:57, 28:40] = 255
+        severe, moderate = m._has_specular_eye_glare(glare_face)
+        self.assertFalse(severe)
+        self.assertTrue(moderate)
+
+        # When moderate glare degrades PAD score into borderline range (0.72), return LIVE_FACE_GLARE.
+        glare_bgr = m.cv2.cvtColor(glare_face, m.cv2.COLOR_GRAY2BGR)
+        with patch.object(m, "_frontal_frame", return_value=((0., .55), (.5, .5, .4, .5), glare_bgr, glare_bgr, glare_face, 40.0)), \
+             patch.object(m, "_score_pad_crop", return_value=0.72):
+            with self.assertRaisesRegex(ValueError, "LIVE_FACE_GLARE"):
+                m._frontal_sample(b"x", None, None, None, None, 0.90)
+
+        # Severe white lens blowout triggers LIVE_FACE_GLARE directly.
+        severe_face = m.np.full((112, 112), 120, dtype=m.np.uint8)
+        severe_face[44:60, 24:52] = 255
+        self.assertEqual(m._has_specular_eye_glare(severe_face), (True, True))
+
+    def test_consecutive_pair_fallback_accepts_blink_between_frames_1_and_2(self):
+        samples = [
+            ((0., .55), (.5, .5, .4, .5), .98, None, m.cv2.cvtColor(self.images[i], m.cv2.COLOR_BGR2GRAY), 50.0)
+            for i in range(3)
+        ]
+        # Anchor pairs (0,1) and (0,2) yield <0.20, while pair (1,2) shows real non-planar blink motion (0.45).
+        with patch.object(m, "_local_motion", side_effect=[0.12, 0.14, 0.45]), \
+             patch.object(m, "_exposure_matched_motion", return_value=0.42):
+            m.check_frontal_sequence(samples)

@@ -37,7 +37,26 @@ export const captureQuality = Object.freeze({
     maxDrift: .038, maxSizeChange: .095,
     maxFrameStep: .024, maxFrameSizeStep: .065,
     countdownMs: 1000,
+    allowNaturalBlink: false,
 });
+
+export function resolveCaptureLimits(base = captureQuality, { livenessMode = false } = {}) {
+    if (!livenessMode) return base;
+    return Object.freeze({
+        ...base,
+        yaw: 17,
+        pitch: 17,
+        roll: 12,
+        yawProxy: .21,
+        pitchMin: .30,
+        pitchMax: .78,
+        maxDrift: .090,
+        maxSizeChange: .14,
+        maxFrameStep: .055,
+        maxFrameSizeStep: .095,
+        allowNaturalBlink: true,
+    });
+}
 
 export const captureMessages = Object.freeze({
     insideOval: 'Move your face inside the oval.',
@@ -259,7 +278,7 @@ function poseFromEyes(keypoints, width, height) {
     };
 }
 
-export function inspectFace(canvas, ctx, detection, limits = captureQuality) {
+export function inspectFace(canvas, ctx, detection, limits = captureQuality, holdState = null) {
     const { width, height } = canvas;
     const oval = getOvalBounds(width, height);
     const { originX: x, originY: y, width: w, height: h } = detection.boundingBox || {};
@@ -313,9 +332,12 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality) {
         return fail('FACE_TOO_SMALL', captureMessages.moveCloser, 'adjust');
     }
 
-    // 5. Centering inside the oval.
-    if (Math.abs(fullBox.cx - oval.cx) > oval.rx * limits.centerOffsetXRatio
-        || Math.abs(fullBox.cy - oval.cy) > oval.ry * limits.centerOffsetYRatio) {
+    // 5. Centering inside the oval (with gentle hysteresis deadband once already positioned).
+    const holdPos = Boolean(holdState?.positioned);
+    const centerXLimit = holdPos ? limits.centerOffsetXRatio * 1.22 : limits.centerOffsetXRatio;
+    const centerYLimit = holdPos ? limits.centerOffsetYRatio * 1.20 : limits.centerOffsetYRatio;
+    if (Math.abs(fullBox.cx - oval.cx) > oval.rx * centerXLimit
+        || Math.abs(fullBox.cy - oval.cy) > oval.ry * centerYLimit) {
         return fail('FACE_NOT_CENTERED', captureMessages.centerFace, 'adjust');
     }
 
@@ -323,29 +345,41 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality) {
     const pose = poseFromEyes(detection.keypoints, width, height);
     Object.assign(metrics, pose);
     if (pose.message) return metrics;
-    if (Math.abs(pose.roll) > limits.roll || Math.abs(pose.yaw) > limits.yawProxy
-        || pose.pitch < limits.pitchMin || pose.pitch > limits.pitchMax) {
+    const rollLimit = holdPos ? limits.roll + 3 : limits.roll;
+    const yawLimit = holdPos ? limits.yawProxy + 0.04 : limits.yawProxy;
+    const pitchMinLimit = holdPos ? limits.pitchMin - 0.04 : limits.pitchMin;
+    const pitchMaxLimit = holdPos ? limits.pitchMax + 0.04 : limits.pitchMax;
+    if (Math.abs(pose.roll) > rollLimit || Math.abs(pose.yaw) > yawLimit
+        || pose.pitch < pitchMinLimit || pose.pitch > pitchMaxLimit) {
         return fail(straight.code, straight.message, straight.state);
     }
     metrics.positioned = true;
 
     // 7. Face pixels: lighting, noise-resistant focus, and eye/mouth obstruction checks.
     Object.assign(metrics, measureFace(ctx, x, y, w, h, detection.keypoints, width, height));
-    if (metrics.brightness < limits.brightnessMin || metrics.dark >= limits.clipFraction) {
+    const holdLit = Boolean(holdState?.lit);
+    const briMin = holdLit ? Math.max(limits.severeBrightnessMin + 4, limits.brightnessMin - 10) : limits.brightnessMin;
+    const briMax = holdLit ? Math.min(limits.severeBrightnessMax - 4, limits.brightnessMax + 13) : limits.brightnessMax;
+    const clipMax = holdLit ? Math.min(limits.severeClipFraction - 0.01, limits.clipFraction + 0.03) : limits.clipFraction;
+    const contrastMin = holdLit ? Math.max(limits.severeContrast + 1, limits.contrast - 2.5) : limits.contrast;
+    if (metrics.brightness < briMin || metrics.dark >= clipMax) {
         const severe = metrics.brightness < limits.severeBrightnessMin || metrics.dark >= limits.severeClipFraction;
         return fail('INSUFFICIENT_LIGHTING', captureMessages.improveLighting, severe ? 'invalid' : 'adjust');
     }
-    if (metrics.brightness > limits.brightnessMax || metrics.bright >= limits.clipFraction) {
+    if (metrics.brightness > briMax || metrics.bright >= clipMax) {
         const severe = metrics.brightness > limits.severeBrightnessMax || metrics.bright >= limits.severeClipFraction;
         return fail('OVEREXPOSED_IMAGE', captureMessages.improveLighting, severe ? 'invalid' : 'adjust');
     }
-    if (!(metrics.contrast >= limits.contrast)) {
+    if (!(metrics.contrast >= contrastMin)) {
         const severe = metrics.contrast < limits.severeContrast;
         return fail('LOW_CONTRAST', captureMessages.improveLighting, severe ? 'invalid' : 'adjust');
     }
     metrics.lit = true;
 
-    if (!(metrics.focus >= limits.focus) || !(metrics.focusRaw >= limits.focusRaw)) {
+    const holdSharp = Boolean(holdState?.sharp);
+    const focusMin = holdSharp ? Math.max(limits.severeFocus + 2, limits.focus - 4.5) : limits.focus;
+    const focusRawMin = holdSharp ? Math.max(limits.severeFocus + 4, limits.focusRaw - 6) : limits.focusRaw;
+    if (!(metrics.focus >= focusMin) || !(metrics.focusRaw >= focusRawMin)) {
         const severe = metrics.focus < limits.severeFocus;
         return fail('IMAGE_TOO_BLURRY', captureMessages.blurry, severe ? 'invalid' : 'adjust');
     }
@@ -400,12 +434,112 @@ export function inspectLandmarks(result, width = 640, height = 640, limits = cap
         || Math.abs(angles.rollDeg) > limits.roll) {
         return { ...angles, ...straight };
     }
-    if (points[159].y >= points[145].y || points[386].y >= points[374].y
+    const eyelidsClosed = points[159].y >= points[145].y || points[386].y >= points[374].y;
+    if ((!limits.allowNaturalBlink && eyelidsClosed)
         || points[70].y >= points[145].y || points[300].y >= points[374].y
         || points[152].y <= Math.max(points[61].y, points[291].y, points[1].y)) {
         return missingLandmarks;
     }
     return angles;
+}
+
+const HARD_INVALID_CODES = new Set([
+    'FACE_NOT_DETECTED',
+    'MULTIPLE_FACES',
+    'FACE_OUTSIDE_OVAL',
+    'FACE_TOO_CLOSE',
+    'FACE_OBSTRUCTED',
+    'LOW_DETECTION_CONFIDENCE',
+    'LANDMARK_DETECTION_FAILED',
+]);
+
+/**
+ * Debounces brief (<= graceMs) soft "adjust" fluctuations in Position, Light, Focus,
+ * and Steady once acquired, while immediately failing hard safety violations (0ms).
+ */
+export function createQualityHysteresis({ graceMs = 420, livenessMode = false } = {}) {
+    const hardStepLimit = livenessMode ? 0.085 : 0.038;
+    let wasGateSatisfied = false;
+    let dipStartedAt = null;
+    let lastGoodPose = null;
+    const holdState = { positioned: false, lit: false, sharp: false };
+
+    function clear() {
+        wasGateSatisfied = false;
+        dipStartedAt = null;
+        lastGoodPose = null;
+        holdState.positioned = false;
+        holdState.lit = false;
+        holdState.sharp = false;
+    }
+
+    function observe(sample, gateSatisfied, now) {
+        const hardFail = !sample
+            || sample.state === 'invalid'
+            || HARD_INVALID_CODES.has(sample.code);
+        if (hardFail) {
+            clear();
+            return { sample, gateSatisfied: false, isGraceHold: false, holdState: { ...holdState } };
+        }
+
+        const step = (lastGoodPose && Number.isFinite(sample.cx) && Number.isFinite(sample.cy))
+            ? Math.hypot(sample.cx - lastGoodPose.cx, sample.cy - lastGoodPose.cy)
+            : 0;
+        if (step > hardStepLimit) {
+            clear();
+            return { sample, gateSatisfied: false, isGraceHold: false, holdState: { ...holdState } };
+        }
+
+        if (gateSatisfied && !sample.message) {
+            wasGateSatisfied = true;
+            dipStartedAt = null;
+            holdState.positioned = true;
+            holdState.lit = true;
+            holdState.sharp = true;
+            if (Number.isFinite(sample.cx) && Number.isFinite(sample.cy)) {
+                lastGoodPose = { cx: sample.cx, cy: sample.cy };
+            }
+            return { sample, gateSatisfied: true, isGraceHold: false, holdState: { ...holdState } };
+        }
+
+        if (!wasGateSatisfied) {
+            // Track individual acquired checks cleanly for hysteresis deadbands while ramping up.
+            holdState.positioned = Boolean(sample.positioned);
+            holdState.lit = Boolean(sample.lit);
+            holdState.sharp = Boolean(sample.sharp);
+            if (!sample.message && Number.isFinite(sample.cx) && Number.isFinite(sample.cy)) {
+                lastGoodPose = { cx: sample.cx, cy: sample.cy };
+            }
+            return { sample, gateSatisfied: false, isGraceHold: false, holdState: { ...holdState } };
+        }
+
+        // Gate was previously satisfied and we encountered a soft "adjust" / minor tremor dip.
+        if (dipStartedAt === null) dipStartedAt = now;
+        if ((now - dipStartedAt) <= graceMs) {
+            return {
+                sample: {
+                    ...sample,
+                    positioned: true,
+                    lit: true,
+                    sharp: true,
+                    state: 'valid',
+                    isGraceHold: true,
+                },
+                gateSatisfied: true,
+                isGraceHold: true,
+                holdState: { ...holdState },
+            };
+        }
+
+        clear();
+        return { sample, gateSatisfied: false, isGraceHold: false, holdState: { ...holdState } };
+    }
+
+    return {
+        observe,
+        clear,
+        get holdState() { return { ...holdState }; },
+    };
 }
 
 // Strict consecutive-frame stability gate: any failing frame or excessive movement immediately clears progress.

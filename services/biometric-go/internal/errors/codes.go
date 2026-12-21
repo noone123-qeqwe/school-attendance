@@ -24,12 +24,15 @@ const (
 	PoorLighting                  Code = "POOR_LIGHTING"
 	FaceImageTooBlurry            Code = "FACE_IMAGE_TOO_BLURRY"
 	FaceObstructed                Code = "FACE_OBSTRUCTED"
+	FaceGlareDetected             Code = "FACE_GLARE_DETECTED"
 	IncompleteCapture             Code = "INCOMPLETE_CAPTURE"
 	InsufficientSamples           Code = "INSUFFICIENT_SAMPLES"
 	LivenessSessionCreationFailed Code = "LIVENESS_SESSION_CREATION_FAILED"
 	LivenessSessionExpired        Code = "LIVENESS_SESSION_EXPIRED"
 	LivenessSessionMismatch       Code = "LIVENESS_SESSION_MISMATCH"
 	LivenessNetworkTimeout        Code = "LIVENESS_NETWORK_TIMEOUT"
+	LivenessMotionRequired        Code = "LIVENESS_MOTION_REQUIRED"
+	LivenessRateLimited           Code = "LIVENESS_RATE_LIMITED"
 	LivenessVerificationFailed    Code = "LIVENESS_VERIFICATION_FAILED"
 	FaceMatchFailed               Code = "FACE_MATCH_FAILED"
 	BiometricStorageFailed        Code = "BIOMETRIC_STORAGE_FAILED"
@@ -131,6 +134,11 @@ var catalog = map[Code]Descriptor{
 		Retryable:  true,
 		Message:    "Remove anything covering your eyes, nose, or mouth and check for heavy glare.",
 	},
+	FaceGlareDetected: {
+		HTTPStatus: http.StatusUnprocessableEntity,
+		Retryable:  true,
+		Message:    "Bright glare was detected on your glasses or face. Tilt your chin slightly down or turn away from direct light and retry.",
+	},
 	IncompleteCapture: {
 		HTTPStatus: http.StatusUnprocessableEntity,
 		Retryable:  true,
@@ -159,7 +167,17 @@ var catalog = map[Code]Descriptor{
 	LivenessNetworkTimeout: {
 		HTTPStatus: http.StatusGatewayTimeout,
 		Retryable:  true,
-		Message:    "Verification timed out while contacting the liveness service. Check your connection and retry.",
+		Message:    "Connection timed out while verifying your scan — please check your network and retry.",
+	},
+	LivenessMotionRequired: {
+		HTTPStatus: http.StatusUnprocessableEntity,
+		Retryable:  true,
+		Message:    "Subtle live movement is required to confirm presence. Look at the camera and blink naturally or gently nod while retrying.",
+	},
+	LivenessRateLimited: {
+		HTTPStatus: http.StatusTooManyRequests,
+		Retryable:  true,
+		Message:    "Too many verification attempts in a short period. Please wait a moment before trying again.",
 	},
 	LivenessVerificationFailed: {
 		HTTPStatus: http.StatusUnprocessableEntity,
