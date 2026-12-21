@@ -251,11 +251,20 @@ def _decode_b64_bytes(encoded, kind):
         raise ValueError(f"{kind}_IMAGE_UNREADABLE") from exc
 
 
+def _valid_embedding(arr):
+    if arr.size != _EMBEDDING_FLOATS or not np.isfinite(arr).all():
+        return False
+    # SFace consumes float32. Finite elements can still overflow its norm.
+    with np.errstate(over="ignore", invalid="ignore"):
+        norm = float(np.linalg.norm(arr))
+    return math.isfinite(norm) and norm > 0.
+
+
 def encode_embedding(feature):
     if np is None:
         raise RuntimeError("NumPy unavailable")
     arr = np.asarray(feature, dtype="<f4").reshape(-1)
-    if arr.size != _EMBEDDING_FLOATS or not np.all(np.isfinite(arr)):
+    if not _valid_embedding(arr):
         raise RuntimeError("Invalid embedding")
     return base64.b64encode(arr.tobytes()).decode("ascii")
 
@@ -267,7 +276,7 @@ def decode_embedding(encoded):
     if len(raw) != _EMBEDDING_BYTES:
         raise RuntimeError("Invalid cached embedding length")
     arr = np.frombuffer(raw, dtype="<f4").astype(np.float32, copy=True).reshape(1, _EMBEDDING_FLOATS)
-    if not np.all(np.isfinite(arr)) or float(np.linalg.norm(arr)) <= 0.0:
+    if not _valid_embedding(arr):
         raise RuntimeError("Invalid cached embedding values")
     return arr
 
@@ -485,7 +494,7 @@ def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=No
             raise ValueError(f"{kind}_MULTIPLE_FACES")
         if fast_faces is not None and len(fast_faces) == 1:
             candidate = fast_faces[0]
-            if len(candidate) >= 15 and float(candidate[14]) >= 0.92:
+            if len(candidate) == 15 and np.isfinite(candidate).all() and .92 <= float(candidate[14]) <= 1.:
                 return _unscale_face(candidate, fast_scale), width, height
 
     if max_side > 720:
@@ -501,9 +510,9 @@ def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=No
     if len(faces) != 1:
         raise ValueError(f"{kind}_MULTIPLE_FACES")
 
-    face = _unscale_face(faces[0], det_scale)
-    if len(face) >= 15 and float(face[14]) < 0.9:
+    if len(faces[0]) != 15 or not np.isfinite(faces[0]).all() or not .9 <= float(faces[0][14]) <= 1.:
         raise ValueError(f"{kind}_FACE_NOT_FOUND")
+    face = _unscale_face(faces[0], det_scale)
     return face, width, height
 
 
@@ -593,9 +602,7 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
     # Apply identical luminance normalization to enrollment and live crops. This
     # helps SFace compare faces captured under different indoor lighting while
     # keeping the configured similarity threshold and multi-frame rule intact.
-    feature = _face_embedding(recognizer, aligned)
-    if hasattr(feature, "copy"):
-        feature = feature.copy()
+    feature = _checked_feature(recognizer, aligned)
     box = (
         float(face[0] + face[2] / 2) / width,
         float(face[1] + face[3] / 2) / height,
@@ -1161,17 +1168,33 @@ def _local_motion(first, current):
         return None
     opts = dict(winSize=(13, 13), maxLevel=2)
     forward, ok, _ = cv2.calcOpticalFlowPyrLK(first, current, points, None, **opts)
+    if forward is None or ok is None:
+        return None
     back, reverse_ok, _ = cv2.calcOpticalFlowPyrLK(current, first, forward, None, **opts)
+    if back is None or reverse_ok is None:
+        return None
     error = np.linalg.norm((back - points).reshape(-1, 2), axis=1)
     keep = (ok.ravel() == 1) & (reverse_ok.ravel() == 1) & (error < 1.)
     if keep.sum() < max(12, len(points) // 2):
         return None
     src, dst = points[keep], forward[keep]
     transform, inliers = cv2.findHomography(src, dst, cv2.RANSAC, 1.0)
-    if transform is None or inliers.sum() < 12 or not np.isfinite(transform).all():
+    if transform is None or inliers is None or inliers.sum() < 12 or not np.isfinite(transform).all():
         return None
     residual = dst - cv2.perspectiveTransform(src, transform)
     return float(np.percentile(np.linalg.norm(residual.reshape(-1, 2), axis=1), 75))
+
+
+def _exposure_matched_motion(anchor, gray):
+    """Recheck apparent motion after removing a global change in light or gain."""
+    mean, std = cv2.meanStdDev(gray)
+    if std[0, 0] <= 0:
+        return None
+    target, contrast = cv2.meanStdDev(anchor)
+    gain = float(contrast[0, 0] / std[0, 0])
+    offset = float(target[0, 0] - gain * mean[0, 0])
+    corrected = cv2.addWeighted(gray, gain, gray, 0., offset)
+    return _local_motion(anchor, corrected)
 
 
 @timed_stage("liveness")
@@ -1179,7 +1202,8 @@ def check_frontal_sequence(samples):
     """Reject frozen, repeated, planar-only, discontinuous or untrackable bursts."""
     previous = None
     anchor = samples[0][4]
-    motion = []
+    tracked = 0
+    evidence = False
     for i, (pose, box, _, _, gray, _) in enumerate(samples):
         if previous is not None:
             if math.hypot(box[0] - previous[0], box[1] - previous[1]) > .20 or max(
@@ -1189,11 +1213,17 @@ def check_frontal_sequence(samples):
                 raise ValueError("LIVENESS_FAILED")
             change = _local_motion(anchor, gray)
             if change is not None and math.isfinite(change):
-                motion.append(change)
+                tracked += 1
+                # A shifted still with auto-exposure variation produced >.20 px
+                # of apparent flow. The same pair must clear both checks. Never
+                # use corrected pixels for PAD, SFace, or to rescue a weak pair.
+                if change >= .20 and not evidence:
+                    corrected = _exposure_matched_motion(anchor, gray)
+                    evidence = corrected is not None and math.isfinite(corrected) and corrected >= .20
         previous = box
     # Static, translated test portraits had residuals up to 0.17px. Insufficient
     # evidence is uncertain, even if all individual MN3 scores are high.
-    if len(motion) < (len(samples) // 2) or not motion or max(motion) < .20:
+    if tracked < (len(samples) // 2) or not evidence:
         raise ValueError("LIVENESS_UNCERTAIN")
 
 
@@ -1203,10 +1233,10 @@ def _face_embedding(recognizer, aligned):
 
 
 def _checked_feature(recognizer, aligned):
-    feature = _face_embedding(recognizer, aligned).copy()
-    if feature.size != _EMBEDDING_FLOATS or not np.isfinite(feature).all() or not np.linalg.norm(feature) > 0:
-        raise RuntimeError("Invalid SFace output")
-    return feature
+    feature = _face_embedding(recognizer, aligned)
+    if feature is None or feature.shape != (1, _EMBEDDING_FLOATS) or not _valid_embedding(feature):
+        raise ValueError("EMBEDDING_GENERATION_FAILED")
+    return feature.copy()
 
 
 def _frontal_sample(source, detector, recognizer, state, pad, pad_threshold):

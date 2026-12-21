@@ -25,10 +25,15 @@ const drawing = spawnSync(python, [...pythonArgs, '-c',
 if (drawing.status !== 0) throw new Error(`Drawing generation failed: ${drawing.stderr?.toString()}`);
 
 const page = `<!doctype html><meta charset="utf-8"><title>Face guidance test</title>
-<video id="video" muted autoplay playsinline style="width:640px;height:640px"></video>
+<link rel="stylesheet" href="/controls.css">
+<main style="width:288px;background:#1c1016;color:white"><div style="position:relative">
+<video id="video" muted autoplay playsinline style="width:100%;height:300px;object-fit:contain"></video>
+</div></main>
 <script>window.addEventListener('error', e => { window.__faceSmokeResult = { error: String(e.message || e.type) }; });</script>
 <script type="module">
 const profile = new URL(location.href).searchParams.get('profile');
+const interactive = ['review', 'manual', 'abort-review'].includes(profile);
+const enrollment = profile === 'enroll';
 const constrained = ['low', 'throttled'].includes(profile);
 Object.defineProperty(navigator, 'hardwareConcurrency', { value: constrained ? 2 : 8 });
 Object.defineProperty(navigator, 'deviceMemory', { value: constrained ? 2 : 8 });
@@ -39,7 +44,7 @@ if (profile === 'thermal') {
     return JSON.stringify({ thermalStatus: lastThermalStatus });
   } };
 }
-let lastGuide = '', stream, detector, mod, timer, blankUntil = 0, interrupted = false, resets = 0;
+let lastGuide = '', stream, detector, mod, timer, blankUntil = 0, interrupted = false, resets = 0, uiTimer;
 const progress = [];
 try {
   window.__faceSmokeStage = 'loading module';
@@ -47,10 +52,21 @@ try {
   window.__faceSmokeStage = 'loading drawing';
   const image = new Image(); image.src = '/synthetic-face.png'; await image.decode();
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 640;
+  if (profile === 'review') { canvas.width = 1280; canvas.height = 720; }
+  if (profile === 'manual') { canvas.width = 720; canvas.height = 1280; }
   const ctx = canvas.getContext('2d');
+  let tick = 0;
   const draw = () => {
     if (profile === 'cancel' || performance.now() < blankUntil) { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, 640, 640); }
-    else ctx.drawImage(image, 0, 0);
+    else if (profile === 'review' || profile === 'manual') {
+      ctx.fillStyle = '#73706f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const size = profile === 'manual' ? 980 : 900;
+      ctx.drawImage(image, (canvas.width - size) / 2, (canvas.height - size) / 2, size, size);
+    } else ctx.drawImage(image, 0, 0);
+    // Distinct test frames like a running camera. The drawing is never sent
+    // to an account or used to assert that liveness has succeeded.
+    ctx.fillStyle = 'rgb(' + (++tick % 256) + ',60,60)';
+    ctx.fillRect(0, 0, 32, 32);
   };
   draw(); timer = setInterval(draw, 33); stream = canvas.captureStream(30);
   const video = document.getElementById('video'); video.srcObject = stream;
@@ -60,10 +76,32 @@ try {
   window.__faceSmokeStage = 'capturing';
   const start = performance.now();
   const controller = new AbortController();
+  let chunks = 0, reviews = 0, requested = false, confirmed = false, uiError = '';
+  if (interactive) uiTimer = setInterval(() => {
+    const controls = document.querySelector('.face-sample-controls');
+    if (!controls) return;
+    const [secondary, primary] = controls.querySelectorAll('button');
+    if (controls.scrollWidth > controls.clientWidth || controls.parentElement.scrollWidth > 288) uiError = 'Horizontal overflow';
+    if (profile === 'manual' && !requested) {
+      if (primary.hidden) secondary.click();
+      if (!primary.disabled) { requested = true; primary.click(); }
+    }
+    const preview = document.querySelector('.face-sample-preview');
+    if (!preview || primary.disabled || confirmed) return;
+    if (stream.getVideoTracks()[0].enabled || chunks || preview.naturalWidth !== canvas.width ||
+        preview.naturalHeight !== canvas.height || primary.offsetHeight < 44 || secondary.offsetHeight < 44)
+      uiError = 'Invalid review, running camera or premature upload';
+    reviews++;
+    if (profile === 'abort-review') controller.abort();
+    else if (profile === 'review' && reviews === 1) secondary.click();
+    else { confirmed = true; primary.click(); }
+  }, 40);
   const abortTimer = profile === 'cancel' ? setTimeout(() => controller.abort(), 700) : null;
   try {
     const frames = await mod.captureSequence({ video, canvas: document.createElement('canvas'), detector,
-      poses: Array(5).fill('front'), signal: controller.signal, expiresIn: 30, startedAt: start,
+      poses: Array(enrollment ? 3 : 5).fill('front'), count: enrollment ? 3 : 5, asBlobs: enrollment,
+      controlsAfter: interactive || enrollment ? video.parentElement : null,
+      signal: controller.signal, expiresIn: 30, startedAt: start,
       onGuide: message => { lastGuide = message; },
       onProgress: count => {
         progress.push(count);
@@ -71,18 +109,23 @@ try {
           interrupted = true; blankUntil = performance.now() + 2500;
         }
       },
-      onChunk: () => {}, onReset: () => { resets++; } });
+      onChunk: () => { chunks++; }, onReset: () => { resets++; } });
+    if (uiError || (interactive && (!confirmed || chunks !== 1 || document.querySelector('.face-sample-controls'))) ||
+        (profile === 'manual' && !requested) || (profile === 'review' && (reviews !== 2 || !progress.includes(0))) ||
+        (enrollment && !frames.every(f => f instanceof Blob))) throw new Error(uiError || 'Incomplete capture or review');
     window.__faceSmokeResult = { profile, frames: frames.length, elapsedMs: Math.round(performance.now() - start),
-      diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide, resets, progress, thermalReads, lastThermalStatus };
+      diagnostics: mod.getFaceGuidanceDiagnostics(), quality: mod.getFaceCaptureDiagnostics(),
+      lastGuide, resets, progress, thermalReads, lastThermalStatus };
   } catch (error) {
-    if (profile === 'cancel' && controller.signal.aborted && error.name === 'AbortError') {
+    if (['cancel', 'abort-review'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
+        !chunks && !uiError && !document.querySelector('.face-sample-controls,.face-sample-preview')) {
       window.__faceSmokeResult = { profile, cancelled: true, diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide };
     } else throw error;
   } finally { clearTimeout(abortTimer); }
 } catch (error) {
-  window.__faceSmokeResult = { profile, error: String(error), lastGuide };
+  window.__faceSmokeResult = { profile, error: String(error), lastGuide, quality: mod?.getFaceCaptureDiagnostics() };
 } finally {
-  clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); mod?.disposeDetector();
+  clearInterval(uiTimer); clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); mod?.disposeDetector();
 }
 </script>`;
 
@@ -101,7 +144,7 @@ async function buildGuidance(adaptive) {
 const guidance = await buildGuidance(true);
 const baselineGuidance = await buildGuidance(false);
 const assets = new Map(['vision_wasm_internal.js', 'vision_wasm_internal.wasm',
-    'vision_wasm_nosimd_internal.js', 'vision_wasm_nosimd_internal.wasm', 'blaze-face-short-range.tflite']
+    'vision_wasm_nosimd_internal.js', 'vision_wasm_nosimd_internal.wasm', 'blaze-face-short-range.tflite', 'face-landmarker.task']
     .map(name => [`/face-guidance/v1/${name}`, name]));
 for (const name of assets.values()) {
     if (!existsSync(resolve(root, 'public/face-guidance/v1', name))) {
@@ -111,6 +154,7 @@ for (const name of assets.values()) {
 const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname;
     if (path === '/face-guidance-smoke') { res.setHeader('Content-Type', 'text/html'); res.end(page); }
+    else if (path === '/controls.css') { res.setHeader('Content-Type', 'text/css'); res.end(readFileSync(resolve(root, 'public/css/face-sample-controls.css'))); }
     else if (path === '/guidance.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(guidance); }
     else if (path === '/guidance-baseline.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(baselineGuidance); }
     else if (path === '/synthetic-face.png') { res.setHeader('Content-Type', 'image/png'); res.end(drawing.stdout); }
@@ -180,14 +224,14 @@ try {
         const file = join(profileDir, 'DevToolsActivePort');
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
-    for (const profile of ['baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
+    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
         const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
         const result = await evaluate(target.webSocketDebuggerUrl, url, profile === 'throttled' ? 4 : 1);
         console.log(JSON.stringify(result));
         await fetch(`http://127.0.0.1:${debugPort}/json/close/${target.id}`);
-        const passed = profile === 'cancel' ? result.cancelled && result.diagnostics?.completed === 0
-            : result.frames === 5 && result.diagnostics?.completed === 1 &&
+        const passed = ['cancel', 'abort-review'].includes(profile) ? result.cancelled && result.diagnostics?.completed === 0
+            : result.frames === (profile === 'enroll' ? 3 : 5) && result.diagnostics?.completed === 1 &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
                 (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3));
         if (result.error || !passed) {

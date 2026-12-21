@@ -56,6 +56,26 @@ class SyntheticFaceModelTests(unittest.TestCase):
         finally:
             cv.setNumThreads(previous)
 
+    def test_upright_jpeg_matches_the_same_preprocessing_in_both_orientations(self):
+        cv, np = matcher.cv2, matcher.np
+        for width, height, size in [(640, 480, 640), (1280, 720, 900), (720, 1280, 980)]:
+            with self.subTest(width=width, height=height):
+                frame = np.full((height, width, 3), 110, dtype='uint8')
+                drawing = cv.resize(self.image, (size, size))
+                rows, cols = min(height, size), min(width, size)
+                y, x = (height - rows) // 2, (width - cols) // 2
+                a, b = (size - rows) // 2, (size - cols) // 2
+                frame[y:y+rows, x:x+cols] = drawing[a:a+rows, b:b+cols]
+                ok, jpeg = cv.imencode('.jpg', frame, [cv.IMWRITE_JPEG_QUALITY, 92])
+                self.assertTrue(ok)
+                data = jpeg.tobytes()
+                sample = matcher._frontal_frame(data, self.detector, self.recognizer, self.state)
+                feature = matcher._checked_feature(self.recognizer, sample[3])
+                reference, _ = matcher.face_feature(data, self.detector, self.recognizer, 'PROFILE',
+                                                    size_state=self.state)
+                cached = matcher.decode_embedding(matcher.encode_embedding(reference))
+                np.testing.assert_allclose(feature, cached, rtol=1e-5, atol=1e-6)
+
     def test_real_liveness_model_rejects_the_drawing(self):
         image = base64.b64encode(self.encoded(self.image)).decode("ascii")
         request = dict(self.models, mode="extract_samples", poses=["front"] * 5,

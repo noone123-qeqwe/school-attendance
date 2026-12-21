@@ -97,10 +97,36 @@ def expected_result(label, result):
     return result.get("match") is False and result.get("code") in ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN")
 
 
+def decision_rates(observations):
+    """Report denominator and exclusions. Quality or runtime errors are inconclusive."""
+    genuine, impostor, live, spoof = [], [], [], []
+    for label, result in observations:
+        passed = result.get("liveness_passed") is True
+        rejected = result.get("code") in ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN")
+        if passed or rejected:
+            (spoof if label == "spoof" else live).append(passed)
+        if passed and label != "spoof" and result.get("code") in ("MATCH", "BIOMETRIC_MISMATCH", "IDENTITY_UNCERTAIN"):
+            (genuine if label == "genuine" else impostor).append(result.get("match") is True)
+
+    def rate(count, total):
+        return {"count": count, "total": total, "rate": count / total if total else None}
+
+    return {
+        "genuine_match": rate(sum(genuine), len(genuine)),
+        "false_rejection": rate(genuine.count(False), len(genuine)),
+        "false_acceptance": rate(sum(impostor), len(impostor)),
+        "liveness_accuracy": rate(sum(live) + spoof.count(False), len(live) + len(spoof)),
+        "liveness_inconclusive": len(observations) - len(live) - len(spoof),
+        "spoof_accepted_as_live": rate(sum(spoof), len(spoof)),
+        "genuine_end_to_end": rate(sum(genuine), sum(label == "genuine" for label, _ in observations)),
+    }
+
+
 def evaluate(cases, models, threshold, pad_threshold):
     report = {label: {"cases": 0, "expected_baseline": 0, "expected_two_threads": 0,
                       "decision_differences": 0, "unsafe_accepts": 0} for label in LABELS}
     timings = {1: [], 2: []}
+    observations = {1: [], 2: []}
     previous = matcher.cv2.getNumThreads()
     runtimes = {n: matcher.MatcherRuntime() for n in (1, 2)}
     try:
@@ -115,6 +141,7 @@ def evaluate(cases, models, threshold, pad_threshold):
                 result, status = matcher.handle_request(request, runtimes[threads])
                 timings[threads].append((time.perf_counter() - start) * 1000)
                 results.append(result if status == 0 else {"code": "MATCHER_UNAVAILABLE"})
+                observations[threads].append((label, results[-1]))
             row = report[label]
             row["cases"] += 1
             row["expected_baseline"] += int(expected_result(label, results[0]))
@@ -134,6 +161,7 @@ def evaluate(cases, models, threshold, pad_threshold):
     passed = all(r["cases"] == r["expected_baseline"] == r["expected_two_threads"]
                  and not r["decision_differences"] and not r["unsafe_accepts"] for r in report.values())
     return {"passed": passed, "counts": report, "latency": latency,
+            "rates_by_threads": {str(n): decision_rates(rows) for n, rows in observations.items()},
             "scope": "Local frontal sequence comparison, includes model startup"}
 
 

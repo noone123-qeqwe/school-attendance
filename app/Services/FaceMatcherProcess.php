@@ -39,9 +39,10 @@ class FaceMatcherProcess
             try {
                 $mode = $payload['mode'] ?? '';
                 if (is_string($mode)) {
-                    $available = $result !== null && ($result['code'] ?? '') !== 'MATCHER_UNAVAILABLE';
+                    $outcome = $result['code'] ?? (($result['ok'] ?? false) === true ? 'SAMPLES_READY' : 'MATCHER_UNAVAILABLE');
+                    $available = ! in_array($outcome, ['MATCHER_UNAVAILABLE', 'EMBEDDING_GENERATION_FAILED'], true);
                     $metrics = app(FacePerformanceMetrics::class);
-                    $metrics->record($mode, (hrtime(true) - $start) / 1e6, $available);
+                    $metrics->record($mode, (hrtime(true) - $start) / 1e6, $available, null, $outcome);
                     if (is_array($stages)) {
                         foreach ($stages as $stage => $ms) {
                             if (is_string($stage) && (is_float($ms) || is_int($ms))) {

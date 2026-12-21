@@ -2236,6 +2236,8 @@ async function startFaceVerificationLogin(identifier) {
             : null;
         var frames = await guidance.captureSequence({
             video: video,
+            controlsAfter: video.parentElement,
+            lighting: getBioFaceLightControl(),
             cameraInitMs: cameraInitMs,
             canvas: canvas,
             detector: bioFaceDetector,
@@ -2248,7 +2250,8 @@ async function startFaceVerificationLogin(identifier) {
                 if (instructionEl && direction && instructionEl.textContent !== direction) {
                     instructionEl.textContent = direction;
                 }
-                updateFaceCaptureStatus(message, state === 'detected' ? 'Checking sample quality' : 'Looking for a clear face');
+                updateFaceCaptureStatus(message, state === 'review' ? 'Camera paused' :
+                    state === 'detected' ? 'Checking sample quality' : 'Looking for a clear face');
             },
             onProgress: function(count) {
                 if (progressEl) progressEl.value = count;

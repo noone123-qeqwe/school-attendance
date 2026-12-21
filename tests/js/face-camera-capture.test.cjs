@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const source = readFileSync(path.resolve(__dirname, '../../public/js/face-camera-capture.js'), 'utf8');
 
-function cameraApi() {
-    const context = { navigator: {}, setTimeout, clearTimeout };
+function cameraApi(diagnostics = 'off') {
+    const context = { navigator: {}, setTimeout, clearTimeout, document: { currentScript: { dataset: { diagnostics } } } };
     vm.createContext(context);
     vm.runInContext(source, context);
     return context.FaceCameraCapture;
@@ -19,10 +19,10 @@ test('face camera requests a front-facing, bounded preview at a stable frame rat
     assert.equal(request.audio, false);
     assert.deepEqual(JSON.parse(JSON.stringify(request.video)), {
         facingMode: { ideal: 'user' },
-        width: { ideal: 640, max: 960 },
-        height: { ideal: 640, max: 960 },
-        frameRate: { ideal: 24, max: 30 },
-        resizeMode: { ideal: 'crop-and-scale' },
+        width: { ideal: 1280, max: 1920 },
+        height: { ideal: 720, max: 1920 },
+        frameRate: { ideal: 30, max: 30 },
+        resizeMode: { ideal: 'none' },
     });
 });
 
@@ -43,7 +43,7 @@ test('overconstrained camera settings retry with compatible ideal-only sizing', 
     assert.equal(requests.length, 2);
     assert.deepEqual(JSON.parse(JSON.stringify(requests[1])), {
         audio: false,
-        video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24 } },
+        video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } },
     });
 });
 
@@ -74,4 +74,26 @@ test('slow autofocus never holds capture startup open', async () => {
     const api = cameraApi();
     const supported = { getCapabilities: () => ({ focusMode: ['continuous'] }), applyConstraints: () => new Promise(() => {}) };
     assert.equal(await api.requestContinuousAutofocus(supported, 10), false);
+});
+
+test('camera diagnostics are opt-in, never retain permission errors or device IDs', async () => {
+    const unavailable = { getUserMedia: async () => { throw new Error('private details'); } };
+    const disabled = cameraApi();
+    await assert.rejects(disabled.open(unavailable));
+    assert.equal(disabled.diagnostics(), null);
+    const api = cameraApi('on');
+    await assert.rejects(api.open(unavailable));
+    assert.deepEqual({ ...api.diagnostics() }, { status: 'CAMERA_INITIALIZATION_FAILED' });
+    const track = { getSettings: () => ({ width: 720, height: 1280, frameRate: 30, deviceId: 'private' }) };
+    await api.open({ getUserMedia: async () => ({ getVideoTracks: () => [track] }) });
+    assert.deepEqual({ ...api.diagnostics() }, { status: 'READY', width: 720, height: 1280, frameRate: 30 });
+});
+
+test('continuous exposure and white balance respect advertised camera modes', async () => {
+    let applied;
+    await cameraApi().requestContinuousAutofocus({
+        getCapabilities: () => ({ focusMode: ['fixed'], exposureMode: ['continuous'], whiteBalanceMode: ['continuous'] }),
+        applyConstraints: async request => { applied = request; },
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(applied.advanced)), [{ whiteBalanceMode: 'continuous' }, { exposureMode: 'continuous' }]);
 });

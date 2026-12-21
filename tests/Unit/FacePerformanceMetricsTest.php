@@ -9,6 +9,21 @@ use Tests\TestCase;
 
 class FacePerformanceMetricsTest extends TestCase
 {
+    public function test_only_known_outcomes_are_counted(): void
+    {
+        config(['cache.default' => 'array', 'face_match.diagnostics' => true]);
+        $metrics = new FacePerformanceMetrics;
+        $key = 'face-performance:v1:enroll_frontal';
+        Cache::forget($key);
+        foreach (['LIVENESS_FAILED', 'EMBEDDING_GENERATION_FAILED', 'LIVENESS_FAILED', 'private-data'] as $outcome) {
+            $metrics->record('enroll_frontal', 20, true, null, $outcome);
+        }
+        $this->assertSame(['LIVENESS_FAILED' => 2, 'EMBEDDING_GENERATION_FAILED' => 1],
+            $metrics->snapshot('enroll_frontal')['outcomes']);
+        $this->assertStringNotContainsString('private-data', json_encode(Cache::get($key)));
+        Cache::forget($key);
+    }
+
     public function test_matcher_records_unavailable_without_storing_payloads(): void
     {
         config(['cache.default' => 'array', 'face_match.diagnostics' => true]);

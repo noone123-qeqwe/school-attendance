@@ -155,6 +155,7 @@ function createLogin({
         });
     }
     context.window = context;
+    vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../public/js/face-camera-capture.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../public/js/device-passkey-capabilities.js'), 'utf8'), context);
     vm.runInContext(loginScript, context);
     context.openBiometricModal = config => { modal = config; };
@@ -187,7 +188,7 @@ test('browser verification waits for a fresh tap when account lookup consumes ac
     assert.equal(login.browserRequests.length, 1);
 });
 
-test('Android sign-in sends the password only to the account endpoint alongside the device assertion', async () => {
+test('Android sign-in keeps legacy prompt passwords out of the bridge and signed assertion request', async () => {
     const login = createLogin({ loginOptionsReply: [200, {
         success: true, challenge: 'DA0', rpId: 'attendance.example.test', requires_password: true,
         allowCredentials: [{ type: 'public-key', id: credentialId, transports: ['internal', 'hybrid'] }]
@@ -232,7 +233,10 @@ test('Android sign-in sends the password only to the account endpoint alongside 
     await settle();
     const submitted = login.requests.find(({ url }) => url === '/webauthn.login');
     assert.equal(submitted.body.identifier, identifier);
-    assert.equal(submitted.body.current_password, 'fixture-password');
+    // The login endpoint consumes a verified assertion. A legacy password
+    // prompt must not leak the field to the authenticator or the request.
+    assert.equal(Object.hasOwn(submitted.body, 'current_password'), false);
+    assert.doesNotMatch(JSON.stringify(login.requests), /fixture-password/);
     assert.equal(submitted.body.remember, false);
     assert.equal(submitted.body.biometric_method, 'device_lock');
     assert.equal(submitted.body.credential_id, credentialId);
@@ -741,6 +745,7 @@ test('browser device verification completes WebAuthn and submits the account-bou
     const submitted = login.requests.find(r => r.url === '/webauthn.login');
     assert.equal(submitted.body.identifier, identifier);
     assert.equal(submitted.body.credential_id, credentialId);
-    assert.equal(submitted.body.current_password, 'fixture-password');
+    assert.equal(Object.hasOwn(submitted.body, 'current_password'), false);
+    assert.doesNotMatch(JSON.stringify([login.browserRequests, login.requests]), /fixture-password/);
     assert.deepEqual(login.redirects, ['/dashboard']);
 });

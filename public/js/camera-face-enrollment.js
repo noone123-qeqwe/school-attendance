@@ -182,9 +182,11 @@
                 progress(0);
                 const samples = await guidance.captureSequence({
                     video, canvas, detector, signal, count: 3, asBlobs: true, cameraInitMs,
+                    controlsAfter: status,
                     expiresIn: issued.expires_in, startedAt: issued.startedAt,
-                    onGuide(message, state) {
+                    onGuide(message, state, direction, seconds) {
                         status.textContent = message;
+                        guideLabel.textContent = seconds ? 'Hold still · ' + seconds : 'Look straight ahead';
                         guide.dataset.state = state === 'detected' ? 'ready' : state;
                     },
                     onProgress: progress,

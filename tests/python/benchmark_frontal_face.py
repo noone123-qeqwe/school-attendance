@@ -72,7 +72,20 @@ def main():
                  precomputed_samples=chunk["samples"])
     del final["frames_b64"]
 
-    for label, request in [("enroll", enrollment), ("verify", verify), ("chunked", final)]:
+    # A second negative control changes overall exposure between shifted views
+    # of a single photograph. It must never be counted as live movement.
+    exposure = [base64.b64encode(jpeg(m.cv2.convertScaleAbs(photo, alpha=gain, beta=offset))).decode("ascii")
+                for photo, gain, offset in zip(images, [1., .98, 1.02, .96, 1.04], [0, 6, -6, 9, -9])]
+    prefix, _ = m.handle_request(dict(cfg, mode="extract_samples", poses=verify["poses"],
+                                      frames_by_index={"0": exposure[0], "1": exposure[1]}), rt)
+    if not prefix.get("ok"):
+        raise RuntimeError("Exposure control failed before the motion check")
+    exposure_final = dict(final, frames_by_index={str(i): exposure[i] for i in range(2, 5)},
+                          precomputed_samples=prefix["samples"])
+    for label, request in [("enroll", enrollment), ("verify", verify), ("chunked", final),
+                           ("exposure_enroll", dict(enrollment, frames_b64=exposure[:3])),
+                           ("exposure_verify", dict(verify, frames_b64=exposure)),
+                           ("exposure_chunked", exposure_final)]:
         out, status = m.handle_request(request, rt)
         print(label, out["code"])
         if status or out["code"] not in ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN"):

@@ -156,7 +156,9 @@ class FaceReferenceEmbeddingCache
             foreach (unpack('g*', $raw) as $component) {
                 $norm += $component * $component;
             }
-            if (!is_finite($norm) || $norm <= 0) {
+            // Match the float32 descriptor norm used by OpenCV, even though
+            // PHP accumulates in double precision.
+            if (!is_finite($norm) || $norm <= 0 || $norm > 3.4028234663852886e38) {
                 return null;
             }
             $clean[] = $item;

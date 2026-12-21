@@ -1084,6 +1084,8 @@ async function startFaceScan() {
             : null;
         const frames = await guidance.captureSequence({
             video,
+            controlsAfter: video.parentElement,
+            lighting: faceLighting,
             cameraInitMs,
             canvas: document.getElementById('faceCaptureCanvas'),
             detector,

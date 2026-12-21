@@ -290,6 +290,7 @@
                 if (!isCurrent(id)) return;
                 const samples = await mod.captureSequence({
                     video, canvas, detector: model, signal, asBlobs: true, cameraInitMs,
+                    controlsAfter: video.parentElement, lighting,
                     expiresIn: (Date.parse(ticket.expires_at) - Date.now()) / 1000,
                     onGuide: message => { guidance.textContent = message; },
                     onProgress: count => { challengeBox.textContent = count + ' of 5 samples captured'; },

@@ -86,6 +86,7 @@ class FaceMatcherOptimizationTest extends TestCase
 
         $this->assertNull($cache->sanitizeEmbeddings([base64_encode(str_repeat("\0", 512))]));
         $this->assertNull($cache->sanitizeEmbeddings([$this->makeEmbedding(NAN)]));
+        $this->assertNull($cache->sanitizeEmbeddings([base64_encode(str_repeat(pack('g', 1.0e30), 128))]));
 
         // Corrupt / wrong-length embeddings are rejected.
         $cache->put((int) $student->id, $meta['version'], ['not-512-bytes']);

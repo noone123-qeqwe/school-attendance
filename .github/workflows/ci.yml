@@ -111,6 +111,8 @@ jobs:
           cp node_modules/@mediapipe/tasks-vision/wasm/vision_wasm* public/face-guidance/v1/
           curl -fsSL --retry 3 -o public/face-guidance/v1/blaze-face-short-range.tflite https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite
           echo 'b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f  public/face-guidance/v1/blaze-face-short-range.tflite' | sha256sum -c -
+          curl -fsSL --retry 3 -o public/face-guidance/v1/face-landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+          echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  public/face-guidance/v1/face-landmarker.task' | sha256sum -c -
 
       - name: Test real MediaPipe guidance with generated camera frames
         env:

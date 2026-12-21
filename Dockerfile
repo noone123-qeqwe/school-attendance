@@ -39,7 +39,9 @@ RUN mkdir -p /opt/face-models \
     && curl -fsSL --retry 3 -o /opt/face-models/ANTI-SPOOF-ORIGINAL-LICENSE https://raw.githubusercontent.com/kprokofi/light-weight-face-anti-spoofing/master/LICENSE \
     && mkdir -p /tmp/attendance-face-assets \
     && curl -fsSL --retry 3 -o /tmp/attendance-face-assets/blaze-face-short-range.tflite https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite \
-    && echo 'b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f  /tmp/attendance-face-assets/blaze-face-short-range.tflite' | sha256sum -c -
+    && echo 'b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f  /tmp/attendance-face-assets/blaze-face-short-range.tflite' | sha256sum -c - \
+    && curl -fsSL --retry 3 -o /tmp/attendance-face-assets/face-landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task \
+    && echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  /tmp/attendance-face-assets/face-landmarker.task' | sha256sum -c -
 
 # Install and configure PHP extensions
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
@@ -66,6 +68,7 @@ COPY . .
 RUN composer dump-autoload --optimize --no-dev \
     && mkdir -p public/face-guidance/v1 \
     && cp /tmp/attendance-face-assets/blaze-face-short-range.tflite public/face-guidance/v1/ \
+    && cp /tmp/attendance-face-assets/face-landmarker.task public/face-guidance/v1/ \
     && cp node_modules/@mediapipe/tasks-vision/wasm/vision_wasm* public/face-guidance/v1/ \
     && for f in public/face-guidance/v1/*.wasm public/face-guidance/v1/*.js public/face-guidance/v1/*.tflite; do gzip -c -9 "$f" > "$f.gz" && touch -r "$f" "$f.gz"; done \
     && npm run build \

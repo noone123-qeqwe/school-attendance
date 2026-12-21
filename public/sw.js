@@ -58,7 +58,7 @@ function isValidAssetResponse(url, networkResponse, { allowOpaque = true } = {})
         const contentType = getHeaderLower(networkResponse, 'Content-Type');
         const pathname = url && url.pathname ? url.pathname.toLowerCase() : '';
         if ((pathname.endsWith('.js') || pathname.endsWith('.mjs') || pathname.endsWith('.css')
-            || pathname.endsWith('.wasm') || pathname.endsWith('.tflite')
+            || pathname.endsWith('.wasm') || pathname.endsWith('.tflite') || pathname.endsWith('.task')
             || /\.(png|jpe?g|webp|gif|svg|ico)$/.test(pathname)) && contentType.startsWith('text/html')) {
             return false;
         }

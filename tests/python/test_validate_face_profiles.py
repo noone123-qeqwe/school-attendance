@@ -8,6 +8,20 @@ import validate_face_profiles as validator
 
 
 class FaceProfileValidationTests(unittest.TestCase):
+    def test_rates_separate_quality_failures_liveness_and_identity_decisions(self):
+        report = validator.decision_rates([
+            ("genuine", {"code": "MATCH", "match": True, "liveness_passed": True}),
+            ("genuine", {"code": "IDENTITY_UNCERTAIN", "match": False, "liveness_passed": True}),
+            ("genuine", {"code": "LIVE_IMAGE_BLURRY"}),
+            ("spoof", {"code": "LIVENESS_FAILED"}),
+            ("impostor", {"code": "MATCHER_UNAVAILABLE"}),
+        ])
+        self.assertEqual(report["false_rejection"], {"count": 1, "total": 2, "rate": .5})
+        self.assertEqual(report["genuine_end_to_end"]["rate"], 1 / 3)
+        self.assertIsNone(report["false_acceptance"]["rate"])
+        self.assertEqual(report["liveness_inconclusive"], 2)
+        self.assertEqual(report["liveness_accuracy"]["total"], 3)
+
     def test_manifest_requires_all_labels_and_existing_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

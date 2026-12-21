@@ -139,6 +139,10 @@ class BorrowedDeviceLoginTest extends TestCase
 
     public function test_face_login_rejects_an_unissued_challenge_without_changing_the_account(): void
     {
+        // Exercise the account guard even on test runners without ONNX models.
+        $matcher = $this->mock(\App\Services\LiveProfileFaceMatcher::class);
+        $matcher->shouldReceive('attendanceReady')->once()->andReturn(true);
+        $matcher->shouldNotReceive('verifyAttendance');
         $user = $this->account(1);
         $this->postJson(route('webauthn.face.login'), [
             'identifier' => $user->email, 'face_challenge' => str_repeat('a', 64),

@@ -200,4 +200,18 @@ class FaceLoginVerificationTest extends TestCase
         ])->assertStatus(429);
         $this->assertGuest();
     }
+
+    public function test_enrolled_account_requires_an_issued_challenge_before_processing_any_frames(): void
+    {
+        $student = $this->createEnrolledStudent();
+        $matcher = $this->mock(LiveProfileFaceMatcher::class);
+        $matcher->shouldReceive('attendanceReady')->once()->andReturn(true);
+        $matcher->shouldNotReceive('verifyAttendance');
+        $this->postJson(route('webauthn.face.login'), [
+            'identifier' => $student->email,
+            'face_challenge' => str_repeat('a', 64),
+            'live_frames' => $this->sampleFrames(),
+        ])->assertUnprocessable()->assertJsonPath('code', 'FACE_CHALLENGE_INVALID');
+        $this->assertGuest();
+    }
 }

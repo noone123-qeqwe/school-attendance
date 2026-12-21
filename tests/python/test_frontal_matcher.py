@@ -66,6 +66,27 @@ class FrontalMatcherTests(unittest.TestCase):
         self.rec.match.side_effect = [.9, .9, .23] + [.9] * 12
         self.assertFalse(self.execute()["match"])
 
+    def test_exposure_recheck_can_only_veto_and_cannot_promote_a_weak_pair(self):
+        for req in [self.req, self.enroll()]:
+            with patch.object(m, "_exposure_matched_motion", return_value=.19):
+                self.assertEqual(self.execute(req, motion=.30)["code"], "LIVENESS_UNCERTAIN")
+            with patch.object(m, "_exposure_matched_motion", return_value=.35) as recheck:
+                self.assertEqual(self.execute(req, motion=.19)["code"], "LIVENESS_UNCERTAIN")
+                recheck.assert_not_called()
+        self.rec.match.assert_not_called()
+
+    def test_untrackable_or_invalid_model_outputs_do_not_generate_credentials(self):
+        gray = self.images[0][:, :, 0]
+        with patch.object(m.cv2, "calcOpticalFlowPyrLK", return_value=(None, None, None)):
+            self.assertIsNone(m._local_motion(gray, gray))
+        for output in [m.np.zeros((1, 128)), m.np.ones((2, 64)), m.np.full((1, 128), 1e30, dtype="float32")]:
+            self.rec.feature.return_value = output
+            self.assertEqual(self.execute(self.enroll())["code"], "EMBEDDING_GENERATION_FAILED")
+        for face in [[0.] * 14, [0.] * 14 + [float('nan')], [0.] * 14 + [1.1], [float('nan')] * 14 + [.95]]:
+            with patch.object(m, "_detect_at_scale", return_value=[m.np.array(face)]):
+                with self.assertRaisesRegex(ValueError, "LIVE_FACE_NOT_FOUND"):
+                    m.detect_primary_face(self.images[0], object(), "LIVE")
+
     def test_peer_policy_stays_separate(self):
         self.rec.match.return_value = .375
         self.assertFalse(self.execute()["match"])

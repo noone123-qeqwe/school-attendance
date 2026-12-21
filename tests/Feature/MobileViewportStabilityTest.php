@@ -180,9 +180,10 @@ class MobileViewportStabilityTest extends TestCase
             $this->assertIsString($cssContent);
             if (basename($stylesheetPath) === 'auth-login.css') {
                 $this->assertMatchesRegularExpression(
-                    '/html\.login-page[^{}]*\{[^}]*height:\s*auto;[^}]*min-height:\s*100vh;[^}]*min-height:\s*100dvh;/s',
+                    '/html\.login-page[^{}]*\{[^}]*height:\s*auto;[^}]*min-height:\s*var\(--oc-stable-h,\s*100svh\);[^}]*overflow-y:\s*auto;/s',
                     $cssContent
                 );
+                $this->assertMatchesRegularExpression('/html\.login-page \.login-footer\s*\{[^}]*position:\s*static;/s', $cssContent);
                 continue;
             }
             $this->assertStringNotContainsString('100dvh', $cssContent, basename($stylesheetPath) . ' must not use dynamic 100dvh');
