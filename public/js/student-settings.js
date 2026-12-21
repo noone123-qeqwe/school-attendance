@@ -26,6 +26,12 @@
     const returnKey = 'student_settings_return_' + root.dataset.studentSettings;
     const isMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
     let started = false;
+    const mobileBackBtn = document.getElementById('sfMobileSettingsBackBtn');
+
+    function setMobileView(view) {
+        root.dataset.mobileView = view;
+        if (mobileBackBtn) mobileBackBtn.hidden = view !== 'detail';
+    }
 
     function focusMobilePageHeading() {
         const heading = root.querySelector('.sf-settings-panel.active .sf-settings-head :is(h1, h2)');
@@ -62,7 +68,7 @@
 
         // Mobile drill-down into detail view when explicitly navigated or deep-linked
         if (options.openDetail !== false && (options.fromClick || options.fromHash || options.fromFeedback)) {
-            root.dataset.mobileView = 'detail';
+            setMobileView('detail');
         }
 
         if (page === 'device' && typeof window.checkDeviceBindingStatus === 'function') {
@@ -103,10 +109,9 @@
     });
 
     // Mobile "Back to Settings" button
-    const mobileBackBtn = document.getElementById('sfMobileSettingsBackBtn');
     if (mobileBackBtn) {
         mobileBackBtn.addEventListener('click', () => {
-            root.dataset.mobileView = 'hub';
+            setMobileView('hub');
             try {
                 history.replaceState(null, '', window.location.pathname + window.location.search);
             } catch (e) {}
@@ -137,7 +142,7 @@
         if (raw) {
             navigate(raw, { fromHistory: true, fromHash: true });
         } else if (isMobile()) {
-            root.dataset.mobileView = 'hub';
+            setMobileView('hub');
         }
     }
 
@@ -174,7 +179,7 @@
         } else {
             navigate('profile', { openDetail: false });
             if (isMobile()) {
-                root.dataset.mobileView = 'hub';
+                setMobileView('hub');
             }
         }
     }, { once: true });

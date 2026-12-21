@@ -355,7 +355,7 @@
 
                         <div class="btn-group-row">
                             <button type="button" class="btn-premium btn-secondary" id="btn-back-step2" aria-label="Back to Step 1">
-                                <i class="bi bi-arrow-left"></i>
+                                <x-back-arrow />
                                 <span>Back</span>
                             </button>
                             <button type="button" class="btn-premium btn-primary" id="btn-verify" aria-label="Send email verification code">
@@ -400,7 +400,7 @@
 
                         <div class="btn-group-row">
                             <button type="button" class="btn-premium btn-secondary" id="btn-back-step3" aria-label="Back to Step 2">
-                                <i class="bi bi-arrow-left"></i>
+                                <x-back-arrow />
                                 <span>Back</span>
                             </button>
                             <button type="button" class="btn-premium btn-primary" id="btn-submit" aria-label="Verify OTP and complete registration">

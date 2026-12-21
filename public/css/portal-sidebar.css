@@ -170,15 +170,14 @@ body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf
     align-items: center;
     gap: 8px;
     width: 100%;
-    height: 36px;
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 11px;
     margin: 0;
     border-radius: 10px;
     border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
-    background: var(--oc-surface, #180C10);
-    color: var(--oc-text-secondary, #B8AEAE);
-    font-size: 12.5px;
+    background: transparent;
+    color: var(--oc-accent, #D8BEC4);
+    font-size: 13px;
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
@@ -187,8 +186,8 @@ body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf
 }
 
 #sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back) svg {
-    width: 14px;
-    height: 14px;
+    width: 18px;
+    height: 18px;
     flex-shrink: 0;
     color: currentColor;
 }
@@ -198,6 +197,71 @@ body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf
     background: var(--oc-surface-2, #211116);
     color: var(--oc-text, #F3F0EC);
     border-color: var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+}
+
+/* One leading control per page. Keep mobile navigation in the safe-area header. */
+#topHeader :is(.mobile-back-btn, .tf-settings-dashboard-back),
+body:is(.sf-body, .pf-body, .tf-body, .af-body) :is(.ui-back-link, .teacher-settings-back, .ui-step-back) {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--oc-border);
+    border-radius: 12px;
+    background: var(--oc-surface);
+    color: var(--oc-accent);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-decoration: none;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    touch-action: manipulation;
+    cursor: pointer;
+}
+
+#topHeader :is(.mobile-back-btn, .tf-settings-dashboard-back) {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    margin: 0;
+    color: var(--oc-text);
+}
+
+#topHeader :is(.mobile-back-btn, .tf-settings-dashboard-back) svg {
+    width: 20px;
+    height: 20px;
+}
+
+body .ui-back-link svg { flex: none; }
+body .sf-content > div > .ui-back-link { margin-bottom: 12px; }
+#topHeader .mobile-back-btn[hidden],
+body.tf-body .teacher-settings-back[hidden] { display: none; }
+
+@media (max-width: 767.98px) {
+    body :is(a, button).ui-back-link.d-none { display: none; }
+}
+@media (min-width: 768px) {
+    #topHeader .mobile-back-btn.d-md-none { display: none; }
+}
+
+body :is(.ui-back-link, .teacher-settings-back, .mobile-back-btn, .tf-settings-dashboard-back):is(:hover, :active) {
+    background: var(--oc-surface-2);
+    border-color: var(--oc-border-strong);
+    color: var(--oc-text);
+    text-decoration: none;
+}
+
+body :is(.ui-back-link, .ui-step-back, .teacher-settings-back, .mobile-back-btn, .tf-settings-dashboard-back, [class$="-sidebar-back-wrap"] a):focus-visible {
+    outline: 2px solid var(--oc-accent);
+    outline-offset: 2px;
 }
 
 /* ── Navigation List & Section Labels ────────────────────────────────────── */
@@ -585,7 +649,7 @@ body:is(.sf-sidebar-collapsed, .af-sidebar-collapsed, .tf-sidebar-collapsed, .pf
     justify-content: center;
     padding: 0;
     width: 100%;
-    height: 36px;
+    height: 44px;
     margin: 0;
 }
 

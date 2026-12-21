@@ -774,6 +774,19 @@ body:has(.otp-wrapper) .main-content {
     text-decoration: underline;
 }
 
+.recovery-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 12px;
+    border-radius: 12px;
+}
+
+.recovery-back:focus-visible {
+    outline: 2px solid currentColor;
+}
+
 .recovery-legal-footer {
     text-align: center;
     margin-top: 18px;

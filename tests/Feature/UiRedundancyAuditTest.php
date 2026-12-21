@@ -40,7 +40,14 @@ class UiRedundancyAuditTest extends TestCase
         $html = $response->getContent();
         $this->assertStringNotContainsString('settings-mobile-back-chip', $html);
         $this->assertStringNotContainsString('mobile-sidebar-back-btn', $html);
-        $this->assertStringContainsString('id="sfMobileSettingsBackBtn"', $html);
+        $this->assertSame(1, substr_count($html, 'id="sfMobileSettingsBackBtn"'));
+        $dom = new \DOMDocument();
+        $dom->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query(
+            '//header[@id="topHeader"]//button[@id="sfMobileSettingsBackBtn" and @aria-label="Back to Settings" and @hidden]'
+        )->length);
+        $this->assertStringNotContainsString('class="sf-mobile-settings-back"', $html);
         $this->assertStringContainsString('class="sf-mobile-settings-hub"', $html);
         $this->assertStringContainsString('id="settingsBackToDashboardLink"', $html);
         $this->assertStringContainsString('id="studentSettingsPageTitle"', $html);

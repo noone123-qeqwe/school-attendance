@@ -3,13 +3,11 @@
 
 @section('content')
 <div style="max-width:820px;margin:0 auto;">
+    <x-back-link :href="route('excuses')" label="Back to Excuses" variant="plain" />
     <header class="sf-page-head">
         <div>
             <h1>Submit Excuse Letter</h1>
             <p>Choose the absence date and subject(s), then attach supporting documentation for review</p>
-        </div>
-        <div class="sf-page-actions">
-            <a href="{{ route('excuses') }}" class="sf-btn sf-btn-ghost">← Back to Excuses</a>
         </div>
     </header>
 

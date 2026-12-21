@@ -3454,19 +3454,6 @@ body.sf-gate-mode .sf-main-wrap {
     color: var(--sf-rose);
 }
 
-.sf-mobile-settings-back {
-    display: none;
-    align-items: center;
-    gap: 6px;
-    border: none;
-    background: transparent;
-    color: var(--sf-rose);
-    font-size: 13px;
-    font-weight: 600;
-    padding: 4px 0 10px;
-    cursor: pointer;
-}
-
 /* Settings Profile Hero */
 .sf-profile-hero {
     display: flex;
@@ -5037,8 +5024,8 @@ body.sf-scanner-mode .presence-guardian-float {
         display: none !important;
     }
 
-    .sf-settings-root[data-mobile-view="detail"] .sf-mobile-settings-back {
-        display: inline-flex;
+    .sf-topbar-left .mobile-back-btn:not([hidden]) + .sf-mobile-crest {
+        display: none;
     }
 
     .sf-academic-grid {

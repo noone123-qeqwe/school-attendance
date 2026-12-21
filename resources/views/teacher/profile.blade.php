@@ -39,7 +39,7 @@
 
     <header class="teacher-settings-heading">
         <button type="button" class="teacher-settings-back" data-account-back hidden>
-            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <x-back-arrow />
             <span data-account-back-label>Back to Password &amp; email</span>
         </button>
         <h1 id="teacherSettingsPageTitle" tabindex="-1">Settings</h1>
@@ -351,7 +351,7 @@
                                 </div>
 
                                 <div class="ts-form-actions">
-                                    <button type="button" id="cancelEmailOtpBtn" class="ts-btn ts-btn-ghost">Back</button>
+                                    <button type="button" id="cancelEmailOtpBtn" class="ts-btn ts-btn-ghost ui-step-back"><x-back-arrow /> Back</button>
                                     <button type="button" id="verifyEmailOtpBtn" class="ts-btn ts-btn-gold">
                                         <i class="bi bi-check2-circle" aria-hidden="true"></i>
                                         <span>Verify and update email</span>
@@ -495,7 +495,7 @@
                                 </div>
 
                                 <div class="ts-form-actions">
-                                    <button type="button" id="cancelPasswordOtpBtn" class="ts-btn ts-btn-ghost">Back</button>
+                                    <button type="button" id="cancelPasswordOtpBtn" class="ts-btn ts-btn-ghost ui-step-back"><x-back-arrow /> Back</button>
                                     <button type="button" id="verifyPasswordOtpBtn" class="ts-btn ts-btn-gold">
                                         <i class="bi bi-check2-circle" aria-hidden="true"></i>
                                         <span>Verify and update password</span>

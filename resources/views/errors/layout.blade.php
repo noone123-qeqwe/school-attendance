@@ -133,7 +133,7 @@
                     <a class="action" href="{{ $appHomeUrl }}">Return to App</a>
                 @endif
                 @if($status === 500)
-                    <a class="action secondary" href="{{ url('/') }}">Back to Homepage</a>
+                    <a class="action secondary" href="{{ url('/') }}"><x-back-arrow /> Back to Homepage</a>
                 @endif
             @elseif($status === 405)
                 <a class="action" href="{{ $appHomeUrl }}">Return to App</a>
@@ -150,7 +150,7 @@
                             default => 'home',
                         };
                     @endphp
-                    <a class="action" href="{{ route($destination) }}">{{ $user->isStudent() ? 'Back to Home' : 'Back to Dashboard' }}</a>
+                    <a class="action" href="{{ route($destination) }}"><x-back-arrow /> {{ $user->isStudent() ? 'Back to Home' : 'Back to Dashboard' }}</a>
                 @else
                     <a class="action" href="{{ route('login') }}">Sign In</a>
                 @endauth

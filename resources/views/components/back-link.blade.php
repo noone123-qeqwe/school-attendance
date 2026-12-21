@@ -23,6 +23,10 @@
 @endphp
 
 <a href="{{ $href }}" {{ $attributes->merge(['class' => $baseClass]) }}>
-    <i class="{{ $cleanIcon }}" aria-hidden="true"></i>
+    @if($icon === 'bi-arrow-left')
+        <x-back-arrow />
+    @else
+        <i class="{{ $cleanIcon }}" aria-hidden="true"></i>
+    @endif
     <span>{{ $label }}</span>
 </a>

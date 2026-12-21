@@ -136,7 +136,7 @@
         </div>
 
         <div class="resend-link">
-            <a href="{{ route('login') }}">&larr; Back to Sign In</a>
+            <a class="recovery-back" href="{{ route('login') }}"><x-back-arrow /> Back to Sign In</a>
         </div>
 
         <div class="recovery-legal-footer">

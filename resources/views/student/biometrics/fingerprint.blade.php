@@ -81,7 +81,7 @@
             <p class="bio-intro" id="bioErrorDesc"></p>
             <div class="biometric-flow-actions">
                 <button type="button" id="retryBtn" class="flow-button flow-primary">Try again</button>
-                <button type="button" id="backToIdleBtn" class="flow-button">Back</button>
+                <button type="button" id="backToIdleBtn" class="flow-button"><x-back-arrow /> Back</button>
             </div>
         </div>
     </div>

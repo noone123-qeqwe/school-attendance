@@ -226,7 +226,6 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
     }
 
     body.sf-body .sf-settings-root .sf-mobile-settings-row:focus-visible,
-    body.sf-body .sf-settings-root .sf-mobile-settings-back:focus-visible,
     body.sf-body .sf-settings-root .sf-settings-head :is(h1, h2):focus-visible {
         outline: 2px solid var(--settings-focus);
         outline-offset: 3px;
@@ -260,16 +259,6 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
         color: var(--sf-text-secondary) !important;
         line-height: 1.2;
         text-align: center;
-    }
-
-    body.sf-body .sf-settings-root .sf-mobile-settings-back {
-        min-height: 44px;
-        margin: -4px 0 4px;
-        padding: 0 12px 0 8px;
-        border: 1px solid var(--sf-border);
-        border-radius: 999px;
-        background: var(--sf-surface);
-        touch-action: manipulation;
     }
 
     body.sf-body .sf-settings-root .sf-settings-panel {

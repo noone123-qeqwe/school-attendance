@@ -461,7 +461,7 @@ if (document.readyState === 'loading') {
             </div>
             @include('partials.bot-protection', ['honeypotId' => 'recovery_website_hp', 'withTurnstile' => true])
             <button type="submit" class="glass-btn glass-btn-primary" id="recoverySubmitBtn">Sign in with code</button>
-            <button type="button" class="glass-btn glass-btn-secondary" id="backToLoginBtn">Back to sign in</button>
+            <button type="button" class="glass-btn glass-btn-secondary" id="backToLoginBtn"><x-back-arrow /> Back to sign in</button>
         </form>
 
         <div class="glass-link-row">

@@ -145,7 +145,7 @@
                     </div>
 
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                        <button type="button" id="btn-back" class="pf-btn pf-btn-ghost is-lg">Back</button>
+                        <button type="button" id="btn-back" class="pf-btn pf-btn-ghost is-lg ui-step-back"><x-back-arrow /> Back</button>
                         <button type="button" id="btn-verify-otp" class="pf-btn pf-btn-primary is-lg">Link Student</button>
                     </div>
                 </div>

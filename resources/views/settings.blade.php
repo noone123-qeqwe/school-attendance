@@ -443,7 +443,7 @@
                                 <label class="sl" for="emailChangeCurrentPassword" style="font-size:0.82rem;margin:8px 0 6px;">Current password</label>
                                 <input type="password" name="current_password" id="emailChangeCurrentPassword" class="si" placeholder="Enter your current password to confirm" autocomplete="current-password" required style="margin-bottom:10px;padding:11px 13px;font-size:0.94rem;">
                                 <div class="account-form-actions">
-                                    <button type="button" onclick="cancelEmailOtp()" class="cancel-btn">Back</button>
+                                    <button type="button" onclick="cancelEmailOtp()" class="cancel-btn"><x-back-arrow /> Back</button>
                                     <button type="button" class="sec-action-btn sec-btn-blue" onclick="collectEmailOtp(this)"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Verify and update email</button>
                                 </div>
                             </form>
@@ -514,7 +514,7 @@
                                     <button type="button" class="eye-btn" onclick="togglePw('spw2',this,event)" data-toggle-password="spw2" aria-controls="spw2" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
                                 </div>
                                 <div class="account-form-actions">
-                                    <button type="button" onclick="cancelOtp()" class="cancel-btn">Back</button>
+                                    <button type="button" onclick="cancelOtp()" class="cancel-btn"><x-back-arrow /> Back</button>
                                     <button type="button" class="sec-action-btn sec-btn-amber" onclick="collectOtp(this)"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Update password</button>
                                 </div>
                             </form>

@@ -46,10 +46,14 @@ html.oc-vh-locked body.biometric-flow-page {
 
 .bio-back {
     min-height: 44px;
-    gap: 11px;
-    color: var(--bio-soft);
-    font-size: 14px;
-    font-weight: 520;
+    gap: 8px;
+    padding: 0 12px;
+    border: 1px solid var(--bio-line);
+    border-radius: 12px;
+    background: var(--oc-surface);
+    color: var(--oc-accent);
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .bio-back i { font-size: 20px; }
@@ -663,7 +667,7 @@ html.oc-vh-locked body.biometric-flow-page {
         --bio-radius: 20px;
     }
     .biometric-flow-topbar { margin-bottom: 14px; }
-    .bio-back { justify-content: center; width: 44px; min-height: 44px; border-radius: 12px; background: #ffffff09; border: 1px solid var(--bio-line); }
+    .bio-back { justify-content: center; width: 44px; padding: 0; }
     .bio-back span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; white-space: nowrap; overflow: hidden; }
     .biometric-flow-card { grid-template-columns: minmax(0, 1fr); min-height: auto; }
     .bio-visual {
@@ -1638,20 +1642,8 @@ html.oc-vh-locked body.biometric-flow-page {
 #biometricModal .bio-capability-diagnostics p { margin: 6px 0 0; }
 
 /* Face enrollment keeps the preview and instructions in one visual sequence. */
-.face-registration-page .bio-back {
-    width: auto;
-    padding-inline: 12px 16px;
-    border: 1px solid var(--bio-line);
-    border-radius: 999px;
-    background: #ffffff06;
-}
-.face-registration-page .bio-back span {
-    position: static;
-    clip-path: none;
-    width: auto;
-    height: auto;
-}
-.face-registration-page :is(.bio-back, .flow-button):focus-visible {
+.bio-back:focus-visible,
+.face-registration-page .flow-button:focus-visible {
     outline: 2px solid var(--bio-accent);
     outline-offset: 3px;
 }

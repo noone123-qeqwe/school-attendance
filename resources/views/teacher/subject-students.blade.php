@@ -2,6 +2,7 @@
 @section('page-title', 'Students - ' . $subject->name)
 
 @section('content')
+<x-back-link :href="route('teacher.subjects')" label="Back to Subjects" variant="teacher-ghost" class="mb-3" />
 <div class="tf-page-head">
     <div>
         <div class="d-flex align-items-center gap-2 mb-1">
@@ -15,7 +16,6 @@
         <a href="{{ route('teacher.qr', $subject->code) }}" class="tf-btn tf-btn-primary">
             <i class="bi bi-qr-code" aria-hidden="true"></i> Start QR Attendance
         </a>
-        <x-back-link :href="route('teacher.subjects')" label="Back to Subjects" variant="teacher-ghost" />
     </div>
 </div>
 

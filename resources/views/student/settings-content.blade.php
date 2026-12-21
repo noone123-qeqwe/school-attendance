@@ -33,12 +33,6 @@
         <div class="sf-flash is-error" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    {{-- Mobile Back-to-Hub Trigger --}}
-    <button type="button" class="sf-mobile-settings-back" id="sfMobileSettingsBackBtn">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-        <span>Back to Settings</span>
-    </button>
-
     {{-- Mobile iOS-Style Grouped Settings Hub --}}
     <nav class="sf-mobile-settings-hub" aria-label="Settings sections">
         <div>
@@ -339,7 +333,7 @@
                         <label class="sf-label" for="emailChangeCurrentPassword">Current password</label>
                         <input type="password" name="current_password" id="emailChangeCurrentPassword" class="sf-input" placeholder="Enter your current password to confirm" autocomplete="current-password" required style="margin-bottom:12px;">
                         <div style="display:flex;justify-content:flex-end;gap:8px;">
-                            <button type="button" onclick="cancelEmailOtp()" class="sf-btn sf-btn-ghost">Back</button>
+                            <button type="button" onclick="cancelEmailOtp()" class="sf-btn sf-btn-ghost ui-step-back"><x-back-arrow /> Back</button>
                             <button type="button" class="sf-btn sf-btn-primary" onclick="collectEmailOtp(this)">Verify &amp; update email</button>
                         </div>
                     </form>
@@ -393,7 +387,7 @@
                             Use at least 12 characters with uppercase, lowercase, a number, and a symbol.
                         </div>
                         <div style="display:flex;justify-content:flex-end;gap:8px;">
-                            <button type="button" onclick="cancelOtp()" class="sf-btn sf-btn-ghost">Back</button>
+                            <button type="button" onclick="cancelOtp()" class="sf-btn sf-btn-ghost ui-step-back"><x-back-arrow /> Back</button>
                             <button type="button" class="sf-btn sf-btn-primary" onclick="collectOtp(this)">Update password</button>
                         </div>
                     </form>

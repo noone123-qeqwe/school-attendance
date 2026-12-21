@@ -266,6 +266,15 @@
             @unless($isStandaloneScannerRoute)
             <header class="sf-topbar" id="topHeader">
                 <div class="sf-topbar-left">
+                    @if(request()->routeIs('settings'))
+                        <button type="button" class="mobile-back-btn d-md-none" id="sfMobileSettingsBackBtn" aria-label="Back to Settings" hidden>
+                            <x-back-arrow />
+                        </button>
+                    @elseif(request()->routeIs('excuses.create', 'excuses.create_general'))
+                        <a class="mobile-back-btn d-md-none" href="{{ route('excuses') }}" aria-label="Back to Excuses">
+                            <x-back-arrow />
+                        </a>
+                    @endif
                     <img src="{{ asset('images/logo.png') }}" class="sf-mobile-crest" alt="School logo">
                     <div class="sf-topbar-title">{{ $resolvedPageTitle }}</div>
                 </div>

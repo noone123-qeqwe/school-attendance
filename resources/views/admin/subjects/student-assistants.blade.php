@@ -3,6 +3,7 @@
 @section('title', 'Student Assistants · ' . $subject->code)
 
 @section('content')
+<x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="saas" />
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg">Student Assistants</h1>
@@ -13,7 +14,6 @@
             @endif
         </p>
     </div>
-    <x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="saas" />
 </div>
 
 @if($errors->any())
