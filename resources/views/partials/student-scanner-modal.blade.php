@@ -17,7 +17,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             </button>
             <button type="button" id="flipCameraBtn" data-action="flip-camera" class="sf-icon-btn" title="Switch Camera" aria-label="Switch Camera" style="display:none;border-radius:50%;">
-                <i class="bi bi-camera-reverse" aria-hidden="true"></i>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 7h3l2-3h8l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/>
+                    <path d="M7 11h10l-2.5-2.5M17 15H7l2.5 2.5"/>
+                </svg>
             </button>
             <button type="button" data-action="close-scanner" class="sf-icon-btn" style="border-radius:50%;" title="{{ $scannerPage ? 'Back to dashboard' : 'Close scanner' }}" aria-label="{{ $scannerPage ? 'Back to dashboard' : 'Close scanner' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
