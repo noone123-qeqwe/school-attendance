@@ -275,6 +275,7 @@
 
         {{-- ── TAB 2: PASSWORD & EMAIL ── --}}
         <section id="tab-security" role="tabpanel" aria-labelledby="parentAccountTab-security" aria-hidden="{{ $initialTab === 'security' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'security' ? 'active' : '' }}">
+            @include('partials.device-usage-settings')
             <div style="margin-bottom:14px;">
                 <h2 class="pf-card-title" style="font-size:16px;">Password &amp; Email</h2>
                 <p class="pf-card-sub" style="margin:3px 0 0;">Verify with a one-time email code before updating your sign-in email or password.</p>

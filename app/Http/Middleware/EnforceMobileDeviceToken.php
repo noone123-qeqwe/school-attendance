@@ -16,9 +16,11 @@ class EnforceMobileDeviceToken
             $token = PersonalAccessToken::findToken($request->bearerToken());
             if ($token && in_array($token->name, ['mobile-app', 'mobile-app-temporary', 'mobile-app-personal'], true)) {
                 $personal = $token->name === 'mobile-app-personal';
+                $unregistered = $personal && !\App\Models\AuthorizedLoginDevice::where('user_id', $token->tokenable_id)
+                    ->where('api_token_id', $token->id)->exists();
                 $minutes = max(1, (int) config('device_usage.'.($personal ? 'personal' : 'temporary').'_idle_minutes'));
                 $last = $token->last_used_at ?? $token->created_at;
-                if ($token->name === 'mobile-app' || !$last || $last->lte(now()->subMinutes($minutes))
+                if ($unregistered || $token->name === 'mobile-app' || !$last || $last->lte(now()->subMinutes($minutes))
                     || ($token->expires_at && $token->expires_at->isPast())) {
                     $token->delete();
                     return response()->json(['message' => 'Please sign in again.', 'code' => 'SESSION_EXPIRED'], 401)

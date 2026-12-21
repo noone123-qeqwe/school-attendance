@@ -2,34 +2,147 @@
     'use strict';
     var dialog = document.getElementById('deviceUsageDialog');
     if (!dialog) return;
-    var personal = dialog.querySelector('.device-usage-personal');
-    var form = dialog.querySelector('form');
-    if (dialog.dataset.retry === '1') form.querySelector('[value="personal"]').checked = true;
-    function update() {
-        var selected = form.querySelector('[name="mode"]:checked')?.value === 'personal';
-        personal.hidden = !selected;
-        personal.querySelectorAll('input').forEach(function (input) {
-            input.disabled = !selected;
-            if (!selected) input.value = input.type === 'password' ? '' : input.value;
-            if (!selected && input.type === 'checkbox') input.checked = false;
-        });
+    const form = dialog.querySelector('form');
+    const list = dialog.querySelector('[data-device-list]');
+    const error = dialog.querySelector('[data-device-error]');
+    const authorize = dialog.querySelector('[data-authorize]');
+    const submit = form.querySelector('[type=submit]');
+    const close = dialog.querySelector('[data-close]');
+    const csrf = form.elements._token.value;
+    let saving = false;
+    let revokeId = null;
+    let current = null;
+
+    function showError(message) {
+        error.textContent = message;
+        error.hidden = false;
     }
+
+    function showForm(device) {
+        revokeId = device?.id || null;
+        form.reset();
+        form.hidden = false;
+        list.hidden = authorize.hidden = error.hidden = true;
+        form.querySelector('[data-name]').hidden = form.elements.label.disabled = !!device;
+        form.querySelector('[data-confirm]').textContent = device
+            ? 'Revoke “' + device.label + '”? ' + (device.id === current
+                ? 'You’ll be signed out of this browser.' : 'That browser will need to sign in again.')
+            : 'This won’t change your attendance device.';
+        submit.textContent = device ? 'Revoke device' : 'Authorize browser';
+        close.textContent = 'Cancel';
+        (device ? form.elements.password : form.elements.label).focus();
+    }
+
+    async function loadDevices() {
+        list.hidden = false;
+        list.textContent = 'Checking devices…';
+        authorize.hidden = true;
+        try {
+            const response = await fetch(dialog.dataset.list, { cache: 'no-store', headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error();
+            const data = await response.json();
+            current = data.current;
+            list.textContent = data.devices.length ? '' : 'No authorized devices yet.';
+            for (const device of data.devices) {
+                const row = document.createElement('div');
+                row.className = 'device-usage-list-item';
+                const name = document.createElement('div');
+                name.textContent = device.label;
+                const seen = document.createElement('small');
+                seen.textContent = (device.id === current ? 'This browser · ' : '') +
+                    'Last used ' + new Date(device.last_used_at).toLocaleDateString();
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'device-secondary';
+                button.textContent = 'Revoke';
+                button.setAttribute('aria-label', 'Revoke ' + device.label);
+                button.addEventListener('click', () => showForm(device));
+                name.append(seen);
+                row.append(name, button);
+                list.append(row);
+            }
+            authorize.hidden = !!current;
+        } catch {
+            list.textContent = 'Could not load your devices. Close and reopen to retry.';
+        }
+    }
+
     function open() {
         if (dialog.open) return;
-        update();
-        if (typeof dialog.showModal === 'function') dialog.showModal();
-        else dialog.setAttribute('open', '');
+        dialog.showModal();
+        loadDevices();
     }
-    form.addEventListener('change', update);
-    document.addEventListener('click', function (event) {
+    authorize.addEventListener('click', () => showForm(null));
+    close.addEventListener('click', () => {
+        if (form.hidden) return dialog.close();
+        form.reset();
+        form.hidden = error.hidden = true;
+        close.textContent = 'Close';
+        list.hidden = false;
+        authorize.hidden = !!current;
+    });
+    dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+    dialog.addEventListener('close', () => {
+        form.reset();
+        form.hidden = error.hidden = true;
+        close.textContent = 'Close';
+        list.textContent = '';
+    });
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (saving) return;
+        saving = submit.disabled = close.disabled = true;
+        error.hidden = true;
+        const password = form.elements.password.value;
+        form.elements.password.value = '';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20000);
+        try {
+            const signed = revokeId ? null : await window.LoginDevice.proof(dialog.dataset.challenge, 'authorize', csrf, controller.signal);
+            if (!revokeId && !signed) {
+                showError('Use HTTPS and enable browser storage to authorize this device.');
+                return;
+            }
+            const response = await fetch(revokeId ? dialog.dataset.list + '/' + revokeId : form.action, {
+                method: revokeId ? 'DELETE' : 'POST', credentials: 'same-origin', signal: controller.signal,
+                headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(revokeId ? { password } : { password, label: form.elements.label.value, ...signed })
+            });
+            if (response.status === 401 || response.status === 419) return endLocalSession();
+            const data = await response.json();
+            if (!response.ok) {
+                showError(response.status === 429 ? 'Too many attempts. Try again in a minute.' :
+                    data.message || 'Check your password and try again.');
+                return;
+            }
+            if (data.signed_out) return endLocalSession();
+            if (revokeId) {
+                close.textContent = 'Close';
+                form.hidden = true;
+                await loadDevices();
+            } else {
+                window.studentSettingsRememberReturn?.();
+                location.reload();
+            }
+        } catch {
+            showError('Could not confirm this change. Check your connection and browser storage, then try again.');
+        } finally {
+            clearTimeout(timeout);
+            saving = submit.disabled = close.disabled = false;
+        }
+    });
+    document.addEventListener('click', event => {
         if (event.target.closest('[data-device-usage-open]')) {
             event.preventDefault();
             open();
         }
     });
-    // Escape keeps the already active temporary session.
-    update();
-    if (dialog.dataset.prompt === '1') open();
+    if (dialog.dataset.prompt === '1') {
+        const url = new URL(location.href);
+        url.searchParams.delete('manage_devices');
+        history.replaceState(history.state, '', url);
+        open();
+    }
 
     var lastSent = Date.now();
     var expiryTimer;
@@ -41,11 +154,12 @@
                 return response.json();
             }).then(function (status) {
                 if (String(status.user_id) !== dialog.dataset.accountId) throw new Error('Account changed');
+                if (!saving && status.mode !== dialog.dataset.mode) return location.reload();
                 document.documentElement.style.visibility = '';
                 expiryTimer = setTimeout(function () {
-                    document.documentElement.style.visibility = 'hidden';
+                    if (status.remaining_seconds <= 60) document.documentElement.style.visibility = 'hidden';
                     checkSession();
-                }, Math.max(1000, status.remaining_seconds * 1000 + 250));
+                }, Math.max(1000, Math.min(60000, status.remaining_seconds * 1000 + 250)));
             }).catch(function () {
                 endLocalSession();
             });
@@ -56,7 +170,7 @@
         else checkSession();
     });
     function activity(event) {
-        if (!event.isTrusted || document.visibilityState !== 'visible' || Date.now() - lastSent < 60000) return;
+        if (saving || !event.isTrusted || document.visibilityState !== 'visible' || Date.now() - lastSent < 60000) return;
         var token = document.querySelector('meta[name="csrf-token"]')?.content;
         if (!token) return;
         lastSent = Date.now();

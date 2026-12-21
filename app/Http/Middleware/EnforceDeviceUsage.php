@@ -6,7 +6,6 @@ use App\Services\DeviceUsageService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnforceDeviceUsage
@@ -17,12 +16,9 @@ class EnforceDeviceUsage
         $guard = Auth::guard('web');
         $user = $guard->user();
         if ($user) {
-            // A legacy remember cookie alone cannot opt a device into personal use.
+            // Retire the old account-wide recaller. Resume now requires the browser key.
             if ($guard->viaRemember()) {
-                if (!hash_equals((string) $user->getAuthIdentifier(), (string) $request->cookie(DeviceUsageService::PERSONAL_COOKIE, ''))) {
-                    return $this->endSession($request);
-                }
-                $usage->restorePersonal($request);
+                return $this->endSession($request);
             } elseif (!$request->session()->has('device_usage.mode')) {
                 $usage->startTemporary($request);
             }
@@ -50,15 +46,7 @@ class EnforceDeviceUsage
 
     private function endSession(Request $request): Response
     {
-        $guard = Auth::guard('web');
-        if ($guard->viaRemember() || $request->session()->get('device_usage.remember')) {
-            $guard->logout();
-        } else {
-            $guard->logoutCurrentDevice();
-        }
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-        Cookie::queue(Cookie::forget(DeviceUsageService::PERSONAL_COOKIE));
+        app(DeviceUsageService::class)->logout($request);
         $headers = ['Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0', 'Clear-Site-Data' => '"cache"'];
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['message' => 'Your session expired. Please sign in again.', 'code' => 'SESSION_EXPIRED'], 401, $headers);

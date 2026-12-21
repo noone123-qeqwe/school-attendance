@@ -32,7 +32,7 @@ class WebAuthnController extends Controller
     public function registerOptions(Request $request, WebauthnService $webauthn): JsonResponse
     {
         if ($request->session()->get('device_usage.mode') !== 'personal') {
-            return response()->json(['success' => false, 'message' => 'Choose Personal Device before registering a credential.'], 403);
+            return response()->json(['success' => false, 'message' => 'Authorize this browser in Settings before registering a credential.'], 403);
         }
         $request->session()->forget('webauthn');
         $user = Auth::user();
@@ -44,7 +44,7 @@ class WebAuthnController extends Controller
     public function register(Request $request, WebauthnService $webauthn, BiometricAuthenticationLogService $audit): JsonResponse
     {
         if ($request->session()->get('device_usage.mode') !== 'personal') {
-            return response()->json(['success' => false, 'message' => 'Choose Personal Device before registering a credential.'], 403);
+            return response()->json(['success' => false, 'message' => 'Authorize this browser in Settings before registering a credential.'], 403);
         }
         $user = Auth::user();
 
@@ -1247,12 +1247,9 @@ class WebAuthnController extends Controller
 
     private function completeAuthenticatedLogin(Request $request, User $user, ?string $qrToken = null): string
     {
-        Auth::login($user, false);
-        $request->session()->regenerate();
+        app(DeviceUsageService::class)->login($request, $user);
         $request->session()->put('user_role', $user->role);
         $request->session()->put('login_timestamp', now()->toString());
-
-        app(DeviceUsageService::class)->startTemporary($request);
 
         if ($user->ensurePasswordChangeRequired()) {
             return route('password.change.form');

@@ -212,11 +212,7 @@ class PTController extends Controller
 
         $authenticated = $resolution['status'] === 'ok' && $user !== null;
         if ($authenticated) {
-            Auth::login($user, false);
-        }
-
-        if ($authenticated) {
-
+            app(DeviceUsageService::class)->login($request, $user);
             $lockoutService->clearForUser($user, $identifier);
 
             Log::info('Login successful', [
@@ -224,8 +220,6 @@ class PTController extends Controller
                 'role' => $user->role,
             ]);
 
-            $request->session()->regenerate();
-            app(DeviceUsageService::class)->startTemporary($request);
             $user->rememberStarterPasswordStatus(User::isSharedStarterPlaintext($password), $request);
             $request->session()->put('user_role', $user->role);
             $request->session()->put('login_timestamp', now()->toString());
@@ -323,10 +317,7 @@ class PTController extends Controller
 
     public function logout(Request $request)
     {
-        Auth::guard('web')->logout();
-        \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget(DeviceUsageService::PERSONAL_COOKIE));
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        app(DeviceUsageService::class)->logout($request);
         return redirect()->route('login')->with('clear_login_hints', true)
             ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0')
             ->header('Clear-Site-Data', '"cache"');

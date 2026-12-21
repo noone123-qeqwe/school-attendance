@@ -55,7 +55,7 @@ class DeviceBindingController extends Controller
     {
         $user = $request->user();
         if ($request->session()->get('device_usage.mode') !== 'personal') {
-            $message = 'Choose Personal Device before registering this device for attendance.';
+            $message = 'Authorize this browser in Settings before registering this device for attendance.';
             return $request->expectsJson() ? response()->json(['success' => false, 'message' => $message], 403) : back()->with('error', $message);
         }
         $request->validate(['password' => 'required|string|max:1024']);

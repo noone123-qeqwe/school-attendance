@@ -272,6 +272,7 @@
 
     <!-- RIGHT: Update Security -->
     <div class="col-lg-5">
+        @include('partials.device-usage-settings')
         <div class="adm-info-card">
             <div class="adm-info-card-head">
                 <div class="adm-info-card-icon"><i class="bi bi-shield-lock-fill"></i></div>

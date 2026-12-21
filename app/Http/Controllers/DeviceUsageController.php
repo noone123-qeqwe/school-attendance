@@ -2,58 +2,97 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuthorizedLoginDevice;
 use App\Services\DeviceUsageService;
+use App\Services\LoginDeviceProof;
+use App\Support\SettingsNavigation;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class DeviceUsageController extends Controller
 {
     public function show(Request $request)
     {
-        $request->session()->put('device_usage.prompt', true);
-        return redirect()->route('home');
+        return redirect()->route(SettingsNavigation::accountRoute($request->user()), ['manage_devices' => 1]);
     }
 
-    public function choose(Request $request, DeviceUsageService $usage)
+    public function challenge(Request $request, LoginDeviceProof $proof): JsonResponse
+    {
+        $purpose = match ($request->route()->getName()) {
+            'device.usage.challenge' => 'authorize',
+            'api.device.challenge' => 'api',
+            default => $request->input('purpose') === 'resume' ? 'resume' : 'recognize',
+        };
+        return $this->response(['challenge' => $proof->challenge($request, $purpose)]);
+    }
+
+    public function recognize(Request $request, LoginDeviceProof $proof): JsonResponse
+    {
+        $ticket = $proof->recognize($request);
+        return $this->response(['ticket' => $ticket, 'expires_in' => LoginDeviceProof::TICKET_SECONDS]);
+    }
+
+    public function resume(Request $request, LoginDeviceProof $proof, DeviceUsageService $usage): JsonResponse
+    {
+        $pem = $proof->verify($request, 'resume');
+        $user = $pem ? $usage->resume($request, $pem) : null;
+        if (!$user) {
+            Cookie::queue(Cookie::forget(DeviceUsageService::PERSONAL_COOKIE));
+            return $this->response(['resumed' => false]);
+        }
+        $url = $user->isAdmin() ? route('admin.2fa.form') : SettingsNavigation::dashboardUrl($user);
+        return $this->response(['resumed' => true, 'redirect' => $url]);
+    }
+
+    public function devices(Request $request): JsonResponse
+    {
+        return $this->response([
+            'current' => $request->session()->get('device_usage.device_id'),
+            'devices' => AuthorizedLoginDevice::forAccount($request->user())
+                ->latest('last_used_at')->get(['id', 'label', 'last_used_at', 'created_at']),
+        ]);
+    }
+
+    public function authorizeBrowser(Request $request, LoginDeviceProof $proof, DeviceUsageService $usage): JsonResponse
     {
         $data = $request->validate([
-            'mode' => ['required', 'in:temporary,personal'],
-            'remember' => ['sometimes', 'boolean'],
-            'password' => ['nullable', 'string', 'max:1024'],
+            'password' => ['required', 'string', 'max:1024', 'current_password:web'],
+            'label' => ['required', 'string', 'max:64'],
         ]);
-        $user = $request->user();
-        if ($data['mode'] === 'personal') {
-            if (!$usage->recentlyAuthenticated($request)
-                && (!is_string($data['password'] ?? null) || !Hash::check($data['password'], $user->password))) {
-                return back()->withErrors(['password' => 'Confirm your account password to use a personal device.'], 'deviceUsage')
-                    ->with('device_usage_retry', true);
-            }
-            $remember = $request->boolean('remember');
-            // The persistent cookie is issued only after this explicit choice.
-            if ($remember) {
-                Auth::guard('web')->setRememberDuration(max(1, (int) config('device_usage.remember_days')) * 1440);
-                Auth::guard('web')->login($user, true);
-                Cookie::queue(DeviceUsageService::PERSONAL_COOKIE, (string) $user->getAuthIdentifier(), max(1, (int) config('device_usage.remember_days')) * 1440, null, null, config('session.secure'), true, false, 'lax');
-            } else {
-                $this->endRememberedLogin($request);
-                Auth::guard('web')->login($user, false);
-                Cookie::queue(Cookie::forget(DeviceUsageService::PERSONAL_COOKIE));
-            }
-            $request->session()->regenerate();
-            $request->session()->put('device_usage', [
-                'mode' => 'personal', 'authenticated_at' => now()->timestamp,
-                'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => $remember,
-            ]);
-        } else {
-            $this->endRememberedLogin($request);
-            Auth::guard('web')->login($user, false);
-            $request->session()->regenerate();
-            $usage->startTemporary($request);
-            $request->session()->put('device_usage.prompt', false);
+        $pem = $proof->verify($request, 'authorize');
+        if (!$pem) {
+            return $this->response(['message' => 'Could not verify this browser. Please try again.'], 422);
         }
-        return redirect()->back(303)->with('success', 'Device preference updated.');
+        $device = AuthorizedLoginDevice::forAccount($request->user())->firstOrNew([
+            'user_id' => $request->user()->id,
+            'key_id' => hash('sha256', $pem),
+        ]);
+        $device->label = $data['label'];
+        $device->public_key = $pem;
+        $request->session()->regenerate(true);
+        // Authorization enables the checkbox for future logins. It never opts in for the user.
+        $usage->startPersonal($request, $device);
+        return $this->response(['mode' => 'personal', 'remember' => false]);
+    }
+
+    public function revoke(Request $request, string $device, DeviceUsageService $usage): JsonResponse
+    {
+        $request->validate(['password' => ['required', 'string', 'max:1024', 'current_password:web']]);
+        DB::transaction(function () use ($request, $device) {
+            $record = AuthorizedLoginDevice::forAccount($request->user())->lockForUpdate()->findOrFail($device);
+            if ($record->api_token_id) {
+                PersonalAccessToken::whereKey($record->api_token_id)->where('tokenable_id', $record->user_id)->delete();
+            }
+            $record->delete();
+        });
+        $current = $request->session()->get('device_usage.device_id') === $device;
+        if ($current) {
+            $usage->logout($request);
+        }
+        return $this->response(['signed_out' => $current]);
     }
 
     public function activity(Request $request, DeviceUsageService $usage)
@@ -62,21 +101,18 @@ class DeviceUsageController extends Controller
         return response()->noContent()->header('Cache-Control', 'private, no-store');
     }
 
-    private function endRememberedLogin(Request $request): void
+    public function status(Request $request, DeviceUsageService $usage): JsonResponse
     {
-        if ($request->session()->get('device_usage.remember')) {
-            Auth::guard('web')->logout();
-        } else {
-            Auth::guard('web')->logoutCurrentDevice();
-        }
-    }
-
-    public function status(Request $request, DeviceUsageService $usage)
-    {
-        return response()->json([
+        return $this->response([
             'user_id' => $request->user()->getAuthIdentifier(),
             'mode' => $request->session()->get('device_usage.mode', 'temporary'),
+            'remember' => (bool) $request->session()->get('device_usage.remember', false),
             'remaining_seconds' => $usage->remainingSeconds($request),
-        ])->header('Cache-Control', 'private, no-store');
+        ]);
+    }
+
+    private function response(array $data, int $status = 200): JsonResponse
+    {
+        return response()->json($data, $status)->header('Cache-Control', 'private, no-store');
     }
 }

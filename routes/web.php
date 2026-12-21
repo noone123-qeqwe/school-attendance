@@ -15,8 +15,8 @@ Route::post('/webauthn/login', [App\Http\Controllers\WebAuthnController::class, 
 Route::post('/webauthn/face-login-options', [App\Http\Controllers\WebAuthnController::class, 'faceLoginOptions'])->middleware('throttle:webauthn.options')->block(10, 10)->name('webauthn.face.options');
 Route::post('/webauthn/face-login-chunk', [App\Http\Controllers\WebAuthnController::class, 'faceLoginChunk'])->middleware('throttle:120,1,face-login-chunk')->name('webauthn.face.chunk');
 Route::post('/webauthn/face-login', [App\Http\Controllers\WebAuthnController::class, 'faceLogin'])->middleware('throttle:login')->block(10, 10)->name('webauthn.face.login');
-Route::post('/webauthn/setup-options', function () { return response()->json(['success' => false, 'message' => 'Sign in, choose Personal Device, then register a credential in Settings.'], 403); })->middleware(['throttle:login', 'bot.protect:honeypot'])->block(10, 10)->name('webauthn.setup.options');
-Route::post('/webauthn/setup-register', function () { return response()->json(['success' => false, 'message' => 'Sign in, choose Personal Device, then register a credential in Settings.'], 403); })->middleware('throttle:login')->block(10, 10)->name('webauthn.setup.register');
+Route::post('/webauthn/setup-options', function () { return response()->json(['success' => false, 'message' => 'Sign in, authorize this browser, then register a credential in Settings.'], 403); })->middleware(['throttle:login', 'bot.protect:honeypot'])->block(10, 10)->name('webauthn.setup.options');
+Route::post('/webauthn/setup-register', function () { return response()->json(['success' => false, 'message' => 'Sign in, authorize this browser, then register a credential in Settings.'], 403); })->middleware('throttle:login')->block(10, 10)->name('webauthn.setup.register');
 Route::post('/webauthn/native-biometric-login', [App\Http\Controllers\WebAuthnController::class, 'nativeBiometricLogin'])->middleware('throttle:login')->name('webauthn.native.login');
 
 
@@ -343,6 +343,12 @@ Route::middleware('guest')->group(function () {
             ->header('Expires', '0');
     })->name('login');
     Route::post('/login', [PTController::class, 'login'])->middleware(['throttle:login', 'bot.protect'])->name('login.submit');
+    Route::controller(App\Http\Controllers\DeviceUsageController::class)->prefix('login/device')
+        ->middleware('throttle:60,1,login-device')->group(function () {
+            Route::post('challenge', 'challenge')->name('login.device.challenge');
+            Route::post('recognize', 'recognize')->name('login.device.recognize');
+            Route::post('resume', 'resume')->block(10, 10)->name('login.device.resume');
+        });
     Route::get('/csrf-token', function () {
         return response()->json(['token' => csrf_token()], 200, [
             'Cache-Control' => 'private, no-store, max-age=0',
@@ -373,7 +379,14 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [PTController::class, 'logout'])->name('logout');
     Route::get('/device-usage', [App\Http\Controllers\DeviceUsageController::class, 'show'])->name('device.usage.show');
-    Route::post('/device-usage', [App\Http\Controllers\DeviceUsageController::class, 'choose'])->middleware('throttle:20,1')->name('device.usage.choose');
+    Route::controller(App\Http\Controllers\DeviceUsageController::class)->prefix('device-usage')
+        ->middleware(['admin.ip', 'admin.2fa'])->group(function () {
+            Route::get('devices', 'devices')->middleware('throttle:30,1,devices')->name('device.usage.devices');
+            Route::post('challenge', 'challenge')->middleware('throttle:15,1,device-proof')->name('device.usage.challenge');
+            Route::post('/', 'authorizeBrowser')->middleware('throttle:5,1,device-manage')->block(10, 10)->name('device.usage.choose');
+            Route::delete('devices/{device}', 'revoke')->whereUuid('device')
+                ->middleware('throttle:5,1,device-manage')->block(10, 10)->name('device.usage.revoke');
+        });
     Route::post('/device-usage/activity', [App\Http\Controllers\DeviceUsageController::class, 'activity'])->middleware('throttle:60,1')->name('device.usage.activity');
     Route::get('/device-usage/status', [App\Http\Controllers\DeviceUsageController::class, 'status'])->middleware('throttle:60,1')->name('device.usage.status');
     Route::get('/student/pending-approval', function () {

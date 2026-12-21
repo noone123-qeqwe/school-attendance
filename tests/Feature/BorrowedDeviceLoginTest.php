@@ -13,6 +13,7 @@ use Tests\TestCase;
 class BorrowedDeviceLoginTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\SignsLoginDeviceChallenges;
 
     private function account(int $number, string $role = 'student'): User
     {
@@ -40,7 +41,8 @@ class BorrowedDeviceLoginTest extends TestCase
         $student = $this->account(1);
         $teacher = $this->account(2, 'teacher');
         $this->signIn($student, 1)->assertRedirect()->assertSessionHas('device_usage.mode', 'temporary')
-            ->assertSessionHas('device_usage.prompt', true)->assertCookieMissing(auth()->getRecallerName());
+            ->assertSessionHas('device_usage.prompt', false)->assertCookieMissing(auth()->getRecallerName())
+            ->assertCookieExpired(\App\Services\DeviceUsageService::PERSONAL_COOKIE);
         $this->assertAuthenticatedAs($student);
         $this->assertDatabaseCount('device_bindings', 0);
         $this->getJson(route('device.usage.status'))->assertOk()->assertJsonPath('user_id', $student->id)
@@ -60,9 +62,9 @@ class BorrowedDeviceLoginTest extends TestCase
         $this->signIn($user, 1)->assertRedirect();
         $this->getJson(route('webauthn.register.options'))->assertForbidden();
         $this->postJson(route('device.bind'), ['password' => 'Password!1'])->assertForbidden();
-        $this->post(route('device.usage.choose'), ['mode' => 'personal', 'remember' => true])
-            ->assertSessionHas('device_usage.mode', 'personal')
-            ->assertCookie(auth()->getRecallerName());
+        $this->postJson(route('device.usage.choose'), ['mode' => 'personal', 'remember' => true])
+            ->assertUnprocessable()->assertSessionHas('device_usage.mode', 'temporary');
+        $this->authorizeBrowser('Password!1');
         $this->assertDatabaseCount('device_bindings', 0);
         $this->assertDatabaseCount('biometric_credentials', 0);
         $this->getJson(route('webauthn.register.options'))->assertOk();
@@ -76,12 +78,13 @@ class BorrowedDeviceLoginTest extends TestCase
         $user = $this->account(1);
         $this->signIn($user, 1)->assertRedirect();
         $this->travel(6)->minutes();
-        $this->from('/home')->post(route('device.usage.choose'), ['mode' => 'personal', 'remember' => true])
-            ->assertSessionHasErrorsIn('deviceUsage', 'password')->assertSessionHas('device_usage.mode', 'temporary');
-        $this->post(route('device.usage.choose'), ['mode' => 'personal', 'password' => 'wrong'])
-            ->assertSessionHasErrorsIn('deviceUsage', 'password');
-        $this->post(route('device.usage.choose'), ['mode' => 'personal', 'password' => 'Password!1'])
-            ->assertSessionHas('device_usage.mode', 'personal')->assertCookieMissing(auth()->getRecallerName());
+        $this->postJson(route('device.usage.choose'), ['mode' => 'personal', 'remember' => true])
+            ->assertJsonValidationErrors('password')->assertSessionHas('device_usage.mode', 'temporary');
+        $this->postJson(route('device.usage.choose'), ['label' => 'Phone', 'password' => 'wrong'])
+            ->assertJsonValidationErrors('password');
+        $this->postJson(route('device.usage.choose'), ['label' => 'Phone', 'password' => 'Password!1'])
+            ->assertUnprocessable()->assertSessionHas('device_usage.mode', 'temporary');
+        $this->authorizeBrowser('Password!1');
     }
 
     public function test_idle_expiration_cannot_be_extended_by_status_polling(): void
@@ -118,6 +121,10 @@ class BorrowedDeviceLoginTest extends TestCase
     public function test_api_tokens_start_temporary_and_expire_and_personal_requires_password(): void
     {
         $user = $this->account(1);
+        $key = $this->deviceKey();
+        $this->actingAs($user)->authorizeBrowser('Password!1', $key);
+        $this->post(route('logout'));
+        Auth::forgetGuards();
         $login = $this->postJson('/api/login', ['identifier' => $user->email, 'password' => 'Password!1'])
             ->assertOk()->assertJsonPath('device_usage', 'temporary');
         $token = $login->json('token');
@@ -125,7 +132,11 @@ class BorrowedDeviceLoginTest extends TestCase
         Auth::forgetGuards();
         $this->withToken($token)->postJson('/api/device-usage', ['mode' => 'personal', 'password' => 'wrong'])->assertForbidden();
         Auth::forgetGuards();
-        $personal = $this->withToken($token)->postJson('/api/device-usage', ['mode' => 'personal', 'password' => 'Password!1'])
+        $this->withToken($token)->postJson('/api/device-usage', ['mode' => 'personal', 'password' => 'Password!1'])->assertForbidden();
+        Auth::forgetGuards();
+        $proof = $this->deviceProof($key, 'api');
+        Auth::forgetGuards();
+        $personal = $this->withToken($token)->postJson('/api/device-usage', $proof + ['mode' => 'personal', 'password' => 'Password!1'])
             ->assertOk()->assertJsonPath('device_usage', 'personal')->json('token');
         $this->assertNotSame($token, $personal);
         Auth::forgetGuards();

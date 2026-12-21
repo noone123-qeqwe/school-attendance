@@ -183,6 +183,7 @@
 
         <!-- ── PANEL 2: PASSWORD & EMAIL ── -->
         <div id="tab-credentials" class="spanel">
+            @include('partials.device-usage-settings')
             <div class="ts-account-shortcuts" id="teacherCredentialShortcuts" hidden>
                 <article class="ts-account-shortcut">
                     <span class="ts-account-shortcut-icon"><i class="bi bi-envelope-at" aria-hidden="true"></i></span>

@@ -19,6 +19,7 @@ use Tests\TestCase;
 class SharedDeviceBiometricTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\SignsLoginDeviceChallenges;
 
     private function student(int $number): User
     {
@@ -122,7 +123,7 @@ class SharedDeviceBiometricTest extends TestCase
         ])->assertForbidden()->assertSessionMissing('webauthn.setup_user_id');
         $this->assertAuthenticatedAs($two);
         $this->getJson(route('webauthn.register.options'))->assertForbidden();
-        $this->post(route('device.usage.choose'), ['mode' => 'personal'])->assertRedirect();
+        $this->authorizeBrowser('Fixture!1232');
         $this->getJson(route('webauthn.register.options'))->assertOk()->assertSessionHas('webauthn.register_challenge');
         $this->post(route('logout'))->assertRedirect(route('login'))->assertSessionMissing('webauthn')
             ->assertSessionMissing('bound_device_hash');
@@ -142,7 +143,7 @@ class SharedDeviceBiometricTest extends TestCase
         $proof = ['current_password' => 'Fixture!1231'] + $consent;
         $this->postJson(route('profile.face.start'), $proof + ['student_id' => $two->id])
             ->assertUnprocessable()->assertJsonValidationErrors('student_id');
-        $this->post(route('device.usage.choose'), ['mode' => 'personal'])->assertRedirect();
+        $this->authorizeBrowser('Fixture!1231');
         $this->withCookie(config('session.cookie'), app('session')->getId());
         $this->postJson(route('webauthn.register'), $proof + ['user_id' => $two->id])
             ->assertUnprocessable()->assertJsonValidationErrors('user_id');

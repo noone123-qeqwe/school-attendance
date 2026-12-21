@@ -2150,6 +2150,11 @@ html.login-page .login-footer { flex-shrink: 0; }
 .login-page .login-recovery-row button { color: #f1a9b7; }
 .login-page .glass-remember-label { color: #e3d6d8; }
 .login-page .glass-remember-check { accent-color: #d58a9c; }
+.login-page .login-forgot-row { flex-wrap: nowrap; }
+#loginDeviceChoice { flex: 1; min-width: 0; }
+#loginDeviceChoice [hidden] { display: none !important; }
+#temporarySession { white-space: normal; cursor: default; text-wrap: pretty; }
+.login-page .login-forgot-row .glass-forgot-link { flex-shrink: 0; }
 .login-page .glass-btn-primary {
     min-height: 44px;
     border-radius: 10px;

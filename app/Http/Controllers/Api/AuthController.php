@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\Auth\ResolveAuthenticatedUserAction;
 use App\Http\Controllers\Controller;
+use App\Models\AuthorizedLoginDevice;
+use App\Services\LoginDeviceProof;
 use App\Models\User;
 use App\Models\Otp;
 use App\Services\AccountLockoutService;
@@ -337,7 +339,7 @@ class AuthController extends Controller
         ], 401);
     }
 
-    public function deviceUsage(Request $request)
+    public function deviceUsage(Request $request, LoginDeviceProof $proof)
     {
         $data = $request->validate([
             'mode' => ['required', 'in:temporary,personal'],
@@ -353,11 +355,32 @@ class AuthController extends Controller
         }
 
         $personal = $data['mode'] === 'personal';
+        $device = null;
+        if ($personal) {
+            $pem = $proof->verify($request, 'api');
+            $device = $pem ? AuthorizedLoginDevice::forAccount($user)->where('key_id', hash('sha256', $pem))->first() : null;
+            if (!$device) {
+                return response()->json(['message' => 'Authorize this device in Settings first.'], 403)
+                    ->header('Cache-Control', 'private, no-store');
+            }
+        }
         $expiry = $personal
             ? now()->addDays(max(1, (int) config('device_usage.remember_days')))
             : now()->addHours(max(1, (int) config('device_usage.temporary_max_hours')));
-        $replacement = $user->createToken($personal ? 'mobile-app-personal' : 'mobile-app-temporary', $token->abilities, $expiry);
-        $token->delete();
+        if (!$personal && $token->expires_at && $token->expires_at->lt($expiry)) {
+            $expiry = $token->expires_at;
+        }
+        $replacement = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $token, $device, $expiry) {
+            $replacement = $user->createToken($device ? 'mobile-app-personal' : 'mobile-app-temporary', $token->abilities, $expiry);
+            if ($device) {
+                $row = AuthorizedLoginDevice::forAccount($user)->lockForUpdate()->findOrFail($device->id);
+                $row->api_token_id = $replacement->accessToken->id;
+                $row->last_used_at = now();
+                $row->save();
+            }
+            $token->delete();
+            return $replacement;
+        });
         return response()->json(['token' => $replacement->plainTextToken, 'device_usage' => $data['mode']], 200)
             ->header('Cache-Control', 'private, no-store');
     }
@@ -367,17 +390,14 @@ class AuthController extends Controller
         /** @var \Laravel\Sanctum\PersonalAccessToken|\Laravel\Sanctum\TransientToken|null $token */
         $token = $request->user()?->currentAccessToken();
         if ($token instanceof \Laravel\Sanctum\TransientToken) {
-            Auth::guard('web')->logout();
+            if ($request->hasSession()) {
+                app(\App\Services\DeviceUsageService::class)->logout($request);
+            }
             $sanctumGuard = Auth::guard('sanctum');
             if (method_exists($sanctumGuard, 'forgetUser')) {
                 $sanctumGuard->forgetUser();
             }
             Auth::shouldUse(config('auth.defaults.guard', 'web'));
-
-            if ($request->hasSession()) {
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-            }
         } elseif ($token) {
             $token->delete();
         }

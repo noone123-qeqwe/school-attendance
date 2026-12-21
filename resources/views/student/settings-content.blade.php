@@ -481,6 +481,8 @@
             </span>
         </div>
 
+        @include('partials.device-usage-settings')
+
         <div id="deviceLockedAlert" class="sf-flash is-error" style="display:{{ ($deviceBinding && $deviceBinding->isLocked()) ? 'flex' : 'none' }};justify-content:space-between;flex-wrap:wrap;">
             <div>
                 <strong>Attendance Device Locked</strong>

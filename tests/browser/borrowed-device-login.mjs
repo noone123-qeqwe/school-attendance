@@ -1,7 +1,7 @@
 // Run against an isolated test server with two disposable accounts.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -27,64 +27,102 @@ async function waitFor(read) {
 const profile = mkdtempSync(join(tmpdir(), 'attendance-device-browser-'));
 let browser, socket;
 try {
-    browser = spawn(chrome, ['--headless=new', '--disable-background-networking', '--no-first-run',
-        '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
-        { windowsHide: true, stdio: 'ignore' });
-    const port = await waitFor(() => Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]));
-    const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
-    socket = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
-    let id = 0;
-    const pending = new Map();
-    socket.onmessage = event => {
-        const msg = JSON.parse(event.data);
-        if (msg.method === 'Network.responseReceived' && msg.params.response.url.includes('/device-usage/')) {
-            console.log('Device usage response:', msg.params.response.status, new URL(msg.params.response.url).pathname);
-        }
-        if (msg.method === 'Runtime.exceptionThrown') console.error('Browser exception:', msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-        if (pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+    let command, evaluate;
+    async function launch() {
+        browser = spawn(chrome, ['--headless=new', '--disable-background-networking', '--no-first-run',
+            '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
+            { windowsHide: true, stdio: 'ignore' });
+        const port = await waitFor(async () => {
+            const value = Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+            return (await fetch('http://127.0.0.1:' + value + '/json/version')).ok && value;
+        });
+        const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+        socket = new WebSocket(target.webSocketDebuggerUrl);
+        await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+        let id = 0;
+        const pending = new Map();
+        socket.onmessage = event => {
+            const msg = JSON.parse(event.data);
+            if (msg.method === 'Network.responseReceived' && msg.params.response.url.includes('/device-usage/')) {
+                console.log('Device usage response:', msg.params.response.status, new URL(msg.params.response.url).pathname);
+            }
+            if (msg.method === 'Runtime.exceptionThrown') console.error('Browser exception:', msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+            if (pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+        };
+        command = (method, params = {}) => new Promise((resolve, reject) => {
+            const key = ++id;
+            pending.set(key, msg => msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result));
+            socket.send(JSON.stringify({ id: key, method, params }));
+        });
+        evaluate = async expression => {
+            const result = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+            if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+            return result.result.value;
+        };
+        await command('Network.enable');
+        await command('Network.setBlockedURLs', { urls: ['*fonts.googleapis.com*', '*fonts.gstatic.com*', '*cdn.jsdelivr.net*'] });
+        await command('Runtime.enable');
+    }
+    await launch();
+    const go = path => command('Page.navigate', { url: base + path });
+    const ready = selector => waitFor(() => evaluate(`document.readyState === 'complete' && !!document.querySelector(${JSON.stringify(selector)})`));
+    const screenshot = async name => {
+        if (!process.env.DEVICE_TEST_SCREENSHOTS) return;
+        const { data } = await command('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(join(process.env.DEVICE_TEST_SCREENSHOTS, name + '.png'), Buffer.from(data, 'base64'));
     };
-    const command = (method, params = {}) => new Promise((resolve, reject) => {
-        const key = ++id;
-        pending.set(key, msg => msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result));
-        socket.send(JSON.stringify({ id: key, method, params }));
-    });
-    const evaluate = async expression => {
-        const result = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-        if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
-        return result.result.value;
-    };
-    await command('Network.enable');
-    await command('Runtime.enable');
-    const login = async account => {
-        await waitFor(() => evaluate("!!document.getElementById('loginForm')"));
+    const identify = async (account, recognized) => {
+        await ready('#loginForm');
         await evaluate(`(() => {
-            const id = document.getElementById('idInput'), pw = document.getElementById('loginPassword');
-            id.value = ${JSON.stringify(account.identifier)}; id.dispatchEvent(new Event('input', { bubbles: true }));
-            pw.value = ${JSON.stringify(account.password)}; pw.dispatchEvent(new Event('input', { bubbles: true }));
+            const input = document.getElementById('idInput');
+            input.value = ${JSON.stringify(account.identifier)};
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        if (recognized) await ready('#rememberChoice:not([hidden]) input:enabled');
+        else await sleep(950);
+        assert.deepEqual(await evaluate(`(() => {
+            const cb = document.getElementById('rememberDevice');
+            const hint = document.getElementById('temporarySession');
+            const row = document.querySelector('.login-forgot-row');
+            return [!!cb.offsetWidth, cb.checked, cb.disabled, !!hint.offsetWidth, row.scrollWidth <= row.clientWidth + 1,
+                !!localStorage.getItem('attendance_saved_identifier')];
+        })()`), [recognized, false, !recognized, !recognized, true, false]);
+    };
+    const signIn = async (account, mode, remember = false) => {
+        await evaluate(`(() => {
+            if (${remember}) document.getElementById('rememberDevice').click();
+            document.getElementById('loginPassword').value = ${JSON.stringify(account.password)};
             document.getElementById('loginForm').requestSubmit();
         })()`);
-        await waitFor(() => evaluate("!!document.querySelector('#deviceUsageDialog[open]')"));
+        await ready('#deviceUsageDialog[data-mode="' + mode + '"]:not([open])');
+        await verifyCookies(remember);
     };
-    const choose = async personal => {
-        await evaluate(`(() => {
-            const dialog = document.getElementById('deviceUsageDialog');
-            if (${personal}) {
-                dialog.querySelector('[value="personal"]').click();
-                dialog.querySelector('[name="remember"]').checked = true;
-            }
-            dialog.querySelector('form').requestSubmit();
-        })()`);
-        await waitFor(() => evaluate(`document.readyState === 'complete' && !document.querySelector('#deviceUsageDialog[open]') &&
-            document.querySelector('meta[name="device-usage-mode"]')?.content === '${personal ? 'personal' : 'temporary'}'`));
+    const verifyCookies = async remember => {
+        const cookies = (await command('Network.getCookies', { urls: [base] })).cookies;
+        assert.equal(cookies.some(c => c.name === 'attendance_personal_device' && !c.session && c.httpOnly), remember);
+        assert.ok(!cookies.some(c => c.name.startsWith('remember_web_')));
     };
     const logout = async () => {
-        const state = await evaluate(`({ path: location.pathname, confirm: !!document.getElementById('confirmLogoutModalBtn'), form: !!document.getElementById('globalLogoutForm') })`);
-        if (!state.confirm) throw new Error('Logout controls missing: ' + JSON.stringify(state));
         await evaluate("document.getElementById('confirmLogoutModalBtn').click()");
-        await waitFor(() => evaluate("!!document.getElementById('loginForm')"));
+        await ready('#loginForm');
+        await verifyCookies(false);
     };
-    await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true });
+    const manage = async () => {
+        await go('/device-usage');
+        await ready('#deviceUsageDialog[open]');
+        await waitFor(() => evaluate("!!document.querySelector('[data-authorize]:not([hidden]),.device-usage-list-item button')"));
+        assert.ok(await evaluate("document.getElementById('deviceUsageDialog').scrollWidth <= document.getElementById('deviceUsageDialog').clientWidth + 1"));
+    };
+    const confirm = async revoke => evaluate(`(() => {
+        const dialog = document.getElementById('deviceUsageDialog');
+        dialog.querySelector(${JSON.stringify(revoke ? '.device-usage-list-item button' : '[data-authorize]')}).click();
+        const form = dialog.querySelector('form');
+        form.elements.password.value = ${JSON.stringify(accounts[0].password)};
+        if (!${revoke}) form.elements.label.value = 'Test browser';
+        form.requestSubmit();
+    })()`);
+    const size = (width, height) => command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 769 });
+    await size(390, 800);
     await command('Page.navigate', { url: base + '/' });
     await waitFor(() => evaluate("document.readyState === 'complete' && document.getElementById('pwaInstallBanner')?.style.display === 'flex'"));
     await evaluate("window.showPwaGuideModal()");
@@ -93,31 +131,46 @@ try {
     await evaluate("document.getElementById('pwaModalCloseIcon').click()");
     await waitFor(() => evaluate("document.getElementById('pwaIosModal')?.style.display === 'none'"));
     console.log('Mobile install guide keeps the floating banner hidden');
-    for (const [width, height] of [[390, 800], [768, 900], [1366, 768]]) {
-        await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 769 });
-        await command('Page.navigate', { url: base + '/login' });
-        await login(accounts[0]);
-        const layout = await evaluate(`(() => {
-            const dialog = document.getElementById('deviceUsageDialog'), r = dialog.getBoundingClientRect();
-            return { temporary: dialog.querySelector('[value="temporary"]').checked,
-                personal: dialog.querySelector('[value="personal"]').checked,
-                visible: r.width > 0 && r.height > 0, overflow: document.documentElement.scrollWidth > innerWidth,
-                saved: localStorage.getItem('attendance_saved_identifier') };
-        })()`);
-        assert.deepEqual(layout, { temporary: true, personal: false, visible: true, overflow: false, saved: null });
-        await choose(false);
-        let cookies = (await command('Network.getCookies', { urls: [base] })).cookies;
-        assert.ok(!cookies.some(c => c.name.startsWith('remember_web_')));
-        await logout();
-        await login(accounts[1]);
-        await choose(true);
-        cookies = (await command('Network.getCookies', { urls: [base] })).cookies;
-        assert.ok(cookies.some(c => c.name.startsWith('remember_web_')));
-        await logout();
-        cookies = (await command('Network.getCookies', { urls: [base] })).cookies;
-        assert.ok(!cookies.some(c => c.name.startsWith('remember_web_')));
-        console.log(`Borrowed and personal device flows passed at ${width}×${height}`);
+    await go('/login');
+    await identify(accounts[0], false);
+    await signIn(accounts[0], 'temporary');
+    await manage();
+    await screenshot('authorize');
+    await confirm(false);
+    await ready('#deviceUsageDialog[data-mode="personal"]:not([open])');
+    await verifyCookies(false);
+    await logout();
+    for (const [width, height] of [[320, 640], [390, 800], [768, 900], [1366, 768]]) {
+        await size(width, height);
+        await identify(accounts[0], true);
+        await screenshot('personal-' + width);
+        await evaluate("document.getElementById('rememberDevice').click()");
+        await identify(accounts[1], false);
+        await screenshot('borrowed-' + width);
+        console.log('Recognition and identifier change passed at ' + width);
     }
+    await signIn(accounts[1], 'temporary');
+    await logout();
+    await identify(accounts[0], true);
+    await signIn(accounts[0], 'personal');
+    await logout();
+    await identify(accounts[0], true);
+    await signIn(accounts[0], 'personal', true);
+    // A real process restart must keep the non-exportable key and only the opted-in cookie.
+    const closed = once(browser, 'exit');
+    await command('Browser.close');
+    await closed;
+    await launch();
+    await go('/login');
+    await ready('#deviceUsageDialog[data-mode="personal"]');
+    await verifyCookies(true);
+    console.log('Remembered session restored after restarting Chrome.');
+    await manage();
+    await confirm(true);
+    await ready('#loginForm');
+    await verifyCookies(false);
+    await identify(accounts[0], false);
+    console.log('Temporary, authorized, remembered, resumed, and revoked sessions passed.');
 } finally {
     socket?.close();
     if (browser && browser.exitCode === null) { browser.kill(); await once(browser, 'exit').catch(() => {}); }

@@ -11,6 +11,7 @@ use Tests\TestCase;
 class WebAuthnBiometricFlowTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\SignsLoginDeviceChallenges;
 
     private function asPersonal(User $user): self
     {
@@ -235,7 +236,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $two = $this->createStudent('2026-8802', 'other@example.test');
         $setup = function (User $user, string $device, string $rawId) {
             $this->post(route('login.submit'), ['identifier' => $user->email, 'password' => 'StrongStudentPass123!'])->assertRedirect();
-            $this->post(route('device.usage.choose'), ['mode' => 'personal'])->assertRedirect();
+            $this->authorizeBrowser('StrongStudentPass123!');
             $challenge = $this->getJson(route('webauthn.register.options'))->assertOk()->json('challenge');
             $fixture = $this->registrationFixture($challenge, $rawId, $this->createEcKeyPair());
             return $this->postJson(route('webauthn.register'), $fixture + ['current_password' => 'StrongStudentPass123!']);
@@ -284,7 +285,7 @@ class WebAuthnBiometricFlowTest extends TestCase
         $credIdB64Url = $webauthn->base64UrlEncode($rawCredId);
 
         $this->post(route('login.submit'), ['identifier' => $student->email, 'password' => 'StrongStudentPass123!'])->assertRedirect();
-        $this->post(route('device.usage.choose'), ['mode' => 'personal'])->assertRedirect();
+        $this->authorizeBrowser('StrongStudentPass123!');
         $setupOptions = $this->getJson(route('webauthn.register.options'))->assertOk()->json();
 
         $registerClientData = json_encode([

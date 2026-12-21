@@ -342,7 +342,9 @@ if (document.readyState === 'loading') {
         @endif
 
         <!-- Single unified form -->
-        <form method="POST" action="{{ route('login.submit') }}" id="loginForm">
+        <form method="POST" action="{{ route('login.submit') }}" id="loginForm" autocomplete="off"
+              data-device-url="{{ route('login.device.challenge', [], false) }}"
+              data-resume="{{ request()->hasCookie(\App\Services\DeviceUsageService::PERSONAL_COOKIE) ? '1' : '0' }}">
             @csrf
             <input type="hidden" name="device_fingerprint" id="deviceFingerprint">
             <input type="hidden" name="device_key" id="deviceKey">
@@ -361,7 +363,7 @@ if (document.readyState === 'loading') {
                     <input type="text" name="identifier" id="idInput"
                            class="glass-input has-action @error('identifier') is-invalid @enderror"
                            placeholder="e.g. 1234569"
-                           autocomplete="username" autocapitalize="none" spellcheck="false"
+                           autocomplete="off" autocapitalize="none" spellcheck="false"
                            value="{{ old('identifier') }}" required
                            @error('identifier') aria-invalid="true" aria-describedby="identifierError" @enderror>
                     <button type="button" id="clearIdBtn" class="field-clear" aria-label="Clear account" hidden>
@@ -380,7 +382,7 @@ if (document.readyState === 'loading') {
                     <input type="password" name="password" id="loginPassword"
                            class="glass-input has-action @error('password') is-invalid @enderror"
                            placeholder="Enter your password"
-                           required autocomplete="current-password"
+                           required autocomplete="off"
                            @error('password') aria-invalid="true" aria-describedby="passwordError" @enderror>
                     <button type="button" id="toggleLoginPassword" class="eye-toggle" data-toggle-password="loginPassword" aria-controls="loginPassword" aria-label="Show password" title="Show password" aria-pressed="false">
                         <svg class="eye-svg eye-svg--show" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -391,7 +393,14 @@ if (document.readyState === 'loading') {
                     <div class="invalid-feedback-custom" id="passwordError">{{ $message }}</div>
                 @enderror
                 <div class="login-forgot-row">
-                    <span class="glass-remember-label">Temporary session by default</span>
+                    <span id="loginDeviceChoice" aria-live="polite">
+                        <span class="glass-remember-label" id="temporarySession">Temporary session – This device is not recognized.</span>
+                        <label class="glass-remember-label" id="rememberChoice" hidden>
+                            <input type="checkbox" class="glass-remember-check" id="rememberDevice" name="remember" value="1" autocomplete="off" disabled>
+                            Remember me
+                        </label>
+                        <input type="hidden" name="device_ticket" disabled>
+                    </span>
                     <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
                 </div>
             </div>
@@ -600,6 +609,7 @@ if (document.readyState === 'loading') {
 </div>
 
 @include('partials.face-camera-capture-script')
+<script src="{{ asset('js/login-device.js') }}?v={{ filemtime(public_path('js/login-device.js')) }}" @cspNonce defer></script>
 <script src="{{ asset('js/device-passkey-capabilities.js') }}?v={{ filemtime(public_path('js/device-passkey-capabilities.js')) }}" @cspNonce></script>
 <script @cspNonce>
 // Account identifiers are never persisted by the portal.
@@ -617,7 +627,7 @@ function updateAccountBanner() {
 }
 function clearSavedAccount() {
     forgetLoginHints();
-    if (idInput) { idInput.value = ''; idInput.focus(); }
+    if (idInput) { idInput.value = ''; idInput.dispatchEvent(new Event('input')); idInput.focus(); }
     var password = document.getElementById('loginPassword');
     if (password) password.value = '';
     updateAccountBanner();
@@ -2282,7 +2292,7 @@ async function startFaceVerificationLogin(identifier) {
         var devKey = '';
 
         var loginBody = Object.assign({
-            remember: false,
+            ...(window.LoginDevice?.options(resolvedIdentifier) || { remember: false }),
             identifier: resolvedIdentifier,
             student_number: resolvedIdentifier,
             face_challenge: optData.face_challenge.id,
@@ -2489,7 +2499,7 @@ async function performBiometricLogin(studentNumber, opts, password, authenticati
             body: JSON.stringify({
                 credential_id: credentialId,
                 assertion: assertionData,
-                remember: false,
+                ...(window.LoginDevice?.options(studentNumber) || { remember: false }),
                 student_number: studentNumber,
                 identifier: studentNumber,
                 biometric_method: 'device_lock',
