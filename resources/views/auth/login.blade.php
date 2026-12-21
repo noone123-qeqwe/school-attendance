@@ -403,6 +403,13 @@ if (document.readyState === 'loading') {
                     </span>
                     <a href="{{ route('otp.forgot.form') }}" id="forgotPasswordLink" class="glass-forgot-link">Forgot password?</a>
                 </div>
+                <div class="login-device-status" id="loginDeviceStatus" data-device-state="idle" role="status" aria-live="polite" hidden>
+                    <span class="login-device-status-icon" id="loginDeviceStatusIcon" aria-hidden="true"></span>
+                    <div class="login-device-status-copy">
+                        <div class="login-device-status-title" id="loginDeviceStatusTitle"></div>
+                        <div class="login-device-status-desc" id="loginDeviceStatusDesc"></div>
+                    </div>
+                </div>
             </div>
             @include('partials.bot-protection', ['honeypotId' => 'login_website_hp', 'withTurnstile' => true])
             <button type="submit" class="glass-btn glass-btn-primary btn-shine" id="loginSubmitBtn">

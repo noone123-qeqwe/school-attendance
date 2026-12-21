@@ -19,6 +19,7 @@ use App\Services\SemaphoreService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Mockery\MockInterface;
 use Tests\SignsLoginDeviceChallenges;
 use Tests\TestCase;
@@ -732,5 +733,148 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         $summaries = DeviceSecurityEvent::where('user_id', $john->id)->pluck('summary')->implode(' ');
         $this->assertStringNotContainsString($secretCode, $summaries);
         $this->assertStringNotContainsString('JohnPass123!', $summaries);
+    }
+
+    public function test_13_john_logs_out_and_logs_in_again_on_kevins_phone_requires_fresh_mfa_while_kevin_stays_recognized(): void
+    {
+        $kevin = $this->createEnrolledStudent('Kevin Owner', '2026-1018', 'kevin18@gmail.com', '09171118888', 'KevinPass123!');
+        $john = $this->createEnrolledStudent('John Borrower', '2026-1019', 'john19@gmail.com', '09172228888', 'JohnPass123!');
+
+        // Generate recovery codes for John before simulating Kevin's active laptop session.
+        $johnCodes = $this->actingAs($john)->postJson(route('recovery.generate'))->assertOk()->json('codes');
+        $this->post(route('logout'));
+        $this->freshBrowserSession();
+
+        // Kevin authorizes both his phone and a separate laptop (active session on laptop).
+        $kevinPhoneKey = $this->authorizePersonalDevice($kevin, 'KevinPass123!', 'Kevin Phone');
+        $kevinLaptopKey = $this->authorizePersonalDevice($kevin, 'KevinPass123!', 'Kevin Laptop');
+
+        $laptopTicket = $this->recognize($kevinLaptopKey, $kevin->student_number);
+        $laptopLogin = $this->post(route('login.submit'), [
+            'identifier' => $kevin->student_number,
+            'password' => 'KevinPass123!',
+            'device_ticket' => $laptopTicket,
+            'remember' => true,
+        ])->assertRedirect(route('home'));
+        $kevinLaptopSessionId = $laptopLogin->getCookie(config('session.cookie'))->getValue();
+        $handler = app('session')->getHandler();
+        $kevinLaptopPayload = $handler->read($kevinLaptopSessionId);
+
+        // Switch test client to a fresh browser session (Kevin's phone).
+        $this->freshBrowserSession();
+        // Restore Kevin's separate laptop session in the store (simulating an independent browser).
+        $handler->write($kevinLaptopSessionId, $kevinLaptopPayload);
+
+        // First borrowed login: John borrows Kevin's phone -> unrecognized -> Face + Recovery Code 1 -> Temporary session.
+        $this->assertNull($this->recognize($kevinPhoneKey, $john->student_number));
+        $this->startBorrowedLogin($john, 'JohnPass123!');
+        $this->passLiveFaceStage($john);
+        $auth1 = $this->postJson(route('device.auth.recovery.verify'), ['recovery_code' => $johnCodes[0]])->assertOk();
+        $this->withCookie(config('session.cookie'), $auth1->getCookie(config('session.cookie'))->getValue());
+        $this->assertAuthenticatedAs($john);
+        $this->assertSame('temporary', session('device_usage.mode'));
+
+        // John logs out -> temporary authorization completely revoked.
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Kevin's separate laptop session MUST remain completely unaffected!
+        Auth::forgetGuards();
+        $this->withCookie(config('session.cookie'), $kevinLaptopSessionId)
+            ->getJson(route('device.usage.status'))
+            ->assertOk()
+            ->assertJsonPath('user_id', $kevin->id)
+            ->assertJsonPath('mode', 'personal');
+
+        // John returns to Kevin's phone and logs in AGAIN -> STILL unrecognized, MUST complete fresh face + fresh code!
+        $this->freshBrowserSession();
+        $this->assertNull($this->recognize($kevinPhoneKey, $john->student_number));
+        $this->startBorrowedLogin($john, 'JohnPass123!');
+
+        // Skipping face on second login is blocked (fresh face verification required!).
+        $this->postJson(route('device.auth.recovery.verify'), ['recovery_code' => $johnCodes[1]])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'FACE_VERIFICATION_REQUIRED');
+
+        $this->passLiveFaceStage($john);
+        $this->postJson(route('device.auth.recovery.verify'), ['recovery_code' => $johnCodes[1]])
+            ->assertOk()
+            ->assertJsonPath('code', 'AUTHORIZATION_SUCCESSFUL');
+        $this->assertAuthenticatedAs($john);
+        $this->assertSame('temporary', session('device_usage.mode'));
+        $this->assertSame(0, AuthorizedLoginDevice::where('user_id', $john->id)->count());
+
+        // John logs out; Kevin logs back in on Kevin's phone -> still recognized as Personal / Authorized!
+        $this->post(route('logout'));
+        $this->freshBrowserSession();
+        $kevinPhoneTicket = $this->recognize($kevinPhoneKey, $kevin->student_number);
+        $this->assertNotNull($kevinPhoneTicket);
+
+        $this->post(route('login.submit'), [
+            'identifier' => $kevin->student_number,
+            'password' => 'KevinPass123!',
+            'device_ticket' => $kevinPhoneTicket,
+            'remember' => true,
+        ])->assertRedirect(route('home'));
+        $this->assertAuthenticatedAs($kevin);
+        $this->assertSame('personal', session('device_usage.mode'));
+        $this->assertTrue((bool) session('device_usage.remember'));
+    }
+
+    public function test_14_frontend_remember_me_tampering_rejected_by_backend_for_enrolled_and_unenrolled_students(): void
+    {
+        $enrolled = $this->createEnrolledStudent('Tamper Enrolled', '2026-1020', 'tamper20@gmail.com', '09173338888', 'TamperPass123!');
+        $unenrolled = User::forceCreate([
+            'name' => 'Tamper Unenrolled',
+            'email' => 'tamper21@gmail.com',
+            'email_verified_at' => now(),
+            'student_number' => '2026-1021',
+            'phone' => '09174448888',
+            'role' => 'student',
+            'is_active' => true,
+            'student_registration_pending' => false,
+            'must_change_password' => false,
+            'password' => Hash::make('TamperPass123!'),
+        ]);
+
+        // 1. Enrolled student tampers with remember=1 and fake ticket -> forced to borrowed-device authorization, no persistent cookie.
+        $resp1 = $this->post(route('login.submit'), [
+            'identifier' => $enrolled->student_number,
+            'password' => 'TamperPass123!',
+            'remember' => '1',
+            'device_ticket' => str_repeat('a', 64),
+        ])->assertRedirect(route('device.auth.show'))
+            ->assertCookieExpired(self::PERSONAL_COOKIE)
+            ->assertCookieMissing(auth()->getRecallerName());
+        $this->assertGuest();
+
+        // 2. Unenrolled student tampers with remember=1 on unrecognized device -> backend forces temporary mode with remember=false.
+        $this->freshBrowserSession();
+        $resp2 = $this->post(route('login.submit'), [
+            'identifier' => $unenrolled->student_number,
+            'password' => 'TamperPass123!',
+            'remember' => '1',
+            'device_ticket' => str_repeat('b', 64),
+        ])->assertRedirect(route('home'))
+            ->assertSessionHas('device_usage.mode', 'temporary')
+            ->assertSessionHas('device_usage.remember', false)
+            ->assertCookieExpired(self::PERSONAL_COOKIE)
+            ->assertCookieMissing(auth()->getRecallerName());
+        $this->assertSame(0, AuthorizedLoginDevice::where('user_id', $unenrolled->id)->count());
+    }
+
+    public function test_15_login_page_renders_dynamic_device_status_container_with_safe_defaults(): void
+    {
+        $response = $this->get(route('login'))->assertOk();
+        $response->assertSee('id="loginDeviceStatus"', false)
+            ->assertSee('data-device-state="idle"', false)
+            ->assertSee('id="loginDeviceStatusTitle"', false)
+            ->assertSee('id="loginDeviceStatusDesc"', false);
+
+        $css = (string) file_get_contents(public_path('css/auth-login.css'));
+        $this->assertStringContainsString('[data-device-state="checking"]', $css);
+        $this->assertStringContainsString('[data-device-state="personal"]', $css);
+        $this->assertStringContainsString('[data-device-state="temporary"]', $css);
+        $this->assertStringContainsString('[data-device-state="unavailable"]', $css);
     }
 }

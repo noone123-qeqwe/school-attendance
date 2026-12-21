@@ -2155,6 +2155,89 @@ html.login-page .login-footer { flex-shrink: 0; }
 #loginDeviceChoice [hidden] { display: none !important; }
 #temporarySession { white-space: normal; cursor: default; text-wrap: pretty; }
 .login-page .login-forgot-row .glass-forgot-link { flex-shrink: 0; }
+
+/* Dynamic account-specific device recognition status & shared-device warning */
+.login-device-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 2px 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(22, 11, 16, 0.72);
+    font-size: 12px;
+    line-height: 1.45;
+    user-select: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.login-device-status[hidden] { display: none !important; }
+.login-device-status-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+.login-device-status-copy { min-width: 0; flex: 1; }
+.login-device-status-title {
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.01em;
+    color: #f5efea;
+}
+.login-device-status-desc {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: #d6c5cb;
+    text-wrap: pretty;
+}
+.login-device-status[data-device-state="checking"] {
+    border-color: rgba(209, 197, 180, 0.28);
+    background: rgba(255, 255, 255, 0.04);
+}
+.login-device-status[data-device-state="checking"] .login-device-status-icon::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid rgba(245, 239, 234, 0.25);
+    border-top-color: #f1a9b7;
+    animation: loginDeviceSpin 0.75s linear infinite;
+}
+.login-device-status[data-device-state="personal"] {
+    border-color: rgba(52, 211, 153, 0.36);
+    background: rgba(16, 185, 129, 0.1);
+}
+.login-device-status[data-device-state="personal"] .login-device-status-title { color: #6ee7b7; }
+.login-device-status[data-device-state="personal"] .login-device-status-icon {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+}
+.login-device-status[data-device-state="temporary"] {
+    border-color: rgba(251, 191, 36, 0.38);
+    background: rgba(245, 158, 11, 0.1);
+}
+.login-device-status[data-device-state="temporary"] .login-device-status-title { color: #fde68a; }
+.login-device-status[data-device-state="temporary"] .login-device-status-icon {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fbbf24;
+}
+.login-device-status[data-device-state="unavailable"] {
+    border-color: rgba(248, 113, 113, 0.35);
+    background: rgba(239, 68, 68, 0.09);
+}
+.login-device-status[data-device-state="unavailable"] .login-device-status-title { color: #fecaca; }
+.login-device-status[data-device-state="unavailable"] .login-device-status-icon {
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+}
+@keyframes loginDeviceSpin {
+    to { transform: rotate(360deg); }
+}
 .login-page .glass-btn-primary {
     min-height: 44px;
     border-radius: 10px;
