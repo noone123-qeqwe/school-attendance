@@ -1,0 +1,33 @@
+/* Live guidance states shared by face registration and verification. */
+#biometricModal #bioFaceOvalGuide {
+    transition: border-color 180ms ease, border-style 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+#biometricModal #bioFaceOvalGuide[data-state="searching"] {
+    border-style: dashed !important;
+    border-color: rgba(255, 231, 226, .84) !important;
+}
+
+#biometricModal #bioFaceOvalGuide[data-state="ready"],
+#biometricModal #bioFaceOvalGuide[data-state="capturing"],
+#biometricModal #bioFaceOvalGuide[data-state="complete"] {
+    border-style: solid !important;
+    border-color: #4adea6 !important;
+    box-shadow: 0 0 0 9999px rgba(10, 3, 6, .44), 0 0 0 5px rgba(74, 222, 166, .13),
+        0 0 24px rgba(74, 222, 166, .32) !important;
+}
+
+#biometricModal #bioFaceOvalGuide[data-state="capturing"] {
+    transform: scale(1.015);
+}
+
+#biometricModal #bioFaceOvalGuide[data-state="complete"] {
+    box-shadow: 0 0 0 9999px rgba(10, 3, 6, .44), 0 0 0 7px rgba(74, 222, 166, .18),
+        0 0 30px rgba(74, 222, 166, .42) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #biometricModal #bioFaceOvalGuide {
+        transition: none;
+    }
+}

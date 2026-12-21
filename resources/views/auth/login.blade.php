@@ -16,6 +16,7 @@
     @include('partials.pwa-tags', ['pwaThemeColor' => '#14151B'])
     <link rel="stylesheet" href="{{ asset('css/auth-login.css') }}?v={{ filemtime(public_path('css/auth-login.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/biometric-flow.css') }}?v={{ filemtime(public_path('css/biometric-flow.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/face-capture-feedback.css') }}?v={{ filemtime(public_path('css/face-capture-feedback.css')) }}">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -535,7 +536,8 @@ if (document.readyState === 'loading') {
                         <span id="bioFaceProgressLabel">0/5 samples captured</span>
                         <span id="bioFaceLivenessStatus" role="status">Starting camera…</span>
                     </div>
-                    <div class="bio-login-progress-bar">
+                    <div class="bio-login-progress-bar" role="progressbar" aria-label="Face verification samples"
+                        aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
                         <div class="bio-login-progress-fill" id="bioFaceProgressFill" style="width:0%"></div>
                     </div>
                     <progress id="bioFaceProgress" value="0" max="5" hidden></progress>
@@ -2147,11 +2149,14 @@ async function startFaceVerificationLogin(identifier) {
         var progressLabel = document.getElementById('bioFaceProgressLabel');
         var instructionEl = document.getElementById('bioFacePoseInstruction');
         var confirmEl = document.getElementById('bioFaceCaptureConfirmation');
+        var faceGuideEl = document.getElementById('bioFaceOvalGuide');
         var video = document.getElementById('bioFaceCameraVideo');
         var canvas = document.getElementById('bioFaceCaptureCanvas');
 
         if (progressEl) progressEl.value = 0;
         if (progressFill) progressFill.style.width = '0%';
+        if (progressFill?.parentElement) progressFill.parentElement.setAttribute('aria-valuenow', '0');
+        if (faceGuideEl) faceGuideEl.dataset.state = 'searching';
         if (progressLabel) progressLabel.textContent = '0/5 samples captured';
         if (instructionEl) instructionEl.textContent = 'Position your face inside the oval.';
         if (confirmEl) confirmEl.textContent = '';
@@ -2225,6 +2230,7 @@ async function startFaceVerificationLogin(identifier) {
             expiresIn: optData.face_challenge.expires_in,
             startedAt: optionsIssuedAt,
             onGuide: function(message, state, direction) {
+                if (faceGuideEl) faceGuideEl.dataset.state = state === 'detected' ? 'ready' : 'searching';
                 if (instructionEl && direction && instructionEl.textContent !== direction) {
                     instructionEl.textContent = direction;
                 }
@@ -2233,6 +2239,8 @@ async function startFaceVerificationLogin(identifier) {
             onProgress: function(count) {
                 if (progressEl) progressEl.value = count;
                 if (progressFill) progressFill.style.width = Math.round((count / 5) * 100) + '%';
+                if (progressFill?.parentElement) progressFill.parentElement.setAttribute('aria-valuenow', String(count));
+                if (faceGuideEl) faceGuideEl.dataset.state = count >= 5 ? 'complete' : count > 0 ? 'capturing' : 'searching';
                 if (progressLabel) progressLabel.textContent = count + '/5 samples captured';
                 if (confirmEl) confirmEl.textContent = count ? 'Sample captured.' : 'Re-centering…';
                 if (count) window.triggerHaptic?.('light');

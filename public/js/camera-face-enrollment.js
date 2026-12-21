@@ -160,6 +160,7 @@
                     instruction.textContent = count + ' of 3 samples captured';
                     guideLabel.textContent = count ? count + ' / 3' : 'Look straight ahead';
                     guide.style.setProperty('--face-stability-progress', String(count / 3));
+                    guide.dataset.state = count >= 3 ? 'complete' : count > 0 ? 'capturing' : 'searching';
                 };
                 progress(0);
                 const samples = await guidance.captureSequence({
