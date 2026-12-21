@@ -26,8 +26,9 @@ class LoginPageUiTest extends TestCase
         $this->assertSame('Welcome Back', $xpath->evaluate('normalize-space(//h1)'));
         $this->assertSame('ID Number, Email, or Mobile', $xpath->evaluate('normalize-space(.//label[@for="idInput"])', $form));
         $this->assertSame('Password', $xpath->evaluate('normalize-space(.//label[@for="loginPassword"])', $form));
-        $this->assertSame(1, $xpath->query('.//label[@hidden]//input[@type="checkbox" and @name="remember" and @disabled and not(@checked)]', $form)->length);
-        $response->assertSee('Temporary session – This device is not recognized.')
+        $this->assertSame(1, $xpath->query('.//label[not(@hidden)]//input[@type="checkbox" and @name="remember" and not(@disabled) and not(@checked)]', $form)->length);
+        $this->assertSame(1, $xpath->query('.//span[@id="temporarySession" and @hidden]', $form)->length);
+        $response->assertSee('Remember me')
             ->assertDontSee('Temporary session by default')->assertSee('js/login-device.js');
         $this->assertSame(1, $xpath->query('.//a[@id="forgotPasswordLink"]', $form)->length);
         $this->assertSame('Sign in with Biometrics', $xpath->evaluate('normalize-space(.//*[@id="fpLabel"])', $form));

@@ -4,7 +4,6 @@
     // Only a non-exportable signing key and its public counterpart live here.
     // No username, password, session token or saved account list is stored.
     const algorithm = 'RSASSA-PKCS1-v1_5';
-    const DEFAULT_TEMPORARY_HINT = 'Temporary session – This device is not recognized.';
     const DEBOUNCE_MS = 250;
 
     function supportsDeviceCrypto() {
@@ -87,6 +86,7 @@
     let current = '';
     let lastAccount = '';
     let resolvedAccount = '';
+    let desiredRemember = false;
     let expires = 0;
     let state = 'idle';
     let seq = 0;
@@ -129,9 +129,12 @@
 
         if (nextState === 'idle') {
             clearAuthorizationCredentials();
-            choice.hidden = true;
-            hint.textContent = DEFAULT_TEMPORARY_HINT;
-            hint.hidden = false;
+            desiredRemember = false;
+            choice.hidden = false;
+            checkbox.disabled = false;
+            checkbox.checked = false;
+            hint.textContent = 'Temporary Session';
+            hint.hidden = true;
             if (statusBox) {
                 statusBox.dataset.deviceState = 'idle';
                 statusBox.hidden = true;
@@ -156,6 +159,7 @@
         if (nextState === 'personal') {
             choice.hidden = false;
             checkbox.disabled = false;
+            checkbox.checked = desiredRemember;
             ticket.disabled = false;
             hint.hidden = true;
             if (statusBox) {
@@ -207,6 +211,11 @@
         const account = identifier.value.trim();
 
         if (account !== lastAccount) {
+            // Preserve a user's pre-typed Remember me selection only when transitioning from idle;
+            // always wipe Remember me preference when switching between two distinct accounts.
+            if (lastAccount !== '' || account === '') {
+                desiredRemember = false;
+            }
             lastAccount = account;
             clearClientAccountHints();
         }
@@ -315,6 +324,12 @@
     };
     window.LoginDevice.state = () => state;
     window.LoginDevice.recheck = () => check(0, false);
+
+    checkbox.addEventListener('change', () => {
+        if (state === 'idle' || state === 'personal') {
+            desiredRemember = Boolean(checkbox.checked);
+        }
+    });
 
     identifier.addEventListener('input', () => check(DEBOUNCE_MS, false));
     identifier.addEventListener('change', () => check(0, true));

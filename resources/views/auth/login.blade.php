@@ -394,9 +394,9 @@ if (document.readyState === 'loading') {
                 @enderror
                 <div class="login-forgot-row">
                     <span id="loginDeviceChoice" aria-live="polite">
-                        <span class="glass-remember-label" id="temporarySession">Temporary session – This device is not recognized.</span>
-                        <label class="glass-remember-label" id="rememberChoice" hidden>
-                            <input type="checkbox" class="glass-remember-check" id="rememberDevice" name="remember" value="1" autocomplete="off" disabled>
+                        <span class="glass-remember-label" id="temporarySession" hidden>Temporary Session</span>
+                        <label class="glass-remember-label" id="rememberChoice">
+                            <input type="checkbox" class="glass-remember-check" id="rememberDevice" name="remember" value="1" autocomplete="off">
                             Remember me
                         </label>
                         <input type="hidden" name="device_ticket" disabled>

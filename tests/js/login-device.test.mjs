@@ -99,7 +99,7 @@ function createHarness({ storedKey = null, failDb = false, secureContext = true,
     const identifier = new MockElement('idInput', 'input');
     const password = new MockElement('loginPassword', 'input');
     const remember = new MockElement('rememberDevice', 'input');
-    remember.disabled = true;
+    remember.disabled = false;
     const ticket = new MockElement('deviceTicket', 'input');
     ticket.disabled = true;
     const csrf = new MockElement('csrfToken', 'input');
@@ -114,9 +114,10 @@ function createHarness({ storedKey = null, failDb = false, secureContext = true,
     };
 
     const hint = new MockElement('temporarySession', 'span');
-    hint.textContent = 'Temporary session – This device is not recognized.';
+    hint.textContent = 'Temporary Session';
+    hint.hidden = true;
     const choice = new MockElement('rememberChoice', 'label');
-    choice.hidden = true;
+    choice.hidden = false;
     const statusBox = new MockElement('loginDeviceStatus', 'div');
     statusBox.hidden = true;
     statusBox.dataset = { deviceState: 'idle' };
@@ -246,10 +247,11 @@ test('dynamically switches Remember Me <-> Temporary Session when switching Kevi
         },
     });
 
-    // Initial idle state: Remember me hidden & disabled, status box hidden.
+    // Initial idle state: Remember me is the default visible option, Temporary Session & status box are hidden.
     assert.equal(h.window.LoginDevice.state(), 'idle');
-    assert.equal(h.choice.hidden, true);
-    assert.equal(h.remember.disabled, true);
+    assert.equal(h.choice.hidden, false);
+    assert.equal(h.remember.disabled, false);
+    assert.equal(h.hint.hidden, true);
     assert.equal(h.statusBox.hidden, true);
 
     // 1. Kevin enters his student ID on Kevin's phone -> immediately shows Checking Device (no wrong option shown).
@@ -273,6 +275,7 @@ test('dynamically switches Remember Me <-> Temporary Session when switching Kevi
 
     // Kevin selects Remember Me.
     h.remember.checked = true;
+    h.remember.dispatchEvent({ type: 'change' });
     assert.deepEqual({ ...h.window.LoginDevice.options('2026-1001') }, { device_ticket: kevinTicket, remember: true });
 
     // Seed stale client hints to verify account switch wipes them.
@@ -313,12 +316,15 @@ test('dynamically switches Remember Me <-> Temporary Session when switching Kevi
     assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, false);
 
-    // 4. Clearing identifier resets cleanly to idle.
+    // 4. Clearing identifier resets cleanly to idle (Remember me restored as default, unchecked, ticket cleared).
     h.identifier.value = '';
     h.identifier.dispatchEvent({ type: 'input' });
     assert.equal(h.window.LoginDevice.state(), 'idle');
-    assert.equal(h.choice.hidden, true);
-    assert.equal(h.remember.disabled, true);
+    assert.equal(h.choice.hidden, false);
+    assert.equal(h.remember.disabled, false);
+    assert.equal(h.remember.checked, false);
+    assert.equal(h.hint.hidden, true);
+    assert.equal(h.ticket.value, '');
     assert.equal(h.statusBox.hidden, true);
     assert.deepEqual(recognizeCalls, ['2026-1001', '2026-1002', '2026-1001']);
 });
@@ -419,4 +425,46 @@ test('treats browser without registered keypair as Temporary Session and strips 
     assert.equal(h.remember.disabled, true);
     assert.equal(h.ticket.value, '');
     assert.equal(h.ticket.disabled, true);
+});
+
+test('preserves Remember me choice from default idle state for recognized owner, but clears it for borrowed account', async () => {
+    const kevinKey = await generateNonExtractablePair();
+    const kevinTicket = 'c'.repeat(64);
+    const h = createHarness({
+        storedKey: kevinKey,
+        fetchImpl: async (url, init) => {
+            const body = JSON.parse(init.body);
+            if (url.endsWith('/challenge')) {
+                return { ok: true, json: async () => ({ challenge: '3'.repeat(64) }) };
+            }
+            if (body.identifier === '2026-1001') {
+                return { ok: true, json: async () => ({ ticket: kevinTicket, expires_in: 300 }) };
+            }
+            return { ok: true, json: async () => ({ ticket: null, expires_in: 300 }) };
+        },
+    });
+
+    // User ticks the default Remember me box before typing Kevin's ID.
+    assert.equal(h.choice.hidden, false);
+    h.remember.checked = true;
+    h.remember.dispatchEvent({ type: 'change' });
+
+    h.identifier.value = '2026-1001';
+    h.identifier.dispatchEvent({ type: 'change' });
+    await wait(120);
+
+    assert.equal(h.window.LoginDevice.state(), 'personal');
+    assert.equal(h.choice.hidden, false);
+    assert.equal(h.remember.disabled, false);
+    assert.equal(h.remember.checked, true);
+
+    // Switching to John immediately clears Remember me and switches to Temporary Session.
+    h.identifier.value = '2026-1002';
+    h.identifier.dispatchEvent({ type: 'change' });
+    await wait(120);
+
+    assert.equal(h.window.LoginDevice.state(), 'temporary');
+    assert.equal(h.choice.hidden, true);
+    assert.equal(h.remember.disabled, true);
+    assert.equal(h.remember.checked, false);
 });
