@@ -1,33 +1,33 @@
 {
-    "version": "9.1.209",
-    "installed_version": "9.1.209",
-    "release_id": "20261221.005",
-    "build": "20261221.005",
-    "commit": "29e4b7f",
+    "version": "9.1.210",
+    "installed_version": "9.1.210",
+    "release_id": "20261221.006",
+    "build": "20261221.006",
+    "commit": "c7e91d8",
     "release_date": "2026-12-21",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.209",
+        "version": "9.1.210",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Implement borrowed-device multi-factor authorization and security audit system"
+            "Add dynamic Remember Me and Temporary Session switching with live device status indicators"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.209",
-            "build": "20261221.005",
+            "version": "9.1.210",
+            "build": "20261221.006",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.209",
-            "build": "20261221.005",
-            "sw_version": "v20261221005",
+            "version": "9.1.210",
+            "build": "20261221.006",
+            "sw_version": "v20261221006",
             "min_supported_version": null
         },
         "android": {
