@@ -120,52 +120,48 @@
         <div class="sf-settings-head">
             <div>
                 <h1 id="studentSettingsPageTitle">Profile</h1>
-                <p>Manage your photo, contact number, and review your student information</p>
+                <p>Update your photo and contact details.</p>
             </div>
         </div>
 
-        {{-- Profile Hero Card --}}
         <div class="sf-card sf-profile-hero">
-            <div class="sf-profile-hero-left">
-                <div class="sf-avatar-upload-wrap">
-                    <x-profile-photo-manager :user="$user" :size="68" avatar-id="settingsAvatarDisplay" :show-overlay-trigger="false" />
-                    <label for="ppmFileInput" class="sf-avatar-cam-btn" tabindex="0" role="button" title="Change photo" aria-label="Change photo">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                    </label>
-                </div>
-                <div style="min-width:0;">
-                    <div style="font-size:16px;font-weight:700;color:var(--sf-text);">{{ $user->name }}</div>
-                    @if($academicLine !== '')
-                        <div style="font-size:12.5px;color:var(--sf-text-secondary);">{{ $academicLine }}</div>
-                    @endif
-                    <div style="font-size:12px;color:var(--sf-text-muted);margin-top:1px;">{{ $user->email }}</div>
-                </div>
+            <x-profile-photo-manager :user="$user" :size="68" avatar-id="settingsAvatarDisplay" :show-overlay-trigger="false" />
+            <div class="sf-profile-identity">
+                <h2>{{ $user->name }}</h2>
+                @if($academicLine !== '')
+                    <div>{{ $academicLine }}</div>
+                @endif
+                @if($user->student_number)
+                    <button type="button"
+                            class="sf-btn sf-btn-secondary sf-btn-sm sf-mono"
+                            onclick="navigator.clipboard?.writeText('{{ $user->student_number }}'); window.showToast?.('Student ID copied!', 'info');"
+                            title="Copy Student ID"
+                            aria-label="Copy Student ID">
+                        <span>ID {{ $user->student_number }}</span>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    </button>
+                @endif
             </div>
-            @if($user->student_number)
-                <button type="button"
-                        class="sf-btn sf-btn-secondary sf-btn-sm sf-mono"
-                        onclick="navigator.clipboard?.writeText('{{ $user->student_number }}'); window.showToast?.('Student ID copied!', 'info');"
-                        title="Copy Student ID"
-                        aria-label="Copy Student ID">
-                    <span>ID {{ $user->student_number }}</span>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                </button>
-            @endif
+            <div class="sf-profile-email">{{ $user->email }}</div>
+            <label for="ppmFileInput" class="sf-avatar-cam-btn" tabindex="0" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }" role="button" title="Change photo" aria-label="Change photo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                Change photo
+            </label>
         </div>
 
         {{-- Personal Details (Phone Form) --}}
         <div class="sf-card">
             <div class="sf-card-head">
-                <h3 class="sf-card-title">Personal details</h3>
-                <span style="font-size:11.5px;color:var(--sf-text-muted);">School contact number</span>
+                <h3 class="sf-card-title">Contact details</h3>
             </div>
             <form action="{{ route('settings.update') }}" method="POST" id="personalInfoForm">
                 @csrf
                 <div class="sf-card-body">
-                    <label class="sf-label" for="phoneInput">Mobile Phone Number</label>
+                    <label class="sf-label" for="phoneInput">Mobile phone number</label>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
                         <input type="tel"
                                id="phoneInput"
+                               aria-describedby="phoneHint"
                                name="phone"
                                class="sf-input"
                                style="flex:1;min-width:200px;"
@@ -175,10 +171,8 @@
                                autocomplete="tel"
                                maxlength="20"
                                pattern="[0-9+\s\-]{0,20}">
+                        <div id="phoneHint">Leave blank to clear your saved number.</div>
                         <button type="submit" id="savePhoneBtn" class="sf-btn sf-btn-primary">Save changes</button>
-                    </div>
-                    <div style="font-size:11.5px;color:var(--sf-text-muted);margin-top:6px;">
-                        Include country code if needed. Leave blank to clear your saved number.
                     </div>
                     <div id="phoneFormStatus" role="status" aria-live="polite" style="margin-top:8px;font-size:12px;color:var(--sf-rose);" hidden></div>
                 </div>

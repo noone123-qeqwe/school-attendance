@@ -328,15 +328,21 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
 
     /* Profile: keep the identity and editable contact field readable at 320px. */
     body.sf-body #tab-profile .sf-profile-hero {
-        align-items: flex-start;
-        gap: 12px;
+        align-items: center;
+        gap: 12px 8px;
         padding: 16px;
     }
 
-    body.sf-body #tab-profile .sf-profile-hero-left {
-        flex: 1 1 100%;
+    body.sf-body #tab-profile :is(.sf-avatar-cam-btn, .ppm-action-buttons) {
+        flex: 1 1 112px;
+    }
+
+    body.sf-body #tab-profile .ppm-btn-remove {
         width: 100%;
-        gap: 12px;
+    }
+
+    body.sf-body #tab-profile #phoneHint {
+        order: 0;
     }
 
     body.sf-body #tab-profile .sf-academic-grid {

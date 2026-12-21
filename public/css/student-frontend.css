@@ -3484,35 +3484,92 @@ body.sf-gate-mode .sf-main-wrap {
     min-width: 0;
 }
 
-.sf-avatar-upload-wrap {
+/* Keep the photo actions in their own row, even when removal becomes available. */
+#tab-profile .sf-profile-hero {
     position: relative;
-    flex-shrink: 0;
+    justify-content: flex-start;
+    gap: 12px;
 }
 
-.sf-avatar-cam-btn {
-    position: absolute;
-    right: -2px;
-    bottom: -2px;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    background: var(--sf-cta-bg);
-    color: var(--sf-cta-text);
-    border: 2px solid var(--sf-surface);
+#tab-profile .ppm-container {
+    display: contents !important;
+}
+
+#tab-profile .sf-profile-identity {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--sf-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+#tab-profile .sf-profile-identity h2 {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0 0 3px;
+    color: var(--sf-text);
+}
+
+#tab-profile .sf-profile-identity button {
+    margin-top: 5px;
+    max-width: 100%;
+    white-space: normal;
+}
+
+#tab-profile .sf-profile-email {
+    flex: 0 0 100%;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    color: var(--sf-text-secondary);
+    border-bottom: 1px solid var(--sf-border);
+    padding-bottom: 12px;
+}
+
+#tab-profile .sf-avatar-cam-btn,
+#tab-profile .ppm-action-buttons {
+    align-self: stretch;
+}
+
+#tab-profile .ppm-action-buttons {
+    order: 1;
+    margin: 0 !important;
+}
+
+#tab-profile .sf-avatar-cam-btn,
+#tab-profile .ppm-btn-remove {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 5px;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 10px;
     cursor: pointer;
-    transition: transform 140ms ease;
 }
 
-.sf-avatar-cam-btn:hover {
-    transform: scale(1.06);
+#tab-profile .ppm-btn-remove {
+    height: 100%;
 }
 
-.sf-avatar-cam-btn svg {
-    width: 12px;
-    height: 12px;
+#tab-profile .sf-avatar-cam-btn {
+    background: var(--sf-cta-bg);
+    color: var(--sf-cta-text);
+}
+
+#tab-profile .sf-avatar-cam-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+#tab-profile #phoneHint {
+    flex-basis: 100%;
+    order: 1;
+    font-size: 12px;
+    color: var(--sf-text-muted);
 }
 
 /* Academic Record 4-Col Grid */
@@ -5048,12 +5105,7 @@ body.sf-scanner-mode .presence-guardian-float {
         min-width: 44px;
     }
 
-    .sf-avatar-cam-btn {
-        width: 34px;
-        height: 34px;
-        right: -4px;
-        bottom: -4px;
-    }
+
 }
 
 @media (min-width: 768px) {
