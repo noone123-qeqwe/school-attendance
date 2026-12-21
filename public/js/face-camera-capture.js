@@ -1,6 +1,8 @@
 (function (globalScope) {
     'use strict';
 
+    const activeStreams = new Set();
+
     function constraints() {
         return {
             audio: false,
@@ -14,8 +16,94 @@
         };
     }
 
+    function createCameraError(code, message, cause) {
+        const err = new Error(message);
+        err.code = code;
+        err.error_code = code;
+        err.name = cause?.name || code;
+        if (cause) err.cause = cause;
+        return err;
+    }
+
+    function classifyError(error) {
+        if (error?.error_code && String(error.error_code).startsWith('CAMERA_')) {
+            return { code: error.error_code, message: error.message };
+        }
+        const name = error?.name || '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            return {
+                code: 'CAMERA_PERMISSION_DENIED',
+                message: 'Camera permission was denied. Allow camera access in your device or browser settings, then try again.',
+            };
+        }
+        if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'NotSupportedError') {
+            return {
+                code: 'CAMERA_NOT_AVAILABLE',
+                message: 'No camera was found. Connect a compatible front-facing camera or use another device.',
+            };
+        }
+        if (name === 'NotReadableError' || name === 'TrackStartError') {
+            return {
+                code: 'CAMERA_INITIALIZATION_FAILED',
+                message: 'The camera is busy or could not start. Close other camera apps and try again.',
+            };
+        }
+        if (name === 'SecurityError') {
+            return {
+                code: 'CAMERA_INITIALIZATION_FAILED',
+                message: 'Camera access requires a secure HTTPS connection. Open the secure site and try again.',
+            };
+        }
+        if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+            return {
+                code: 'CAMERA_INITIALIZATION_FAILED',
+                message: 'This camera could not use the requested resolution. Close other apps and try again.',
+            };
+        }
+        if (name === 'AbortError') {
+            return {
+                code: 'CAMERA_STREAM_INTERRUPTED',
+                message: 'Camera startup was interrupted. Tap Retry to start a new scan.',
+            };
+        }
+        return {
+            code: 'CAMERA_INITIALIZATION_FAILED',
+            message: error?.message || 'Unable to initialize the camera. Check permissions and try again.',
+        };
+    }
+
+    async function checkPermission() {
+        const perms = globalScope.navigator?.permissions;
+        if (!perms || typeof perms.query !== 'function') {
+            return { state: 'unknown' };
+        }
+        try {
+            const status = await perms.query({ name: 'camera' });
+            return { state: status?.state || 'unknown' };
+        } catch (_) {
+            // Safari / Firefox / WebViews may reject querying 'camera' permission name.
+            return { state: 'unknown' };
+        }
+    }
+
+    function stopStream(stream) {
+        if (!stream) return;
+        activeStreams.delete(stream);
+        try {
+            const tracks = typeof stream.getTracks === 'function' ? stream.getTracks() : [];
+            tracks.forEach(track => {
+                try { track.stop(); } catch (_) {}
+            });
+        } catch (_) {}
+    }
+
+    function stopAll() {
+        Array.from(activeStreams).forEach(stopStream);
+    }
+
     const diagnostics = globalScope.document?.currentScript?.dataset.diagnostics === 'on';
     let lastCamera = null;
+
     async function open(mediaDevices) {
         if (!diagnostics) return requestCamera(mediaDevices);
         lastCamera = { status: 'OPENING' };
@@ -43,15 +131,21 @@
             throw error;
         }
 
+        // Prevent competing camera streams on rapid retries or component remounts.
+        if (!mediaDevices && activeStreams.size > 0) {
+            stopAll();
+        }
+
+        let stream;
         try {
-            return await devices.getUserMedia(constraints());
+            stream = await devices.getUserMedia(constraints());
         } catch (error) {
             // Older camera stacks can reject resizeMode or a maximum resolution.
             // Retry with ideal-only sizing while preserving the front camera and
             // frame-rate preference. Permission and busy-camera failures remain
             // actionable and are not retried as a different capture request.
             if (!['OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(error?.name)) throw error;
-            return devices.getUserMedia({
+            stream = await devices.getUserMedia({
                 audio: false,
                 video: {
                     facingMode: { ideal: 'user' },
@@ -61,6 +155,210 @@
                 },
             });
         }
+
+        if (stream && typeof stream.getTracks === 'function') {
+            activeStreams.add(stream);
+        }
+        return stream;
+    }
+
+    async function waitForLiveVideo(video, stream, { timeoutMs = 8000, signal = null } = {}) {
+        if (!video || !stream) {
+            throw createCameraError('CAMERA_INITIALIZATION_FAILED', 'Video preview element or stream unavailable.');
+        }
+        const track = typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
+        if (!track || track.readyState === 'ended') {
+            throw createCameraError('CAMERA_STREAM_INTERRUPTED', 'Camera track ended before live video started.');
+        }
+
+        video.srcObject = stream;
+        if (typeof video.play === 'function') {
+            try {
+                await video.play();
+            } catch (err) {
+                throw createCameraError('CAMERA_INITIALIZATION_FAILED', 'Could not start live camera preview.', err);
+            }
+        }
+
+        const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        return new Promise((resolve, reject) => {
+            let settled = false;
+            let pollTimer = null;
+            let deadlineTimer = null;
+
+            const finish = (ok, value) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(pollTimer);
+                clearTimeout(deadlineTimer);
+                signal?.removeEventListener?.('abort', onAbort);
+                track.removeEventListener?.('ended', onTrackEnded);
+                if (ok) resolve(value);
+                else reject(value);
+            };
+
+            const onAbort = () => finish(false, createCameraError('CAMERA_STREAM_INTERRUPTED', 'Camera startup was canceled.'));
+            const onTrackEnded = () => finish(false, createCameraError('CAMERA_STREAM_INTERRUPTED', 'The live camera stream was interrupted.'));
+
+            if (signal?.aborted) {
+                onAbort();
+                return;
+            }
+            signal?.addEventListener?.('abort', onAbort, { once: true });
+            track.addEventListener?.('ended', onTrackEnded, { once: true });
+
+            deadlineTimer = setTimeout(() => {
+                finish(false, createCameraError(
+                    'CAMERA_FRAME_UNAVAILABLE',
+                    'The camera opened but did not deliver live video frames. Close other camera apps and retry.'
+                ));
+            }, timeoutMs);
+
+            const hasValidFrame = () => (
+                track.readyState === 'live'
+                && Number(video.readyState) >= 2
+                && Number(video.videoWidth) >= 240
+                && Number(video.videoHeight) >= 240
+            );
+
+            if (typeof video.requestVideoFrameCallback === 'function') {
+                const onFrame = () => {
+                    if (hasValidFrame()) {
+                        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                        finish(true, {
+                            width: video.videoWidth,
+                            height: video.videoHeight,
+                            readyMs: Math.round(now - startedAt),
+                        });
+                        return;
+                    }
+                    if (!settled) video.requestVideoFrameCallback(onFrame);
+                };
+                try {
+                    video.requestVideoFrameCallback(onFrame);
+                } catch (_) {
+                    // Fallback to polling below
+                }
+            }
+
+            const poll = () => {
+                if (settled) return;
+                if (track.readyState !== 'live') {
+                    onTrackEnded();
+                    return;
+                }
+                if (hasValidFrame()) {
+                    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                    finish(true, {
+                        width: video.videoWidth,
+                        height: video.videoHeight,
+                        readyMs: Math.round(now - startedAt),
+                    });
+                    return;
+                }
+                pollTimer = setTimeout(poll, 50);
+            };
+            poll();
+        });
+    }
+
+    /**
+     * Open a lifecycle-managed front camera session that checks permissions, confirms active
+     * video frames + valid dimensions, monitors track interruptions/mute/backgrounding,
+     * and guarantees idempotent track cleanup.
+     */
+    async function openManaged({ video, signal = null, timeoutMs = 8000, onInterrupted = null, mediaDevices = null } = {}) {
+        const perm = await checkPermission();
+        if (perm.state === 'denied') {
+            throw createCameraError(
+                'CAMERA_PERMISSION_DENIED',
+                'Camera permission is blocked. Enable camera permission in your browser or device settings, then retry.'
+            );
+        }
+
+        let stream;
+        try {
+            stream = await open(mediaDevices);
+        } catch (err) {
+            const mapped = classifyError(err);
+            throw createCameraError(mapped.code, mapped.message, err);
+        }
+
+        if (signal?.aborted) {
+            stopStream(stream);
+            throw createCameraError('CAMERA_STREAM_INTERRUPTED', 'Camera startup was canceled.');
+        }
+
+        const track = typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
+        let disposed = false;
+        let muteTimer = null;
+
+        const notifyInterrupt = (code, message) => {
+            if (disposed) return;
+            dispose();
+            if (typeof onInterrupted === 'function') {
+                onInterrupted({ code, message });
+            }
+        };
+
+        const onEnded = () => notifyInterrupt('CAMERA_STREAM_INTERRUPTED', 'The live camera disconnected. Tap Retry to restart the camera.');
+        const onMute = () => {
+            clearTimeout(muteTimer);
+            muteTimer = setTimeout(() => {
+                if (!disposed && track && (track.muted || track.readyState !== 'live')) {
+                    notifyInterrupt('CAMERA_FRAME_UNAVAILABLE', 'The camera stopped sending video frames. Check other apps and retry.');
+                }
+            }, 2500);
+        };
+        const onUnmute = () => clearTimeout(muteTimer);
+
+        track?.addEventListener?.('ended', onEnded, { once: true });
+        track?.addEventListener?.('mute', onMute);
+        track?.addEventListener?.('unmute', onUnmute);
+
+        const dispose = () => {
+            if (disposed) return;
+            disposed = true;
+            clearTimeout(muteTimer);
+            track?.removeEventListener?.('ended', onEnded);
+            track?.removeEventListener?.('mute', onMute);
+            track?.removeEventListener?.('unmute', onUnmute);
+            stopStream(stream);
+            if (video && video.srcObject === stream) {
+                video.srcObject = null;
+            }
+        };
+
+        let metrics = null;
+        if (video) {
+            try {
+                metrics = await waitForLiveVideo(video, stream, { timeoutMs, signal });
+            } catch (err) {
+                dispose();
+                throw err;
+            }
+        }
+
+        return {
+            stream,
+            track,
+            metrics,
+            isActive: () => !disposed && Boolean(track && track.readyState === 'live' && !track.muted),
+            pausePreview: () => {
+                if (!disposed && track) track.enabled = false;
+            },
+            resumePreview: async () => {
+                if (disposed || !track || track.readyState !== 'live') {
+                    return false;
+                }
+                track.enabled = true;
+                if (video && typeof video.play === 'function') {
+                    try { await video.play(); } catch (_) {}
+                }
+                return true;
+            },
+            stop: dispose,
+        };
     }
 
     async function requestContinuousAutofocus(track, timeoutMs = 350) {
@@ -86,6 +384,15 @@
     }
 
     globalScope.FaceCameraCapture = Object.freeze({
-        constraints, open, requestContinuousAutofocus, diagnostics: () => lastCamera && { ...lastCamera },
+        constraints,
+        open,
+        openManaged,
+        waitForLiveVideo,
+        checkPermission,
+        classifyError,
+        stopStream,
+        stopAll,
+        requestContinuousAutofocus,
+        diagnostics: () => lastCamera && { ...lastCamera },
     });
 })(typeof window === 'undefined' ? globalThis : window);

@@ -1210,14 +1210,28 @@ class WebAuthnController extends Controller
 
     private function faceLoginReady(): bool
     {
-        return app(FeatureFlagService::class)->enabled('feature.face_verification')
-            && app(LiveProfileFaceMatcher::class)->attendanceReady();
+        if (!app(FeatureFlagService::class)->enabled('feature.face_verification')) {
+            return false;
+        }
+        $orchestrator = app(\App\Services\Biometric\FaceBiometricOrchestrator::class);
+        if ($orchestrator->usesGoBackend()) {
+            return app(\App\Services\Biometric\GoBiometricClient::class)->isEnabled();
+        }
+
+        return app(LiveProfileFaceMatcher::class)->attendanceReady();
     }
 
     private function canUseFaceLogin(User $user): bool
     {
+        $hasEnrolledFace = app(ProfileFacePhotoService::class)->hasCameraEnrollment($user)
+            || \App\Models\FaceBiometricEnrollment::query()
+                ->where('user_id', $user->id)
+                ->where('status', 'enrolled')
+                ->whereNull('revoked_at')
+                ->exists();
+
         return $user->isActive()
-            && app(ProfileFacePhotoService::class)->hasCameraEnrollment($user)
+            && $hasEnrolledFace
             && (!$user->isStudent() || app(FaceAttendanceConsent::class)->approved($user));
     }
 

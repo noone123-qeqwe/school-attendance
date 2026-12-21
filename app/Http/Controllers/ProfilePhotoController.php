@@ -8,8 +8,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use App\Models\FaceBiometricEnrollment;
 use App\Models\PeerFaceEnrollment;
 use App\Models\User;
+use App\Services\Biometric\BiometricErrorCode;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceAttendanceConsent;
 use App\Services\FaceEvidenceGuard;
@@ -25,7 +27,7 @@ class ProfilePhotoController extends Controller
     public function showFaceEnrollmentPhoto(Request $request)
     {
         $student = $request->user();
-        abort_unless($student && $student->role === 'student', 403);
+        abort_unless($student && ($student->isStudent() || $student->isTeacher()), 403);
 
         return $this->faceEnrollmentImage($student);
     }
@@ -67,7 +69,7 @@ class ProfilePhotoController extends Controller
     private function handleFaceEnrollment(Request $request, FaceAttendanceChallenge $challenges, bool $start)
     {
         $user = $request->user();
-        abort_unless($user && $user->isStudent() && $user->isActive(), 403);
+        abort_unless($user && ($user->isStudent() || $user->isTeacher()) && $user->isActive(), 403);
 
         $request->validate(['user_id' => ['prohibited'], 'student_id' => ['prohibited']]);
 
@@ -77,10 +79,12 @@ class ProfilePhotoController extends Controller
         }
 
         $consent = app(FaceAttendanceConsent::class);
-        $approved = $consent->approved($user);
-        if (!$approved && (!$request->boolean('consent_accepted') || !$request->boolean('adult_confirmed'))) {
+        $approved = $user->isStudent() && $consent->approved($user);
+        if (!$approved && (!$request->boolean('consent_accepted')
+            || ($user->isStudent() && !$request->boolean('adult_confirmed')))) {
             return response()->json(['success' => false, 'code' => 'CONSENT_REQUIRED',
-                'message' => 'Adult students can give consent here. Minors need guardian consent recorded by the school.'], 422);
+                'message' => $user->isTeacher() ? 'Please confirm consent before registering your face.'
+                    : 'Adult students can give consent here. Minors need guardian consent recorded by the school.'], 422);
         }
 
         $cache = app(FaceReferenceEmbeddingCache::class);
@@ -122,13 +126,24 @@ class ProfilePhotoController extends Controller
         }
 
         if (!app(FaceEvidenceGuard::class)->claim((int) $user->id, $hashes)) {
-            return response()->json(['success' => false, 'code' => 'LIVENESS_FAILED',
-                'message' => 'Repeated camera frames detected. Start a new live scan.'], 422);
+            return response()->json([
+                'success' => false,
+                'code' => 'LIVENESS_FAILED',
+                'error_code' => BiometricErrorCode::LIVENESS_VERIFICATION_FAILED,
+                'retryable' => true,
+                'message' => 'Repeated camera frames detected. Start a new live scan.',
+            ], 422);
         }
         $quality = app(ProfileFaceEnrollmentService::class)->validateViews($views);
         if (!$quality['valid']) {
-            return response()->json(['success' => false, 'code' => $quality['code'], 'message' => $quality['message']],
-                $quality['code'] === 'MATCHER_UNAVAILABLE' ? 503 : 422);
+            $canonical = BiometricErrorCode::fromLegacyCode((string) ($quality['code'] ?? 'BACKEND_VERIFICATION_ERROR'));
+            return response()->json([
+                'success' => false,
+                'code' => $quality['code'],
+                'error_code' => $canonical,
+                'retryable' => BiometricErrorCode::retryable($canonical),
+                'message' => $quality['message'],
+            ], $quality['code'] === 'MATCHER_UNAVAILABLE' ? 503 : 422);
         }
 
         $jpeg = $views[$quality['reference_index']];
@@ -136,20 +151,40 @@ class ProfilePhotoController extends Controller
         try {
             $metadata = DB::transaction(function () use ($photos, $consent, $user, $jpeg, $ticket, $cache) {
                 $student = User::query()->lockForUpdate()->find($user->id);
-                if (!$student || !$student->isStudent() || !$student->isActive()
+                if (!$student || !($student->isStudent() || $student->isTeacher()) || !$student->isActive()
                     || $ticket['approved'] !== $consent->approved($student)
                     || $ticket['version'] !== ($cache->metadata((int) $student->id, true)['version'] ?? null)) {
                     return null;
                 }
-                if (!$ticket['approved']) {
+                if ($student->isStudent() && !$ticket['approved']) {
                     $consent->update($student, $student, 'adult_student');
                 }
                 $photos->saveCameraEnrollment($student, $jpeg);
+                $retentionDays = max(30, (int) config('biometric.retention_days', 365));
+                FaceBiometricEnrollment::query()->updateOrCreate(
+                    ['user_id' => $student->id],
+                    [
+                        'status' => 'enrolled',
+                        'provider' => 'local_live',
+                        'external_ref_id' => 'local_live_' . $student->id,
+                        'reference_format' => 'sface-f32le-v1',
+                        'reference_sha256' => hash('sha256', $jpeg),
+                        'sample_count' => FaceAttendanceChallenge::ENROLL_COUNT,
+                        'consent_version' => FaceAttendanceConsent::NOTICE_VERSION,
+                        'consented_at' => now(),
+                        'liveness_verified_at' => now(),
+                        'retention_expires_at' => now()->addDays($retentionDays),
+                        'revoked_at' => null,
+                        'revoked_reason' => null,
+                    ]
+                );
                 PeerFaceEnrollment::where('user_id', $student->id)
                     ->where('verifier_subject_ref', 'local_profile_face_' . $student->id)
                     ->whereNotNull('revoked_at')
                     ->update(['revoked_at' => null, 'consented_at' => now()]);
-                activity('biometric')->causedBy($student)->log('Updated frontal camera face enrollment');
+                activity('biometric')->causedBy($student)->withProperties([
+                    'consent' => true, 'notice_version' => FaceAttendanceConsent::NOTICE_VERSION,
+                ])->log('Updated frontal camera face enrollment');
 
                 return $cache->metadata((int) $student->id, true);
             });
@@ -343,6 +378,15 @@ class ProfilePhotoController extends Controller
 
             DB::transaction(function () use ($user, $previousPath) {
                 app(\App\Services\ProfileFacePhotoService::class)->delete($user);
+                FaceBiometricEnrollment::where('user_id', $user->id)
+                    ->whereNull('revoked_at')
+                    ->update([
+                        'status' => 'revoked',
+                        'template_ciphertext' => null,
+                        'reference_sha256' => null,
+                        'revoked_at' => now(),
+                        'revoked_reason' => 'profile_photo_deleted',
+                    ]);
                 PeerFaceEnrollment::where('user_id', $user->id)
                     ->whereNull('revoked_at')
                     ->update(['revoked_at' => now()]);

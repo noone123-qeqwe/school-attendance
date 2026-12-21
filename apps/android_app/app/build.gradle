@@ -109,4 +109,20 @@ tasks.register('verifyFingerprintCapabilities', JavaExec) {
     classpath = files(layout.buildDirectory.dir('fingerprint-capability-checks'))
     mainClass = 'com.school.attendance.biometrics.enrollment.FingerprintCapabilitiesTest'
 }
-tasks.named('check').configure { dependsOn 'verifyFingerprintCapabilities' }
+tasks.register('compileFaceLivenessCapabilityChecks', JavaCompile) {
+    source = files(
+        'src/main/java/com/school/attendance/biometrics/face/FaceLivenessCapabilities.java',
+        'src/test/java/com/school/attendance/biometrics/face/FaceLivenessCapabilitiesTest.java'
+    )
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('face-liveness-capability-checks')
+    options.release = 17
+}
+tasks.register('verifyFaceLivenessCapabilities', JavaExec) {
+    dependsOn 'compileFaceLivenessCapabilityChecks'
+    classpath = files(layout.buildDirectory.dir('face-liveness-capability-checks'))
+    mainClass = 'com.school.attendance.biometrics.face.FaceLivenessCapabilitiesTest'
+}
+tasks.named('check').configure {
+    dependsOn 'verifyFingerprintCapabilities', 'verifyFaceLivenessCapabilities'
+}

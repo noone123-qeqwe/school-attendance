@@ -707,7 +707,16 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
 
     pose = _check_landmark_geometry(face, x, y, w, h, "LIVE")
 
-    pad_crop = cv2.resize(crop, (128, 128))
+    # OpenVINO anti-spoof-mn3 expects a small context border (~12%) around the tight
+    # detector box so eyeglass temples and facial contours are not clipped into false spoofs.
+    pad_cx, pad_cy = x + w / 2.0, y + h / 2.0
+    pad_w, pad_h = w * 1.12, h * 1.12
+    px0 = max(0, int(round(pad_cx - pad_w / 2.0)))
+    py0 = max(0, int(round(pad_cy - pad_h / 2.0)))
+    px1 = min(width, int(round(pad_cx + pad_w / 2.0)))
+    py1 = min(height, int(round(pad_cy + pad_h / 2.0)))
+    pad_region = image[py0:py1, px0:px1] if (px1 - px0 >= 32 and py1 - py0 >= 32) else crop
+    pad_crop = cv2.resize(pad_region, (128, 128))
     aligned = recognizer.alignCrop(image, face)
     thumb = cv2.resize(gray, (32, 32)).astype("float32")
     return pose, box, pad_crop, aligned, thumb

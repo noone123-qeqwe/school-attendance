@@ -68,6 +68,7 @@ import com.school.attendance.biometrics.enrollment.AndroidPublicBiometricSubsyst
 import com.school.attendance.biometrics.enrollment.BiometricSubsystemException;
 import com.school.attendance.biometrics.enrollment.EnrollmentErrorCode;
 import com.school.attendance.biometrics.enrollment.SensorCapabilityProfile;
+import com.school.attendance.biometrics.face.AndroidFaceLivenessBridge;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -423,6 +424,12 @@ public class MainActivity extends AppCompatActivity {
         // Native Device Binding Bridge: exposes stable hardware/app installation UUID
         webView.addJavascriptInterface(new AndroidDeviceBridge(this), "AndroidDeviceBridge");
 
+        // Origin-checked Native Face Liveness SDK & Camera2 Bridge (FaceTec / AWS Rekognition)
+        webView.addJavascriptInterface(
+                new AndroidFaceLivenessBridge(this, () -> onAttendanceOrigin),
+                "AndroidFaceBiometricBridge"
+        );
+
         // Customize User Agent so server knows it's the official Android app wrapper
         String defaultUa = settings.getUserAgentString();
         settings.setUserAgentString(defaultUa + " SmartAttendanceApp/" + BuildConfig.VERSION_NAME + " (Android Native)");
@@ -510,10 +517,15 @@ public class MainActivity extends AppCompatActivity {
                 super.onProgressChanged(view, newProgress);
             }
 
-            // Grants camera permission for HTML5 QR Code scanning
+            // Grants camera permission for live face verification & HTML5 QR scanning strictly on the attendance origin
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
+                    Uri origin = request.getOrigin();
+                    if (origin == null || !isAttendanceUrl(origin)) {
+                        request.deny();
+                        return;
+                    }
                     String[] resources = request.getResources();
                     for (String r : resources) {
                         if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
@@ -668,6 +680,12 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         activityResumed = false;
         clearWindowScreenBrightness();
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "window.__ocFaceLifecycle&&window.__ocFaceLifecycle.onAppPaused();",
+                    null
+            );
+        }
         super.onPause();
     }
 

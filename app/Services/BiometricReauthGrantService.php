@@ -18,9 +18,20 @@ class BiometricReauthGrantService
 
     /** @var array<string, list<string>> */
     private const SCOPES = [
-        'profile.face.start' => ['profile.face.start', 'profile.face.enroll'],
+        'profile.face.start' => [
+            'profile.face.start',
+            'profile.face.enroll',
+            'biometrics.face.enroll.session',
+            'biometrics.face.enroll.complete',
+            'api.biometrics.face.enroll.session',
+            'api.biometrics.face.enroll.complete',
+        ],
         'profile.image.delete' => ['profile.image.delete', 'profile.image.remove'],
-        'profile.face.withdraw' => ['profile.face.withdraw'],
+        'profile.face.withdraw' => [
+            'profile.face.withdraw',
+            'biometrics.face.enrollment.delete',
+            'api.biometrics.face.enrollment.delete',
+        ],
         'student.face-attendance-consent.withdraw' => ['student.face-attendance-consent.withdraw'],
         'webauthn.register' => ['webauthn.register.options', 'webauthn.register'],
         'webauthn.rename' => ['webauthn.rename'],
@@ -77,6 +88,8 @@ class BiometricReauthGrantService
     {
         if (!is_string($routeName) || in_array($routeName, [
             'profile.face.start',
+            'biometrics.face.enroll.session',
+            'api.biometrics.face.enroll.session',
             'webauthn.register.options',
             'biometric.native.register.challenge',
             'biometric.native.replace.challenge',

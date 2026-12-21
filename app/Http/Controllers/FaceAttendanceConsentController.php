@@ -41,6 +41,17 @@ class FaceAttendanceConsentController extends Controller
     public function withdraw(Request $request, FaceAttendanceConsent $consent): RedirectResponse
     {
         $student = $request->user();
+        app(\App\Services\Biometric\FaceBiometricOrchestrator::class)->revokeEnrollment($student, $request, 'consent_withdrawn');
+
+        if ($student->isTeacher()) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($student) {
+                app(\App\Services\ProfileFacePhotoService::class)->delete($student);
+                \App\Models\PeerFaceEnrollment::where('user_id', $student->id)
+                    ->whereNull('revoked_at')->update(['revoked_at' => now()]);
+                activity('privacy')->causedBy($student)->log('Withdrew face sign-in consent');
+            });
+            return redirect()->route('settings')->with('success', 'Face sign-in consent withdrawn.');
+        }
         $consent->update($student, $student, null);
 
         return redirect()->route('home')->with('success', 'Camera attendance consent withdrawn. Ask your teacher for help recording attendance.');

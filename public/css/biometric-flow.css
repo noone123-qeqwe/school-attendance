@@ -1708,3 +1708,131 @@ html.oc-vh-locked body.biometric-flow-page {
     #cameraFaceEnrollment .bio-steps li { font-size: 11px; gap: 4px; }
     #cameraFaceEnrollment .bio-steps li:not(:last-child)::after { margin-inline: 3px; }
 }
+
+/* Truthful 7-stage biometric verification checklist & actionable diagnostic banners */
+.bio-liveness-sdk-host {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: #0d070a;
+    display: grid;
+    place-items: center;
+}
+
+.bio-verify-stages {
+    display: grid;
+    gap: 8px;
+    margin: 14px 0 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--bio-line);
+    border-radius: 14px;
+    background: rgba(16, 9, 12, 0.72);
+    text-align: left;
+}
+
+.bio-verify-stages li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: rgba(200, 185, 186, 0.72);
+    line-height: 1.35;
+}
+
+.bio-verify-stages li[data-state="active"] {
+    color: #fff6f1;
+    font-weight: 600;
+}
+
+.bio-verify-stages li[data-state="done"] {
+    color: #86efac;
+}
+
+.bio-verify-stages li[data-state="failed"] {
+    color: #fda4af;
+}
+
+.bio-stage-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
+    border: 1.5px solid rgba(255, 216, 210, 0.35);
+    background: transparent;
+}
+
+.bio-verify-stages li[data-state="active"] .bio-stage-dot {
+    border-color: var(--bio-accent);
+    background: var(--bio-accent);
+    box-shadow: 0 0 0 4px rgba(243, 185, 171, 0.18);
+}
+
+.bio-verify-stages li[data-state="done"] .bio-stage-dot {
+    border-color: #34d399;
+    background: #34d399;
+}
+
+.bio-verify-stages li[data-state="failed"] .bio-stage-dot {
+    border-color: #fb7185;
+    background: #fb7185;
+}
+
+.bio-error-banner {
+    margin: 14px 0 16px;
+    padding: 14px 16px;
+    border: 1px solid rgba(251, 113, 133, 0.42);
+    border-radius: 14px;
+    background: rgba(136, 19, 55, 0.24);
+    color: #ffe4e6;
+    text-align: left;
+}
+
+.bio-error-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    margin-bottom: 6px;
+}
+
+.bio-error-head i {
+    color: #fb7185;
+    font-size: 16px;
+}
+
+.bio-error-banner p {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #fecdd3;
+}
+
+.bio-error-meta {
+    margin-top: 8px;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11px;
+    color: rgba(254, 205, 211, 0.78);
+}
+
+.bio-slow-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 12px 0 16px;
+    padding: 12px 14px;
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    border-radius: 12px;
+    background: rgba(180, 83, 9, 0.18);
+    color: #fde68a;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+}
+
+#cameraFaceEnrollment[data-phase="saved"] .bio-enrollment-summary {
+    display: grid;
+}
+
+#cameraFaceEnrollment[data-phase="liveness_live"] .bio-state-pill {
+    color: #86efac;
+}
+

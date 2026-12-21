@@ -1,0 +1,397 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\FaceBiometricEnrollment;
+use App\Models\FaceBiometricSession;
+use App\Models\User;
+use App\Services\Biometric\BiometricErrorCode;
+use App\Services\FaceAttendanceConsent;
+use App\Services\FaceMatcherProcess;
+use App\Services\ProfileFacePhotoService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class BiometricFaceUpgradeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createStudent(string $studentNumber = '2026-7701'): User
+    {
+        return User::forceCreate([
+            'name' => 'Biometric Student',
+            'email' => strtolower($studentNumber) . '@example.test',
+            'student_number' => $studentNumber,
+            'role' => 'student',
+            'is_active' => true,
+            'email_verified_at' => now(),
+            'password' => Hash::make('StudentPass123!'),
+        ]);
+    }
+
+    private function enableGoFaceTec(): void
+    {
+        config([
+            'biometric.face_provider' => 'facetec',
+            'biometric.go_service.base_url' => 'http://127.0.0.1:8090',
+            'biometric.go_service.shared_secret' => 'test-shared-hmac-secret-32bytes!',
+            'biometric.facetec.device_key_identifier' => 'dev-key-public-123',
+            'biometric.facetec.public_face_scan_encryption_key' => 'PUBLIC-KEY-ONLY',
+        ]);
+    }
+
+    private function threeDistinctBase64Samples(): array
+    {
+        $samples = [];
+        for ($i = 0; $i < 3; $i++) {
+            $img = imagecreatetruecolor(240 + $i, 240);
+            $color = imagecolorallocate($img, 120 + $i * 25, 130, 140);
+            imagefill($img, 0, 0, $color);
+            ob_start();
+            imagejpeg($img, null, 88);
+            imagedestroy($img);
+            $bytes = (string) ob_get_clean();
+            $samples[] = 'data:image/jpeg;base64,' . base64_encode($bytes);
+        }
+        return $samples;
+    }
+
+    public function test_full_facetec_go_enrollment_status_login_cancel_and_revocation_lifecycle(): void
+    {
+        $this->enableGoFaceTec();
+        $student = $this->createStudent('2026-7701');
+        $this->actingAs($student)->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
+
+        $seenSignedHeaders = false;
+        Http::fake([
+            'http://127.0.0.1:8090/api/biometrics/face/enroll/status' => Http::response([
+                'enrolled' => false,
+                'status' => 'not_enrolled',
+                'provider' => 'facetec',
+                'provider_configured' => true,
+            ], 200),
+            'http://127.0.0.1:8090/api/biometrics/face/enroll/session' => function ($request) use (&$seenSignedHeaders) {
+                $seenSignedHeaders = $request->hasHeader('X-Biometric-Service-Signature')
+                    && $request->hasHeader('X-Biometric-Service-Timestamp')
+                    && $request->hasHeader('X-Biometric-Service-Nonce');
+                return Http::response([
+                    'success' => true,
+                    'session_id' => 'enr_go_001',
+                    'provider' => 'facetec',
+                    'provider_session_id' => 'ft-token-001',
+                    'expires_in_seconds' => 120,
+                    'client_payload' => [
+                        'sdk' => 'facetec',
+                        'session_token' => 'ft-token-001',
+                        'device_key_identifier' => 'dev-key-public-123',
+                    ],
+                ], 200);
+            },
+            'http://127.0.0.1:8090/api/biometrics/face/enroll/complete' => Http::response([
+                'success' => true,
+                'enrolled' => true,
+                'status' => 'enrolled',
+                'provider' => 'facetec',
+                'external_ref_id' => 'school_att_v1_user7701',
+                'reference_format' => 'facetec-3d-facemap-v1',
+                'quality' => ['sample_count' => 3, 'distinct_samples' => true, 'passed' => true],
+                'liveness' => ['passed' => true, 'provider' => 'facetec', 'status' => 'LIVENESS_PROVEN'],
+                'matching' => ['evaluated' => true, 'passed' => true, 'provider' => 'facetec', 'match_level' => 10],
+                'scan_result_blob' => 'ft-blob-ok',
+            ], 200),
+            'http://127.0.0.1:8090/api/biometrics/face/verify/session' => Http::sequence()
+                ->push([
+                    'success' => true,
+                    'session_id' => 'ver_go_001',
+                    'provider' => 'facetec',
+                    'provider_session_id' => 'ft-token-ver-001',
+                    'purpose' => 'verify_login',
+                    'expires_in_seconds' => 120,
+                    'client_payload' => ['sdk' => 'facetec', 'session_token' => 'ft-token-ver-001'],
+                ], 200)
+                ->push([
+                    'success' => true,
+                    'session_id' => 'ver_go_002',
+                    'provider' => 'facetec',
+                    'provider_session_id' => 'ft-token-ver-002',
+                    'purpose' => 'verify_attendance',
+                    'expires_in_seconds' => 120,
+                    'client_payload' => ['sdk' => 'facetec', 'session_token' => 'ft-token-ver-002'],
+                ], 200),
+            'http://127.0.0.1:8090/api/biometrics/face/verify/complete' => Http::response([
+                'success' => true,
+                'verified' => true,
+                'provider' => 'facetec',
+                'purpose' => 'verify_login',
+                'liveness' => ['passed' => true, 'provider' => 'facetec'],
+                'matching' => ['evaluated' => true, 'passed' => true, 'provider' => 'facetec', 'match_level' => 11],
+                'scan_result_blob' => 'ft-blob-login',
+            ], 200),
+            'http://127.0.0.1:8090/api/biometrics/face/session/cancel' => Http::response([
+                'success' => true,
+                'status' => 'cancelled',
+            ], 200),
+            'http://127.0.0.1:8090/api/biometrics/face/enrollment' => Http::response([
+                'success' => true,
+                'enrolled' => false,
+                'status' => 'revoked',
+            ], 200),
+        ]);
+
+        // 1. Initial status is Not Enrolled
+        $this->getJson(route('biometrics.face.enroll.status'))
+            ->assertOk()
+            ->assertJsonPath('enrolled', false)
+            ->assertJsonPath('status', 'not_enrolled')
+            ->assertJsonPath('active_provider', 'facetec');
+
+        // 2. Obtain scoped password reauth grant and start enrollment session
+        $authToken = $this->confirmBiometricAction('profile.face.start', 'StudentPass123!');
+        $sessionResp = $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.session'), [
+                'consent_accepted' => true,
+                'adult_confirmed' => true,
+            ])->assertOk()
+            ->assertJsonPath('provider', 'facetec')
+            ->assertJsonPath('session_id', 'enr_go_001');
+        $this->rememberSessionCookie($sessionResp);
+        $this->assertTrue($seenSignedHeaders, 'Go requests must carry HMAC-SHA256 service headers');
+
+        // 3. Frontend boolean spoofing (faceVerified: true) must be rejected!
+        $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.complete'), [
+                'session_id' => 'enr_go_001',
+                'faceVerified' => true,
+            ])->assertUnprocessable();
+
+        // 4. Complete genuine live 3D enrollment
+        $samples = $this->threeDistinctBase64Samples();
+        $completeResp = $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.complete'), [
+                'session_id' => 'enr_go_001',
+                'provider_session_id' => 'ft-token-001',
+                'face_scan' => base64_encode('genuine-3d-facescan-payload'),
+                'audit_trail_image' => $samples[0],
+                'sample_images' => $samples,
+            ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('enrolled', true)
+            ->assertJsonPath('status', 'enrolled')
+            ->assertJsonPath('liveness.passed', true)
+            ->assertJsonPath('matching.passed', true);
+        $this->rememberSessionCookie($completeResp);
+
+        $this->assertDatabaseHas('face_biometric_enrollments', [
+            'user_id' => $student->id,
+            'status' => 'enrolled',
+            'provider' => 'facetec',
+            'reference_format' => 'facetec-3d-facemap-v1',
+        ]);
+        $this->assertTrue(app(FaceAttendanceConsent::class)->approved($student));
+
+        // 5. Replaying consumed enrollment session fails closed
+        $authToken2 = $this->confirmBiometricAction('profile.face.start', 'StudentPass123!');
+        $this->withHeaders(['X-Biometric-Authorization' => $authToken2])
+            ->postJson(route('biometrics.face.enroll.complete'), [
+                'session_id' => 'enr_go_001',
+                'face_scan' => base64_encode('replay'),
+            ])->assertUnprocessable()
+            ->assertJsonPath('error_code', BiometricErrorCode::LIVENESS_SESSION_EXPIRED);
+
+        // 6. Logout and sign back in using unified Face Verification endpoints
+        $this->post('/logout');
+        $this->assertGuest();
+
+        $verifySession = $this->postJson(route('biometrics.face.verify.session'), [
+            'identifier' => $student->student_number,
+            'purpose' => 'verify_login',
+        ])->assertOk()->assertJsonPath('session_id', 'ver_go_001');
+        $this->rememberSessionCookie($verifySession);
+
+        $loginResp = $this->postJson(route('biometrics.face.verify.complete'), [
+            'identifier' => $student->student_number,
+            'session_id' => 'ver_go_001',
+            'purpose' => 'verify_login',
+            'face_scan' => base64_encode('live-login-3d-facescan'),
+        ])->assertOk()
+            ->assertJsonPath('verified', true)
+            ->assertJsonPath('user.id', $student->id);
+        $this->rememberSessionCookie($loginResp);
+        $this->assertAuthenticatedAs($student);
+
+        // 7. Cancel a fresh verification session
+        $verCancelSess = $this->postJson(route('biometrics.face.verify.session'), [
+            'purpose' => 'verify_attendance',
+        ])->assertOk()->json('session_id');
+        $this->postJson(route('biometrics.face.session.cancel'), [
+            'session_id' => $verCancelSess,
+        ])->assertOk()->assertJsonPath('status', 'cancelled');
+
+        // 8. Delete / revoke enrollment cleanly
+        $revokeAuth = $this->confirmBiometricAction('profile.face.withdraw', 'StudentPass123!');
+        $this->withHeaders(['X-Biometric-Authorization' => $revokeAuth])
+            ->deleteJson(route('biometrics.face.enrollment.delete'), ['reason' => 'user_request'])
+            ->assertOk()
+            ->assertJsonPath('enrolled', false);
+        $this->assertDatabaseHas('face_biometric_enrollments', [
+            'user_id' => $student->id,
+            'status' => 'revoked',
+        ]);
+        $this->assertFalse(app(ProfileFacePhotoService::class)->hasCameraEnrollment($student));
+    }
+
+    public function test_failed_liveness_keeps_not_enrolled_and_allows_retry_without_reprompting_password(): void
+    {
+        $this->enableGoFaceTec();
+        $student = $this->createStudent('2026-7702');
+        $this->actingAs($student)->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
+
+        $sessionCounter = 0;
+        Http::fake([
+            'http://127.0.0.1:8090/api/biometrics/face/enroll/session' => function () use (&$sessionCounter) {
+                $sessionCounter++;
+                return Http::response([
+                    'success' => true,
+                    'session_id' => 'enr_retry_' . $sessionCounter,
+                    'provider' => 'facetec',
+                    'provider_session_id' => 'ft-tok-' . $sessionCounter,
+                    'expires_in_seconds' => 120,
+                    'client_payload' => ['sdk' => 'facetec', 'session_token' => 'ft-tok-' . $sessionCounter],
+                ], 200);
+            },
+            'http://127.0.0.1:8090/api/biometrics/face/enroll/complete' => Http::sequence()
+                ->push([
+                    'success' => false,
+                    'code' => BiometricErrorCode::LIVENESS_VERIFICATION_FAILED,
+                    'message' => 'Live human presence could not be verified.',
+                    'retryable' => true,
+                ], 422)
+                ->push([
+                    'success' => true,
+                    'enrolled' => true,
+                    'status' => 'enrolled',
+                    'provider' => 'facetec',
+                    'external_ref_id' => 'school_att_v1_user7702',
+                    'reference_format' => 'facetec-3d-facemap-v1',
+                    'liveness' => ['passed' => true, 'provider' => 'facetec'],
+                    'matching' => ['evaluated' => true, 'passed' => true, 'provider' => 'facetec'],
+                ], 200),
+        ]);
+
+        // Password verified ONCE for scope profile.face.start
+        $authToken = $this->confirmBiometricAction('profile.face.start', 'StudentPass123!');
+
+        // Attempt 1 fails liveness -> account stays Not Enrolled
+        $s1 = $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.session'), ['consent_accepted' => true, 'adult_confirmed' => true])
+            ->assertOk()->json('session_id');
+        $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.complete'), [
+                'session_id' => $s1,
+                'face_scan' => base64_encode('bad-scan'),
+            ])->assertUnprocessable()
+            ->assertJsonPath('error_code', BiometricErrorCode::LIVENESS_VERIFICATION_FAILED);
+
+        $this->assertDatabaseCount('face_biometric_enrollments', 0);
+
+        // Retry with the EXACT SAME $authToken (NO second password prompt!) succeeds!
+        $s2 = $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.session'), ['consent_accepted' => true, 'adult_confirmed' => true])
+            ->assertOk()->json('session_id');
+        $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.complete'), [
+                'session_id' => $s2,
+                'face_scan' => base64_encode('good-3d-scan'),
+            ])->assertOk()
+            ->assertJsonPath('enrolled', true);
+
+        $this->assertDatabaseHas('face_biometric_enrollments', [
+            'user_id' => $student->id,
+            'status' => 'enrolled',
+        ]);
+    }
+
+    public function test_unconfigured_facetec_fails_closed_and_never_silently_downgrades(): void
+    {
+        config([
+            'biometric.face_provider' => 'facetec',
+            'biometric.go_service.base_url' => '',
+            'biometric.go_service.shared_secret' => '',
+        ]);
+        $student = $this->createStudent('2026-7703');
+        Sanctum::actingAs($student);
+
+        $this->postJson('/api/biometrics/face/enroll/session', [
+            'consent_accepted' => true,
+            'adult_confirmed' => true,
+        ])->assertStatus(503)
+            ->assertJsonPath('error_code', BiometricErrorCode::LIVENESS_SESSION_CREATION_FAILED);
+    }
+
+    public function test_cross_user_session_substitution_is_blocked(): void
+    {
+        $this->enableGoFaceTec();
+        $userA = $this->createStudent('2026-7704');
+        $userB = $this->createStudent('2026-7705');
+
+        FaceBiometricSession::create([
+            'id' => 'enr_user_a_only',
+            'user_id' => $userA->id,
+            'purpose' => 'enroll',
+            'provider' => 'facetec',
+            'provider_session_id' => 'ft-a',
+            'session_binding_hash' => str_repeat('a', 64),
+            'status' => 'created',
+            'expires_at' => now()->addMinutes(2),
+        ]);
+
+        Sanctum::actingAs($userB);
+        $this->postJson('/api/biometrics/face/enroll/complete', [
+            'session_id' => 'enr_user_a_only',
+            'face_scan' => base64_encode('stolen-scan'),
+        ])->assertForbidden()
+            ->assertJsonPath('error_code', BiometricErrorCode::LIVENESS_SESSION_MISMATCH);
+    }
+
+    public function test_local_live_mode_rejects_repeated_copies_of_single_photograph(): void
+    {
+        config([
+            'biometric.face_provider' => 'local_live',
+            'face_match.detector_model' => __FILE__,
+            'face_match.recognizer_model' => __FILE__,
+            'face_match.attendance_pad_model' => __FILE__,
+        ]);
+        $student = $this->createStudent('2026-7706');
+        $this->actingAs($student)->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
+        $this->mock(FaceMatcherProcess::class)->shouldNotReceive('run');
+
+        $authToken = $this->confirmBiometricAction('profile.face.start', 'StudentPass123!');
+        $sessionId = $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.session'), ['consent_accepted' => true, 'adult_confirmed' => true])
+            ->assertOk()->json('session_id');
+
+        $singleCopy = UploadedFile::fake()->image('copy.jpg', 240, 240);
+        $this->withHeaders(['X-Biometric-Authorization' => $authToken])
+            ->postJson(route('biometrics.face.enroll.complete'), [
+                'session_id' => $sessionId,
+                'face_images' => [$singleCopy, $singleCopy, $singleCopy],
+            ])->assertUnprocessable()
+            ->assertJsonPath('error_code', BiometricErrorCode::INSUFFICIENT_SAMPLES);
+    }
+
+    public function test_all_twenty_three_canonical_error_codes_have_safe_messages(): void
+    {
+        $codes = BiometricErrorCode::all();
+        $this->assertCount(23, $codes);
+        foreach ($codes as $code) {
+            $payload = BiometricErrorCode::payload($code);
+            $this->assertSame($code, $payload['error_code']);
+            $this->assertNotEmpty($payload['message']);
+            $this->assertFalse($payload['success']);
+        }
+    }
+}

@@ -30,6 +30,21 @@ Route::post('/biometric/native/login', [App\Http\Controllers\NativeBiometricAuth
     ->middleware('throttle:login')
     ->name('api.biometric.native.login');
 
+// Centralized Face Biometric Verification & Session Cancellation (Go Backend / FaceTec / AWS Rekognition)
+Route::prefix('biometrics/face')
+    ->middleware([\Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class])
+    ->group(function () {
+        Route::post('/verify/session', [App\Http\Controllers\Api\BiometricFaceController::class, 'createVerifySession'])
+            ->middleware('throttle:webauthn.options')
+            ->name('api.biometrics.face.verify.session');
+        Route::post('/verify/complete', [App\Http\Controllers\Api\BiometricFaceController::class, 'completeVerify'])
+            ->middleware('throttle:login')
+            ->name('api.biometrics.face.verify.complete');
+        Route::post('/session/cancel', [App\Http\Controllers\Api\BiometricFaceController::class, 'cancelSession'])
+            ->middleware('throttle:60,1,face-session-cancel')
+            ->name('api.biometrics.face.session.cancel');
+    });
+
 // OTP & 2FA Protected Endpoints
 Route::post('/otp', [OtpApiController::class, 'sendOtp'])->middleware('throttle:otp.send');
 Route::post('/otp/send', [OtpApiController::class, 'sendOtp'])->middleware('throttle:otp.send');
@@ -72,6 +87,24 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/attendance/verify', [App\Http\Controllers\NativeBiometricAuthController::class, 'attendanceVerify'])
             ->name('api.biometric.native.attendance.verify');
     });
+
+    // Centralized Face Biometric Enrollment & Lifecycle Management (Sanctum API & Stateful SPA)
+    Route::prefix('biometrics/face')
+        ->middleware([\Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class])
+        ->group(function () {
+            Route::get('/enroll/status', [App\Http\Controllers\Api\BiometricFaceController::class, 'enrollStatus'])
+                ->middleware('throttle:60,1,face-enroll-status')
+                ->name('api.biometrics.face.enroll.status');
+            Route::post('/enroll/session', [App\Http\Controllers\Api\BiometricFaceController::class, 'createEnrollSession'])
+                ->middleware('throttle:15,1,face-enrollment-start')
+                ->name('api.biometrics.face.enroll.session');
+            Route::post('/enroll/complete', [App\Http\Controllers\Api\BiometricFaceController::class, 'completeEnroll'])
+                ->middleware('throttle:profile-photo')
+                ->name('api.biometrics.face.enroll.complete');
+            Route::delete('/enrollment', [App\Http\Controllers\Api\BiometricFaceController::class, 'deleteEnrollment'])
+                ->middleware('throttle:10,1,face-enrollment-delete')
+                ->name('api.biometrics.face.enrollment.delete');
+        });
 
     Route::middleware('password.rotate.api')->group(function () {
         Route::get('/user', function (Request $request) {

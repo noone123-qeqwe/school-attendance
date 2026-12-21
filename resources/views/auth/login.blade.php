@@ -483,8 +483,12 @@ if (document.readyState === 'loading') {
 </div>
 
 @php
+    $loginFaceOrchestrator = app(\App\Services\Biometric\FaceBiometricOrchestrator::class);
+    $loginFaceProvider = $loginFaceOrchestrator->activeProvider();
     $loginFaceReady = app(\App\Services\FeatureFlagService::class)->enabled('feature.face_verification')
-        && app(\App\Services\LiveProfileFaceMatcher::class)->attendanceReady();
+        && ($loginFaceOrchestrator->usesGoBackend()
+            ? app(\App\Services\Biometric\GoBiometricClient::class)->isEnabled()
+            : app(\App\Services\LiveProfileFaceMatcher::class)->attendanceReady());
 @endphp
 <!-- Biometric Not Registered / Setup & Status Modal -->
 <div id="biometricModal" class="bio-modal-overlay" style="display:none;" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="bioModalTitle" aria-describedby="bioModalDesc"
@@ -492,6 +496,10 @@ if (document.readyState === 'loading') {
      data-face-options-url="{{ route('webauthn.face.options') }}"
      data-face-chunk-url="{{ route('webauthn.face.chunk') }}"
      data-face-login-url="{{ route('webauthn.face.login') }}"
+     data-face-provider="{{ $loginFaceProvider }}"
+     data-face-verify-session-url="{{ route('biometrics.face.verify.session') }}"
+     data-face-verify-complete-url="{{ route('biometrics.face.verify.complete') }}"
+     data-face-session-cancel-url="{{ route('biometrics.face.session.cancel') }}"
      data-face-login-enabled="{{ $loginFaceReady ? 'true' : 'false' }}"
      data-apk-download-url="{{ \Illuminate\Support\Facades\Route::has('pwa.download.apk') ? route('pwa.download.apk') : url('/download/apk') }}">
     <div class="bio-modal-backdrop" id="bioModalBackdrop"></div>
@@ -2092,7 +2100,14 @@ async function startFaceVerificationLogin(identifier) {
     var faceGuidanceUrl = modalEl?.dataset?.faceGuidanceUrl;
     var faceOptionsUrl = modalEl?.dataset?.faceOptionsUrl || '{{ route("webauthn.face.options") }}';
     var faceLoginUrl = modalEl?.dataset?.faceLoginUrl || '{{ route("webauthn.face.login") }}';
+    var faceProvider = modalEl?.dataset?.faceProvider || 'local_live';
+    var faceVerifySessionUrl = modalEl?.dataset?.faceVerifySessionUrl || '{{ route("biometrics.face.verify.session") }}';
+    var faceVerifyCompleteUrl = modalEl?.dataset?.faceVerifyCompleteUrl || '{{ route("biometrics.face.verify.complete") }}';
+    var faceSessionCancelUrl = modalEl?.dataset?.faceSessionCancelUrl || '{{ route("biometrics.face.session.cancel") }}';
     var faceCameraErrorMessage = function(err) {
+        if (window.FaceCameraCapture && typeof window.FaceCameraCapture.classifyError === 'function') {
+            return window.FaceCameraCapture.classifyError(err).message;
+        }
         if (err?.name === 'NotAllowedError') return 'Camera access was denied or canceled. Allow camera access in your browser settings, then try again.';
         if (err?.name === 'NotFoundError') return 'No camera was found. Connect a camera or use another device, then try again.';
         if (err?.name === 'NotReadableError') return 'The camera is busy. Close other camera apps and try again.';
@@ -2105,6 +2120,137 @@ async function startFaceVerificationLogin(identifier) {
 
     var attemptObj = startNewBiometricAttempt();
     isBioPending = true;
+
+    // Professional Provider Path (FaceTec 3D Liveness SDK / Amazon Rekognition Face Liveness via Go Backend)
+    if ((faceProvider === 'facetec' || faceProvider === 'aws_rekognition') && window.FaceLivenessSDK) {
+        var activeVerifySessionId = null;
+        var providerCapture = null;
+        showBiometricProgress(
+            'Checking face profile',
+            'Verifying active face enrollment and preparing a live liveness session.',
+            resolvedIdentifier,
+            'Creating live verification session…',
+            { icon: 'bi-person-bounding-box', allowPassword: true }
+        );
+        try {
+            var sessFetch = await fetchJsonWithTimeout(faceVerifySessionUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    identifier: resolvedIdentifier,
+                    student_number: resolvedIdentifier,
+                    purpose: 'verify_login'
+                })
+            }, 15000, attemptObj);
+            if (isStaleBiometricAttempt(attemptObj)) return;
+            var sessData = sessFetch.data;
+            if (!sessFetch.response.ok || !sessData?.session_id) {
+                throw createWebAuthnError('FaceLoginError', (sessData && sessData.message) || 'Could not create a live face verification session.', {
+                    status: sessFetch.response.status,
+                    code: sessData?.error_code || sessData?.code || 'LIVENESS_SESSION_CREATION_FAILED'
+                });
+            }
+            activeVerifySessionId = sessData.session_id;
+            showBiometricProgress(
+                'Live face verification',
+                'Complete the live liveness verification on screen to sign in.',
+                resolvedIdentifier,
+                'Capturing live verification data…',
+                { icon: 'bi-person-bounding-box', allowPassword: true }
+            );
+            providerCapture = await window.FaceLivenessSDK.runSession(sessData, {
+                signal: attemptObj.signal,
+                onStage: function(_stage, msg) {
+                    if (msg) {
+                        var pt = document.getElementById('bioModalProgressText');
+                        if (pt) pt.textContent = msg;
+                    }
+                }
+            });
+            if (isStaleBiometricAttempt(attemptObj)) return;
+            showBiometricProgress(
+                'Verifying liveness & identity',
+                'Checking live human presence and matching your registered face profile.',
+                resolvedIdentifier,
+                'Comparing your face…',
+                { icon: 'bi-person-bounding-box', allowPassword: true }
+            );
+            var verifyFetch = await fetchJsonWithTimeout(faceVerifyCompleteUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    ...(window.LoginDevice?.options(resolvedIdentifier) || { remember: false }),
+                    identifier: resolvedIdentifier,
+                    student_number: resolvedIdentifier,
+                    session_id: sessData.session_id,
+                    provider_session_id: sessData.provider_session_id,
+                    purpose: 'verify_login',
+                    face_scan: providerCapture.face_scan || '',
+                    audit_trail_image: providerCapture.audit_trail_image || '',
+                    low_quality_audit_trail_image: providerCapture.low_quality_audit_trail_image || '',
+                    client_user_agent: providerCapture.client_user_agent || navigator.userAgent,
+                    qr_token: biometricQrToken
+                })
+            }, 25000, attemptObj);
+            if (isStaleBiometricAttempt(attemptObj)) return;
+            var verifyData = verifyFetch.data;
+            window.FaceLivenessSDK.completeProviderUI(providerCapture, verifyData);
+            if (!verifyFetch.response.ok || !verifyData?.success || verifyData?.verified !== true) {
+                throw createWebAuthnError('FaceLoginError', (verifyData && verifyData.message) || 'Face verification failed.', {
+                    status: verifyFetch.response.status,
+                    code: verifyData?.error_code || verifyData?.code || 'FACE_MATCH_FAILED'
+                });
+            }
+            activeVerifySessionId = null;
+            completeBiometricLogin(verifyData);
+            return;
+        } catch (err) {
+            window.FaceLivenessSDK?.completeProviderUI?.(providerCapture, { success: false });
+            if (activeVerifySessionId) {
+                fetch(faceSessionCancelUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ session_id: activeVerifySessionId, identifier: resolvedIdentifier })
+                }).catch(function() {});
+            }
+            if (attemptObj.id !== activeBioAttemptId || (attemptObj.signal.aborted && bioAbortReason === 'user')) return;
+            resetBiometricButton();
+            var cannotRetryProvider = err?.code === 'FACE_LOGIN_UNAVAILABLE' || err?.code === 'FACE_ATTEMPTS_EXHAUSTED' || err?.code === 'ACCOUNT_LOCKED' || err?.status === 429 || err?.status === 404;
+            var copyP = getActiveDeviceCopy();
+            var canUsePasskeyP = cachedPasskeyCapability ? Boolean(cachedPasskeyCapability.available) : true;
+            openBiometricModal({
+                title: cannotRetryProvider ? 'Face verification unavailable' : 'Face verification incomplete',
+                headerIcon: 'bi-person-bounding-box',
+                identifier: resolvedIdentifier,
+                badgeType: 'warning',
+                message: err?.message || window.FaceLivenessSDK.errorMessage(err?.error_code || err?.code),
+                primaryBtnText: cannotRetryProvider ? (canUsePasskeyP ? copyP.passkeyUseBtn : 'Enter password') : 'Try face again',
+                secondaryBtnText: (cannotRetryProvider && !canUsePasskeyP) ? false : 'Enter password',
+                showCancelBtn: true,
+                onPrimaryClick: function() {
+                    if (cannotRetryProvider) {
+                        if (canUsePasskeyP) startFingerprintWithIdentifier(resolvedIdentifier);
+                        else closeBiometricModalAndFocusPassword();
+                    } else {
+                        startFaceVerificationLogin(resolvedIdentifier);
+                    }
+                },
+                onSecondaryClick: closeBiometricModalAndFocusPassword
+            });
+            return;
+        }
+    }
 
     // Database-first check: verify registered facial verification data exists before opening camera.
     showBiometricProgress(

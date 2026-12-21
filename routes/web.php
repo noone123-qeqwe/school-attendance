@@ -27,6 +27,19 @@ Route::post('/biometric/native/login', [App\Http\Controllers\NativeBiometricAuth
     ->middleware('throttle:login')
     ->name('biometric.native.login');
 
+// Web Session Face Biometric Verification Endpoints (mirrors /api/biometrics/face/* with session + CSRF)
+Route::prefix('biometrics/face')->group(function () {
+    Route::post('/verify/session', [App\Http\Controllers\Api\BiometricFaceController::class, 'createVerifySession'])
+        ->middleware('throttle:webauthn.options')
+        ->name('biometrics.face.verify.session');
+    Route::post('/verify/complete', [App\Http\Controllers\Api\BiometricFaceController::class, 'completeVerify'])
+        ->middleware('throttle:login')
+        ->name('biometrics.face.verify.complete');
+    Route::post('/session/cancel', [App\Http\Controllers\Api\BiometricFaceController::class, 'cancelSession'])
+        ->middleware('throttle:60,1,face-session-cancel')
+        ->name('biometrics.face.session.cancel');
+});
+
 
 // Intro page should always show, with private no-cache to evaluate destination correctly
 Route::get('/', function () {
@@ -400,6 +413,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [PTController::class, 'logout'])->name('logout');
     Route::get('/device-authorization/complete', [App\Http\Controllers\BorrowedDeviceAuthorizationController::class, 'complete'])->name('device.auth.complete');
+    Route::get('/settings/biometrics/face', [App\Http\Controllers\HomeController::class, 'faceRegistration'])->middleware(['admin.ip', 'admin.2fa'])->name('settings.biometrics.face');
+    Route::delete('/settings/biometrics/face/consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'withdraw'])->middleware(['admin.ip', 'admin.2fa', App\Http\Middleware\RequireBiometricPassword::class])->name('profile.face.withdraw');
     Route::get('/device-usage', [App\Http\Controllers\DeviceUsageController::class, 'show'])->name('device.usage.show');
     Route::controller(App\Http\Controllers\DeviceUsageController::class)->prefix('device-usage')
         ->middleware(['admin.ip', 'admin.2fa'])->group(function () {
@@ -438,6 +453,22 @@ Route::middleware('auth')->group(function () {
         // Profile Image Management (all authenticated roles)
         Route::post('/profile/face-enrollment/challenge', [App\Http\Controllers\ProfilePhotoController::class, 'startFaceEnrollment'])->middleware(['throttle:10,1,face-enrollment-start', App\Http\Middleware\RequireBiometricPassword::class])->name('profile.face.start');
         Route::post('/profile/face-enrollment', [App\Http\Controllers\ProfilePhotoController::class, 'enrollFace'])->middleware(['throttle:profile-photo', App\Http\Middleware\RequireBiometricPassword::class])->name('profile.face.enroll');
+
+        // Centralized Face Biometric Enrollment Endpoints (web session + scoped reauth grant)
+        Route::prefix('biometrics/face')->group(function () {
+            Route::get('/enroll/status', [App\Http\Controllers\Api\BiometricFaceController::class, 'enrollStatus'])
+                ->middleware('throttle:60,1,face-enroll-status')
+                ->name('biometrics.face.enroll.status');
+            Route::post('/enroll/session', [App\Http\Controllers\Api\BiometricFaceController::class, 'createEnrollSession'])
+                ->middleware(['throttle:15,1,face-enrollment-start', App\Http\Middleware\RequireBiometricPassword::class])
+                ->name('biometrics.face.enroll.session');
+            Route::post('/enroll/complete', [App\Http\Controllers\Api\BiometricFaceController::class, 'completeEnroll'])
+                ->middleware(['throttle:profile-photo', App\Http\Middleware\RequireBiometricPassword::class])
+                ->name('biometrics.face.enroll.complete');
+            Route::delete('/enrollment', [App\Http\Controllers\Api\BiometricFaceController::class, 'deleteEnrollment'])
+                ->middleware(['throttle:10,1,face-enrollment-delete', App\Http\Middleware\RequireBiometricPassword::class])
+                ->name('biometrics.face.enrollment.delete');
+        });
         Route::post('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'update'])->middleware('throttle:profile-photo')->name('profile.image.update');
         Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('profile.image.delete');
         Route::post('/profile/image/remove', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('profile.image.remove');
@@ -528,7 +559,6 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::get('/classes', [ClassController::class, 'index'])->name('classes.index');
     Route::get('/home', [HomeController::class, 'index'])->name('home');
     Route::get('/settings', [App\Http\Controllers\HomeController::class, 'settings'])->name('settings');
-    Route::get('/settings/biometrics/face', [App\Http\Controllers\HomeController::class, 'faceRegistration'])->name('settings.biometrics.face');
     Route::get('/profile/face-enrollment/photo', [App\Http\Controllers\ProfilePhotoController::class, 'showFaceEnrollmentPhoto'])->middleware('throttle:180,1,face-enrollment-photo')->name('profile.face.enrollment.photo');
     Route::view('/settings/biometrics/fingerprint', 'student.biometrics.fingerprint')->name('settings.biometrics.fingerprint');
     Route::post('/settings/update', [App\Http\Controllers\HomeController::class, 'update'])->name('settings.update');
