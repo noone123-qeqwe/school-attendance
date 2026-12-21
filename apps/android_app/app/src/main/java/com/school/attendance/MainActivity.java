@@ -966,7 +966,7 @@ public class MainActivity extends AppCompatActivity {
         CancellationSignal fingerprintCancellation = new CancellationSignal();
         activeFingerprintCancellation = fingerprintCancellation;
         lastFingerprintPromptState = "started";
-        AndroidFingerprintVerifier.authenticate(this, signature, fingerprintCancellation, new Handler(getMainLooper()),
+        AndroidFingerprintVerifier.authenticate(this, signature, fingerprintCancellation,
                 new AndroidFingerprintVerifier.Callback() {
             @Override public void onVerified(Signature authorized) {
                 if (passkeyCancellation != cancellation || cancellation.isCanceled()) return;
@@ -1508,6 +1508,13 @@ public class MainActivity extends AppCompatActivity {
         public String getBiometricCapabilities() {
             if (!onAttendanceOrigin) return "{}";
             return biometricProfile().toJsonString();
+        }
+
+        @android.webkit.JavascriptInterface
+        public boolean isStrictFingerprintOnlySupported() {
+            if (!onAttendanceOrigin) return false;
+            return FingerprintCapabilities.inspect(new AndroidFingerprintCapabilities(MainActivity.this))
+                    .isStrictFingerprintOnlyAvailable();
         }
 
         @android.webkit.JavascriptInterface

@@ -3,7 +3,6 @@ package com.school.attendance.biometrics.enrollment;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.hardware.fingerprint.FingerprintManager;
 import android.os.Build;
 import android.provider.Settings;
 
@@ -32,9 +31,10 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
             "Android handles biometric acquisition, sensor-specific processing, template generation, "
                     + "and enrollment inside its trusted biometric subsystem. Public app APIs do not "
                     + "disclose whether a fingerprint sensor is capacitive, optical, or ultrasonic and "
-                    + "do not expose scans or templates. General device verification uses Android's "
-                    + "biometric prompt; an explicit fingerprint-only request uses the public "
-                    + "FingerprintManager API and the same per-operation Keystore key.";
+                    + "do not expose scans or templates. Strict fingerprint-only authentication uses "
+                    + "modern BiometricPrompt with BIOMETRIC_STRONG and hardware-backed Keystore keys "
+                    + "only when dedicated fingerprint-only hardware or a verified vendor provider "
+                    + "guarantees the modality.";
 
     private final Context appContext;
 
@@ -238,27 +238,26 @@ public final class AndroidPublicBiometricSubsystem implements TrustedBiometricSu
         }
     }
 
-    /** Maps fingerprint-only Android service errors without treating them as generic biometrics. */
+    /** Maps legacy numeric fingerprint error codes without depending on deprecated FingerprintManager APIs. */
     @NonNull
-    @SuppressWarnings("deprecation")
     public static EnrollmentErrorCode mapFingerprintError(int errorCode) {
         switch (errorCode) {
-            case FingerprintManager.FINGERPRINT_ERROR_HW_NOT_PRESENT:
+            case 12: // FINGERPRINT_ERROR_HW_NOT_PRESENT
                 return EnrollmentErrorCode.FINGERPRINT_NO_HARDWARE;
-            case FingerprintManager.FINGERPRINT_ERROR_HW_UNAVAILABLE:
+            case 1: // FINGERPRINT_ERROR_HW_UNAVAILABLE
                 return EnrollmentErrorCode.HARDWARE_UNAVAILABLE;
-            case FingerprintManager.FINGERPRINT_ERROR_NO_FINGERPRINTS:
+            case 11: // FINGERPRINT_ERROR_NO_FINGERPRINTS
                 return EnrollmentErrorCode.FINGERPRINT_NOT_ENROLLED;
-            case FingerprintManager.FINGERPRINT_ERROR_LOCKOUT:
+            case 7: // FINGERPRINT_ERROR_LOCKOUT
                 return EnrollmentErrorCode.LOCKOUT;
-            case FingerprintManager.FINGERPRINT_ERROR_LOCKOUT_PERMANENT:
+            case 9: // FINGERPRINT_ERROR_LOCKOUT_PERMANENT
                 return EnrollmentErrorCode.LOCKOUT_PERMANENT;
-            case FingerprintManager.FINGERPRINT_ERROR_TIMEOUT:
+            case 3: // FINGERPRINT_ERROR_TIMEOUT
                 return EnrollmentErrorCode.TIMEOUT;
-            case FingerprintManager.FINGERPRINT_ERROR_CANCELED:
-            case FingerprintManager.FINGERPRINT_ERROR_USER_CANCELED:
+            case 5: // FINGERPRINT_ERROR_CANCELED
+            case 10: // FINGERPRINT_ERROR_USER_CANCELED
                 return EnrollmentErrorCode.ENROLLMENT_INTERRUPTED;
-            case FingerprintManager.FINGERPRINT_ERROR_UNABLE_TO_PROCESS:
+            case 2: // FINGERPRINT_ERROR_UNABLE_TO_PROCESS
                 return EnrollmentErrorCode.POOR_QUALITY;
             default:
                 return EnrollmentErrorCode.SENSOR_COMMUNICATION_FAILED;

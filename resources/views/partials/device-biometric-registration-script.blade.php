@@ -91,14 +91,14 @@ function updateCapabilityPresentation(result) {
         }
         if (padIcon) padIcon.className = 'bi bi-shield-check';
         if (heroIcon) heroIcon.className = 'bi bi-shield-lock';
-        if (capTitle) capTitle.textContent = result.authenticatorLabel || 'Platform authenticator ready';
+        if (capTitle) capTitle.textContent = result.authenticatorLabel || 'Device Passkey Verification ready';
         if (capDesc) capDesc.textContent = stage
-            ? (result?.usesNativeAndroidPrompt
-                ? 'Confirm with your fingerprint or another supported biometric to link this device for sign-in and attendance.'
-                : 'Use fingerprint or face recognition supported by your device. It may request its own unlock method if needed.')
+            ? (result?.authModality === 'fingerprint_only'
+                ? 'Confirm with your dedicated fingerprint sensor to link a hardware-backed security key for sign-in and attendance.'
+                : 'Register a WebAuthn Device Passkey on this device. Web browsers do not guarantee fingerprint-only verification.')
             : result.disclaimer || 'Your device confirms your identity locally. The school stores a protected verification key and device details.';
-        if (btnText) btnText.textContent = 'Register this device';
-        if (btnIcon) btnIcon.className = 'bi bi-shield-check';
+        if (btnText) btnText.textContent = result?.authModality === 'fingerprint_only' ? 'Register Fingerprint Key' : 'Register Device Passkey';
+        if (btnIcon) btnIcon.className = result?.authModality === 'fingerprint_only' ? 'bi bi-fingerprint' : 'bi bi-shield-check';
         if (unsupportedPanel) unsupportedPanel.hidden = true;
         if (controlsWrap) controlsWrap.hidden = false;
     } else {
@@ -290,7 +290,7 @@ async function loadDevices() {
                 div.innerHTML = `
                     <div class="device-item-left">
                         <div class="device-item-icon">
-                            <i class="bi ${d.biometric_type === 'fingerprint' ? 'bi-fingerprint' : 'bi-shield-lock'}" aria-hidden="true"></i>
+                            <i class="bi ${d.auth_modality === 'fingerprint_only' ? 'bi-fingerprint' : 'bi-shield-lock'}" aria-hidden="true"></i>
                         </div>
                         <div class="device-item-info">
                             <div class="device-item-name" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -312,7 +312,9 @@ async function loadDevices() {
                 const rawName = (d.name || d.device_name || '').trim();
                 const displayName = @if($isFingerprintOnly) (rawName && rawName.toLowerCase() !== 'device passkey') ? rawName : 'Registered device' @else rawName || 'Registered device' @endif;
                 div.querySelector('[data-device-name]').textContent = displayName;
-                const attachmentLabel = @if($isFingerprintOnly) (d.authenticator_attachment === 'platform' ? (d.biometric_type === 'fingerprint' ? 'Fingerprint' : 'Device biometrics') : 'Security key') @else (d.authenticator_attachment === 'platform' ? 'Device biometrics' : 'Security key') @endif;
+                const attachmentLabel = d.auth_modality === 'fingerprint_only'
+                    ? 'Fingerprint Verification'
+                    : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Device Passkey Verification');
                 div.querySelector('[data-device-meta]').textContent = d.user_agent_summary
                     ? `${attachmentLabel} · ${d.user_agent_summary}`
                     : attachmentLabel;

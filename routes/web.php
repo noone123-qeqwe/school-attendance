@@ -19,6 +19,14 @@ Route::post('/webauthn/setup-options', function () { return response()->json(['s
 Route::post('/webauthn/setup-register', function () { return response()->json(['success' => false, 'message' => 'Sign in, authorize this browser, then register a credential in Settings.'], 403); })->middleware('throttle:login')->block(10, 10)->name('webauthn.setup.register');
 Route::post('/webauthn/native-biometric-login', [App\Http\Controllers\WebAuthnController::class, 'nativeBiometricLogin'])->middleware('throttle:login')->name('webauthn.native.login');
 
+// Centralized Native Biometric Challenge-Response Login (Android / iOS hardware-signed)
+Route::post('/biometric/native/login/challenge', [App\Http\Controllers\NativeBiometricAuthController::class, 'loginChallenge'])
+    ->middleware('throttle:webauthn.options')
+    ->name('biometric.native.login.challenge');
+Route::post('/biometric/native/login', [App\Http\Controllers\NativeBiometricAuthController::class, 'login'])
+    ->middleware('throttle:login')
+    ->name('biometric.native.login');
+
 
 // Intro page should always show, with private no-cache to evaluate destination correctly
 Route::get('/', function () {
@@ -579,6 +587,29 @@ Route::middleware(['auth', 'admin.ip', 'admin.2fa', 'throttle:webauthn.manage'])
         ->name('biometrics.verify-password');
     Route::post('/biometrics/revoke-authorization', [App\Http\Controllers\BiometricReauthController::class, 'revoke'])
         ->name('biometrics.revoke-authorization');
+
+    // Centralized Native Biometric Credential Management & Attendance Challenge-Response
+    Route::get('/biometric/native/devices', [App\Http\Controllers\NativeBiometricAuthController::class, 'devices'])
+        ->name('biometric.native.devices');
+    Route::post('/biometric/native/register/challenge', [App\Http\Controllers\NativeBiometricAuthController::class, 'registerChallenge'])
+        ->middleware(App\Http\Middleware\RequireBiometricPassword::class)
+        ->name('biometric.native.register.challenge');
+    Route::post('/biometric/native/register', [App\Http\Controllers\NativeBiometricAuthController::class, 'register'])
+        ->middleware(App\Http\Middleware\RequireBiometricPassword::class)
+        ->name('biometric.native.register');
+    Route::post('/biometric/native/replace/challenge', [App\Http\Controllers\NativeBiometricAuthController::class, 'registerChallenge'])
+        ->middleware(App\Http\Middleware\RequireBiometricPassword::class)
+        ->name('biometric.native.replace.challenge');
+    Route::post('/biometric/native/replace', [App\Http\Controllers\NativeBiometricAuthController::class, 'replace'])
+        ->middleware(App\Http\Middleware\RequireBiometricPassword::class)
+        ->name('biometric.native.replace');
+    Route::delete('/biometric/native/devices/{credential}', [App\Http\Controllers\NativeBiometricAuthController::class, 'revoke'])
+        ->middleware(App\Http\Middleware\RequireBiometricPassword::class)
+        ->name('biometric.native.revoke');
+    Route::post('/biometric/native/attendance/challenge', [App\Http\Controllers\NativeBiometricAuthController::class, 'attendanceChallenge'])
+        ->name('biometric.native.attendance.challenge');
+    Route::post('/biometric/native/attendance/verify', [App\Http\Controllers\NativeBiometricAuthController::class, 'attendanceVerify'])
+        ->name('biometric.native.attendance.verify');
 });
 
 // Teacher Routes (Teachers only)

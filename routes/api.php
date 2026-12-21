@@ -22,6 +22,14 @@ Route::get('/ping', function () {
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
+// Centralized Native Biometric Challenge-Response Login (Android / iOS hardware-signed)
+Route::post('/biometric/native/login/challenge', [App\Http\Controllers\NativeBiometricAuthController::class, 'loginChallenge'])
+    ->middleware('throttle:webauthn.options')
+    ->name('api.biometric.native.login.challenge');
+Route::post('/biometric/native/login', [App\Http\Controllers\NativeBiometricAuthController::class, 'login'])
+    ->middleware('throttle:login')
+    ->name('api.biometric.native.login');
+
 // OTP & 2FA Protected Endpoints
 Route::post('/otp', [OtpApiController::class, 'sendOtp'])->middleware('throttle:otp.send');
 Route::post('/otp/send', [OtpApiController::class, 'sendOtp'])->middleware('throttle:otp.send');
@@ -44,6 +52,26 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/device-usage', [AuthController::class, 'deviceUsage'])->middleware('throttle:10,1')->name('api.device.usage');
     // Native clients call this for foreground user interaction, never for background polling.
     Route::post('/device-usage/activity', fn () => response()->noContent())->middleware('throttle:60,1');
+
+    // Centralized Native Biometric Credential Management & Attendance Challenge-Response
+    Route::prefix('biometric/native')->middleware('throttle:webauthn.manage')->group(function () {
+        Route::get('/devices', [App\Http\Controllers\NativeBiometricAuthController::class, 'devices'])
+            ->name('api.biometric.native.devices');
+        Route::post('/register/challenge', [App\Http\Controllers\NativeBiometricAuthController::class, 'registerChallenge'])
+            ->name('api.biometric.native.register.challenge');
+        Route::post('/register', [App\Http\Controllers\NativeBiometricAuthController::class, 'register'])
+            ->name('api.biometric.native.register');
+        Route::post('/replace/challenge', [App\Http\Controllers\NativeBiometricAuthController::class, 'registerChallenge'])
+            ->name('api.biometric.native.replace.challenge');
+        Route::post('/replace', [App\Http\Controllers\NativeBiometricAuthController::class, 'replace'])
+            ->name('api.biometric.native.replace');
+        Route::delete('/devices/{credential}', [App\Http\Controllers\NativeBiometricAuthController::class, 'revoke'])
+            ->name('api.biometric.native.revoke');
+        Route::post('/attendance/challenge', [App\Http\Controllers\NativeBiometricAuthController::class, 'attendanceChallenge'])
+            ->name('api.biometric.native.attendance.challenge');
+        Route::post('/attendance/verify', [App\Http\Controllers\NativeBiometricAuthController::class, 'attendanceVerify'])
+            ->name('api.biometric.native.attendance.verify');
+    });
 
     Route::middleware('password.rotate.api')->group(function () {
         Route::get('/user', function (Request $request) {

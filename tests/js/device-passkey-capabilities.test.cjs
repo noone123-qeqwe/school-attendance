@@ -68,7 +68,7 @@ test('uses WebAuthn when the native biometric provider is unavailable and the pl
         const capability = await passkeys.check(operation);
         assert.equal(capability.available, true);
         assert.equal(capability.androidBridge, false);
-        assert.equal(passkeys.verificationMethod(capability), 'device-biometric');
+        assert.equal(passkeys.verificationMethod(capability), 'device-passkey');
     }
     await passkeys.registerCredential({ challenge: 'AQI', rp: { id: 'example.test' }, user: { id: 'AwQ' } });
     await passkeys.verifyCredential({ rpId: 'example.test', challenge: 'AQI', allowCredentials: [{ id: 'AQI' }] });
@@ -154,7 +154,8 @@ test('supports confirmed platform authenticator on desktop browsers without misl
         assert.equal(result.platform.os, 'windows');
         assert.equal(result.platform.browser, 'chrome');
         assert.equal(result.defaultDeviceName, 'Chrome on Windows PC');
-        assert.match(result.disclaimer, /supported unlock method/i);
+        assert.equal(result.authModality, 'device_passkey');
+        assert.match(result.disclaimer, /Device Passkey Verification.*do not guarantee fingerprint-only/i);
     }
 });
 
@@ -537,28 +538,31 @@ test('checkCamera detects hardware camera presence, no-camera desktops, Android 
     assert.equal((await insecure.checkCamera()).reason, 'insecure');
 });
 
-test('getDeviceSignInCopy tailors option labels and icons to Windows, macOS, iOS, and Android devices', async () => {
+test('getDeviceSignInCopy labels all web browsers as Device Passkey Verification and never claims fingerprint-only or Touch ID', async () => {
     const winCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0'
     }).check('get');
-    assert.equal(winCap.signInCopy.passkeyName, 'Fingerprint or face sign-in');
-    assert.match(winCap.signInCopy.faceDesc, /webcam/i);
+    assert.equal(winCap.signInCopy.passkeyName, 'Device Passkey Verification');
+    assert.equal(winCap.signInCopy.passkeyIcon, 'bi-shield-lock');
+    assert.match(winCap.signInCopy.passkeyDesc, /does not guarantee fingerprint-only/i);
 
     const iosCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1'
     }).check('get');
-    assert.equal(iosCap.signInCopy.passkeyName, 'Face ID / Touch ID');
-    assert.match(iosCap.signInCopy.passkeyDesc, /passcode if needed/i);
+    assert.equal(iosCap.signInCopy.passkeyName, 'Device Passkey Verification');
+    assert.equal(iosCap.signInCopy.passkeyIcon, 'bi-shield-lock');
 
     const macCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Safari/605.1.15'
     }).check('get');
-    assert.equal(macCap.signInCopy.passkeyName, 'Touch ID / Mac sign-in');
+    assert.equal(macCap.signInCopy.passkeyName, 'Device Passkey Verification');
+    assert.equal(macCap.signInCopy.passkeyIcon, 'bi-shield-lock');
 
     const androidWebCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36'
     }).check('get');
-    assert.equal(androidWebCap.signInCopy.passkeyName, 'Android biometrics');
+    assert.equal(androidWebCap.signInCopy.passkeyName, 'Device Passkey Verification');
+    assert.equal(androidWebCap.signInCopy.passkeyIcon, 'bi-shield-lock');
 });
 
 test('registerFingerprint falls back to non-discoverable platform credential on NotReadableError', async () => {
@@ -673,11 +677,11 @@ test('browser WebAuthn remains usable when the native bridge is absent', async (
     });
     assert.equal((await passkeys.check('create')).available, true);
     assert.equal((await passkeys.check('get')).available, true);
-    assert.equal(passkeys.verificationMethod(await passkeys.check('get')), 'device-biometric');
+    assert.equal(passkeys.verificationMethod(await passkeys.check('get')), 'device-passkey');
     await passkeys.registerCredential({ challenge: 'AQI', rp: { id: 'example.test', name: 'Attendance' },
         user: { id: 'AQI', name: 'student', displayName: 'Student' } });
     const result = await passkeys.verifyCredential({ rpId: 'example.test', challenge: 'Bwg',
-        allowCredentials: [{ id: 'AQI' }] }, undefined, 'device-biometric');
+        allowCredentials: [{ id: 'AQI' }] }, undefined, 'device-passkey');
     assert.equal(result.id, 'AQI');
     assert.equal(calls[0][1].publicKey.authenticatorSelection.authenticatorAttachment, 'platform');
     assert.equal(calls[0][1].publicKey.authenticatorSelection.userVerification, 'required');
@@ -727,7 +731,8 @@ test('fingerprint-only requests never fall back to WebAuthn or generic biometric
     };
     const passkeys = loadPasskeys(platform(true), { native, credentials });
     const options = { rpId: 'example.test', challenge: 'AQI', allowCredentials: [{ id: 'AQI' }] };
-    assert.equal(passkeys.verificationMethod({ available: true, androidBridge: true }), 'device-biometric');
+    // Never silently substitute generic biometrics when native fingerprint-only is unavailable.
+    assert.equal(passkeys.verificationMethod({ available: true, androidBridge: true }), null);
     await assert.rejects(passkeys.verifyCredential(options, undefined, 'fingerprint'), { name: 'NotSupportedError' });
     await assert.rejects(passkeys.registerCredential({}, undefined, 'fingerprint'), { name: 'NotSupportedError' });
     assert.equal(browserCalls, 0);

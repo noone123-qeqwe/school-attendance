@@ -610,7 +610,7 @@ async function registerDevicePasskey() {
 
 function resolvePasskeyIcon(device) {
     if (device.authenticator_attachment === 'cross-platform') return 'bi-key-fill';
-    if (device.biometric_type === 'fingerprint') return 'bi-fingerprint';
+    if (device.auth_modality === 'fingerprint_only') return 'bi-fingerprint';
     const ua = String(device.user_agent_summary || '').toLowerCase();
     if (/(iphone|ipad|android|mobile)/i.test(ua)) return 'bi-phone';
     if (/(mac|windows|linux|chromeos)/i.test(ua)) return 'bi-laptop';
@@ -713,9 +713,9 @@ async function loadDevices() {
 
                 const typePill = document.createElement('span');
                 typePill.className = 'pk-device-pill';
-                typePill.textContent = d.authenticator_attachment === 'cross-platform'
-                    ? 'Security key'
-                    : (d.biometric_type === 'fingerprint' ? 'Fingerprint' : 'Device biometrics');
+                typePill.textContent = d.auth_modality === 'fingerprint_only'
+                    ? 'Fingerprint Verification'
+                    : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Device Passkey');
 
                 titleRow.append(nameEl, typePill);
 

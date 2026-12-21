@@ -54,7 +54,7 @@
                     <span id="startBioBtnText">Register this device</span>
                 </button>
                 <p id="deviceBiometricStatus" class="sf-sr-only" role="status">Checking device compatibility…</p>
-                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your fingerprint stays on the device. Sign-in also requires your password. On a borrowed phone, use camera face verification or your password instead.</span></p>
+                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your biometric data stays on this device. On web browsers, this registers a WebAuthn Device Passkey (browsers cannot guarantee fingerprint-only verification). On a borrowed phone, use camera face verification or your password instead.</span></p>
             </div>
         </div>
         <div id="bioScanningView" style="display:none" aria-live="polite">

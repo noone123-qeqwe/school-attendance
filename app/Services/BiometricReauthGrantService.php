@@ -25,6 +25,9 @@ class BiometricReauthGrantService
         'webauthn.register' => ['webauthn.register.options', 'webauthn.register'],
         'webauthn.rename' => ['webauthn.rename'],
         'webauthn.remove' => ['webauthn.remove'],
+        'native_biometric.register' => ['biometric.native.register.challenge', 'biometric.native.register'],
+        'native_biometric.replace' => ['biometric.native.replace.challenge', 'biometric.native.replace'],
+        'native_biometric.revoke' => ['biometric.native.revoke'],
         'device.bind' => ['device.bind'],
         'device.unlock' => ['device.unlock'],
         'device.unbind' => ['device.unbind'],
@@ -72,7 +75,12 @@ class BiometricReauthGrantService
 
     public function shouldRevokeAfterSuccess(?string $routeName): bool
     {
-        if (!is_string($routeName) || $routeName === 'profile.face.start' || $routeName === 'webauthn.register.options') {
+        if (!is_string($routeName) || in_array($routeName, [
+            'profile.face.start',
+            'webauthn.register.options',
+            'biometric.native.register.challenge',
+            'biometric.native.replace.challenge',
+        ], true)) {
             return false;
         }
 

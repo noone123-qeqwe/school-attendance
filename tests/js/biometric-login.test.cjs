@@ -181,7 +181,7 @@ test('browser verification waits for a fresh tap when account lookup consumes ac
     login.context.navigator.userActivation = { isActive: false };
     await login.context.startFingerprintWithIdentifier(identifier);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.primaryBtnText, 'Verify with biometrics');
+    assert.equal(login.modal.primaryBtnText, 'Verify with Device Passkey');
     login.context.navigator.userActivation.isActive = true;
     login.modal.onPrimaryClick();
     await settle();
@@ -398,7 +398,7 @@ test('selecting Fingerprint verification without an identifier always prompts fo
     login.select('fingerprint');
     await settle();
 
-    assert.equal(login.modal.title, 'Device biometric sign-in');
+    assert.equal(login.modal.title, 'Fingerprint Verification');
     assert.equal(login.modal.showIdentifier, true);
     assert.equal(login.nativeRequests.length, 0);
     assert.equal(login.browserRequests.length, 0);
@@ -416,7 +416,7 @@ test('native Android APK does not fall back to WebView WebAuthn on NotSupportedE
     await settle();
 
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.title, 'Device verification unavailable');
+    assert.equal(login.modal.title, 'Fingerprint verification unavailable');
 });
 
 test('fingerprint lookup with no DB credentials never invokes device prompt and offers Face and Password fallbacks', async () => {
@@ -580,7 +580,7 @@ test('Face verification checks database registration FIRST and never opens camer
     assert.equal(login.requests.some(({ url }) => url === '/webauthn.login.options'), false);
     assert.equal(login.cameraRequests.length, 0);
     assert.equal(login.modal.title, 'Face verification unavailable');
-    assert.equal(login.modal.primaryBtnText, 'Use device biometrics');
+    assert.equal(login.modal.primaryBtnText, 'Use Fingerprint Verification');
 });
 
 test('Face verification opens camera capture only AFTER database confirms registered face profile', async () => {
@@ -696,7 +696,7 @@ test('clicking Sign in with Biometrics never flashes a Checking biometric option
     );
 });
 
-test('only face and fingerprint are offered, with honest platform and availability messaging', async () => {
+test('web browsers label WebAuthn as Device Passkey Verification and never claim fingerprint-only', async () => {
     for (const [ua, camera, available] of [
         ['Windows Chrome', true, true], ['iPhone Safari', true, true],
         ['Macintosh Safari', false, true], ['Android Chrome', true, true],
@@ -709,14 +709,137 @@ test('only face and fingerprint are offered, with honest platform and availabili
         const method = login.modal.methods.find(m => m.id === 'fingerprint');
         assert.deepEqual(Array.from(login.modal.methods, m => m.id), ['face', 'fingerprint']);
         assert.equal(login.modal.methods[0].desc, 'Use your registered face to verify your identity securely.');
-        assert.match(method.desc, /account passkey.*fingerprint, face, or screen lock/);
         assert.equal(method.disabled, !available);
-        assert.equal(method.verificationMethod, available ? 'device-biometric' : null);
-        assert.match(method.availabilityNote, available ? /screen lock/ : /unavailable/i);
+        if (available) {
+            assert.equal(method.name, 'Device Passkey Verification');
+            assert.equal(method.icon, 'bi-shield-lock');
+            assert.equal(method.authModality, 'device_passkey');
+            assert.equal(method.verificationMethod, 'device-passkey');
+            assert.match(method.availabilityNote, /Browsers cannot guarantee fingerprint-only authentication/i);
+        } else {
+            assert.equal(method.name, 'Fingerprint Verification');
+            assert.equal(method.verificationMethod, null);
+            assert.match(method.availabilityNote, /unavailable/i);
+        }
         assert.equal(login.modal.fingerprintDiagnostic, undefined);
         assert.doesNotMatch(login.modal.message + method.desc + (method.availabilityNote || ''), /open the smart attendance android app/i);
         assert.equal(login.modal.secondaryBtnText, 'Use password');
     }
+});
+
+test('dual-biometric Android device (fingerprint + face) disables Fingerprint Verification and offers password', async () => {
+    const login = createLogin({
+        native: true,
+        androidBridgeExtra: {
+            isNativeApp: () => true,
+            hasLocalPasskey: () => true,
+            matchesLocalPasskey: () => true,
+            getBiometricCapabilities: () => ({
+                biometric_strength: 'STRONG_CLASS_3',
+                hardware_present: true,
+                has_enrolled_biometrics: true,
+                supports_fingerprint_only_authentication: false
+            }),
+            getFingerprintDiagnostics: () => ({
+                platform: 'android-apk',
+                fingerprint: {
+                    hardware: { status: 'available', feature: 'YES', sensorAccess: 'YES', faceFeature: 'YES', irisFeature: 'NO', multiBiometricHardware: true },
+                    enrollment: { status: 'enrolled' },
+                    authentication: { status: 'general-only', mode: 'general-biometric', modalityEvidence: 'android_multi_biometric_cannot_guarantee_fingerprint', integration: 'YES', keyPolicy: 'YES' }
+                }
+            })
+        }
+    });
+    await login.context.handleBiometricLogin();
+    const method = login.modal.methods.find(m => m.id === 'fingerprint');
+    assert.equal(method.name, 'Fingerprint Verification');
+    assert.equal(method.disabled, true);
+    assert.equal(method.authModality, 'device_biometric');
+    assert.equal(method.verificationMethod, null);
+    assert.match(method.availabilityNote, /multiple biometric methods.*password/i);
+    assert.equal(login.modal.secondaryBtnText, 'Use password');
+});
+
+test('Android device without fingerprint hardware disables Fingerprint Verification and offers password', async () => {
+    const login = createLogin({
+        native: true,
+        androidBridgeExtra: {
+            isNativeApp: () => true,
+            hasLocalPasskey: () => false,
+            getBiometricCapabilities: () => ({
+                biometric_strength: 'NONE',
+                hardware_present: false,
+                has_enrolled_biometrics: false,
+                availability_error: 'NO_HARDWARE'
+            }),
+            getFingerprintDiagnostics: () => ({
+                platform: 'android-apk',
+                fingerprint: {
+                    hardware: { status: 'unavailable', feature: 'NO', sensorAccess: 'NO', multiBiometricHardware: false },
+                    enrollment: { status: 'unknown' },
+                    authentication: { status: 'unavailable', mode: 'none', modalityEvidence: 'none' }
+                }
+            })
+        }
+    });
+    await login.context.handleBiometricLogin();
+    const method = login.modal.methods.find(m => m.id === 'fingerprint');
+    assert.equal(method.disabled, true);
+    assert.match(method.availabilityNote, /does not have fingerprint sensor hardware/i);
+    assert.equal(login.modal.secondaryBtnText, 'Use password');
+});
+
+test('iOS Touch ID enables Fingerprint Verification while iOS Face ID-only disables it', async () => {
+    // 1. iOS Touch ID
+    const touchLogin = createLogin({ native: false, userAgent: 'iPhone OS 17' });
+    touchLogin.context.IOSBiometricBridge = {
+        isNativeApp: () => true,
+        getBiometryType: () => 'touch_id',
+        isStrictFingerprintOnlySupported: () => true,
+        getFingerprintDiagnostics: () => JSON.stringify({
+            platform: 'ios-native',
+            biometryType: 'touch_id',
+            passcodeFallbackEnabled: false,
+            fingerprint: {
+                hardware: { status: 'available', feature: 'YES', biometryType: 'touch_id' },
+                enrollment: { status: 'enrolled' },
+                authentication: { status: 'available', mode: 'fingerprint-only', modalityEvidence: 'ios_touch_id' }
+            }
+        })
+    };
+    await touchLogin.context.handleBiometricLogin();
+    const touchMethod = touchLogin.modal.methods.find(m => m.id === 'fingerprint');
+    assert.equal(touchMethod.name, 'Fingerprint Verification');
+    assert.equal(touchMethod.icon, 'bi-fingerprint');
+    assert.equal(touchMethod.disabled, false);
+    assert.equal(touchMethod.authModality, 'fingerprint_only');
+    assert.equal(touchMethod.verificationMethod, 'fingerprint');
+
+    // 2. iOS Face ID-only MUST disable Fingerprint Verification and never substitute Face ID
+    const faceIdLogin = createLogin({ native: false, userAgent: 'iPhone OS 17' });
+    faceIdLogin.context.IOSBiometricBridge = {
+        isNativeApp: () => true,
+        getBiometryType: () => 'face_id',
+        isStrictFingerprintOnlySupported: () => false,
+        getFingerprintDiagnostics: () => JSON.stringify({
+            platform: 'ios-native',
+            biometryType: 'face_id',
+            passcodeFallbackEnabled: false,
+            fingerprint: {
+                hardware: { status: 'unavailable', feature: 'NO', biometryType: 'face_id' },
+                enrollment: { status: 'not-applicable' },
+                authentication: { status: 'general-only', mode: 'general-biometric', modalityEvidence: 'ios_face_id' }
+            }
+        })
+    };
+    await faceIdLogin.context.handleBiometricLogin();
+    const faceIdMethod = faceIdLogin.modal.methods.find(m => m.id === 'fingerprint');
+    assert.equal(faceIdMethod.name, 'Fingerprint Verification');
+    assert.equal(faceIdMethod.disabled, true);
+    assert.equal(faceIdMethod.authModality, 'device_biometric');
+    assert.equal(faceIdMethod.verificationMethod, null);
+    assert.match(faceIdMethod.availabilityNote, /Face ID devices.*password/i);
+    assert.equal(faceIdLogin.modal.secondaryBtnText, 'Use password');
 });
 
 test('browser device verification completes WebAuthn and submits the account-bound assertion', async () => {

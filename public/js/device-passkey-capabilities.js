@@ -57,26 +57,29 @@
     function detectPlatform() {
         var ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
         var lower = ua.toLowerCase();
-        var nativeApp = Boolean(window.AndroidDeviceBridge?.isNativeApp?.());
+        var nativeAndroid = Boolean(window.AndroidDeviceBridge?.isNativeApp?.());
+        var nativeIos = Boolean(window.IOSBiometricBridge?.isNativeApp?.());
+        var nativeApp = nativeAndroid || nativeIos;
 
         var os = 'unknown';
-        if (nativeApp || lower.indexOf('android') !== -1) os = 'android';
-        else if (lower.indexOf('iphone') !== -1 || lower.indexOf('ipad') !== -1 || lower.indexOf('ipod') !== -1) os = 'ios';
+        if (nativeAndroid || lower.indexOf('android') !== -1) os = 'android';
+        else if (nativeIos || lower.indexOf('iphone') !== -1 || lower.indexOf('ipad') !== -1 || lower.indexOf('ipod') !== -1) os = 'ios';
         else if (lower.indexOf('macintosh') !== -1 || lower.indexOf('mac os x') !== -1) os = 'macos';
         else if (lower.indexOf('windows') !== -1) os = 'windows';
         else if (lower.indexOf('cros') !== -1) os = 'chromeos';
         else if (lower.indexOf('linux') !== -1) os = 'linux';
 
         var browser = 'unknown';
-        if (nativeApp) browser = 'android-app';
+        if (nativeAndroid) browser = 'android-app';
+        else if (nativeIos) browser = 'ios-app';
         else if (lower.indexOf('edg/') !== -1 || lower.indexOf('edga/') !== -1 || lower.indexOf('edgios/') !== -1) browser = 'edge';
         else if (lower.indexOf('firefox') !== -1 || lower.indexOf('fxios') !== -1) browser = 'firefox';
         else if (lower.indexOf('chrome') !== -1 || lower.indexOf('crios') !== -1) browser = 'chrome';
         else if (lower.indexOf('safari') !== -1) browser = 'safari';
 
         var osLabelMap = {
-            android: nativeApp ? 'Android App' : 'Android Device',
-            ios: lower.indexOf('ipad') !== -1 ? 'iPad' : 'iPhone',
+            android: nativeAndroid ? 'Android App' : 'Android Device',
+            ios: nativeIos ? 'iOS App' : (lower.indexOf('ipad') !== -1 ? 'iPad' : 'iPhone'),
             macos: 'Mac',
             windows: 'Windows PC',
             chromeos: 'Chromebook',
@@ -85,6 +88,7 @@
         };
         var browserLabelMap = {
             'android-app': 'Smart Attendance App',
+            'ios-app': 'Smart Attendance iOS App',
             edge: 'Edge',
             firefox: 'Firefox',
             chrome: 'Chrome',
@@ -93,7 +97,7 @@
         };
 
         var defaultDeviceName = nativeApp
-            ? 'Android App'
+            ? osLabelMap[os]
             : (browser !== 'unknown' && os !== 'unknown'
                 ? browserLabelMap[browser] + ' on ' + osLabelMap[os]
                 : osLabelMap[os]);
@@ -102,6 +106,8 @@
             os: os,
             browser: browser,
             nativeApp: nativeApp,
+            nativeAndroid: nativeAndroid,
+            nativeIos: nativeIos,
             osLabel: osLabelMap[os],
             browserLabel: browserLabelMap[browser],
             defaultDeviceName: defaultDeviceName
@@ -245,6 +251,18 @@
         options = options || {};
         if (browserFallback[operation] || (operation === 'create' && nativeCreateUnsupported)
             || !hasAndroidPasskeyBridge()) return false;
+        var nativeIos = window.IOSBiometricBridge;
+        if (nativeIos?.isNativeApp?.()) {
+            var iosReady = fingerprintAvailable();
+            return buildCapabilityDetail({
+                available: iosReady,
+                platformAvailable: iosReady,
+                androidBridge: false,
+                iosBridge: true,
+                reason: iosReady ? null : 'unsupported'
+            });
+        }
+
         var native = window.AndroidDeviceBridge;
         if (operation === 'create') {
             return true;
@@ -267,33 +285,125 @@
         return true;
     }
 
-    // WebAuthn verifies the user with the platform's chosen method. Browsers do
-    // not disclose whether that method was a fingerprint, face, or screen lock.
+    // WebAuthn verifies the user with a platform passkey. Browsers NEVER guarantee
+    // whether verification used a fingerprint, face, PIN, pattern, or password.
+    // Only native Android (dedicated fingerprint hardware or verified vendor SDK)
+    // and native iOS (LAContext.biometryType == .touchID) can guarantee fingerprint-only.
     function fingerprintDiagnostics() {
         try {
-            var raw = window.AndroidDeviceBridge?.getFingerprintDiagnostics?.();
+            var raw = window.AndroidDeviceBridge?.getFingerprintDiagnostics?.()
+                ?? window.IOSBiometricBridge?.getFingerprintDiagnostics?.();
             var result = typeof raw === 'string' ? JSON.parse(raw) : raw;
             return result?.fingerprint?.hardware && result.fingerprint.enrollment &&
                 result.fingerprint.authentication ? result : null;
         } catch (_) { return null; }
     }
 
+    function isNativeAppHost() {
+        return Boolean(window.AndroidDeviceBridge?.isNativeApp?.() || window.IOSBiometricBridge?.isNativeApp?.());
+    }
+
     function fingerprintAvailable() {
-        var auth = fingerprintDiagnostics()?.fingerprint?.authentication;
-        return auth?.status === 'available' && auth.mode === 'fingerprint-only';
+        if (!isNativeAppHost()) return false;
+        var diag = fingerprintDiagnostics();
+        var auth = diag?.fingerprint?.authentication;
+        if (!auth || auth.status !== 'available' || auth.mode !== 'fingerprint-only') return false;
+        // Reject multi-biometric Android reports without verified vendor override.
+        if (diag.platform === 'android-apk'
+            && diag.fingerprint?.hardware?.multiBiometricHardware === true
+            && auth.modalityEvidence !== 'android_vendor_fingerprint_only') {
+            return false;
+        }
+        // Reject iOS non-Touch ID devices (e.g. Face ID-only).
+        if (diag.platform === 'ios-native' && diag.biometryType && diag.biometryType !== 'touch_id') {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Strictly classifies the authentication modality into four distinct levels:
+     * - 'fingerprint_only': verified native Android dedicated/vendor fingerprint OR native iOS Touch ID
+     * - 'device_biometric': native app with generic biometrics where fingerprint-only is NOT guaranteed
+     * - 'device_passkey':   web browser WebAuthn passkey (never claimed as fingerprint-only)
+     * - 'unavailable':      no supported authentication capability
+     */
+    function authModality(capability) {
+        if (fingerprintAvailable()) {
+            return 'fingerprint_only';
+        }
+        var usesNativeBridge = Boolean(capability?.androidBridge || capability?.iosBridge);
+        if (usesNativeBridge && isNativeAppHost()) {
+            var diag = fingerprintDiagnostics();
+            var auth = diag?.fingerprint?.authentication;
+            if (capability?.available || auth?.status === 'general-only') {
+                return 'device_biometric';
+            }
+            return 'unavailable';
+        }
+        if (capability?.available) {
+            return 'device_passkey';
+        }
+        return 'unavailable';
+    }
+
+    function fingerprintUnavailableReason(capability) {
+        var diag = fingerprintDiagnostics();
+        var fp = diag?.fingerprint;
+        if (diag?.platform === 'ios-native') {
+            if (diag.biometryType === 'face_id') {
+                return 'Fingerprint-only authentication is unavailable on Face ID devices. Sign in with your password instead.';
+            }
+            if (fp?.enrollment?.status === 'not-enrolled') {
+                return 'No Touch ID fingerprint is enrolled on this iOS device. Enroll Touch ID in Settings or sign in with your password.';
+            }
+            if (fp?.authentication?.status === 'temporarily-unavailable') {
+                return 'Touch ID is temporarily locked out or unavailable. Sign in with your password instead.';
+            }
+            if (fp?.authentication?.unavailableReason) {
+                return fp.authentication.unavailableReason;
+            }
+            return 'Fingerprint-only authentication is unavailable on this iOS device. Sign in with your password instead.';
+        }
+        if (diag?.platform === 'android-apk') {
+            if (fp?.hardware?.multiBiometricHardware === true || fp?.authentication?.modalityEvidence === 'android_multi_biometric_cannot_guarantee_fingerprint') {
+                return 'Fingerprint-only authentication is unavailable because this Android device supports multiple biometric methods (such as face unlock) and cannot guarantee fingerprint-only verification. Sign in with your password instead.';
+            }
+            if (fp?.enrollment?.status === 'not-enrolled') {
+                return 'No fingerprint is enrolled on this Android device. Register a fingerprint in Android Settings or sign in with your password.';
+            }
+            if (fp?.hardware?.status === 'unavailable') {
+                return 'This Android device does not have fingerprint sensor hardware. Sign in with your password instead.';
+            }
+            if (fp?.authentication?.keyPolicy === 'NO') {
+                return 'This device cannot enforce hardware-backed Android Keystore biometric keys. Sign in with your password instead.';
+            }
+            if (fp?.authentication?.keyPolicy === 'ERROR') {
+                return 'Android could not verify hardware Keystore biometric policy. Try again or sign in with your password.';
+            }
+            if (fp?.authentication?.status === 'temporarily-unavailable') {
+                return 'Fingerprint authentication is temporarily unavailable. Try again shortly or sign in with your password.';
+            }
+            return 'Fingerprint-only authentication is unavailable on this Android device. Sign in with your password instead.';
+        }
+        if (capability?.available) {
+            return 'Web browsers cannot guarantee fingerprint-only authentication. Use Device Passkey Verification or your password.';
+        }
+        return 'Fingerprint-only authentication and Device Passkey Verification are unavailable in this browser. Sign in with your password instead.';
     }
 
     function verificationMethod(capability) {
-        if (!capability?.available) return null;
-        var diagnostic = capability.androidBridge ? fingerprintDiagnostics() : null;
-        var auth = diagnostic?.fingerprint?.authentication;
-        return auth?.status === 'available' && auth.mode === 'fingerprint-only'
-            ? 'fingerprint' : 'device-biometric';
+        var modality = authModality(capability);
+        if (modality === 'fingerprint_only') return 'fingerprint';
+        if (modality === 'device_passkey') return 'device-passkey';
+        // Never silently substitute generic native biometrics (Face ID / multi-biometric BiometricPrompt)
+        // when strict fingerprint-only authentication is unavailable.
+        return null;
     }
 
     function resolveVerificationMethod(method, options) {
-        // An explicit fingerprint request must never be downgraded to a browser prompt.
-        return method || 'device-biometric';
+        // An explicit fingerprint request must never be downgraded to a generic or browser prompt.
+        return method || 'device-passkey';
     }
 
     function needsRegistrationChoice(options) {
@@ -506,214 +616,93 @@
 
     function getDeviceSignInCopy(capability) {
         var platform = (capability && capability.platform) || detectPlatform();
-        var isNativeAndroid = Boolean(capability && capability.androidBridge === true);
-        var os = isNativeAndroid ? 'android' : (platform.os || 'unknown');
+        var modality = authModality(capability);
+        var isNativeAndroid = Boolean(platform.nativeAndroid || (capability && capability.androidBridge === true && isNativeAppHost()));
+        var isNativeIos = Boolean(platform.nativeIos);
+        var os = isNativeAndroid ? 'android' : (isNativeIos ? 'ios' : (platform.os || 'unknown'));
         var osLabel = platform.osLabel || 'This Device';
+        var isDesktop = ['macos', 'windows', 'chromeos', 'linux'].indexOf(os) !== -1;
 
-        if (isNativeAndroid) {
+        if (modality === 'fingerprint_only') {
             return {
-                os: 'android',
+                os: os,
                 osLabel: osLabel,
                 isDesktop: false,
-                passkeyName: 'Device biometrics',
-                passkeyShort: 'biometric sign-in',
-                passkeyDesc: 'Use your account password and unlock this account’s key with Android fingerprint or face recognition.',
-                passkeyIcon: 'bi-shield-lock',
-                passkeyBtnLabel: 'Verify with biometrics',
-                passkeyUseBtn: 'Use device biometrics',
-                passkeyRetryName: 'Try device verification again',
-                passkeyPromptTitle: 'Device biometric sign-in',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for biometric sign-in registered to this Android app.',
-                passkeyPromptBtn: 'Verify with biometrics',
-                passkeyNoCredTitle: 'No biometric sign-in registered on this device',
-                passkeyLinkTitle: 'Link this device',
-                passkeyIncompleteTitle: 'Device verification incomplete',
-                passkeyUnavailableTitle: 'Device verification unavailable',
-                passkeyRegisterDesc: 'Link a key only on a trusted device. Anyone authorized by Android can unlock its keys.',
-                passkeyVerifyTitle: 'Verify with device biometrics',
-                passkeyVerifyMessage: 'Follow the fingerprint or face prompt shown by Android.',
+                passkeyName: 'Fingerprint Verification',
+                passkeyShort: 'fingerprint verification',
+                passkeyDesc: isNativeIos
+                    ? 'Verify with Touch ID using your Secure Enclave hardware key. Device passcode fallback is disabled.'
+                    : 'Verify with your dedicated fingerprint sensor using a hardware-backed Android Keystore key.',
+                passkeyIcon: 'bi-fingerprint',
+                passkeyBtnLabel: 'Verify with Fingerprint',
+                passkeyUseBtn: 'Use Fingerprint Verification',
+                passkeyRetryName: 'Try Fingerprint Verification again',
+                passkeyPromptTitle: 'Fingerprint Verification',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to verify with your registered fingerprint key.',
+                passkeyPromptBtn: 'Verify with Fingerprint',
+                passkeyNoCredTitle: 'No fingerprint key registered on this device',
+                passkeyLinkTitle: 'Register fingerprint key',
+                passkeyIncompleteTitle: 'Fingerprint verification incomplete',
+                passkeyUnavailableTitle: 'Fingerprint verification unavailable',
+                passkeyRegisterDesc: 'Register a hardware-backed fingerprint key only on your personal device.',
+                passkeyVerifyTitle: 'Verify with Fingerprint',
+                passkeyVerifyMessage: isNativeIos
+                    ? 'Place your finger on the Touch ID sensor to sign this challenge.'
+                    : 'Touch your fingerprint sensor to unlock this account’s hardware key.',
                 faceDesc: 'Use the app camera to match your live face to the face registered for this account.'
             };
         }
 
-        if (os === 'android') {
+        if (isNativeAndroid || isNativeIos) {
             return {
-                os: 'android',
+                os: os,
                 osLabel: osLabel,
                 isDesktop: false,
-                passkeyName: 'Android biometrics',
-                passkeyShort: 'Android biometric sign-in',
-                passkeyDesc: 'Use fingerprint or face recognition, or Android’s supported device unlock method, to sign in.',
+                passkeyName: 'Device Biometric Verification',
+                passkeyShort: 'device biometric verification',
+                passkeyDesc: 'Fingerprint-only verification cannot be guaranteed on this device. Use your account password instead.',
                 passkeyIcon: 'bi-shield-lock',
-                passkeyBtnLabel: 'Verify with biometrics',
-                passkeyUseBtn: 'Use Android biometrics',
-                passkeyRetryName: 'Try Android verification again',
-                passkeyPromptTitle: 'Android biometric sign-in',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for biometric sign-in registered on this Android device.',
-                passkeyPromptBtn: 'Verify with biometrics',
-                passkeyNoCredTitle: 'No biometric sign-in registered on this Android device',
-                passkeyLinkTitle: 'Link this Android device',
-                passkeyIncompleteTitle: 'Biometric verification incomplete',
-                passkeyUnavailableTitle: 'Biometric verification unavailable',
-                passkeyRegisterDesc: 'Confirm your account password, then verify using fingerprint or face recognition supported by Android.',
-                passkeyVerifyTitle: 'Verify with Android biometrics',
-                passkeyVerifyMessage: 'Follow the fingerprint, face, or supported unlock prompt shown by Android.',
-                faceDesc: 'Use your Android camera for a live face scan to verify liveness and sign in.'
-            };
-        }
-
-        if (os === 'ios') {
-            return {
-                os: 'ios',
-                osLabel: osLabel,
-                isDesktop: false,
-                passkeyName: 'Face ID / Touch ID',
-                passkeyShort: 'Face ID or Touch ID',
-                passkeyDesc: 'Use Face ID or Touch ID to sign in. Your device may request its passcode if needed.',
-                passkeyIcon: 'bi-shield-lock',
-                passkeyBtnLabel: 'Use Face ID / Touch ID',
-                passkeyUseBtn: 'Use Face ID / Touch ID',
-                passkeyRetryName: 'Try Face ID / Touch ID again',
-                passkeyPromptTitle: 'Face ID / Touch ID sign-in',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for Face ID or Touch ID sign-in on this ' + osLabel + '.',
-                passkeyPromptBtn: 'Continue with ' + osLabel,
-                passkeyNoCredTitle: 'No Face ID or Touch ID sign-in registered on this ' + osLabel,
-                passkeyLinkTitle: 'Link this ' + osLabel,
-                passkeyIncompleteTitle: 'Face ID / Touch ID incomplete',
-                passkeyUnavailableTitle: 'Face ID / Touch ID unavailable',
-                passkeyRegisterDesc: 'Confirm your account password, then verify with Face ID or Touch ID. Your device may request its passcode if needed.',
-                passkeyVerifyTitle: 'Verify with Face ID / Touch ID',
-                passkeyVerifyMessage: 'Confirm with Face ID, Touch ID, or your ' + osLabel + ' passcode.',
-                faceDesc: 'Use your ' + osLabel + ' front camera for a live face scan to verify liveness and sign in.'
-            };
-        }
-
-        if (os === 'macos') {
-            return {
-                os: 'macos',
-                osLabel: osLabel,
-                isDesktop: true,
-                passkeyName: 'Touch ID / Mac sign-in',
-                passkeyShort: 'Touch ID or Mac sign-in',
-                passkeyDesc: 'Use Touch ID or your Mac login password to verify and sign in.',
-                passkeyIcon: 'bi-fingerprint',
-                passkeyBtnLabel: 'Verify with Touch ID',
-                passkeyUseBtn: 'Use Touch ID',
-                passkeyRetryName: 'Try Touch ID again',
-                passkeyPromptTitle: 'Touch ID sign-in',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for Touch ID sign-in on this Mac.',
-                passkeyPromptBtn: 'Verify with Mac',
-                passkeyNoCredTitle: 'No Touch ID sign-in registered on this Mac',
-                passkeyLinkTitle: 'Link this Mac',
-                passkeyIncompleteTitle: 'Touch ID verification incomplete',
-                passkeyUnavailableTitle: 'Touch ID unavailable',
-                passkeyRegisterDesc: 'Confirm your account password, then verify with Touch ID or your Mac login password.',
-                passkeyVerifyTitle: 'Verify with Touch ID',
-                passkeyVerifyMessage: 'Confirm with Touch ID or your Mac password prompt to continue.',
-                faceDesc: 'Use your Mac camera for a live face scan to verify liveness and sign in.'
-            };
-        }
-
-        if (os === 'windows') {
-            return {
-                os: 'windows',
-                osLabel: osLabel,
-                isDesktop: true,
-                passkeyName: 'Fingerprint or face sign-in',
-                passkeyShort: 'Windows Hello',
-                passkeyDesc: 'Use Windows Hello fingerprint or face recognition on this PC. Windows may request your PIN if needed.',
-                passkeyIcon: 'bi-shield-lock',
-                passkeyBtnLabel: 'Verify with Windows Hello',
-                passkeyUseBtn: 'Use Windows Hello',
-                passkeyRetryName: 'Try Windows Hello again',
-                passkeyPromptTitle: 'Windows Hello sign-in',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for Windows Hello biometric sign-in on this PC.',
-                passkeyPromptBtn: 'Continue with Windows Hello',
-                passkeyNoCredTitle: 'No Windows Hello sign-in registered on this PC',
-                passkeyLinkTitle: 'Link this Windows PC',
-                passkeyIncompleteTitle: 'Windows Hello verification incomplete',
-                passkeyUnavailableTitle: 'Windows Hello unavailable',
-                passkeyRegisterDesc: 'Confirm your account password, then verify with Windows Hello fingerprint or face recognition. Windows may request your PIN if needed.',
-                passkeyVerifyTitle: 'Verify with Windows Hello',
-                passkeyVerifyMessage: 'Complete the Windows Hello prompt on your PC to continue.',
-                faceDesc: 'Use your PC webcam for a live face scan to verify liveness and sign in.'
-            };
-        }
-
-        if (os === 'chromeos') {
-            return {
-                os: 'chromeos',
-                osLabel: osLabel,
-                isDesktop: true,
-                passkeyName: 'Chromebook fingerprint sign-in',
-                passkeyShort: 'Chromebook biometric sign-in',
-                passkeyDesc: 'Use your Chromebook fingerprint sensor to sign in. Your Chromebook may request its PIN if needed.',
-                passkeyIcon: 'bi-shield-lock',
-                passkeyBtnLabel: 'Verify on Chromebook',
-                passkeyUseBtn: 'Use Chromebook biometrics',
-                passkeyRetryName: 'Try Chromebook unlock again',
-                passkeyPromptTitle: 'Chromebook biometric sign-in',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for fingerprint sign-in on this Chromebook.',
-                passkeyPromptBtn: 'Continue on Chromebook',
-                passkeyNoCredTitle: 'No fingerprint sign-in registered on this Chromebook',
-                passkeyLinkTitle: 'Link this Chromebook',
-                passkeyIncompleteTitle: 'Chromebook verification incomplete',
-                passkeyUnavailableTitle: 'Chromebook verification unavailable',
-                passkeyRegisterDesc: 'Confirm your account password, then verify with your Chromebook fingerprint sensor. Your Chromebook may request its PIN if needed.',
-                passkeyVerifyTitle: 'Verify on Chromebook',
-                passkeyVerifyMessage: 'Confirm with your Chromebook fingerprint sensor to continue.',
-                faceDesc: 'Use your Chromebook camera for a live face scan to verify liveness and sign in.'
-            };
-        }
-
-        if (os === 'linux') {
-            return {
-                os: 'linux',
-                osLabel: osLabel,
-                isDesktop: true,
-                passkeyName: 'Device biometrics',
-                passkeyShort: 'biometric sign-in',
-                passkeyDesc: 'Use fingerprint or face recognition supported by your Linux device. It may request its own unlock method if needed.',
-                passkeyIcon: 'bi-shield-lock',
-                passkeyBtnLabel: 'Verify with biometrics',
-                passkeyUseBtn: 'Use device biometrics',
-                passkeyRetryName: 'Try biometric verification again',
-                passkeyPromptTitle: 'Device biometric sign-in',
-                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for biometric sign-in registered on this device.',
-                passkeyPromptBtn: 'Verify with biometrics',
-                passkeyNoCredTitle: 'No biometric sign-in registered on this device',
+                passkeyBtnLabel: 'Use Password',
+                passkeyUseBtn: 'Use Password',
+                passkeyRetryName: 'Try again',
+                passkeyPromptTitle: 'Device Biometric Verification',
+                passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to continue.',
+                passkeyPromptBtn: 'Continue',
+                passkeyNoCredTitle: 'No biometric credential registered on this device',
                 passkeyLinkTitle: 'Link this device',
                 passkeyIncompleteTitle: 'Device verification incomplete',
-                passkeyUnavailableTitle: 'Device biometrics unavailable',
-                passkeyRegisterDesc: 'Confirm your account password, then verify with fingerprint or face recognition supported by your device.',
-                passkeyVerifyTitle: 'Verify with device biometrics',
-                passkeyVerifyMessage: 'Follow your device authentication prompt to continue.',
-                faceDesc: 'Use your camera for a live face scan to verify liveness and sign in.'
+                passkeyUnavailableTitle: 'Fingerprint verification unavailable',
+                passkeyRegisterDesc: 'Strict fingerprint-only registration is unavailable on this device. Use your password or face verification.',
+                passkeyVerifyTitle: 'Device verification',
+                passkeyVerifyMessage: 'Fingerprint-only authentication is unavailable on this device. Sign in with your password.',
+                faceDesc: 'Use the app camera to match your live face to the face registered for this account.'
             };
         }
 
+        // ALL WebAuthn web browsers MUST be labeled "Device Passkey Verification".
+        // Browsers cannot guarantee whether WebAuthn used fingerprint, face, PIN, or device password.
         return {
-            os: 'unknown',
+            os: os,
             osLabel: osLabel,
-            isDesktop: false,
-            passkeyName: 'Device biometrics',
-            passkeyShort: 'biometric sign-in',
-            passkeyDesc: 'Use fingerprint or face recognition supported by your device. It may request its own unlock method if needed.',
+            isDesktop: isDesktop,
+            passkeyName: 'Device Passkey Verification',
+            passkeyShort: 'Device Passkey Verification',
+            passkeyDesc: 'Use a WebAuthn passkey saved on this ' + osLabel + '. Your browser does not guarantee fingerprint-only authentication.',
             passkeyIcon: 'bi-shield-lock',
-            passkeyBtnLabel: 'Verify with biometrics',
-            passkeyUseBtn: 'Use device biometrics',
-            passkeyRetryName: 'Try device verification again',
-            passkeyPromptTitle: 'Device biometric sign-in',
-            passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for biometric sign-in registered on this device.',
-            passkeyPromptBtn: 'Verify with biometrics',
-            passkeyNoCredTitle: 'No biometric sign-in registered on this device',
-            passkeyLinkTitle: 'Link this device',
-            passkeyIncompleteTitle: 'Device verification incomplete',
-            passkeyUnavailableTitle: 'Device verification unavailable',
-            passkeyRegisterDesc: 'Confirm your account password, then verify with fingerprint or face recognition supported by this device.',
-            passkeyVerifyTitle: 'Verify with device biometrics',
-            passkeyVerifyMessage: 'Follow the fingerprint, face, or supported unlock prompt on your device.',
-            faceDesc: 'Capture a live camera face scan to verify liveness and sign in.'
+            passkeyBtnLabel: 'Verify with Device Passkey',
+            passkeyUseBtn: 'Use Device Passkey Verification',
+            passkeyRetryName: 'Try Device Passkey Verification again',
+            passkeyPromptTitle: 'Device Passkey Verification',
+            passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for a WebAuthn passkey registered on this ' + osLabel + '.',
+            passkeyPromptBtn: 'Verify with Device Passkey',
+            passkeyNoCredTitle: 'No Device Passkey registered on this ' + osLabel,
+            passkeyLinkTitle: 'Register Device Passkey',
+            passkeyIncompleteTitle: 'Device Passkey Verification incomplete',
+            passkeyUnavailableTitle: 'Device Passkey Verification unavailable',
+            passkeyRegisterDesc: 'Confirm your account password, then create a WebAuthn passkey on this device.',
+            passkeyVerifyTitle: 'Device Passkey Verification',
+            passkeyVerifyMessage: 'Follow your browser’s WebAuthn passkey prompt to continue.',
+            faceDesc: 'Use your camera for a live face scan to verify liveness and sign in.'
         };
     }
 
@@ -724,6 +713,18 @@
         if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
             return { available: false, verified: true, cameraCount: 0, reason: 'unsupported' };
         }
+        var nativeIos = window.IOSBiometricBridge;
+        if (nativeIos?.isNativeApp?.()) {
+            var iosReady = fingerprintAvailable();
+            return buildCapabilityDetail({
+                available: iosReady,
+                platformAvailable: iosReady,
+                androidBridge: false,
+                iosBridge: true,
+                reason: iosReady ? null : 'unsupported'
+            });
+        }
+
         var native = window.AndroidDeviceBridge;
         if (native && typeof native.hasCamera === 'function' && native.hasCamera() === false) {
             return { available: false, verified: true, cameraCount: 0, reason: 'no-camera' };
@@ -749,25 +750,33 @@
 
     function buildCapabilityDetail(base) {
         var platform = detectPlatform();
-        var usesNativeAndroidPrompt = Boolean(base.androidBridge === true);
+        var usesNativeAndroidPrompt = Boolean(base.androidBridge === true && platform.nativeAndroid);
+        var usesNativeIos = Boolean(platform.nativeIos);
         var nativeBiometricCapabilities = base.nativeBiometricCapabilities || null;
+        var modality = authModality(base);
+        var guaranteesFingerprint = modality === 'fingerprint_only';
 
-        var authenticatorLabel = usesNativeAndroidPrompt
-            ? 'Android biometric prompt'
-            : 'Device biometric prompt';
+        var authenticatorLabel = guaranteesFingerprint
+            ? 'Fingerprint Verification'
+            : (modality === 'device_biometric'
+                ? 'Device Biometric Verification'
+                : 'Device Passkey Verification');
 
-        var methodLabel = 'Device biometrics';
+        var methodLabel = authenticatorLabel;
 
-        var disclaimer = usesNativeAndroidPrompt
-            ? 'Android confirms your identity. Your biometric data stays on your device. The school stores a protected verification key and device details.'
-            : 'Your device verifies you locally with an enrolled biometric or supported unlock method. The school stores a protected verification key and device details; biometric data stays on this device.';
+        var disclaimer = guaranteesFingerprint
+            ? 'Verified hardware fingerprint-only key protection is active. Your biometric data stays on your device and never leaves secure hardware.'
+            : (usesNativeAndroidPrompt || usesNativeIos
+                ? 'Fingerprint-only authentication cannot be guaranteed on this device. Your biometric data stays on your device; use your account password instead.'
+                : 'WebAuthn Device Passkey Verification confirms you locally through your browser authenticator. Browsers do not guarantee fingerprint-only authentication.');
 
         var detail = Object.assign({}, base, {
             platform: platform,
-            // Kept as a compatibility field for existing views. An Android bridge alone does
-            // not justify sensor-specific UI because Android does not disclose transducer type.
-            supportsFingerprintSpecificUi: false,
+            authModality: modality,
+            guaranteesFingerprint: guaranteesFingerprint,
+            supportsFingerprintSpecificUi: guaranteesFingerprint,
             usesNativeAndroidPrompt: usesNativeAndroidPrompt,
+            usesNativeIos: usesNativeIos,
             nativeBiometricCapabilities: nativeBiometricCapabilities,
             sensorTechnology: nativeBiometricCapabilities?.technology || 'UNKNOWN_OR_UNDISCLOSED',
             authenticatorLabel: authenticatorLabel,
@@ -890,6 +899,18 @@
             return unavailable('insecure');
         }
 
+        var nativeIos = window.IOSBiometricBridge;
+        if (nativeIos?.isNativeApp?.()) {
+            var iosReady = fingerprintAvailable();
+            return buildCapabilityDetail({
+                available: iosReady,
+                platformAvailable: iosReady,
+                androidBridge: false,
+                iosBridge: true,
+                reason: iosReady ? null : 'unsupported'
+            });
+        }
+
         var native = window.AndroidDeviceBridge;
         if (native?.isNativeApp?.() && !usesAndroid(operation)
             && (typeof navigator === 'undefined' || typeof navigator.credentials?.[operation] !== 'function')) {
@@ -908,7 +929,14 @@
                 // Older app builds have no detailed capability response.
                 usable = native?.isStrongBiometricAvailable?.() !== false && native?.isBiometricAvailable?.() !== false;
             }
-            if (!usable) {
+            var diag = fingerprintDiagnostics();
+            var explicitNativeUnavailable = Boolean(
+                diag && diag.platform === 'android-apk'
+                && (diag.fingerprint?.hardware?.status === 'unavailable'
+                    || diag.fingerprint?.enrollment?.status === 'not-enrolled'
+                    || diag.fingerprint?.hardware?.multiBiometricHardware === true)
+            );
+            if (!usable && !explicitNativeUnavailable) {
                 var browser = await checkBrowser(operation);
                 if (browser.available && browser.platformAvailable === true) {
                     browserFallback[operation] = true;
@@ -1163,6 +1191,9 @@
         STATES: STATES,
         detectPlatform: detectPlatform,
         fingerprintDiagnostics: fingerprintDiagnostics,
+        fingerprintAvailable: fingerprintAvailable,
+        authModality: authModality,
+        fingerprintUnavailableReason: fingerprintUnavailableReason,
         verificationMethod: verificationMethod,
         resolveVerificationMethod: resolveVerificationMethod,
         getDeviceSignInCopy: getDeviceSignInCopy,

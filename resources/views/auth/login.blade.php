@@ -2427,31 +2427,32 @@ async function openBiometricSignInChoices(identifier) {
                 : 'Face verification is unavailable on this device or server. Use your password.';
         }
 
+        var modality = window.DevicePasskeys.authModality(capability);
         var verificationMethod = window.DevicePasskeys.verificationMethod(capability);
-        var diagnostic = window.DevicePasskeys.fingerprintDiagnostics?.();
-        var fp = diagnostic?.fingerprint;
-        var fingerprintReady = Boolean(verificationMethod);
-        var fingerprintNote = fp?.enrollment?.status === 'not-enrolled'
-            ? 'No fingerprint enrolled. Register a fingerprint in your Android device settings to use fingerprint sign-in.'
-            : fp?.hardware?.status === 'unavailable' ? 'Android reports no fingerprint hardware.'
-            : fp?.authentication?.keyPolicy === 'NO' ? 'This device cannot enforce the required hardware-backed security key. Use your password.'
-            : fp?.authentication?.keyPolicy === 'ERROR' ? 'Android could not check the security key policy. Try again or use your password.'
-            : fp?.authentication?.status === 'temporarily-unavailable'
-                ? 'Fingerprint authentication is temporarily unavailable. Try again shortly.'
-                : 'Fingerprint authentication is unavailable here. Use your password or face verification.';
-        var fingerprintOption = {
-            id: 'fingerprint', name: 'Fingerprint Verification',
-            desc: verificationMethod === 'fingerprint'
-                ? "Use your device's fingerprint to verify your account."
-                : 'Use your account passkey. Your authenticator may use a fingerprint, face, or screen lock.',
-            icon: 'bi-fingerprint', accentClass: 'bio-method-icon-box--fingerprint',
-            disabled: !fingerprintReady, verificationMethod: verificationMethod,
-            availabilityNote: fingerprintReady
-                ? (verificationMethod === 'device-biometric'
-                    ? 'Your device chooses the verification method and may use face recognition or a screen lock.' : '')
-                : fingerprintNote
+        var isStrictFingerprint = modality === 'fingerprint_only';
+        var isWebPasskey = modality === 'device_passkey';
+        var methodReady = Boolean(verificationMethod);
+        var unavailableNote = window.DevicePasskeys.fingerprintUnavailableReason(capability);
+        var deviceOption = {
+            id: 'fingerprint',
+            name: isWebPasskey ? 'Device Passkey Verification' : 'Fingerprint Verification',
+            desc: isStrictFingerprint
+                ? "Use your device's verified fingerprint sensor to unlock your hardware security key."
+                : (isWebPasskey
+                    ? 'Use a WebAuthn passkey saved on this device to verify your account.'
+                    : 'Fingerprint-only authentication is unavailable on this device. Use your password instead.'),
+            icon: isStrictFingerprint ? 'bi-fingerprint' : 'bi-shield-lock',
+            accentClass: 'bio-method-icon-box--fingerprint',
+            disabled: !methodReady,
+            verificationMethod: verificationMethod,
+            authModality: modality,
+            availabilityNote: isStrictFingerprint
+                ? ''
+                : (isWebPasskey
+                    ? 'Uses WebAuthn Device Passkey Verification. Browsers cannot guarantee fingerprint-only authentication.'
+                    : unavailableNote)
         };
-        showChoices('Choose a verification method to securely sign in to your account.', [faceOption, fingerprintOption]);
+        showChoices('Choose a verification method to securely sign in to your account.', [faceOption, deviceOption]);
     }
 
     var preloadedServerMethods = getPreloadedServerMethods();

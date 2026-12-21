@@ -258,6 +258,9 @@ class WebAuthnController extends Controller
             'success' => true,
             'discoverable' => true,
             'available_methods' => $this->availableMethodNames(),
+            'webauthn_modality' => 'device_passkey',
+            'webauthn_label' => 'Device Passkey Verification',
+            'webauthn_guarantees_fingerprint' => false,
             'face_login_enabled' => $this->faceLoginReady(),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -625,8 +628,11 @@ class WebAuthnController extends Controller
             $request->input('qr_token')
         );
 
-        return response()->json($this->loginSuccessPayload($user, $redirectUrl))
-            ->header('Cache-Control', 'private, no-store');
+        return response()->json($this->loginSuccessPayload($user, $redirectUrl) + [
+            'auth_modality' => 'device_passkey',
+            'modality_label' => 'Device Passkey Verification',
+            'guarantees_fingerprint' => false,
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function faceLoginOptions(Request $request, AccountLockoutService $lockout)
@@ -1042,6 +1048,12 @@ class WebAuthnController extends Controller
             'biometric_type' => in_array($credential->biometric_type, ['face', 'fingerprint', 'device_lock'], true)
                 ? $credential->biometric_type
                 : 'device_lock',
+            // WebAuthn proves platform user verification (passkey) and NEVER guarantees fingerprint-only.
+            'auth_modality' => $credential->biometric_type === 'face' ? 'face' : 'device_passkey',
+            'modality_label' => $credential->biometric_type === 'face'
+                ? 'Face Verification'
+                : 'Device Passkey Verification',
+            'guarantees_fingerprint' => false,
             'authenticator_attachment' => $credential->authenticator_attachment ?? (in_array('internal', $transports, true) ? 'platform' : 'cross-platform'),
             'transports' => $transports,
             'backed_up' => (bool) $credential->backed_up,
