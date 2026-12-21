@@ -52,6 +52,7 @@
         @endif
         @yield('content')
     </main>
+    @include('partials.face-camera-capture-script')
     @stack('scripts')
 </body>
 </html>

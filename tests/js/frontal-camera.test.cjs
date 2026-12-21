@@ -123,6 +123,29 @@ test('face guidance gives an unobstructed alignment prompt when facial landmarks
     assert.equal(guidance.message, 'Keep both eyes and the center of your face unobstructed.');
 });
 
+test('face guidance asks for front light or refocus when a sample is too dark or blurred', () => {
+    const c = camera();
+    const canvas = { width: 240, height: 240 };
+    const dark = { getImageData: () => ({ data: new Uint8ClampedArray(100 * 100 * 4) }) };
+    const alignment = {
+        boundingBox: { originX: 70, originY: 70, width: 100, height: 100 },
+        keypoints: [{ x: .4, y: .4 }, { x: .6, y: .4 }, { x: .5, y: .5 }, { x: .5, y: .6 }],
+    };
+    assert.equal(c.context.inspectFace(canvas, dark, alignment).message, 'Add light in front of your face.');
+
+    const softGradient = new Uint8ClampedArray(100 * 100 * 4);
+    for (let y = 0; y < 100; y++) {
+        for (let x = 0; x < 100; x++) {
+            const index = (y * 100 + x) * 4;
+            const value = 75 + x * 0.65 + y * 0.35;
+            softGradient[index] = softGradient[index + 1] = softGradient[index + 2] = value;
+            softGradient[index + 3] = 255;
+        }
+    }
+    const flat = { getImageData: () => ({ data: softGradient }) };
+    assert.equal(c.context.inspectFace(canvas, flat, alignment).message, 'Hold still and let the camera focus.');
+});
+
 test('adaptive lightweight capture preserves sample count and minimum duration', async () => {
     const c = camera(true);
     const frames = await c.context.captureSequence({ ...c.options, cameraInitMs: 123 });

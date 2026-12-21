@@ -79,6 +79,7 @@
 @endsection
 
 @push('scripts')
+@include('partials.face-camera-capture-script')
 <script @cspNonce>
 (() => {
     const $ = id => document.getElementById(id);
@@ -227,7 +228,7 @@
                 if (!seconds && ['CAMERA_STARTING', 'FACE_SEARCH', 'LIVENESS_CHECK'].includes(state)) fail('The verification window ended. Start again.', 410);
             }, 500);
             const cameraStartedAt = performance.now();
-            const newStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+            const newStream = await window.FaceCameraCapture.open();
             cameraInitMs = performance.now() - cameraStartedAt;
             if (!isCurrent(id)) { newStream.getTracks().forEach(track => track.stop()); return; }
             stream = newStream;
@@ -238,6 +239,8 @@
             }, {once:true});
             formCard.hidden = true; cameraCard.hidden = false;
             video.srcObject = stream; await video.play();
+            if (!isCurrent(id)) return;
+            await window.FaceCameraCapture.requestContinuousAutofocus(videoTrack);
             if (!isCurrent(id)) return;
             lighting?.start(newStream);
             if (ticket.challenge === 'front') {

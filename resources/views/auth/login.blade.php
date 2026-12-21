@@ -599,6 +599,7 @@ if (document.readyState === 'loading') {
     </div>
 </div>
 
+@include('partials.face-camera-capture-script')
 <script src="{{ asset('js/device-passkey-capabilities.js') }}?v={{ filemtime(public_path('js/device-passkey-capabilities.js')) }}" @cspNonce></script>
 <script @cspNonce>
 // Account identifiers are never persisted by the portal.
@@ -2175,10 +2176,7 @@ async function startFaceVerificationLogin(identifier) {
         var cameraStartedAt = 0;
         var stream = await runWithCredentialWatchdog(function() {
             cameraStartedAt = performance.now();
-            return navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
-                audio: false
-            }).then(function(opened) {
+            return window.FaceCameraCapture.open().then(function(opened) {
                 // getUserMedia can resolve long after the user canceled or the timer expired.
                 if (isStaleBiometricAttempt(attemptObj)) {
                     opened.getTracks().forEach(function(t) { t.stop(); });
@@ -2215,7 +2213,7 @@ async function startFaceVerificationLogin(identifier) {
         if (isStaleBiometricAttempt(attemptObj)) return;
         var guidance = loadedGuidance.guidance;
         bioFaceDetector = loadedGuidance.detector;
-        await guidance.requestContinuousAutofocus?.(stream.getVideoTracks?.()[0]);
+        await window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0]);
         if (isStaleBiometricAttempt(attemptObj)) return;
         getBioFaceLightControl()?.start?.(stream);
         updateFaceCaptureStatus('Preparing face detection…', 'Loading camera guidance');

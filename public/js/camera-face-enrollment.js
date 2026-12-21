@@ -5,6 +5,7 @@
         const root = document.getElementById('cameraFaceEnrollment');
         const start = document.getElementById('cameraFaceStartBtn');
         if (!root || !start) return;
+        const startMarkup = start.innerHTML;
 
         const video = document.getElementById('cameraFaceVideo');
         const canvas = document.getElementById('cameraFaceCanvas');
@@ -85,7 +86,11 @@
             stopCamera();
             canvas.width = 0;
             phase('idle');
+            start.innerHTML = message
+                ? '<i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Try scan again'
+                : startMarkup;
             status.textContent = message;
+            if (message) start.focus({ preventScroll: true });
         }
 
         function consent() {
@@ -137,9 +142,7 @@
                 const model = import(root.dataset.guidanceUrl).then(async mod => [mod, await mod.acquireDetector()]);
                 const cameraStartedAt = performance.now();
                 let cameraInitMs;
-                const camera = navigator.mediaDevices.getUserMedia({
-                    audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
-                }).then(async opened => {
+                const camera = window.FaceCameraCapture.open().then(async opened => {
                     cameraInitMs = performance.now() - cameraStartedAt;
                     if (signal.aborted) {
                         opened.getTracks().forEach(track => track.stop());
@@ -162,7 +165,7 @@
                 const [[guidance, detector]] = await Promise.all([model, camera]);
                 signal.throwIfAborted();
                 if (!issued.id || issued.frame_count !== 3) throw new Error('Unable to prepare the scan. Refresh the page.');
-                await guidance.requestContinuousAutofocus?.(stream?.getVideoTracks?.()[0]);
+                await window.FaceCameraCapture.requestContinuousAutofocus(stream?.getVideoTracks?.()[0]);
                 signal.throwIfAborted();
                 ticket = issued;
                 clearTimeout(timer);

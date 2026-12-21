@@ -1039,10 +1039,7 @@ async function startFaceScan() {
         optionsReady.catch(() => {});
 
         const cameraStartedAt = performance.now();
-        const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
-            audio: false,
-        });
+        const stream = await window.FaceCameraCapture.open();
         const cameraInitMs = performance.now() - cameraStartedAt;
         if (signal.aborted) {
             stream.getTracks().forEach(track => track.stop());
@@ -1060,6 +1057,8 @@ async function startFaceScan() {
         setCameraStatus('Preparing face detection…', 'searching');
 
         const [{ guidance, detector }, { response, options, optionsIssuedAt }] = await Promise.all([guidanceReady, optionsReady]);
+        signal.throwIfAborted();
+        await window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0]);
         signal.throwIfAborted();
         clearTimeout(startupTimeout);
         if (options.gps_config) syncGeofenceConfig(options.gps_config);

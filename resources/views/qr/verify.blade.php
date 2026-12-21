@@ -258,6 +258,7 @@
         ],
     ];
 @endphp
+@include('partials.face-camera-capture-script')
 <script @cspNonce>
 window.__QR_VERIFY_CONFIG__ = @json($qrVerifyConfig);
 </script>

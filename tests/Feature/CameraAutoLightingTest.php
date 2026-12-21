@@ -63,6 +63,7 @@ class CameraAutoLightingTest extends TestCase
         $login = $this->get(route('login'));
         $login->assertOk()
             ->assertSee('id="bioFaceLight"', false)
+            ->assertSee('face-camera-capture.js', false)
             ->assertSee('camera-lighting.js', false);
         $this->assertNoManualLightingControls($login->getContent(), 'login');
 
@@ -72,6 +73,7 @@ class CameraAutoLightingTest extends TestCase
         $face = $this->actingAs($student)->get(route('settings.biometrics.face'));
         $face->assertOk()
             ->assertSee('id="cameraFaceLight"', false)
+            ->assertSee('face-camera-capture.js', false)
             ->assertSee('camera-lighting.js', false);
         $this->assertNoManualLightingControls($face->getContent(), 'settings.biometrics.face');
 
@@ -79,12 +81,14 @@ class CameraAutoLightingTest extends TestCase
         $peer = $this->actingAs($student)->get(route('peer-snap.index'));
         $peer->assertOk()
             ->assertSee('id="peerFaceLight"', false)
+            ->assertSee('face-camera-capture.js', false)
             ->assertSee('camera-lighting.js', false);
         $this->assertNoManualLightingControls($peer->getContent(), 'peer-snap.index');
 
         $qrView = file_get_contents(resource_path('views/qr/verify.blade.php'));
         $this->assertIsString($qrView);
         $this->assertStringContainsString("partials.camera-light-controls', ['cameraLightId' => 'faceMatchLight']", $qrView);
+        $this->assertStringContainsString("include('partials.face-camera-capture-script')", $qrView);
         $this->assertNoManualLightingControls($qrView, 'qr/verify.blade.php');
     }
 
