@@ -41,6 +41,43 @@ _EMBEDDING_BYTES = _EMBEDDING_FLOATS * 4
 _MAX_SOCKET_REQUEST_BYTES = 16 * 1024 * 1024
 _VALID_PEER_CHALLENGES = ("blink_twice", "turn_left", "turn_right")
 
+# Canonical normalized oval geometry synchronized 1:1 with resources/js/face-capture-quality.js.
+_OVAL_CENTER_X = 0.5
+_OVAL_CENTER_Y = 0.5
+_OVAL_MAX_WIDTH_FRAC = 0.80
+_OVAL_MAX_HEIGHT_FRAC = 0.86
+_OVAL_ASPECT = 1.28
+
+
+def oval_bounds(width, height):
+    """Return canonical normalized (cx, cy, rx, ry) matching the live UI oval 1:1."""
+    max_w = float(width) * _OVAL_MAX_WIDTH_FRAC
+    max_h = float(height) * _OVAL_MAX_HEIGHT_FRAC
+    oval_h = min(max_h, max_w * _OVAL_ASPECT)
+    oval_w = oval_h / _OVAL_ASPECT
+    return (_OVAL_CENTER_X, _OVAL_CENTER_Y, (oval_w / 2.0) / float(width), (oval_h / 2.0) / float(height))
+
+
+def face_in_oval(x, y, w, h, width, height, face=None, tolerance=1.04):
+    """Verify the entire face ellipse (forehead, chin, cheeks) and landmarks fit inside the oval."""
+    ocx, ocy, rx, ry = oval_bounds(width, height)
+    fcx = (float(x) + float(w) / 2.0) / float(width)
+    fcy = (float(y) + float(h) / 2.0) / float(height)
+    frx = (float(w) / 2.0) / float(width)
+    fry = (float(h) / 2.0) / float(height)
+    for idx in range(16):
+        angle = idx * (math.pi / 8.0)
+        u = fcx + frx * math.cos(angle)
+        v = fcy + fry * math.sin(angle)
+        if ((u - ocx) / rx) ** 2 + ((v - ocy) / ry) ** 2 > tolerance:
+            return False
+    if face is not None:
+        for px, py in zip(face[4:14:2], face[5:14:2]):
+            u, v = float(px) / float(width), float(py) / float(height)
+            if ((u - ocx) / rx) ** 2 + ((v - ocy) / ry) ** 2 > 1.0:
+                return False
+    return True
+
 
 def build_result(match, code, similarity=0.0, frame_count=1, frame_consistent=True, liveness_passed=False, extra=None):
     payload = {
@@ -646,12 +683,18 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
         require_precise_landmarks=True,
     )
     x, y, w, h = map(float, face[:4])
-    if min(w, h) < 65 or w < width * 0.23 or h < height * 0.27:
+    ocx, ocy, rx, ry = oval_bounds(width, height)
+    oval_w, oval_h = rx * 2.0 * width, ry * 2.0 * height
+    if w > oval_w * 0.98 or h > oval_h * 0.98 or w > width * 0.84 or h > height * 0.89:
+        raise ValueError("LIVE_FACE_TOO_CLOSE")
+    if min(w, h) < 65 or w < oval_w * 0.36 or h < oval_h * 0.36:
         raise ValueError("LIVE_FACE_TOO_SMALL")
     if x < 0 or y < 0 or x + w > width or y + h > height:
         raise ValueError("LIVE_FACE_POSITION")
+    if not face_in_oval(x, y, w, h, width, height, face):
+        raise ValueError("LIVE_FACE_POSITION")
     box = ((x + w / 2) / width, (y + h / 2) / height, w / width, h / height)
-    if abs(box[0] - 0.5) > 0.20 or abs(box[1] - 0.5) > 0.23:
+    if abs(box[0] - ocx) > rx * 0.38 or abs(box[1] - ocy) > ry * 0.40:
         raise ValueError("LIVE_FACE_POSITION")
 
     crop = image[int(y):math.ceil(y + h), int(x):math.ceil(x + w)]
@@ -1206,8 +1249,8 @@ def check_frontal_sequence(samples):
     evidence = False
     for i, (pose, box, _, _, gray, _) in enumerate(samples):
         if previous is not None:
-            if math.hypot(box[0] - previous[0], box[1] - previous[1]) > .20 or max(
-                    abs(box[j] - previous[j]) for j in (2, 3)) > .21:
+            if math.hypot(box[0] - previous[0], box[1] - previous[1]) > .16 or max(
+                    abs(box[j] - previous[j]) for j in (2, 3)) > .16:
                 raise ValueError("LIVE_FRAME_INCONSISTENT")
             if any(cv2.norm(gray, old[4], cv2.NORM_L1) / gray.size < .30 for old in samples[:i]):
                 raise ValueError("LIVENESS_FAILED")

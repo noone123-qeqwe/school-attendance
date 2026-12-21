@@ -64,9 +64,9 @@
 .peer-camera-top{display:flex;align-items:center;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:12px;color:var(--sf-text-secondary)}
 .peer-live-dot{width:8px;height:8px;border-radius:50%;background:var(--sf-emerald)}
 .peer-countdown{margin-left:auto;color:var(--sf-rose);font-family:var(--sf-font-mono);font-variant-numeric:tabular-nums}
-.peer-viewport{position:relative;overflow:hidden;border-radius:14px;background:#080406;border:1px solid var(--sf-border-strong);aspect-ratio:4/5;max-height:calc(var(--oc-usable-h, 100svh) * 0.46)}
-.peer-viewport video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-.peer-oval{position:absolute;inset:15% 18%;border:2.5px solid var(--sf-rose-bright);border-radius:50%;box-shadow:0 0 0 999px rgba(11,4,6,.52);pointer-events:none}
+.peer-viewport{position:relative;overflow:hidden;border-radius:14px;background:#080406;border:1px solid var(--sf-border-strong);aspect-ratio:4/5;max-height:calc(var(--oc-usable-h, 100svh) * 0.54)}
+.peer-viewport video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+.peer-oval{position:absolute;inset:0;margin:auto;border:3px solid var(--sf-rose-bright);border-radius:50%;box-shadow:0 0 0 999px rgba(11,4,6,.52);pointer-events:none}
 .peer-camera-note{text-align:center;color:var(--sf-text-secondary);font-size:12.5px;line-height:1.45;margin:14px 0 0}
 .peer-challenge{margin-top:14px;border:1px solid var(--sf-border-accent);background:var(--sf-brand-soft);border-radius:10px;padding:12px 14px;text-align:center;font-size:13.5px;font-weight:700;color:var(--sf-text)}
 .peer-result h2{font-size:16px;font-weight:700;margin:0 0 6px;color:var(--sf-text)}
@@ -74,7 +74,7 @@
 .peer-result.success{border-color:var(--sf-emerald-border)}
 .peer-result.error{border-color:var(--sf-danger-border)}
 .peer-privacy{display:flex;gap:8px;align-items:flex-start;font-size:11.5px;line-height:1.5;color:var(--sf-text-muted);padding:0 4px}
-@media(min-width:700px){.peer-card{padding:22px}.peer-viewport{aspect-ratio:4/3;max-height:480px}}
+@media(min-width:700px){.peer-card{padding:22px}.peer-viewport{aspect-ratio:4/3;max-height:500px}}
 </style>
 @endsection
 
@@ -86,6 +86,7 @@
     const sessionSelect = $('peerSession'), studentInput = $('peerStudent');
     const formCard = $('peerFormCard'), cameraCard = $('peerCameraCard'), result = $('peerResult');
     const video = $('peerVideo'), guidance = $('peerGuidance'), captureButton = $('peerCapture');
+    const peerOval = document.querySelector('.peer-viewport .peer-oval');
     const lighting = window.CameraLighting?.mount($('peerFaceLight'));
     const challengeBox = $('peerChallenge'), countdown = $('peerCountdown');
     const startButton = $('peerStart'), retrySessionsButton = $('peerRetrySessions'), formMessage = $('peerFormMessage');
@@ -135,6 +136,7 @@
         sessionSelect.disabled = false; studentInput.disabled = false;
         captureButton.disabled = false; captureButton.textContent = 'Begin live challenge'; challengeBox.hidden = true; challengeBox.textContent = '';
         countdown.textContent = ''; guidance.textContent = defaultGuidance;
+        if (peerOval) delete peerOval.dataset.state;
         if (state !== 'IDLE') setState('IDLE');
         updateStartAvailability();
     }
@@ -292,8 +294,17 @@
                     video, canvas, detector: model, signal, asBlobs: true, cameraInitMs,
                     controlsAfter: video.parentElement, lighting,
                     expiresIn: (Date.parse(ticket.expires_at) - Date.now()) / 1000,
-                    onGuide: message => { guidance.textContent = message; },
-                    onProgress: count => { challengeBox.textContent = count + ' of 5 samples captured'; },
+                    onGuide: (message, visualState) => {
+                        guidance.textContent = message;
+                        if (peerOval) {
+                            peerOval.dataset.state = (visualState === 'valid' || visualState === 'detected' || visualState === 'review')
+                                ? 'valid' : (visualState === 'adjust' ? 'adjust' : 'invalid');
+                        }
+                    },
+                    onProgress: count => {
+                        challengeBox.textContent = count + ' of 5 samples captured';
+                        if (peerOval && count >= 5) peerOval.dataset.state = 'complete';
+                    },
                 });
                 samples.forEach((frame, i) => data.append('frames[' + i + ']', frame, 'sample.jpg'));
             } else {

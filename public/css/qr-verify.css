@@ -286,7 +286,7 @@
     .camera-viewport-card {
         position: relative;
         width: 100%;
-        height: clamp(270px, 43svh, 440px);
+        height: clamp(330px, 50svh, 480px);
         border-radius: 20px;
         overflow: hidden;
         background: #070305;
@@ -316,12 +316,12 @@
 
     .face-oval-guide {
         position: relative;
-        width: clamp(154px, 38vw, 196px);
-        height: clamp(196px, 31svh, 266px);
-        border: 2.5px dashed rgba(255, 255, 255, 0.82);
-        border-radius: 50% / 55%;
+        width: clamp(204px, 54vw, 272px);
+        height: clamp(260px, 40svh, 348px);
+        border: 3px solid rgba(255, 255, 255, 0.82);
+        border-radius: 50%;
         box-shadow: 0 0 0 9999px rgba(10, 3, 6, 0.54);
-        transition: background-color 0.28s ease, border-color 0.28s ease, color 0.28s ease, transform 0.28s ease;
+        transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
     }
 
     .face-oval-guide.matched {
@@ -397,11 +397,14 @@
         flex: 0 0 8px;
     }
 
-    .status-dot.searching { background: #D4AF37; }
-    .status-dot.pulsing {
+    .status-dot.searching,
+    .status-dot.adjust { background: #FBBF24; }
+    .status-dot.pulsing,
+    .status-dot.valid {
         background: #4ADE80;
     }
-    .status-dot.err {
+    .status-dot.err,
+    .status-dot.invalid {
         background: #F87171;
     }
 
@@ -754,15 +757,15 @@
     @media (max-width: 600px) {
         .verify-wrapper { padding: max(12px, var(--sat, env(safe-area-inset-top))) max(12px, var(--sar, env(safe-area-inset-right))) max(18px, var(--sab, env(safe-area-inset-bottom))) max(12px, var(--sal, env(safe-area-inset-left))); }
         .verify-card { border-radius: 20px; }
-        .camera-viewport-card { height: clamp(250px, 41svh, 380px); border-radius: 16px; }
-        .face-oval-guide { width: clamp(145px, 44vw, 180px); height: clamp(185px, 30svh, 235px); }
+        .camera-viewport-card { height: clamp(310px, 48svh, 440px); border-radius: 16px; }
+        .face-oval-guide { width: clamp(198px, 60vw, 260px); height: clamp(252px, 38svh, 332px); }
         .camera-status-pill { font-size: 0.74rem; line-height: 1.25; padding: 7px 11px; }
         .face-match-note { padding: 10px 11px; font-size: 0.79rem; }
     }
 
     @media (orientation: landscape) and (max-height: 600px) {
-        .camera-viewport-card { height: clamp(210px, 58svh, 330px); }
-        .face-oval-guide { height: min(72%, 225px); }
+        .camera-viewport-card { height: clamp(230px, 64svh, 360px); }
+        .face-oval-guide { height: min(84%, 280px); }
     }
 
     @media (prefers-reduced-motion: reduce) {

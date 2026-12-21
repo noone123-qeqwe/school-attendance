@@ -1,7 +1,9 @@
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
-import { captureQuality, createStabilityWindow, drawPreview, inspectFace, inspectLandmarks } from './face-capture-quality.js';
+import {
+    captureMessages, captureQuality, createStabilityWindow, drawPreview, getOvalBounds, inspectFace, inspectLandmarks,
+} from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
-export { drawPreview, inspectFace };
+export { captureMessages, captureQuality, drawPreview, getOvalBounds, inspectFace, inspectLandmarks };
 import { canProbeGuidanceGpu, createGuidancePerformance, probeGuidanceGpu, readFaceRuntimeCapabilities } from './face-guidance-performance.js';
 import { createFaceDiagnostics, createFaceVerificationDiagnostics } from './face-guidance-diagnostics.js';
 
@@ -311,17 +313,25 @@ export async function captureSequence({
     let lastGood = null;
     let best = null;
     let nextSample = start;
-    let lastGuide = '';
+    let lastGuideKey = '';
     let streamed = false;
-    const guide = (message, state = 'searching', seconds = 0) => {
-        if (lastGuide !== message) onGuide(message, state, state === 'review' ? 'Review your sample before sending.' : 'Look straight at the camera.', seconds);
-        lastGuide = message;
+    const guide = (message, state = 'invalid', seconds = 0, details = null) => {
+        const key = `${state}|${seconds}|${message}`;
+        if (lastGuideKey !== key) {
+            const direction = state === 'review' ? 'Review your sample before sending.' : message;
+            onGuide(message, state, direction, seconds, details);
+        }
+        lastGuideKey = key;
     };
-    const reset = () => {
+    const clearGate = () => {
         stability.clear();
         countdownEnd = 0;
         poseCheckedAt = -Infinity;
-        best = lastGood = null;
+        best = null;
+    };
+    const reset = () => {
+        clearGate();
+        lastGood = null;
         nextSample = performance.now();
         if (frames.length) {
             frames.length = 0;
@@ -330,7 +340,7 @@ export async function captureSequence({
         }
     };
     try {
-        guide('Position your face inside the oval.');
+        guide(captureMessages.insideOval, 'invalid');
         while (frames.length < count) {
             signal.throwIfAborted();
             const now = performance.now();
@@ -369,7 +379,8 @@ export async function captureSequence({
             }
             const sample = detections.length === 1 ? inspectFace(canvas, ctx, detections[0]) : {
                 code: detections.length ? 'MULTIPLE_FACES' : 'FACE_NOT_DETECTED',
-                message: detections.length ? 'Only one person should be visible.' : 'Center your full face in the oval and clear the camera view.',
+                state: 'invalid',
+                message: detections.length ? captureMessages.multipleFaces : captureMessages.insideOval,
             };
             performanceProfile?.observe(performance.now() - analysisStart, performance.now());
             if (timing && timing.analysisMs.length < 256) timing.analysisMs.push(performance.now() - analysisStart);
@@ -391,40 +402,48 @@ export async function captureSequence({
                 if (gpu) guidanceDetector = gpu;
                 else gpuProbeRejected = true;
             }
-            if (detections.length > 1 || (lastGood && (now - lastGood.at > 1700 ||
-                (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > 0.17)))) {
+            if (detections.length > 1 || (lastGood && (now - lastGood.at > 1400 ||
+                (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > 0.14)))) {
                 reset();
             }
             const stable = stability.observe(sample, now);
+            const gateReady = frames.length ? stable.sampleReady : stable.ready;
             let initialPose;
-            if (stable.ready && !frames.length && !countdownEnd && now - poseCheckedAt >= 500) {
-                initialPose = inspectLandmarks(landmarker.detect(canvas));
+            if (gateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
+                initialPose = inspectLandmarks(landmarker.detect(canvas), canvas.width, canvas.height);
                 poseCheckedAt = now;
                 if (initialPose.message) {
-                    Object.assign(sample, initialPose, { positioned: false });
-                    stability.clear();
+                    Object.assign(sample, initialPose, { positioned: false, sharp: false });
+                    clearGate();
                     stable.ready = false;
+                    stable.sampleReady = false;
                 }
             }
             recordQuality(video, sample, stable, counts, initialPose);
-            controls?.update(sample, stable.ready, frames.length > 0);
+            const isGateSatisfied = frames.length ? stable.sampleReady : stable.ready;
+            controls?.update(sample, isGateSatisfied, frames.length > 0);
             if (!sample.message) lastGood = { ...sample, at: now, sourceWidth: video.videoWidth, sourceHeight: video.videoHeight };
-            if (!stable.ready) {
+            if (!isGateSatisfied) {
                 countdownEnd = 0;
                 poseCheckedAt = -Infinity;
                 best = null;
-                guide(sample.message || 'Face detected. Hold still.');
-                if (initialPose?.message) await waitWithSignal(550, signal);
+                if (sample.message) {
+                    guide(sample.message, sample.state || 'invalid', 0, { code: sample.code, stability: stable.progress });
+                } else {
+                    guide(captureMessages.holdStill, 'adjust', 0, { code: stable.moving ? 'FACE_MOVING' : 'FACE_NOT_STABLE', stability: stable.progress });
+                }
+                if (initialPose?.message) await waitWithSignal(450, signal);
             } else if (!frames.length && controls?.manual && !controls.requested) {
                 best = null;
                 countdownEnd = 0;
-                guide('Ready. Tap Capture and keep still.', 'detected');
+                guide('Ready. Tap Capture and hold still.', 'valid', 0, { code: 'READY', stability: 1 });
             } else {
                 if (!countdownEnd) countdownEnd = now + (frames.length || controls?.manual ? 0 : captureQuality.countdownMs);
                 const remaining = countdownEnd - now;
                 const seconds = Math.max(0, Math.ceil(remaining / 1000));
-                guide(seconds ? 'Hold still. Capturing in ' + seconds + '…'
-                    : 'Face detected. Keep looking at the camera.', 'detected', seconds);
+                guide(seconds ? 'Hold still. Capturing in ' + seconds + '…' : 'Hold still.', 'valid', seconds, {
+                    code: 'READY', stability: 1,
+                });
                 const target = Math.max(nextSample, countdownEnd);
                 if (now >= target - 125) {
                     const ready = best !== null && now >= target;
@@ -437,13 +456,14 @@ export async function captureSequence({
                         best = sample;
                     }
                     if (ready) {
-                        const angles = inspectLandmarks(landmarker.detect(candidate));
+                        const angles = inspectLandmarks(landmarker.detect(candidate), candidate.width, candidate.height);
                         if (angles.message) {
                             recordQuality(video, best, stable, counts, angles);
-                            reset();
-                            controls?.update(angles, false, false);
-                            guide(angles.message);
-                            await waitWithSignal(550, signal);
+                            if (angles.code === 'MULTIPLE_FACES') reset();
+                            else clearGate();
+                            controls?.update({ ...best, ...angles, positioned: false }, false, frames.length > 0);
+                            guide(angles.message, angles.state || 'invalid', 0, { code: angles.code, stability: 0 });
+                            await waitWithSignal(450, signal);
                             continue;
                         }
                         const encodeStart = timing ? performance.now() : 0;
@@ -451,8 +471,8 @@ export async function captureSequence({
                         try { frame = await encodeFrame(candidate, asBlobs); }
                         finally { if (timing) timing.encodeMs.push(performance.now() - encodeStart); }
                         if (await repeatedFrame(frame, frames)) {
-                            best = null;
-                            guide('The camera image repeated. Blink naturally and keep looking ahead.');
+                            clearGate();
+                            guide('The camera image repeated. Blink naturally and look straight ahead.', 'adjust', 0, { code: 'REPEATED_FRAME' });
                             await waitWithSignal(350, signal);
                             continue;
                         }
@@ -490,13 +510,13 @@ export async function captureSequence({
                     }
                 }
             }
-            // Only reduce work in the gap after a usable sample. Reacquisition,
-            // quality failures and candidate selection retain their existing cadence.
+            // Wake early enough before each sample target to verify consecutive clean frames.
             const idleInterval = !sample.message && frames.length && performanceProfile
                 ? performanceProfile.idleInterval() : 280;
-            const untilCandidate = Math.max(nextSample, countdownEnd) - 125 - now;
-            const cadence = performanceProfile?.interval(!!best || (!sample.message && !stable.ready)) ?? 125;
-            const interval = stable.ready && !best && untilCandidate > 0
+            const streakLeadMs = Math.max(250, (captureQuality.sampleStreak - 1) * 125);
+            const untilCandidate = Math.max(nextSample, countdownEnd) - streakLeadMs - now;
+            const cadence = performanceProfile?.interval(!!best || (!sample.message && !isGateSatisfied)) ?? 125;
+            const interval = isGateSatisfied && !best && untilCandidate > 0
                 ? Math.min(frames.length ? idleInterval : cadence, untilCandidate) : cadence;
             await waitWithSignal(Math.max(40, interval - (performance.now() - now)), signal);
         }

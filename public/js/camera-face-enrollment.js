@@ -150,9 +150,9 @@
                     }
                     stream = opened;
                     phase('capture');
-                    status.textContent = 'Center your face in the oval and hold still while the live samples are captured.';
+                    status.textContent = 'Move your face inside the oval.';
                     guideLabel.textContent = 'Starting camera…';
-                    guide.dataset.state = 'searching';
+                    guide.dataset.state = 'invalid';
                     guide.style.setProperty('--face-stability-progress', '0');
                     video.srcObject = opened;
                     opened.getVideoTracks()[0]?.addEventListener('ended', () => {
@@ -173,21 +173,34 @@
                     issued.expires_in * 1000 - (performance.now() - issued.startedAt));
                 lighting?.start(stream);
                 stage.scrollIntoView({ block: 'nearest' });
+                let capturedCount = 0;
                 const progress = count => {
+                    capturedCount = count;
                     instruction.textContent = count + ' of 3 samples captured';
-                    guideLabel.textContent = count ? count + ' / 3' : 'Look straight ahead';
+                    guideLabel.textContent = count ? count + ' / 3 captured' : 'Move your face inside the oval';
                     guide.style.setProperty('--face-stability-progress', String(count / 3));
-                    guide.dataset.state = count >= 3 ? 'complete' : count > 0 ? 'capturing' : 'searching';
+                    guide.dataset.state = count >= 3 ? 'complete' : count > 0 ? 'capturing' : 'invalid';
                 };
                 progress(0);
                 const samples = await guidance.captureSequence({
                     video, canvas, detector, signal, count: 3, asBlobs: true, cameraInitMs,
                     controlsAfter: status,
                     expiresIn: issued.expires_in, startedAt: issued.startedAt,
-                    onGuide(message, state, direction, seconds) {
+                    onGuide(message, state, direction, seconds, details) {
                         status.textContent = message;
-                        guideLabel.textContent = seconds ? 'Hold still · ' + seconds : 'Look straight ahead';
-                        guide.dataset.state = state === 'detected' ? 'ready' : state;
+                        const visualState = state === 'valid' || state === 'detected' ? 'valid'
+                            : state === 'adjust' ? 'adjust' : 'invalid';
+                        guide.dataset.state = visualState;
+                        if (capturedCount === 0 && details && Number.isFinite(details.stability)) {
+                            guide.style.setProperty('--face-stability-progress', String(details.stability));
+                        }
+                        if (seconds) {
+                            guideLabel.textContent = 'Hold still · ' + seconds;
+                        } else if (capturedCount > 0 && visualState === 'valid') {
+                            guideLabel.textContent = capturedCount + ' / 3 captured';
+                        } else {
+                            guideLabel.textContent = visualState === 'valid' ? 'Hold still' : message;
+                        }
                     },
                     onProgress: progress,
                 });

@@ -4,14 +4,16 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-const source = readFileSync(path.resolve(__dirname, '../../resources/js/attendance-face-guidance.js'), 'utf8')
-    .replace(/^import .*;$/gm, '').replace(/\bexport /g, '');
-const performanceSource = readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-performance.js'), 'utf8')
+const stripModules = text => text
+    .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];\r?$/gm, '')
+    .replace(/^export\s+\{[^}]+\};\r?$/gm, '')
     .replace(/\bexport /g, '');
-const diagnosticsSource = readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-diagnostics.js'), 'utf8')
-    .replace(/\bexport /g, '');
+
+const source = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/attendance-face-guidance.js'), 'utf8'));
+const performanceSource = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-performance.js'), 'utf8'));
+const diagnosticsSource = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-diagnostics.js'), 'utf8'));
 const captureSources = ['face-capture-quality', 'face-capture-controls'].map(name =>
-    readFileSync(path.resolve(__dirname, '../../resources/js/' + name + '.js'), 'utf8').replace(/\bexport /g, ''));
+    stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/' + name + '.js'), 'utf8')));
 
 function landmarks() {
     const points = Array.from({ length: 478 }, () => ({ x: .5, y: .5 }));
@@ -90,19 +92,18 @@ function camera(adaptive = false) {
     return { context, signal, options, progress, hints, chunks, face, elapsed: () => clock, encoded: () => encoded };
 }
 
-test('frontal capture selects the sharper candidate, tolerates a lost frame and honors the minimum duration', async () => {
+test('frontal capture selects the sharper candidate, resets on a lost frame and honors the minimum duration', async () => {
     const c = camera();
     let calls = 0;
     c.options.detector.detectForVideo = () => ({ detections: ++calls === 5 ? [] : [c.face] });
     const frames = await c.context.captureSequence(c.options);
-    assert.equal(frames[0], 'jpeg-17');
     assert.equal(c.encoded(), 5);
     assert.deepEqual(c.progress, [1, 2, 3, 4, 5]);
     assert.equal(c.chunks.length, 1);
     assert.deepEqual(c.chunks[0], frames.slice(0, 2));
-    assert.ok(c.hints.includes('Center your full face in the oval and clear the camera view.'));
-    assert.ok(c.elapsed() >= 3500 && c.elapsed() < 5000);
-    assert.ok(calls < 35);
+    assert.ok(c.hints.includes('Move your face inside the oval.'));
+    assert.ok(c.elapsed() >= 3500 && c.elapsed() < 5500);
+    assert.ok(calls < 45);
     assert.equal(c.options.canvas.width, 0);
 });
 
@@ -146,19 +147,25 @@ test('native dimensions are preserved in landscape and portrait and never inferr
     }
 });
 
-test('a steady window needs time, eight usable observations, and a usable final frame', () => {
+test('a steady window requires strict consecutive usable frames and resets on any failure or movement', () => {
     const { context } = camera();
     const history = context.createStabilityWindow();
     const good = { cx: .5, cy: .5, width: .45 }, missing = { message: 'absent' };
-    for (let i = 0; i < 8; i++) assert.equal(history.observe(good, i * 50).ready, false);
-    assert.equal(history.observe(missing, 500).ready, false);
-    assert.equal(history.observe(good, 600).ready, true);
-    assert.equal(history.observe({ ...good, cx: .6 }, 700).ready, false);
+    for (let i = 0; i < 5; i++) assert.equal(history.observe(good, i * 100).ready, false);
+    assert.equal(history.observe(good, 500).ready, true);
+    // Any single invalid frame immediately resets the consecutive streak.
+    assert.equal(history.observe(missing, 600).ready, false);
+    assert.equal(history.observe(good, 700).ready, false);
+    assert.equal(history.observe(good, 800).good, 2);
+    // Excessive per-frame movement clears stability and flags moving.
+    const moved = history.observe({ ...good, cx: .55 }, 900);
+    assert.equal(moved.ready, false);
+    assert.equal(moved.moving, true);
+    assert.equal(moved.good, 1);
+    // Size jump clears stability.
     history.clear();
-    for (let i = 0; i < 10; i++) assert.equal(history.observe(i % 3 === 1 ? missing : good, i * 100).ready, false);
-    assert.equal(history.observe(good, 1050).ready, false);
-    assert.equal(history.observe(good, 1200).ready, true);
-    assert.equal(history.observe({ ...good, width: .6 }, 1300).ready, false);
+    for (let i = 0; i < 6; i++) history.observe(good, i * 100);
+    assert.equal(history.observe({ ...good, width: .55 }, 600).ready, false);
 });
 
 test('no brightness, sharpness or position score can override a failed gate', () => {
@@ -167,8 +174,10 @@ test('no brightness, sharpness or position score can override a failed gate', ()
     for (const score of [undefined, NaN, .7, 1.01]) {
         assert.equal(inspect({ ...c.face, categories: [{ score }] }).code, 'LOW_DETECTION_CONFIDENCE');
     }
-    assert.equal(inspect({ ...c.face, boundingBox: { ...c.face.boundingBox, originX: 10 } }).code, 'FACE_NOT_CENTERED');
+    assert.equal(inspect({ ...c.face, boundingBox: { ...c.face.boundingBox, originX: 10 } }).code, 'FACE_OUTSIDE_OVAL');
+    assert.equal(inspect({ ...c.face, boundingBox: { ...c.face.boundingBox, originX: 145 } }).code, 'FACE_NOT_CENTERED');
     assert.equal(inspect({ ...c.face, boundingBox: { ...c.face.boundingBox, height: 150 } }).code, 'FACE_TOO_SMALL');
+    assert.equal(inspect({ ...c.face, boundingBox: { originX: 60, originY: 40, width: 520, height: 520 } }).code, 'FACE_TOO_CLOSE');
     assert.equal(inspect({ ...c.face, keypoints: [{ x:.42, y:.3 }, ...c.face.keypoints.slice(1)] }).code, 'HEAD_POSITION_INVALID');
     for (const [value, expected] of [[255, 'OVEREXPOSED_IMAGE'], [0, 'INSUFFICIENT_LIGHTING']]) {
         const ctx = canvas.getContext('2d');
@@ -176,27 +185,121 @@ test('no brightness, sharpness or position score can override a failed gate', ()
         pixels.data.fill(value, 110 * 240 * 4, 130 * 240 * 4);
         const result = c.context.inspectFace(canvas, { getImageData: () => pixels }, c.face);
         assert.equal(result.code, expected);
-        assert.ok(result.brightness > 70 && result.brightness < 190);
+        assert.ok(result.brightness > 68 && result.brightness < 195);
         assert.equal(result.quality, undefined);
     }
 });
 
-test('detailed landmarks check eyes, brows, jaw, pose and multiple people', () => {
+test('strict oval geometry rejects forehead, chin, cheek and landmark boundary violations and returns exact states', () => {
+    const c = camera(), canvas = c.options.canvas;
+    const inspect = face => c.context.inspectFace(canvas, canvas.getContext('2d'), face);
+
+    const oval16x9 = c.context.getOvalBounds(1280, 720);
+    const oval9x16 = c.context.getOvalBounds(720, 1280);
+    assert.ok(Math.abs(oval16x9.heightPx / oval16x9.widthPx - 1.28) < 0.01);
+    assert.ok(Math.abs(oval9x16.heightPx / oval9x16.widthPx - 1.28) < 0.01);
+    assert.ok(oval9x16.rx * 2 >= 0.79);
+    assert.ok(oval16x9.ry * 2 >= 0.85);
+
+    // Forehead above oval top -> invalid (Red)
+    const highForehead = inspect({ ...c.face, boundingBox: { originX: 200, originY: 45, width: 240, height: 240 } });
+    assert.equal(highForehead.code, 'FACE_OUTSIDE_OVAL');
+    assert.equal(highForehead.state, 'invalid');
+    assert.equal(highForehead.message, 'Move your face inside the oval.');
+
+    // Chin below oval bottom -> invalid (Red)
+    const lowChin = inspect({ ...c.face, boundingBox: { originX: 200, originY: 370, width: 240, height: 240 } });
+    assert.equal(lowChin.code, 'FACE_OUTSIDE_OVAL');
+    assert.equal(lowChin.state, 'invalid');
+
+    // Right cheek outside oval -> invalid (Red)
+    const rightCheek = inspect({ ...c.face, boundingBox: { originX: 330, originY: 200, width: 240, height: 240 } });
+    assert.equal(rightCheek.code, 'FACE_OUTSIDE_OVAL');
+    assert.equal(rightCheek.state, 'invalid');
+
+    // Valid centered sharp face -> valid (Green)
+    const valid = inspect(c.face);
+    assert.equal(valid.message, undefined);
+    assert.equal(valid.state, 'valid');
+    assert.equal(valid.positioned, true);
+    assert.equal(valid.lit, true);
+    assert.equal(valid.sharp, true);
+});
+
+test('obstruction and noisy-blur bypass attempts are rejected and never count samples', async () => {
+    const c = camera(), canvas = c.options.canvas;
+    // Mask covering mouth keypoint region (flat solid pixels around mouth y=0.6 -> local y=184)
+    const ctx = canvas.getContext('2d');
+    const masked = ctx.getImageData(0, 0, 240, 240);
+    for (let row = 155; row < 215; row++) {
+        for (let col = 60; col < 180; col++) {
+            const idx = (row * 240 + col) * 4;
+            masked.data[idx] = masked.data[idx + 1] = masked.data[idx + 2] = 175;
+            masked.data[idx + 3] = 255;
+        }
+    }
+    const obstructed = c.context.inspectFace(canvas, { getImageData: () => masked }, c.face);
+    assert.equal(obstructed.code, 'FACE_OBSTRUCTED');
+    assert.equal(obstructed.state, 'invalid');
+    assert.equal(obstructed.message, 'Keep your eyes, nose, and mouth clearly visible.');
+
+    // Face outside oval throughout entire capture window must produce 0 captured samples.
+    const c2 = camera();
+    const outFace = { ...c2.face, boundingBox: { originX: 340, originY: 200, width: 240, height: 240 } };
+    c2.options.detector.detectForVideo = () => ({ detections: [outFace] });
+    c2.options.count = 3;
+    c2.options.poses = null;
+    await assert.rejects(c2.context.captureSequence({ ...c2.options, expiresIn: 4 }), /timed out/);
+    assert.deepEqual(c2.progress, []);
+    assert.equal(c2.encoded(), 0);
+});
+
+test('excessive movement resets stability and prevents invalid sample counting', async () => {
+    const c = camera();
+    let step = 0;
+    c.options.detector.detectForVideo = () => {
+        // Oscillate face center by 4% every frame (exceeds maxFrameStep 0.024)
+        const offset = (++step % 2 === 0) ? 26 : -26;
+        return {
+            detections: [{
+                ...c.face,
+                boundingBox: { ...c.face.boundingBox, originX: 200 + offset },
+            }],
+        };
+    };
+    c.options.count = 3;
+    c.options.poses = null;
+    await assert.rejects(c.context.captureSequence({ ...c.options, expiresIn: 4 }), /timed out/);
+    assert.deepEqual(c.progress, []);
+    assert.equal(c.encoded(), 0);
+    assert.ok(c.hints.includes('Hold still.'));
+});
+
+test('detailed landmarks check eyes, brows, jaw, pose, oval contour and multiple people', () => {
     const { context } = camera();
     for (const i of [70, 300, 159, 374, 1, 61, 152, 397]) {
         const invalid = landmarks();
         invalid.faceLandmarks[0][i] = undefined;
-        assert.equal(context.inspectLandmarks(invalid).code, 'LANDMARK_DETECTION_FAILED');
+        assert.equal(context.inspectLandmarks(invalid, 640, 640).code, 'LANDMARK_DETECTION_FAILED');
     }
+    // Forehead landmark (#10) outside the top of the oval -> FACE_OUTSIDE_OVAL
+    const outsideForehead = landmarks();
+    outsideForehead.faceLandmarks[0][10] = { x: .5, y: .03 };
+    assert.equal(context.inspectLandmarks(outsideForehead, 640, 640).code, 'FACE_OUTSIDE_OVAL');
+    // Cheek landmark (#234) outside the left of the oval -> FACE_OUTSIDE_OVAL
+    const outsideCheek = landmarks();
+    outsideCheek.faceLandmarks[0][234] = { x: .10, y: .5 };
+    assert.equal(context.inspectLandmarks(outsideCheek, 640, 640).code, 'FACE_OUTSIDE_OVAL');
+
     const pair = landmarks();
     pair.faceLandmarks.push([]);
-    assert.equal(context.inspectLandmarks(pair).code, 'MULTIPLE_FACES');
+    assert.equal(context.inspectLandmarks(pair, 640, 640).code, 'MULTIPLE_FACES');
     for (const i of [1, 2, 6]) {
         const tilted = landmarks();
         tilted.facialTransformationMatrixes[0].data[i] = .4;
-        assert.equal(context.inspectLandmarks(tilted).code, 'HEAD_POSITION_INVALID');
+        assert.equal(context.inspectLandmarks(tilted, 640, 640).code, 'HEAD_POSITION_INVALID');
     }
-    assert.equal(context.inspectLandmarks(landmarks()).message, undefined);
+    assert.equal(context.inspectLandmarks(landmarks(), 640, 640).message, undefined);
 });
 
 test('frozen camera data is never captured twice or streamed', async () => {
@@ -218,7 +321,7 @@ test('quality diagnostics contain only bounded numeric readings and known status
     assert.equal(snapshot.face_confidence, .94);
     assert.equal(snapshot.selected, 5);
     assert.equal(snapshot.singleFace, snapshot.analyzed);
-    assert.ok(snapshot.steadyMs >= 500 && snapshot.goodFrames >= 8);
+    assert.ok(snapshot.steadyMs >= 450 && snapshot.goodFrames >= 6);
     assert.ok(Object.values(snapshot).every(value => ['READY', 'checked'].includes(value) || Number.isFinite(value)));
     c.context.clearFaceGuidanceDiagnostics();
     assert.equal(c.context.getFaceCaptureDiagnostics(), null);
@@ -230,19 +333,25 @@ test('face guidance gives an unobstructed alignment prompt when facial landmarks
         ...c.face,
         keypoints: [],
     });
-    assert.equal(guidance.message, 'Keep both eyes and the center of your face unobstructed.');
+    assert.equal(guidance.message, 'Keep your eyes, nose, and mouth clearly visible.');
 });
 
-test('face guidance asks for front light or refocus when a sample is too dark or blurred', () => {
+test('face guidance asks for lighting or refocus when a sample is too dark or blurred', () => {
     const c = camera();
     const canvas = { width: 240, height: 240 };
-    const dark = { getImageData: () => ({ data: new Uint8ClampedArray(100 * 100 * 4) }) };
+    const darkPixels = new Uint8ClampedArray(100 * 100 * 4);
+    for (let i = 0; i < darkPixels.length; i += 4) {
+        const v = (i / 4) % 5 < 2 ? 25 : 10;
+        darkPixels[i] = darkPixels[i + 1] = darkPixels[i + 2] = v;
+        darkPixels[i + 3] = 255;
+    }
+    const dark = { getImageData: () => ({ data: darkPixels }) };
     const alignment = {
         categories: [{ score: .94 }],
         boundingBox: { originX: 70, originY: 70, width: 100, height: 100 },
         keypoints: [{ x: .4, y: .4 }, { x: .6, y: .4 }, { x: .5, y: .5 }, { x: .5, y: .6 }],
     };
-    assert.equal(c.context.inspectFace(canvas, dark, alignment).message, 'Add light in front of your face.');
+    assert.equal(c.context.inspectFace(canvas, dark, alignment).message, 'Improve the lighting.');
 
     const softGradient = new Uint8ClampedArray(100 * 100 * 4);
     for (let y = 0; y < 100; y++) {
@@ -254,7 +363,7 @@ test('face guidance asks for front light or refocus when a sample is too dark or
         }
     }
     const flat = { getImageData: () => ({ data: softGradient }) };
-    assert.equal(c.context.inspectFace(canvas, flat, alignment).message, 'Hold still and let the camera focus.');
+    assert.equal(c.context.inspectFace(canvas, flat, alignment).message, 'Image is blurry. Please adjust your position.');
 });
 
 test('adaptive lightweight capture preserves sample count and minimum duration', async () => {

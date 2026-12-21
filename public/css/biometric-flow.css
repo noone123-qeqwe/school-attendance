@@ -93,7 +93,7 @@ html.oc-vh-locked body.biometric-flow-page {
     position: relative;
     display: grid;
     place-items: center;
-    min-height: 350px;
+    min-height: 396px;
     overflow: hidden;
 }
 
@@ -443,24 +443,25 @@ html.oc-vh-locked body.biometric-flow-page {
 
 .biometric-face-guide {
     position: absolute;
-    inset: 10% 24%;
+    inset: 0;
+    margin: auto;
     display: grid;
     place-items: center;
-    border: 2.5px solid rgba(255, 255, 255, 0.82);
-    border-radius: 46% 46% 43% 43%;
+    border: 3px solid rgba(255, 255, 255, 0.82);
+    border-radius: 50%;
     box-shadow: 0 0 0 999px rgba(10, 3, 6, 0.52);
     pointer-events: none;
-    transition: border-color 0.24s ease, box-shadow 0.24s ease, transform 0.24s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
     --face-stability-progress: 0;
 }
 
 .biometric-face-guide > span:first-child {
     position: absolute;
-    bottom: 14%;
+    bottom: -14px;
     padding: 5px 12px;
     border: 1px solid rgba(255, 255, 255, 0.28);
     border-radius: 999px;
-    background: rgba(20, 16, 16, 0.92);
+    background: rgba(20, 16, 16, 0.94);
     color: #ffffff;
     font-size: 0.74rem;
     font-weight: 700;
@@ -505,7 +506,10 @@ html.oc-vh-locked body.biometric-flow-page {
     animation: face-guide-ready-ring 1.6s ease-in-out infinite;
 }
 
-.face-registration-page #cameraFaceGuide[data-state="ready"] .face-guide-stability {
+.face-registration-page #cameraFaceGuide[data-state="valid"] .face-guide-stability,
+.face-registration-page #cameraFaceGuide[data-state="adjust"] .face-guide-stability,
+.face-registration-page #cameraFaceGuide[data-state="ready"] .face-guide-stability,
+.face-registration-page #cameraFaceGuide[data-state="capturing"] .face-guide-stability {
     opacity: 1;
     transform: scaleX(1);
 }
@@ -668,7 +672,7 @@ html.oc-vh-locked body.biometric-flow-page {
         border-bottom: 1px solid var(--bio-line);
     }
     .face-camera-stage, .bio-sensor-stage { min-height: 0; height: clamp(170px, 26svh, 250px); }
-    .face-camera-stage.is-active { height: clamp(250px, 40svh, 390px); }
+    .face-camera-stage.is-active { height: clamp(320px, 52svh, 460px); }
     .bio-state-pill { top: 12px; left: 16px; font-size: 11px; gap: 6px; }
     .bio-state-pill i { font-size: 13px; }
     .bio-illustration { inset: 11% 12% 0; }
@@ -1052,7 +1056,7 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 
 #biometricModal .bio-face-oval-reticle {
-    border-color: rgba(255, 255, 255, 0.82) !important;
+    border-color: rgba(255, 255, 255, 0.82);
 }
 
 #biometricModal .bio-modal-actions {
@@ -1527,7 +1531,7 @@ html.oc-vh-locked body.biometric-flow-page {
 
 #biometricModal .bio-login-camera-box {
     width: 100%;
-    max-width: 334px;
+    max-width: 388px;
     height: auto;
     aspect-ratio: 1;
     margin: 0 auto;
@@ -1541,7 +1545,7 @@ html.oc-vh-locked body.biometric-flow-page {
 
 #biometricModal .bio-login-reticle-corner { border-color: rgba(255, 240, 235, .8) !important; }
 #biometricModal .bio-login-laser-bar { background: #eaa89e !important; box-shadow: 0 0 18px rgba(234, 168, 158, .45) !important; }
-#biometricModal .bio-face-oval-reticle { border-color: rgba(255, 231, 226, .84) !important; }
+#biometricModal .bio-face-oval-reticle { border-color: rgba(255, 231, 226, .84); }
 
 #biometricModal .bio-login-hud-badge {
     border: 1px solid rgba(255, 240, 235, .18);
@@ -1602,7 +1606,7 @@ html.oc-vh-locked body.biometric-flow-page {
     #biometricModal .bio-auth-visual { display: none; }
     #biometricModal .bio-dialog-heading { gap: 2px 11px; }
     #biometricModal .bio-modal-desc { margin: 12px 0 16px; }
-    #biometricModal .bio-login-camera-box { max-width: min(334px, 84vw); }
+    #biometricModal .bio-login-camera-box { max-width: min(372px, 90vw); height: auto; aspect-ratio: 4 / 5; }
 }
 
 @media (max-width: 380px) {

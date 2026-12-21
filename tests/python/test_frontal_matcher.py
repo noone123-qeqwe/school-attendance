@@ -172,3 +172,20 @@ class FrontalMatcherTests(unittest.TestCase):
                     (0., .55), (.5, .5, .44, .48), None, image, None)):
                 with self.assertRaisesRegex(ValueError, code):
                     m._frontal_frame(None, None, None, None)
+
+    def test_canonical_oval_geometry_matches_live_bounds_and_rejects_outside_faces(self):
+        # 16:9 landscape, 9:16 portrait, and 1:1 square preserve natural 1.28 oval aspect.
+        for w, h in [(1280, 720), (720, 1280), (640, 640), (480, 640)]:
+            ocx, ocy, rx, ry = m.oval_bounds(w, h)
+            self.assertEqual((ocx, ocy), (0.5, 0.5))
+            self.assertAlmostEqual((ry * 2 * h) / (rx * 2 * w), 1.28, places=2)
+        # Centered face inside 640x640 oval passes.
+        self.assertTrue(m.face_in_oval(200, 170, 240, 300, 640, 640))
+        # Face shifted outside left/right/top/bottom of oval fails strictly.
+        self.assertFalse(m.face_in_oval(340, 170, 240, 300, 640, 640))
+        self.assertFalse(m.face_in_oval(40, 170, 240, 300, 640, 640))
+        self.assertFalse(m.face_in_oval(200, 10, 240, 300, 640, 640))
+        self.assertFalse(m.face_in_oval(200, 340, 240, 300, 640, 640))
+        # Landmark protruding outside oval fails even if box is marginal.
+        bad_lm = [200, 170, 240, 300, 50, 320, 360, 280, 320, 320, 290, 390, 350, 390, 0.99]
+        self.assertFalse(m.face_in_oval(200, 170, 240, 300, 640, 640, face=bad_lm))

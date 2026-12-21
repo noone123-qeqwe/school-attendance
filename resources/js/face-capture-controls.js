@@ -1,4 +1,6 @@
 // Shared by account enrollment, login, attendance and local peer verification.
+import { getOvalBounds } from './face-capture-quality.js';
+
 export function createCaptureControls(after, video) {
     if (!after) return null;
     const panel = document.createElement('div');
@@ -23,14 +25,26 @@ export function createCaptureControls(after, video) {
     panel.append(row, actions);
     after.after(panel);
     const box = video.parentElement;
+    // Synchronize the visual CSS oval dimensions 1:1 with the canonical validation ellipse.
     const fitOval = () => {
-        const { videoWidth: w, videoHeight: h } = video;
-        const short = Math.min(w, h) * Math.min(video.clientWidth / w, video.clientHeight / h);
-        if (Number.isFinite(short) && short > 0) box.style.setProperty('--sample-oval', Math.round(short * .6) + 'px');
+        const { videoWidth: w, videoHeight: h, clientWidth: cw, clientHeight: ch } = video;
+        if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0 || !cw || !ch) return;
+        const renderScale = Math.min(cw / w, ch / h);
+        const renderedW = w * renderScale;
+        const renderedH = h * renderScale;
+        const oval = getOvalBounds(w, h);
+        const pixelW = Math.round(oval.rx * 2 * renderedW);
+        const pixelH = Math.round(oval.ry * 2 * renderedH);
+        if (Number.isFinite(pixelW) && pixelW > 0 && Number.isFinite(pixelH) && pixelH > 0) {
+            box.style.setProperty('--sample-oval-w', pixelW + 'px');
+            box.style.setProperty('--sample-oval-h', pixelH + 'px');
+            box.style.setProperty('--sample-oval', pixelW + 'px');
+        }
     };
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fitOval) : null;
     observer?.observe(video);
     video.addEventListener('resize', fitOval);
+    video.addEventListener('loadedmetadata', fitOval);
     fitOval();
 
     let manual = false, requested = false;
@@ -57,9 +71,10 @@ export function createCaptureControls(after, video) {
         actions.hidden = capturing;
         primary.disabled = !stable;
         if (!stable) requested = false;
-        const passed = [sample.positioned, sample.lit, !sample.message, stable];
+        const passed = [Boolean(sample?.positioned), Boolean(sample?.lit), Boolean(sample?.sharp), Boolean(stable)];
+        const isInvalid = sample?.state === 'invalid';
         checks.forEach((item, i) => {
-            const state = passed[i] ? 'ready' : 'pending';
+            const state = passed[i] ? 'ready' : (isInvalid && i === 0 ? 'invalid' : 'pending');
             if (item.dataset.state === state) return;
             item.dataset.state = state;
             item.textContent = (passed[i] ? '✓ ' : '· ') + labels[i];
@@ -125,6 +140,9 @@ export function createCaptureControls(after, video) {
     function dispose() {
         observer?.disconnect();
         video.removeEventListener('resize', fitOval);
+        video.removeEventListener('loadedmetadata', fitOval);
+        box.style.removeProperty('--sample-oval-w');
+        box.style.removeProperty('--sample-oval-h');
         box.style.removeProperty('--sample-oval');
         panel.remove();
     }

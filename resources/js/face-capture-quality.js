@@ -1,14 +1,98 @@
-// Preview tuning only. The server separately validates every frame, PAD and identity.
+// Preview tuning and strict capture validation. The server independently validates every frame, PAD and identity.
+export const ovalGeometry = Object.freeze({
+    cx: 0.5,
+    cy: 0.5,
+    maxWidthFraction: 0.80,
+    maxHeightFraction: 0.86,
+    aspect: 1.28,
+});
+
 export const captureQuality = Object.freeze({
     minLongSide: 640, minShortSide: 480, maxLongSide: 1280,
     // BlazeFace and server YuNet have different confidence scales. Retain
     // weaker detections for the multiple-person veto, never as candidates.
-    confidence: .85, minWidth: .25, maxWidth: .70, minHeight: .30, maxHeight: .89,
-    offsetX: .17, offsetY: .20, yaw: 15, pitch: 15, roll: 10,
-    brightnessMin: 70, brightnessMax: 190, clipFraction: .02,
-    contrast: 14, focus: 24, window: 10, required: 8, steadyMs: 500,
-    maxDrift: .045, maxSizeChange: .12, countdownMs: 1000,
+    confidence: .85,
+    minFacePx: 72,
+    minOvalWidth: .38,
+    minOvalHeight: .38,
+    maxOvalWidth: .94,
+    maxOvalHeight: .96,
+    maxWidth: .82,
+    maxHeight: .90,
+    centerOffsetXRatio: .24,
+    centerOffsetYRatio: .28,
+    // BlazeFace tightly wraps eyes-to-lower-face; expand upward for forehead and slightly down for chin.
+    foreheadExpand: .12,
+    chinExpand: .04,
+    yaw: 13, pitch: 14, roll: 10,
+    yawProxy: .16, pitchMin: .34, pitchMax: .74,
+    brightnessMin: 68, brightnessMax: 195,
+    severeBrightnessMin: 48, severeBrightnessMax: 220,
+    clipFraction: .02, severeClipFraction: .08,
+    contrast: 15, severeContrast: 11,
+    focusRaw: 26, focus: 20, severeFocus: 11,
+    regionStdMin: 4.5, regionClipMax: .80,
+    // Strict consecutive-frame stability: any failed frame resets the streak.
+    window: 8, required: 6, sampleStreak: 3, steadyMs: 450,
+    maxDrift: .038, maxSizeChange: .095,
+    maxFrameStep: .024, maxFrameSizeStep: .065,
+    countdownMs: 1000,
 });
+
+export const captureMessages = Object.freeze({
+    insideOval: 'Move your face inside the oval.',
+    centerFace: 'Center your face.',
+    moveCloser: 'Move closer to the camera.',
+    moveFarther: 'Move farther away.',
+    lookStraight: 'Look straight ahead.',
+    improveLighting: 'Improve the lighting.',
+    holdStill: 'Hold still.',
+    blurry: 'Image is blurry. Please adjust your position.',
+    obstructed: 'Keep your eyes, nose, and mouth clearly visible.',
+    multipleFaces: 'Keep only one face inside the oval.',
+});
+
+// Single canonical oval definition shared 1:1 by the CSS guide, frontend validation, and Python backend.
+export function getOvalBounds(width, height, geometry = ovalGeometry) {
+    const safeW = Number(width), safeH = Number(height);
+    if (!Number.isFinite(safeW) || !Number.isFinite(safeH) || safeW <= 0 || safeH <= 0) {
+        return { cx: geometry.cx, cy: geometry.cy, rx: .34, ry: .43, widthPx: 0, heightPx: 0 };
+    }
+    const maxOvalW = safeW * geometry.maxWidthFraction;
+    const maxOvalH = safeH * geometry.maxHeightFraction;
+    const heightPx = Math.min(maxOvalH, maxOvalW * geometry.aspect);
+    const widthPx = heightPx / geometry.aspect;
+    return {
+        cx: geometry.cx,
+        cy: geometry.cy,
+        rx: (widthPx / 2) / safeW,
+        ry: (heightPx / 2) / safeH,
+        widthPx,
+        heightPx,
+    };
+}
+
+export function ellipseDistance(u, v, oval) {
+    return ((u - oval.cx) / oval.rx) ** 2 + ((v - oval.cy) / oval.ry) ** 2;
+}
+
+export function faceBoundsInOval(fullBox, oval, keypoints = null, tolerance = 1.0) {
+    const { cx, cy, rx, ry } = fullBox;
+    // Check 16 perimeter points of the full face ellipse (forehead, chin, cheeks, temples, jawline).
+    for (let i = 0; i < 16; i++) {
+        const angle = (i * Math.PI) / 8;
+        const u = cx + rx * Math.cos(angle);
+        const v = cy + ry * Math.sin(angle);
+        if (ellipseDistance(u, v, oval) > tolerance) return false;
+    }
+    if (Array.isArray(keypoints)) {
+        for (const point of keypoints) {
+            if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+            if (ellipseDistance(point.x, point.y, oval) > tolerance) return false;
+        }
+    }
+    return true;
+}
 
 export function drawPreview(video, canvas, ctx, limits = captureQuality) {
     const { videoWidth: width, videoHeight: height } = video;
@@ -28,41 +112,135 @@ export function drawPreview(video, canvas, ctx, limits = captureQuality) {
     ctx.drawImage(video, 0, 0, w, h);
 }
 
-function measureFace(ctx, x, y, w, h) {
-    const { data } = ctx.getImageData(Math.floor(x), Math.floor(y), w, h);
-    const stride = w * 4;
-    const luminance = i => data[i] * .299 + data[i + 1] * .587 + data[i + 2] * .114;
-    // An inner ellipse limits the effect of hair, clothes and backlighting.
-    // Keep a similar Laplacian footprint as the camera resolution changes.
-    const radius = Math.max(1, Math.round(Math.min(w, h) / 240));
-    const step = Math.max(2, Math.floor(Math.min(w, h) / 72));
-    const dx = radius * 4, dy = radius * stride;
-    let n = 0, sum = 0, squared = 0, edges = 0, detail = 0, low = 0, high = 0;
-    for (let row = radius; row < h - radius; row += step) {
-        const vertical = ((row / h - .5) / .47) ** 2;
-        for (let col = radius; col < w - radius; col += step) {
-            if (vertical + ((col / w - .5) / .43) ** 2 > 1) continue;
-            const i = row * stride + col * 4;
-            const level = luminance(i);
-            const edge = 4 * level - luminance(i - dx) - luminance(i + dx) - luminance(i - dy) - luminance(i + dy);
+function measureRegion(grid, gridSize, u0, v0, u1, v1) {
+    const c0 = Math.max(0, Math.min(gridSize - 1, Math.floor(u0 * gridSize)));
+    const c1 = Math.max(c0 + 1, Math.min(gridSize, Math.ceil(u1 * gridSize)));
+    const r0 = Math.max(0, Math.min(gridSize - 1, Math.floor(v0 * gridSize)));
+    const r1 = Math.max(r0 + 1, Math.min(gridSize, Math.ceil(v1 * gridSize)));
+    let n = 0, sum = 0, sq = 0, clipped = 0;
+    for (let r = r0; r < r1; r++) {
+        const rowOffset = r * gridSize;
+        for (let c = c0; c < c1; c++) {
+            const val = grid[rowOffset + c];
+            n++;
+            sum += val;
+            sq += val * val;
+            if (val <= 8 || val >= 247) clipped++;
+        }
+    }
+    if (!n) return { std: 0, clipped: 1 };
+    const mean = sum / n;
+    return { std: Math.sqrt(Math.max(0, sq / n - mean * mean)), clipped: clipped / n };
+}
+
+function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
+    const ix = Math.max(0, Math.floor(x));
+    const iy = Math.max(0, Math.floor(y));
+    const iw = Math.max(1, Math.min(canvasWidth - ix, Math.floor(w)));
+    const ih = Math.max(1, Math.min(canvasHeight - iy, Math.floor(h)));
+    const { data } = ctx.getImageData(ix, iy, iw, ih);
+
+    // Downsample to a canonical 112x112 grayscale grid (matching SFace aligned resolution)
+    // so blur variance and regional visibility are resolution-invariant across cameras.
+    const gridSize = Math.min(112, Math.max(48, Math.min(iw, ih)));
+    const grid = new Float32Array(gridSize * gridSize);
+    for (let r = 0; r < gridSize; r++) {
+        const sy0 = Math.floor((r * ih) / gridSize);
+        const sy1 = Math.max(sy0 + 1, Math.floor(((r + 1) * ih) / gridSize));
+        for (let c = 0; c < gridSize; c++) {
+            const sx0 = Math.floor((c * iw) / gridSize);
+            const sx1 = Math.max(sx0 + 1, Math.floor(((c + 1) * iw) / gridSize));
+            let acc = 0, cnt = 0;
+            for (let sy = sy0; sy < sy1; sy++) {
+                const rowBase = sy * iw * 4;
+                for (let sx = sx0; sx < sx1; sx++) {
+                    const idx = rowBase + sx * 4;
+                    acc += data[idx] * .299 + data[idx + 1] * .587 + data[idx + 2] * .114;
+                    cnt++;
+                }
+            }
+            grid[r * gridSize + c] = cnt ? acc / cnt : 0;
+        }
+    }
+
+    // 3x3 Gaussian blur suppresses single-pixel ISO noise and JPEG ringing before Laplacian focus check.
+    const smooth = new Float32Array(gridSize * gridSize);
+    for (let r = 1; r < gridSize - 1; r++) {
+        const rUp = (r - 1) * gridSize, rMid = r * gridSize, rDn = (r + 1) * gridSize;
+        for (let c = 1; c < gridSize - 1; c++) {
+            smooth[rMid + c] = (
+                grid[rUp + c - 1] + 2 * grid[rUp + c] + grid[rUp + c + 1] +
+                2 * grid[rMid + c - 1] + 4 * grid[rMid + c] + 2 * grid[rMid + c + 1] +
+                grid[rDn + c - 1] + 2 * grid[rDn + c] + grid[rDn + c + 1]
+            ) / 16;
+        }
+    }
+
+    let n = 0, sum = 0, squared = 0, low = 0, high = 0;
+    let rawEdges = 0, rawDetail = 0, denEdges = 0, denDetail = 0, lapN = 0;
+    for (let r = 1; r < gridSize - 1; r++) {
+        const vertical = ((r / gridSize - .5) / .45) ** 2;
+        const rUp = (r - 1) * gridSize, rMid = r * gridSize, rDn = (r + 1) * gridSize;
+        for (let c = 1; c < gridSize - 1; c++) {
+            if (vertical + ((c / gridSize - .5) / .42) ** 2 > 1) continue;
+            const level = grid[rMid + c];
             n++;
             sum += level;
             squared += level * level;
-            edges += edge;
-            detail += edge * edge;
             if (level <= 8) low++;
             if (level >= 247) high++;
+            if (r >= 2 && r < gridSize - 2 && c >= 2 && c < gridSize - 2) {
+                const rawEdge = 4 * level - grid[rMid + c - 1] - grid[rMid + c + 1] - grid[rUp + c] - grid[rDn + c];
+                const denEdge = 4 * smooth[rMid + c] - smooth[rMid + c - 1] - smooth[rMid + c + 1]
+                    - smooth[rUp + c] - smooth[rDn + c];
+                rawEdges += rawEdge;
+                rawDetail += rawEdge * rawEdge;
+                denEdges += denEdge;
+                denDetail += denEdge * denEdge;
+                lapN++;
+            }
         }
     }
-    const brightness = sum / n;
-    return { brightness, dark: low / n, bright: high / n, focus: detail / n - (edges / n) ** 2,
-        contrast: Math.sqrt(Math.max(0, squared / n - brightness ** 2)) };
+
+    const brightness = n ? sum / n : 0;
+    const contrast = n ? Math.sqrt(Math.max(0, squared / n - brightness ** 2)) : 0;
+    const focusRaw = lapN ? rawDetail / lapN - (rawEdges / lapN) ** 2 : 0;
+    const focus = lapN ? denDetail / lapN - (denEdges / lapN) ** 2 : 0;
+
+    // Check eye and mouth patches anchored to detected keypoints for masks, hands, or severe glare obstruction.
+    let minRegionStd = Infinity;
+    let maxRegionClip = 0;
+    if (Array.isArray(keypoints) && keypoints.length >= 4) {
+        const toRel = p => ({ u: (p.x * canvasWidth - ix) / iw, v: (p.y * canvasHeight - iy) / ih });
+        const [e1, e2, , mouth] = keypoints.slice(0, 4).map(toRel);
+        const patches = [
+            [e1.u - .13, e1.v - .08, e1.u + .13, e1.v + .08],
+            [e2.u - .13, e2.v - .08, e2.u + .13, e2.v + .08],
+            [mouth.u - .18, mouth.v - .09, mouth.u + .18, mouth.v + .09],
+        ];
+        for (const [u0, v0, u1, v1] of patches) {
+            const stats = measureRegion(grid, gridSize, u0, v0, u1, v1);
+            if (stats.std < minRegionStd) minRegionStd = stats.std;
+            if (stats.clipped > maxRegionClip) maxRegionClip = stats.clipped;
+        }
+    }
+
+    return {
+        brightness,
+        dark: n ? low / n : 1,
+        bright: n ? high / n : 0,
+        focusRaw,
+        focus,
+        contrast,
+        minRegionStd: Number.isFinite(minRegionStd) ? minRegionStd : contrast,
+        maxRegionClip,
+    };
 }
 
 const degrees = radians => radians * 180 / Math.PI;
 const inFrame = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1;
-const missingLandmarks = { code: 'LANDMARK_DETECTION_FAILED', message: 'Keep both eyes and the center of your face unobstructed.' };
-const straight = { code: 'HEAD_POSITION_INVALID', message: 'Keep your head straight and look at the camera.' };
+const missingLandmarks = { code: 'LANDMARK_DETECTION_FAILED', state: 'invalid', message: captureMessages.obstructed };
+const straight = { code: 'HEAD_POSITION_INVALID', state: 'adjust', message: captureMessages.lookStraight };
 
 function poseFromEyes(keypoints, width, height) {
     if (!keypoints || keypoints.length < 4 || !keypoints.slice(0, 4).every(inFrame)) return missingLandmarks;
@@ -83,77 +261,188 @@ function poseFromEyes(keypoints, width, height) {
 
 export function inspectFace(canvas, ctx, detection, limits = captureQuality) {
     const { width, height } = canvas;
+    const oval = getOvalBounds(width, height);
     const { originX: x, originY: y, width: w, height: h } = detection.boundingBox || {};
     const confidence = detection.categories?.[0]?.score;
     const cx = (x + w / 2) / width, cy = (y + h / 2) / height;
-    const metrics = { cx, cy, width: w / width, height: h / height, confidence };
-    const fail = (code, message) => ({ ...metrics, code, message });
-    if (![x, y, w, h, cx, cy].every(Number.isFinite)) return fail('FACE_NOT_DETECTED', 'Center your face in the oval.');
-    if (w < Math.max(72, width * limits.minWidth) || h < Math.max(72, height * limits.minHeight)) {
-        return fail('FACE_TOO_SMALL', 'Move a little closer.');
+    const nw = w / width, nh = h / height;
+    const metrics = { cx, cy, width: nw, height: nh, confidence, ovalRx: oval.rx, ovalRy: oval.ry };
+    const fail = (code, message, state = 'invalid') => ({ ...metrics, code, state, message });
+
+    if (![x, y, w, h, cx, cy].every(Number.isFinite) || w <= 0 || h <= 0) {
+        return fail('FACE_NOT_DETECTED', captureMessages.insideOval, 'invalid');
     }
-    if (x < 0 || y < 0 || x + w > width || y + h > height || metrics.width > limits.maxWidth || metrics.height > limits.maxHeight) {
-        return fail('FACE_TOO_CLOSE', 'Move back slightly so your full face stays in view.');
+
+    // Full-head silhouette including forehead and chin for strict oval containment.
+    const top = y / height - nh * limits.foreheadExpand;
+    const bottom = (y + h) / height + nh * limits.chinExpand;
+    const left = x / width;
+    const right = (x + w) / width;
+    const fullBox = {
+        cx: (left + right) / 2,
+        cy: (top + bottom) / 2,
+        rx: (right - left) / 2,
+        ry: (bottom - top) / 2,
+    };
+    const ovalW = oval.rx * 2;
+    const ovalH = oval.ry * 2;
+    const fullW = fullBox.rx * 2;
+    const fullH = fullBox.ry * 2;
+
+    // 1. Distance: too close (larger than permitted oval or overflowing frame).
+    if (fullW > ovalW * limits.maxOvalWidth || fullH > ovalH * limits.maxOvalHeight
+        || nw > limits.maxWidth || nh > limits.maxHeight) {
+        return fail('FACE_TOO_CLOSE', captureMessages.moveFarther, 'invalid');
     }
-    if (Math.abs(cx - .5) > limits.offsetX || Math.abs(cy - .5) > limits.offsetY) {
-        return fail('FACE_NOT_CENTERED', 'Center your face in the oval.');
+
+    // 2. Strict full-face oval containment: forehead, chin, left/right cheeks, and keypoints must stay inside oval.
+    const primaryKeypoints = Array.isArray(detection.keypoints) ? detection.keypoints.slice(0, 4) : null;
+    const frameClipped = left < 0.005 || right > 0.995 || top < 0.005 || bottom > 0.995;
+    if (frameClipped || !faceBoundsInOval(fullBox, oval, primaryKeypoints, 1.0)) {
+        return fail('FACE_OUTSIDE_OVAL', captureMessages.insideOval, 'invalid');
     }
+
+    // 3. Detection confidence check.
     if (!Number.isFinite(confidence) || confidence < limits.confidence || confidence > 1) {
-        return fail('LOW_DETECTION_CONFIDENCE', 'Face the light and keep your whole face visible.');
+        return fail('LOW_DETECTION_CONFIDENCE', captureMessages.obstructed, 'invalid');
     }
+
+    // 4. Resolution and distance: too far away for reliable recognition.
+    if (w < limits.minFacePx || h < limits.minFacePx
+        || fullW < ovalW * limits.minOvalWidth || fullH < ovalH * limits.minOvalHeight) {
+        return fail('FACE_TOO_SMALL', captureMessages.moveCloser, 'adjust');
+    }
+
+    // 5. Centering inside the oval.
+    if (Math.abs(fullBox.cx - oval.cx) > oval.rx * limits.centerOffsetXRatio
+        || Math.abs(fullBox.cy - oval.cy) > oval.ry * limits.centerOffsetYRatio) {
+        return fail('FACE_NOT_CENTERED', captureMessages.centerFace, 'adjust');
+    }
+
+    // 6. Keypoint visibility and straight-ahead head pose.
     const pose = poseFromEyes(detection.keypoints, width, height);
     Object.assign(metrics, pose);
     if (pose.message) return metrics;
-    if (Math.abs(pose.roll) > limits.roll) return fail(straight.code, straight.message);
-    if (Math.abs(pose.yaw) > .18) {
-        return fail('HEAD_POSITION_INVALID', pose.yaw > 0 ? 'Turn slightly to your right.' : 'Turn slightly to your left.');
+    if (Math.abs(pose.roll) > limits.roll || Math.abs(pose.yaw) > limits.yawProxy
+        || pose.pitch < limits.pitchMin || pose.pitch > limits.pitchMax) {
+        return fail(straight.code, straight.message, straight.state);
     }
-    if (pose.pitch < .32 || pose.pitch > .76) return fail('HEAD_POSITION_INVALID', 'Look straight at the camera.');
     metrics.positioned = true;
-    Object.assign(metrics, measureFace(ctx, x, y, Math.floor(w), Math.floor(h)));
+
+    // 7. Face pixels: lighting, noise-resistant focus, and eye/mouth obstruction checks.
+    Object.assign(metrics, measureFace(ctx, x, y, w, h, detection.keypoints, width, height));
     if (metrics.brightness < limits.brightnessMin || metrics.dark >= limits.clipFraction) {
-        return fail('INSUFFICIENT_LIGHTING', 'Add light in front of your face.');
+        const severe = metrics.brightness < limits.severeBrightnessMin || metrics.dark >= limits.severeClipFraction;
+        return fail('INSUFFICIENT_LIGHTING', captureMessages.improveLighting, severe ? 'invalid' : 'adjust');
     }
     if (metrics.brightness > limits.brightnessMax || metrics.bright >= limits.clipFraction) {
-        return fail('OVEREXPOSED_IMAGE', 'Reduce the light on your face.');
+        const severe = metrics.brightness > limits.severeBrightnessMax || metrics.bright >= limits.severeClipFraction;
+        return fail('OVEREXPOSED_IMAGE', captureMessages.improveLighting, severe ? 'invalid' : 'adjust');
     }
-    if (!(metrics.contrast >= limits.contrast)) return fail('LOW_CONTRAST', 'Use even light from the front.');
+    if (!(metrics.contrast >= limits.contrast)) {
+        const severe = metrics.contrast < limits.severeContrast;
+        return fail('LOW_CONTRAST', captureMessages.improveLighting, severe ? 'invalid' : 'adjust');
+    }
     metrics.lit = true;
-    if (!(metrics.focus >= limits.focus)) return fail('IMAGE_TOO_BLURRY', 'Hold still and let the camera focus.');
+
+    if (!(metrics.focus >= limits.focus) || !(metrics.focusRaw >= limits.focusRaw)) {
+        const severe = metrics.focus < limits.severeFocus;
+        return fail('IMAGE_TOO_BLURRY', captureMessages.blurry, severe ? 'invalid' : 'adjust');
+    }
+    metrics.sharp = true;
+
+    if (metrics.minRegionStd < limits.regionStdMin || metrics.maxRegionClip > limits.regionClipMax) {
+        metrics.positioned = false;
+        return fail('FACE_OBSTRUCTED', captureMessages.obstructed, 'invalid');
+    }
+    metrics.state = 'valid';
     metrics.quality = Math.log1p(metrics.focus) - Math.abs(metrics.brightness - 130) / 100
-        - Math.hypot(cx - .5, cy - .5) - Math.abs(pose.yaw) + confidence;
+        - Math.hypot(fullBox.cx - oval.cx, fullBox.cy - oval.cy) - Math.abs(pose.yaw) + confidence;
     return metrics;
 }
 
-// Check detailed anatomy on the selected pixels, not on every preview tick.
-// The MediaPipe face transform is a column-major 4x4 rigid transform.
-export function inspectLandmarks(result, limits = captureQuality) {
-    if (result.faceLandmarks?.length > 1) return { code: 'MULTIPLE_FACES', message: 'Only one person should be visible.' };
+// MediaPipe FaceMesh outer face-oval landmarks (forehead #10, chin #152, cheeks #234/#454, temples & jawline).
+const FACE_OVAL_CONTOUR = [
+    10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288,
+    397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136,
+    172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109,
+];
+
+// Check detailed anatomy, 3D head angles, and full contour oval containment on selected pixels.
+export function inspectLandmarks(result, width = 640, height = 640, limits = captureQuality) {
+    if (result.faceLandmarks?.length > 1) {
+        return { code: 'MULTIPLE_FACES', state: 'invalid', message: captureMessages.multipleFaces };
+    }
     const points = result.faceLandmarks?.[0], m = result.facialTransformationMatrixes?.[0]?.data;
     const required = [70, 300, 33, 133, 159, 145, 362, 263, 386, 374, 1, 61, 291, 152, 172, 397];
-    if (!points || !required.every(i => inFrame(points[i])) || m?.length !== 16 || !m.every(Number.isFinite)) return missingLandmarks;
-    const angles = { yawDeg: degrees(Math.atan2(-m[2], Math.hypot(m[0], m[1]))),
-        pitchDeg: degrees(Math.atan2(m[6], m[10])), rollDeg: degrees(Math.atan2(m[1], m[0])) };
-    if (Math.abs(angles.yawDeg) > limits.yaw || Math.abs(angles.pitchDeg) > limits.pitch ||
-        Math.abs(angles.rollDeg) > limits.roll) return { ...angles, ...straight };
-    if (points[159].y >= points[145].y || points[386].y >= points[374].y ||
-        points[70].y >= points[145].y || points[300].y >= points[374].y ||
-        points[152].y <= Math.max(points[61].y, points[291].y, points[1].y)) return missingLandmarks;
+    if (!points || !required.every(i => inFrame(points[i])) || m?.length !== 16 || !m.every(Number.isFinite)) {
+        return missingLandmarks;
+    }
+    const oval = getOvalBounds(width, height);
+    for (const i of FACE_OVAL_CONTOUR) {
+        const p = points[i];
+        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+        if (!inFrame(p) || ellipseDistance(p.x, p.y, oval) > 1.02) {
+            return { code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: captureMessages.insideOval };
+        }
+    }
+    for (const i of required) {
+        if (ellipseDistance(points[i].x, points[i].y, oval) > 1.0) {
+            return { code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: captureMessages.insideOval };
+        }
+    }
+    const angles = {
+        yawDeg: degrees(Math.atan2(-m[2], Math.hypot(m[0], m[1]))),
+        pitchDeg: degrees(Math.atan2(m[6], m[10])),
+        rollDeg: degrees(Math.atan2(m[1], m[0])),
+    };
+    if (Math.abs(angles.yawDeg) > limits.yaw || Math.abs(angles.pitchDeg) > limits.pitch
+        || Math.abs(angles.rollDeg) > limits.roll) {
+        return { ...angles, ...straight };
+    }
+    if (points[159].y >= points[145].y || points[386].y >= points[374].y
+        || points[70].y >= points[145].y || points[300].y >= points[374].y
+        || points[152].y <= Math.max(points[61].y, points[291].y, points[1].y)) {
+        return missingLandmarks;
+    }
     return angles;
 }
 
+// Strict consecutive-frame stability gate: any failing frame or excessive movement immediately clears progress.
 export function createStabilityWindow(limits = captureQuality) {
     const history = [];
     const clear = () => { history.length = 0; };
     function observe(sample, time) {
-        const anchor = history.find(Boolean);
-        if (anchor && !sample.message && (Math.hypot(sample.cx - anchor.cx, sample.cy - anchor.cy) > limits.maxDrift ||
-            Math.abs(sample.width / anchor.width - 1) > limits.maxSizeChange)) clear();
-        history.push(sample.message ? null : { cx: sample.cx, cy: sample.cy, width: sample.width, time });
+        if (!sample || sample.message) {
+            clear();
+            return { good: 0, span: 0, moving: false, progress: 0, ready: false, sampleReady: false };
+        }
+        let moving = false;
+        const prev = history.length ? history[history.length - 1] : null;
+        const anchor = history.length ? history[0] : null;
+        if (prev && (Math.hypot(sample.cx - prev.cx, sample.cy - prev.cy) > limits.maxFrameStep
+            || Math.abs(sample.width / prev.width - 1) > limits.maxFrameSizeStep)) {
+            moving = true;
+            clear();
+        } else if (anchor && (Math.hypot(sample.cx - anchor.cx, sample.cy - anchor.cy) > limits.maxDrift
+            || Math.abs(sample.width / anchor.width - 1) > limits.maxSizeChange)) {
+            moving = true;
+            clear();
+        }
+        history.push({ cx: sample.cx, cy: sample.cy, width: sample.width, time });
         if (history.length > limits.window) history.shift();
-        const good = history.filter(Boolean);
-        const span = good.length ? time - good[0].time : 0;
-        return { good: good.length, span, ready: !sample.message && good.length >= limits.required && span >= limits.steadyMs };
+        const good = history.length;
+        const span = good > 1 ? time - history[0].time : 0;
+        const sampleReady = !moving && good >= limits.sampleStreak;
+        const ready = !moving && good >= limits.required && span >= limits.steadyMs;
+        return {
+            good,
+            span,
+            moving,
+            progress: Math.min(1, good / limits.required),
+            ready,
+            sampleReady,
+        };
     }
     return { observe, clear };
 }

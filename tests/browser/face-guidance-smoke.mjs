@@ -57,8 +57,17 @@ try {
   const ctx = canvas.getContext('2d');
   let tick = 0;
   const draw = () => {
+    ctx.filter = 'none';
     if (profile === 'cancel' || performance.now() < blankUntil) { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, 640, 640); }
-    else if (profile === 'review' || profile === 'manual') {
+    else if (profile === 'outside-oval') {
+      ctx.fillStyle = '#73706f'; ctx.fillRect(0, 0, 640, 640);
+      // Shift face so right cheek/temple extends well outside the canonical oval.
+      ctx.drawImage(image, 155, 0);
+    } else if (profile === 'blurry') {
+      ctx.filter = 'blur(5px)';
+      ctx.drawImage(image, 0, 0);
+      ctx.filter = 'none';
+    } else if (profile === 'review' || profile === 'manual') {
       ctx.fillStyle = '#73706f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       const size = profile === 'manual' ? 980 : 900;
       ctx.drawImage(image, (canvas.width - size) / 2, (canvas.height - size) / 2, size, size);
@@ -96,13 +105,16 @@ try {
     else if (profile === 'review' && reviews === 1) secondary.click();
     else { confirmed = true; primary.click(); }
   }, 40);
-  const abortTimer = profile === 'cancel' ? setTimeout(() => controller.abort(), 700) : null;
+  const negative = ['outside-oval', 'blurry'].includes(profile);
+  const abortTimer = profile === 'cancel' ? setTimeout(() => controller.abort(), 700)
+    : negative ? setTimeout(() => controller.abort(), 2200) : null;
+  let lastState = '';
   try {
     const frames = await mod.captureSequence({ video, canvas: document.createElement('canvas'), detector,
       poses: Array(enrollment ? 3 : 5).fill('front'), count: enrollment ? 3 : 5, asBlobs: enrollment,
       controlsAfter: interactive || enrollment ? video.parentElement : null,
       signal: controller.signal, expiresIn: 30, startedAt: start,
-      onGuide: message => { lastGuide = message; },
+      onGuide: (message, state) => { lastGuide = message; lastState = state; },
       onProgress: count => {
         progress.push(count);
         if (profile === 'reacquire' && count === 2 && !interrupted) {
@@ -115,11 +127,12 @@ try {
         (enrollment && !frames.every(f => f instanceof Blob))) throw new Error(uiError || 'Incomplete capture or review');
     window.__faceSmokeResult = { profile, frames: frames.length, elapsedMs: Math.round(performance.now() - start),
       diagnostics: mod.getFaceGuidanceDiagnostics(), quality: mod.getFaceCaptureDiagnostics(),
-      lastGuide, resets, progress, thermalReads, lastThermalStatus };
+      lastGuide, lastState, resets, progress, thermalReads, lastThermalStatus };
   } catch (error) {
-    if (['cancel', 'abort-review'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
+    if (['cancel', 'abort-review', 'outside-oval', 'blurry'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
         !chunks && !uiError && !document.querySelector('.face-sample-controls,.face-sample-preview')) {
-      window.__faceSmokeResult = { profile, cancelled: true, diagnostics: mod.getFaceGuidanceDiagnostics(), lastGuide };
+      window.__faceSmokeResult = { profile, cancelled: true, diagnostics: mod.getFaceGuidanceDiagnostics(),
+        quality: mod.getFaceCaptureDiagnostics(), progress, lastGuide, lastState };
     } else throw error;
   } finally { clearTimeout(abortTimer); }
 } catch (error) {
@@ -224,13 +237,19 @@ try {
         const file = join(profileDir, 'DevToolsActivePort');
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
-    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
+    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'outside-oval', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
         const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
         const result = await evaluate(target.webSocketDebuggerUrl, url, profile === 'throttled' ? 4 : 1);
         console.log(JSON.stringify(result));
         await fetch(`http://127.0.0.1:${debugPort}/json/close/${target.id}`);
         const passed = ['cancel', 'abort-review'].includes(profile) ? result.cancelled && result.diagnostics?.completed === 0
+            : profile === 'outside-oval' ? result.cancelled && result.progress?.length === 0 && result.quality?.singleFace > 0
+                && result.quality?.status === 'FACE_OUTSIDE_OVAL' && result.lastState === 'invalid'
+                && result.lastGuide === 'Move your face inside the oval.'
+            : profile === 'blurry' ? result.cancelled && result.progress?.length === 0 && result.quality?.singleFace > 0
+                && result.quality?.status === 'IMAGE_TOO_BLURRY'
+                && result.lastGuide === 'Image is blurry. Please adjust your position.'
             : result.frames === (profile === 'enroll' ? 3 : 5) && result.diagnostics?.completed === 1 &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
                 (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3));

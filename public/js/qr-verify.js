@@ -990,14 +990,18 @@ async function startFaceScan() {
     document.getElementById('faceAttendanceNotice').hidden = true;
     document.getElementById('faceCapturePanel').hidden = false;
     document.getElementById('btnCancelFace').hidden = false;
-    document.getElementById('faceOvalGuide').className = 'face-oval-guide';
+    const ovalGuide = document.getElementById('faceOvalGuide');
+    if (ovalGuide) {
+        ovalGuide.className = 'face-oval-guide';
+        ovalGuide.dataset.state = 'invalid';
+    }
     document.getElementById('faceSuccessCheck').style.display = 'none';
     progress.value = 0;
     progressLabel.textContent = '0/5 samples captured';
     confirmation.textContent = '';
-    instruction.textContent = 'Position your face inside the oval.';
+    instruction.textContent = 'Move your face inside the oval.';
     status.textContent = 'Liveness check pending';
-    setCameraStatus('Starting camera…', 'searching');
+    setCameraStatus('Starting camera…', 'adjust');
     const startupTimeout = setTimeout(() => {
         if (!signal.aborted) handleFaceError('Camera startup timed out. Check permissions and try again.');
     }, 30000);
@@ -1094,13 +1098,17 @@ async function startFaceScan() {
             expiresIn: challenge.expires_in,
             startedAt: optionsIssuedAt,
             onGuide(message, state, direction) {
+                const ovalState = state === 'valid' || state === 'detected' || state === 'review' ? 'valid'
+                    : state === 'adjust' ? 'adjust' : 'invalid';
+                if (ovalGuide) ovalGuide.dataset.state = ovalState;
                 if (instruction.textContent !== direction) instruction.textContent = direction;
-                setCameraStatus(message, state);
+                setCameraStatus(message, ovalState);
             },
             onProgress(count) {
                 progress.value = count;
                 progressLabel.textContent = count + '/5 samples captured';
-                confirmation.textContent = count ? 'Sample captured.' : 'Re-centering…';
+                if (ovalGuide && count >= 5) ovalGuide.dataset.state = 'complete';
+                confirmation.textContent = count ? 'Sample ' + count + ' of 5 validated.' : '';
                 if (count) window.triggerHaptic?.('light');
             },
             onChunk: frames => streamer?.enqueue(0, frames),
@@ -1170,7 +1178,11 @@ function resetFaceSubmission() {
 
 function handleFaceError(message, code) {
     resetFaceSubmission();
-    document.getElementById('faceOvalGuide').className = 'face-oval-guide mismatch';
+    const oval = document.getElementById('faceOvalGuide');
+    if (oval) {
+        oval.className = 'face-oval-guide mismatch';
+        oval.dataset.state = 'invalid';
+    }
     document.getElementById('faceLivenessStatus').textContent = ({
         LIVENESS_FAILED: 'Liveness check failed',
         LIVENESS_UNCERTAIN: 'Liveness inconclusive',

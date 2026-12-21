@@ -1829,11 +1829,13 @@ function canRequestFaceSignIn(serverOpts, cameraCap) {
     );
 }
 
-function updateFaceCaptureStatus(message, statusText) {
+function updateFaceCaptureStatus(message, statusText, visualState) {
     var pillText = document.getElementById('bioFaceStatusText');
     var liveness = document.getElementById('bioFaceLivenessStatus');
+    var statusDot = document.getElementById('bioFaceStatusDot');
     if (pillText && message) pillText.textContent = message;
     if (liveness && (statusText || message)) liveness.textContent = statusText || message;
+    if (statusDot && visualState) statusDot.dataset.state = visualState;
 }
 
 function promptModalIdentifier(config, prefill, errorMessage) {
@@ -2177,11 +2179,11 @@ async function startFaceVerificationLogin(identifier) {
         if (progressEl) progressEl.value = 0;
         if (progressFill) progressFill.style.width = '0%';
         if (progressFill?.parentElement) progressFill.parentElement.setAttribute('aria-valuenow', '0');
-        if (faceGuideEl) faceGuideEl.dataset.state = 'searching';
+        if (faceGuideEl) faceGuideEl.dataset.state = 'invalid';
         if (progressLabel) progressLabel.textContent = '0/5 samples captured';
-        if (instructionEl) instructionEl.textContent = 'Center your full face inside the oval.';
+        if (instructionEl) instructionEl.textContent = 'Move your face inside the oval.';
         if (confirmEl) confirmEl.textContent = '';
-        updateFaceCaptureStatus('Starting camera…', 'Liveness check pending');
+        updateFaceCaptureStatus('Starting camera…', 'Liveness check pending', 'adjust');
 
         var cameraStartedAt = 0;
         var stream = await runWithCredentialWatchdog(function() {
@@ -2256,20 +2258,24 @@ async function startFaceVerificationLogin(identifier) {
             expiresIn: optData.face_challenge.expires_in,
             startedAt: optionsIssuedAt,
             onGuide: function(message, state, direction) {
-                if (faceGuideEl) faceGuideEl.dataset.state = state === 'detected' ? 'ready' : 'searching';
+                var visualState = (state === 'valid' || state === 'detected' || state === 'review') ? 'valid'
+                    : (state === 'adjust' ? 'adjust' : 'invalid');
+                if (faceGuideEl) faceGuideEl.dataset.state = visualState;
                 if (instructionEl && direction && instructionEl.textContent !== direction) {
                     instructionEl.textContent = direction;
                 }
-                updateFaceCaptureStatus(message, state === 'review' ? 'Camera paused' :
-                    state === 'detected' ? 'Checking sample quality' : 'Looking for a clear face');
+                updateFaceCaptureStatus(message, state === 'review' ? 'Camera paused'
+                    : visualState === 'valid' ? 'Position valid — hold still'
+                    : visualState === 'adjust' ? 'Adjust position'
+                    : 'Place face inside oval', visualState);
             },
             onProgress: function(count) {
                 if (progressEl) progressEl.value = count;
                 if (progressFill) progressFill.style.width = Math.round((count / 5) * 100) + '%';
                 if (progressFill?.parentElement) progressFill.parentElement.setAttribute('aria-valuenow', String(count));
-                if (faceGuideEl) faceGuideEl.dataset.state = count >= 5 ? 'complete' : count > 0 ? 'capturing' : 'searching';
+                if (faceGuideEl) faceGuideEl.dataset.state = count >= 5 ? 'complete' : count > 0 ? 'valid' : 'invalid';
                 if (progressLabel) progressLabel.textContent = count + '/5 samples captured';
-                if (confirmEl) confirmEl.textContent = count ? 'Sample captured.' : 'Re-centering…';
+                if (confirmEl) confirmEl.textContent = count ? 'Sample ' + count + ' of 5 validated.' : '';
                 if (count) window.triggerHaptic?.('light');
             },
             onChunk: function(chunk) { if (streamer) streamer.enqueue(0, chunk); },
