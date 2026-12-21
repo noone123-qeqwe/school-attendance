@@ -1,33 +1,33 @@
 {
-    "version": "9.1.210",
-    "installed_version": "9.1.210",
-    "release_id": "20261221.006",
-    "build": "20261221.006",
-    "commit": "c7e91d8",
+    "version": "9.1.211",
+    "installed_version": "9.1.211",
+    "release_id": "20261221.007",
+    "build": "20261221.007",
+    "commit": "ac4db08",
     "release_date": "2026-12-21",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.210",
+        "version": "9.1.211",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Add dynamic Remember Me and Temporary Session switching with live device status indicators"
+            "Make Remember me the default login option until unrecognized device is detected"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.210",
-            "build": "20261221.006",
+            "version": "9.1.211",
+            "build": "20261221.007",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.210",
-            "build": "20261221.006",
-            "sw_version": "v20261221006",
+            "version": "9.1.211",
+            "build": "20261221.007",
+            "sw_version": "v20261221007",
             "min_supported_version": null
         },
         "android": {
