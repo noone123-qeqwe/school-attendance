@@ -106,6 +106,17 @@ try {
     await key('Backspace', true);
     await release('Backspace');
     assert.equal(await evaluate('plainText.value'), 'abc', 'Repeated desktop Backspace events keep deleting.');
+    await wait(120);
+    assert.equal(await evaluate('plainText.value'), 'abc', 'Deletion stops after Backspace is released.');
+
+    await evaluate("plainText.value='abcdef'; plainText.focus(); plainText.setSelectionRange(0,0)");
+    await key('Delete');
+    await key('Delete', true);
+    await key('Delete', true);
+    await release('Delete');
+    assert.equal(await evaluate('plainText.value'), 'def', 'Repeated desktop Delete events remove characters after the cursor.');
+    await wait(120);
+    assert.equal(await evaluate('plainText.value'), 'def', 'Forward deletion stops after Delete is released.');
 
     await evaluate("plainText.value='abcdef'; plainText.focus(); plainText.setSelectionRange(3,3)");
     await key('Backspace'); await release('Backspace');
@@ -144,6 +155,11 @@ try {
     await evaluate("document.querySelector('[data-group=admin-email] input:nth-child(2)').value='2'; document.querySelector('[data-group=admin-email] input:first-child').focus()");
     await key('Delete'); await release('Delete');
     assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-group=admin-email] input'), input => input.value)"), ['', '', '', '', '', ''], 'Delete moves forward through a segmented code.');
+
+    await evaluate("Array.from(document.querySelectorAll('[data-group=attendance] input'), (input, i) => input.value=String(i+1)); const firstPinBox=document.querySelector('[data-group=attendance] input:first-child'); firstPinBox.focus(); firstPinBox.setSelectionRange(0,0)");
+    for (let i = 0; i < 6; i++) await key('Delete', i > 0);
+    await release('Delete');
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-group=attendance] input'), input => input.value)"), ['', '', '', '', '', ''], 'Held Delete travels forward across the six PIN boxes.');
 
     await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await command('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36' });
