@@ -486,6 +486,107 @@
 
         @include('partials.device-usage-settings')
 
+        {{-- Registered Authorized Sign-In Devices --}}
+        <div class="sf-card" id="registeredDevicesCard">
+            <div class="sf-card-head">
+                <h3 class="sf-card-title">Registered devices</h3>
+                <span class="sf-pill {{ isset($authorizedDevices) && $authorizedDevices->isNotEmpty() ? 'is-emerald' : '' }}">
+                    {{ isset($authorizedDevices) ? $authorizedDevices->count() : 0 }} authorized
+                </span>
+            </div>
+            <div class="sf-card-body">
+                @if(isset($authorizedDevices) && $authorizedDevices->isNotEmpty())
+                    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+                        @foreach($authorizedDevices as $authDev)
+                            @php $isCurrentBrowser = session('device_usage.device_id') === $authDev->id; @endphp
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
+                                <div style="min-width:0;">
+                                    <div style="font-size:13px;font-weight:700;color:var(--sf-text);">
+                                        {{ $authDev->label }}
+                                        @if($isCurrentBrowser)
+                                            <span class="sf-pill is-emerald" style="margin-left:6px;font-size:10.5px;">This device</span>
+                                        @endif
+                                    </div>
+                                    <div style="font-size:11.5px;color:var(--sf-text-muted);margin-top:2px;">
+                                        Authorized · Registered {{ $authDev->created_at?->format('M j, Y') ?? '—' }} · Last used {{ $authDev->last_used_at?->diffForHumans() ?? '—' }}
+                                    </div>
+                                </div>
+                                <button type="button" data-device-usage-open class="sf-btn sf-btn-secondary sf-btn-sm">Manage</button>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <p style="margin:0 0 12px;font-size:12.5px;color:var(--sf-text-secondary);">
+                        No personal browsers are authorized under your account yet. Authorize your own device to enable Remember me on future sign-ins.
+                    </p>
+                @endif
+                <button type="button" data-device-usage-open class="sf-btn sf-btn-secondary sf-btn-sm">
+                    Manage &amp; Revoke Devices
+                </button>
+            </div>
+        </div>
+
+        {{-- Registered Contact Information (Used for Borrowed-Device OTP Verification) --}}
+        <div class="sf-card" id="registeredContactsCard">
+            <div class="sf-card-head">
+                <h3 class="sf-card-title">Registered contact information</h3>
+                <span class="sf-pill">OTP verification</span>
+            </div>
+            <div class="sf-card-body">
+                <p style="margin:0 0 12px;font-size:12px;color:var(--sf-text-secondary);">
+                    Borrowed-device verification codes are sent strictly to the contact details registered on your account. Contact details cannot be changed during borrowed-device authorization.
+                </p>
+                <div class="sf-drawer-info-grid">
+                    <div class="sf-info-tile">
+                        <small>Registered Mobile Number (SMS OTP)</small>
+                        <strong class="sf-mono">{{ $user->phone ?: 'Not registered' }}</strong>
+                        <span>{{ $user->phone ? 'Active for SMS verification' : 'Add in Profile to enable SMS OTP' }}</span>
+                    </div>
+                    <div class="sf-info-tile">
+                        <small>Registered Email Address (Email OTP)</small>
+                        <strong>{{ $user->email ?: 'Not registered' }}</strong>
+                        <span>{{ $user->email ? 'Active for Email verification' : 'Add in Password & email' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Security Activity Log --}}
+        <div class="sf-card" id="securityActivityCard">
+            <div class="sf-card-head">
+                <h3 class="sf-card-title">Security activity</h3>
+                <span class="sf-pill">Recent events</span>
+            </div>
+            <div class="sf-card-body">
+                @if(isset($securityEvents) && $securityEvents->isNotEmpty())
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        @foreach($securityEvents as $evt)
+                            @php
+                                $evtTone = match($evt->status) {
+                                    'success' => 'is-emerald',
+                                    'failed', 'revoked' => 'is-danger',
+                                    default => '',
+                                };
+                            @endphp
+                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
+                                <div style="min-width:0;">
+                                    <div style="font-size:12.5px;font-weight:600;color:var(--sf-text);">{{ $evt->summary }}</div>
+                                    <div style="font-size:11px;color:var(--sf-text-muted);margin-top:2px;">
+                                        {{ $evt->created_at?->format('M j, Y g:i A') ?? '' }}@if($evt->ip_address) · IP {{ $evt->ip_address }}@endif
+                                    </div>
+                                </div>
+                                <span class="sf-pill {{ $evtTone }}" style="font-size:10.5px;flex:none;">{{ ucfirst($evt->status) }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <p style="margin:0;font-size:12.5px;color:var(--sf-text-muted);">
+                        No device authorization, revocation, or sign-in security events recorded yet.
+                    </p>
+                @endif
+            </div>
+        </div>
+
         <div id="deviceLockedAlert" class="sf-flash is-error" style="display:{{ ($deviceBinding && $deviceBinding->isLocked()) ? 'flex' : 'none' }};justify-content:space-between;flex-wrap:wrap;">
             <div>
                 <strong>Attendance Device Locked</strong>
@@ -547,7 +648,7 @@
         <div class="sf-settings-head">
             <div>
                 <h2>Recovery codes</h2>
-                <p>One-time offline emergency keys to restore access if you lose your device</p>
+                <p>Single-use security codes for borrowed-device authorization and offline account recovery</p>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" id="downloadRecoveryCodesBtn" onclick="downloadRecoveryCodes()" class="sf-btn sf-btn-ghost sf-btn-sm" disabled>Download</button>
@@ -559,7 +660,7 @@
         <div class="sf-card">
             <div class="sf-card-body" style="display:flex;flex-direction:column;gap:12px;">
                 <div style="padding:10px 12px;border-radius:9px;background:var(--sf-amber-bg);border:1px solid var(--sf-amber-border);color:var(--sf-amber-text);font-size:12px;">
-                    Generating new recovery codes immediately invalidates all previous keys. Currently stored unused codes: <strong class="sf-mono">{{ $unusedRecoveryCodesCount ?? 0 }}</strong>.
+                    Each recovery code can only be used once. Generating new recovery codes immediately invalidates all previous unused codes. Remaining unused codes: <strong class="sf-mono" id="unusedRecoveryCodesCount">{{ $unusedRecoveryCodesCount ?? 0 }}</strong>.
                 </div>
 
                 <div id="recoveryCodesList" style="display:none;">

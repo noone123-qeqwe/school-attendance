@@ -212,7 +212,45 @@ class PTController extends Controller
 
         $authenticated = $resolution['status'] === 'ok' && $user !== null;
         if ($authenticated) {
-            app(DeviceUsageService::class)->login($request, $user);
+            // Determine target dashboard URL based on role before device-recognition gate.
+            $targetUrl = route('home');
+            if ($user->isStudent() && $request->filled('qr_token')) {
+                $targetUrl = route('qr.scan', ['token' => $request->qr_token]);
+            } elseif ($user->isAdmin()) {
+                $targetUrl = route('admin.2fa.form');
+            } elseif ($user->isTeacher()) {
+                $targetUrl = route('teacher.dashboard');
+            } elseif ($user->isParent()) {
+                $targetUrl = route('parent.dashboard');
+            }
+
+            // Check cryptographic proof for an account-specific authorized personal device.
+            $recognizedDevice = app(\App\Services\LoginDeviceProof::class)->forLogin($request, $user);
+            $borrowedAuth = app(\App\Services\BorrowedDeviceAuthorizationService::class);
+
+            if ($recognizedDevice === null && $borrowedAuth->requiresAuthorization($user)) {
+                $lockoutService->clearForUser($user, $identifier);
+                $borrowedAuth->begin($request, $user, $targetUrl, User::isSharedStarterPlaintext($password));
+
+                Log::info('Unrecognized device detected; requiring borrowed-device authorization', [
+                    'user_id' => $user->id,
+                    'role' => $user->role,
+                ]);
+
+                if ($request->expectsJson() || $request->is('api/*') || $request->ajax()) {
+                    return response()->json([
+                        'status' => 'device_authorization_required',
+                        'success' => true,
+                        'requires_device_authorization' => true,
+                        'message' => 'Device authorization required.',
+                        'redirect_url' => route('device.auth.show'),
+                    ], 200, ['Cache-Control' => 'private, no-store, max-age=0']);
+                }
+
+                return redirect()->route('device.auth.show');
+            }
+
+            app(DeviceUsageService::class)->login($request, $user, $recognizedDevice);
             $lockoutService->clearForUser($user, $identifier);
 
             Log::info('Login successful', [
@@ -224,28 +262,14 @@ class PTController extends Controller
             $request->session()->put('user_role', $user->role);
             $request->session()->put('login_timestamp', now()->toString());
 
-            // Determine target dashboard URL based on role
-            $targetUrl = route('home');
-
             if ($user->isStudent()) {
                 $request->session()->put('user_role', 'student');
                 $request->session()->put('login_timestamp', now());
-
                 $request->session()->forget('url.intended');
-                if ($request->filled('qr_token')) {
-                    $targetUrl = route('qr.scan', ['token' => $request->qr_token]);
-                }
             } elseif ($user->isAdmin()) {
                 Log::info('Admin login successful', ['user_id' => $user->id, 'session_id' => $request->session()->getId()]);
                 \App\Http\Middleware\AdminTwoFactor::clear($request);
                 $request->session()->save();
-                $targetUrl = route('admin.2fa.form');
-            } elseif ($user->isTeacher()) {
-                $targetUrl = route('teacher.dashboard');
-            } elseif ($user->isParent()) {
-                $targetUrl = route('parent.dashboard');
-            } else {
-                $targetUrl = route('home');
             }
 
             if ($request->expectsJson() || $request->is('api/*') || $request->ajax()) {

@@ -415,6 +415,9 @@
                 @if(Auth::user()?->isAdmin())
                     @include('partials.admin-page-context')
                 @endif
+                @auth
+                    @include('partials.temporary-session-banner')
+                @endauth
 
                 @yield('content')
             </div>

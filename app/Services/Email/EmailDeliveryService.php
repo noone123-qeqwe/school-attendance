@@ -86,7 +86,8 @@ class EmailDeliveryService
         string $otpCode,
         string $purpose,
         string $recipientName = 'User',
-        ?string $requestId = null
+        ?string $requestId = null,
+        int $expireMinutes = 10
     ): EmailDeliveryResult {
         $providerName = $this->getActiveProviderName();
 
@@ -99,7 +100,7 @@ class EmailDeliveryService
         // Try Brevo first: It has an authenticated, verified sender that reliably delivers to any email domain
         $brevoKey = config('services.brevo.key');
         if (!empty($brevoKey) && !app()->runningUnitTests()) {
-            $httpRes = $this->sendViaBrevoHttp($recipientEmail, $otpCode, $purpose, $recipientName, $brevoKey, $requestId);
+            $httpRes = $this->sendViaBrevoHttp($recipientEmail, $otpCode, $purpose, $recipientName, $brevoKey, $requestId, $expireMinutes);
             if ($httpRes->success) {
                 return $httpRes;
             }
@@ -110,7 +111,7 @@ class EmailDeliveryService
         // Try Resend next (works if API key is provided and custom domain or owner recipient is used)
         $resendKey = config('services.resend.key');
         if (!empty($resendKey) && !app()->runningUnitTests()) {
-            $httpRes = $this->sendViaResendHttp($recipientEmail, $otpCode, $purpose, $recipientName, $resendKey, $requestId);
+            $httpRes = $this->sendViaResendHttp($recipientEmail, $otpCode, $purpose, $recipientName, $resendKey, $requestId, $expireMinutes);
             if ($httpRes->success) {
                 return $httpRes;
             }
@@ -131,7 +132,7 @@ class EmailDeliveryService
 
         // 3. Transmit email via Laravel Mailer
         try {
-            $mailable = new OtpMail($otpCode, $purpose, $recipientName);
+            $mailable = new OtpMail($otpCode, $purpose, $recipientName, $expireMinutes);
             
             // In local/development environments, always send synchronously
             // In production with active queue workers, use queue for better performance
@@ -170,7 +171,7 @@ class EmailDeliveryService
             // Automatic Port 465 SSL fallback if primary SMTP (port 587) timed out or encountered connection issues
             if (config('mail.default') === 'smtp' && !app()->runningUnitTests()) {
                 try {
-                    $mailable = new OtpMail($otpCode, $purpose, $recipientName);
+                    $mailable = new OtpMail($otpCode, $purpose, $recipientName, $expireMinutes);
                     Mail::mailer('smtp_ssl')->to($recipientEmail)->sendNow($mailable);
 
                     $messageId = 'sent_ssl_' . time();
@@ -430,10 +431,11 @@ class EmailDeliveryService
         string $purpose,
         string $recipientName,
         string $apiKey,
-        ?string $requestId
+        ?string $requestId,
+        int $expireMinutes = 10
     ): EmailDeliveryResult {
         try {
-            $mailable = new OtpMail($otpCode, $purpose, $recipientName);
+            $mailable = new OtpMail($otpCode, $purpose, $recipientName, $expireMinutes);
             $appName = config('app.name', 'Smart Classroom Attendance System');
             $fromAddress = config('services.resend.from', 'onboarding@resend.dev');
 
@@ -488,10 +490,11 @@ class EmailDeliveryService
         string $purpose,
         string $recipientName,
         string $apiKey,
-        ?string $requestId
+        ?string $requestId,
+        int $expireMinutes = 10
     ): EmailDeliveryResult {
         try {
-            $mailable = new OtpMail($otpCode, $purpose, $recipientName);
+            $mailable = new OtpMail($otpCode, $purpose, $recipientName, $expireMinutes);
             $appName = config('app.name', 'Smart Classroom Attendance System');
             $fromAddress = config('mail.from.address', 'osmenacolleges.attendance@gmail.com');
 

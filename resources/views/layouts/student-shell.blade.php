@@ -328,6 +328,9 @@
             @endunless
 
             <main class="{{ $isStandaloneScannerRoute ? '' : 'sf-content' }}{{ request()->routeIs('settings') ? ' is-narrow' : '' }}" id="mainContent">
+                @unless($isStandaloneScannerRoute || $isGateRoute)
+                    @include('partials.temporary-session-banner')
+                @endunless
                 @yield('content')
             </main>
         </div>

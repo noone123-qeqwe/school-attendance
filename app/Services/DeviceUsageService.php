@@ -16,10 +16,10 @@ class DeviceUsageService
     public const PERSONAL_COOKIE = 'attendance_personal_device';
 
     /** Call only after the account's normal password or biometric checks succeed. */
-    public function login(Request $request, User $user): void
+    public function login(Request $request, User $user, ?AuthorizedLoginDevice $resolvedDevice = null): void
     {
         // Consume the proof before Laravel regenerates the guest session ID.
-        $device = app(LoginDeviceProof::class)->forLogin($request, $user);
+        $device = $resolvedDevice ?? app(LoginDeviceProof::class)->forLogin($request, $user);
         Auth::guard('web')->login($user, false);
         $this->startTemporary($request);
         if (!$device || $user->student_registration_pending || $user->teacher_registration_pending
@@ -32,19 +32,30 @@ class DeviceUsageService
             $device->signed_in_at = microtime(true);
             $this->remember($request, $user, $device);
         }
+        app(DeviceSecurityAuditService::class)->record(
+            $user,
+            'login_personal',
+            'success',
+            'Signed in on recognized authorized device' . ($request->boolean('remember') ? ' (Remember me enabled).' : '.'),
+            'personal_device',
+            $device->label,
+            $request
+        );
     }
 
-    public function startTemporary(Request $request): void
+    public function startTemporary(Request $request, array $meta = []): void
     {
         $this->forgetRememberedLogin($request);
         $request->session()->forget(['webauthn', 'device_bound_session', 'bound_device_hash']);
-        $request->session()->put('device_usage', [
+        $request->session()->put('device_usage', array_merge([
             'mode' => 'temporary',
             'authenticated_at' => now()->timestamp,
             'last_activity' => now()->timestamp,
             'prompt' => false,
             'remember' => false,
-        ]);
+            'authorized_borrowed' => false,
+            'verification_method' => null,
+        ], $meta));
     }
 
     public function startPersonal(Request $request, AuthorizedLoginDevice $device): void
@@ -138,8 +149,24 @@ class DeviceUsageService
         }
     }
 
-    public function logout(Request $request): void
+    public function logout(Request $request, string $reason = 'logout'): void
     {
+        $user = Auth::guard('web')->user();
+        $wasTemporary = $request->session()->get('device_usage.mode') === 'temporary';
+        if ($user instanceof User && $wasTemporary) {
+            app(DeviceSecurityAuditService::class)->record(
+                $user,
+                $reason === 'expired' ? 'temporary_session_expired' : 'logout_temporary',
+                'info',
+                $reason === 'expired'
+                    ? 'Temporary session expired and access was automatically revoked.'
+                    : 'Logged out and temporary device access was completely revoked.',
+                'temporary',
+                null,
+                $request
+            );
+        }
+
         // A concurrent background request can finish saving the old session after invalidate().
         $key = $this->revocationKey($request);
         $this->forgetRememberedLogin($request);

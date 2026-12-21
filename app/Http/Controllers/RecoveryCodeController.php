@@ -99,14 +99,23 @@ class RecoveryCodeController extends Controller
     public function generate(Request $request)
     {
         $user = Auth::user();
+        $count = max(5, min(12, (int) config('device_usage.recovery_code_count', 8)));
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $alphabetMax = strlen($alphabet) - 1;
 
-        $recoveryCodes = DB::transaction(function () use ($user): array {
-            // Delete any existing unused codes atomically with replacement creation
+        $recoveryCodes = DB::transaction(function () use ($user, $count, $alphabet, $alphabetMax): array {
+            // Delete any existing unused codes atomically with replacement creation.
             RecoveryCode::where('user_id', $user->id)->where('used', false)->delete();
 
             $codes = [];
-            for ($i = 0; $i < 5; $i++) {
-                $rawCode = strtoupper(\Illuminate\Support\Str::random(4) . '-' . \Illuminate\Support\Str::random(4));
+            for ($i = 0; $i < $count; $i++) {
+                $partA = '';
+                $partB = '';
+                for ($c = 0; $c < 4; $c++) {
+                    $partA .= $alphabet[random_int(0, $alphabetMax)];
+                    $partB .= $alphabet[random_int(0, $alphabetMax)];
+                }
+                $rawCode = $partA . '-' . $partB;
                 $codes[] = $rawCode;
 
                 RecoveryCode::create([
@@ -118,9 +127,20 @@ class RecoveryCodeController extends Controller
             return $codes;
         });
 
+        app(\App\Services\DeviceSecurityAuditService::class)->record(
+            $user,
+            'recovery_codes_generated',
+            'info',
+            "Generated {$count} new single-use recovery codes (previous unused codes invalidated).",
+            'recovery_code',
+            null,
+            $request
+        );
+
         return response()->json([
             'success' => true,
             'codes' => $recoveryCodes,
+            'remaining_count' => count($recoveryCodes),
         ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }

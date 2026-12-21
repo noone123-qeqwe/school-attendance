@@ -49,8 +49,11 @@
                 const name = document.createElement('div');
                 name.textContent = device.label;
                 const seen = document.createElement('small');
-                seen.textContent = (device.id === current ? 'This browser · ' : '') +
-                    'Last used ' + new Date(device.last_used_at).toLocaleDateString();
+                const registeredOn = device.created_at ? new Date(device.created_at).toLocaleDateString() : '';
+                const lastUsedOn = device.last_used_at ? new Date(device.last_used_at).toLocaleDateString() : '';
+                seen.textContent = (device.id === current ? 'This browser · Authorized · ' : 'Authorized · ') +
+                    (registeredOn ? 'Registered ' + registeredOn + ' · ' : '') +
+                    'Last used ' + lastUsedOn;
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'device-secondary';

@@ -1069,6 +1069,10 @@ async function generateRecoveryCodes() {
                 container.appendChild(codeEl);
             });
             document.getElementById('recoveryCodesList').style.display = 'block';
+            const remainingEl = document.getElementById('unusedRecoveryCodesCount');
+            if (remainingEl && typeof data.remaining_count === 'number') {
+                remainingEl.textContent = String(data.remaining_count);
+            }
             const dlBtn = document.getElementById('downloadRecoveryCodesBtn');
             const cpBtn = document.getElementById('copyRecoveryCodesBtn');
             if (dlBtn) dlBtn.disabled = false;

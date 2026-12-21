@@ -46,11 +46,15 @@ class EnforceDeviceUsage
 
     private function endSession(Request $request): Response
     {
-        app(DeviceUsageService::class)->logout($request);
+        $wasTemporary = $request->session()->get('device_usage.mode') === 'temporary';
+        app(DeviceUsageService::class)->logout($request, 'expired');
+        $message = $wasTemporary
+            ? 'Temporary session expired. Please sign in again.'
+            : 'Your session expired. Please sign in again.';
         $headers = ['Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0', 'Clear-Site-Data' => '"cache"'];
         if ($request->expectsJson() || $request->ajax()) {
-            return response()->json(['message' => 'Your session expired. Please sign in again.', 'code' => 'SESSION_EXPIRED'], 401, $headers);
+            return response()->json(['message' => $message, 'code' => 'SESSION_EXPIRED'], 401, $headers);
         }
-        return redirect()->route('login')->withHeaders($headers)->with('error', 'Your session expired. Please sign in again.');
+        return redirect()->route('login')->withHeaders($headers)->with('error', $message);
     }
 }

@@ -26,7 +26,8 @@ class OtpMail extends Mailable implements ShouldQueue
     public function __construct(
         public string $otp,
         public string $purpose,
-        public string $name
+        public string $name,
+        public int $expireMinutes = 10
     ) {}
 
     public function envelope(): Envelope

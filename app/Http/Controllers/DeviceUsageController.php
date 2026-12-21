@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuthorizedLoginDevice;
+use App\Services\DeviceSecurityAuditService;
 use App\Services\DeviceUsageService;
 use App\Services\LoginDeviceProof;
 use App\Support\SettingsNavigation;
@@ -47,12 +48,20 @@ class DeviceUsageController extends Controller
         return $this->response(['resumed' => true, 'redirect' => $url]);
     }
 
-    public function devices(Request $request): JsonResponse
+    public function devices(Request $request, DeviceSecurityAuditService $audit): JsonResponse
     {
         return $this->response([
             'current' => $request->session()->get('device_usage.device_id'),
             'devices' => AuthorizedLoginDevice::forAccount($request->user())
                 ->latest('last_used_at')->get(['id', 'label', 'last_used_at', 'created_at']),
+            'security_events' => $audit->recentForUser($request->user(), 12),
+        ]);
+    }
+
+    public function securityActivity(Request $request, DeviceSecurityAuditService $audit): JsonResponse
+    {
+        return $this->response([
+            'events' => $audit->recentForUser($request->user(), 20),
         ]);
     }
 
@@ -75,24 +84,44 @@ class DeviceUsageController extends Controller
         $request->session()->regenerate(true);
         // Authorization enables the checkbox for future logins. It never opts in for the user.
         $usage->startPersonal($request, $device);
+        app(DeviceSecurityAuditService::class)->record(
+            $request->user(),
+            'device_authorized',
+            'success',
+            'Authorized personal device "' . $device->label . '" under this account.',
+            'personal_device',
+            $device->label,
+            $request
+        );
         return $this->response(['mode' => 'personal', 'remember' => false]);
     }
 
     public function revoke(Request $request, string $device, DeviceUsageService $usage): JsonResponse
     {
         $request->validate(['password' => ['required', 'string', 'max:1024', 'current_password:web']]);
-        DB::transaction(function () use ($request, $device) {
+        $revokedLabel = null;
+        DB::transaction(function () use ($request, $device, &$revokedLabel) {
             $record = AuthorizedLoginDevice::forAccount($request->user())->lockForUpdate()->findOrFail($device);
+            $revokedLabel = $record->label;
             if ($record->api_token_id) {
                 PersonalAccessToken::whereKey($record->api_token_id)->where('tokenable_id', $record->user_id)->delete();
             }
             $record->delete();
         });
+        app(DeviceSecurityAuditService::class)->record(
+            $request->user(),
+            'device_revoked',
+            'revoked',
+            'Revoked authorized device "' . ($revokedLabel ?: 'Device') . '" and invalidated its trusted sessions.',
+            'personal_device',
+            $revokedLabel,
+            $request
+        );
         $current = $request->session()->get('device_usage.device_id') === $device;
         if ($current) {
             $usage->logout($request);
         }
-        return $this->response(['signed_out' => $current]);
+        return $this->response(['signed_out' => $current, 'message' => 'Device access revoked.']);
     }
 
     public function activity(Request $request, DeviceUsageService $usage)

@@ -274,6 +274,34 @@ class Otp extends Model
     }
 
     /**
+     * Generate a fresh 6-digit OTP for a user ID with a configurable expiration period.
+     */
+    public static function generateWithExpiry(
+        int $userId,
+        string $purpose,
+        int $expireMinutes = 5,
+        ?string $email = null,
+        int $cooldownSeconds = self::COOLDOWN_SECONDS
+    ): self {
+        self::invalidatePrevious($userId, $purpose);
+        static::clearFailedVerify($userId, $purpose);
+        static::setCooldown($userId, $purpose, $cooldownSeconds);
+
+        $attributes = [
+            'user_id'    => $userId,
+            'code'       => str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT),
+            'purpose'    => $purpose,
+            'expires_at' => Carbon::now()->addMinutes(max(1, $expireMinutes)),
+        ];
+
+        if ($email !== null && trim($email) !== '') {
+            $attributes['email'] = strtolower(trim($email));
+        }
+
+        return static::create($attributes);
+    }
+
+    /**
      * Generate a fresh 6-digit OTP for a user ID, invalidating any previous ones.
      */
     public static function generate(int $userId, string $purpose): self

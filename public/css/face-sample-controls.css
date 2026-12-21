@@ -1,12 +1,12 @@
 /* Show the full, mirrored camera image, independently of the analysis canvas. */
-#bioFaceCameraVideo, #faceCameraVideo, #cameraFaceVideo, #cameraFaceEnrollment #cameraFaceCanvas,
+#bioFaceCameraVideo, #faceCameraVideo, #cameraFaceVideo, #deviceAuthVideo, #cameraFaceEnrollment #cameraFaceCanvas,
 .peer-viewport #peerVideo, .face-sample-review > .face-sample-preview {
     object-fit: contain !important;
     background: #100a0d;
 }
 
 /* Synchronized 1:1 oval geometry driven by --sample-oval-w and --sample-oval-h from getOvalBounds(). */
-#cameraFaceGuide, #bioFaceOvalGuide, #faceOvalGuide, .peer-viewport .peer-oval {
+#cameraFaceGuide, #bioFaceOvalGuide, #faceOvalGuide, #deviceAuthOvalGuide, .peer-viewport .peer-oval {
     width: var(--sample-oval-w, min(78%, 272px));
     height: var(--sample-oval-h, min(84%, 348px));
     max-width: 92%;
@@ -22,7 +22,7 @@
 /* Avoid repainting animated scan bars and blurred live video on every
    frame. The guide border and text still communicate the capture state. */
 #biometricModal #bioFaceCameraBox #bioFaceOvalGuide, #cameraFaceEnrollment #cameraFaceGuide,
-#faceCapturePanel #faceOvalGuide, .peer-viewport .peer-oval {
+#faceCapturePanel #faceOvalGuide, #deviceAuthCameraBox #deviceAuthOvalGuide, .peer-viewport .peer-oval {
     box-shadow: 0 0 0 560px rgba(10, 3, 6, .46) !important;
     animation: none;
 }
@@ -31,6 +31,7 @@
 #cameraFaceEnrollment #cameraFaceGuide[data-state="invalid"],
 #faceCapturePanel #faceOvalGuide[data-state="invalid"],
 #biometricModal #bioFaceCameraBox #bioFaceOvalGuide[data-state="invalid"],
+#deviceAuthCameraBox #deviceAuthOvalGuide[data-state="invalid"],
 .peer-viewport .peer-oval[data-state="invalid"] {
     border-color: #f87171 !important;
     border-style: solid !important;
@@ -40,6 +41,7 @@
 #cameraFaceEnrollment #cameraFaceGuide[data-state="adjust"],
 #faceCapturePanel #faceOvalGuide[data-state="adjust"],
 #biometricModal #bioFaceCameraBox #bioFaceOvalGuide[data-state="adjust"],
+#deviceAuthCameraBox #deviceAuthOvalGuide[data-state="adjust"],
 .peer-viewport .peer-oval[data-state="adjust"] {
     border-color: #fbbf24 !important;
     border-style: solid !important;
@@ -56,6 +58,8 @@
 #biometricModal #bioFaceCameraBox #bioFaceOvalGuide[data-state="ready"],
 #biometricModal #bioFaceCameraBox #bioFaceOvalGuide[data-state="capturing"],
 #biometricModal #bioFaceCameraBox #bioFaceOvalGuide[data-state="complete"],
+#deviceAuthCameraBox #deviceAuthOvalGuide[data-state="valid"],
+#deviceAuthCameraBox #deviceAuthOvalGuide[data-state="complete"],
 .peer-viewport .peer-oval[data-state="valid"],
 .peer-viewport .peer-oval[data-state="complete"] {
     border-color: #34d399 !important;

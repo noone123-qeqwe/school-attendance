@@ -349,6 +349,19 @@ Route::middleware('guest')->group(function () {
             Route::post('recognize', 'recognize')->name('login.device.recognize');
             Route::post('resume', 'resume')->block(10, 10)->name('login.device.resume');
         });
+    Route::controller(App\Http\Controllers\BorrowedDeviceAuthorizationController::class)
+        ->prefix('device-authorization')
+        ->name('device.auth.')
+        ->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::post('/cancel', 'cancel')->name('cancel');
+            Route::post('/face/options', 'faceOptions')->middleware('throttle:20,1,device-auth-face')->name('face.options');
+            Route::post('/face/chunk', 'faceChunk')->middleware('throttle:40,1,device-auth-face')->name('face.chunk');
+            Route::post('/face/verify', 'verifyFace')->middleware('throttle:15,1,device-auth-face')->name('face.verify');
+            Route::post('/otp/send', 'sendOtp')->middleware('throttle:10,1,device-auth-otp')->name('otp.send');
+            Route::post('/otp/verify', 'verifyOtp')->middleware('throttle:15,1,device-auth-verify')->name('otp.verify');
+            Route::post('/recovery/verify', 'verifyRecoveryCode')->middleware('throttle:15,1,device-auth-verify')->name('recovery.verify');
+        });
     Route::get('/csrf-token', function () {
         return response()->json(['token' => csrf_token()], 200, [
             'Cache-Control' => 'private, no-store, max-age=0',
@@ -378,10 +391,12 @@ Route::middleware('guest')->group(function () {
 // Authenticated Routes (Protected) - Shared
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [PTController::class, 'logout'])->name('logout');
+    Route::get('/device-authorization/complete', [App\Http\Controllers\BorrowedDeviceAuthorizationController::class, 'complete'])->name('device.auth.complete');
     Route::get('/device-usage', [App\Http\Controllers\DeviceUsageController::class, 'show'])->name('device.usage.show');
     Route::controller(App\Http\Controllers\DeviceUsageController::class)->prefix('device-usage')
         ->middleware(['admin.ip', 'admin.2fa'])->group(function () {
             Route::get('devices', 'devices')->middleware('throttle:30,1,devices')->name('device.usage.devices');
+            Route::get('security-activity', 'securityActivity')->middleware('throttle:30,1,devices')->name('device.usage.activity-log');
             Route::post('challenge', 'challenge')->middleware('throttle:15,1,device-proof')->name('device.usage.challenge');
             Route::post('/', 'authorizeBrowser')->middleware('throttle:5,1,device-manage')->block(10, 10)->name('device.usage.choose');
             Route::delete('devices/{device}', 'revoke')->whereUuid('device')

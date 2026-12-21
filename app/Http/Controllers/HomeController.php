@@ -339,13 +339,21 @@ class HomeController extends Controller
         $unusedRecoveryCodesCount = $user && $user->isStudent()
             ? \App\Models\RecoveryCode::where('user_id', $user->id)->where('used', false)->count()
             : 0;
+        $authorizedDevices = $user
+            ? \App\Models\AuthorizedLoginDevice::forAccount($user)->latest('last_used_at')->get(['id', 'label', 'last_used_at', 'created_at'])
+            : collect();
+        $securityEvents = $user
+            ? app(\App\Services\DeviceSecurityAuditService::class)->recentForUser($user, 15)
+            : collect();
 
         return view('settings', compact(
             'linkedParents',
             'hasCameraFaceEnrollment',
             'faceEnrollmentRecord',
             'activePasskeys',
-            'unusedRecoveryCodesCount'
+            'unusedRecoveryCodesCount',
+            'authorizedDevices',
+            'securityEvents'
         ));
     }
 
