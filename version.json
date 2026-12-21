@@ -1,33 +1,37 @@
 {
-    "version": "9.1.204",
-    "installed_version": "9.1.204",
-    "release_id": "20261219.016",
-    "build": "20261219.016",
-    "commit": "6ffd759",
-    "release_date": "2026-12-19",
+    "version": "9.1.205",
+    "installed_version": "9.1.205",
+    "release_id": "20261221.001",
+    "build": "20261221.001",
+    "commit": "9df68e9",
+    "release_date": "2026-12-21",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.204",
+        "version": "9.1.205",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Fix mobile install banner overlap and guide text"
+            "Improve live face capture, review and exposure-aware liveness checks",
+            "Improve live face capture reliability",
+            "Improve live face capture workflow",
+            "Improve live face capture feedback",
+            "Cover held Delete key behavior"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.204",
-            "build": "20261219.016",
+            "version": "9.1.205",
+            "build": "20261221.001",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.204",
-            "build": "20261219.016",
-            "sw_version": "v20261219016",
+            "version": "9.1.205",
+            "build": "20261221.001",
+            "sw_version": "v20261221001",
             "min_supported_version": null
         },
         "android": {
