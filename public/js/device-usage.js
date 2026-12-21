@@ -26,9 +26,9 @@
         form.querySelector('[data-name]').hidden = form.elements.label.disabled = !!device;
         form.querySelector('[data-confirm]').textContent = device
             ? 'Revoke “' + device.label + '”? ' + (device.id === current
-                ? 'You’ll be signed out of this browser.' : 'That browser will need to sign in again.')
+                ? 'You’ll be signed out of this device.' : 'That device will need to sign in again.')
             : 'This won’t change your attendance device.';
-        submit.textContent = device ? 'Revoke device' : 'Authorize browser';
+        submit.textContent = device ? 'Revoke device' : 'Authorize device';
         close.textContent = 'Cancel';
         (device ? form.elements.password : form.elements.label).focus();
     }
@@ -51,7 +51,7 @@
                 const seen = document.createElement('small');
                 const registeredOn = device.created_at ? new Date(device.created_at).toLocaleDateString() : '';
                 const lastUsedOn = device.last_used_at ? new Date(device.last_used_at).toLocaleDateString() : '';
-                seen.textContent = (device.id === current ? 'This browser · Authorized · ' : 'Authorized · ') +
+                seen.textContent = (device.id === current ? 'This device · Authorized · ' : 'Authorized · ') +
                     (registeredOn ? 'Registered ' + registeredOn + ' · ' : '') +
                     'Last used ' + lastUsedOn;
                 const button = document.createElement('button');

@@ -4,9 +4,9 @@
             data-challenge="{{ route('device.usage.challenge', [], false) }}" data-list="{{ route('device.usage.devices', [], false) }}"
             aria-labelledby="deviceUsageTitle">
         <h2 id="deviceUsageTitle">Authorized devices</h2>
-        <p>Only authorize a browser you use privately. This enables Remember me on your next sign-in.</p>
+        <p>Only authorize a device you use privately. This enables Remember me on your next sign-in.</p>
         <div data-device-list aria-live="polite"></div>
-        <button type="button" data-authorize hidden>Authorize this browser</button>
+        <button type="button" data-authorize hidden>Authorize this device</button>
         <form method="POST" action="{{ route('device.usage.choose') }}" autocomplete="off" hidden>
             @csrf
             <p data-confirm></p>

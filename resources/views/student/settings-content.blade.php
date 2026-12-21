@@ -517,7 +517,7 @@
                     </div>
                 @else
                     <p style="margin:0 0 12px;font-size:12.5px;color:var(--sf-text-secondary);">
-                        No personal browsers are authorized under your account yet. Authorize your own device to enable Remember me on future sign-ins.
+                        No personal devices are authorized under your account yet. Authorize your own device to enable Remember me on future sign-ins.
                     </p>
                 @endif
                 <button type="button" data-device-usage-open class="sf-btn sf-btn-secondary sf-btn-sm">
