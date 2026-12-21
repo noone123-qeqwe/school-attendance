@@ -341,6 +341,35 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
         width: 100%;
     }
 
+    /* Keep the photo identity readable and place both photo actions on one row. */
+    body.sf-body #tab-profile .sf-profile-email {
+        flex: 1 1 100%;
+        width: 100%;
+        min-width: 0;
+    }
+
+    body.sf-body #tab-profile :is(.sf-avatar-cam-btn, .ppm-action-buttons) {
+        order: 1;
+        flex: 1 1 calc(50% - 6px);
+        min-width: 0;
+        align-self: stretch;
+    }
+
+    body.sf-body #tab-profile .ppm-action-buttons {
+        display: flex;
+    }
+
+    body.sf-body #tab-profile :is(.sf-avatar-cam-btn, .ppm-btn-remove) {
+        min-width: 0;
+        min-height: 44px;
+        padding-inline: 8px;
+        font-size: 12px;
+    }
+
+    body.sf-body #tab-profile .ppm-btn-remove {
+        height: auto;
+    }
+
     body.sf-body #tab-profile #phoneHint {
         order: 0;
     }
