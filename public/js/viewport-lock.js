@@ -351,7 +351,8 @@
 
             // The first animation frame can leave the field visible while
             // the fully expanded keyboard would cover it.
-            if (kbOpen && (heightChanged || !wasKbOpen)) {
+            var loginPage = docEl.classList && docEl.classList.contains('login-page');
+            if (kbOpen && (!wasKbOpen || (heightChanged && !loginPage))) {
                 var reveal = function () {
                     if (doc.activeElement === active && usableHeight === nextHeight) {
                         ensureEditableVisible(active, nextHeight);
@@ -692,9 +693,13 @@
                 }
                 syncKeyboardState();
                 var target = e && e.target;
+                var scannerPin = target && target.matches && target.matches('.sf-otp-box');
                 // The native IME resize already schedules a visibility check.
                 // Don't scroll a focused input again on a system-bar interaction.
-                if (isEditableElement(target) && (readNativeKeyboard() === null || wasKbOpen)) {
+                // OTP focus advances between adjacent boxes as the user types.
+                // Keep that focus change from moving the scanner page.
+                if (isEditableElement(target) && !(scannerPin && wasKbOpen)
+                    && (readNativeKeyboard() === null || wasKbOpen)) {
                     win.setTimeout(function () {
                         if (doc.activeElement === target) {
                             var vv = win.visualViewport;

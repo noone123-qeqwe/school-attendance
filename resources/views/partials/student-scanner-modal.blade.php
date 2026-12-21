@@ -267,6 +267,16 @@ function syncPinBoxesFromBacking() {
     }
 }
 
+function focusPinBox(index) {
+    const box = document.getElementById('sfPinBox' + index);
+    if (!box) return;
+    try {
+        box.focus({ preventScroll: true });
+    } catch (_) {
+        box.focus();
+    }
+}
+
 function syncBackingFromPinBoxes() {
     const backing = document.getElementById('directSessionCodeInput');
     if (!backing) return;
@@ -523,7 +533,7 @@ function switchScannerMode(mode) {
         if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
         if (hint) { hint.style.color = 'var(--sf-text-muted)'; hint.textContent = '6-digit session PIN or copied QR token'; }
         safeStopScanner();
-        setTimeout(() => document.getElementById('sfPinBox0')?.focus(), 60);
+        setTimeout(() => focusPinBox(0), 60);
     }
     window.triggerHaptic?.('light');
 }
@@ -570,7 +580,7 @@ async function pasteCopiedCodeFromClipboard() {
         handleCopiedCodeInput(text);
     } else {
         switchScannerMode('code');
-        document.getElementById('sfPinBox0')?.focus();
+        focusPinBox(0);
         const hint = document.getElementById('codeEntryHint');
         if (hint) { hint.style.color = 'var(--sf-amber-text)'; hint.textContent = 'Paste your copied code directly (Ctrl+V or long-press).'; }
     }
@@ -587,7 +597,7 @@ function submitDirectCode() {
 
     if (!codeVal && !tokenVal) {
         if (hint) { hint.style.color = 'var(--sf-danger)'; hint.textContent = 'Please enter the 6-digit attendance PIN.'; }
-        document.getElementById('sfPinBox0')?.focus();
+        focusPinBox(0);
         window.triggerHaptic?.('error');
         return;
     }
@@ -1275,16 +1285,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 syncBackingFromPinBoxes();
                 const nextIdx = Math.min(idx + val.length, pinBoxes.length - 1);
-                pinBoxes[nextIdx].focus();
+                pinBoxes[nextIdx].focus({ preventScroll: true });
                 return;
             }
             box.value = val;
             syncBackingFromPinBoxes();
-            if (box.value && idx < pinBoxes.length - 1) pinBoxes[idx + 1].focus();
+            if (box.value && idx < pinBoxes.length - 1) pinBoxes[idx + 1].focus({ preventScroll: true });
         });
         box.addEventListener('keydown', (e) => {
             if (e.key === 'Backspace' && !box.value && idx > 0) {
-                pinBoxes[idx - 1].focus();
+                pinBoxes[idx - 1].focus({ preventScroll: true });
                 pinBoxes[idx - 1].value = '';
                 syncBackingFromPinBoxes();
             } else if (e.key === 'Enter') {
