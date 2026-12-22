@@ -399,62 +399,57 @@
     {{-- ── PANEL 4: BIOMETRICS ── --}}
     <section class="sf-settings-panel spanel" id="tab-biometrics" data-panel-key="biometrics">
         <div class="sf-settings-head">
-            <div>
-                <h2>Biometrics</h2>
-                <p>Manage device unlock and face verification for sign-in and classroom check-ins.</p>
-            </div>
-            <span class="sf-pill {{ $activeBioCount > 0 ? 'is-emerald' : '' }} sf-mono">{{ $activeBioCount }} of 2 active</span>
+            <h2>Biometrics</h2>
+            <span class="sf-pill {{ $activeBioCount > 0 ? 'is-emerald' : '' }}">{{ $activeBioCount }} of 2 active</span>
+            <p>Choose how you verify your identity for sign-in and attendance.</p>
         </div>
 
         <div class="sf-bio-grid" id="studentBiometricChoices">
-            <div class="sf-card sf-bio-card">
-                <div style="display:flex;align-items:center;justify-content:space-between;">
-                    <span class="sf-bio-icon {{ $activePasskeysCount > 0 ? 'is-emerald' : 'is-rose' }}">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
-                    </span>
-                    <span class="sf-pill {{ $activePasskeysCount > 0 ? 'is-emerald' : '' }}">
-                        {{ $activePasskeysCount > 0 ? $activePasskeysCount . ' registered' : 'Not registered' }}
-                    </span>
-                </div>
-                <div>
-                    <h3 style="margin:0 0 4px;font-size:14.5px;font-weight:700;color:var(--sf-text);">Fingerprint &amp; Device Unlock</h3>
-                    <p style="margin:0;font-size:12px;color:var(--sf-text-secondary);line-height:1.5;">
-                        Confirm your identity with the unlock method supported by this device.
-                    </p>
-                </div>
-                @if(isset($activePasskeys) && $activePasskeys->isNotEmpty())
-                    <div style="display:flex;flex-direction:column;gap:5px;">
-                        @foreach($activePasskeys->take(3) as $pk)
-                            <div style="font-size:11.5px;color:var(--sf-text-soft);padding:6px 9px;border-radius:7px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
-                                {{ ($pk->device_name && !preg_match('/^device passkey$/i', trim($pk->device_name))) ? $pk->device_name : 'Registered Device' }}
-                            </div>
-                        @endforeach
+            <article class="sf-bio-card">
+                <div class="sf-bio-method">
+                    <div>
+                        <span class="sf-bio-status {{ $activePasskeysCount ? 'is-active' : '' }}">
+                            {{ $activePasskeysCount ? $activePasskeysCount . ' registered' : 'Not registered' }}
+                        </span>
+                        <h3>Fingerprint &amp; Device Unlock</h3>
+                        <p>Use your fingerprint or another unlock method on this device.</p>
                     </div>
+                    <x-biometric-art method="fingerprint" />
+                </div>
+                @if($activePasskeysCount)
+                    <ul class="sf-bio-devices" aria-label="Registered devices">
+                        @foreach($activePasskeys->take(3) as $pk)
+                            <li>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                                    <rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18h2"/>
+                                </svg>
+                                {{ ($pk->device_name && !preg_match('/^device passkey$/i', trim($pk->device_name))) ? $pk->device_name : 'Registered Device' }}
+                            </li>
+                        @endforeach
+                    </ul>
                 @endif
-                <a id="studentFingerprintRegistrationLink" href="{{ route('settings.biometrics.fingerprint') }}" class="sf-btn sf-btn-primary sf-btn-block" style="margin-top:auto;">
-                    {{ $activePasskeysCount > 0 ? 'Manage devices' : 'Register this device' }}
+                <a id="studentFingerprintRegistrationLink" href="{{ route('settings.biometrics.fingerprint') }}" class="sf-bio-action">
+                    {{ $activePasskeysCount ? 'Manage devices' : 'Register this device' }}
+                    <x-back-arrow />
                 </a>
-            </div>
+            </article>
 
-            <div class="sf-card sf-bio-card">
-                <div style="display:flex;align-items:center;justify-content:space-between;">
-                    <span class="sf-bio-icon {{ $hasFace ? 'is-emerald' : 'is-rose' }}">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="11" r="3"/><path d="M7 17c1-2 3-3 5-3s4 1 5 3"/></svg>
-                    </span>
-                    <span class="sf-pill {{ $hasFace ? 'is-emerald' : '' }}">
-                        {{ $hasFace ? 'Enrolled' : 'Not enrolled' }}
-                    </span>
+            <article class="sf-bio-card">
+                <div class="sf-bio-method">
+                    <div>
+                        <span class="sf-bio-status {{ $hasFace ? 'is-active' : '' }}">
+                            {{ $hasFace ? 'Enrolled' : 'Not enrolled' }}
+                        </span>
+                        <h3>Face Verification</h3>
+                        <p>Use a live face scan for sign-in, attendance and Peer Snap verification.</p>
+                    </div>
+                    <x-biometric-art method="face" />
                 </div>
-                <div>
-                    <h3 style="margin:0 0 4px;font-size:14.5px;font-weight:700;color:var(--sf-text);">Face Verification</h3>
-                    <p style="margin:0;font-size:12px;color:var(--sf-text-secondary);line-height:1.5;">
-                        Enroll an encrypted 3-pose facial template for high-assurance attendance and classmate Peer Snap backup verification.
-                    </p>
-                </div>
-                <a id="studentFaceRegistrationLink" href="{{ route('settings.biometrics.face') }}" class="sf-btn sf-btn-secondary sf-btn-block" style="margin-top:auto;">
-                    {{ $hasFace ? 'Manage Face Enrollment' : 'Register Face' }}
+                <a id="studentFaceRegistrationLink" href="{{ route('settings.biometrics.face') }}" class="sf-bio-action">
+                    {{ $hasFace ? 'Manage face enrollment' : 'Register face' }}
+                    <x-back-arrow />
                 </a>
-            </div>
+            </article>
         </div>
     </section>
 

@@ -3,19 +3,19 @@
 @section('title', 'Device biometric registration')
 @section('pageClass', 'fingerprint-registration-page')
 
+@section('biometricStatus')
+    <span class="bio-state-pill" id="bioStatePill" data-tone="info" role="status">
+        <span class="biometric-spinner" id="bioCapabilitySpinner" aria-hidden="true"></span>
+        <span id="bioStatePillText">Checking device…</span>
+    </span>
+@endsection
+
 @section('content')
 @include('partials.biometric-reauth')
 <section class="biometric-flow-card" id="bioDeviceSetup" aria-label="Register this device">
     <div class="bio-visual">
         <div class="bio-sensor-stage" id="bioCapabilityStage" data-state="checking">
-            <div class="bio-sensor-pad bio-illustration" id="bioSensorPad" aria-hidden="true">
-                <img src="{{ asset('images/registration-fingerprint.webp') }}" alt="" width="856" height="856" fetchpriority="high">
-            </div>
-            <div class="bio-viewfinder-corner" aria-hidden="true"></div>
-            <span class="bio-state-pill" id="bioStatePill" data-tone="info" role="status">
-                <span class="biometric-spinner" id="bioCapabilitySpinner" aria-hidden="true"></span>
-                <span id="bioStatePillText">Checking device…</span>
-            </span>
+            <x-biometric-art method="fingerprint" class="bio-sensor-pad bio-illustration" id="bioSensorPad" />
         </div>
         <ol class="bio-steps bio-registration-steps" aria-label="Registration steps">
             <li data-bio-step="1" aria-current="step"><span>1</span>Setup</li>
@@ -25,7 +25,7 @@
     </div>
     <div class="bio-panel">
         <div id="bioIdleView">
-            <h1 id="bioRegistrationHeading">@yield('title')</h1>
+            <h1 id="bioRegistrationHeading">Register this device</h1>
             <p class="bio-intro" id="bioCapabilityDesc">Checking how this device can verify you for sign-in and attendance.</p>
             <div id="bioUnsupportedPanel" hidden>
                 <div class="bio-notice" id="deviceUnavailableStatus" role="status"></div>
@@ -51,10 +51,10 @@
                 </div>
                 <button type="button" id="startBioBtn" class="flow-button flow-primary" aria-describedby="deviceBiometricStatus" disabled>
                     <i class="bi bi-shield-lock" id="startBioBtnIcon" aria-hidden="true"></i>
-                    <span id="startBioBtnText">Register this device</span>
+                    <span id="startBioBtnText">Register Device Passkey</span>
                 </button>
                 <p id="deviceBiometricStatus" class="sf-sr-only" role="status">Checking device compatibility…</p>
-                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your biometric data stays on this device. On web browsers, this registers a WebAuthn Device Passkey (browsers cannot guarantee fingerprint-only verification). On a borrowed phone, use camera face verification or your password instead.</span></p>
+                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Biometric data stays on this device. Browsers cannot guarantee fingerprint-only verification. On a borrowed phone, use face verification or your password instead.</span></p>
             </div>
         </div>
         <div id="bioScanningView" style="display:none" aria-live="polite">

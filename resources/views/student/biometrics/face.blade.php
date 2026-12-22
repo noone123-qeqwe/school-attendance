@@ -3,6 +3,13 @@
 @section('title', 'Face registration')
 @section('pageClass', 'face-registration-page')
 
+@section('biometricStatus')
+    <span class="bio-state-pill" id="cameraState" role="status">
+        <i class="bi bi-camera-video-off" aria-hidden="true"></i>
+        <span>Camera off</span>
+    </span>
+@endsection
+
 @section('content')
 @include('partials.biometric-reauth')
 @php
@@ -25,9 +32,7 @@
     aria-labelledby="faceHeading" data-phase="idle">
     <div class="bio-visual">
         <div class="face-camera-stage" id="cameraFaceStage">
-            <div class="face-camera-placeholder bio-illustration" aria-hidden="true">
-                <img src="{{ asset('images/registration-face.svg') }}" alt="" width="856" height="856" fetchpriority="high">
-            </div>
+            <x-biometric-art method="face" class="face-camera-placeholder bio-illustration" />
             @if($faceEnrollmentAvailable)
                 <div id="cameraFacePreviewWrap" class="biometric-camera-preview" style="display:none">
                     <video id="cameraFaceVideo" autoplay muted playsinline aria-label="Live camera preview"></video>
@@ -35,18 +40,13 @@
                         <span>Center your face</span>
                         <svg class="face-guide-ring" viewBox="0 0 200 256" preserveAspectRatio="none" aria-hidden="true">
                             <ellipse class="face-guide-ring-track" cx="100" cy="128" rx="96" ry="124" pathLength="100"></ellipse>
-                            <ellipse class="face-guide-ring-fill" cx="100" cy="128" rx="96" ry="124" pathLength="100"></ellipse>
+                            <path class="face-guide-ring-fill" d="M100 4a96 124 0 1 1 0 248a96 124 0 1 1 0-248Z" pathLength="100"></path>
                         </svg>
                     </div>
                     <canvas id="cameraFaceCanvas" style="display:none"></canvas>
                 </div>
                 <div id="cameraFaceLivenessHost" class="bio-liveness-sdk-host" hidden aria-label="Live biometric liveness check"></div>
             @endif
-            <div class="bio-viewfinder-corner" aria-hidden="true"></div>
-            <span class="bio-state-pill" id="cameraState">
-                <i class="bi bi-camera-video-off" aria-hidden="true"></i>
-                <span>Camera off</span>
-            </span>
         </div>
         @if($faceEnrollmentAvailable)
             <ol class="bio-steps face-pose-progress" aria-label="Registration progress">
@@ -93,14 +93,14 @@
         </section>
         @if($faceEnrollmentAvailable)
             <div class="bio-prep">
-                <p class="bio-intro">Look straight at the camera. We’ll capture three clear reference samples, then confirm live human presence before saving.</p>
+                <p class="bio-intro">Look straight ahead. We’ll check three live samples before saving your scan.</p>
                 <ul class="bio-tips">
-                    <li><i class="bi bi-sun" aria-hidden="true"></i>Face an even light source to avoid shadows or glare.</li>
-                    <li><i class="bi bi-person-bounding-box" aria-hidden="true"></i>Keep both eyes, your nose, and mouth clearly visible.</li>
-                    <li><i class="bi bi-shield-check" aria-hidden="true"></i>Static photographs cannot verify liveness — use the live camera.</li>
+                    <li><i class="bi bi-sun" aria-hidden="true"></i>Use even lighting without glare.</li>
+                    <li><i class="bi bi-person-bounding-box" aria-hidden="true"></i>Keep your eyes, nose and mouth visible.</li>
+                    <li><i class="bi bi-shield-check" aria-hidden="true"></i>Use your camera. Photos won’t work.</li>
                 </ul>
                 @if($hasCameraFaceEnrollment)
-                    <p class="bio-notice">Your current face stays registered until a new live scan passes all verification checks.</p>
+                    <p class="bio-notice">Your saved face stays active until the new scan is verified.</p>
                 @endif
             </div>
             <p id="cameraFacePoseInstruction" tabindex="-1" aria-live="polite" class="bio-intro"></p>
@@ -172,7 +172,7 @@
                     <i class="bi bi-check-lg" aria-hidden="true"></i> Done
                 </a>
             </div>
-            <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Reference samples stay local until live liveness verification completes. Your registered face is encrypted and private. <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Privacy Notice</a></span></p>
+            <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Samples stay on this device until the live check finishes. Your saved face is encrypted. <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Privacy Notice</a></span></p>
         @else
             <p id="cameraFaceUnavailableNotice" class="bio-intro" role="status">Face registration is currently unavailable. Contact your administrator for help.</p>
             <a href="{{ route('settings.biometrics.fingerprint') }}" class="flow-button flow-primary"><i class="bi bi-fingerprint" aria-hidden="true"></i> Try fingerprint setup</a>

@@ -37,6 +37,7 @@
                 <x-back-arrow />
                 <span>Back to Biometrics</span>
             </a>
+            @yield('biometricStatus')
         </div>
         @if(session('success'))
             <div class="sf-flash is-success" role="status">{{ session('success') }}</div>

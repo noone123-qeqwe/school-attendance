@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <radialGradient id="skin" cx=".27" cy=".32" r=".9">
+      <stop stop-color="#ffb49d" stop-opacity=".38"/>
+      <stop offset=".55" stop-color="#c54661" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#f58184" stop-opacity=".06"/>
+    </radialGradient>
+    <linearGradient id="wire" x2="0" y2="1">
+      <stop stop-color="#ffd5b9"/>
+      <stop offset=".53" stop-color="#ffb7a3"/>
+      <stop offset="1" stop-color="#fa638b"/>
+    </linearGradient>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".65" fill="#ffbeac" opacity=".65"/>
+    </pattern>
+    <path id="oval" d="M100 12Q41 12 39 70L42 108 51 140Q58 156 84 175Q100 187 116 175Q142 156 149 140L158 108 161 70Q159 12 100 12Z"/>
+    <g id="half" stroke="url(#wire)" stroke-linejoin="round" stroke-linecap="round">
+      <path stroke-width=".8" opacity=".7" d="M100 12 78 27 66 20 60 43 46 38 53 59 39 70 53 80 42 108 58 99 51 140 70 124 65 156 81 139 84 175 90 153 100 181
+        M39 70 60 43 78 27 100 39 80 52 60 43 69 70 53 59 53 80 69 70 80 52 100 68 86 76 69 70
+        M100 68 100 39M100 68 91 89 86 76 78 98 91 89 86 113 78 98 58 99 53 80M58 99 70 124 78 98M42 108 70 124 81 139 86 113 70 124
+        M86 113 100 121 81 139 90 153 100 158M91 89 100 113 86 113M90 153 100 145M65 156 90 153"/>
+      <path fill="#ffc9b6" fill-opacity=".13" stroke="none" d="M53 59 60 43 69 70ZM58 99 78 98 70 124ZM100 113 91 89 86 113ZM81 139 70 124 86 113ZM100 39 78 27 80 52Z"/>
+      <path stroke-width="1.6" d="M50 80 66 75 86 80M56 88Q70 81 85 90L71 93ZM91 89 86 113 94 117 100 116M81 139 94 134 100 135M81 139 100 140M87 142 100 145"/>
+      <g fill="#ffe1cb" stroke="none">
+        <circle cx="78" cy="27" r="1.8"/><circle cx="60" cy="43" r="1.3"/><circle cx="80" cy="52" r="1.6"/>
+        <circle cx="53" cy="80" r="2"/><circle cx="86" cy="76" r="1.5"/><circle cx="71" cy="88" r="2.1"/>
+        <circle cx="58" cy="99" r="1.5"/><circle cx="78" cy="98" r="1.2"/><circle cx="86" cy="113" r="1.8"/>
+        <circle cx="70" cy="124" r="2"/><circle cx="81" cy="139" r="1.7"/><circle cx="90" cy="153" r="1.5"/>
+        <circle cx="51" cy="140" r="1.7"/><circle cx="84" cy="175" r="1.4"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#oval" fill="url(#skin)" stroke="url(#wire)" stroke-width="1.4"/>
+  <use href="#oval" fill="url(#dots)"/>
+  <use href="#half"/>
+  <use href="#half" transform="translate(200) scale(-1 1)"/>
+  <path d="M100 12V39M100 68V113M100 145V158" stroke="#ffd1b8" stroke-width=".8" opacity=".6"/>
+  <g fill="#ffe4cd"><circle cx="100" cy="39" r="2"/><circle cx="100" cy="68" r="1.7"/><circle cx="100" cy="113" r="2"/><circle cx="100" cy="158" r="1.6"/></g>
+</svg>

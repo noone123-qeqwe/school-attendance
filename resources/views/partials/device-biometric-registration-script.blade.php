@@ -95,7 +95,7 @@ function updateCapabilityPresentation(result) {
         if (capDesc) capDesc.textContent = stage
             ? (result?.authModality === 'fingerprint_only'
                 ? 'Confirm with your dedicated fingerprint sensor to link a hardware-backed security key for sign-in and attendance.'
-                : 'Register a WebAuthn Device Passkey on this device. Web browsers do not guarantee fingerprint-only verification.')
+                : 'Use your device’s screen lock to create a WebAuthn passkey for sign-in and attendance.')
             : result.disclaimer || 'Your device confirms your identity locally. The school stores a protected verification key and device details.';
         if (btnText) btnText.textContent = result?.authModality === 'fingerprint_only' ? 'Register Fingerprint Key' : 'Register Device Passkey';
         if (btnIcon) btnIcon.className = result?.authModality === 'fingerprint_only' ? 'bi bi-fingerprint' : 'bi bi-shield-check';
@@ -196,6 +196,8 @@ function focusBiometricHeading(element) {
 }
 
 function showRegistrationView(id) {
+    const setup = document.getElementById('bioDeviceSetup');
+    if (setup) setup.dataset.view = id;
     ['bioIdleView', 'bioScanningView', 'bioSuccessView', 'bioErrorView'].forEach(view => {
         const element = document.getElementById(view);
         if (element) element.style.display = view === id ? 'block' : 'none';
@@ -303,7 +305,7 @@ async function loadDevices() {
                             </div>
                         </div>
                     </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <div class="device-item-actions" style="display:flex;gap:6px;flex-wrap:wrap">
                         <button class="device-remove-btn" type="button" data-rename-device>Rename</button>
                         <button class="device-remove-btn" type="button" title="Remove biometric sign-in">
                             <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Remove
@@ -315,7 +317,7 @@ async function loadDevices() {
                 const attachmentLabel = d.auth_modality === 'fingerprint_only'
                     ? 'Fingerprint Verification'
                     : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Device Passkey Verification');
-                div.querySelector('[data-device-meta]').textContent = d.user_agent_summary
+                div.querySelector('[data-device-meta]').textContent = d.user_agent_summary && d.user_agent_summary !== displayName
                     ? `${attachmentLabel} · ${d.user_agent_summary}`
                     : attachmentLabel;
                 const renameButton = div.querySelector('[data-rename-device]');
