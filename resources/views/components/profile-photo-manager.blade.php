@@ -9,7 +9,10 @@
 
 @php
     $user = $user ?: Auth::user();
-    $avatarUrl = $user ? $user->profile_photo_url_with_version : 'https://ui-avatars.com/api/?name=User&background=800000&color=fff&size=256';
+    $fallbackAvatarUrl = $user
+        ? $user->initials_avatar_data_uri
+        : 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#4E1C28"/><text x="64" y="64" fill="#F3F0EC" font-family="sans-serif" font-size="48" font-weight="700" text-anchor="middle" dominant-baseline="central">US</text></svg>');
+    $avatarUrl = $user ? $user->profile_photo_url_with_version : $fallbackAvatarUrl;
     $hasCustom = $user ? $user->has_custom_profile_image : false;
     $faceEnrollmentEnabled = $user && $user->role === 'student'
         && app(\App\Services\FeatureFlagService::class)->enabled('feature.face_verification');
@@ -24,9 +27,10 @@
         <div class="ppm-avatar-ring">
             <img id="{{ $avatarId }}"
                  src="{{ $avatarUrl }}"
+                 data-fallback-src="{{ $fallbackAvatarUrl }}"
                  alt="{{ $user->name ?? 'User' }}"
                  class="ppm-avatar-img user-avatar-img"
-                 onerror="this.src='https://ui-avatars.com/api/?name={{ urlencode($user->name ?? 'User') }}&background=800000&color=fff&size=256'">
+                 onerror="this.onerror=null; this.src=this.dataset.fallbackSrc; var ab=document.getElementById('ppmActionButtons'); if(ab) ab.style.setProperty('display','none','important');">
             
             @if($showOverlayTrigger)
             <!-- Desktop Hover Overlay (visual cue; click delegates via dropzone) -->
@@ -753,7 +757,8 @@
     // Update all avatar images across the application UI immediately
     function ppmApplyNewAvatar(url, hasCustom) {
         if (!url) return;
-        const cacheBusted = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+        const isDataUri = String(url).startsWith('data:');
+        const finalUrl = isDataUri ? url : (url + (url.includes('?') ? '&' : '?') + 't=' + Date.now());
 
         const selectors = [
             '.ppm-avatar-img',
@@ -771,7 +776,26 @@
         ];
 
         document.querySelectorAll(selectors.join(', ')).forEach(img => {
-            img.src = cacheBusted;
+            if (!img.closest('[data-avatar-slot]')) {
+                img.src = finalUrl;
+            }
+        });
+
+        // Sync topbar, mobile account modal, and sidebar avatar slots cleanly without broken <img> tags.
+        document.querySelectorAll('[data-avatar-slot]').forEach(slot => {
+            if (hasCustom && !isDataUri) {
+                let img = slot.querySelector('img');
+                if (!img) {
+                    slot.textContent = '';
+                    img = document.createElement('img');
+                    img.className = 'user-avatar-img';
+                    img.alt = slot.getAttribute('data-initials') || 'User';
+                    slot.appendChild(img);
+                }
+                img.src = finalUrl;
+            } else {
+                slot.textContent = slot.getAttribute('data-initials') || 'US';
+            }
         });
 
         // Toggle Remove button visibility

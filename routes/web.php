@@ -143,10 +143,38 @@ Route::get('/storage/{path}', function (string $path) {
     }
 
     $storageRoot = realpath(storage_path('app/public'));
-    $fullPath = realpath(storage_path('app/public/' . ltrim($path, '/\\')));
+    $cleanRel = str_replace('\\', '/', ltrim($path, '/\\'));
+    $fullPath = $storageRoot !== false ? realpath(storage_path('app/public/' . $cleanRel)) : false;
     if ($storageRoot === false || $fullPath === false ||
         !str_starts_with($fullPath, $storageRoot . DIRECTORY_SEPARATOR) ||
         !is_file($fullPath)) {
+        // Self-healing fallback for uploaded profile avatars after ephemeral container redeploys.
+        if (preg_match('~^profile_images/[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp|gif)$~i', $cleanRel)) {
+            try {
+                $backup = \App\Models\UserProfileAvatar::query()->where('path', $cleanRel)->first();
+                if ($backup && in_array($backup->mime_type, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+                    $bytes = base64_decode((string) $backup->image_base64, true);
+                    if (is_string($bytes) && $bytes !== '') {
+                        try {
+                            \Illuminate\Support\Facades\Storage::disk('public')->put($cleanRel, $bytes);
+                        } catch (\Throwable) {}
+                        return response($bytes, 200, [
+                            'Content-Type' => $backup->mime_type,
+                            'Cache-Control' => 'private, max-age=300, must-revalidate',
+                            'X-Content-Type-Options' => 'nosniff',
+                        ]);
+                    }
+                }
+                $owner = \App\Models\User::query()->where('profile_image', $cleanRel)->first();
+                if ($owner) {
+                    return response($owner->initials_avatar_svg, 200, [
+                        'Content-Type' => 'image/svg+xml',
+                        'Cache-Control' => 'no-store, must-revalidate',
+                        'X-Content-Type-Options' => 'nosniff',
+                    ]);
+                }
+            } catch (\Throwable) {}
+        }
         abort(404);
     }
 

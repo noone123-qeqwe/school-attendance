@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use App\Models\FaceBiometricEnrollment;
 use App\Models\PeerFaceEnrollment;
 use App\Models\User;
+use App\Models\UserProfileAvatar;
 use App\Services\Biometric\BiometricErrorCode;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceAttendanceConsent;
@@ -239,8 +240,9 @@ class ProfilePhotoController extends Controller
             ], 422);
         }
 
+        $rawUploadBytes = $file->get();
         $profileFacePhotos = app(ProfileFacePhotoService::class);
-        $normalizedFacePhoto = $profileFacePhotos->normalizeForMatching($file->get());
+        $normalizedFacePhoto = $profileFacePhotos->normalizeForMatching($rawUploadBytes);
         if ($normalizedFacePhoto === null) {
             return $this->faceEnrollmentFailure($request, [
                 'code' => 'PROFILE_IMAGE_UNREADABLE',
@@ -279,7 +281,7 @@ class ProfilePhotoController extends Controller
                 ]);
                 $storedPath = isset($uploaded['secure_url']) ? (string) $uploaded['secure_url'] : null;
             } else {
-                $reencoded = $this->stripExifForPublicImage($file->get(), $extension);
+                $reencoded = $this->stripExifForPublicImage($rawUploadBytes, $extension);
                 if ($reencoded !== null) {
                     $targetPath = 'profile_images/' . Str::uuid()->toString() . '.' . $reencoded['ext'];
                     if (Storage::disk('public')->put($targetPath, $reencoded['bytes'])) {
@@ -293,11 +295,34 @@ class ProfilePhotoController extends Controller
                 throw new \RuntimeException('Profile photo storage failed.');
             }
 
+            $avatarBackup = !str_starts_with($storedPath, 'http')
+                ? $this->buildCompactAvatarBackup($rawUploadBytes, $extension)
+                : null;
+
             $previousPath = $user->profile_image;
-            DB::transaction(function () use ($user, $storedPath) {
+            DB::transaction(function () use ($user, $storedPath, $avatarBackup) {
                 // Avatar changes must never create or replace biometric enrollment.
                 $user->profile_image = $storedPath;
                 $user->save();
+
+                if ($avatarBackup !== null) {
+                    try {
+                        UserProfileAvatar::query()->updateOrCreate(
+                            ['user_id' => $user->id],
+                            [
+                                'path' => ltrim(str_replace('\\', '/', $storedPath), '/'),
+                                'mime_type' => $avatarBackup['mime'],
+                                'image_base64' => base64_encode($avatarBackup['bytes']),
+                            ]
+                        );
+                    } catch (\Throwable) {
+                        // Never block upload if optional avatar persistence table is unavailable.
+                    }
+                } elseif (str_starts_with($storedPath, 'http')) {
+                    try {
+                        UserProfileAvatar::query()->whereKey($user->id)->delete();
+                    } catch (\Throwable) {}
+                }
             });
 
             if ($this->isSafeLocalProfileImagePath($previousPath)) {
@@ -395,6 +420,9 @@ class ProfilePhotoController extends Controller
                 PeerFaceEnrollment::where('user_id', $user->id)
                     ->whereNull('revoked_at')
                     ->update(['revoked_at' => now()]);
+                try {
+                    UserProfileAvatar::query()->whereKey($user->id)->delete();
+                } catch (\Throwable) {}
                 if ($previousPath) {
                     $user->profile_image = null;
                     $user->save();
@@ -495,6 +523,72 @@ class ProfilePhotoController extends Controller
             return ['bytes' => $bytes, 'ext' => $outExt];
         } finally {
             imagedestroy($img);
+        }
+    }
+
+    /**
+     * Produce a compact max-512px EXIF-stripped raster copy for durable DB persistence across container redeploys.
+     *
+     * @return array{bytes: string, mime: string}|null
+     */
+    private function buildCompactAvatarBackup(string $rawBytes, string $extension): ?array
+    {
+        if (!function_exists('imagecreatefromstring')) {
+            return null;
+        }
+        $src = @imagecreatefromstring($rawBytes);
+        if ($src === false) {
+            return null;
+        }
+        $dst = null;
+        try {
+            $w = imagesx($src);
+            $h = imagesy($src);
+            if ($w <= 0 || $h <= 0) {
+                return null;
+            }
+            $maxSide = 512;
+            $scale = min(1.0, $maxSide / max($w, $h));
+            $nw = max(1, (int) round($w * $scale));
+            $nh = max(1, (int) round($h * $scale));
+            $target = $src;
+            if ($scale < 1.0) {
+                $dst = imagecreatetruecolor($nw, $nh);
+                if ($dst === false) {
+                    return null;
+                }
+                if ($extension === 'png' || $extension === 'webp') {
+                    imagealphablending($dst, false);
+                    imagesavealpha($dst, true);
+                }
+                imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+                $target = $dst;
+            }
+            ob_start();
+            if ($extension === 'png' && function_exists('imagepng')) {
+                imagesavealpha($target, true);
+                imagepng($target, null, 6);
+                $mime = 'image/png';
+            } elseif ($extension === 'webp' && function_exists('imagewebp')) {
+                imagewebp($target, null, 85);
+                $mime = 'image/webp';
+            } elseif (function_exists('imagejpeg')) {
+                imagejpeg($target, null, 86);
+                $mime = 'image/jpeg';
+            } else {
+                ob_end_clean();
+                return null;
+            }
+            $bytes = ob_get_clean();
+            if (!is_string($bytes) || $bytes === '') {
+                return null;
+            }
+            return ['bytes' => $bytes, 'mime' => $mime];
+        } finally {
+            if ($dst) {
+                imagedestroy($dst);
+            }
+            imagedestroy($src);
         }
     }
 }

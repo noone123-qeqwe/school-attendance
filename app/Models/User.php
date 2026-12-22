@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property array<string, mixed>|null $notification_preferences
@@ -29,6 +30,9 @@ use Illuminate\Support\Facades\Hash;
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes, LogsActivity;
+
+    /** @var array{path: string|null, resolvable: bool}|null */
+    private ?array $resolvedProfileImageState = null;
 
     public function getActivitylogOptions(): LogOptions
     {
@@ -78,25 +82,119 @@ class User extends Authenticatable
     }
 
     /**
+     * Extract clean 1-2 letter uppercase initials from the user's display name.
+     */
+    public function getInitialsAttribute(): string
+    {
+        $parts = preg_split('/\s+/u', trim((string) ($this->name ?: 'User')), -1, PREG_SPLIT_NO_EMPTY);
+        if (!$parts || count($parts) === 0) {
+            return 'US';
+        }
+        if (count($parts) === 1) {
+            return mb_strtoupper(mb_substr($parts[0], 0, 2, 'UTF-8'), 'UTF-8');
+        }
+
+        return mb_strtoupper(
+            mb_substr($parts[0], 0, 1, 'UTF-8') . mb_substr($parts[count($parts) - 1], 0, 1, 'UTF-8'),
+            'UTF-8'
+        );
+    }
+
+    /**
+     * Generate a crisp offline-safe Nocturne Medallion SVG initials avatar.
+     */
+    public function getInitialsAvatarSvgAttribute(): string
+    {
+        $initials = htmlspecialchars($this->initials, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $start = ($this->isTeacher() || $this->isParent()) ? '#5B2231' : '#642535';
+        $end = ($this->isTeacher() || $this->isParent()) ? '#290C14' : '#2E0D16';
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="' . $initials . '">'
+            . '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
+            . '<stop offset="0%" stop-color="' . $start . '"/>'
+            . '<stop offset="100%" stop-color="' . $end . '"/>'
+            . '</linearGradient></defs>'
+            . '<rect width="128" height="128" fill="url(#bg)"/>'
+            . '<circle cx="64" cy="64" r="61" fill="none" stroke="#D8BEC4" stroke-opacity="0.22" stroke-width="2"/>'
+            . '<text x="64" y="64" fill="#F3F0EC" font-family="Inter,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" '
+            . 'font-size="48" font-weight="700" letter-spacing="1" text-anchor="middle" dominant-baseline="central">'
+            . $initials . '</text></svg>';
+    }
+
+    /**
+     * Inline base64 data URI for the Nocturne Medallion SVG initials avatar.
+     */
+    public function getInitialsAvatarDataUriAttribute(): string
+    {
+        return 'data:image/svg+xml;base64,' . base64_encode($this->initials_avatar_svg);
+    }
+
+    /**
+     * Verify whether the user's configured profile_image actually resolves to an
+     * external URL, local public disk file, or durable database avatar backup.
+     */
+    public function hasResolvableProfileImage(): bool
+    {
+        $raw = is_string($this->profile_image) ? trim($this->profile_image) : '';
+        if ($raw === '') {
+            return false;
+        }
+
+        if ($this->resolvedProfileImageState !== null && $this->resolvedProfileImageState['path'] === $raw) {
+            return $this->resolvedProfileImageState['resolvable'];
+        }
+
+        $resolvable = false;
+        if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://') || str_starts_with($raw, 'data:image/')) {
+            $resolvable = true;
+        } elseif (str_starts_with($raw, '/') && !str_starts_with($raw, '/storage/')) {
+            $resolvable = true;
+        } else {
+            $relative = ltrim(preg_replace('~^/storage/~', '', str_replace('\\', '/', $raw)), '/');
+            if ($relative !== '' && !str_contains($relative, '..')) {
+                try {
+                    if (Storage::disk('public')->exists($relative)) {
+                        $resolvable = true;
+                    }
+                } catch (\Throwable) {
+                    // Fall through to durable DB check.
+                }
+
+                if (!$resolvable && $this->id) {
+                    try {
+                        $resolvable = UserProfileAvatar::query()
+                            ->whereKey($this->id)
+                            ->where('path', $relative)
+                            ->exists();
+                    } catch (\Throwable) {
+                        $resolvable = false;
+                    }
+                }
+            }
+        }
+
+        $this->resolvedProfileImageState = ['path' => $raw, 'resolvable' => $resolvable];
+
+        return $resolvable;
+    }
+
+    /**
      * Get the resolved URL for the user's profile picture or default avatar.
      */
     public function getProfilePhotoUrlAttribute(): string
     {
-        if ($this->profile_image) {
-            if (str_starts_with($this->profile_image, 'http://') || str_starts_with($this->profile_image, 'https://')) {
-                return $this->profile_image;
+        if ($this->hasResolvableProfileImage()) {
+            $raw = trim((string) $this->profile_image);
+            if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://') || str_starts_with($raw, 'data:image/')) {
+                return $raw;
             }
-            if (str_starts_with($this->profile_image, '/')) {
-                return $this->profile_image;
+            if (str_starts_with($raw, '/')) {
+                return $raw;
             }
-            return public_storage_url($this->profile_image);
+            return public_storage_url($raw);
         }
 
-        $initials = urlencode($this->name ?: 'User');
-        $useMedallion = $this->isTeacher() || $this->isParent();
-        $bg = $useMedallion ? '4E1C28' : ($this->isAdmin() ? '800000' : '800000');
-        $fg = $useMedallion ? 'F3F0EC' : 'fff';
-        return "https://ui-avatars.com/api/?name={$initials}&background={$bg}&color={$fg}&size=256";
+        return $this->initials_avatar_data_uri;
     }
 
     /**
@@ -105,6 +203,9 @@ class User extends Authenticatable
     public function getProfilePhotoUrlWithVersionAttribute(): string
     {
         $url = $this->profile_photo_url;
+        if (str_starts_with($url, 'data:')) {
+            return $url;
+        }
         $version = $this->updated_at ? $this->updated_at->timestamp : time();
         $separator = str_contains($url, '?') ? '&' : '?';
         return $url . $separator . 'v=' . $version;
@@ -115,7 +216,7 @@ class User extends Authenticatable
      */
     public function getHasCustomProfileImageAttribute(): bool
     {
-        return !empty($this->profile_image);
+        return $this->hasResolvableProfileImage();
     }
 
     /**

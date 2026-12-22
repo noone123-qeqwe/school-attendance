@@ -55,7 +55,7 @@
             aria-expanded="false"
             aria-controls="{{ $popoverId }}"
             aria-label="{{ $triggerLabel }}">
-        <span class="{{ $prefix }}-avatar">
+        <span class="{{ $prefix }}-avatar" data-avatar-slot data-initials="{{ $initials }}">
             @if($avatarUrl)
                 <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $fullName }}">
             @else

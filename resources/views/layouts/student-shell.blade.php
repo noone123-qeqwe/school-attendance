@@ -13,7 +13,7 @@
     ];
     $isStandaloneScannerRoute = request()->routeIs('mobile.scan');
     $isGateRoute = request()->routeIs('password.change.form', 'student.pending-approval') || (bool) ($studentUser?->must_change_password);
-    $hasCustomAvatar = !empty($studentUser?->profile_image);
+    $hasCustomAvatar = (bool) ($studentUser?->has_custom_profile_image);
     $avatarUrl = $hasCustomAvatar ? $studentUser->profile_photo_url_with_version : null;
 
     $resolvedPageTitle = trim(strip_tags(html_entity_decode(trim((string) View::yieldContent('page-title')), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
@@ -319,7 +319,7 @@
                     </div>
 
                     <button type="button" class="sf-mobile-avatar-btn" id="sfMobileAvatarBtn" aria-label="Open account menu for {{ $studentUser->name }}">
-                        <span class="sf-avatar">
+                        <span class="sf-avatar" data-avatar-slot data-initials="{{ $shell['initials'] }}">
                             @if($hasCustomAvatar)
                                 <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $studentUser->name }}">
                             @else
@@ -388,7 +388,7 @@
     <div class="sf-modal-backdrop" id="sfMobileAccountModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Account menu">
         <div class="sf-modal-card is-sm">
             <div class="sf-account-menu-header" style="padding:18px 68px 18px 18px;border-bottom:1px solid var(--sf-border);display:flex;align-items:center;gap:12px;">
-                <span class="sf-avatar is-lg">
+                <span class="sf-avatar is-lg" data-avatar-slot data-initials="{{ $shell['initials'] }}">
                     @if($hasCustomAvatar)
                         <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $studentUser->name }}">
                     @else

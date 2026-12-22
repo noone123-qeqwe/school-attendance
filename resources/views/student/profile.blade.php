@@ -4,7 +4,7 @@
 @section('content')
 @php
     $authUser = Auth::user();
-    $academicSubtitle = implode(' · ', array_filter([
+    $academicTokens = array_values(array_filter([
         $authUser->course,
         filled($authUser->year_level) ? 'Year ' . $authUser->year_level : null,
         filled($authUser->semester) ? 'Sem ' . $authUser->semester : null,
@@ -17,52 +17,112 @@
     $totalExcused = $allRecords->where('excused', true)->count();
     $totalAll     = $allRecords->count();
     $onTimeShare  = $totalAll > 0 ? round(($totalPresent / $totalAll) * 100) : 0;
+    $presentPct   = $totalAll > 0 ? round(($totalPresent / $totalAll) * 100, 1) : 0;
+    $latePct      = $totalAll > 0 ? round(($totalLate / $totalAll) * 100, 1) : 0;
+    $absentPct    = $totalAll > 0 ? round(($totalAbsent / $totalAll) * 100, 1) : 0;
+    $excusedPct   = $totalAll > 0 ? round(($totalExcused / $totalAll) * 100, 1) : 0;
     $binding      = $user->deviceBinding;
+    $hasFaceEnrollment = app(\App\Services\ProfileFacePhotoService::class)->hasCameraEnrollment($authUser);
 @endphp
 
-<div style="max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:14px;">
-    <header class="sf-page-head" style="margin-bottom:4px;">
-        <div>
+<div class="sf-profile-page">
+    <header class="sf-page-head sf-profile-page-head">
+        <div class="sf-profile-head-copy">
             <h1>My Profile</h1>
             <p>Your student identity, enrollment record, and attendance standing</p>
         </div>
-        <div class="sf-page-actions">
-            <a href="{{ route('settings') }}" class="sf-btn sf-btn-secondary">Account Settings</a>
+        <div class="sf-page-actions sf-profile-head-actions">
+            <a href="{{ route('settings') }}" class="sf-btn sf-btn-secondary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span>Account Settings</span>
+            </a>
         </div>
     </header>
 
     {{-- Identity Hero Card --}}
-    <section class="sf-card sf-profile-hero" aria-label="Student profile summary">
-        <div class="sf-profile-hero-left">
-            <x-profile-photo-manager :user="$authUser" :size="72" avatar-id="studentAvatarDisplay" :show-overlay-trigger="false" />
-            <div style="min-width:0;">
-                <h2 style="margin:0 0 3px;font-size:18px;font-weight:700;color:var(--sf-text);">{{ $authUser->name }}</h2>
-                <div style="font-size:12.5px;color:var(--sf-text-secondary);">{{ $academicSubtitle }}</div>
-            </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <label for="ppmFileInput" class="sf-btn sf-btn-secondary" tabindex="0" role="button" style="cursor:pointer;">Change photo</label>
+    <section class="sf-card sf-profile-hero sf-profile-hero--card" aria-label="Student profile summary">
+        <x-profile-photo-manager :user="$authUser" :size="76" avatar-id="studentAvatarDisplay" :show-overlay-trigger="false" />
+
+        <div class="sf-profile-identity">
+            <h2 class="sf-profile-name">{{ $authUser->name }}</h2>
+
+            @if(count($academicTokens) > 0)
+                <div class="sf-profile-chips" aria-label="Academic enrollment details">
+                    @foreach($academicTokens as $token)
+                        <span class="sf-profile-chip">{{ $token }}</span>
+                    @endforeach
+                </div>
+            @endif
+
             @if($authUser->student_number)
-                <button type="button" class="sf-btn sf-btn-ghost sf-mono" onclick="navigator.clipboard?.writeText('{{ $authUser->student_number }}'); window.showToast?.('Student ID copied!', 'info');">
-                    ID {{ $authUser->student_number }}
+                <button type="button"
+                        class="sf-profile-id-pill sf-mono"
+                        data-copy-id="{{ $authUser->student_number }}"
+                        onclick="navigator.clipboard?.writeText(this.dataset.copyId); window.showToast?.('Student ID copied!', 'info');"
+                        title="Copy Student ID">
+                    <span>ID {{ $authUser->student_number }}</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
                 </button>
             @endif
         </div>
+
+        <div class="sf-profile-hero-divider" aria-hidden="true"></div>
+
+        <label for="ppmFileInput"
+               class="sf-btn sf-btn-secondary sf-profile-action-btn"
+               tabindex="0"
+               role="button"
+               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span>Change photo</span>
+        </label>
     </section>
 
+    {{-- Contact Details --}}
     <section class="sf-card">
         <div class="sf-card-head">
             <h2 class="sf-card-title">Contact details</h2>
+            <a href="{{ route('settings') }}" class="sf-link">Edit in Settings →</a>
         </div>
-        <dl class="sf-card-body sf-contact-details">
-            <dt class="sf-label">Email address</dt>
-            <dd>{{ $authUser->email ?: 'Not provided' }}</dd>
-            <dt class="sf-label">Mobile phone number</dt>
-            <dd>{{ $authUser->phone ?: 'Not provided' }}</dd>
+        <dl class="sf-contact-list">
+            <div class="sf-contact-row">
+                <span class="sf-contact-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                        <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                </span>
+                <dt class="sf-label sf-contact-label">Email address</dt>
+                <dd class="sf-contact-value">{{ $authUser->email ?: 'Not provided' }}</dd>
+            </div>
+            <div class="sf-contact-row">
+                <span class="sf-contact-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                    </svg>
+                </span>
+                <dt class="sf-label sf-contact-label">Mobile phone number</dt>
+                <dd class="sf-contact-value {{ $authUser->phone ? '' : 'is-empty' }}">
+                    <span>{{ $authUser->phone ?: 'Not provided' }}</span>
+                    @if(!$authUser->phone)
+                        <a href="{{ route('settings') }}" class="sf-link sf-contact-add-link">Add in Settings →</a>
+                    @endif
+                </dd>
+            </div>
         </dl>
     </section>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
+    <div class="sf-profile-two-col">
         {{-- Academic Record --}}
         <section class="sf-card">
             <div class="sf-card-head">
@@ -93,17 +153,28 @@
         <section class="sf-card">
             <div class="sf-card-head">
                 <h2 class="sf-card-title">Attendance Summary</h2>
-                <span class="sf-pill sf-mono is-emerald">{{ $totalAll > 0 ? $onTimeShare . '% on-time' : '0 logged' }}</span>
+                <span class="sf-pill sf-mono {{ $totalAll > 0 ? 'is-emerald' : '' }}">{{ $totalAll > 0 ? $onTimeShare . '% on-time' : '0 logged' }}</span>
             </div>
-            <div class="sf-card-body" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="sf-card-body sf-profile-att-body">
+                @if($totalAll > 0)
+                    <div class="sf-att-bar" aria-label="Attendance distribution: {{ $totalPresent }} present, {{ $totalLate }} late, {{ $totalAbsent }} absent, {{ $totalExcused }} excused">
+                        @if($totalPresent > 0)<span class="sf-att-bar-seg is-present" style="width: {{ $presentPct }}%;"></span>@endif
+                        @if($totalLate > 0)<span class="sf-att-bar-seg is-late" style="width: {{ $latePct }}%;"></span>@endif
+                        @if($totalAbsent > 0)<span class="sf-att-bar-seg is-absent" style="width: {{ $absentPct }}%;"></span>@endif
+                        @if($totalExcused > 0)<span class="sf-att-bar-seg is-excused" style="width: {{ $excusedPct }}%;"></span>@endif
+                    </div>
+                @endif
                 <div class="sf-stat-grid-4">
                     <div class="sf-info-tile"><small>Present</small><strong style="color:var(--sf-emerald);">{{ $totalPresent }}</strong></div>
                     <div class="sf-info-tile"><small>Late</small><strong style="color:var(--sf-amber-text);">{{ $totalLate }}</strong></div>
                     <div class="sf-info-tile"><small>Absent</small><strong style="color:var(--sf-danger);">{{ $totalAbsent }}</strong></div>
                     <div class="sf-info-tile"><small>Excused</small><strong style="color:var(--sf-sky);">{{ $totalExcused }}</strong></div>
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-size:12px;color:var(--sf-text-muted);">{{ $binding ? 'Device bound: ' . ($binding->device_name ?: 'Authorized') : 'No attendance device bound yet' }}</span>
+                <div class="sf-profile-att-foot">
+                    <span class="sf-profile-device-status {{ $binding ? 'is-bound' : '' }}">
+                        <span class="sf-profile-status-dot" aria-hidden="true"></span>
+                        <span>{{ $binding ? 'Device bound: ' . ($binding->device_name ?: 'Authorized') : 'No attendance device bound yet' }}</span>
+                    </span>
                     <a href="{{ route('student.calendar') }}#attendance-records" class="sf-link">View records →</a>
                 </div>
             </div>
@@ -113,7 +184,12 @@
     {{-- Device Biometrics Card (preserves partials.profile-device-passkey-capability) --}}
     <section class="sf-card">
         <div class="sf-card-head">
-            <h2 class="sf-card-title">Fingerprint &amp; face sign-in</h2>
+            <div class="sf-profile-bio-head">
+                <h2 class="sf-card-title">Fingerprint &amp; face sign-in</h2>
+                <span class="sf-pill {{ $hasFaceEnrollment ? 'is-emerald' : '' }}">
+                    {{ $hasFaceEnrollment ? 'Face enrolled' : 'Face not set up' }}
+                </span>
+            </div>
             <a href="{{ route('settings') }}#tab-biometrics" class="sf-link">Manage in Settings →</a>
         </div>
         <div class="sf-card-body">
@@ -123,11 +199,13 @@
             <div id="deviceList" style="margin-bottom:12px;">
                 <div id="noDevices" style="font-size:12.5px;color:var(--sf-text-muted);">No biometric sign-in registered yet.</div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div class="sf-profile-bio-actions">
                 <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="sf-btn sf-btn-primary">
                     Register device biometrics
                 </button>
-                <a href="{{ route('settings.biometrics.face') }}" class="sf-btn sf-btn-secondary">Face Recognition Setup</a>
+                <a href="{{ route('settings.biometrics.face') }}" class="sf-btn sf-btn-secondary">
+                    {{ $hasFaceEnrollment ? 'Update Face Recognition' : 'Face Recognition Setup' }}
+                </a>
             </div>
             <div id="fpMessage" style="display:none;margin-top:10px;font-size:12.5px;"></div>
         </div>

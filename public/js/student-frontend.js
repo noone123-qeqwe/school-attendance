@@ -753,6 +753,21 @@
             if (document.visibilityState === 'hidden') window.sfStopNavProgress();
         });
 
+        // Replace any broken avatar <img> inside header/sidebar/modal slots with crisp initials.
+        document.addEventListener('error', (event) => {
+            const img = event.target;
+            if (!img || img.tagName !== 'IMG') return;
+            const slot = img.closest('[data-avatar-slot], .sf-avatar');
+            if (!slot) return;
+            const raw = (slot.getAttribute('data-initials') || img.getAttribute('alt') || 'US').trim();
+            const parts = raw.split(/\s+/).filter(Boolean);
+            const initials = parts.length >= 2
+                ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+                : raw.slice(0, 2).toUpperCase() || 'US';
+            img.remove();
+            slot.textContent = initials;
+        }, true);
+
         // Unread dot is already server-rendered by SidebarComposer, and opening the bell
         // fetches immediately; poll every 120s only while tab is visible and Reverb WS isn't connected.
         if (document.body.dataset.notifPollUrl) {

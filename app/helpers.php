@@ -72,6 +72,11 @@ if (!function_exists('public_storage_url')) {
             return url($path);
         }
 
+        if (config('filesystems.disks.public.driver', 'local') === 'local'
+            && trim((string) env('PUBLIC_FILESYSTEM_URL', '')) === '') {
+            return '/storage/' . ltrim(str_replace('\\', '/', $path), '/');
+        }
+
         return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
     }
 }
