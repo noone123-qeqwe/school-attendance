@@ -76,6 +76,30 @@ class SyntheticFaceModelTests(unittest.TestCase):
                 cached = matcher.decode_embedding(matcher.encode_embedding(reference))
                 np.testing.assert_allclose(feature, cached, rtol=1e-5, atol=1e-6)
 
+    def test_dimmed_changed_hairline_preserves_facial_detail_but_drawing_fails_liveness(self):
+        # Follow the browser's dim-login scenario through detection and alignment.
+        # The synthetic drawing can exercise feature consistency, never prove identity.
+        cv = matcher.cv2
+        changed = self.image.copy()
+        cv.ellipse(changed, (320, 166), (124, 60), 0, 0, 360, (23, 25, 32), -1)
+        changed = cv.convertScaleAbs(changed, alpha=.62)
+        changed[:, :180] = 250
+        ok, jpeg = cv.imencode('.jpg', changed, [cv.IMWRITE_JPEG_QUALITY, 92])
+        self.assertTrue(ok)
+        frame = jpeg.tobytes()
+        sample = matcher._frontal_frame(frame, self.detector, self.recognizer, self.state)
+        probe = matcher._checked_feature(self.recognizer, sample[3])
+        reference, _ = matcher.face_feature(self.encoded(self.image), self.detector, self.recognizer,
+                                            'PROFILE', size_state=self.state)
+        self.assertGreaterEqual(matcher.best_reference_score([reference], probe, self.recognizer), .363 + .025)
+
+        request = dict(self.models, mode="extract_samples", poses=["front"] * 5,
+                       threshold=.363, pad_threshold=.90,
+                       frames_by_index={"0": base64.b64encode(frame).decode("ascii")})
+        result, _ = matcher.handle_request(request, self.runtime)
+        self.assertFalse(result.get("ok", False))
+        self.assertIn(result.get("code"), ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN"))
+
     def test_real_liveness_model_rejects_the_drawing(self):
         image = base64.b64encode(self.encoded(self.image)).decode("ascii")
         request = dict(self.models, mode="extract_samples", poses=["front"] * 5,

@@ -138,11 +138,13 @@ export function resolveCaptureLimits(base = captureQuality, {
             resolved.minLongSide = 360;
             resolved.minShortSide = 270;
             resolved.minFacePx = cameraProfile.resolutionTier === 'sd' ? 52 : 64;
-        }
-        if (cameraProfile.speedTier === 'slow') {
-            resolved.maxLongSide = Math.min(resolved.maxLongSide, 768);
-        } else if (cameraProfile.speedTier === 'balanced') {
-            resolved.maxLongSide = Math.min(resolved.maxLongSide, 960);
+            // Only compact captures can use a 768px long edge. A 16:9 review
+            // frame would otherwise shrink below its required 480px short edge.
+            if (cameraProfile.speedTier === 'slow') {
+                resolved.maxLongSide = Math.min(resolved.maxLongSide, 768);
+            } else if (cameraProfile.speedTier === 'balanced') {
+                resolved.maxLongSide = Math.min(resolved.maxLongSide, 960);
+            }
         }
         if (cameraProfile.opticsTier === 'soft') {
             resolved.focus = Math.max(resolved.severeFocus + 2.5, resolved.focus - 2.5);
@@ -256,9 +258,28 @@ function measureRegion(grid, gridSize, u0, v0, u1, v1) {
             if (val <= 8 || val >= 247) clipped++;
         }
     }
-    if (!n) return { std: 0, clipped: 1 };
+    if (!n) return { mean: 0, std: 0, clipped: 1 };
     const mean = sum / n;
-    return { std: Math.sqrt(Math.max(0, sq / n - mean * mean)), clipped: clipped / n };
+    return { mean, std: Math.sqrt(Math.max(0, sq / n - mean * mean)), clipped: clipped / n };
+}
+
+// Score detail close to the landmarks. The broader visibility patches can
+// include the edge of bangs or the temples, even when both eyes are visible.
+function featureSharpness(smooth, size, { u, v }) {
+    const x0 = Math.max(2, Math.round((u - .07) * size));
+    const x1 = Math.min(size - 2, Math.round((u + .07) * size));
+    const y0 = Math.max(2, Math.round((v - .02) * size));
+    const y1 = Math.min(size - 2, Math.round((v + .05) * size));
+    let detail = 0, count = 0;
+    for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+            const i = y * size + x;
+            const edge = 4 * smooth[i] - smooth[i - 1] - smooth[i + 1] - smooth[i - size] - smooth[i + size];
+            detail += edge * edge;
+            count++;
+        }
+    }
+    return count ? Math.log1p(detail / count) : 0;
 }
 
 function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
@@ -360,9 +381,25 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
     // Check eye and mouth patches anchored to detected keypoints for masks, hands, or severe glare obstruction.
     let minRegionStd = Infinity;
     let maxRegionClip = 0;
+    let featureDetail = 0;
+    let faceLuma = brightness;
+    let sideDifference = 0;
     if (Array.isArray(keypoints) && keypoints.length >= 4) {
         const toRel = p => ({ u: (p.x * canvasWidth - ix) / iw, v: (p.y * canvasHeight - iy) / ih });
-        const [e1, e2, , mouth] = keypoints.slice(0, 4).map(toRel);
+        const [e1, e2, nose, mouth] = keypoints.slice(0, 4).map(toRel);
+        // Meter below the eyes, away from the hairline, glasses and background.
+        // Reuse the raw grid so lighting never requires an extra full-frame read.
+        const cheek = eye => {
+            const u = .8 * eye.u + .2 * nose.u;
+            const v = .5 * (eye.v + mouth.v);
+            return measureRegion(grid, gridSize, u - .07, v - .055, u + .07, v + .055).mean;
+        };
+        for (const point of [e1, e2, nose, mouth]) {
+            featureDetail += featureSharpness(smooth, gridSize, point) / 4;
+        }
+        const left = cheek(e1), right = cheek(e2);
+        faceLuma = (left + right) / 2;
+        sideDifference = Math.abs(left - right);
         const patches = [
             [e1.u - .13, e1.v - .08, e1.u + .13, e1.v + .08],
             [e2.u - .13, e2.v - .08, e2.u + .13, e2.v + .08],
@@ -377,6 +414,7 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
 
     return {
         brightness,
+        faceLuma, sideDifference, featureDetail,
         dark: n ? low / n : 1,
         bright: n ? high / n : 0,
         focusRaw,
@@ -523,7 +561,8 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
         return fail('FACE_OBSTRUCTED', captureMessages.obstructed, 'invalid');
     }
     metrics.state = 'valid';
-    metrics.quality = Math.log1p(metrics.focus) - Math.abs(metrics.brightness - 130) / 100
+    // Rank only frames that already passed all exposure, focus and visibility checks.
+    metrics.quality = metrics.featureDetail - Math.abs(metrics.faceLuma - 130) / 100 - metrics.sideDifference / 160
         - Math.hypot(fullBox.cx - oval.cx, fullBox.cy - oval.cy) - Math.abs(pose.yaw) + confidence;
     return metrics;
 }

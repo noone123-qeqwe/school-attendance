@@ -403,6 +403,61 @@ test('automatically adjusts exposure, screen fill, and native brightness in dark
     api.stop();
 });
 
+test('face metering responds to a dim face in front of a bright window and protects highlights', async () => {
+    const h = createHarness({ initialPixels: makeSolidRgb(215) });
+    const stream = h.makeStream(h.makeTrack());
+    h.attachVideo(stream);
+    const api = CameraLighting.mount(h.root);
+    api.start(stream);
+    await h.advance(120);
+    assert.ok(api.getState().boost < 0);
+
+    api.observeFace(36, 0);
+    await h.advance(320);
+    assert.equal(api.getState().luminance, 36);
+    api.observeFace(36, 0);
+    await h.advance(320);
+    assert.ok(api.getState().boost > 0);
+    const previous = api.getState().boost;
+    api.observeFace(70, .32);
+    await h.advance(180);
+    assert.ok(api.getState().boost < previous, 'clipped highlights must back off fill');
+    api.stop();
+});
+
+test('a dim preview ramps up early and only fresh, valid face readings override the scene meter', async () => {
+    const h = createHarness({ initialPixels: makeSolidRgb(32) });
+    const stream = h.makeStream(h.makeTrack());
+    const video = h.attachVideo(stream);
+    const api = CameraLighting.mount(h.root);
+    api.start(stream);
+    await h.advance(500);
+    assert.ok(api.getState().boost >= .4, 'dark startup should take three readings by 500 ms');
+
+    h.setScene(115);
+    api.start(stream);
+    video.currentTime = 1;
+    await h.advance(120);
+    api.observeFace(22, 0);
+    await h.advance(600); // frozen video must never keep driving the controller
+    video.currentTime = 2;
+    await h.advance(40);
+    assert.equal(api.getState().luminance, 115);
+    for (const values of [[], [NaN, 0], [300, 0], [30, 1.1]]) {
+        video.currentTime++;
+        api.observeFace(22, 0);
+        api.observeFace(...values);
+        await h.advance(320);
+        assert.equal(api.getState().boost, 0);
+    }
+    api.observeFace(22, 0);
+    api.stop();
+    api.start(stream);
+    await h.advance(120);
+    assert.equal(api.getState().luminance, 115);
+    api.stop();
+});
+
 test('ignores initial solid-black camera warmup frames so a bright room does not flash', async () => {
     const h = createHarness({ initialPixels: makeSolidRgb(0) });
     const track = h.makeTrack();

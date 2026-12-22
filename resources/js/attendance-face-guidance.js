@@ -327,6 +327,7 @@ export async function captureSequence({
     let previousTime = -1;
     let lastVideoAt = start;
     let lastGood = null;
+    const candidateLeadMs = 125;
     let best = null;
     let nextSample = start;
     let lastGuideKey = '';
@@ -427,7 +428,8 @@ export async function captureSequence({
                         allowCompactResolution: livenessMode,
                     })
                     : null);
-            const lightBoost = Number(lighting?.getState?.()?.boost || 0);
+            const lightState = lighting?.getState?.();
+            const lightBoost = Number(lightState?.boost || 0);
             const frameLimits = (lightBoost >= 0.15 || cameraProfile)
                 ? resolveCaptureLimits(captureQuality, { livenessMode, lowLightBoost: lightBoost, cameraProfile })
                 : baseLimits;
@@ -462,6 +464,22 @@ export async function captureSequence({
                     state: 'invalid',
                     message: detections.length ? captureMessages.multipleFaces : captureMessages.insideOval,
                 };
+            if (sample.positioned) lighting?.observeFace?.(sample.faceLuma, sample.bright);
+            else lighting?.observeFace?.();
+
+            if (now - start >= 650) {
+                if (sample.code === 'FACE_NOT_DETECTED' && Number.isFinite(lightState?.luminance) && lightState.luminance < 50) {
+                    sample.message = 'Face a light and move inside the oval.';
+                } else if (sample.code === 'FACE_OBSTRUCTED' || sample.code === 'LANDMARK_DETECTION_FAILED') {
+                    sample.message = 'Brush hair away from your eyes. Keep your nose and mouth visible.';
+                } else if (sample.code === 'OVEREXPOSED_IMAGE') {
+                    sample.message = 'Move away from direct glare.';
+                } else if (sample.code === 'INSUFFICIENT_LIGHTING' || sample.code === 'LOW_CONTRAST') {
+                    sample.message = sample.sideDifference > 55
+                        ? 'Turn toward the light to brighten both sides of your face.'
+                        : 'Face a light or move away from the bright background.';
+                }
+            }
             if (Number.isFinite(sample.noiseRatio)) {
                 lastNoiseRatio = lastNoiseRatio * 0.65 + sample.noiseRatio * 0.35;
             }
@@ -528,7 +546,12 @@ export async function captureSequence({
                     code: 'READY', stability: 1, countdownProgress: 1,
                 });
             } else {
-                if (!countdownEnd) countdownEnd = now + (frames.length || controls?.manual ? 0 : effectiveCountdownMs);
+                if (!countdownEnd) {
+                    // The user has already held still through the full stability check.
+                    // Overlap only the short live prompt, preserving the three-step timer.
+                    const overlap = livenessMode && effectiveCountdownMs === 1000 ? Math.min(500, stable.span) : 0;
+                    countdownEnd = now + (frames.length || controls?.manual ? 0 : effectiveCountdownMs - overlap);
+                }
                 const remaining = Math.max(0, countdownEnd - now);
                 const stepMs = effectiveCountdownMs >= 1800 ? effectiveCountdownMs / 3 : 1000;
                 const seconds = remaining > 0
@@ -546,7 +569,7 @@ export async function captureSequence({
                     code: 'READY', stability: 1, countdownProgress,
                 });
                 const target = Math.max(nextSample, countdownEnd);
-                if (now >= target - 125) {
+                if (now >= target - candidateLeadMs) {
                     const ready = best !== null && now >= target;
                     if (!stabilized.isGraceHold && !sample.message && (!best || sample.quality > best.quality)) {
                         if (candidate.width !== canvas.width || candidate.height !== canvas.height) {
@@ -658,14 +681,21 @@ export async function captureSequence({
                 (frameLimits.sampleStreak - 1) * Math.max(cadence, Math.round(avgAnalysisMs || 0))
             );
             const untilCandidate = Math.max(nextSample, countdownEnd) - streakLeadMs - now;
-            const interval = isGateSatisfied && !best && untilCandidate > 0
+            let interval = isGateSatisfied && !best && untilCandidate > 0
                 ? Math.min(frames.length ? idleInterval : cadence, untilCandidate) : cadence;
+            // An idle poll can otherwise miss the entire two-frame selection window.
+            // Wake for the first candidate, then for the target. Never sample early.
+            if (isGateSatisfied) {
+                const untilSelection = Math.max(nextSample, countdownEnd) - now - (best ? 0 : candidateLeadMs);
+                if (untilSelection > 0) interval = Math.min(interval, Math.ceil(untilSelection));
+            }
             await waitWithSignal(Math.max(40, interval - (performance.now() - now)), signal);
         }
         if (performance.now() >= deadline) throw new Error('The camera check expired. Try again.');
         if (timing) timing.completed = true;
         return frames;
     } finally {
+        lighting?.observeFace?.();
         controls?.dispose();
         if (timing) diagnostics.record({ ...timing, captureMs: performance.now() - start });
         if (guidanceDetector !== detector) {

@@ -548,7 +548,6 @@
                 },
             });
             managedCamera = cam;
-            await window.FaceCameraCapture.requestContinuousAutofocus(cam.track);
             lighting?.start(cam.stream, { video, stage });
             if (updateStage) setStageState('init_camera', 'done');
             return { cam, cameraInitMs: performance.now() - startedAt };
@@ -634,7 +633,7 @@
                     lighting,
                     livenessMode: localLive,
                     allowManual: !localLive,
-                    countdownMs: 2400,
+                    countdownMs: 1800,
                     expiresIn: 65,
                     startedAt: performance.now(),
                     onGuide(message, state, direction, seconds, details) {

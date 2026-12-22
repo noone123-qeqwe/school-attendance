@@ -238,13 +238,12 @@
             }
             activeStream = stream;
             video.srcObject = stream;
-            await video.play();
+            await Promise.all([video.play(), window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0])]);
+            signal.throwIfAborted();
             faceLighting?.start(stream, { video, stage: video?.parentElement });
             if (statusText) statusText.textContent = 'Preparing face detection…';
 
             const [{ mod, detector }, { response: optRes, data: optData }] = await Promise.all([guidancePromise, optionsPromise]);
-            signal.throwIfAborted();
-            await window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0]);
             signal.throwIfAborted();
 
             if (!optRes.ok || !optData?.face_challenge?.id) {

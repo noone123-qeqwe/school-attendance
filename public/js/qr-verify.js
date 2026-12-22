@@ -1070,14 +1070,12 @@ async function startFaceScan() {
         stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
             if (!signal.aborted) handleFaceError('The camera was disconnected. Try again or use device verification.');
         }, { once: true }));
-        await video.play();
+        await Promise.all([video.play(), window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0])]);
         signal.throwIfAborted();
         faceLighting?.start(stream);
         setCameraStatus('Preparing face detection…', 'searching');
 
         const [{ guidance, detector }, { response, options, optionsIssuedAt }] = await Promise.all([guidanceReady, optionsReady]);
-        signal.throwIfAborted();
-        await window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0]);
         signal.throwIfAborted();
         clearTimeout(startupTimeout);
         if (options.gps_config) syncGeofenceConfig(options.gps_config);

@@ -2367,11 +2367,14 @@ async function startFaceVerificationLogin(identifier) {
             throw new Error('Camera paused. Start a new face check.');
         }
         bioFaceStream = stream;
-        if (video) {
-            video.srcObject = stream;
-            await video.play();
-        }
+        if (video) video.srcObject = stream;
+        // Let exposure settle while the models load, even on a cold start.
+        await Promise.all([
+            video?.play(),
+            window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0]),
+        ]);
         if (isStaleBiometricAttempt(attemptObj)) return;
+        getBioFaceLightControl()?.start?.(stream, { video: video, stage: document.getElementById('bioFaceCameraBox') || (video && video.parentElement) });
 
         var loadedGuidance = await runWithCredentialWatchdog(function() {
             return guidanceWarmPromise;
@@ -2379,9 +2382,6 @@ async function startFaceVerificationLogin(identifier) {
         if (isStaleBiometricAttempt(attemptObj)) return;
         var guidance = loadedGuidance.guidance;
         bioFaceDetector = loadedGuidance.detector;
-        await window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0]);
-        if (isStaleBiometricAttempt(attemptObj)) return;
-        getBioFaceLightControl()?.start?.(stream, { video: video, stage: document.getElementById('bioFaceCameraBox') || (video && video.parentElement) });
         updateFaceCaptureStatus('Preparing face detection…', 'Loading camera guidance');
 
         var faceChunkUrl = modalEl?.dataset?.faceChunkUrl || null;

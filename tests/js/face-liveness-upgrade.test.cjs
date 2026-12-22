@@ -61,6 +61,36 @@ test('FaceCameraCapture.openManaged confirms live video dimensions and releases 
     assert.equal(cam.isActive(), false);
 });
 
+test('managed enrollment starts autofocus during preview startup and releases a cancelled stream', async () => {
+    const env = makeEnv();
+    const abort = new AbortController();
+    let play, focus, stopped = 0;
+    const track = {
+        readyState: 'live',
+        getCapabilities: () => ({ focusMode: ['continuous'] }),
+        applyConstraints: () => new Promise(resolve => { focus = resolve; }),
+        stop() { stopped++; },
+    };
+    const stream = { getTracks: () => [track], getVideoTracks: () => [track] };
+    const video = {
+        readyState: 4, videoWidth: 640, videoHeight: 480,
+        play: () => new Promise(resolve => { play = resolve; }),
+    };
+    const opening = env.FaceCameraCapture.openManaged({
+        video, signal: abort.signal, mediaDevices: { getUserMedia: async () => stream },
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(typeof play, 'function');
+    assert.equal(typeof focus, 'function');
+    play();
+    await new Promise(resolve => setImmediate(resolve));
+    abort.abort();
+    focus();
+    await assert.rejects(opening, error => error.code === 'CAMERA_STREAM_INTERRUPTED');
+    assert.equal(stopped, 1);
+    assert.equal(video.srcObject, null);
+});
+
 test('FaceCameraCapture.openManaged emits CAMERA_STREAM_INTERRUPTED when video track ends mid-session', async () => {
     const env = makeEnv();
     const listeners = { ended: [], mute: [], unmute: [] };

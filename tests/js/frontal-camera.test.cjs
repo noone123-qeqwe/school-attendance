@@ -107,6 +107,41 @@ test('frontal capture selects the sharper candidate, resets on a lost frame and 
     assert.equal(c.options.canvas.width, 0);
 });
 
+test('live login overlaps the steady prompt and hits the capture windows after a slow camera start', async () => {
+    const c = camera(true);
+    const samples = [], readings = [];
+    const frames = await c.context.captureSequence({
+        ...c.options, livenessMode: true, startedAt: -1200,
+        lighting: { observeFace(...values) { readings.push(values); } },
+        onProgress: () => samples.push(c.elapsed()),
+    });
+    assert.equal(frames.length, 5);
+    assert.equal(new Set(frames).size, 5);
+    assert.ok(samples[0] >= 1000 && samples[0] < 1400, samples);
+    assert.ok(c.elapsed() + 1200 >= 3600 && c.elapsed() < 3600, samples);
+    assert.ok(samples.slice(1).every((t, i) => t - samples[i] >= 380), samples);
+    assert.ok(readings.slice(0, -1).every(pair => pair.length === 2 && pair.every(Number.isFinite)));
+    assert.deepEqual(readings.at(-1), [], 'release readings when capture ends');
+});
+
+test('dark missing faces get lighting guidance and multiple faces cannot drive the face meter', async () => {
+    const c = camera();
+    const readings = [];
+    c.options.lighting = {
+        getState: () => ({ luminance: 25 }),
+        observeFace: (...values) => readings.push(values),
+    };
+    c.options.detector.detectForVideo = () => {
+        if (c.elapsed() >= 1200) c.signal.abort();
+        return { detections: c.elapsed() < 900 ? [] : [c.face, c.face] };
+    };
+    await assert.rejects(c.context.captureSequence(c.options), { name: 'AbortError' });
+    assert.ok(c.hints.includes('Face a light and move inside the oval.'));
+    assert.ok(c.hints.includes('Keep only one face inside the oval.'));
+    assert.ok(readings.length > 1 && readings.every(values => values.length === 0));
+    assert.equal(c.encoded(), 0);
+});
+
 test('continuous autofocus is capability checked and cannot block capture when unsupported', async () => {
     const c = camera();
     c.context.setTimeout = () => 1;
@@ -605,6 +640,23 @@ test('inner-skin metering and adaptive low-light limits tolerate dark bangs/hair
     assert.equal(bangsResult.state, 'valid');
     assert.equal(bangsResult.code, undefined);
 
+    const original = c.context.inspectFace(canvas, { getImageData: () => ({ data: baseData }) }, c.face);
+    assert.equal(bangsResult.faceLuma, original.faceLuma);
+    assert.equal(bangsResult.quality, original.quality, 'edges around a new haircut must not win frame selection');
+
+    const sideLit = new Uint8ClampedArray(baseData);
+    for (let y = 96; y < 144; y++) {
+        for (let x = 45; x < 195; x++) {
+            const i = (y * 240 + x) * 4;
+            const value = sideLit[i] + (x < 120 ? -55 : 55);
+            sideLit[i] = sideLit[i + 1] = sideLit[i + 2] = value;
+        }
+    }
+    const uneven = c.context.inspectFace(canvas, { getImageData: () => ({ data: sideLit }) }, c.face);
+    assert.equal(uneven.state, 'valid');
+    assert.ok(uneven.sideDifference > 90);
+    assert.ok(original.quality > uneven.quality, 'prefer even exposure over deep side shadows');
+
     // 2. Dim sharp face (brightness ~46, realistic facial contrast ~19) passes liveness low-light limits cleanly.
     const dimSharp = new Uint8ClampedArray(240 * 240 * 4);
     for (let r = 0; r < 240; r++) {
@@ -665,6 +717,12 @@ test('camera quality and speed profiles adapt canvas resolution, soft optics, st
     assert.equal(fastFhd.resolutionTier, 'fhd');
     assert.equal(fastFhd.opticsTier, 'crisp');
     assert.equal(fastFhd.speedTier, 'fast');
+
+    const reviewProfile = context.detectCameraQualityProfile({ width: 720, height: 1280, analysisMs: 85 });
+    const reviewLimits = context.resolveCaptureLimits(context.captureQuality, { cameraProfile: reviewProfile });
+    const portrait = {};
+    context.drawPreview({ videoWidth: 720, videoHeight: 1280 }, portrait, { drawImage() {} }, reviewLimits);
+    assert.deepEqual(portrait, { width: 720, height: 1280 });
 
     const slowLimits = context.resolveCaptureLimits(context.captureQuality, { livenessMode: true, cameraProfile: slowVga });
     const fastLimits = context.resolveCaptureLimits(context.captureQuality, { livenessMode: true, cameraProfile: fastFhd });

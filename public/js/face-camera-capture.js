@@ -361,7 +361,13 @@
         let metrics = null;
         if (video) {
             try {
-                metrics = await waitForLiveVideo(video, stream, { timeoutMs, signal });
+                [metrics] = await Promise.all([
+                    waitForLiveVideo(video, stream, { timeoutMs, signal }),
+                    requestContinuousAutofocus(track),
+                ]);
+                if (signal?.aborted || disposed || track?.readyState !== 'live') {
+                    throw createCameraError('CAMERA_STREAM_INTERRUPTED', 'Camera startup was canceled.');
+                }
             } catch (err) {
                 dispose();
                 throw err;

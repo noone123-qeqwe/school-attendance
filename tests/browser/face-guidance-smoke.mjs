@@ -30,10 +30,14 @@ const page = `<!doctype html><meta charset="utf-8"><title>Face guidance test</ti
 <video id="video" muted autoplay playsinline style="width:100%;height:300px;object-fit:contain"></video>
 </div></main>
 <script>window.addEventListener('error', e => { window.__faceSmokeResult = { error: String(e.message || e.type) }; });</script>
+<script src="/camera-lighting.js"></script>
 <script type="module">
 const profile = new URL(location.href).searchParams.get('profile');
 const interactive = ['review', 'manual', 'abort-review'].includes(profile);
-const enrollment = profile === 'enroll';
+const enrollment = ['enroll', 'dim-enroll'].includes(profile);
+const dim = profile === 'dim-enroll' || profile === 'dim-login';
+const lighting = dim ? window.CameraLighting.mount(document.createElement('div')) : null;
+let peakBoost = 0;
 const constrained = ['low', 'throttled'].includes(profile);
 Object.defineProperty(navigator, 'hardwareConcurrency', { value: constrained ? 2 : 8 });
 Object.defineProperty(navigator, 'deviceMemory', { value: constrained ? 2 : 8 });
@@ -71,6 +75,19 @@ try {
       ctx.fillStyle = '#73706f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       const size = profile === 'manual' ? 980 : 900;
       ctx.drawImage(image, (canvas.width - size) / 2, (canvas.height - size) / 2, size, size);
+    } else if (dim) {
+      ctx.drawImage(image, 0, 0);
+      if (!enrollment) {
+        // Vary the hairline without covering the eyes.
+        ctx.fillStyle = '#201917'; ctx.beginPath();
+        ctx.ellipse(320, 166, 124, 60, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      // Synthetic camera response to the actual controller's fill signal.
+      const boost = lighting.getState().boost;
+      peakBoost = Math.max(peakBoost, boost);
+      ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, Math.max(.06, .75 - 1.5 * boost)) + ')';
+      ctx.fillRect(0, 0, 640, 640);
+      ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, 180, 640);
     } else ctx.drawImage(image, 0, 0);
     // Distinct test frames like a running camera. The drawing is never sent
     // to an account or used to assert that liveness has succeeded.
@@ -83,6 +100,7 @@ try {
   window.__faceSmokeStage = 'loading detector';
   detector = await mod.acquireDetector();
   window.__faceSmokeStage = 'capturing';
+  lighting?.start(stream, { video });
   const start = performance.now();
   const controller = new AbortController();
   let chunks = 0, reviews = 0, requested = false, confirmed = false, uiError = '';
@@ -114,6 +132,7 @@ try {
       poses: Array(enrollment ? 3 : 5).fill('front'), count: enrollment ? 3 : 5, asBlobs: enrollment,
       controlsAfter: interactive || enrollment ? video.parentElement : null,
       signal: controller.signal, expiresIn: 30, startedAt: start,
+      lighting, livenessMode: dim, countdownMs: dim && enrollment ? 1800 : undefined,
       onGuide: (message, state) => { lastGuide = message; lastState = state; },
       onProgress: count => {
         progress.push(count);
@@ -127,7 +146,7 @@ try {
         (enrollment && !frames.every(f => f instanceof Blob))) throw new Error(uiError || 'Incomplete capture or review');
     window.__faceSmokeResult = { profile, frames: frames.length, elapsedMs: Math.round(performance.now() - start),
       diagnostics: mod.getFaceGuidanceDiagnostics(), quality: mod.getFaceCaptureDiagnostics(),
-      lastGuide, lastState, resets, progress, thermalReads, lastThermalStatus };
+      lastGuide, lastState, resets, progress, thermalReads, lastThermalStatus, peakBoost };
   } catch (error) {
     if (['cancel', 'abort-review', 'outside-oval', 'blurry'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
         !chunks && !uiError && !document.querySelector('.face-sample-controls,.face-sample-preview')) {
@@ -138,7 +157,7 @@ try {
 } catch (error) {
   window.__faceSmokeResult = { profile, error: String(error), lastGuide, quality: mod?.getFaceCaptureDiagnostics() };
 } finally {
-  clearInterval(uiTimer); clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); mod?.disposeDetector();
+  lighting?.stop(); clearInterval(uiTimer); clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); mod?.disposeDetector();
 }
 </script>`;
 
@@ -168,6 +187,7 @@ const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://127.0.0.1').pathname;
     if (path === '/face-guidance-smoke') { res.setHeader('Content-Type', 'text/html'); res.end(page); }
     else if (path === '/controls.css') { res.setHeader('Content-Type', 'text/css'); res.end(readFileSync(resolve(root, 'public/css/face-sample-controls.css'))); }
+    else if (path === '/camera-lighting.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(readFileSync(resolve(root, 'public/js/camera-lighting.js'))); }
     else if (path === '/guidance.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(guidance); }
     else if (path === '/guidance-baseline.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(baselineGuidance); }
     else if (path === '/synthetic-face.png') { res.setHeader('Content-Type', 'image/png'); res.end(drawing.stdout); }
@@ -237,7 +257,7 @@ try {
         const file = join(profileDir, 'DevToolsActivePort');
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
-    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'outside-oval', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
+    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'dim-enroll', 'dim-login', 'outside-oval', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
         const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
         const result = await evaluate(target.webSocketDebuggerUrl, url, profile === 'throttled' ? 4 : 1);
@@ -250,7 +270,8 @@ try {
             : profile === 'blurry' ? result.cancelled && result.progress?.length === 0 && result.quality?.singleFace > 0
                 && result.quality?.status === 'IMAGE_TOO_BLURRY'
                 && result.lastGuide === 'Image is blurry. Please adjust your position.'
-            : result.frames === (profile === 'enroll' ? 3 : 5) && result.diagnostics?.completed === 1 &&
+            : result.frames === (['enroll', 'dim-enroll'].includes(profile) ? 3 : 5) && result.diagnostics?.completed === 1 &&
+                (!profile.startsWith('dim-') || (result.peakBoost > 0 && result.elapsedMs >= 3500 && result.quality?.landmarks === 'checked')) &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
                 (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3));
         if (result.error || !passed) {

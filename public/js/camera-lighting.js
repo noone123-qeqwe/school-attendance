@@ -17,6 +17,8 @@
     const SAMPLE_HEIGHT = 48;
     const INITIAL_SAMPLE_DELAY_MS = 120;
     const SAMPLE_INTERVAL_MS = 320;
+    const DARK_START_INTERVAL_MS = 180;
+    const FACE_READING_TTL_MS = 450;
     const WARMUP_MS = 1000;
     const MAX_WARMUP_BLANK_FRAMES = 3;
 
@@ -398,6 +400,8 @@
         let warmUpStartedAt = 0;
         let blankFrames = 0;
         let lastVideoTime = -1;
+        let faceReading = null;
+        let meteringFace = false;
         let lastHardwareApplyAt = 0;
         let lastNativeApplyAt = 0;
 
@@ -665,6 +669,14 @@
             return null;
         }
 
+        // Only retain two scalar readings from a single aligned face, for one tick.
+        function observeFace(luma, highlightRatio) {
+            faceReading = null;
+            if (!track || locked || suspended || doc.hidden || !Number.isFinite(luma) || luma < 0 || luma > 255
+                || !Number.isFinite(highlightRatio) || highlightRatio < 0 || highlightRatio > 1) return;
+            faceReading = { luma, highlightRatio, fromFace: true, at: currentTimeMs() };
+        }
+
         function captureSample() {
             const video = resolveVideo();
             if (!video) return null;
@@ -675,6 +687,16 @@
 
             const currentTime = typeof video.currentTime === 'number' ? video.currentTime : 0;
             if (currentTime > 0 && currentTime === lastVideoTime) return null;
+
+            if (faceReading) {
+                const reading = faceReading;
+                faceReading = null;
+                const age = currentTimeMs() - reading.at;
+                if (age >= 0 && age <= FACE_READING_TTL_MS) {
+                    lastVideoTime = currentTime;
+                    return reading;
+                }
+            }
 
             if (!sampleCanvas) {
                 sampleCanvas = doc.createElement('canvas');
@@ -934,7 +956,11 @@
                 sampleTimer = null;
                 if (!track || session !== epoch || suspended || doc.hidden) return;
                 tick();
-                scheduleSample(SAMPLE_INTERVAL_MS);
+                // Settle a dim preview quickly, then return to the usual cadence.
+                // Hardware updates retain their independent rate limit.
+                const darkStart = currentTimeMs() - warmUpStartedAt < WARMUP_MS
+                    && controller.boost > 0 && controller.boost < .45 && controller.smoothedLuma < ACTIVATE_LUMA;
+                scheduleSample(darkStart ? DARK_START_INTERVAL_MS : SAMPLE_INTERVAL_MS);
             }, delay);
         }
 
@@ -953,6 +979,13 @@
             }
             blankFrames = 0;
 
+            // A bright window can dominate the scene estimate. Start smoothing
+            // afresh when the face is located, preserving the boost and slew limits.
+            if (sample.fromFace && !meteringFace) {
+                controller.smoothedLuma = null;
+                controller.smoothedHighlights = null;
+            }
+            meteringFace = Boolean(sample.fromFace);
             controller = stepController(controller, sample);
             const allocation = buildCurrentAllocation();
             syncVisuals(allocation, false);
@@ -960,6 +993,8 @@
         }
 
         function suspend() {
+            faceReading = null;
+            meteringFace = false;
             suspended = true;
             clearTimers();
             setFillOpacity(0, true);
@@ -980,6 +1015,8 @@
         }
 
         function turnOff() {
+            faceReading = null;
+            meteringFace = false;
             controller = createInitialController();
             setFillOpacity(0, true);
             releaseNativeBrightness();
@@ -991,6 +1028,8 @@
         }
 
         function stop() {
+            faceReading = null;
+            meteringFace = false;
             const previous = track;
             const base = originalConstraints;
             const restore = {};
@@ -1122,8 +1161,10 @@
             },
             stop,
             turnOff,
+            observeFace,
             lock(value) {
                 locked = Boolean(value);
+                if (locked) faceReading = null;
             },
             async settle() {
                 let current;

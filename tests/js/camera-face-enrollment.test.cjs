@@ -354,7 +354,7 @@ test('local live mode captures once with blink prompts, submits the reviewed sam
     assert.equal(h.captureCalls.length, 1);
     assert.equal(h.captureCalls[0].livenessMode, true, 'Local live Step 1 capture must use blink/liveness prompts');
     assert.equal(h.captureCalls[0].allowManual, false, 'Local live Step 1 capture must disable manual capture');
-    assert.equal(h.captureCalls[0].countdownMs, 2400);
+    assert.equal(h.captureCalls[0].countdownMs, 1800);
     assert.equal(h.lightingStartCalls[0].stage, h.elementsById.get('cameraFaceStage'));
 
     // Step 2 -> Step 3: Tap "Register face" -> submits the SAME reviewed samples (no second capture) and fails
