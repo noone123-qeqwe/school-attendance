@@ -42,11 +42,11 @@
 
             <!-- Live Upload / Status Overlay -->
             <div class="ppm-status-overlay d-none" id="ppmStatusOverlay" aria-live="polite">
-                <div class="ppm-status-spinner spinner-border text-warning" role="status" id="ppmStatusSpinner">
+                <div class="ppm-status-spinner ppm-inline-spinner" role="status" id="ppmStatusSpinner">
                     <span class="visually-hidden">Loading...</span>
                 </div>
-                <i class="bi bi-check-circle-fill text-success fs-2 d-none" id="ppmStatusSuccess" aria-hidden="true"></i>
-                <i class="bi bi-exclamation-circle-fill text-danger fs-2 d-none" id="ppmStatusError" aria-hidden="true"></i>
+                <i class="bi bi-check-circle-fill ppm-status-success-icon fs-2 d-none" id="ppmStatusSuccess" aria-hidden="true"></i>
+                <i class="bi bi-exclamation-circle-fill ppm-status-error-icon fs-2 d-none" id="ppmStatusError" aria-hidden="true"></i>
                 <span class="ppm-status-text mt-1" id="ppmStatusText">Updating...</span>
             </div>
         </div>
@@ -85,7 +85,7 @@
     @if($showMeta && $user)
         <div class="ppm-meta mt-2">
             <div class="ppm-name fw-bold">{{ $user->name }}</div>
-            <div class="ppm-sub text-muted small">{{ $user->student_number ?? $user->email }}</div>
+            <div class="ppm-sub small">{{ $user->student_number ?? $user->email }}</div>
         </div>
     @endif
 </div>
@@ -95,75 +95,103 @@
 <!-- ========================================== -->
 <div class="modal fade ppm-modal" id="ppmPreviewModal" tabindex="-1" aria-labelledby="ppmPreviewModalTitle" aria-hidden="true" role="dialog">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content ppm-modal-card p-3">
-            <div class="modal-header border-0 pb-1 justify-content-between">
-                <h5 class="fs-6 fw-bold text-light mb-0 d-flex align-items-center gap-2" id="ppmPreviewModalTitle">
-                    <i class="bi bi-person-bounding-box text-warning" aria-hidden="true"></i> Preview Profile Picture
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-content ppm-modal-card">
+            <div class="ppm-modal-head">
+                <div class="ppm-modal-head-left">
+                    <span class="ppm-modal-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 8V6a2 2 0 0 1 2-2h2"></path>
+                            <path d="M16 4h2a2 2 0 0 1 2 2v2"></path>
+                            <path d="M20 16v2a2 2 0 0 1-2 2h-2"></path>
+                            <path d="M8 20H6a2 2 0 0 1-2-2v-2"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                            <path d="M7.5 17.5a5 5 0 0 1 9 0"></path>
+                        </svg>
+                    </span>
+                    <div class="ppm-modal-title-wrap">
+                        <h5 class="ppm-modal-title" id="ppmPreviewModalTitle">Preview Profile Picture</h5>
+                        <p class="ppm-modal-subtitle">Drag to reposition &bull; Pinch or slide to zoom</p>
+                    </div>
+                </div>
+                <button type="button" class="ppm-modal-close" id="ppmClosePreviewBtn" data-bs-dismiss="modal" aria-label="Close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
-            <div class="modal-body p-3 text-center">
-                <p class="small text-muted mb-2">Adjust and position your profile picture before saving.</p>
-                
-                <!-- Interactive Crop Viewport (Circular ring matching avatar styling) -->
-                <div class="ppm-crop-container mx-auto mb-2" id="ppmCropContainer">
-                    <div class="ppm-crop-viewport" id="ppmCropViewport" tabindex="0" title="Drag to position photo" role="region" aria-label="Profile picture crop area">
-                        <img id="ppmPreviewImg" src="{{ $avatarUrl }}" alt="Selected Photo Preview" class="ppm-crop-img" draggable="false">
-                        <div class="ppm-crop-overlay-ring"></div>
-                        <div class="ppm-crop-guideline ppm-crop-guide-h"></div>
-                        <div class="ppm-crop-guideline ppm-crop-guide-v"></div>
-                    </div>
-                </div>
 
-                <!-- Position & Zoom Controls Bar -->
-                <div class="ppm-crop-controls d-flex flex-column align-items-center mb-2">
-                    <div class="ppm-crop-hint mb-2 d-flex align-items-center justify-content-center gap-1">
-                        <i class="bi bi-arrows-move text-warning" aria-hidden="true"></i>
-                        <span>Drag photo to position &bull; Pinch or scroll to zoom</span>
-                    </div>
-                    
-                    <div class="d-flex align-items-center justify-content-center gap-2 w-100" style="max-width: 280px;">
-                        <button type="button" class="ppm-zoom-btn" id="ppmZoomOutBtn" title="Zoom out" aria-label="Zoom out">
-                            <i class="bi bi-dash" aria-hidden="true"></i>
-                        </button>
-                        <div class="flex-grow-1 d-flex align-items-center px-1">
-                            <input type="range" class="form-range ppm-zoom-range w-100" id="ppmZoomSlider" min="1" max="4" step="0.01" value="1" aria-label="Zoom level">
+            <div class="ppm-modal-body">
+                <!-- Recessed Studio Stage -->
+                <div class="ppm-crop-stage">
+                    <div class="ppm-crop-container" id="ppmCropContainer">
+                        <div class="ppm-crop-viewport" id="ppmCropViewport" tabindex="0" title="Drag to position photo" role="region" aria-label="Profile picture crop area">
+                            <img id="ppmPreviewImg" src="{{ $avatarUrl }}" alt="Selected Photo Preview" class="ppm-crop-img" draggable="false">
+                            <div class="ppm-crop-overlay-ring"></div>
+                            <div class="ppm-crop-guideline ppm-crop-guide-h"></div>
+                            <div class="ppm-crop-guideline ppm-crop-guide-v"></div>
                         </div>
-                        <button type="button" class="ppm-zoom-btn" id="ppmZoomInBtn" title="Zoom in" aria-label="Zoom in">
-                            <i class="bi bi-plus" aria-hidden="true"></i>
-                        </button>
-                        <button type="button" class="ppm-zoom-btn ppm-reset-btn ms-1" id="ppmResetCropBtn" title="Reset position & zoom" aria-label="Reset crop">
-                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                        </button>
+                    </div>
+
+                    <div class="ppm-stage-meta">
+                        <span class="ppm-preview-file-info" id="ppmPreviewDetails">photo.jpg &bull; 1.2 MB</span>
+                        <span class="ppm-zoom-readout" id="ppmZoomValue" aria-live="off">1.0&times;</span>
                     </div>
                 </div>
 
-                <!-- File details tag -->
-                <div class="ppm-preview-file-info badge border text-muted mb-2 px-3 py-2" id="ppmPreviewDetails" style="background: rgba(255,255,255,0.05); border-color: rgba(207,164,111,0.2) !important;">
-                    photo.jpg • 1.2 MB
-                </div>
-
-                <div class="small text-muted mt-1" style="font-size: 0.76rem;">
-                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Your photo will be cropped to a clean square avatar.
+                <!-- Unified Zoom & Reset Toolbar -->
+                <div class="ppm-zoom-toolbar" role="group" aria-label="Zoom and crop controls">
+                    <button type="button" class="ppm-zoom-btn" id="ppmZoomOutBtn" title="Zoom out" aria-label="Zoom out">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                    <div class="ppm-zoom-track-wrap">
+                        <input type="range" class="ppm-zoom-range" id="ppmZoomSlider" min="1" max="4" step="0.01" value="1" aria-label="Zoom level">
+                    </div>
+                    <button type="button" class="ppm-zoom-btn" id="ppmZoomInBtn" title="Zoom in" aria-label="Zoom in">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                    <span class="ppm-zoom-divider" aria-hidden="true"></span>
+                    <button type="button" class="ppm-zoom-btn ppm-reset-btn" id="ppmResetCropBtn" title="Reset position and zoom" aria-label="Reset crop">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                        </svg>
+                        <span>Reset</span>
+                    </button>
                 </div>
 
                 @if($faceEnrollmentEnabled)
-                    <div class="alert alert-info mt-3 mb-0 py-2 small text-start" role="note">
-                        <strong>Profile display avatar:</strong> this photo is used for your portal profile avatar. Classroom attendance face verification uses a separate encrypted 3-pose enrollment under <strong>Settings → Biometrics</strong>.
+                    <div class="ppm-notice" role="note">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="16" x2="12" y2="12"></line>
+                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                        </svg>
+                        <div><strong>Display avatar only:</strong> Classroom attendance face verification uses your separate encrypted scan in <strong>Settings &rarr; Biometrics</strong>.</div>
                     </div>
                 @endif
-                
-                <div class="alert alert-danger d-none mt-3 py-2 small" id="ppmPreviewError" role="alert"></div>
+
+                <div class="ppm-error-banner d-none" id="ppmPreviewError" role="alert"></div>
             </div>
-            <div class="modal-footer border-0 pt-0 d-flex gap-2 justify-content-center">
-                <button type="button" class="btn ppm-btn-secondary px-3 flex-grow-1" data-bs-dismiss="modal" id="ppmCancelPreviewBtn">
+
+            <div class="ppm-modal-foot">
+                <button type="button" class="ppm-btn-secondary" data-bs-dismiss="modal" id="ppmCancelPreviewBtn">
                     Cancel
                 </button>
-                <button type="button" class="btn ppm-btn-confirm-save px-3 flex-grow-1" id="ppmConfirmSaveBtn">
-                    <span class="ppm-save-btn-content d-inline-flex align-items-center justify-content-center gap-1">
-                        <i class="bi bi-check2-circle" aria-hidden="true"></i> Confirm &amp; Save
+                <button type="button" class="ppm-btn-confirm-save" id="ppmConfirmSaveBtn">
+                    <span class="ppm-save-btn-content">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                        <span>Confirm &amp; Save</span>
                     </span>
-                    <span class="ppm-save-spinner spinner-border spinner-border-sm d-none" role="status"></span>
+                    <span class="ppm-save-spinner ppm-inline-spinner d-none" role="status" aria-label="Saving"></span>
                 </button>
             </div>
         </div>
@@ -174,23 +202,29 @@
 <!-- REMOVE CONFIRMATION MODAL                  -->
 <!-- ========================================== -->
 <div class="modal fade ppm-modal" id="ppmRemoveConfirmModal" tabindex="-1" aria-labelledby="ppmRemoveModalTitle" aria-hidden="true" role="dialog">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content ppm-modal-card text-center p-3">
-            <div class="modal-body p-2">
-                <div class="ppm-delete-icon-circle mx-auto mb-3">
-                    <i class="bi bi-trash3-fill text-danger fs-3" aria-hidden="true"></i>
+    <div class="modal-dialog modal-dialog-centered modal-sm ppm-modal-dialog-sm">
+        <div class="modal-content ppm-modal-card ppm-modal-card--compact">
+            <div class="ppm-remove-body">
+                <div class="ppm-delete-icon-circle" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                        <path d="M10 11v6"></path>
+                        <path d="M14 11v6"></path>
+                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                    </svg>
                 </div>
-                <h5 class="fs-6 fw-bold text-light mb-1" id="ppmRemoveModalTitle">Remove Profile Picture?</h5>
-                <p class="small text-muted mb-4">Your picture will be removed and restored to your default initials avatar.</p>
-                <div class="d-flex gap-2 justify-content-center">
-                    <button type="button" class="btn ppm-btn-secondary px-3 w-50" data-bs-dismiss="modal" id="ppmCancelRemoveBtn">
-                        Cancel
-                    </button>
-                    <button type="button" class="btn btn-danger px-3 w-50" id="ppmConfirmRemoveBtn">
-                        <span class="ppm-remove-btn-text">Remove</span>
-                        <span class="ppm-remove-spinner spinner-border spinner-border-sm d-none" role="status"></span>
-                    </button>
-                </div>
+                <h5 class="ppm-remove-title" id="ppmRemoveModalTitle">Remove Profile Picture?</h5>
+                <p class="ppm-remove-desc">Your photo will be removed and your default initials medallion will be restored.</p>
+            </div>
+            <div class="ppm-modal-foot ppm-modal-foot--equal">
+                <button type="button" class="ppm-btn-secondary" data-bs-dismiss="modal" id="ppmCancelRemoveBtn">
+                    Cancel
+                </button>
+                <button type="button" class="ppm-btn-danger-confirm" id="ppmConfirmRemoveBtn">
+                    <span class="ppm-remove-btn-text">Remove</span>
+                    <span class="ppm-remove-spinner ppm-inline-spinner d-none" role="status" aria-label="Removing"></span>
+                </button>
             </div>
         </div>
     </div>
@@ -198,7 +232,7 @@
 
 <!-- Floating Toast Notification -->
 <div id="ppmToast" class="ppm-toast d-none" role="status" aria-live="polite">
-    <i class="bi bi-check-circle-fill ppm-toast-icon me-2 text-success" aria-hidden="true"></i>
+    <i class="bi bi-check-circle-fill ppm-toast-icon me-2" aria-hidden="true"></i>
     <span id="ppmToastMessage">Profile picture updated</span>
 </div>
 
@@ -244,6 +278,20 @@
         return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || routes.csrf;
     }
 
+    function updateZoomReadout() {
+        const readout = document.getElementById('ppmZoomValue');
+        if (readout) {
+            readout.textContent = cropper.zoom.toFixed(1) + '\u00d7';
+        }
+        const resetBtn = document.getElementById('ppmResetCropBtn');
+        if (resetBtn) {
+            const isModified = Math.abs(cropper.zoom - 1) > 0.01
+                || Math.abs(cropper.posX) > 1
+                || Math.abs(cropper.posY) > 1;
+            resetBtn.classList.toggle('is-modified', isModified);
+        }
+    }
+
     function cropperSetZoom(newZoom) {
         const clampedZoom = Math.max(cropper.minZoom, Math.min(cropper.maxZoom, newZoom));
         cropper.zoom = clampedZoom;
@@ -254,6 +302,7 @@
         }
 
         clampAndApplyTransform();
+        updateZoomReadout();
     }
 
     function cropperReset() {
@@ -265,6 +314,7 @@
         if (slider) slider.value = '1';
 
         clampAndApplyTransform();
+        updateZoomReadout();
     }
 
     function clampAndApplyTransform() {
@@ -286,6 +336,7 @@
         previewImg.style.width = Math.round(curW) + 'px';
         previewImg.style.height = Math.round(curH) + 'px';
         previewImg.style.transform = 'translate(-50%, -50%) translate(' + Math.round(cropper.posX) + 'px, ' + Math.round(cropper.posY) + 'px)';
+        updateZoomReadout();
     }
 
     function initCropper(dataUrl, callback) {
@@ -318,6 +369,7 @@
             }
 
             clampAndApplyTransform();
+            updateZoomReadout();
 
             if (typeof callback === 'function') callback();
         };
@@ -827,9 +879,12 @@
         const icon = toast ? toast.querySelector('.ppm-toast-icon') : null;
         if (!toast || !text) return;
 
+        const isError = type === 'error';
         text.textContent = message;
+        toast.classList.toggle('is-error', isError);
+        toast.classList.toggle('is-success', !isError);
         if (icon) {
-            icon.className = 'ppm-toast-icon me-2 ' + (type === 'error' ? 'bi bi-exclamation-circle-fill text-danger' : 'bi bi-check-circle-fill text-success');
+            icon.className = 'ppm-toast-icon me-2 ' + (isError ? 'bi bi-exclamation-circle-fill' : 'bi bi-check-circle-fill');
         }
 
         toast.classList.remove('d-none');
@@ -900,10 +955,9 @@
             cancelPreviewBtn.addEventListener('click', ppmCancelPreview);
         }
 
-        const modalCloseBtn = document.querySelector('#ppmPreviewModal .btn-close');
-        if (modalCloseBtn) {
-            modalCloseBtn.addEventListener('click', ppmCancelPreview);
-        }
+        document.querySelectorAll('#ppmClosePreviewBtn, #ppmPreviewModal .ppm-modal-close, #ppmPreviewModal .btn-close').forEach(btn => {
+            btn.addEventListener('click', ppmCancelPreview);
+        });
 
         const removeBtn = document.getElementById('ppmRemoveBtn');
         if (removeBtn) {
@@ -919,6 +973,25 @@
         if (cancelRemoveBtn) {
             cancelRemoveBtn.addEventListener('click', ppmCloseRemoveModal);
         }
+
+        // Safe backdrop dismissal: only close if both pointerdown and click landed directly on the backdrop.
+        [
+            ['ppmPreviewModal', () => !state.isUploading && ppmCancelPreview()],
+            ['ppmRemoveConfirmModal', () => ppmCloseRemoveModal()],
+        ].forEach(([modalId, onClose]) => {
+            const modalEl = document.getElementById(modalId);
+            if (!modalEl) return;
+            let pointerDownOnBackdrop = false;
+            modalEl.addEventListener('pointerdown', (e) => {
+                pointerDownOnBackdrop = (e.target === modalEl);
+            });
+            modalEl.addEventListener('click', (e) => {
+                if (pointerDownOnBackdrop && e.target === modalEl) {
+                    onClose();
+                }
+                pointerDownOnBackdrop = false;
+            });
+        });
     }
 
     // Attach all interactive cropper handlers (drag, pinch, wheel, keyboard, buttons, slider)
