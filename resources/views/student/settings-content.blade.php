@@ -1,3 +1,7 @@
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/biometric-art.css') }}?v={{ filemtime(public_path('css/biometric-art.css')) }}">
+@endpush
+
 @php
     $prefs = $user->notification_preferences ?? ['in_app' => true, 'email' => true];
     $linkedParentsCount = isset($linkedParents) ? $linkedParents->count() : 0;
@@ -401,7 +405,7 @@
         <div class="sf-settings-head">
             <h2>Biometrics</h2>
             <span class="sf-pill {{ $activeBioCount > 0 ? 'is-emerald' : '' }}">{{ $activeBioCount }} of 2 active</span>
-            <p>Choose how you verify your identity for sign-in and attendance.</p>
+            <p>Manage how you sign in and verify attendance.</p>
         </div>
 
         <div class="sf-bio-grid" id="studentBiometricChoices">
@@ -412,7 +416,7 @@
                             {{ $activePasskeysCount ? $activePasskeysCount . ' registered' : 'Not registered' }}
                         </span>
                         <h3>Fingerprint &amp; Device Unlock</h3>
-                        <p>Use your fingerprint or another unlock method on this device.</p>
+                        <p>Sign in with your fingerprint or screen lock.</p>
                     </div>
                     <x-biometric-art method="fingerprint" />
                 </div>
@@ -441,7 +445,7 @@
                             {{ $hasFace ? 'Enrolled' : 'Not enrolled' }}
                         </span>
                         <h3>Face Verification</h3>
-                        <p>Use a live face scan for sign-in, attendance and Peer Snap verification.</p>
+                        <p>Use a live scan for sign-in, attendance and Peer Snap.</p>
                     </div>
                     <x-biometric-art method="face" />
                 </div>

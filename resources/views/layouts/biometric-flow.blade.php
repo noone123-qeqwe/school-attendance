@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" integrity="sha384-4LISF5TTJX/fLmGSxO53rV4miRxdg84mZsxmO8Rx5jGtp/LbrixFETvWa5a6sESd" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/student-frontend.css') }}?v={{ filemtime(public_path('css/student-frontend.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/biometric-art.css') }}?v={{ filemtime(public_path('css/biometric-art.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/biometric-flow.css') }}?v={{ filemtime(public_path('css/biometric-flow.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/face-capture-feedback.css') }}?v={{ filemtime(public_path('css/face-capture-feedback.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/password-toggle.css') }}?v={{ filemtime(public_path('css/password-toggle.css')) }}">
@@ -33,9 +34,9 @@
 <body class="sf-body biometric-flow-page @yield('pageClass')">
     <main class="biometric-flow" aria-label="Biometric Verification">
         <div class="biometric-flow-topbar">
-            <a class="bio-back" href="{{ route('settings') }}#tab-biometrics" title="Back to Biometrics">
+            <a class="bio-back" href="{{ route('settings') }}#tab-biometrics" aria-label="Back to Biometrics">
                 <x-back-arrow />
-                <span>Back to Biometrics</span>
+                <span>Biometrics</span>
             </a>
             @yield('biometricStatus')
         </div>

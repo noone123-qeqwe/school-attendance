@@ -106,7 +106,14 @@ html.oc-vh-locked body.biometric-flow-page {
     width: min(80%, 336px);
 }
 .bio-sensor-pad.is-unsupported { opacity: .55; filter: grayscale(.7); }
-.bio-visual:has([data-complete="true"]:last-child) .bio-art { color: var(--sf-emerald); }
+/* Show a confirmation only after the registration script reports a successful save. */
+:is([data-view="bioSuccessView"], [data-phase="saved"]) .bio-art {
+    color: #75deb4;
+    background: radial-gradient(circle, #34d39929, transparent 70%);
+}
+:is([data-view="bioSuccessView"], [data-phase="saved"]) .bio-confirm-mark { opacity: 1; }
+:is([data-view="bioSuccessView"], [data-phase="saved"]) .bio-art img { visibility: hidden; }
+#bioDeviceSetup[data-view="bioSuccessView"] .bio-panel { text-align: center; }
 
 .bio-state-pill, .bio-prompt-label {
     display: inline-flex;
@@ -154,8 +161,25 @@ html.oc-vh-locked body.biometric-flow-page {
     padding: 22px clamp(24px, 3vw, 40px);
     border-top: 1px solid var(--bio-line);
     background: #130a0e80;
+    --step-index: 0;
 }
 
+.bio-steps:has(li:nth-child(2)[aria-current]) { --step-index: 1; }
+.bio-steps:has(li:nth-child(3)[aria-current]) { --step-index: 2; }
+.bio-steps::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    width: calc(100% / 3);
+    height: 2px;
+    background: var(--bio-accent);
+    transform: translateX(calc(var(--step-index) * 100%));
+}
+.bio-steps:has(li:last-child[data-complete="true"])::after {
+    background: var(--sf-emerald);
+    transform-origin: left;
+    transform: scaleX(3);
+}
 .bio-steps li {
     display: flex;
     align-items: center;
@@ -213,62 +237,47 @@ html.oc-vh-locked body.biometric-flow-page {
 
 .bio-panel :is(h1, h2) {
     font-size: clamp(27px, 2.5vw, 34px);
-    letter-spacing: -.045em;
-    font-weight: 660;
+    letter-spacing: -.035em;
+    font-weight: 700;
     line-height: 1.14;
     text-wrap: balance;
 }
 
 .bio-enrollment-summary {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 15px;
+    gap: 14px;
     margin: 16px 0;
-    padding: 10px 12px;
-    border: 1px solid var(--bio-line);
-    border-radius: 14px;
-    background: #ffffff04;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--bio-line);
 }
 .bio-enrollment-photo {
-    position: relative;
     display: grid;
-    grid-template-rows: minmax(0, 1fr);
     place-items: center;
-    width: 72px;
-    height: 68px;
+    width: 52px;
+    aspect-ratio: 1;
+    border: 1px solid var(--bio-line);
+    border-radius: 14px;
+    background: #120b0e;
     overflow: hidden;
-    border: 1px solid #ffffff20;
-    border-radius: 11px;
-    background: #150d10;
+    color: var(--bio-soft);
+    font-size: 22px;
 }
-.bio-enrollment-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.bio-enrollment-photo img[hidden] { display: none; }
-.bio-enrollment-photo-empty,
-.bio-enrollment-photo-fallback {
+.bio-enrollment-photo img { display: block; width: 100%; height: 52px; object-fit: contain; }
+.bio-enrollment-meta {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-    border: none;
-    gap: 3px;
-    padding: 3px;
-    color: #d3bdc3;
-    text-align: center;
-    font-size: 10px;
-    line-height: 1.25;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    line-height: 1.45;
+    font-size: 13px;
+    color: var(--bio-soft);
 }
-.bio-enrollment-photo-empty i,
-.bio-enrollment-photo-fallback i { font-size: 21px; color: #d3bdc3; }
-.bio-enrollment-photo-fallback[hidden] { display: none; }
-.bio-enrollment-meta { min-width: 0; display: grid; justify-items: start; gap: 4px; }
-.bio-enrollment-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.bio-enrollment-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
 .bio-enrollment-status.is-enrolled { color: #81d6b0; }
-.bio-enrollment-status.is-empty { color: #c3adb4; }
-.bio-enrollment-date-label { margin-top: 3px; color: #b7a4a9; font-size: 11px; }
-.bio-enrollment-date { color: #f4e9ec; font-size: 14px; font-weight: 650; }
+.bio-enrollment-meta p, .bio-enrollment-date-label { flex-basis: 100%; }
+.bio-enrollment-date { font-size: 12px; }
 
 .bio-intro {
     font-size: 15px;
@@ -301,12 +310,6 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 .biometric-flow-status:empty { display: none; }
 .bio-notice { color: #f1c7a3; }
-.bio-prep .bio-notice {
-    margin: 12px 0;
-    padding-left: 12px;
-    border-left: 2px solid #f1c7a385;
-    font-size: 13px;
-}
 .bio-notice a { text-decoration: underline; text-underline-offset: 3px; }
 .bio-privacy-note {
     font-size: 12.5px;
@@ -649,7 +652,7 @@ html.oc-vh-locked body.biometric-flow-page {
     .bio-steps { padding: 14px clamp(14px, 5vw, 32px); }
     .bio-steps span { width: 22px; font-size: 11px; }
     .bio-steps [data-complete="true"] span { font-size: 0; }
-    .bio-enrollment-summary { margin: 12px 0; padding: 8px 10px; gap: 12px; }
+    .bio-enrollment-summary { margin: 14px 0; padding-bottom: 14px; gap: 12px; }
     .bio-panel { padding: 20px 18px; }
     .bio-panel :is(h1, h2) { font-size: 26px; }
     .bio-intro { font-size: 14px; margin-top: 8px; line-height: 1.5; }
@@ -676,12 +679,13 @@ html.oc-vh-locked body.biometric-flow-page {
     .bio-panel { padding: 20px 16px; }
     .bio-steps { padding-inline: 18px; }
     .bio-steps li { gap: 4px; }
-    .bio-back span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+    .bio-back { font-size: 13px; gap: 6px; }
+    .bio-state-pill { font-size: 11px; padding-inline: 8px; }
 }
 
 /* Change the illustration only as the corresponding verification view changes. */
 @media (prefers-reduced-motion: no-preference) {
-    .bio-illustration img { animation: bio-reveal .55s ease-out; }
+    .bio-illustration img { animation: bio-reveal .32s ease-out; }
     .bio-illustration .bio-orbit { animation: bio-settle .9s cubic-bezier(.2,.75,.22,1); }
     #bioDeviceSetup[data-view="bioScanningView"] .bio-orbit,
     #cameraFaceEnrollment:is([data-phase="opening"], [data-phase="saving"]) .bio-orbit {
@@ -691,6 +695,12 @@ html.oc-vh-locked body.biometric-flow-page {
         transition: background-color .22s, border-color .22s, box-shadow .22s;
     }
     .bio-steps li::after { transition: background-size .28s ease-out; }
+    .bio-steps::after { transition: transform .33s cubic-bezier(.2,.7,.2,1), background-color .24s; }
+    .bio-illustration { transition: color .25s ease; }
+    :is([data-view="bioSuccessView"], [data-phase="saved"]) .bio-confirm-mark {
+        stroke-dasharray: 1;
+        animation: bio-check .42s .08s ease-out backwards;
+    }
     .bio-verify-stages [data-state="active"] .bio-stage-dot {
         animation: bio-stage-pulse 1.4s ease-in-out infinite;
     }
@@ -706,6 +716,7 @@ html.oc-vh-locked body.biometric-flow-page {
     .bio-back svg { transition: background-color .2s, transform .2s; }
     .bio-back:hover svg { transform: translateX(-3px); }
 }
+@keyframes bio-check { from { stroke-dashoffset: 1; } }
 @keyframes bio-reveal { from { opacity: 0; transform: translateY(6px); } }
 @keyframes bio-settle { from { opacity: 0; transform: rotate(-65deg); } }
 @keyframes bio-stage-pulse {

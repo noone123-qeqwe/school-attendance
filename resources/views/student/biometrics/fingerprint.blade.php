@@ -67,7 +67,6 @@
             </div>
         </div>
         <div id="bioSuccessView" style="display:none" role="status">
-            <i class="bi bi-check-circle bio-result" aria-hidden="true"></i>
             <h2 id="bioSuccessTitle">Device registered</h2>
             <p class="bio-intro" id="bioSuccessDesc">Use your registered device to sign in. Attendance rules still apply.</p>
             <div class="biometric-flow-actions">

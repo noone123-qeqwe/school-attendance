@@ -3604,12 +3604,14 @@ body.sf-gate-mode .sf-main-wrap {
     gap: 16px;
 }
 .sf-bio-card {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     gap: 16px;
     padding: 22px;
     background:
-        radial-gradient(ellipse 200px 180px at 90% 22%, #902d443d, transparent),
+        radial-gradient(ellipse 175px 160px at 86% 34%, #a33b5054, transparent),
         linear-gradient(125deg, #24151a, #180e12);
     border: 1px solid #f6c9bf29;
     border-radius: 20px;
@@ -3617,7 +3619,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 .sf-bio-method {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 32%;
+    grid-template-columns: minmax(0, 1fr) 35%;
     align-items: center;
     gap: 10px;
 }
@@ -3680,36 +3682,32 @@ body.sf-gate-mode .sf-main-wrap {
     color: #ffbfaf;
     text-decoration: none;
 }
-.sf-bio-action svg { flex: none; transform: rotate(180deg); }
+.sf-bio-action::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    border-radius: 20px;
+}
+.sf-bio-action svg {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+    border-radius: 50%;
+    background: #ffc1ad14;
+    transform: rotate(180deg);
+}
 .sf-bio-action:is(:hover, :focus-visible) { color: #ffe1d7; }
 .sf-bio-action:focus-visible { outline-offset: 4px; }
-.bio-art {
-    display: grid;
-    place-items: center;
-    width: min(100%, 152px);
-    aspect-ratio: 1;
-    justify-self: center;
-    pointer-events: none;
-    color: #ffa992;
-    background: radial-gradient(circle, #ff937428 0%, #ef585810 54%, transparent 70%);
-    mix-blend-mode: screen;
-}
-.bio-art > * { grid-area: 1 / 1; min-width: 0; }
-.bio-art svg { width: 100%; height: 100%; z-index: 1; }
-.bio-art img {
-    width: 80%;
-    height: auto;
-    mix-blend-mode: screen;
-    border-radius: 50%;
-}
-.bio-orbit { transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
-    .sf-bio-card { animation: sf-method-enter .36s ease-out backwards; transition: border-color .2s; }
-    .sf-bio-card + .sf-bio-card { animation-delay: .065s; }
-    .sf-bio-action svg { transition: transform .22s ease-out; }
+    .sf-bio-card { animation: sf-method-enter .28s ease-out backwards; transition: border-color .2s, transform .18s ease-out; }
+    .sf-bio-card + .sf-bio-card { animation-delay: .05s; }
+    .sf-bio-card:active { transform: scale(.985); }
+    .sf-bio-action svg { transition: transform .22s ease-out, background-color .22s; }
     .sf-bio-action:is(:hover, :focus-visible) svg { transform: translateX(4px) rotate(180deg); }
     .sf-bio-card:focus-within { border-color: #f6c9bf66; }
-    .sf-bio-action:active svg { transform: translateX(5px) rotate(180deg); }
+    .sf-bio-action:is(:hover, :focus-visible) svg { background-color: #ffc1ad26; }
     .bio-orbit { transition: transform .65s cubic-bezier(.2,.7,.2,1); }
     .sf-bio-card:focus-within .bio-orbit { transform: rotate(40deg); }
 }

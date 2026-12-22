@@ -1,0 +1,41 @@
+.bio-art {
+    display: grid;
+    place-items: center;
+    width: min(100%, 152px);
+    aspect-ratio: 1;
+    justify-self: center;
+    pointer-events: none;
+    color: #ffb9a7;
+    background: radial-gradient(circle, #ff937428 0%, #ef585810 54%, transparent 70%);
+    mix-blend-mode: screen;
+}
+.bio-art > * { grid-area: 1 / 1; min-width: 0; }
+.bio-art svg { width: 100%; height: 100%; z-index: 1; }
+.bio-art img {
+    width: 80%;
+    height: auto;
+    mix-blend-mode: screen;
+    border-radius: 50%;
+}
+.bio-orbit { transform-origin: center; }
+.bio-art[data-method="face"] img { width: 73%; }
+.bio-confirm-mark { opacity: 0; }
+
+/* Only settings and registration opt into shared artwork transitions. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    .bio-art[data-method="fingerprint"] { view-transition-name: enrollment-device; }
+    .bio-art[data-method="face"] { view-transition-name: enrollment-face; }
+    ::view-transition-group(enrollment-device),
+    ::view-transition-group(enrollment-face) {
+        animation-duration: .38s;
+        animation-timing-function: cubic-bezier(.2,.8,.2,1);
+    }
+    ::view-transition-old(root),
+    ::view-transition-new(root) { animation-duration: .14s; }
+    /* Let entry animations finish under the snapshot so they can't restart on arrival. */
+    :root:active-view-transition :is(.sf-bio-card, .bio-illustration img) {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}

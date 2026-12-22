@@ -64,12 +64,12 @@
                     <img src="{{ route('profile.face.enrollment.photo') }}" alt="Your enrolled face photo" width="88" height="104" data-face-photo>
                     <div class="bio-enrollment-photo-fallback" data-face-photo-fallback hidden>
                         <i class="bi bi-image" aria-hidden="true"></i>
-                        <span>Photo unavailable</span>
+                        <span class="sf-sr-only">Photo unavailable</span>
                     </div>
                 @else
                     <div class="bio-enrollment-photo-empty" data-face-photo-empty>
                         <i class="bi bi-person-bounding-box" aria-hidden="true"></i>
-                        <span>No face photo</span>
+                        <span class="sf-sr-only">No face photo</span>
                     </div>
                 @endif
             </div>
@@ -79,11 +79,14 @@
                     <span>{{ $hasCameraFaceEnrollment ? 'Enrolled' : 'Not Enrolled' }}</span>
                 </span>
                 @if($hasCameraFaceEnrollment)
-                    <div class="bio-enrollment-date-label" id="faceEnrollmentDateLabel">Enrollment date</div>
+                    <span class="sf-sr-only" id="faceEnrollmentDateLabel">Enrollment date</span>
                     @if($faceEnrollmentRecord?->updated_at)
                         <time class="bio-enrollment-date" id="faceEnrollmentDateValue" datetime="{{ $faceEnrollmentRecord->updated_at->toIso8601String() }}">{{ $faceEnrollmentRecord->updated_at->format('F j, Y') }}</time>
                     @else
                         <span class="bio-enrollment-date" id="faceEnrollmentDateValue">Verified</span>
+                    @endif
+                    @if($faceEnrollmentAvailable)
+                        <p>Your current scan stays active until we verify its replacement.</p>
                     @endif
                 @else
                     <div class="bio-enrollment-date-label" id="faceEnrollmentDateLabel">Face sign-in is optional</div>
@@ -93,15 +96,12 @@
         </section>
         @if($faceEnrollmentAvailable)
             <div class="bio-prep">
-                <p class="bio-intro">Look straight ahead. We’ll check three live samples before saving your scan.</p>
+                <p class="bio-intro">Look straight at the camera. We’ll take three samples and check that you’re present.</p>
                 <ul class="bio-tips">
                     <li><i class="bi bi-sun" aria-hidden="true"></i>Use even lighting without glare.</li>
                     <li><i class="bi bi-person-bounding-box" aria-hidden="true"></i>Keep your eyes, nose and mouth visible.</li>
-                    <li><i class="bi bi-shield-check" aria-hidden="true"></i>Use your camera. Photos won’t work.</li>
+                    <li><i class="bi bi-shield-check" aria-hidden="true"></i>Use your live camera. Photos won’t work.</li>
                 </ul>
-                @if($hasCameraFaceEnrollment)
-                    <p class="bio-notice">Your saved face stays active until the new scan is verified.</p>
-                @endif
             </div>
             <p id="cameraFacePoseInstruction" tabindex="-1" aria-live="polite" class="bio-intro"></p>
             <p id="cameraFaceStatus" class="biometric-flow-status" role="status" aria-live="polite"></p>
