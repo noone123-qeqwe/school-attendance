@@ -293,7 +293,7 @@
                 const samples = await mod.captureSequence({
                     video, canvas, detector: model, signal, asBlobs: true, cameraInitMs,
                     controlsAfter: video.parentElement, lighting,
-                    livenessMode: true, allowManual: true,
+                    livenessMode: true, allowManual: false, confirmReview: false,
                     expiresIn: (Date.parse(ticket.expires_at) - Date.now()) / 1000,
                     onGuide: (message, visualState) => {
                         guidance.textContent = message;

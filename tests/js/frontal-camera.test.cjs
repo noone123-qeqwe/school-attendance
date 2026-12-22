@@ -538,3 +538,49 @@ test('capture controls preserve fixed action height with data-capturing instead 
     assert.equal(panel2.children.some(c => c.className === 'face-sample-actions'), false);
     noManual.dispose();
 });
+
+test('confirmReview: false skips manual confirmation pause and streams chunks automatically on 5-frame verification', async () => {
+    const c = camera();
+    const createdPanels = [];
+    function makeControlEl(tag) {
+        const el = {
+            tagName: tag.toUpperCase(),
+            className: '',
+            hidden: false,
+            disabled: false,
+            textContent: '',
+            dataset: {},
+            children: [],
+            style: { setProperty() {}, removeProperty() {} },
+            append(...items) { items.forEach(i => { i.parentNode = el; el.children.push(i); }); },
+            after(item) { createdPanels.push(item); },
+            remove() {},
+        };
+        return el;
+    }
+    const origCreateElement = c.context.document.createElement;
+    c.context.document.createElement = tag => (tag === 'canvas' ? origCreateElement(tag) : makeControlEl(tag));
+    const anchor = makeControlEl('div');
+    c.options.video.parentElement = anchor;
+    c.options.video.addEventListener = () => {};
+    c.options.video.removeEventListener = () => {};
+
+    const seenStates = [];
+    const frames = await c.context.captureSequence({
+        ...c.options,
+        controlsAfter: anchor,
+        livenessMode: true,
+        allowManual: false,
+        confirmReview: false,
+        onGuide(msg, state) {
+            c.hints.push(msg);
+            seenStates.push(state);
+        },
+    });
+    assert.equal(frames.length, 5);
+    assert.equal(c.chunks.length, 1, 'Progressive 2-frame chunk should stream during capture when confirmReview is false');
+    assert.deepEqual(c.chunks[0], frames.slice(0, 2));
+    assert.equal(seenStates.includes('review'), false, 'Must not pause in review state when confirmReview is false');
+    assert.equal(createdPanels.length, 1, 'Readiness pills panel should still mount');
+    assert.equal(createdPanels[0].dataset.manualDisabled, '1');
+});

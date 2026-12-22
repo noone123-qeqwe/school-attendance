@@ -282,7 +282,7 @@ async function repeatedFrame(frame, frames) {
 export async function captureSequence({
     video, canvas, detector, poses, signal, expiresIn, startedAt = performance.now(), cameraInitMs,
     count = 5, asBlobs = false, onGuide, onProgress, onChunk, onReset, controlsAfter, lighting,
-    livenessMode = false, allowManual = !livenessMode, countdownMs = captureQuality.countdownMs,
+    livenessMode = false, allowManual = !livenessMode, confirmReview = true, countdownMs = captureQuality.countdownMs,
 }) {
     if (![3, 5].includes(count) || (poses && (poses.length !== count || poses.some(p => p !== 'front')))) {
         throw new Error('This camera check has changed. Refresh the page and retry.');
@@ -305,7 +305,7 @@ export async function captureSequence({
     let deadline = Math.min(start + 40000, ticketEnd);
     if (!Number.isFinite(deadline)) throw new Error('Invalid scan. Start a new camera check.');
     const controls = createCaptureControls(controlsAfter, video, { allowManual });
-    const review = count === 5 && !!controls;
+    const review = Boolean(confirmReview) && count === 5 && !!controls;
     const counts = diagnosticsEnabled ? { analyzed: 0, singleFace: 0, selected: 0 } : null;
     const stability = createStabilityWindow(activeLimits);
     const hysteresis = createQualityHysteresis({ graceMs: 420, livenessMode });

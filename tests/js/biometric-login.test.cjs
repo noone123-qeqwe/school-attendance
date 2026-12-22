@@ -137,6 +137,7 @@ function createLogin({
                     : (loginOptionsReply || defaultLoginOptions)),
                 '/webauthn.login': () => [200, { success: true, redirect: '/dashboard' }],
                 '/webauthn.face.options': () => faceOptionsReply,
+                '/webauthn.face.login': () => [200, { success: true, redirect: '/dashboard' }],
                 '/webauthn.setup.options': () => setupReply,
                 '/webauthn.setup.register': () => [200, { success: true, redirect: '/dashboard' }]
             };
@@ -870,5 +871,58 @@ test('browser device verification completes WebAuthn and submits the account-bou
     assert.equal(submitted.body.credential_id, credentialId);
     assert.equal(Object.hasOwn(submitted.body, 'current_password'), false);
     assert.doesNotMatch(JSON.stringify([login.browserRequests, login.requests]), /fixture-password/);
+    assert.deepEqual(login.redirects, ['/dashboard']);
+});
+
+test('Face verification captures live frames hands-free and automatically logs in without manual confirmation', async () => {
+    const challengeId = 'a'.repeat(64);
+    const login = createLogin({
+        faceOptionsReply: [200, {
+            success: true,
+            face_challenge: {
+                id: challengeId,
+                poses: Array(5).fill('front'),
+                expires_in: 70
+            }
+        }]
+    });
+    let capturedOpts = null;
+    login.context.document.getElementById = id => {
+        if (id === 'biometricModal') return { dataset: { faceGuidanceUrl: '/js/guidance.js' } };
+        if (id === 'bioFaceCameraVideo') return { play: async () => {}, parentElement: {} };
+        if (id === 'bioFaceCaptureCanvas') return { width: 0 };
+        return null;
+    };
+    const fakeStream = {
+        getTracks: () => [{ stop() {} }],
+        getVideoTracks: () => [{ stop() {} }]
+    };
+    login.context.FaceCameraCapture = {
+        ...login.context.FaceCameraCapture,
+        open: async () => fakeStream,
+        requestContinuousAutofocus: async () => false
+    };
+    login.context.loadBioFaceGuidance = async () => ({
+        acquireDetector: async () => ({}),
+        captureSequence: async opts => {
+            capturedOpts = opts;
+            opts.onProgress?.(5);
+            return ['f1', 'f2', 'f3', 'f4', 'f5'];
+        }
+    });
+
+    await login.context.handleBiometricLogin();
+    login.select('face');
+    for (let i = 0; i < 8; i++) await settle();
+
+    assert.ok(capturedOpts, 'Expected captureSequence to run');
+    assert.equal(capturedOpts.livenessMode, true);
+    assert.equal(capturedOpts.allowManual, false);
+    assert.equal(capturedOpts.confirmReview, false);
+    const faceLoginReq = login.requests.find(({ url }) => url === '/webauthn.face.login');
+    assert.ok(faceLoginReq, 'Expected automatic POST to /webauthn.face.login without manual confirmation');
+    assert.equal(faceLoginReq.body.identifier, identifier);
+    assert.equal(faceLoginReq.body.face_challenge, challengeId);
+    assert.deepEqual(faceLoginReq.body.live_frames, ['f1', 'f2', 'f3', 'f4', 'f5']);
     assert.deepEqual(login.redirects, ['/dashboard']);
 });

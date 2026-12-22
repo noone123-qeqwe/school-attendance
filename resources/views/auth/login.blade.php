@@ -1282,7 +1282,7 @@ function openBiometricModal(config) {
             : (authView === 'choices'
                 ? 'Choose a sign-in method available on this device.'
                 : (authView === 'success'
-                    ? 'Your identity is confirmed. You can continue.'
+                    ? 'Your identity is confirmed. Signing you in automatically…'
                     : (authView === 'password'
                         ? 'Use your account password to sign in.'
                         : 'Your device confirms the sign-in. Raw biometric data stays on your device.')));
@@ -1874,6 +1874,7 @@ function promptModalIdentifier(config, prefill, errorMessage) {
             if (idInput) {
                 idInput.value = entered;
                 if (typeof updateAccountBanner === 'function') updateAccountBanner();
+                window.LoginDevice?.recheck?.();
             }
             config.onSubmit(entered);
         },
@@ -2411,7 +2412,8 @@ async function startFaceVerificationLogin(identifier) {
             expiresIn: optData.face_challenge.expires_in,
             startedAt: optionsIssuedAt,
             livenessMode: true,
-            allowManual: true,
+            allowManual: false,
+            confirmReview: false,
             onGuide: function(message, state, direction) {
                 var visualState = (state === 'valid' || state === 'detected' || state === 'review') ? 'valid'
                     : (state === 'adjust' ? 'adjust' : 'invalid');
@@ -2420,7 +2422,7 @@ async function startFaceVerificationLogin(identifier) {
                     instructionEl.textContent = direction;
                 }
                 updateFaceCaptureStatus(message, state === 'review' ? 'Camera paused'
-                    : visualState === 'valid' ? 'Position valid — hold still'
+                    : visualState === 'valid' ? 'Scanning live — signing in automatically…'
                     : visualState === 'adjust' ? 'Adjust position'
                     : 'Place face inside oval', visualState);
             },
