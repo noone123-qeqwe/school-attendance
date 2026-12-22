@@ -101,9 +101,7 @@
         updateStepper(name);
     }
 
-    function stopFaceCamera() {
-        faceAttempt?.abort();
-        faceAttempt = null;
+    function closeFaceStream() {
         faceLighting?.stop();
         activeStream?.getTracks().forEach(t => t.stop());
         activeStream = null;
@@ -111,7 +109,16 @@
         if (canvas) canvas.width = 0;
     }
 
+    function stopFaceCamera() {
+        faceAttempt?.abort();
+        faceAttempt = null;
+        closeFaceStream();
+    }
+
     function loadGuidance() {
+        if (typeof window.__deviceAuthGuidanceLoader === 'function') {
+            return Promise.resolve(window.__deviceAuthGuidanceLoader());
+        }
         if (!cfg.faceGuidanceUrl) return Promise.reject(new Error('Verification service unavailable.'));
         if (!guidanceModulePromise) {
             guidanceModulePromise = import(cfg.faceGuidanceUrl).catch(err => {
@@ -122,14 +129,31 @@
         return guidanceModulePromise;
     }
 
-    async function postJson(url, body, signal) {
+    async function postJson(url, body, outerSignal, timeoutMs = 30000) {
+        const ctrl = new AbortController();
+        let timedOut = false;
+        const onOuterAbort = () => ctrl.abort();
+        if (outerSignal) {
+            if (outerSignal.aborted) {
+                ctrl.abort();
+            } else {
+                outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+            }
+        }
+        const timer = timeoutMs > 0
+            ? setTimeout(() => {
+                timedOut = true;
+                ctrl.abort();
+            }, timeoutMs)
+            : null;
+
         let response;
         try {
             response = await fetch(url, {
                 method: 'POST',
                 credentials: 'same-origin',
                 cache: 'no-store',
-                signal,
+                signal: ctrl.signal,
                 headers: {
                     'X-CSRF-TOKEN': csrf,
                     'Accept': 'application/json',
@@ -138,8 +162,14 @@
                 body: JSON.stringify(body || {}),
             });
         } catch (err) {
-            if (err?.name === 'AbortError') throw err;
+            if (timedOut && !outerSignal?.aborted) {
+                throw new Error('Verification timed out. Check your internet connection and try again.');
+            }
+            if (outerSignal?.aborted || err?.name === 'AbortError') throw err;
             throw new Error('Network connection unavailable. Check your internet connection and try again.');
+        } finally {
+            if (timer !== null) clearTimeout(timer);
+            if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort);
         }
 
         const data = await response.json().catch(() => ({}));
@@ -223,7 +253,11 @@
                 mod,
                 detector: await mod.acquireDetector(),
             }));
-            const optionsPromise = postJson(cfg.routes.faceOptions, {}, signal);
+            let optionsIssuedAt = performance.now();
+            const optionsPromise = postJson(cfg.routes.faceOptions, {}, signal).then(res => {
+                optionsIssuedAt = performance.now();
+                return res;
+            });
             guidancePromise.catch(() => {});
             optionsPromise.catch(() => {});
 
@@ -250,7 +284,6 @@
                 throw new Error(optData?.message || 'Verification service unavailable.');
             }
             const challenge = optData.face_challenge;
-            const startedAt = performance.now();
 
             const streamer = typeof mod.createChunkStreamer === 'function'
                 ? mod.createChunkStreamer({
@@ -271,11 +304,12 @@
                 poses: challenge.poses,
                 signal,
                 expiresIn: challenge.expires_in,
-                startedAt,
+                startedAt: optionsIssuedAt,
                 cameraInitMs,
                 controlsAfter: video.parentElement,
                 lighting: faceLighting,
                 livenessMode: true,
+                quickCapture: true,
                 allowManual: false,
                 confirmReview: false,
                 onGuide(message, state, direction) {
@@ -301,11 +335,21 @@
             });
 
             signal.throwIfAborted();
-            stopFaceCamera();
+            closeFaceStream();
             if (progressStatus) progressStatus.textContent = 'Face verification in progress…';
             if (statusText) statusText.textContent = 'Face verification in progress…';
 
-            const payload = streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames };
+            const payload = typeof mod.buildFaceLoginPayload === 'function'
+                ? await mod.buildFaceLoginPayload({
+                    frames,
+                    streamer,
+                    startedAt: optionsIssuedAt,
+                    minElapsedMs: challenge.min_elapsed_ms,
+                    signal,
+                })
+                : (streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames });
+            signal.throwIfAborted();
+
             const { response: verRes, data: verData } = await postJson(cfg.routes.faceVerify, {
                 face_challenge: challenge.id,
                 ...payload,
@@ -320,7 +364,7 @@
             showScreen('methods');
         } catch (err) {
             if (!signal.aborted) {
-                stopFaceCamera();
+                closeFaceStream();
                 if (ovalGuide) ovalGuide.dataset.state = 'invalid';
                 if (statusDot) statusDot.dataset.state = 'invalid';
                 if (statusText) statusText.textContent = 'Face verification unsuccessful';
@@ -328,6 +372,7 @@
                 if (retryFaceBtn) retryFaceBtn.hidden = false;
             }
         } finally {
+            if (faceAttempt === attempt) faceAttempt = null;
             faceBusy = false;
         }
     }
