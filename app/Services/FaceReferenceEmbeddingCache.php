@@ -129,6 +129,95 @@ class FaceReferenceEmbeddingCache
         }
     }
 
+    /**
+     * Encrypt validated SFace embeddings for durable database storage tied to the enrollment version.
+     *
+     * @param array<int, mixed> $embeddings
+     */
+    public function encryptTemplate(string $version, int $userId, array $embeddings): ?string
+    {
+        if ($userId <= 0 || $version === '') {
+            return null;
+        }
+
+        $clean = $this->sanitizeEmbeddings($embeddings);
+        if ($clean === null) {
+            return null;
+        }
+
+        try {
+            return Crypt::encryptString(json_encode([
+                'format' => self::FORMAT_VERSION,
+                'version' => $version,
+                'user_id' => $userId,
+                'embeddings' => $clean,
+            ], JSON_THROW_ON_ERROR));
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Decrypt durably stored embeddings when their format, user binding, and version match.
+     *
+     * @return list<string>|null
+     */
+    public function decryptTemplate(?string $ciphertext, string $expectedVersion, int $userId): ?array
+    {
+        if (!is_string($ciphertext) || $ciphertext === '' || $expectedVersion === '' || $userId <= 0) {
+            return null;
+        }
+
+        try {
+            $decoded = json_decode(Crypt::decryptString($ciphertext), true, 8, JSON_THROW_ON_ERROR);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (!is_array($decoded)
+            || ($decoded['format'] ?? null) !== self::FORMAT_VERSION
+            || !is_string($decoded['version'] ?? null)
+            || !hash_equals($expectedVersion, $decoded['version'])
+            || ($decoded['user_id'] ?? null) !== $userId
+            || !is_array($decoded['embeddings'] ?? null)) {
+            return null;
+        }
+
+        return $this->sanitizeEmbeddings($decoded['embeddings']);
+    }
+
+    /**
+     * Refresh the auxiliary gallery slot with a high-confidence liveness-verified live embedding
+     * while permanently keeping original enrolled anchor slots pinned against gradual drift.
+     *
+     * @param array<int, mixed> $existingEmbeddings
+     * @return list<string>|null
+     */
+    public function refreshAuxiliaryEmbedding(
+        int $userId,
+        string $version,
+        array $existingEmbeddings,
+        string $adaptiveEmbedding
+    ): ?array {
+        if ($userId <= 0 || $version === '') {
+            return null;
+        }
+
+        $cleanExisting = $this->sanitizeEmbeddings($existingEmbeddings);
+        $cleanNew = $this->sanitizeEmbeddings([$adaptiveEmbedding]);
+        if ($cleanExisting === null || $cleanNew === null) {
+            return null;
+        }
+
+        $updated = count($cleanExisting) === 1
+            ? [$cleanExisting[0], $cleanNew[0]]
+            : [$cleanExisting[0], $cleanExisting[1], $cleanNew[0]];
+
+        $this->put($userId, $version, $updated);
+
+        return $updated;
+    }
+
     public function forget(int $userId): void
     {
         if ($userId > 0) {
@@ -171,7 +260,7 @@ class FaceReferenceEmbeddingCache
     {
         $detector = (string) config('face_match.detector_model', '');
         $recognizer = (string) config('face_match.recognizer_model', '');
-        $parts = [self::FORMAT_VERSION];
+        $parts = [self::FORMAT_VERSION, 'norm:inner-gamma-v2'];
         foreach ([$detector, $recognizer] as $path) {
             if ($path !== '') {
                 clearstatcache(true, $path);

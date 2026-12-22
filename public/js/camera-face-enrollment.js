@@ -631,6 +631,7 @@
                     asBlobs: true,
                     cameraInitMs,
                     controlsAfter: status,
+                    lighting,
                     livenessMode: localLive,
                     allowManual: !localLive,
                     countdownMs: 2400,

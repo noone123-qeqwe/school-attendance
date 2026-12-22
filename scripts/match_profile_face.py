@@ -476,19 +476,58 @@ def best_reference_score(references, feature, recognizer):
 
 
 def normalize_face_lighting(aligned):
-    """Normalize local luminance after landmark alignment for steadier embeddings.
+    """Normalize local luminance anchored on the inner facial core (excluding hair/background).
 
-    Gentle exposure centering plus restrained CLAHE on LAB lightness reduces
-    sensitivity to shadows and backlit classrooms without relaxing the cosine
-    match threshold. Chroma is left untouched to avoid shifting skin colors.
+    Inner-core adaptive gamma plus blended CLAHE reduces sensitivity to dim rooms,
+    shadows, and haircut or background changes without relaxing the cosine match
+    threshold. Chroma is left untouched to avoid shifting skin colors.
     """
     lab = cv2.cvtColor(aligned, cv2.COLOR_BGR2LAB)
     lightness = lab[:, :, 0]
-    mean_l = float(lightness.mean())
-    beta = max(-28.0, min(28.0, (128.0 - mean_l) * 0.35))
-    balanced_l = cv2.convertScaleAbs(lightness, alpha=1.0, beta=beta) if abs(beta) >= 4.0 else lightness
-    lab[:, :, 0] = _get_clahe().apply(balanced_l)
+    if np is not None and getattr(lightness, "shape", None) == (112, 112):
+        core = lightness[26:98, 20:92]
+        mean_core = max(12.0, min(242.0, float(core.mean())))
+        gamma = max(0.54, min(1.46, math.log(124.0 / 255.0) / math.log(mean_core / 255.0)))
+        if abs(gamma - 1.0) > 0.03:
+            lut = np.clip(((np.arange(256, dtype=np.float32) / 255.0) ** gamma) * 255.0, 0, 255).astype(np.uint8)
+            lightness = cv2.LUT(lightness, lut)
+        clahe_l = _get_clahe().apply(lightness)
+        lab[:, :, 0] = cv2.addWeighted(lightness, 0.40, clahe_l, 0.60, 0)
+    else:
+        mean_l = float(lightness.mean())
+        beta = max(-28.0, min(28.0, (128.0 - mean_l) * 0.35))
+        balanced_l = cv2.convertScaleAbs(lightness, alpha=1.0, beta=beta) if abs(beta) >= 4.0 else lightness
+        lab[:, :, 0] = _get_clahe().apply(balanced_l)
     return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+
+
+def _lift_low_light_detection_image(image):
+    """Return a non-destructive gamma-lifted copy for YuNet detection in dim scenes."""
+    if np is None or image is None:
+        return None
+    gray_mean = float(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY).mean())
+    if gray_mean < 22.0 or gray_mean >= 72.0:
+        return None
+    gain = min(1.35, 72.0 / gray_mean)
+    lut = np.clip(((np.arange(256, dtype=np.float32) / 255.0) ** 0.60) * 255.0 * gain, 0, 255).astype(np.uint8)
+    return cv2.LUT(image, lut)
+
+
+def _inner_face_tone_stats(gray):
+    """Measure luminance and contrast anchored on the inner face so dark hair/bangs don't skew lighting."""
+    gh, gw = gray.shape[:2]
+    if gh >= 24 and gw >= 24:
+        y0 = int(gh * 0.18)
+        y1 = max(y0 + 1, int(gh * 0.88))
+        x0 = int(gw * 0.14)
+        x1 = max(x0 + 1, int(gw * 0.86))
+        core = gray[y0:y1, x0:x1]
+    else:
+        core = gray
+    full_mean = float(gray.mean())
+    eff_mean = max(full_mean, float(core.mean()))
+    eff_contrast = max(float(gray.std()), float(core.std()))
+    return full_mean, eff_mean, eff_contrast
 
 
 def _detect_at_scale(image, detector, det_scale, width, height, size_state):
@@ -543,6 +582,10 @@ def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=No
 
     faces = _detect_at_scale(image, detector, det_scale, width, height, size_state)
     if faces is None or len(faces) == 0:
+        lifted = _lift_low_light_detection_image(image)
+        if lifted is not None:
+            faces = _detect_at_scale(lifted, detector, det_scale, width, height, size_state)
+    if faces is None or len(faces) == 0:
         raise ValueError(f"{kind}_FACE_NOT_FOUND")
     if len(faces) != 1:
         raise ValueError(f"{kind}_MULTIPLE_FACES")
@@ -554,7 +597,7 @@ def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=No
 
 
 def scale_invariant_blur_variance(gray_crop):
-    """Measure focus variance at a bounded canonical face scale so high-res portraits pass cleanly."""
+    """Measure focus variance at a bounded canonical face scale with low-light contrast compensation."""
     ch, cw = gray_crop.shape[:2]
     max_dim = max(cw, ch)
     if max_dim > 220:
@@ -566,7 +609,14 @@ def scale_invariant_blur_variance(gray_crop):
         )
     else:
         sample = gray_crop
-    return float(cv2.Laplacian(sample, cv2.CV_64F).var())
+    raw_var = float(cv2.Laplacian(sample, cv2.CV_64F).var())
+    if np is not None:
+        _, eff_mean, _ = _inner_face_tone_stats(sample)
+        if 28.0 <= eff_mean < 92.0:
+            den_sample_var = float(cv2.Laplacian(cv2.GaussianBlur(sample, (3, 3), 0.8), cv2.CV_64F).var())
+            if den_sample_var >= 5.0:
+                return raw_var * min(2.6, (92.0 / eff_mean) ** 1.35)
+    return raw_var
 
 
 def denoised_aligned_blur_variance(aligned_gray):
@@ -576,19 +626,26 @@ def denoised_aligned_blur_variance(aligned_gray):
 
 
 def _validate_aligned_crop(aligned, kind):
-    """Enforce consistent focus (noise-resistant) and landmark-region visibility across modes."""
+    """Enforce consistent focus (noise-resistant, low-light compensated) and landmark visibility."""
     aligned_gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
     if aligned_gray.shape != (112, 112):
         raise RuntimeError("Incompatible SFace alignment")
-    focus = float(cv2.Laplacian(aligned_gray, cv2.CV_64F).var())
-    if focus < 18.0 or denoised_aligned_blur_variance(aligned_gray) < 15.0:
+    raw_focus = float(cv2.Laplacian(aligned_gray, cv2.CV_64F).var())
+    den_focus = denoised_aligned_blur_variance(aligned_gray)
+    core_mean = float(aligned_gray[24:102, 18:94].mean()) if np is not None else float(aligned_gray.mean())
+    gain_comp = min(2.8, (92.0 / core_mean) ** 1.45) if 28.0 <= core_mean < 92.0 else 1.0
+    eff_den_focus = den_focus * gain_comp
+    eff_raw_focus = raw_focus * gain_comp if den_focus >= 4.5 else raw_focus
+    if eff_raw_focus < 18.0 or eff_den_focus < 15.0:
         raise ValueError(f"{kind}_IMAGE_BLURRY")
     # Look for completely featureless or clipped landmark regions. Never
     # classify glasses or skin colour. These regions are not recognition crops.
+    min_std = 2.8 if core_mean < 65.0 else 4.0
+    dark_floor = 3 if core_mean < 65.0 else 5
     for region in (aligned_gray[46:57, 28:49], aligned_gray[46:57, 63:84], aligned_gray[85:97, 34:78]):
-        if region.std() < 4 or np.mean((region < 5) | (region > 250)) > .85:
+        if region.std() < min_std or np.mean((region < dark_floor) | (region > 250)) > .85:
             raise ValueError(f"{kind}_FACE_OBSTRUCTED")
-    return aligned_gray, focus
+    return aligned_gray, eff_raw_focus
 
 
 def _check_landmark_geometry(face, x, y, w, h, kind):
@@ -625,8 +682,9 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
     x1, y1 = min(width, math.ceil(x + w)), min(height, math.ceil(y + h))
     if x1 - x0 >= 32 and y1 - y0 >= 32:
         native_gray = cv2.cvtColor(image[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
-        mean, contrast = float(native_gray.mean()), float(native_gray.std())
-        if mean < 45 or mean > 225 or contrast < 13:
+        full_mean, eff_mean, eff_contrast = _inner_face_tone_stats(native_gray)
+        min_mean = 32.0 if kind == "LIVE" else 34.0
+        if eff_mean < min_mean or full_mean > 228.0 or eff_contrast < 10.0:
             raise ValueError("LIVE_IMAGE_LIGHTING" if kind == "LIVE" else f"{kind}_IMAGE_QUALITY")
         if scale_invariant_blur_variance(native_gray) < 20.0:
             raise ValueError(f"{kind}_IMAGE_BLURRY")
@@ -658,6 +716,26 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
 _PAD_ALIGNMENTS = ((-0.16, 0.94), (-0.15, 0.96), (-0.18, 0.92))
 
 
+def _normalize_pad_exposure(region):
+    """Calibrate under-exposed PAD crops toward MN3's nominal skin luminance without passing spoofs."""
+    if np is None or region is None or getattr(region, "ndim", 0) != 3:
+        return region
+    rh, rw = region.shape[:2]
+    if rh < 16 or rw < 16:
+        return region
+    core = region[int(rh * 0.28):int(rh * 0.86), int(rw * 0.20):int(rw * 0.80)]
+    core_gray = cv2.cvtColor(core if core.size else region, cv2.COLOR_BGR2GRAY)
+    mean_core = float(np.mean(core_gray))
+    if mean_core >= 118.0 or mean_core < 18.0:
+        return region
+    gain = min(2.10, 123.0 / mean_core)
+    scaled = region.astype(np.float32) * gain
+    hi = scaled > 215.0
+    if np.any(hi):
+        scaled[hi] = 215.0 + 40.0 * np.tanh((scaled[hi] - 215.0) / 40.0)
+    return np.clip(scaled, 0, 255).astype(np.uint8)
+
+
 def _pad_crops(image, x, y, w, h, width, height):
     """Return a (N, 128, 128, 3) stack of head-framed crops for robust PAD scoring."""
     crops = []
@@ -670,6 +748,7 @@ def _pad_crops(image, x, y, w, h, width, height):
         region = image[y0:y0 + ch, x0:x0 + cw]
         if max(cw, ch) > 220:
             region = cv2.GaussianBlur(region, (3, 3), 0.55)
+        region = _normalize_pad_exposure(region)
         crops.append(cv2.resize(region, (128, 128)))
     return np.stack(crops)
 
@@ -731,8 +810,8 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
 
     crop = image[int(y):math.ceil(y + h), int(x):math.ceil(x + w)]
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    mean, contrast = float(gray.mean()), float(gray.std())
-    if mean < 45 or mean > 225 or contrast < 13:
+    full_mean, eff_mean, eff_contrast = _inner_face_tone_stats(gray)
+    if eff_mean < 32.0 or full_mean > 228.0 or eff_contrast < 10.0:
         raise ValueError("LIVE_IMAGE_LIGHTING")
     if scale_invariant_blur_variance(gray) < 20.0:
         raise ValueError("LIVE_IMAGE_BLURRY")
@@ -1297,6 +1376,12 @@ def _local_motion(first, current):
     This is a veto for ambiguous sequences, not a substitute for MN3. A replay
     of a real moving face can also contain local motion.
     """
+    if np is not None and getattr(first, "shape", None) == (112, 112) and getattr(current, "shape", None) == (112, 112):
+        core_mean = float(first[24:102, 18:94].mean())
+        if 18.0 <= core_mean < 75.0:
+            flow_gain = min(2.1, 96.0 / core_mean)
+            first = cv2.convertScaleAbs(first, alpha=flow_gain, beta=0)
+            current = cv2.convertScaleAbs(current, alpha=flow_gain, beta=0)
     points = _select_motion_points(first)
     if points is None or len(points) < 12:
         return None
@@ -1471,16 +1556,17 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     features = [decode_embedding(pre[i]["embedding_b64"]) if i in pre else _checked_feature(recognizer, s[3])
                 for i, s in enumerate(samples)]
     if enrolling:
-        # Check every pair first. Persist only the sharpest validated reference,
-        # never an averaged template or an unverified "best match".
+        # Check every pair first. Order all validated live enrollment embeddings with the
+        # sharpest primary reference first so natural micro-pose/expression diversity is preserved.
         for i, first in enumerate(features):
             for other in features[i + 1:]:
                 if best_reference_score([first], other, recognizer) < threshold:
                     raise ValueError("PROFILE_IDENTITY_MISMATCH")
         best = max(range(count), key=lambda i: samples[i][5])
+        ordered = [best] + [i for i in range(count) if i != best]
         return {"valid": True, "code": "PROFILE_READY", "liveness_passed": True,
                 "frame_count": count, "reference_index": best,
-                "computed_reference_embeddings": [encode_embedding(features[best])]}
+                "computed_reference_embeddings": [encode_embedding(features[i]) for i in ordered]}
 
     references, emitted = _resolve_references(
         req.get("reference_embeddings"), ref_sources, detector, recognizer, state,
@@ -1504,6 +1590,9 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     out = build_result(code == "MATCH", code, score, count, liveness_passed=True)
     if emitted is not None:
         out["computed_reference_embeddings"] = emitted
+    if mode != "peer_snap" and code == "MATCH" and score >= max(0.52, cutoff + 0.14):
+        best_live = max(range(count), key=lambda i: float(samples[i][5]) if samples[i][5] is not None else -1.0)
+        out["adaptive_live_embedding"] = encode_embedding(features[best_live])
     return out
 
 

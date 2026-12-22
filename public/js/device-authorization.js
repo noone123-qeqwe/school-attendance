@@ -239,7 +239,7 @@
             activeStream = stream;
             video.srcObject = stream;
             await video.play();
-            faceLighting?.start(stream);
+            faceLighting?.start(stream, { video, stage: video?.parentElement });
             if (statusText) statusText.textContent = 'Preparing face detection…';
 
             const [{ mod, detector }, { response: optRes, data: optData }] = await Promise.all([guidancePromise, optionsPromise]);

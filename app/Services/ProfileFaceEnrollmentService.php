@@ -39,15 +39,19 @@ class ProfileFaceEnrollmentService
             if (!is_array($result)) return $this->failure('MATCHER_UNAVAILABLE');
             $index = $result['reference_index'] ?? null;
             $embeddings = $result['computed_reference_embeddings'] ?? null;
+            $cleanEmbeddings = is_array($embeddings)
+                ? app(FaceReferenceEmbeddingCache::class)->sanitizeEmbeddings($embeddings)
+                : null;
             if (($result['valid'] ?? false) === true && ($result['code'] ?? '') === 'PROFILE_READY'
                 && ($result['liveness_passed'] ?? false) === true && ($result['frame_count'] ?? 0) === count($views)
-                && is_int($index) && isset($views[$index]) && is_array($embeddings) && count($embeddings) === 1
-                && app(FaceReferenceEmbeddingCache::class)->sanitizeEmbeddings($embeddings) !== null) {
+                && is_int($index) && isset($views[$index]) && is_array($embeddings)
+                && count($embeddings) >= 1 && count($embeddings) <= count($views)
+                && $cleanEmbeddings !== null) {
                 return [
                     'valid' => true,
                     'code' => 'PROFILE_READY',
                     'reference_index' => $index,
-                    'embeddings' => $embeddings,
+                    'embeddings' => $cleanEmbeddings,
                 ];
             }
             $code = $result['code'] ?? null;

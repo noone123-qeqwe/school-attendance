@@ -584,3 +584,67 @@ test('confirmReview: false skips manual confirmation pause and streams chunks au
     assert.equal(createdPanels.length, 1, 'Readiness pills panel should still mount');
     assert.equal(createdPanels[0].dataset.manualDisabled, '1');
 });
+
+test('inner-skin metering and adaptive low-light limits tolerate dark bangs/haircuts and dim rooms while rejecting pitch dark and blur', () => {
+    const c = camera(), canvas = c.options.canvas;
+    const baseData = canvas.getContext('2d').getImageData(0, 0, 240, 240).data;
+
+    // 1. Paint jet-black bangs along top hair crown (rows 0..45) and side hair (cols < 32 / > 208).
+    // Inner facial skin stays well exposed -> must NOT fail with INSUFFICIENT_LIGHTING.
+    const bangsData = new Uint8ClampedArray(baseData);
+    for (let r = 0; r < 240; r++) {
+        for (let col = 0; col < 240; col++) {
+            if (r < 45 || col < 32 || col > 208) {
+                const idx = (r * 240 + col) * 4;
+                bangsData[idx] = bangsData[idx + 1] = bangsData[idx + 2] = 4;
+                bangsData[idx + 3] = 255;
+            }
+        }
+    }
+    const bangsResult = c.context.inspectFace(canvas, { getImageData: () => ({ data: bangsData }) }, c.face);
+    assert.equal(bangsResult.state, 'valid');
+    assert.equal(bangsResult.code, undefined);
+
+    // 2. Dim sharp face (brightness ~46, realistic facial contrast ~19) passes liveness low-light limits cleanly.
+    const dimSharp = new Uint8ClampedArray(240 * 240 * 4);
+    for (let r = 0; r < 240; r++) {
+        for (let col = 0; col < 240; col++) {
+            const idx = (r * 240 + col) * 4;
+            const v = Math.round(46 + 22 * Math.sin(col / 3.5) * Math.cos(r / 3.5));
+            dimSharp[idx] = dimSharp[idx + 1] = dimSharp[idx + 2] = v;
+            dimSharp[idx + 3] = 255;
+        }
+    }
+    const lowLightLimits = c.context.resolveCaptureLimits(c.context.captureQuality, {
+        livenessMode: true,
+        lowLightBoost: 0.35,
+    });
+    const dimRes = c.context.inspectFace(canvas, { getImageData: () => ({ data: dimSharp }) }, c.face, lowLightLimits);
+    assert.equal(dimRes.state, 'valid');
+    assert.equal(dimRes.lit, true);
+    assert.equal(dimRes.sharp, true);
+
+    // 3. Pitch-dark frame (brightness ~18) is still strictly rejected even under low-light boost.
+    const pitchDark = new Uint8ClampedArray(baseData.length);
+    for (let i = 0; i < baseData.length; i += 4) {
+        const v = Math.round(baseData[i] * 0.14);
+        pitchDark[i] = pitchDark[i + 1] = pitchDark[i + 2] = v;
+        pitchDark[i + 3] = 255;
+    }
+    const pitchRes = c.context.inspectFace(canvas, { getImageData: () => ({ data: pitchDark }) }, c.face, lowLightLimits);
+    assert.equal(pitchRes.code, 'INSUFFICIENT_LIGHTING');
+    assert.equal(pitchRes.state, 'invalid');
+
+    // 4. Blurry dim frame (smooth low-frequency gradient around brightness ~54, contrast ~13) still fails as blurry.
+    const dimBlurry = new Uint8ClampedArray(240 * 240 * 4);
+    for (let r = 0; r < 240; r++) {
+        for (let col = 0; col < 240; col++) {
+            const idx = (r * 240 + col) * 4;
+            const v = Math.round(18 + (col / 240) * 56 + (r / 240) * 28);
+            dimBlurry[idx] = dimBlurry[idx + 1] = dimBlurry[idx + 2] = v;
+            dimBlurry[idx + 3] = 255;
+        }
+    }
+    const blurRes = c.context.inspectFace(canvas, { getImageData: () => ({ data: dimBlurry }) }, c.face, lowLightLimits);
+    assert.equal(blurRes.code, 'IMAGE_TOO_BLURRY');
+});

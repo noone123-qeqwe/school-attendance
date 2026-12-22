@@ -847,12 +847,16 @@ class FaceBiometricOrchestrator
 
         $selectedJpeg = $views[$quality['reference_index']];
         try {
-            $result = DB::transaction(function () use ($user, $session, $selectedJpeg): array {
+            $result = DB::transaction(function () use ($user, $session, $selectedJpeg, $quality): array {
                 $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
                 if ($lockedUser->isStudent() && !$this->consent->approved($lockedUser)) {
                     $this->consent->update($lockedUser, $lockedUser, 'adult_student');
                 }
                 $this->photos->saveCameraEnrollment($lockedUser, $selectedJpeg);
+                $meta = $this->embeddingCache->metadata((int) $lockedUser->id, true);
+                $templateCiphertext = (is_array($meta) && is_array($quality['embeddings'] ?? null))
+                    ? $this->embeddingCache->encryptTemplate($meta['version'], (int) $lockedUser->id, $quality['embeddings'])
+                    : null;
                 $retentionDays = max(30, (int) config('biometric.retention_days', 365));
                 $enrollment = FaceBiometricEnrollment::query()->updateOrCreate(
                     ['user_id' => $lockedUser->id],
@@ -861,7 +865,7 @@ class FaceBiometricOrchestrator
                         'provider' => self::PROVIDER_LOCAL_LIVE,
                         'external_ref_id' => 'local_live_' . $lockedUser->id,
                         'reference_format' => 'sface-f32le-v1',
-                        'template_ciphertext' => null,
+                        'template_ciphertext' => $templateCiphertext,
                         'reference_sha256' => hash('sha256', $selectedJpeg),
                         'sample_count' => FaceAttendanceChallenge::ENROLL_COUNT,
                         'consent_version' => FaceAttendanceConsent::NOTICE_VERSION,
@@ -884,7 +888,7 @@ class FaceBiometricOrchestrator
                 ])->log('Updated live camera face enrollment');
 
                 return [
-                    'meta' => $this->embeddingCache->metadata((int) $lockedUser->id, true),
+                    'meta' => $meta,
                     'enrollment' => $enrollment,
                 ];
             });

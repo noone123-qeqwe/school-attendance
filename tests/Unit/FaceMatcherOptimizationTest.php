@@ -9,6 +9,7 @@ use App\Services\FaceChallengeChunkStore;
 use App\Services\FaceMatcherProcess;
 use App\Services\FaceReferenceEmbeddingCache;
 use App\Services\LiveProfileFaceMatcher;
+use App\Services\ProfileFaceEnrollmentService;
 use App\Services\ProfileFacePhotoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -308,5 +309,83 @@ class FaceMatcherOptimizationTest extends TestCase
         $this->assertNotNull($stripped);
         $this->assertNotSame($withExif, $stripped);
         $this->assertStringNotContainsString("\xFF\xE1", substr($stripped, 0, 4096));
+    }
+
+    public function test_multi_sample_enrollment_and_pinned_anchor_auxiliary_embedding_adaptation(): void
+    {
+        $student = $this->makeStudent('2026-OPT4');
+        $jpeg = $this->makeJpeg(601);
+        app(ProfileFacePhotoService::class)->saveCameraEnrollment($student, $jpeg);
+
+        $dummy = tempnam(sys_get_temp_dir(), 'mdl_');
+        file_put_contents($dummy, 'model');
+        config([
+            'face_match.detector_model' => $dummy,
+            'face_match.recognizer_model' => $dummy,
+            'face_match.attendance_pad_model' => $dummy,
+            'face_match.attendance_pad_threshold' => 0.90,
+            'face_match.threshold' => 0.363,
+        ]);
+
+        try {
+            $emb0 = $this->makeEmbedding(1.0);
+            $emb1 = $this->makeEmbedding(2.0);
+            $emb2 = $this->makeEmbedding(3.0);
+            $adaptiveEmb = $this->makeEmbedding(9.0);
+
+            // 1. ProfileFaceEnrollmentService::validateViews accepts 3 embeddings from enroll_frontal.
+            $this->mock(FaceMatcherProcess::class, function (MockInterface $mock) use ($emb0, $emb1, $emb2): void {
+                $mock->shouldReceive('run')->once()->andReturn([
+                    'valid' => true,
+                    'code' => 'PROFILE_READY',
+                    'liveness_passed' => true,
+                    'frame_count' => 3,
+                    'reference_index' => 1,
+                    'computed_reference_embeddings' => [$emb0, $emb1, $emb2],
+                ]);
+            });
+            $validated = app(ProfileFaceEnrollmentService::class)->validateViews([
+                $this->makeJpeg(610),
+                $this->makeJpeg(611),
+                $this->makeJpeg(612),
+            ]);
+            $this->assertTrue($validated['valid']);
+            $this->assertSame([$emb0, $emb1, $emb2], $validated['embeddings']);
+
+            // 2. Encrypted template round-trip & version binding check.
+            $cache = app(FaceReferenceEmbeddingCache::class);
+            $meta = $cache->metadata((int) $student->id, true);
+            $this->assertNotNull($meta);
+            $cipher = $cache->encryptTemplate($meta['version'], (int) $student->id, [$emb0, $emb1, $emb2]);
+            $this->assertNotNull($cipher);
+            $this->assertSame([$emb0, $emb1, $emb2], $cache->decryptTemplate($cipher, $meta['version'], (int) $student->id));
+            $this->assertNull($cache->decryptTemplate($cipher, 'stale-version', (int) $student->id));
+            $this->assertNull($cache->decryptTemplate($cipher, $meta['version'], (int) $student->id + 999));
+
+            // 3. High-confidence live match with adaptive_live_embedding refreshes ONLY auxiliary slot 2
+            // while keeping enrolled anchors 0 and 1 permanently pinned.
+            $cache->put((int) $student->id, $meta['version'], [$emb0, $emb1, $emb2]);
+            $this->mock(FaceMatcherProcess::class, function (MockInterface $mock) use ($adaptiveEmb): void {
+                $mock->shouldReceive('run')->once()->andReturn([
+                    'match' => true,
+                    'code' => 'MATCH',
+                    'similarity' => 0.78,
+                    'frame_count' => FaceAttendanceChallenge::FRAME_COUNT,
+                    'frame_consistent' => true,
+                    'liveness_passed' => true,
+                    'adaptive_live_embedding' => $adaptiveEmb,
+                ]);
+            });
+            $poses = array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front');
+            $frames = array_map(
+                fn ($i) => 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg(700 + $i)),
+                range(0, FaceAttendanceChallenge::FRAME_COUNT - 1)
+            );
+            $res = app(LiveProfileFaceMatcher::class)->verifyAttendance($student, $frames, $poses);
+            $this->assertTrue($res['match']);
+            $this->assertSame([$emb0, $emb1, $adaptiveEmb], $cache->get((int) $student->id, $meta['version']));
+        } finally {
+            @unlink($dummy);
+        }
     }
 }

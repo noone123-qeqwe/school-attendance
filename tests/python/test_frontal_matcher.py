@@ -38,12 +38,16 @@ class FrontalMatcherTests(unittest.TestCase):
     def enroll(self):
         return dict(self.req, mode="enroll_frontal", frames_b64=self.req["frames_b64"][:3])
 
-    def test_enrollment_selects_one_sharp_reference_after_all_pairs_pass(self):
+    def test_enrollment_selects_sharpest_primary_and_retains_validated_multi_sample_embeddings(self):
+        embs = [m.np.full((1, 128), float(i + 1), dtype="float32") for i in range(3)]
+        self.rec.feature.side_effect = embs
         out = self.execute(self.enroll())
         self.assertTrue(out["valid"] and out["liveness_passed"])
         self.assertEqual(out["reference_index"], 1)
-        self.assertEqual(len(out["computed_reference_embeddings"]), 1)
+        self.assertEqual(len(out["computed_reference_embeddings"]), 3)
+        self.assertEqual(out["computed_reference_embeddings"][0], m.encode_embedding(embs[1]))
         self.assertEqual(self.rec.match.call_count, 3)
+        self.rec.feature.side_effect = None
         self.rec.match.side_effect = [.99, .2, .98]
         self.assertEqual(self.execute(self.enroll())["code"], "PROFILE_IDENTITY_MISMATCH")
 
@@ -276,3 +280,50 @@ class FrontalMatcherTests(unittest.TestCase):
         with patch.object(m, "_local_motion", side_effect=[0.12, 0.14, 0.45]), \
              patch.object(m, "_exposure_matched_motion", return_value=0.42):
             m.check_frontal_sequence(samples)
+
+    def test_low_light_detection_focus_pad_and_haircut_lighting_normalization(self):
+        # 1. Haircut/background invariance: outer top crown (dark bangs vs bright buzz-cut wall)
+        # must leave inner-core luminance normalization nearly identical.
+        base = m.np.full((112, 112, 3), (95, 115, 138), dtype=m.np.uint8)
+        dark_bangs = base.copy()
+        dark_bangs[:22, :] = 12
+        bright_top = base.copy()
+        bright_top[:22, :] = 232
+        norm_dark = m.cv2.cvtColor(m.normalize_face_lighting(dark_bangs), m.cv2.COLOR_BGR2GRAY)
+        norm_bright = m.cv2.cvtColor(m.normalize_face_lighting(bright_top), m.cv2.COLOR_BGR2GRAY)
+        self.assertLess(abs(float(norm_dark[26:98, 20:92].mean()) - float(norm_bright[26:98, 20:92].mean())), 2.5)
+
+        # 2. Dim sharp aligned crop (mean ~42) passes low-light contrast-compensated focus,
+        # while noisy uniform dark blur still fails closed with LIVE_IMAGE_BLURRY.
+        yy, xx = m.np.mgrid[0:112, 0:112]
+        pattern = (38 + 14 * m.np.sin(xx / 2.2) * m.np.cos(yy / 2.2)).astype(m.np.uint8)
+        sharp_dim = m.cv2.cvtColor(pattern, m.cv2.COLOR_GRAY2BGR)
+        gray_dim, focus_dim = m._validate_aligned_crop(sharp_dim, "LIVE")
+        self.assertEqual(gray_dim.shape, (112, 112))
+        self.assertGreaterEqual(focus_dim, 18.0)
+
+        rng = m.np.random.default_rng(11)
+        noisy_dim_blur = m.np.clip(
+            m.np.full((112, 112, 3), 42, dtype=m.np.int16) + rng.normal(0, 5, (112, 112, 3)),
+            0, 255
+        ).astype(m.np.uint8)
+        with self.assertRaisesRegex(ValueError, "LIVE_IMAGE_BLURRY"):
+            m._validate_aligned_crop(noisy_dim_blur, "LIVE")
+
+        # 3. _normalize_pad_exposure lifts under-exposed crops while leaving bright crops untouched.
+        dim_crop = m.np.full((128, 128, 3), 52, dtype=m.np.uint8)
+        lifted_crop = m._normalize_pad_exposure(dim_crop)
+        self.assertGreater(float(lifted_crop.mean()), 100.0)
+        bright_crop = m.np.full((128, 128, 3), 140, dtype=m.np.uint8)
+        self.assertTrue(m.np.array_equal(m._normalize_pad_exposure(bright_crop), bright_crop))
+
+        # 4. High-confidence match emits adaptive_live_embedding; borderline match does not.
+        self.rec.match.return_value = 0.72
+        strong = self.execute(pad=0.96)
+        self.assertTrue(strong["match"])
+        self.assertIn("adaptive_live_embedding", strong)
+
+        self.rec.match.return_value = 0.40
+        borderline = self.execute(pad=0.96)
+        self.assertTrue(borderline["match"])
+        self.assertNotIn("adaptive_live_embedding", borderline)

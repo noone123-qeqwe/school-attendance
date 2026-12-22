@@ -2381,7 +2381,7 @@ async function startFaceVerificationLogin(identifier) {
         bioFaceDetector = loadedGuidance.detector;
         await window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0]);
         if (isStaleBiometricAttempt(attemptObj)) return;
-        getBioFaceLightControl()?.start?.(stream);
+        getBioFaceLightControl()?.start?.(stream, { video: video, stage: document.getElementById('bioFaceCameraBox') || (video && video.parentElement) });
         updateFaceCaptureStatus('Preparing face detection…', 'Loading camera guidance');
 
         var faceChunkUrl = modalEl?.dataset?.faceChunkUrl || null;

@@ -91,3 +91,15 @@ class SyntheticFaceModelTests(unittest.TestCase):
         result, _ = matcher.handle_request(request, self.runtime)
         self.assertFalse(result.get("match", False))
         self.assertEqual(result.get("code"), "LIVENESS_FAILED")
+
+    def test_dimmed_synthetic_drawing_still_fails_real_liveness_model(self):
+        np = matcher.np
+        for scale in (0.50, 0.38):
+            with self.subTest(scale=scale):
+                dimmed = np.clip(self.image.astype(np.float32) * scale, 0, 255).astype(np.uint8)
+                encoded = base64.b64encode(self.encoded(dimmed)).decode("ascii")
+                request = dict(self.models, mode="extract_samples", poses=["front"] * 5,
+                               threshold=.363, pad_threshold=.90, frames_by_index={"0": encoded})
+                result, _ = matcher.handle_request(request, self.runtime)
+                self.assertFalse(result.get("ok", False))
+                self.assertIn(result.get("code"), ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN"))

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\FaceBiometricEnrollment;
 use App\Models\User;
 
 class LiveProfileFaceMatcher
@@ -116,7 +117,7 @@ class LiveProfileFaceMatcher
         if ($meta === null) {
             return $this->failure('NO_PROFILE_PHOTO');
         }
-        $cachedEmbeddings = $embeddingCache->get((int) $user->id, $meta['version']);
+        $cachedEmbeddings = $this->resolveCachedOrPersistedEmbeddings((int) $user->id, $meta, true, $embeddingCache);
         $references = [];
         if ($cachedEmbeddings === null) {
             $references = app(ProfileFacePhotoService::class)->cameraReferences($user);
@@ -181,7 +182,9 @@ class LiveProfileFaceMatcher
                 $frameHashes,
                 $cachedEmbeddings === null ? $meta : null,
                 $embeddingCache,
-                (int) $user->id
+                (int) $user->id,
+                $meta,
+                $cachedEmbeddings
             );
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
@@ -198,7 +201,7 @@ class LiveProfileFaceMatcher
             || $meta['source_path'] === 'camera-face-enrollment'
             || hash_equals($meta['source_path'], (string) $user->profile_image)
         );
-        $cachedEmbeddings = $cacheEligible ? $embeddingCache->get((int) $user->id, $meta['version']) : null;
+        $cachedEmbeddings = $this->resolveCachedOrPersistedEmbeddings((int) $user->id, $meta, $cacheEligible, $embeddingCache);
         $references = [];
 
         if ($cachedEmbeddings === null) {
@@ -270,7 +273,9 @@ class LiveProfileFaceMatcher
                 $frameHashes,
                 ($cachedEmbeddings === null && $cacheEligible) ? $meta : null,
                 $embeddingCache,
-                (int) $user->id
+                (int) $user->id,
+                $cacheEligible ? $meta : null,
+                $cachedEmbeddings
             );
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
@@ -278,10 +283,48 @@ class LiveProfileFaceMatcher
     }
 
     /**
+     * Resolve cached embeddings or fall back to a version-matched encrypted enrollment template.
+     *
+     * @param array{user_id: int, source_path: string, version: string}|null $meta
+     * @return list<string>|null
+     */
+    private function resolveCachedOrPersistedEmbeddings(
+        int $userId,
+        ?array $meta,
+        bool $cacheEligible,
+        FaceReferenceEmbeddingCache $embeddingCache
+    ): ?array {
+        if (!$cacheEligible || $meta === null) {
+            return null;
+        }
+
+        $cached = $embeddingCache->get($userId, $meta['version']);
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $ciphertext = FaceBiometricEnrollment::query()
+            ->whereKey($userId)
+            ->where('status', 'enrolled')
+            ->whereNull('revoked_at')
+            ->value('template_ciphertext');
+
+        $persisted = $embeddingCache->decryptTemplate(is_string($ciphertext) ? $ciphertext : null, $meta['version'], $userId);
+        if ($persisted !== null) {
+            $embeddingCache->put($userId, $meta['version'], $persisted);
+            return $persisted;
+        }
+
+        return null;
+    }
+
+    /**
      * @param array<string, mixed>|null $result
      * @param list<string>|null $poses
      * @param list<string> $frameHashes
      * @param array{version: string}|null $cacheMetaToPopulate
+     * @param array{version: string}|null $activeMeta
+     * @param list<string>|null $activeEmbeddings
      */
     private function interpretMatcherResult(
         ?array $result,
@@ -291,7 +334,9 @@ class LiveProfileFaceMatcher
         array $frameHashes,
         ?array $cacheMetaToPopulate,
         FaceReferenceEmbeddingCache $embeddingCache,
-        int $userId
+        int $userId,
+        ?array $activeMeta = null,
+        ?array $activeEmbeddings = null
     ): array {
         if (!is_array($result) || !is_bool($result['match'] ?? null)) {
             return $this->failure('MATCHER_UNAVAILABLE');
@@ -340,6 +385,19 @@ class LiveProfileFaceMatcher
             $code = ($similarity >= $threshold && (!$requireConsistency || $frameConsistent) && ($poses === null || $livenessPassed))
                 ? 'IDENTITY_UNCERTAIN'
                 : 'BIOMETRIC_MISMATCH';
+        }
+
+        if ($match && $livenessPassed && $activeMeta !== null && is_string($result['adaptive_live_embedding'] ?? null)) {
+            $baseEmbeddings = $activeEmbeddings
+                ?? (is_array($result['computed_reference_embeddings'] ?? null) ? $result['computed_reference_embeddings'] : null);
+            if (is_array($baseEmbeddings)) {
+                $embeddingCache->refreshAuxiliaryEmbedding(
+                    $userId,
+                    $activeMeta['version'],
+                    $baseEmbeddings,
+                    $result['adaptive_live_embedding']
+                );
+            }
         }
 
         return [

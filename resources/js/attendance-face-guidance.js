@@ -294,10 +294,10 @@ export async function captureSequence({
     const candidate = document.createElement('canvas');
     const copy = candidate.getContext('2d', { willReadFrequently: true });
     if (!ctx || !copy) throw new Error('Camera capture is unavailable. Use another verification method.');
-    const activeLimits = resolveCaptureLimits(captureQuality, { livenessMode });
+    const baseLimits = resolveCaptureLimits(captureQuality, { livenessMode });
     const effectiveCountdownMs = Number.isFinite(countdownMs) && countdownMs > 0
         ? countdownMs
-        : activeLimits.countdownMs;
+        : baseLimits.countdownMs;
     const start = performance.now();
     const timing = diagnosticsEnabled ? { cameraMs: cameraInitMs, analysisMs: [], encodeMs: [], completed: false,
         execution: { profiles: {}, gpu: {} } } : null;
@@ -307,7 +307,7 @@ export async function captureSequence({
     const controls = createCaptureControls(controlsAfter, video, { allowManual });
     const review = Boolean(confirmReview) && count === 5 && !!controls;
     const counts = diagnosticsEnabled ? { analyzed: 0, singleFace: 0, selected: 0 } : null;
-    const stability = createStabilityWindow(activeLimits);
+    const stability = createStabilityWindow(baseLimits);
     const hysteresis = createQualityHysteresis({ graceMs: 420, livenessMode });
     let countdownEnd = 0;
     let poseCheckedAt = -Infinity;
@@ -392,8 +392,12 @@ export async function captureSequence({
                 counts.analyzed++;
                 if (detections.length === 1) counts.singleFace++;
             }
+            const lightBoost = Number(lighting?.getState?.()?.boost || 0);
+            const frameLimits = lightBoost >= 0.15
+                ? resolveCaptureLimits(captureQuality, { livenessMode, lowLightBoost: lightBoost })
+                : baseLimits;
             const sample = detections.length === 1
-                ? inspectFace(canvas, ctx, detections[0], activeLimits, hysteresis.holdState)
+                ? inspectFace(canvas, ctx, detections[0], frameLimits, hysteresis.holdState)
                 : {
                     code: detections.length ? 'MULTIPLE_FACES' : 'FACE_NOT_DETECTED',
                     state: 'invalid',
@@ -419,7 +423,7 @@ export async function captureSequence({
             const rawGateReady = frames.length ? stable.sampleReady : stable.ready;
             let initialPose;
             if (rawGateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
-                initialPose = inspectLandmarks(landmarker.detect(canvas), canvas.width, canvas.height, activeLimits);
+                initialPose = inspectLandmarks(landmarker.detect(canvas), canvas.width, canvas.height, frameLimits);
                 poseCheckedAt = now;
                 if (initialPose.message) {
                     Object.assign(sample, initialPose, { positioned: false, sharp: false });
@@ -490,7 +494,7 @@ export async function captureSequence({
                         best = sample;
                     }
                     if (ready) {
-                        const angles = inspectLandmarks(landmarker.detect(candidate), candidate.width, candidate.height, activeLimits);
+                        const angles = inspectLandmarks(landmarker.detect(candidate), candidate.width, candidate.height, frameLimits);
                         if (angles.message) {
                             recordQuality(video, best, stable, counts, angles);
                             if (angles.code === 'MULTIPLE_FACES') reset();

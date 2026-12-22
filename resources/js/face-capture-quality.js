@@ -40,8 +40,21 @@ export const captureQuality = Object.freeze({
     allowNaturalBlink: false,
 });
 
-export function resolveCaptureLimits(base = captureQuality, { livenessMode = false } = {}) {
-    if (!livenessMode) return base;
+export function resolveCaptureLimits(base = captureQuality, { livenessMode = false, lowLightBoost = 0 } = {}) {
+    const boost = Number.isFinite(lowLightBoost) ? Math.max(0, lowLightBoost) : 0;
+    const lowLightActive = boost >= 0.15;
+    if (!livenessMode && !lowLightActive) return base;
+    if (!livenessMode) {
+        return Object.freeze({
+            ...base,
+            brightnessMin: 46,
+            severeBrightnessMin: 34,
+            clipFraction: .05,
+            contrast: 12,
+            focusRaw: 21,
+            focus: 16.5,
+        });
+    }
     return Object.freeze({
         ...base,
         yaw: 17,
@@ -55,6 +68,19 @@ export function resolveCaptureLimits(base = captureQuality, { livenessMode = fal
         maxFrameStep: .055,
         maxFrameSizeStep: .095,
         allowNaturalBlink: true,
+        foreheadExpand: .08,
+        ovalContourTolerance: 1.07,
+        confidence: lowLightActive ? .76 : .80,
+        brightnessMin: lowLightActive ? 38 : 44,
+        severeBrightnessMin: lowLightActive ? 28 : 32,
+        clipFraction: .065,
+        severeClipFraction: .18,
+        contrast: lowLightActive ? 10.5 : 11.5,
+        severeContrast: 8.5,
+        focusRaw: lowLightActive ? 18 : 20,
+        focus: lowLightActive ? 14.5 : 16,
+        severeFocus: 9.5,
+        regionStdMin: 3.4,
     });
 }
 
@@ -196,18 +222,27 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
     }
 
     let n = 0, sum = 0, squared = 0, low = 0, high = 0;
+    let dn = 0, dSum = 0, dSquared = 0;
     let rawEdges = 0, rawDetail = 0, denEdges = 0, denDetail = 0, lapN = 0;
     for (let r = 1; r < gridSize - 1; r++) {
-        const vertical = ((r / gridSize - .5) / .45) ** 2;
+        const verticalDetail = ((r / gridSize - .5) / .45) ** 2;
+        const verticalTone = ((r / gridSize - .54) / .32) ** 2;
         const rUp = (r - 1) * gridSize, rMid = r * gridSize, rDn = (r + 1) * gridSize;
         for (let c = 1; c < gridSize - 1; c++) {
-            if (vertical + ((c / gridSize - .5) / .42) ** 2 > 1) continue;
+            const inDetail = verticalDetail + ((c / gridSize - .5) / .42) ** 2 <= 1;
+            if (!inDetail) continue;
             const level = grid[rMid + c];
-            n++;
-            sum += level;
-            squared += level * level;
-            if (level <= 8) low++;
-            if (level >= 247) high++;
+            dn++;
+            dSum += level;
+            dSquared += level * level;
+            const inToneCore = verticalTone + ((c / gridSize - .50) / .32) ** 2 <= 1;
+            if (inToneCore) {
+                n++;
+                sum += level;
+                squared += level * level;
+                if (level <= 8) low++;
+                if (level >= 247) high++;
+            }
             if (r >= 2 && r < gridSize - 2 && c >= 2 && c < gridSize - 2) {
                 const rawEdge = 4 * level - grid[rMid + c - 1] - grid[rMid + c + 1] - grid[rUp + c] - grid[rDn + c];
                 const denEdge = 4 * smooth[rMid + c] - smooth[rMid + c - 1] - smooth[rMid + c + 1]
@@ -222,9 +257,17 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
     }
 
     const brightness = n ? sum / n : 0;
-    const contrast = n ? Math.sqrt(Math.max(0, squared / n - brightness ** 2)) : 0;
-    const focusRaw = lapN ? rawDetail / lapN - (rawEdges / lapN) ** 2 : 0;
-    const focus = lapN ? denDetail / lapN - (denEdges / lapN) ** 2 : 0;
+    const coreContrast = n ? Math.sqrt(Math.max(0, squared / n - brightness ** 2)) : 0;
+    const detailMean = dn ? dSum / dn : 0;
+    const detailContrast = dn ? Math.sqrt(Math.max(0, dSquared / dn - detailMean ** 2)) : 0;
+    const contrast = Math.max(coreContrast, detailContrast);
+    const rawFocusVal = lapN ? rawDetail / lapN - (rawEdges / lapN) ** 2 : 0;
+    const denFocusVal = lapN ? denDetail / lapN - (denEdges / lapN) ** 2 : 0;
+    const focusGain = (brightness >= 28 && brightness < 96) ? Math.min(2.6, Math.pow(96 / brightness, 1.35)) : 1;
+    const focus = denFocusVal * focusGain;
+    const focusRaw = (brightness >= 28 && brightness < 96 && denFocusVal >= 4.5)
+        ? rawFocusVal * Math.min(2.2, Math.pow(96 / brightness, 1.15))
+        : rawFocusVal;
 
     // Check eye and mouth patches anchored to detected keypoints for masks, hands, or severe glare obstruction.
     let minRegionStd = Infinity;
@@ -413,10 +456,11 @@ export function inspectLandmarks(result, width = 640, height = 640, limits = cap
         return missingLandmarks;
     }
     const oval = getOvalBounds(width, height);
+    const contourTolerance = Number.isFinite(limits?.ovalContourTolerance) ? limits.ovalContourTolerance : 1.02;
     for (const i of FACE_OVAL_CONTOUR) {
         const p = points[i];
         if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
-        if (!inFrame(p) || ellipseDistance(p.x, p.y, oval) > 1.02) {
+        if (!inFrame(p) || ellipseDistance(p.x, p.y, oval) > contourTolerance) {
             return { code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: captureMessages.insideOval };
         }
     }

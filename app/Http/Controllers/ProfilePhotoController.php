@@ -149,7 +149,7 @@ class ProfilePhotoController extends Controller
         $jpeg = $views[$quality['reference_index']];
         unset($views);
         try {
-            $metadata = DB::transaction(function () use ($photos, $consent, $user, $jpeg, $ticket, $cache) {
+            $metadata = DB::transaction(function () use ($photos, $consent, $user, $jpeg, $ticket, $cache, $quality) {
                 $student = User::query()->lockForUpdate()->find($user->id);
                 if (!$student || !($student->isStudent() || $student->isTeacher()) || !$student->isActive()
                     || $ticket['approved'] !== $consent->approved($student)
@@ -160,6 +160,10 @@ class ProfilePhotoController extends Controller
                     $consent->update($student, $student, 'adult_student');
                 }
                 $photos->saveCameraEnrollment($student, $jpeg);
+                $meta = $cache->metadata((int) $student->id, true);
+                $templateCiphertext = (is_array($meta) && is_array($quality['embeddings'] ?? null))
+                    ? $cache->encryptTemplate($meta['version'], (int) $student->id, $quality['embeddings'])
+                    : null;
                 $retentionDays = max(30, (int) config('biometric.retention_days', 365));
                 FaceBiometricEnrollment::query()->updateOrCreate(
                     ['user_id' => $student->id],
@@ -168,6 +172,7 @@ class ProfilePhotoController extends Controller
                         'provider' => 'local_live',
                         'external_ref_id' => 'local_live_' . $student->id,
                         'reference_format' => 'sface-f32le-v1',
+                        'template_ciphertext' => $templateCiphertext,
                         'reference_sha256' => hash('sha256', $jpeg),
                         'sample_count' => FaceAttendanceChallenge::ENROLL_COUNT,
                         'consent_version' => FaceAttendanceConsent::NOTICE_VERSION,
@@ -186,7 +191,7 @@ class ProfilePhotoController extends Controller
                     'consent' => true, 'notice_version' => FaceAttendanceConsent::NOTICE_VERSION,
                 ])->log('Updated frontal camera face enrollment');
 
-                return $cache->metadata((int) $student->id, true);
+                return $meta;
             });
         } catch (\Throwable $e) {
             Log::error('Camera face enrollment storage failed', ['exception' => $e::class]);

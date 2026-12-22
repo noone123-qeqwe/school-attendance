@@ -244,7 +244,7 @@
             if (!isCurrent(id)) return;
             await window.FaceCameraCapture.requestContinuousAutofocus(videoTrack);
             if (!isCurrent(id)) return;
-            lighting?.start(newStream);
+            lighting?.start(newStream, { video, stage: video?.parentElement });
             if (ticket.challenge === 'front') {
                 setState('FACE_SEARCH');
                 challengeBox.hidden = false;
