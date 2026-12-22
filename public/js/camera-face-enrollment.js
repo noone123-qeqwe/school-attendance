@@ -638,9 +638,11 @@
                     expiresIn: 65,
                     startedAt: performance.now(),
                     onGuide(message, state, direction, seconds, details) {
-                        status.textContent = message;
                         const visualState = state === 'valid' || state === 'detected' ? 'valid'
                             : state === 'adjust' ? 'adjust' : 'invalid';
+                        status.textContent = (direction && direction !== message && visualState !== 'valid')
+                            ? direction
+                            : message;
                         const activeSeconds = visualState === 'valid' ? Number(seconds || 0) : 0;
                         if (guide) {
                             guide.dataset.state = visualState;

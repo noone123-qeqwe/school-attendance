@@ -648,3 +648,62 @@ test('inner-skin metering and adaptive low-light limits tolerate dark bangs/hair
     const blurRes = c.context.inspectFace(canvas, { getImageData: () => ({ data: dimBlurry }) }, c.face, lowLightLimits);
     assert.equal(blurRes.code, 'IMAGE_TOO_BLURRY');
 });
+
+test('camera quality and speed profiles adapt canvas resolution, soft optics, stability streaks, and live captions', () => {
+    const { context } = camera();
+
+    const slowVga = context.detectCameraQualityProfile({
+        width: 640, height: 480, frameRate: 14, fixedFocus: true, analysisMs: 85, performanceProfile: 'lightweight', allowCompactResolution: true,
+    });
+    assert.equal(slowVga.resolutionTier, 'vga');
+    assert.equal(slowVga.opticsTier, 'soft');
+    assert.equal(slowVga.speedTier, 'slow');
+
+    const fastFhd = context.detectCameraQualityProfile({
+        width: 1920, height: 1080, frameRate: 30, fixedFocus: false, noiseRatio: 1.5, analysisMs: 18, performanceProfile: 'high', allowCompactResolution: true,
+    });
+    assert.equal(fastFhd.resolutionTier, 'fhd');
+    assert.equal(fastFhd.opticsTier, 'crisp');
+    assert.equal(fastFhd.speedTier, 'fast');
+
+    const slowLimits = context.resolveCaptureLimits(context.captureQuality, { livenessMode: true, cameraProfile: slowVga });
+    const fastLimits = context.resolveCaptureLimits(context.captureQuality, { livenessMode: true, cameraProfile: fastFhd });
+    assert.equal(slowLimits.maxLongSide, 768);
+    assert.equal(fastLimits.maxLongSide, 1280);
+    assert.equal(slowLimits.required, 4);
+    assert.equal(slowLimits.sampleStreak, 2);
+    assert.ok(slowLimits.focus < fastLimits.focus, 'soft fixed-focus optics should get a lower focus threshold');
+
+    // Compact SD webcam (480x360) succeeds under livenessMode resolved limits while default captureQuality still rejects < 640x480.
+    const sdCanvas = {};
+    context.drawPreview({ videoWidth: 480, videoHeight: 360 }, sdCanvas, { drawImage() {} }, slowLimits);
+    assert.deepEqual(sdCanvas, { width: 480, height: 360 });
+
+    // Dynamic stability window honors slow-device 4-frame streak with >= 420ms wall-clock span.
+    const stability = context.createStabilityWindow(context.captureQuality);
+    const good = { cx: .5, cy: .5, width: .45 };
+    assert.equal(stability.observe(good, 0, slowLimits).ready, false);
+    assert.equal(stability.observe(good, 160, slowLimits).ready, false);
+    assert.equal(stability.observe(good, 320, slowLimits).ready, false);
+    assert.equal(stability.observe(good, 480, slowLimits).ready, true);
+
+    // Adaptive live captions provide camera-warmup, fixed-focus distance, and low-FPS directions.
+    const warmup = context.buildAdaptiveCaption(
+        { code: 'INSUFFICIENT_LIGHTING', state: 'adjust', message: 'Improve the lighting.' },
+        { livenessMode: true, cameraProfile: slowVga, elapsedMs: 250, allowWarmup: true }
+    );
+    assert.equal(warmup.isWarmup, true);
+    assert.equal(warmup.message, 'Adjusting to your camera…');
+
+    const fixedBlur = context.buildAdaptiveCaption(
+        { code: 'IMAGE_TOO_BLURRY', state: 'adjust', message: 'Image is blurry. Please adjust your position.', width: 0.62 },
+        { livenessMode: true, cameraProfile: slowVga, elapsedMs: 1200, allowWarmup: true }
+    );
+    assert.ok(fixedBlur.direction.includes('Fixed-focus camera'));
+
+    const lowFpsHold = context.buildAdaptiveCaption(
+        { state: 'adjust' },
+        { livenessMode: true, cameraProfile: slowVga, elapsedMs: 1200, allowWarmup: true }
+    );
+    assert.ok(lowFpsHold.direction.includes('Low frame rate'));
+});

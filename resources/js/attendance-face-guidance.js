@@ -1,12 +1,12 @@
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import {
-    captureMessages, captureQuality, createQualityHysteresis, createStabilityWindow, drawPreview, getOvalBounds,
-    inspectFace, inspectLandmarks, resolveCaptureLimits,
+    buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis, createStabilityWindow,
+    detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
 export {
-    captureMessages, captureQuality, createQualityHysteresis, drawPreview, getOvalBounds,
-    inspectFace, inspectLandmarks, resolveCaptureLimits,
+    buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis,
+    detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
 };
 import { canProbeGuidanceGpu, createGuidancePerformance, probeGuidanceGpu, readFaceRuntimeCapabilities } from './face-guidance-performance.js';
 import { createFaceDiagnostics, createFaceVerificationDiagnostics } from './face-guidance-diagnostics.js';
@@ -17,8 +17,8 @@ let landmarkPromise = null;
 let activeDetector = null;
 let lastVideoTimestampMs = 0;
 let gpuProbeRejected = false;
-// Enable in a validated build after device and recognition regression testing.
-const adaptiveGuidanceEnabled = import.meta.env.VITE_FACE_GUIDANCE_ADAPTIVE === 'true';
+// Adaptive camera-quality and device-speed profiling is enabled by default unless explicitly opted out.
+const adaptiveGuidanceEnabled = import.meta.env.VITE_FACE_GUIDANCE_ADAPTIVE !== 'false';
 const diagnostics = createFaceDiagnostics(import.meta.env.VITE_FACE_GUIDANCE_DIAGNOSTICS === 'true');
 const diagnosticsEnabled = import.meta.env.VITE_FACE_GUIDANCE_DIAGNOSTICS === 'true';
 const verificationDiagnostics = createFaceVerificationDiagnostics(diagnosticsEnabled);
@@ -245,10 +245,16 @@ export function createChunkStreamer({ url, headers = {}, buildBody, signal, grac
     return { enqueue, buildFinalPayload, abort, getStoredCount: () => storedIndices.size };
 }
 
-async function encodeFrame(canvas, asBlobs) {
+async function encodeFrame(canvas, asBlobs, { cameraProfile = null, lastEncodeMs = 0 } = {}) {
     const jpeg = quality => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+    const longest = Math.max(Number(canvas.width) || 0, Number(canvas.height) || 0);
+    const qualities = longest > 0 && longest <= 720
+        ? [.94, .88, .82, .75]
+        : (cameraProfile?.speedTier === 'slow' || lastEncodeMs > 45)
+            ? [.86, .80, .74]
+            : [.92, .86, .80, .74];
     let blob;
-    for (const quality of [.92, .86, .80, .74]) {
+    for (const quality of qualities) {
         blob = await jpeg(quality);
         if (blob && blob.size <= 179970) break;
     }
@@ -283,6 +289,7 @@ export async function captureSequence({
     video, canvas, detector, poses, signal, expiresIn, startedAt = performance.now(), cameraInitMs,
     count = 5, asBlobs = false, onGuide, onProgress, onChunk, onReset, controlsAfter, lighting,
     livenessMode = false, allowManual = !livenessMode, confirmReview = true, countdownMs = captureQuality.countdownMs,
+    minElapsedMs = 3600,
 }) {
     if (![3, 5].includes(count) || (poses && (poses.length !== count || poses.some(p => p !== 'front')))) {
         throw new Error('This camera check has changed. Refresh the page and retry.');
@@ -324,14 +331,45 @@ export async function captureSequence({
     let nextSample = start;
     let lastGuideKey = '';
     let streamed = false;
-    const guide = (message, state = 'invalid', seconds = 0, details = null) => {
-        const ringStep = effectiveCountdownMs >= 1800 && details && Number.isFinite(details.countdownProgress)
+    let avgAnalysisMs = 0;
+    let lastNoiseRatio = 1;
+    let lastEncodeMs = 0;
+    let cameraProfile = null;
+    const readTrackMetadata = () => {
+        const track = video.srcObject?.getVideoTracks?.()?.[0] || null;
+        const inspector = typeof globalThis !== 'undefined' ? globalThis.FaceCameraCapture?.inspectCameraTrack : null;
+        if (typeof inspector === 'function') {
+            return inspector(track, video);
+        }
+        let settings = {}, capabilities = {};
+        try { settings = track?.getSettings?.() || {}; } catch (_) {}
+        try { capabilities = track?.getCapabilities?.() || {}; } catch (_) {}
+        const focusModes = Array.isArray(capabilities.focusMode) ? capabilities.focusMode : [];
+        return {
+            width: Number(video.videoWidth || settings.width || 0),
+            height: Number(video.videoHeight || settings.height || 0),
+            frameRate: Number.isFinite(settings.frameRate) && settings.frameRate > 0 ? Number(settings.frameRate) : null,
+            fixedFocus: focusModes.length > 0 && !focusModes.includes('continuous') && !focusModes.includes('auto'),
+        };
+    };
+    const guide = (message, state = 'invalid', seconds = 0, details = null, customDirection = null) => {
+        const ringStep = details && Number.isFinite(details.countdownProgress)
             ? Math.round(details.countdownProgress * 20)
             : '';
-        const key = `${state}|${seconds}|${ringStep}|${message}`;
+        const direction = state === 'review'
+            ? 'Review your sample before sending.'
+            : (customDirection || message);
+        const key = `${state}|${seconds}|${ringStep}|${message}|${direction}`;
         if (lastGuideKey !== key) {
-            const direction = state === 'review' ? 'Review your sample before sending.' : message;
-            onGuide(message, state, direction, seconds, details);
+            const enrichedDetails = (details && cameraProfile)
+                ? {
+                    ...details,
+                    cameraTier: cameraProfile.resolutionTier,
+                    opticsTier: cameraProfile.opticsTier,
+                    speedTier: cameraProfile.speedTier,
+                }
+                : details;
+            onGuide(message, state, direction, seconds, enrichedDetails);
         }
         lastGuideKey = key;
     };
@@ -368,7 +406,32 @@ export async function captureSequence({
             lastVideoAt = now;
             const analysisStart = performance.now();
             if (lastGood && (lastGood.sourceWidth !== video.videoWidth || lastGood.sourceHeight !== video.videoHeight)) reset();
-            drawPreview(video, canvas, ctx);
+            const trackMeta = readTrackMetadata();
+            cameraProfile = adaptiveGuidanceEnabled
+                ? detectCameraQualityProfile({
+                    width: video.videoWidth,
+                    height: video.videoHeight,
+                    frameRate: trackMeta.frameRate,
+                    fixedFocus: trackMeta.fixedFocus,
+                    noiseRatio: lastNoiseRatio,
+                    analysisMs: avgAnalysisMs,
+                    performanceProfile: performanceProfile?.profile ?? null,
+                    allowCompactResolution: livenessMode,
+                })
+                : (livenessMode || trackMeta.fixedFocus
+                    ? detectCameraQualityProfile({
+                        width: video.videoWidth,
+                        height: video.videoHeight,
+                        fixedFocus: trackMeta.fixedFocus,
+                        noiseRatio: lastNoiseRatio,
+                        allowCompactResolution: livenessMode,
+                    })
+                    : null);
+            const lightBoost = Number(lighting?.getState?.()?.boost || 0);
+            const frameLimits = (lightBoost >= 0.15 || cameraProfile)
+                ? resolveCaptureLimits(captureQuality, { livenessMode, lowLightBoost: lightBoost, cameraProfile })
+                : baseLimits;
+            drawPreview(video, canvas, ctx, frameLimits);
             let detectionResult;
             try {
                 detectionResult = guidanceDetector.detectForVideo(canvas, nextVideoTimestamp(now));
@@ -392,10 +455,6 @@ export async function captureSequence({
                 counts.analyzed++;
                 if (detections.length === 1) counts.singleFace++;
             }
-            const lightBoost = Number(lighting?.getState?.()?.boost || 0);
-            const frameLimits = lightBoost >= 0.15
-                ? resolveCaptureLimits(captureQuality, { livenessMode, lowLightBoost: lightBoost })
-                : baseLimits;
             const sample = detections.length === 1
                 ? inspectFace(canvas, ctx, detections[0], frameLimits, hysteresis.holdState)
                 : {
@@ -403,7 +462,12 @@ export async function captureSequence({
                     state: 'invalid',
                     message: detections.length ? captureMessages.multipleFaces : captureMessages.insideOval,
                 };
-            performanceProfile?.observe(performance.now() - analysisStart, performance.now());
+            if (Number.isFinite(sample.noiseRatio)) {
+                lastNoiseRatio = lastNoiseRatio * 0.65 + sample.noiseRatio * 0.35;
+            }
+            const frameAnalysisMs = performance.now() - analysisStart;
+            avgAnalysisMs = avgAnalysisMs > 0 ? avgAnalysisMs * 0.7 + frameAnalysisMs * 0.3 : frameAnalysisMs;
+            performanceProfile?.observe(frameAnalysisMs, performance.now());
             if (timing) {
                 const profile = performanceProfile?.profile || 'baseline';
                 timing.execution.profiles[profile] = (timing.execution.profiles[profile] || 0) + 1;
@@ -419,7 +483,7 @@ export async function captureSequence({
                 (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > (livenessMode ? 0.18 : 0.14))))) {
                 reset();
             }
-            const stable = stability.observe(sample, now);
+            const stable = stability.observe(sample, now, frameLimits);
             const rawGateReady = frames.length ? stable.sampleReady : stable.ready;
             let initialPose;
             if (rawGateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
@@ -443,20 +507,19 @@ export async function captureSequence({
                 countdownEnd = 0;
                 poseCheckedAt = -Infinity;
                 best = null;
-                if (sample.message) {
-                    guide(sample.message, sample.state || 'invalid', 0, {
-                        code: sample.code, stability: stable.progress, countdownProgress: 0,
-                    });
-                } else {
-                    const adjustMsg = livenessMode
-                        ? 'Keep your face inside the oval and blink naturally.'
-                        : captureMessages.holdStill;
-                    guide(adjustMsg, 'adjust', 0, {
-                        code: stable.moving ? 'FACE_MOVING' : 'FACE_NOT_STABLE',
-                        stability: stable.progress,
-                        countdownProgress: 0,
-                    });
-                }
+                const caption = buildAdaptiveCaption(sample, {
+                    livenessMode,
+                    lowLightBoost: lightBoost,
+                    cameraProfile,
+                    elapsedMs: now - start,
+                    allowWarmup: adaptiveGuidanceEnabled && !frames.length,
+                });
+                const statusCode = sample.code || (stable.moving ? 'FACE_MOVING' : 'FACE_NOT_STABLE');
+                guide(caption.message, caption.state, 0, {
+                    code: statusCode,
+                    stability: stable.progress,
+                    countdownProgress: 0,
+                }, caption.direction);
                 if (initialPose?.message) await waitWithSignal(450, signal);
             } else if (!frames.length && controls?.manual && !controls.requested) {
                 best = null;
@@ -504,10 +567,13 @@ export async function captureSequence({
                             await waitWithSignal(450, signal);
                             continue;
                         }
-                        const encodeStart = timing ? performance.now() : 0;
+                        const encodeStart = performance.now();
                         let frame;
-                        try { frame = await encodeFrame(candidate, asBlobs); }
-                        finally { if (timing) timing.encodeMs.push(performance.now() - encodeStart); }
+                        try { frame = await encodeFrame(candidate, asBlobs, { cameraProfile, lastEncodeMs }); }
+                        finally {
+                            lastEncodeMs = performance.now() - encodeStart;
+                            if (timing) timing.encodeMs.push(lastEncodeMs);
+                        }
                         if (await repeatedFrame(frame, frames)) {
                             clearGate();
                             guide('The camera image repeated. Blink naturally and look straight ahead.', 'adjust', 0, { code: 'REPEATED_FRAME' });
@@ -539,12 +605,19 @@ export async function captureSequence({
                             deadline = Math.min(lastVideoAt + 40000, ticketEnd);
                             continue;
                         }
+                        const speedTier = cameraProfile?.speedTier || 'baseline';
                         if (frames.length === 1) {
-                            const minGap = livenessMode ? 600 : 400;
-                            gap = Math.max(minGap, (startedAt + 3600 - now) / (count - 1));
+                            const minGap = livenessMode
+                                ? (speedTier === 'fast' ? 320 : speedTier === 'slow' ? 420 : 480)
+                                : (speedTier === 'fast' ? 280 : 400);
+                            const requiredElapsed = Number.isFinite(minElapsedMs) && minElapsedMs > 0 ? minElapsedMs : 3600;
+                            gap = Math.max(minGap, (startedAt + requiredElapsed - now) / (count - 1));
                             nextSample = now;
                         }
-                        nextSample = Math.max(nextSample + gap, now + (livenessMode ? 500 : 300));
+                        const minStepFloor = livenessMode
+                            ? (speedTier === 'fast' ? 280 : 380)
+                            : 300;
+                        nextSample = Math.max(nextSample + gap, now + minStepFloor);
                         best = null;
                     }
                 }
@@ -575,9 +648,16 @@ export async function captureSequence({
             // Wake early enough before each sample target to verify consecutive clean frames.
             const idleInterval = !sample.message && frames.length && performanceProfile
                 ? performanceProfile.idleInterval() : 280;
-            const streakLeadMs = Math.max(250, (captureQuality.sampleStreak - 1) * 125);
+            const selecting = !!best || (!sample.message && !isGateSatisfied);
+            const baseCadence = performanceProfile?.interval(selecting) ?? 125;
+            const cadence = (adaptiveGuidanceEnabled && cameraProfile?.speedTier === 'fast' && selecting)
+                ? 90
+                : baseCadence;
+            const streakLeadMs = Math.max(
+                220,
+                (frameLimits.sampleStreak - 1) * Math.max(cadence, Math.round(avgAnalysisMs || 0))
+            );
             const untilCandidate = Math.max(nextSample, countdownEnd) - streakLeadMs - now;
-            const cadence = performanceProfile?.interval(!!best || (!sample.message && !isGateSatisfied)) ?? 125;
             const interval = isGateSatisfied && !best && untilCandidate > 0
                 ? Math.min(frames.length ? idleInterval : cadence, untilCandidate) : cadence;
             await waitWithSignal(Math.max(40, interval - (performance.now() - now)), signal);

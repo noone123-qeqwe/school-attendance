@@ -2423,7 +2423,7 @@ async function startFaceVerificationLogin(identifier) {
                 }
                 updateFaceCaptureStatus(message, state === 'review' ? 'Camera paused'
                     : visualState === 'valid' ? 'Scanning live — signing in automatically…'
-                    : visualState === 'adjust' ? 'Adjust position'
+                    : visualState === 'adjust' ? ((direction && direction !== message) ? direction : 'Adjust position')
                     : 'Place face inside oval', visualState);
             },
             onProgress: function(count) {

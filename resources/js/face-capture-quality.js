@@ -40,12 +40,61 @@ export const captureQuality = Object.freeze({
     allowNaturalBlink: false,
 });
 
-export function resolveCaptureLimits(base = captureQuality, { livenessMode = false, lowLightBoost = 0 } = {}) {
+export function detectCameraQualityProfile({
+    width = 0,
+    height = 0,
+    frameRate = null,
+    fixedFocus = false,
+    noiseRatio = 1,
+    analysisMs = 0,
+    performanceProfile = null,
+    allowCompactResolution = false,
+} = {}) {
+    const longSide = Math.max(Number(width) || 0, Number(height) || 0);
+    const shortSide = Math.min(Number(width) || 0, Number(height) || 0);
+    const resolutionTier = longSide >= 1600 ? 'fhd'
+        : longSide >= 960 ? 'hd'
+        : (longSide >= 600 && shortSide >= 440) ? 'vga'
+        : (longSide >= 360 && shortSide >= 240) ? 'sd' : 'unknown';
+    const hasHighGrain = Number.isFinite(noiseRatio) && noiseRatio >= 2.8;
+    const opticsTier = (fixedFocus === true || resolutionTier === 'sd' || resolutionTier === 'vga' || hasHighGrain)
+        ? 'soft'
+        : ((resolutionTier === 'fhd' || resolutionTier === 'hd') && (!Number.isFinite(noiseRatio) || noiseRatio < 2.4))
+            ? 'crisp'
+            : 'standard';
+    const validFps = Number.isFinite(frameRate) && frameRate > 0 ? Number(frameRate) : null;
+    let speedTier = 'baseline';
+    if (performanceProfile !== null || analysisMs > 0 || validFps !== null) {
+        if (performanceProfile === 'lightweight' || analysisMs >= 70 || (validFps !== null && validFps <= 16)) {
+            speedTier = 'slow';
+        } else if (performanceProfile === 'high'
+            || (performanceProfile !== 'lightweight' && analysisMs > 0 && analysisMs <= 28 && (validFps === null || validFps >= 24))) {
+            speedTier = 'fast';
+        } else {
+            speedTier = 'balanced';
+        }
+    }
+    return Object.freeze({
+        resolutionTier,
+        opticsTier,
+        speedTier,
+        fixedFocus: Boolean(fixedFocus),
+        frameRate: validFps,
+        allowCompactResolution: Boolean(allowCompactResolution),
+    });
+}
+
+export function resolveCaptureLimits(base = captureQuality, {
+    livenessMode = false,
+    lowLightBoost = 0,
+    cameraProfile = null,
+} = {}) {
     const boost = Number.isFinite(lowLightBoost) ? Math.max(0, lowLightBoost) : 0;
     const lowLightActive = boost >= 0.15;
-    if (!livenessMode && !lowLightActive) return base;
+    if (!livenessMode && !lowLightActive && !cameraProfile) return base;
+    let resolved;
     if (!livenessMode) {
-        return Object.freeze({
+        resolved = lowLightActive ? {
             ...base,
             brightnessMin: 46,
             severeBrightnessMin: 34,
@@ -53,35 +102,69 @@ export function resolveCaptureLimits(base = captureQuality, { livenessMode = fal
             contrast: 12,
             focusRaw: 21,
             focus: 16.5,
-        });
+        } : { ...base };
+    } else {
+        resolved = {
+            ...base,
+            yaw: 17,
+            pitch: 17,
+            roll: 12,
+            yawProxy: .21,
+            pitchMin: .30,
+            pitchMax: .78,
+            maxDrift: .090,
+            maxSizeChange: .14,
+            maxFrameStep: .055,
+            maxFrameSizeStep: .095,
+            allowNaturalBlink: true,
+            foreheadExpand: .08,
+            ovalContourTolerance: 1.07,
+            confidence: lowLightActive ? .76 : .80,
+            brightnessMin: lowLightActive ? 38 : 44,
+            severeBrightnessMin: lowLightActive ? 28 : 32,
+            clipFraction: .065,
+            severeClipFraction: .18,
+            contrast: lowLightActive ? 10.5 : 11.5,
+            severeContrast: 8.5,
+            focusRaw: lowLightActive ? 18 : 20,
+            focus: lowLightActive ? 14.5 : 16,
+            severeFocus: 9.5,
+            regionStdMin: 3.4,
+        };
     }
-    return Object.freeze({
-        ...base,
-        yaw: 17,
-        pitch: 17,
-        roll: 12,
-        yawProxy: .21,
-        pitchMin: .30,
-        pitchMax: .78,
-        maxDrift: .090,
-        maxSizeChange: .14,
-        maxFrameStep: .055,
-        maxFrameSizeStep: .095,
-        allowNaturalBlink: true,
-        foreheadExpand: .08,
-        ovalContourTolerance: 1.07,
-        confidence: lowLightActive ? .76 : .80,
-        brightnessMin: lowLightActive ? 38 : 44,
-        severeBrightnessMin: lowLightActive ? 28 : 32,
-        clipFraction: .065,
-        severeClipFraction: .18,
-        contrast: lowLightActive ? 10.5 : 11.5,
-        severeContrast: 8.5,
-        focusRaw: lowLightActive ? 18 : 20,
-        focus: lowLightActive ? 14.5 : 16,
-        severeFocus: 9.5,
-        regionStdMin: 3.4,
-    });
+
+    if (cameraProfile) {
+        if (livenessMode || cameraProfile.allowCompactResolution) {
+            resolved.minLongSide = 360;
+            resolved.minShortSide = 270;
+            resolved.minFacePx = cameraProfile.resolutionTier === 'sd' ? 52 : 64;
+        }
+        if (cameraProfile.speedTier === 'slow') {
+            resolved.maxLongSide = Math.min(resolved.maxLongSide, 768);
+        } else if (cameraProfile.speedTier === 'balanced') {
+            resolved.maxLongSide = Math.min(resolved.maxLongSide, 960);
+        }
+        if (cameraProfile.opticsTier === 'soft') {
+            resolved.focus = Math.max(resolved.severeFocus + 2.5, resolved.focus - 2.5);
+            resolved.focusRaw = Math.max(resolved.severeFocus + 4.5, resolved.focusRaw - 3.0);
+            resolved.contrast = Math.max(resolved.severeContrast + 1.0, resolved.contrast - 1.0);
+            resolved.confidence = Math.max(0.72, Number((resolved.confidence - 0.03).toFixed(2)));
+        }
+        if (cameraProfile.speedTier === 'slow') {
+            resolved.window = 6;
+            resolved.required = 4;
+            resolved.sampleStreak = 2;
+            resolved.steadyMs = 420;
+            resolved.maxFrameStep = Number((resolved.maxFrameStep + 0.010).toFixed(3));
+        } else if (cameraProfile.speedTier === 'fast' && livenessMode) {
+            resolved.window = 7;
+            resolved.required = 5;
+            resolved.sampleStreak = 2;
+            resolved.steadyMs = 380;
+        }
+    }
+
+    return Object.freeze(resolved);
 }
 
 export const captureMessages = Object.freeze({
@@ -263,11 +346,16 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
     const contrast = Math.max(coreContrast, detailContrast);
     const rawFocusVal = lapN ? rawDetail / lapN - (rawEdges / lapN) ** 2 : 0;
     const denFocusVal = lapN ? denDetail / lapN - (denEdges / lapN) ** 2 : 0;
+    const faceMinPx = Math.min(iw, ih);
+    const noiseRatio = denFocusVal > 0.5 ? rawFocusVal / denFocusVal : 1;
     const focusGain = (brightness >= 28 && brightness < 96) ? Math.min(2.6, Math.pow(96 / brightness, 1.35)) : 1;
-    const focus = denFocusVal * focusGain;
-    const focusRaw = (brightness >= 28 && brightness < 96 && denFocusVal >= 4.5)
+    const scaleGain = (faceMinPx >= 48 && faceMinPx < 112 && denFocusVal >= 3.8)
+        ? Math.min(1.55, Math.pow(112 / faceMinPx, 0.75))
+        : 1;
+    const focus = denFocusVal * focusGain * scaleGain;
+    const focusRaw = ((brightness >= 28 && brightness < 96 && denFocusVal >= 4.5)
         ? rawFocusVal * Math.min(2.2, Math.pow(96 / brightness, 1.15))
-        : rawFocusVal;
+        : rawFocusVal) * scaleGain;
 
     // Check eye and mouth patches anchored to detected keypoints for masks, hands, or severe glare obstruction.
     let minRegionStd = Infinity;
@@ -294,6 +382,8 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
         focusRaw,
         focus,
         contrast,
+        noiseRatio,
+        faceMinPx,
         minRegionStd: Number.isFinite(minRegionStd) ? minRegionStd : contrast,
         maxRegionClip,
     };
@@ -586,11 +676,82 @@ export function createQualityHysteresis({ graceMs = 420, livenessMode = false } 
     };
 }
 
+export function buildAdaptiveCaption(sample, {
+    livenessMode = false,
+    lowLightBoost = 0,
+    cameraProfile = null,
+    elapsedMs = 1000,
+    allowWarmup = true,
+} = {}) {
+    const code = sample?.code || null;
+    if (allowWarmup && elapsedMs >= 0 && elapsedMs < 650
+        && ['INSUFFICIENT_LIGHTING', 'OVEREXPOSED_IMAGE', 'LOW_CONTRAST', 'IMAGE_TOO_BLURRY'].includes(code)) {
+        return {
+            message: 'Adjusting to your camera…',
+            direction: 'Hold steady while camera focus and lighting settle.',
+            state: 'adjust',
+            isWarmup: true,
+        };
+    }
+    if (code === 'IMAGE_TOO_BLURRY' && cameraProfile?.fixedFocus && Number(sample?.width) > 0.52) {
+        return {
+            message: sample.message,
+            direction: 'Fixed-focus camera — hold steady slightly farther back for a clearer image.',
+            state: sample.state || 'adjust',
+            isWarmup: false,
+        };
+    }
+    if (code === 'IMAGE_TOO_BLURRY' && cameraProfile?.opticsTier === 'soft') {
+        return {
+            message: sample.message,
+            direction: 'Hold your device steady so the camera can capture a clear frame.',
+            state: sample.state || 'adjust',
+            isWarmup: false,
+        };
+    }
+    if ((code === 'INSUFFICIENT_LIGHTING' || code === 'LOW_CONTRAST') && Number(lowLightBoost) >= 0.15) {
+        return {
+            message: sample.message,
+            direction: 'Low light detected — hold steady while screen fill light adjusts.',
+            state: sample.state || 'adjust',
+            isWarmup: false,
+        };
+    }
+    const defaultSteady = livenessMode
+        ? 'Keep your face inside the oval and blink naturally.'
+        : captureMessages.holdStill;
+    if (!sample?.message) {
+        if (cameraProfile?.speedTier === 'slow') {
+            return {
+                message: defaultSteady,
+                direction: livenessMode
+                    ? 'Low frame rate detected — keep steady inside the oval and blink naturally.'
+                    : 'Low frame rate detected — hold steady a moment longer.',
+                state: 'adjust',
+                isWarmup: false,
+            };
+        }
+        return {
+            message: defaultSteady,
+            direction: defaultSteady,
+            state: 'adjust',
+            isWarmup: false,
+        };
+    }
+    return {
+        message: sample.message,
+        direction: sample.message,
+        state: sample.state || 'invalid',
+        isWarmup: false,
+    };
+}
+
 // Strict consecutive-frame stability gate: any failing frame or excessive movement immediately clears progress.
 export function createStabilityWindow(limits = captureQuality) {
     const history = [];
     const clear = () => { history.length = 0; };
-    function observe(sample, time) {
+    function observe(sample, time, activeLimits = limits) {
+        const eff = activeLimits || limits;
         if (!sample || sample.message) {
             clear();
             return { good: 0, span: 0, moving: false, progress: 0, ready: false, sampleReady: false };
@@ -598,26 +759,26 @@ export function createStabilityWindow(limits = captureQuality) {
         let moving = false;
         const prev = history.length ? history[history.length - 1] : null;
         const anchor = history.length ? history[0] : null;
-        if (prev && (Math.hypot(sample.cx - prev.cx, sample.cy - prev.cy) > limits.maxFrameStep
-            || Math.abs(sample.width / prev.width - 1) > limits.maxFrameSizeStep)) {
+        if (prev && (Math.hypot(sample.cx - prev.cx, sample.cy - prev.cy) > eff.maxFrameStep
+            || Math.abs(sample.width / prev.width - 1) > eff.maxFrameSizeStep)) {
             moving = true;
             clear();
-        } else if (anchor && (Math.hypot(sample.cx - anchor.cx, sample.cy - anchor.cy) > limits.maxDrift
-            || Math.abs(sample.width / anchor.width - 1) > limits.maxSizeChange)) {
+        } else if (anchor && (Math.hypot(sample.cx - anchor.cx, sample.cy - anchor.cy) > eff.maxDrift
+            || Math.abs(sample.width / anchor.width - 1) > eff.maxSizeChange)) {
             moving = true;
             clear();
         }
         history.push({ cx: sample.cx, cy: sample.cy, width: sample.width, time });
-        if (history.length > limits.window) history.shift();
+        while (history.length > eff.window) history.shift();
         const good = history.length;
         const span = good > 1 ? time - history[0].time : 0;
-        const sampleReady = !moving && good >= limits.sampleStreak;
-        const ready = !moving && good >= limits.required && span >= limits.steadyMs;
+        const sampleReady = !moving && good >= eff.sampleStreak;
+        const ready = !moving && good >= eff.required && span >= eff.steadyMs;
         return {
             good,
             span,
             moving,
-            progress: Math.min(1, good / limits.required),
+            progress: Math.min(1, good / eff.required),
             ready,
             sampleReady,
         };

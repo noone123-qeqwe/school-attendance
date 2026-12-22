@@ -493,6 +493,10 @@ def normalize_face_lighting(aligned):
             lightness = cv2.LUT(lightness, lut)
         clahe_l = _get_clahe().apply(lightness)
         lab[:, :, 0] = cv2.addWeighted(lightness, 0.40, clahe_l, 0.60, 0)
+        # Suppress high-ISO CMOS color speckle on noisy budget webcams without affecting clean sensors.
+        if float(cv2.Laplacian(lab[:, :, 1], cv2.CV_64F).var()) > 38.0:
+            lab[:, :, 1] = cv2.GaussianBlur(lab[:, :, 1], (3, 3), 0.75)
+            lab[:, :, 2] = cv2.GaussianBlur(lab[:, :, 2], (3, 3), 0.75)
     else:
         mean_l = float(lightness.mean())
         beta = max(-28.0, min(28.0, (128.0 - mean_l) * 0.35))
@@ -625,8 +629,8 @@ def denoised_aligned_blur_variance(aligned_gray):
     return float(cv2.Laplacian(smoothed, cv2.CV_64F).var())
 
 
-def _validate_aligned_crop(aligned, kind):
-    """Enforce consistent focus (noise-resistant, low-light compensated) and landmark visibility."""
+def _validate_aligned_crop(aligned, kind, native_face_dim=None):
+    """Enforce consistent focus (noise-resistant, low-light & low-res compensated) and landmark visibility."""
     aligned_gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
     if aligned_gray.shape != (112, 112):
         raise RuntimeError("Incompatible SFace alignment")
@@ -634,8 +638,14 @@ def _validate_aligned_crop(aligned, kind):
     den_focus = denoised_aligned_blur_variance(aligned_gray)
     core_mean = float(aligned_gray[24:102, 18:94].mean()) if np is not None else float(aligned_gray.mean())
     gain_comp = min(2.8, (92.0 / core_mean) ** 1.45) if 28.0 <= core_mean < 92.0 else 1.0
-    eff_den_focus = den_focus * gain_comp
-    eff_raw_focus = raw_focus * gain_comp if den_focus >= 4.5 else raw_focus
+    upsample_comp = (
+        min(2.0, (112.0 / float(native_face_dim)) ** 1.35)
+        if native_face_dim is not None and 48.0 <= float(native_face_dim) < 112.0
+        else 1.0
+    )
+    total_comp = min(3.2, gain_comp * upsample_comp)
+    eff_den_focus = den_focus * total_comp
+    eff_raw_focus = raw_focus * total_comp if den_focus >= 3.5 else raw_focus
     if eff_raw_focus < 18.0 or eff_den_focus < 15.0:
         raise ValueError(f"{kind}_IMAGE_BLURRY")
     # Look for completely featureless or clipped landmark regions. Never
@@ -673,7 +683,8 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
     face, width, height = detect_primary_face(image, detector, kind, size_state=size_state)
     x, y, w, h = map(float, face[:4])
     min_w_ratio, min_h_ratio = (0.23, 0.27) if kind == "LIVE" else (0.16, 0.18)
-    if min(w, h) < 65 or w < width * min_w_ratio or h < height * min_h_ratio:
+    min_face_px = 52 if min(width, height) < 480 else 65
+    if min(w, h) < min_face_px or w < width * min_w_ratio or h < height * min_h_ratio:
         raise ValueError(f"{kind}_FACE_TOO_SMALL")
     if x < 0 or y < 0 or x + w > width or y + h > height:
         raise ValueError(f"{kind}_FACE_POSITION")
@@ -692,7 +703,7 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
     _check_landmark_geometry(face, x, y, w, h, kind)
 
     aligned = recognizer.alignCrop(image, face)
-    _validate_aligned_crop(aligned, kind)
+    _validate_aligned_crop(aligned, kind, native_face_dim=min(w, h))
 
     # Apply identical luminance normalization to enrollment and live crops. This
     # helps SFace compare faces captured under different indoor lighting while
@@ -713,7 +724,7 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
 # forehead and adds neck/background. anti-spoof-mn3 scored genuine phone captures as
 # low as 0.34 on that framing; head-framed crops score genuine faces consistently
 # above the 0.90 threshold while generated drawings remain far below 0.5.
-_PAD_ALIGNMENTS = ((-0.16, 0.94), (-0.15, 0.96), (-0.18, 0.92))
+_PAD_ALIGNMENTS = ((-0.16, 0.92), (-0.15, 0.96), (-0.18, 0.90))
 
 
 def _normalize_pad_exposure(region):
@@ -737,7 +748,7 @@ def _normalize_pad_exposure(region):
 
 
 def _pad_crops(image, x, y, w, h, width, height):
-    """Return a (N, 128, 128, 3) stack of head-framed crops for robust PAD scoring."""
+    """Return a (N, 128, 128, 3) stack of head-framed crops robust across HD, VGA, SD, and MJPEG cameras."""
     crops = []
     for dy, scale in _PAD_ALIGNMENTS:
         cw = min(width, max(32, int(round(w * scale))))
@@ -745,18 +756,35 @@ def _pad_crops(image, x, y, w, h, width, height):
         cx, cy = x + w / 2.0, y + h / 2.0 + dy * h
         x0 = max(0, min(width - cw, int(round(cx - cw / 2.0))))
         y0 = max(0, min(height - ch, int(round(cy - ch / 2.0))))
-        region = image[y0:y0 + ch, x0:x0 + cw]
-        if max(cw, ch) > 220:
-            region = cv2.GaussianBlur(region, (3, 3), 0.55)
-        region = _normalize_pad_exposure(region)
-        crops.append(cv2.resize(region, (128, 128)))
+        region = _normalize_pad_exposure(image[y0:y0 + ch, x0:x0 + cw])
+        max_dim = max(cw, ch)
+        if np is not None and getattr(region, "ndim", 0) == 3:
+            # Deblock 4:2:0 JPEG/MJPEG chroma macroblocks on Cr/Cb without dulling Y skin micro-texture.
+            ycrcb = cv2.cvtColor(region, cv2.COLOR_BGR2YCrCb)
+            y_ch, cr_ch, cb_ch = cv2.split(ycrcb)
+            cr_ch = cv2.GaussianBlur(cr_ch, (3, 3), 0.75)
+            cb_ch = cv2.GaussianBlur(cb_ch, (3, 3), 0.75)
+            if max_dim > 260:
+                y_ch = cv2.GaussianBlur(y_ch, (3, 3), 0.50)
+            region = cv2.cvtColor(cv2.merge((y_ch, cr_ch, cb_ch)), cv2.COLOR_YCrCb2BGR)
+        elif max_dim > 260:
+            region = cv2.GaussianBlur(region, (3, 3), 0.50)
+        interp = cv2.INTER_AREA if max_dim > 128 else cv2.INTER_CUBIC
+        crops.append(cv2.resize(region, (128, 128), interpolation=interp))
     return np.stack(crops)
 
 
 @timed_stage("liveness")
 def _score_pad_crop(pad_crop_128, pad):
-    """Score one crop, or the median of a crop stack (never the best-case alignment)."""
+    """Score one crop, or the median of a crop stack with fast early consensus when unambiguous."""
     if np is not None and getattr(pad_crop_128, "ndim", 3) == 4:
+        if len(pad_crop_128) == 3:
+            s0 = _score_single_pad_crop(pad_crop_128[0], pad)
+            s1 = _score_single_pad_crop(pad_crop_128[1], pad)
+            if abs(s0 - s1) <= 0.02 and (min(s0, s1) >= 0.96 or max(s0, s1) <= 0.12):
+                return (s0 + s1) * 0.5
+            s2 = _score_single_pad_crop(pad_crop_128[2], pad)
+            return sorted((s0, s1, s2))[1]
         scores = sorted(_score_single_pad_crop(crop, pad) for crop in pad_crop_128)
         return scores[len(scores) // 2]
     return _score_single_pad_crop(pad_crop_128, pad)
@@ -782,7 +810,7 @@ def _score_single_pad_crop(pad_crop_128, pad):
 
 
 @timed_stage("quality")
-def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast_max_side=None):
+def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast_max_side=None, return_native_dim=False):
     """Phase 1: detect, validate quality & pose, and return compact PAD/aligned crops."""
     image = _decode_image(source, "LIVE")
     face, width, height = detect_primary_face(
@@ -796,9 +824,10 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
     x, y, w, h = map(float, face[:4])
     ocx, ocy, rx, ry = oval_bounds(width, height)
     oval_w, oval_h = rx * 2.0 * width, ry * 2.0 * height
+    min_face_px = 52 if min(width, height) < 480 else 65
     if w > oval_w * 0.98 or h > oval_h * 0.98 or w > width * 0.84 or h > height * 0.89:
         raise ValueError("LIVE_FACE_TOO_CLOSE")
-    if min(w, h) < 65 or w < oval_w * 0.36 or h < oval_h * 0.36:
+    if min(w, h) < min_face_px or w < oval_w * 0.36 or h < oval_h * 0.36:
         raise ValueError("LIVE_FACE_TOO_SMALL")
     if x < 0 or y < 0 or x + w > width or y + h > height:
         raise ValueError("LIVE_FACE_POSITION")
@@ -821,6 +850,8 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
     pad_crop = _pad_crops(image, x, y, w, h, width, height)
     aligned = recognizer.alignCrop(image, face)
     thumb = cv2.resize(gray, (32, 32)).astype("float32")
+    if return_native_dim:
+        return pose, box, pad_crop, aligned, thumb, min(w, h)
     return pose, box, pad_crop, aligned, thumb
 
 
@@ -1298,16 +1329,21 @@ _ENROLL_COUNT = 3
 def _frontal_frame(source, detector, recognizer, state):
     # Do not downsample to the 320px shortcut. YuNet's five points drive both
     # the pose gate and the full SFace alignment on the original camera image.
-    pose, box, pad_crop, aligned, _ = inspect_attendance_frame(
-        source, detector, recognizer, size_state=state
+    inspected = inspect_attendance_frame(
+        source, detector, recognizer, size_state=state, return_native_dim=True
     )
+    if len(inspected) == 6:
+        pose, box, pad_crop, aligned, _, native_dim = inspected
+    else:
+        pose, box, pad_crop, aligned, _ = inspected
+        native_dim = None
     if not all(math.isfinite(x) for x in (*pose, *box)):
         raise ValueError("LIVE_IMAGE_QUALITY")
     if box[2] > 0.84 or box[3] > 0.89:
         raise ValueError("LIVE_FACE_TOO_CLOSE")
     if abs(pose[0]) > 0.18 or not 0.32 <= pose[1] <= 0.76:
         raise ValueError("LIVE_POSE_MISMATCH")
-    gray, focus = _validate_aligned_crop(aligned, "LIVE")
+    gray, focus = _validate_aligned_crop(aligned, "LIVE", native_face_dim=native_dim)
     return pose, box, pad_crop, aligned, gray, focus
 
 

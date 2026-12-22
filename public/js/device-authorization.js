@@ -279,7 +279,7 @@
                 livenessMode: true,
                 allowManual: false,
                 confirmReview: false,
-                onGuide(message, state) {
+                onGuide(message, state, direction) {
                     const visual = (state === 'valid' || state === 'detected' || state === 'review') ? 'valid'
                         : state === 'adjust' ? 'adjust' : 'invalid';
                     if (ovalGuide) ovalGuide.dataset.state = visual;
@@ -287,8 +287,8 @@
                     if (statusText) statusText.textContent = message;
                     if (progressStatus) {
                         progressStatus.textContent = state === 'review' ? 'Review capture'
-                            : visual === 'valid' ? 'Position valid — hold still'
-                            : visual === 'adjust' ? 'Adjust position'
+                            : visual === 'valid' ? 'Scanning live — verifying automatically…'
+                            : visual === 'adjust' ? ((direction && direction !== message) ? direction : 'Adjust position')
                             : 'Place face inside oval';
                     }
                 },

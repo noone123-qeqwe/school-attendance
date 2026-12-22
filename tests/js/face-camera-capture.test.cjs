@@ -97,3 +97,47 @@ test('continuous exposure and white balance respect advertised camera modes', as
     });
     assert.deepEqual(JSON.parse(JSON.stringify(applied.advanced)), [{ whiteBalanceMode: 'continuous' }, { exposureMode: 'continuous' }]);
 });
+
+test('progressive VGA and bare front-camera fallbacks open older webcams and inspectCameraTrack classifies hardware tiers', async () => {
+    const api = cameraApi();
+    const requests = [];
+    const stream = { id: 'sd-cam' };
+    const result = await api.open({
+        getUserMedia: async options => {
+            requests.push(JSON.parse(JSON.stringify(options)));
+            if (requests.length < 4) {
+                const err = new Error('overconstrained');
+                err.name = 'OverconstrainedError';
+                throw err;
+            }
+            return stream;
+        },
+    });
+    assert.equal(result, stream);
+    assert.equal(requests.length, 4);
+    assert.deepEqual(requests[2], { audio: false, video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } } });
+    assert.deepEqual(requests[3], { audio: false, video: { facingMode: { ideal: 'user' } } });
+
+    const fhd = api.inspectCameraTrack({
+        getSettings: () => ({ width: 1920, height: 1080, frameRate: 30 }),
+        getCapabilities: () => ({ focusMode: ['continuous', 'manual'] }),
+    });
+    assert.equal(fhd.resolutionTier, 'fhd');
+    assert.equal(fhd.fpsTier, 'high');
+    assert.equal(fhd.fixedFocus, false);
+
+    const vgaFixed = api.inspectCameraTrack({
+        getSettings: () => ({ width: 640, height: 480, frameRate: 15 }),
+        getCapabilities: () => ({ focusMode: ['fixed'] }),
+    });
+    assert.equal(vgaFixed.resolutionTier, 'vga');
+    assert.equal(vgaFixed.fpsTier, 'low');
+    assert.equal(vgaFixed.fixedFocus, true);
+
+    const sdCam = api.inspectCameraTrack({
+        getSettings: () => ({ width: 480, height: 360, frameRate: 12 }),
+        getCapabilities: () => ({}),
+    });
+    assert.equal(sdCam.resolutionTier, 'sd');
+    assert.equal(sdCam.fpsTier, 'low');
+});

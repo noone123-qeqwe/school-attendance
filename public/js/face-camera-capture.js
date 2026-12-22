@@ -140,20 +140,49 @@
         try {
             stream = await devices.getUserMedia(constraints());
         } catch (error) {
-            // Older camera stacks can reject resizeMode or a maximum resolution.
-            // Retry with ideal-only sizing while preserving the front camera and
-            // frame-rate preference. Permission and busy-camera failures remain
-            // actionable and are not retried as a different capture request.
+            // Older camera stacks can reject resizeMode, maximum bounds, or HD dimensions.
+            // Retry progressively down to VGA and bare front-camera preferences while
+            // keeping permission and busy-camera failures immediately actionable.
             if (!['OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(error?.name)) throw error;
-            stream = await devices.getUserMedia({
-                audio: false,
-                video: {
-                    facingMode: { ideal: 'user' },
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 },
-                    frameRate: { ideal: 24 },
+            const fallbacks = [
+                {
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: 'user' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        frameRate: { ideal: 24 },
+                    },
                 },
-            });
+                {
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: 'user' },
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                    },
+                },
+                {
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: 'user' },
+                    },
+                },
+            ];
+            let lastErr = error;
+            for (const candidate of fallbacks) {
+                try {
+                    stream = await devices.getUserMedia(candidate);
+                    lastErr = null;
+                    break;
+                } catch (retryError) {
+                    lastErr = retryError;
+                    if (!['OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(retryError?.name)) {
+                        throw retryError;
+                    }
+                }
+            }
+            if (!stream && lastErr) throw lastErr;
         }
 
         if (stream && typeof stream.getTracks === 'function') {
@@ -383,6 +412,30 @@
         }
     }
 
+    function inspectCameraTrack(track, video = null) {
+        let settings = {}, capabilities = {};
+        try { settings = track?.getSettings?.() || {}; } catch (_) {}
+        try { capabilities = track?.getCapabilities?.() || {}; } catch (_) {}
+        const width = Number(video?.videoWidth || settings.width || 0);
+        const height = Number(video?.videoHeight || settings.height || 0);
+        const longSide = Math.max(width, height);
+        const shortSide = Math.min(width, height);
+        const frameRate = Number.isFinite(settings.frameRate) && settings.frameRate > 0
+            ? Number(settings.frameRate)
+            : null;
+        const focusModes = Array.isArray(capabilities.focusMode) ? capabilities.focusMode : [];
+        const fixedFocus = focusModes.length > 0
+            && !focusModes.includes('continuous')
+            && !focusModes.includes('auto');
+        const resolutionTier = longSide >= 1600 ? 'fhd'
+            : longSide >= 960 ? 'hd'
+            : (longSide >= 600 && shortSide >= 440) ? 'vga'
+            : longSide > 0 ? 'sd' : 'unknown';
+        const fpsTier = frameRate !== null && frameRate <= 16 ? 'low'
+            : frameRate !== null && frameRate >= 28 ? 'high' : 'normal';
+        return { width, height, longSide, shortSide, frameRate, fixedFocus, resolutionTier, fpsTier };
+    }
+
     globalScope.FaceCameraCapture = Object.freeze({
         constraints,
         open,
@@ -393,6 +446,7 @@
         stopStream,
         stopAll,
         requestContinuousAutofocus,
+        inspectCameraTrack,
         diagnostics: () => lastCamera && { ...lastCamera },
     });
 })(typeof window === 'undefined' ? globalThis : window);

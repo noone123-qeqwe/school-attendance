@@ -327,3 +327,39 @@ class FrontalMatcherTests(unittest.TestCase):
         borderline = self.execute(pad=0.96)
         self.assertTrue(borderline["match"])
         self.assertNotIn("adaptive_live_embedding", borderline)
+
+    def test_multi_camera_quality_adaptation_and_pad_early_consensus(self):
+        # 1. _pad_crops handles both HD (>260px) and compact SD (<100px) face regions cleanly.
+        hd_img = m.cv2.resize(self.images[0], (1280, 720))
+        hd_crops = m._pad_crops(hd_img, 420., 160., 320., 400., 1280, 720)
+        self.assertEqual(hd_crops.shape, (3, 128, 128, 3))
+        sd_img = m.cv2.resize(self.images[0], (360, 288))
+        sd_crops = m._pad_crops(sd_img, 120., 60., 84., 104., 360, 288)
+        self.assertEqual(sd_crops.shape, (3, 128, 128, 3))
+
+        # 2. Early-consensus skips redundant 3rd PAD forward pass on unambiguous genuine or spoof frames.
+        stack = m.np.zeros((3, 128, 128, 3), dtype="uint8")
+        with patch.object(m, "_score_single_pad_crop", side_effect=[0.98, 0.97, 0.99]) as single:
+            self.assertAlmostEqual(m._score_pad_crop(stack, None), 0.975, places=4)
+            self.assertEqual(single.call_count, 2)
+        with patch.object(m, "_score_single_pad_crop", side_effect=[0.04, 0.05, 0.03]) as single:
+            self.assertAlmostEqual(m._score_pad_crop(stack, None), 0.045, places=4)
+            self.assertEqual(single.call_count, 2)
+        with patch.object(m, "_score_single_pad_crop", side_effect=[0.99, 0.20, 0.93]) as single:
+            self.assertEqual(m._score_pad_crop(stack, None), 0.93)
+            self.assertEqual(single.call_count, 3)
+
+        # 3. Upsample blur compensation accepts sharp upsampled SD webcam crops (68px -> 112px)
+        # while still rejecting the exact same low-variance pixels when native resolution is >= 112px
+        # and rejecting flat blur at any resolution.
+        yy, xx = m.np.mgrid[0:112, 0:112]
+        soft_sd = (115 + 16 * m.np.sin(xx / 2.1) * m.np.cos(yy / 2.1)).astype(m.np.uint8)
+        soft_sd_bgr = m.cv2.cvtColor(soft_sd, m.cv2.COLOR_GRAY2BGR)
+        with self.assertRaisesRegex(ValueError, "LIVE_IMAGE_BLURRY"):
+            m._validate_aligned_crop(soft_sd_bgr, "LIVE", native_face_dim=140.0)
+        gray_sd, focus_sd = m._validate_aligned_crop(soft_sd_bgr, "LIVE", native_face_dim=68.0)
+        self.assertEqual(gray_sd.shape, (112, 112))
+        self.assertGreaterEqual(focus_sd, 18.0)
+        flat_blur = m.np.full((112, 112, 3), 115, dtype=m.np.uint8)
+        with self.assertRaisesRegex(ValueError, "LIVE_IMAGE_BLURRY"):
+            m._validate_aligned_crop(flat_blur, "LIVE", native_face_dim=68.0)
