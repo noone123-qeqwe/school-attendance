@@ -2312,7 +2312,7 @@ async function startFaceVerificationLogin(identifier) {
             title: 'Face verification',
             headerIcon: 'bi-person-bounding-box',
             identifier: resolvedIdentifier,
-            message: 'Keep your full face and both eyes visible in the oval. Hold still while five live samples are captured and checked.',
+            message: 'Keep your full face and both eyes visible in the oval. Blink naturally while five live samples are captured and checked.',
             showFaceCapture: true,
             hidePrimaryBtn: true,
             secondaryBtnText: 'Use password',
@@ -2410,6 +2410,8 @@ async function startFaceVerificationLogin(identifier) {
             signal: attemptObj.signal,
             expiresIn: optData.face_challenge.expires_in,
             startedAt: optionsIssuedAt,
+            livenessMode: true,
+            allowManual: true,
             onGuide: function(message, state, direction) {
                 var visualState = (state === 'valid' || state === 'detected' || state === 'review') ? 'valid'
                     : (state === 'adjust' ? 'adjust' : 'invalid');

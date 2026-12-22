@@ -526,6 +526,10 @@
             }
         }
 
+        function isLocalLiveProvider() {
+            return !['facetec', 'aws_rekognition'].includes(root.dataset.activeProvider);
+        }
+
         async function openLiveCamera(signal, { updateStage = true } = {}) {
             if (updateStage) activateStage('init_camera');
             const startedAt = performance.now();
@@ -598,10 +602,13 @@
                 ), 65000);
                 stage.scrollIntoView?.({ block: 'nearest' });
 
+                // Local live mode verifies these same frames on the server (PAD + natural motion),
+                // so capture them once with blink prompts instead of re-scanning in Step 3.
+                const localLive = isLocalLiveProvider();
                 let capturedCount = 0;
                 const onProgress = count => {
                     capturedCount = count;
-                    instruction.textContent = count + ' of 3 reference samples captured';
+                    instruction.textContent = count + (localLive ? ' of 3 live samples captured' : ' of 3 reference samples captured');
                     if (guideLabel) {
                         guideLabel.textContent = count ? (count + ' / 3 samples captured') : 'Move your face into the oval';
                     }
@@ -624,7 +631,8 @@
                     asBlobs: true,
                     cameraInitMs,
                     controlsAfter: status,
-                    allowManual: true,
+                    livenessMode: localLive,
+                    allowManual: !localLive,
                     countdownMs: 2400,
                     expiresIn: 65,
                     startedAt: performance.now(),
@@ -651,9 +659,9 @@
                             activateStage('check_quality');
                         }
                         if (guideLabel) {
-                            if (activeSeconds) guideLabel.textContent = 'Hold still · ' + activeSeconds;
+                            if (activeSeconds) guideLabel.textContent = (localLive ? 'Blink naturally · ' : 'Hold still · ') + activeSeconds;
                             else if (capturedCount > 0 && visualState === 'valid') guideLabel.textContent = capturedCount + ' / 3 samples';
-                            else guideLabel.textContent = visualState === 'valid' ? 'Hold still' : message;
+                            else guideLabel.textContent = visualState === 'valid' ? (localLive ? 'Blink naturally' : 'Hold still') : message;
                         }
                     },
                     onProgress,
@@ -664,6 +672,7 @@
                     throw window.FaceLivenessSDK.createBiometricError('INSUFFICIENT_SAMPLES');
                 }
                 setStageState('check_quality', 'done');
+                if (localLive) setStageState('capture_live', 'done');
 
                 // Pause live stream during review (never confuse review preview with live liveness).
                 managedCamera?.pausePreview?.();
@@ -674,7 +683,9 @@
                 await renderReviewPreview(samples[0], signal);
                 clearTimers();
                 phase('review');
-                status.textContent = 'Three quality reference samples ready. Tap Register face to verify live presence, or Retake scan.';
+                status.textContent = localLive
+                    ? 'Three live samples ready. Tap Register face to verify and save, or Retake scan.'
+                    : 'Three quality reference samples ready. Tap Register face to verify live presence, or Retake scan.';
                 save.focus({ preventScroll: true });
             } catch (error) {
                 if (signal.aborted) return;
@@ -714,6 +725,7 @@
             status.textContent = 'Starting live verification session…';
 
             let providerCaptureResult = null;
+            let localSamplesSubmitted = false;
             try {
                 // Step 1: Create a fresh single-use backend liveness session bound to this account & device.
                 startVerificationTimers(attempt, { slowMs: 6000, timeoutMs: 18000 });
@@ -792,82 +804,10 @@
                     return;
                 }
 
-                // Step 2 (Local Live Interactive Mode):
-                // Re-activate the live camera and collect a genuine live temporal burst (NEVER trust the static review image alone).
-                phase('liveness_live');
-                activateStage('capture_live');
-                resetGuideVisual('Position your face');
-                status.textContent = 'Look at the camera and blink naturally (or gently nod) to confirm live presence.';
-
-                let resumed = managedCamera ? await managedCamera.resumePreview() : false;
-                if (!resumed || !managedCamera?.isActive()) {
-                    stopCamera();
-                    await openLiveCamera(signal, { updateStage: false });
-                } else {
-                    lighting?.start(managedCamera.stream, { video, stage });
-                }
-                signal.throwIfAborted();
-
-                const { mod: guidance, detector } = await loadGuidance();
-                signal.throwIfAborted();
-
-                let liveCapturedCount = 0;
-                const liveSamples = await guidance.captureSequence({
-                    video,
-                    canvas: captureCanvas,
-                    detector,
-                    signal,
-                    count: 3,
-                    asBlobs: true,
-                    controlsAfter: status,
-                    livenessMode: true,
-                    allowManual: false,
-                    countdownMs: 2400,
-                    expiresIn: sessionResp.expires_in_seconds || 60,
-                    startedAt: performance.now(),
-                    onGuide(message, state, direction, seconds, details) {
-                        status.textContent = message;
-                        const visualState = state === 'valid' || state === 'detected' ? 'valid'
-                            : state === 'adjust' ? 'adjust' : 'invalid';
-                        const activeSeconds = visualState === 'valid' ? Number(seconds || 0) : 0;
-                        if (guide) {
-                            guide.dataset.state = visualState;
-                            const ringProgress = visualState === 'valid'
-                                ? (liveCapturedCount > 0
-                                    ? liveCapturedCount / 3
-                                    : (Number.isFinite(details?.countdownProgress)
-                                        ? details.countdownProgress
-                                        : (activeSeconds ? (4 - activeSeconds) / 3 : 1)))
-                                : 0;
-                            guide.style.setProperty('--face-countdown-progress', String(Math.max(0, Math.min(1, ringProgress))));
-                            guide.style.setProperty('--face-stability-progress', '0');
-                        }
-                        if (guideLabel) {
-                            if (activeSeconds) {
-                                guideLabel.textContent = 'Blink naturally · ' + activeSeconds;
-                            } else if (visualState === 'valid') {
-                                guideLabel.textContent = liveCapturedCount > 0
-                                    ? ('Verifying live · ' + liveCapturedCount + ' / 3')
-                                    : 'Blink naturally';
-                            } else {
-                                guideLabel.textContent = message;
-                            }
-                        }
-                    },
-                    onProgress(count) {
-                        liveCapturedCount = count;
-                        instruction.textContent = 'Live verification capture ' + count + ' of 3';
-                        if (guide) {
-                            guide.style.setProperty('--face-countdown-progress', String(count / 3));
-                            guide.dataset.state = count >= 3 ? 'complete' : 'capturing';
-                        }
-                        if (guideLabel && count > 0) {
-                            guideLabel.textContent = 'Verifying live · ' + count + ' / 3';
-                        }
-                    },
-                });
-
-                signal.throwIfAborted();
+                // Step 2 (Local Live Mode): the Step 1 frames were captured live with blink prompts.
+                // The server independently verifies PAD, natural motion, consistency and single use
+                // (replay guard), so they are submitted directly instead of capturing a second time.
+                const liveSamples = reviewedSamples.slice();
                 stopCamera();
 
                 phase('saving');
@@ -883,6 +823,7 @@
                 liveSamples.forEach((blob, idx) => formData.append('face_images[' + idx + ']', blob, 'live-sample-' + idx + '.jpg'));
 
                 startVerificationTimers(attempt, { slowMs: 6000, timeoutMs: 20000 });
+                localSamplesSubmitted = true;
                 const completeResp = await postForm(root.dataset.enrollCompleteUrl, formData, signal, authorization);
                 clearTimers();
                 signal.throwIfAborted();
@@ -899,26 +840,26 @@
                 await finalizeSuccessfulEnrollment(completeResp);
             } catch (error) {
                 window.FaceLivenessSDK?.completeProviderUI?.(providerCaptureResult, { success: false });
-                if (verificationTimedOut) {
-                    await cancelBackendSessionIfActive();
-                    failLivenessKeepSamples(
-                        'Connection timed out while verifying your scan — please check your network and retry.',
-                        'LIVENESS_NETWORK_TIMEOUT',
-                        'verify_liveness'
-                    );
-                    return;
-                }
-                if (signal.aborted) return;
+                const timedOut = verificationTimedOut;
+                if (!timedOut && signal.aborted) return;
                 await cancelBackendSessionIfActive();
                 handleReauthInvalidation(error);
-                const mapped = classifyErrorObject(error);
-                const failedStage = (mapped.code === 'FACE_MATCH_FAILED' || mapped.code === 'PROFILE_IDENTITY_MISMATCH')
-                    ? 'compare_face'
-                    : mapped.code === 'BIOMETRIC_STORAGE_FAILED'
-                        ? 'save_enrollment'
-                        : (mapped.code === 'INCOMPLETE_CAPTURE' || String(mapped.code || '').startsWith('CAMERA_'))
-                            ? 'capture_live'
-                            : 'verify_liveness';
+                const mapped = timedOut
+                    ? { code: 'LIVENESS_NETWORK_TIMEOUT', message: 'Connection timed out while verifying your scan — please check your network and retry.' }
+                    : classifyErrorObject(error);
+                if (localSamplesSubmitted) {
+                    // Submitted frames are single-use on the server; a retry needs a fresh live scan.
+                    reset(mapped.message, mapped.code);
+                    return;
+                }
+                const failedStage = timedOut ? 'verify_liveness'
+                    : (mapped.code === 'FACE_MATCH_FAILED' || mapped.code === 'PROFILE_IDENTITY_MISMATCH')
+                        ? 'compare_face'
+                        : mapped.code === 'BIOMETRIC_STORAGE_FAILED'
+                            ? 'save_enrollment'
+                            : (mapped.code === 'INCOMPLETE_CAPTURE' || String(mapped.code || '').startsWith('CAMERA_'))
+                                ? 'capture_live'
+                                : 'verify_liveness';
                 failLivenessKeepSamples(mapped.message, mapped.code, failedStage);
             }
         }

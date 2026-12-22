@@ -284,6 +284,16 @@ class ProfileFacePhotoService
             return null;
         }
 
+        // Preserve already-clean, upright, metadata-free canvas JPEGs without double-DCT re-encoding.
+        if ($metadata['mime'] === 'image/jpeg'
+            && $degrees === 0
+            && max($width, $height) <= self::MAX_SIDE
+            && strlen($bytes) <= self::MAX_CAMERA_CAPTURE_BYTES
+            && !$this->hasJpegAppMetadata($bytes)) {
+            imagedestroy($image);
+            return $bytes;
+        }
+
         $scale = min(1.0, self::MAX_SIDE / max($width, $height));
         $targetWidth = max(1, (int) round($width * $scale));
         $targetHeight = max(1, (int) round($height * $scale));
@@ -298,6 +308,52 @@ class ProfileFacePhotoService
         imagedestroy($normalized);
 
         return is_string($jpeg) && $jpeg !== '' ? $jpeg : null;
+    }
+
+    /**
+     * Walk JPEG header markers up to Start-Of-Scan (0xDA) and detect any APP1..APP15
+     * metadata segment (EXIF, XMP, IPTC, ICC, GPS). Returns true on malformed headers
+     * so unknown structures always fall back to GD re-encoding.
+     */
+    private function hasJpegAppMetadata(string $bytes): bool
+    {
+        $len = strlen($bytes);
+        if ($len < 4 || $bytes[0] !== "\xFF" || $bytes[1] !== "\xD8") {
+            return true;
+        }
+        $pos = 2;
+        while ($pos + 1 < $len) {
+            if ($bytes[$pos] !== "\xFF") {
+                return true;
+            }
+            while ($pos < $len && $bytes[$pos] === "\xFF") {
+                $pos++;
+            }
+            if ($pos >= $len) {
+                return true;
+            }
+            $marker = ord($bytes[$pos]);
+            $pos++;
+            if ($marker === 0xDA || $marker === 0xD9) {
+                return false;
+            }
+            if ($marker === 0x01 || ($marker >= 0xD0 && $marker <= 0xD7)) {
+                continue;
+            }
+            if ($marker >= 0xE1 && $marker <= 0xEF) {
+                return true;
+            }
+            if ($pos + 1 >= $len) {
+                return true;
+            }
+            $segLen = (ord($bytes[$pos]) << 8) | ord($bytes[$pos + 1]);
+            if ($segLen < 2 || $pos + $segLen > $len) {
+                return true;
+            }
+            $pos += $segLen;
+        }
+
+        return true;
     }
 
     private function jpegOrientation(string $bytes): int

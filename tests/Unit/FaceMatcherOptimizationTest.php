@@ -290,4 +290,23 @@ class FaceMatcherOptimizationTest extends TestCase
             @unlink($dummy);
         }
     }
+
+    public function test_normalize_for_matching_preserves_clean_canvas_jpeg_and_strips_exif_metadata(): void
+    {
+        $service = app(ProfileFacePhotoService::class);
+        $cleanJpeg = $this->makeJpeg(501);
+
+        // Clean metadata-free <=1280px JFIF JPEG is preserved verbatim (no double-DCT re-encoding).
+        $this->assertSame($cleanJpeg, $service->normalizeForMatching($cleanJpeg));
+
+        // Inject an APP1 EXIF marker right after SOI (\xFF\xD8): must be stripped via GD re-encode.
+        $exifPayload = "Exif\x00\x00MM\x00\x2A\x00\x00\x00\x08\x00\x00";
+        $app1Segment = "\xFF\xE1" . pack('n', strlen($exifPayload) + 2) . $exifPayload;
+        $withExif = substr($cleanJpeg, 0, 2) . $app1Segment . substr($cleanJpeg, 2);
+
+        $stripped = $service->normalizeForMatching($withExif);
+        $this->assertNotNull($stripped);
+        $this->assertNotSame($withExif, $stripped);
+        $this->assertStringNotContainsString("\xFF\xE1", substr($stripped, 0, 4096));
+    }
 }

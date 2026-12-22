@@ -650,8 +650,40 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
     return (feature, box, pose_offset(face)) if include_pose else (feature, box)
 
 
+# Head-framed PAD alignments: (vertical offset as a fraction of the YuNet box height, scale).
+# YuNet boxes start at the brows and end below the chin, so a box-centred crop cuts the
+# forehead and adds neck/background. anti-spoof-mn3 scored genuine phone captures as
+# low as 0.34 on that framing; head-framed crops score genuine faces consistently
+# above the 0.90 threshold while generated drawings remain far below 0.5.
+_PAD_ALIGNMENTS = ((-0.16, 0.94), (-0.15, 0.96), (-0.18, 0.92))
+
+
+def _pad_crops(image, x, y, w, h, width, height):
+    """Return a (N, 128, 128, 3) stack of head-framed crops for robust PAD scoring."""
+    crops = []
+    for dy, scale in _PAD_ALIGNMENTS:
+        cw = min(width, max(32, int(round(w * scale))))
+        ch = min(height, max(32, int(round(h * scale))))
+        cx, cy = x + w / 2.0, y + h / 2.0 + dy * h
+        x0 = max(0, min(width - cw, int(round(cx - cw / 2.0))))
+        y0 = max(0, min(height - ch, int(round(cy - ch / 2.0))))
+        region = image[y0:y0 + ch, x0:x0 + cw]
+        if max(cw, ch) > 220:
+            region = cv2.GaussianBlur(region, (3, 3), 0.55)
+        crops.append(cv2.resize(region, (128, 128)))
+    return np.stack(crops)
+
+
 @timed_stage("liveness")
 def _score_pad_crop(pad_crop_128, pad):
+    """Score one crop, or the median of a crop stack (never the best-case alignment)."""
+    if np is not None and getattr(pad_crop_128, "ndim", 3) == 4:
+        scores = sorted(_score_single_pad_crop(crop, pad) for crop in pad_crop_128)
+        return scores[len(scores) // 2]
+    return _score_single_pad_crop(pad_crop_128, pad)
+
+
+def _score_single_pad_crop(pad_crop_128, pad):
     # Raw RGB face crop, normalized exactly as specified by the ONNX model.
     if np is not None:
         rgb = cv2.cvtColor(pad_crop_128, cv2.COLOR_BGR2RGB).astype(np.float32)
@@ -707,16 +739,7 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
 
     pose = _check_landmark_geometry(face, x, y, w, h, "LIVE")
 
-    # OpenVINO anti-spoof-mn3 expects a small context border (~12%) around the tight
-    # detector box so eyeglass temples and facial contours are not clipped into false spoofs.
-    pad_cx, pad_cy = x + w / 2.0, y + h / 2.0
-    pad_w, pad_h = w * 1.12, h * 1.12
-    px0 = max(0, int(round(pad_cx - pad_w / 2.0)))
-    py0 = max(0, int(round(pad_cy - pad_h / 2.0)))
-    px1 = min(width, int(round(pad_cx + pad_w / 2.0)))
-    py1 = min(height, int(round(pad_cy + pad_h / 2.0)))
-    pad_region = image[py0:py1, px0:px1] if (px1 - px0 >= 32 and py1 - py0 >= 32) else crop
-    pad_crop = cv2.resize(pad_region, (128, 128))
+    pad_crop = _pad_crops(image, x, y, w, h, width, height)
     aligned = recognizer.alignCrop(image, face)
     thumb = cv2.resize(gray, (32, 32)).astype("float32")
     return pose, box, pad_crop, aligned, thumb
@@ -1209,7 +1232,7 @@ def _frontal_frame(source, detector, recognizer, state):
     return pose, box, pad_crop, aligned, gray, focus
 
 
-def _has_specular_eye_glare(aligned_gray):
+def _has_specular_eye_glare(aligned_gray, aligned_bgr=None):
     """Detect localized specular glare on eyeglass lenses without flagging normal bright scenes or noise."""
     if np is None or aligned_gray is None or getattr(aligned_gray, "shape", None) != (112, 112):
         return False, False
@@ -1228,6 +1251,21 @@ def _has_specular_eye_glare(aligned_gray):
             moderate = True
         elif hot_frac >= 0.14 and (p95 - lower_median) >= 65.0:
             moderate = True
+    if not moderate and aligned_bgr is not None and getattr(aligned_bgr, "shape", None) == (112, 112, 3):
+        bgr_s = cv2.GaussianBlur(aligned_bgr, (5, 5), 0).astype(np.float32)
+        lf = bgr_s[64:96, 30:82]
+        lf_gr_map = lf[:, :, 1] - lf[:, :, 2]
+        lf_br_map = lf[:, :, 0] - lf[:, :, 2]
+        if float(np.std(lf_gr_map)) < 18.0 and float(np.std(lf_br_map)) < 18.0:
+            lf_gr = float(np.median(lf_gr_map))
+            lf_br = float(np.median(lf_br_map))
+            for eye in (bgr_s[44:60, 24:52], bgr_s[44:60, 60:88]):
+                gr = (eye[:, :, 1] - eye[:, :, 2]) - lf_gr
+                br = (eye[:, :, 0] - eye[:, :, 2]) - lf_br
+                peak = np.maximum(eye[:, :, 1], eye[:, :, 0])
+                if float(np.mean(((gr >= 22.0) | (br >= 26.0)) & (peak >= 145.0))) >= 0.10:
+                    moderate = True
+                    break
     return severe, moderate
 
 
@@ -1346,13 +1384,14 @@ def _checked_feature(recognizer, aligned):
     return feature.copy()
 
 
-def _frontal_sample(source, detector, recognizer, state, pad, pad_threshold):
+def _frontal_sample(source, detector, recognizer, state, pad, pad_threshold, enforce_full_threshold=True):
     pose, box, crop, aligned, gray, focus = _frontal_frame(source, detector, recognizer, state)
-    severe_glare, moderate_glare = _has_specular_eye_glare(gray)
+    severe_glare, moderate_glare = _has_specular_eye_glare(gray, aligned)
     if severe_glare:
         raise ValueError("LIVE_FACE_GLARE")
     score = _score_pad_crop(crop, pad)
-    if score < pad_threshold:
+    min_frame_pad = pad_threshold if enforce_full_threshold else max(0.5, pad_threshold - 0.12)
+    if score < min_frame_pad:
         if moderate_glare and score >= 0.35:
             raise ValueError("LIVE_FACE_GLARE")
         raise ValueError("LIVENESS_FAILED" if score < .5 else "LIVENESS_UNCERTAIN")
@@ -1408,13 +1447,25 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
         if i in pre:
             sample = _read_frontal_sample(pre[i], pad_threshold)
         else:
-            sample = _frontal_sample(raw[i], detector, recognizer, state, pad, pad_threshold)
+            sample = _frontal_sample(
+                raw[i], detector, recognizer, state, pad, pad_threshold,
+                enforce_full_threshold=(mode == "extract_samples"),
+            )
         samples.append(sample)
     if mode == "extract_samples":
         return {"ok": True, "samples": {
             str(i): _encode_frontal_sample(sample, recognizer)
             for i, sample in zip(sorted(indices), samples)
         }}
+
+    pad_scores = sorted(float(s[2]) for s in samples)
+    median_pad = pad_scores[len(pad_scores) // 2]
+    mean_pad = sum(pad_scores) / len(pad_scores)
+    if median_pad < pad_threshold or mean_pad < max(0.5, pad_threshold - 0.03):
+        for s in samples:
+            if s[3] is not None and s[4] is not None and _has_specular_eye_glare(s[4], s[3])[1]:
+                raise ValueError("LIVE_FACE_GLARE")
+        raise ValueError("LIVENESS_UNCERTAIN")
 
     check_frontal_sequence(samples)
     features = [decode_embedding(pre[i]["embedding_b64"]) if i in pre else _checked_feature(recognizer, s[3])

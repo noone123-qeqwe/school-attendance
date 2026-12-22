@@ -214,6 +214,59 @@ class FrontalMatcherTests(unittest.TestCase):
         severe_face[44:60, 24:52] = 255
         self.assertEqual(m._has_specular_eye_glare(severe_face), (True, True))
 
+    def test_pad_score_uses_median_of_head_framed_crop_stack(self):
+        stack = m.np.zeros((3, 128, 128, 3), dtype="uint8")
+        with patch.object(m, "_score_single_pad_crop", side_effect=[.99, .20, .93]):
+            self.assertEqual(m._score_pad_crop(stack, None), .93)
+        image = self.images[0]
+        crops = m._pad_crops(m.cv2.resize(image, (480, 640)), 120., 300., 240., 330., 480, 640)
+        self.assertEqual(crops.shape, (3, 128, 128, 3))
+
+    def test_sequence_pad_allows_single_mild_dip_while_enforcing_floor_and_median(self):
+        # One mild indoor-noise dip (0.85) with median >= 0.90 and mean >= 0.87 passes.
+        with patch.object(m, "_frontal_frame", side_effect=self.components), \
+             patch.object(m, "_score_pad_crop", side_effect=[0.95, 0.85, 0.94]), \
+             patch.object(m, "_local_motion", return_value=0.45):
+            out, _ = m.handle_request(self.enroll(), self.runtime)
+            self.assertTrue(out["valid"] and out["liveness_passed"])
+
+        # Any single frame below the per-frame floor (0.78) fails closed with LIVENESS_UNCERTAIN.
+        with patch.object(m, "_frontal_frame", side_effect=self.components), \
+             patch.object(m, "_score_pad_crop", side_effect=[0.95, 0.74, 0.94]), \
+             patch.object(m, "_local_motion", return_value=0.45):
+            out, _ = m.handle_request(self.enroll(), self.runtime)
+            self.assertFalse(out.get("valid", False))
+            self.assertEqual(out["code"], "LIVENESS_UNCERTAIN")
+
+        # Median below pad_threshold (0.89 < 0.90) fails closed even if all frames clear floor.
+        with patch.object(m, "_frontal_frame", side_effect=self.components), \
+             patch.object(m, "_score_pad_crop", side_effect=[0.88, 0.89, 0.95]), \
+             patch.object(m, "_local_motion", return_value=0.45):
+            out, _ = m.handle_request(self.enroll(), self.runtime)
+            self.assertFalse(out.get("valid", False))
+            self.assertEqual(out["code"], "LIVENESS_UNCERTAIN")
+
+    def test_colored_ar_eyeglass_glare_classifies_borderline_pad_without_rejecting_passing_frames(self):
+        # Skin-toned lower face (BGR = [110, 130, 155]) with green AR reflection patch on left lens.
+        bgr = m.np.full((112, 112, 3), (110, 130, 155), dtype=m.np.uint8)
+        bgr[46:57, 28:44] = (120, 185, 130)
+        gray = m.cv2.cvtColor(bgr, m.cv2.COLOR_BGR2GRAY)
+        severe, moderate = m._has_specular_eye_glare(gray, bgr)
+        self.assertFalse(severe)
+        self.assertTrue(moderate)
+
+        # Borderline PAD (0.72) with AR lens glare classifies as LIVE_FACE_GLARE.
+        with patch.object(m, "_frontal_frame", return_value=((0., .55), (.5, .5, .4, .5), bgr, bgr, gray, 40.0)), \
+             patch.object(m, "_score_pad_crop", return_value=0.72):
+            with self.assertRaisesRegex(ValueError, "LIVE_FACE_GLARE"):
+                m._frontal_sample(b"x", None, None, None, None, 0.90)
+
+        # Passing PAD (0.95) with AR lens glare is never falsely rejected.
+        with patch.object(m, "_frontal_frame", return_value=((0., .55), (.5, .5, .4, .5), bgr, bgr, gray, 40.0)), \
+             patch.object(m, "_score_pad_crop", return_value=0.95):
+            sample = m._frontal_sample(b"x", None, None, None, None, 0.90)
+            self.assertEqual(sample[2], 0.95)
+
     def test_consecutive_pair_fallback_accepts_blink_between_frames_1_and_2(self):
         samples = [
             ((0., .55), (.5, .5, .4, .5), .98, None, m.cv2.cvtColor(self.images[i], m.cv2.COLOR_BGR2GRAY), 50.0)

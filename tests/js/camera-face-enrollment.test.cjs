@@ -96,6 +96,7 @@ function createFakeDom(options = {}) {
             enrollStatusUrl: '/api/biometrics/face/enroll/status',
             sessionCancelUrl: '/api/biometrics/face/session/cancel',
             guidanceUrl: '/guidance.js',
+            activeProvider: options.activeProvider || 'local_live',
             approved: '1',
             replace: '0',
             phase: 'idle',
@@ -248,6 +249,7 @@ function createFakeDom(options = {}) {
             classifyError: err => ({ code: 'CAMERA_INITIALIZATION_FAILED', message: err?.message || 'err' }),
         },
         fetch: options.fetch,
+        ...(options.extraGlobals || {}),
     };
     context.window = context;
 
@@ -296,7 +298,7 @@ function createFakeDom(options = {}) {
     };
 }
 
-test('preserves Step 1 samples on Step 3 liveness failure, shows Retake scan on Step 2, never dual-activates stages, and retries cleanly', async () => {
+test('local live mode captures once with blink prompts, submits the reviewed samples, and requires a fresh scan after a failure', async () => {
     let completeAttempt = 0;
     const h = createFakeDom({
         fetch: async (url) => {
@@ -350,23 +352,21 @@ test('preserves Step 1 samples on Step 3 liveness failure, shows Retake scan on 
     assert.equal(h.elementsById.get('cameraFaceRetakeBtn').hidden, false);
     assert.equal(h.elementsById.get('cameraFaceCanvas').width, 320, 'Step 1 preview canvas must be preserved');
     assert.equal(h.captureCalls.length, 1);
-    assert.equal(h.captureCalls[0].allowManual, true);
+    assert.equal(h.captureCalls[0].livenessMode, true, 'Local live Step 1 capture must use blink/liveness prompts');
+    assert.equal(h.captureCalls[0].allowManual, false, 'Local live Step 1 capture must disable manual capture');
     assert.equal(h.captureCalls[0].countdownMs, 2400);
     assert.equal(h.lightingStartCalls[0].stage, h.elementsById.get('cameraFaceStage'));
 
-    // Step 2 -> Step 3: Tap "Register face" -> fails with FACE_GLARE_DETECTED
+    // Step 2 -> Step 3: Tap "Register face" -> submits the SAME reviewed samples (no second capture) and fails
     h.elementsById.get('cameraFaceSaveBtn').click();
     await h.flush(40);
 
-    assert.equal(h.captureCalls.length, 2);
-    assert.equal(h.captureCalls[1].livenessMode, true, 'Step 3 must enable livenessMode');
-    assert.equal(h.captureCalls[1].allowManual, false, 'Step 3 must disable manual capture');
-    // Must stay in liveness_failed (NOT kicked back to idle!) with Step 1 canvas & samples intact
-    assert.equal(h.root.dataset.phase, 'liveness_failed');
-    assert.equal(h.elementsById.get('cameraFaceCanvas').width, 320, 'Step 1 preview must remain intact after Step 3 capture');
-    assert.equal(h.elementsById.get('cameraFaceRetryLivenessBtn').hidden, false);
-    assert.equal(h.elementsById.get('cameraFaceStartOverBtn').hidden, false);
-    assert.equal(h.elementsById.get('cameraFaceStartBtn').hidden, true);
+    assert.equal(h.captureCalls.length, 1, 'Register face must not start a second live capture');
+    assert.equal(completeAttempt, 1);
+    // Submitted frames are single-use on the server, so a failure returns to a fresh scan.
+    assert.equal(h.root.dataset.phase, 'idle');
+    assert.equal(h.elementsById.get('cameraFaceStartBtn').hidden, false);
+    assert.equal(h.elementsById.get('cameraFaceRetryLivenessBtn').hidden, true);
     assert.equal(h.elementsById.get('cameraFaceErrorBox').hidden, false);
     assert.ok(h.elementsById.get('cameraFaceErrorCode').textContent.includes('FACE_GLARE_DETECTED'));
 
@@ -375,13 +375,16 @@ test('preserves Step 1 samples on Step 3 liveness failure, shows Retake scan on 
         assert.ok(activeList.length <= 1, `Expected at most 1 active checklist stage, saw: ${activeList.join(', ')}`);
     }
 
-    // Retry liveness directly -> reuses preserved Step 1 samples without restarting Step 1
-    h.elementsById.get('cameraFaceRetryLivenessBtn').click();
+    // Retry: one fresh scan, then register succeeds
+    h.elementsById.get('cameraFaceStartBtn').click();
+    await h.flush(30);
+    assert.equal(h.root.dataset.phase, 'review');
+    h.elementsById.get('cameraFaceSaveBtn').click();
     await h.flush(40);
 
     assert.equal(h.root.dataset.phase, 'saved');
     assert.equal(completeAttempt, 2);
-    assert.equal(h.captureCalls.length, 3, 'Retry should run only Step 3 live capture, not re-run Step 1');
+    assert.equal(h.captureCalls.length, 2, 'Each attempt captures exactly once');
 });
 
 test('slow banner waits 6s into server verification (never at 2-3s) and times out cleanly at 20s with LIVENESS_NETWORK_TIMEOUT', async () => {
@@ -436,10 +439,102 @@ test('slow banner waits 6s into server verification (never at 2-3s) and times ou
     assert.equal(h.elementsById.get('cameraFaceSlowBanner').hidden, false);
     assert.equal(h.elementsById.get('cameraFaceCancelBtn').hidden, false);
 
-    // At 20s total: times out cleanly into liveness_failed with LIVENESS_NETWORK_TIMEOUT (preserving Step 1 samples)
+    // At 20s total: times out cleanly with LIVENESS_NETWORK_TIMEOUT and offers a fresh scan
     await h.advance(14500);
-    assert.equal(h.root.dataset.phase, 'liveness_failed');
+    assert.equal(h.root.dataset.phase, 'idle');
     assert.ok(h.elementsById.get('cameraFaceErrorCode').textContent.includes('LIVENESS_NETWORK_TIMEOUT'));
-    assert.equal(h.elementsById.get('cameraFaceRetryLivenessBtn').hidden, false);
+    assert.equal(h.elementsById.get('cameraFaceStartBtn').hidden, false);
     void completeResolve;
+});
+
+test('external FaceTec provider preserves Step 1 samples on liveness_failed and retries FaceLivenessSDK without re-running Step 1', async () => {
+    let sdkSessions = 0;
+    let completeAttempt = 0;
+    const h = createFakeDom({
+        activeProvider: 'facetec',
+        extraGlobals: {
+            FaceTecSDK: {
+                initializeInDevelopmentMode(_dk, _pk, cb) { cb(true); },
+                createFaceTecAPIUserAgentString: () => 'FaceTecTest/1.0',
+                FaceTecSession: class {
+                    constructor(processor, token) {
+                        sdkSessions++;
+                        queueMicrotask(() => {
+                            processor.processSessionResultWhileFaceTecSDKWaits(
+                                { faceScan: 'scan-' + sdkSessions, sessionId: token, auditTrail: ['img0'], lowQualityAuditTrail: [] },
+                                { proceedToNextStep() {}, cancel() {} }
+                            );
+                        });
+                    }
+                },
+            },
+        },
+        fetch: async (url) => {
+            if (url.includes('/enroll/session')) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        session_id: 'ft-sess-' + (completeAttempt + 1),
+                        provider: 'facetec',
+                        provider_session_id: 'ft-tok-' + (completeAttempt + 1),
+                        expires_in_seconds: 120,
+                        client_payload: {
+                            session_token: 'ft-tok-' + (completeAttempt + 1),
+                            device_key_identifier: 'dev-key',
+                        },
+                    }),
+                };
+            }
+            if (url.includes('/enroll/complete')) {
+                completeAttempt++;
+                if (completeAttempt === 1) {
+                    return {
+                        ok: false,
+                        status: 422,
+                        json: async () => ({
+                            success: false,
+                            error_code: 'LIVENESS_VERIFICATION_FAILED',
+                            message: 'Live human presence could not be verified.',
+                        }),
+                    };
+                }
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        success: true,
+                        enrolled: true,
+                        enrolled_date_display: 'Today',
+                        scan_result_blob: 'blob-ok',
+                        message: 'Face registered securely.',
+                    }),
+                };
+            }
+            return { ok: true, status: 200, json: async () => ({ success: true, enrolled: true }) };
+        },
+    });
+
+    // Step 1 captures reference samples once with allowManual=true for external SDK mode
+    h.elementsById.get('cameraFaceStartBtn').click();
+    await h.flush(30);
+    assert.equal(h.root.dataset.phase, 'review');
+    assert.equal(h.captureCalls.length, 1);
+    assert.equal(h.captureCalls[0].allowManual, true);
+
+    // Step 2 -> Step 3 launches FaceTec SDK and fails -> stays in liveness_failed with Step 1 samples intact
+    h.elementsById.get('cameraFaceSaveBtn').click();
+    await h.flush(40);
+    assert.equal(sdkSessions, 1);
+    assert.equal(h.captureCalls.length, 1, 'External SDK flow must not re-run Step 1 captureSequence');
+    assert.equal(h.root.dataset.phase, 'liveness_failed');
+    assert.equal(h.elementsById.get('cameraFaceRetryLivenessBtn').hidden, false);
+
+    // Retry liveness button runs FaceTec SDK again without re-running Step 1
+    h.elementsById.get('cameraFaceRetryLivenessBtn').click();
+    await h.flush(40);
+    assert.equal(sdkSessions, 2);
+    assert.equal(h.captureCalls.length, 1, 'Retry in FaceTec mode must not re-run Step 1');
+    assert.equal(h.root.dataset.phase, 'saved');
 });

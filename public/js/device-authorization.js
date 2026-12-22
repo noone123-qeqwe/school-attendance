@@ -276,6 +276,8 @@
                 cameraInitMs,
                 controlsAfter: video.parentElement,
                 lighting: faceLighting,
+                livenessMode: true,
+                allowManual: true,
                 onGuide(message, state) {
                     const visual = (state === 'valid' || state === 'detected' || state === 'review') ? 'valid'
                         : state === 'adjust' ? 'adjust' : 'invalid';
