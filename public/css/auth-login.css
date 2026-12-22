@@ -2051,6 +2051,7 @@ html.login-page .login-footer { flex-shrink: 0; }
 }
 
 .login-page .login-topbar {
+    grid-area: auto;
     min-height: calc(68px + var(--sat));
     padding: calc(12px + var(--sat)) max(20px, var(--sar)) 10px max(20px, var(--sal));
     background: transparent;
