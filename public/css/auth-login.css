@@ -395,13 +395,18 @@
             flex-shrink: 0;
             pointer-events: none;
         }
-        .eye-toggle .eye-svg--hide {
+        .eye-toggle .eye-svg--show,
+        .eye-toggle[aria-pressed="false"] .eye-svg--show {
             display: none !important;
         }
-        .eye-toggle[aria-pressed="true"] .eye-svg--show {
-            display: none !important;
+        .eye-toggle .eye-svg--hide:not([hidden]),
+        .eye-toggle[aria-pressed="false"] .eye-svg--hide:not([hidden]) {
+            display: block !important;
         }
         .eye-toggle[aria-pressed="true"] .eye-svg--hide {
+            display: none !important;
+        }
+        .eye-toggle[aria-pressed="true"] .eye-svg--show:not([hidden]) {
             display: block !important;
         }
         .eye-toggle .eye-svg[hidden] {

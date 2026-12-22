@@ -130,4 +130,37 @@ class LoginPageUiTest extends TestCase
 
         $this->assertSame(substr_count($css, '{'), substr_count($css, '}'), 'auth-login.css must keep balanced braces.');
     }
+
+    public function test_password_visibility_toggles_render_visible_eye_off_icon_by_default_and_match_css_states(): void
+    {
+        $response = $this->get(route('login'))->assertOk();
+
+        $page = new \DOMDocument();
+        $page->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($page);
+
+        foreach (['loginPassword', 'bioModalPasswordInput'] as $inputId) {
+            $button = $xpath->query("//button[contains(concat(' ', normalize-space(@class), ' '), ' eye-toggle ') and @data-toggle-password='{$inputId}']")->item(0);
+            $this->assertNotNull($button, "Expected password visibility toggle for #{$inputId}.");
+            $this->assertSame('false', $button->getAttribute('aria-pressed'));
+            $this->assertSame('Show password', $button->getAttribute('aria-label'));
+
+            $hideSvg = $xpath->query(".//*[contains(concat(' ', normalize-space(@class), ' '), ' eye-svg--hide ')]", $button)->item(0);
+            $showSvg = $xpath->query(".//*[contains(concat(' ', normalize-space(@class), ' '), ' eye-svg--show ')]", $button)->item(0);
+            $this->assertNotNull($hideSvg, "Expected eye-off SVG inside #{$inputId} toggle.");
+            $this->assertNotNull($showSvg, "Expected open-eye SVG inside #{$inputId} toggle.");
+            $this->assertFalse($hideSvg->hasAttribute('hidden'), "Default eye-off SVG for #{$inputId} must not be hidden.");
+            $this->assertTrue($showSvg->hasAttribute('hidden'), "Default open-eye SVG for #{$inputId} must start hidden.");
+        }
+
+        $css = file_get_contents(public_path('css/auth-login.css'));
+        $this->assertNotFalse($css);
+
+        $this->assertDoesNotMatchRegularExpression('/\.eye-toggle\s+\.eye-svg--hide\s*\{\s*display\s*:\s*none/i', $css);
+        $this->assertDoesNotMatchRegularExpression('/\.eye-toggle\[aria-pressed="true"\]\s+\.eye-svg--show\s*\{\s*display\s*:\s*none/i', $css);
+        $this->assertStringContainsString('.eye-toggle[aria-pressed="true"] .eye-svg--show:not([hidden])', $css);
+        $this->assertStringContainsString('.eye-toggle .eye-svg--hide:not([hidden])', $css);
+        $this->assertStringContainsString('.eye-toggle .eye-svg[hidden]', $css);
+        $this->assertSame(substr_count($css, '{'), substr_count($css, '}'));
+    }
 }
