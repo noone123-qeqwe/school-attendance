@@ -2412,6 +2412,7 @@ async function startFaceVerificationLogin(identifier) {
             expiresIn: optData.face_challenge.expires_in,
             startedAt: optionsIssuedAt,
             livenessMode: true,
+            quickCapture: true,
             allowManual: false,
             confirmReview: false,
             onGuide: function(message, state, direction) {
@@ -2443,13 +2444,19 @@ async function startFaceVerificationLogin(identifier) {
         stopFaceLoginCapture();
         showBiometricProgress(
             'Checking face verification',
-            'Confirming live capture and matching your encrypted face profile.',
+            'Capture complete. You can move now while we check your face.',
             resolvedIdentifier,
             'Verifying liveness & identity…',
             { icon: 'bi-person-bounding-box', allowPassword: true }
         );
 
-        var framePayload = streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames };
+        var framePayload = await guidance.buildFaceLoginPayload({
+            frames: frames,
+            streamer: streamer,
+            startedAt: optionsIssuedAt,
+            minElapsedMs: optData.face_challenge.min_elapsed_ms,
+            signal: attemptObj.signal
+        });
         if (isStaleBiometricAttempt(attemptObj)) return;
 
         var devKey = '';

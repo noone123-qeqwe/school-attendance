@@ -882,11 +882,12 @@ test('Face verification captures live frames hands-free and automatically logs i
             face_challenge: {
                 id: challengeId,
                 poses: Array(5).fill('front'),
-                expires_in: 70
+                expires_in: 70, min_elapsed_ms: 3500
             }
         }]
     });
-    let capturedOpts = null;
+    let capturedOpts = null, submission = null, cameraStopped = false, release;
+    const serverReady = new Promise(resolve => { release = resolve; });
     login.context.document.getElementById = id => {
         if (id === 'biometricModal') return { dataset: { faceGuidanceUrl: '/js/guidance.js' } };
         if (id === 'bioFaceCameraVideo') return { play: async () => {}, parentElement: {} };
@@ -894,7 +895,7 @@ test('Face verification captures live frames hands-free and automatically logs i
         return null;
     };
     const fakeStream = {
-        getTracks: () => [{ stop() {} }],
+        getTracks: () => [{ stop() { cameraStopped = true; } }],
         getVideoTracks: () => [{ stop() {} }]
     };
     login.context.FaceCameraCapture = {
@@ -908,6 +909,11 @@ test('Face verification captures live frames hands-free and automatically logs i
             capturedOpts = opts;
             opts.onProgress?.(5);
             return ['f1', 'f2', 'f3', 'f4', 'f5'];
+        },
+        buildFaceLoginPayload: async opts => {
+            submission = opts;
+            await serverReady;
+            return { live_frames: opts.frames };
         }
     });
 
@@ -917,6 +923,14 @@ test('Face verification captures live frames hands-free and automatically logs i
 
     assert.ok(capturedOpts, 'Expected captureSequence to run');
     assert.equal(capturedOpts.livenessMode, true);
+    assert.equal(capturedOpts.quickCapture, true);
+    assert.equal(cameraStopped, true, 'stop the camera before the final login is eligible');
+    assert.equal(submission.startedAt, capturedOpts.startedAt);
+    assert.equal(submission.signal, capturedOpts.signal);
+    assert.equal(submission.minElapsedMs, 3500);
+    assert.ok(!login.requests.some(({ url }) => url === '/webauthn.face.login'));
+    release();
+    for (let i = 0; i < 4; i++) await settle();
     assert.equal(capturedOpts.allowManual, false);
     assert.equal(capturedOpts.confirmReview, false);
     const faceLoginReq = login.requests.find(({ url }) => url === '/webauthn.face.login');

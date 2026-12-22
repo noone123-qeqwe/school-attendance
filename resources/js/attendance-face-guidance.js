@@ -245,6 +245,23 @@ export function createChunkStreamer({ url, headers = {}, buildBody, signal, grac
     return { enqueue, buildFinalPayload, abort, getStoredCount: () => storedIndices.size };
 }
 
+// Capture ends as soon as the camera has enough good frames. The challenge
+// clock starts at the options response and still gates the final login POST.
+export async function buildFaceLoginPayload({ frames, streamer, startedAt, minElapsedMs, signal }) {
+    signal.throwIfAborted();
+    const minimum = Number.isFinite(minElapsedMs) ? Math.max(3500, minElapsedMs) : 3500;
+    const remaining = Math.ceil(startedAt + minimum + 50 - performance.now());
+    // Preprocess a second pair while the camera is off. Keep the last frame
+    // for the final request and resend any frames the server didn't acknowledge.
+    if (streamer && remaining >= 500) streamer.enqueue(2, frames.slice(2, 4));
+    const [payload] = await Promise.all([
+        streamer ? streamer.buildFinalPayload(frames) : { live_frames: frames },
+        waitWithSignal(remaining, signal),
+    ]);
+    signal.throwIfAborted();
+    return payload;
+}
+
 async function encodeFrame(canvas, asBlobs, { cameraProfile = null, lastEncodeMs = 0 } = {}) {
     const jpeg = quality => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
     const longest = Math.max(Number(canvas.width) || 0, Number(canvas.height) || 0);
@@ -289,6 +306,7 @@ export async function captureSequence({
     video, canvas, detector, poses, signal, expiresIn, startedAt = performance.now(), cameraInitMs,
     count = 5, asBlobs = false, onGuide, onProgress, onChunk, onReset, controlsAfter, lighting,
     livenessMode = false, allowManual = !livenessMode, confirmReview = true, countdownMs = captureQuality.countdownMs,
+    quickCapture = false,
     minElapsedMs = 3600,
 }) {
     if (![3, 5].includes(count) || (poses && (poses.length !== count || poses.some(p => p !== 'front')))) {
@@ -302,9 +320,11 @@ export async function captureSequence({
     const copy = candidate.getContext('2d', { willReadFrequently: true });
     if (!ctx || !copy) throw new Error('Camera capture is unavailable. Use another verification method.');
     const baseLimits = resolveCaptureLimits(captureQuality, { livenessMode });
-    const effectiveCountdownMs = Number.isFinite(countdownMs) && countdownMs > 0
-        ? countdownMs
-        : baseLimits.countdownMs;
+    // Only the hands-free local enrollment and login flows opt in. Use
+    // the existing stability window as the preparation time for these scans.
+    const quick = quickCapture && livenessMode && !allowManual && (count === 3 || !confirmReview);
+    const configuredCountdown = Number.isFinite(countdownMs) && countdownMs > 0 ? countdownMs : baseLimits.countdownMs;
+    const effectiveCountdownMs = quick ? 0 : configuredCountdown;
     const start = performance.now();
     const timing = diagnosticsEnabled ? { cameraMs: cameraInitMs, analysisMs: [], encodeMs: [], completed: false,
         execution: { profiles: {}, gpu: {} } } : null;
@@ -327,7 +347,7 @@ export async function captureSequence({
     let previousTime = -1;
     let lastVideoAt = start;
     let lastGood = null;
-    const candidateLeadMs = 125;
+    const candidateLeadMs = quick ? 90 : 125;
     let best = null;
     let nextSample = start;
     let lastGuideKey = '';
@@ -400,7 +420,7 @@ export async function captureSequence({
             if (now >= deadline) throw new Error('Camera check timed out. Try again in even light.');
             const videoTime = video.currentTime;
             if (video.readyState < 2 || videoTime === previousTime) {
-                await waitWithSignal(75, signal);
+                await waitWithSignal(quick ? 24 : 75, signal);
                 continue;
             }
             previousTime = videoTime;
@@ -559,9 +579,8 @@ export async function captureSequence({
                         ? Math.min(3, Math.max(1, Math.ceil(remaining / stepMs)))
                         : Math.ceil(remaining / 1000))
                     : 0;
-                const countdownProgress = effectiveCountdownMs > 0 && !frames.length
-                    ? Math.max(0, Math.min(1, 1 - remaining / effectiveCountdownMs))
-                    : 1;
+                const countdownProgress = quick ? frames.length / count
+                    : remaining > 0 ? Math.max(0, 1 - remaining / effectiveCountdownMs) : 1;
                 const readyMsg = livenessMode
                     ? (seconds ? 'Blink naturally or nod slightly · ' + seconds + '…' : 'Blink naturally or nod slightly…')
                     : (seconds ? 'Hold still. Capturing in ' + seconds + '…' : 'Hold still.');
@@ -570,8 +589,14 @@ export async function captureSequence({
                 });
                 const target = Math.max(nextSample, countdownEnd);
                 if (now >= target - candidateLeadMs) {
-                    const ready = best !== null && now >= target;
-                    if (!stabilized.isGraceHold && !sample.message && (!best || sample.quality > best.quality)) {
+                    const usable = !stabilized.isGraceHold && !sample.message && (!quick || rawGateSatisfied);
+                    if (quick && !usable) best = null;
+                    // The first fully stable frame just passed the landmark check.
+                    // Reuse that result only for this exact image. Later samples
+                    // still compare candidates and validate the winning frame.
+                    const firstApproved = quick && usable && !best && initialPose && !initialPose.message;
+                    const ready = (firstApproved || best !== null) && now >= target;
+                    if (usable && (!best || sample.quality > best.quality)) {
                         if (candidate.width !== canvas.width || candidate.height !== canvas.height) {
                             candidate.width = canvas.width;
                             candidate.height = canvas.height;
@@ -580,7 +605,8 @@ export async function captureSequence({
                         best = sample;
                     }
                     if (ready) {
-                        const angles = inspectLandmarks(landmarker.detect(candidate), candidate.width, candidate.height, frameLimits);
+                        const angles = firstApproved ? initialPose
+                            : inspectLandmarks(landmarker.detect(candidate), candidate.width, candidate.height, frameLimits);
                         if (angles.message) {
                             recordQuality(video, best, stable, counts, angles);
                             if (angles.code === 'MULTIPLE_FACES') reset();
@@ -628,19 +654,25 @@ export async function captureSequence({
                             deadline = Math.min(lastVideoAt + 40000, ticketEnd);
                             continue;
                         }
-                        const speedTier = cameraProfile?.speedTier || 'baseline';
-                        if (frames.length === 1) {
-                            const minGap = livenessMode
-                                ? (speedTier === 'fast' ? 320 : speedTier === 'slow' ? 420 : 480)
-                                : (speedTier === 'fast' ? 280 : 400);
-                            const requiredElapsed = Number.isFinite(minElapsedMs) && minElapsedMs > 0 ? minElapsedMs : 3600;
-                            gap = Math.max(minGap, (startedAt + requiredElapsed - now) / (count - 1));
-                            nextSample = now;
+                        if (quick) {
+                            // Leave time for the steady window and final JPEG within
+                            // the 1.5 s target. Never compress gaps to catch up after a stall.
+                            nextSample = now + (count === 5 ? 200 : 430);
+                        } else {
+                            const speedTier = cameraProfile?.speedTier || 'baseline';
+                            if (frames.length === 1) {
+                                const minGap = livenessMode
+                                    ? (speedTier === 'fast' ? 320 : speedTier === 'slow' ? 420 : 480)
+                                    : (speedTier === 'fast' ? 280 : 400);
+                                const requiredElapsed = Number.isFinite(minElapsedMs) && minElapsedMs > 0 ? minElapsedMs : 3600;
+                                gap = Math.max(minGap, (startedAt + requiredElapsed - now) / (count - 1));
+                                nextSample = now;
+                            }
+                            const minStepFloor = livenessMode
+                                ? (speedTier === 'fast' ? 280 : 380)
+                                : 300;
+                            nextSample = Math.max(nextSample + gap, now + minStepFloor);
                         }
-                        const minStepFloor = livenessMode
-                            ? (speedTier === 'fast' ? 280 : 380)
-                            : 300;
-                        nextSample = Math.max(nextSample + gap, now + minStepFloor);
                         best = null;
                     }
                 }
@@ -648,7 +680,7 @@ export async function captureSequence({
             // Probe immediately after a capture, while the current frame is clear
             // and there is time before the next sample. Keep the CPU on failure.
             const probeNow = performance.now();
-            if (!gpuProbeAttempted && !gpuProbeRejected && frames.length && !best && !sample.message
+            if (!quick && !gpuProbeAttempted && !gpuProbeRejected && frames.length && !best && !sample.message
                 && nextSample - probeNow >= 400 && deadline - probeNow >= 6000
                 && performanceProfile?.profile === 'high') {
                 gpuProbeAttempted = true;
@@ -689,7 +721,17 @@ export async function captureSequence({
                 const untilSelection = Math.max(nextSample, countdownEnd) - now - (best ? 0 : candidateLeadMs);
                 if (untilSelection > 0) interval = Math.min(interval, Math.ceil(untilSelection));
             }
-            await waitWithSignal(Math.max(40, interval - (performance.now() - now)), signal);
+            if (quick && !sample.message) {
+                if (!isGateSatisfied && !frames.length) {
+                    // Space consecutive observations over the full steady window.
+                    const needed = Math.max(1, frameLimits.required - stable.good);
+                    interval = Math.max(60, Math.ceil((frameLimits.steadyMs - stable.span) / needed));
+                } else if (best) {
+                    interval = Math.min(interval, candidateLeadMs);
+                }
+            }
+            const delay = interval - (performance.now() - now);
+            await waitWithSignal(quick ? Math.max(16, Math.ceil(delay)) : Math.max(40, delay), signal);
         }
         if (performance.now() >= deadline) throw new Error('The camera check expired. Try again.');
         if (timing) timing.completed = true;

@@ -34,8 +34,9 @@ const page = `<!doctype html><meta charset="utf-8"><title>Face guidance test</ti
 <script type="module">
 const profile = new URL(location.href).searchParams.get('profile');
 const interactive = ['review', 'manual', 'abort-review'].includes(profile);
-const enrollment = ['enroll', 'dim-enroll'].includes(profile);
+const enrollment = ['enroll', 'quick-enroll', 'dim-enroll'].includes(profile);
 const dim = profile === 'dim-enroll' || profile === 'dim-login';
+const quick = dim || profile.startsWith('quick-');
 const lighting = dim ? window.CameraLighting.mount(document.createElement('div')) : null;
 let peakBoost = 0;
 const constrained = ['low', 'throttled'].includes(profile);
@@ -132,7 +133,7 @@ try {
       poses: Array(enrollment ? 3 : 5).fill('front'), count: enrollment ? 3 : 5, asBlobs: enrollment,
       controlsAfter: interactive || enrollment ? video.parentElement : null,
       signal: controller.signal, expiresIn: 30, startedAt: start,
-      lighting, livenessMode: dim, countdownMs: dim && enrollment ? 1800 : undefined,
+      lighting, livenessMode: quick, quickCapture: quick, confirmReview: !quick,
       onGuide: (message, state) => { lastGuide = message; lastState = state; },
       onProgress: count => {
         progress.push(count);
@@ -257,7 +258,7 @@ try {
         const file = join(profileDir, 'DevToolsActivePort');
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
-    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'dim-enroll', 'dim-login', 'outside-oval', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
+    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'quick-enroll', 'quick-login', 'dim-enroll', 'dim-login', 'outside-oval', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
         const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
         const result = await evaluate(target.webSocketDebuggerUrl, url, profile === 'throttled' ? 4 : 1);
@@ -270,8 +271,9 @@ try {
             : profile === 'blurry' ? result.cancelled && result.progress?.length === 0 && result.quality?.singleFace > 0
                 && result.quality?.status === 'IMAGE_TOO_BLURRY'
                 && result.lastGuide === 'Image is blurry. Please adjust your position.'
-            : result.frames === (['enroll', 'dim-enroll'].includes(profile) ? 3 : 5) && result.diagnostics?.completed === 1 &&
-                (!profile.startsWith('dim-') || (result.peakBoost > 0 && result.elapsedMs >= 3500 && result.quality?.landmarks === 'checked')) &&
+            : result.frames === (['enroll', 'quick-enroll', 'dim-enroll'].includes(profile) ? 3 : 5) && result.diagnostics?.completed === 1 &&
+                (!profile.startsWith('dim-') || result.peakBoost > 0) &&
+                (!/^(quick|dim)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
                 (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3));
         if (result.error || !passed) {

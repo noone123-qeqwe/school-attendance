@@ -633,7 +633,7 @@
                     lighting,
                     livenessMode: localLive,
                     allowManual: !localLive,
-                    countdownMs: 1800,
+                    ...(localLive ? { quickCapture: true } : { countdownMs: 1800 }),
                     expiresIn: 65,
                     startedAt: performance.now(),
                     onGuide(message, state, direction, seconds, details) {

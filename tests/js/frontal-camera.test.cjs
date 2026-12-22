@@ -124,6 +124,73 @@ test('live login overlaps the steady prompt and hits the capture windows after a
     assert.deepEqual(readings.at(-1), [], 'release readings when capture ends');
 });
 
+test('quick capture includes full stability, landmark checks and distinct samples in the camera interval', async () => {
+    for (const count of [3, 5]) {
+        const c = camera(true);
+        const times = [], countdown = [];
+        let posesChecked = 0;
+        c.context.FaceLandmarker.createFromOptions = async () => ({
+            detect() { posesChecked++; return landmarks(); },
+        });
+        const samples = await c.context.captureSequence({
+            ...c.options, count, poses: Array(count).fill('front'), asBlobs: count === 3,
+            livenessMode: true, quickCapture: true, confirmReview: false,
+            onProgress: () => times.push(c.elapsed()),
+            onGuide: (_, state, _direction, seconds) => { if (state === 'valid' && seconds) countdown.push(seconds); },
+        });
+        assert.equal(new Set(samples).size, count);
+        assert.equal(c.encoded(), count);
+        assert.equal(posesChecked, count, 'check landmarks on every selected frame');
+        assert.deepEqual(countdown, []);
+        assert.ok(times[0] >= 420 && c.elapsed() >= 1200 && c.elapsed() <= 1500, times);
+        assert.ok(times.slice(1).every((t, i) => t - times[i] >= 200), times);
+    }
+});
+
+test('quick capture waits through poor lighting instead of forcing frames at the target time', async () => {
+    const c = camera(true);
+    const ctx = c.options.canvas.getContext('2d');
+    const read = ctx.getImageData;
+    ctx.getImageData = (...args) => {
+        const result = read(...args);
+        if (c.elapsed() < 1700) result.data.fill(12);
+        return result;
+    };
+    c.options.canvas.getContext = () => ctx;
+    const times = [];
+    await c.context.captureSequence({
+        ...c.options, quickCapture: true, livenessMode: true, confirmReview: false,
+        onProgress: () => times.push(c.elapsed()),
+    });
+    assert.ok(times[0] >= 1700 + 420);
+    assert.equal(times.length, 5);
+    assert.ok(c.hints.some(message => message.includes('light')));
+});
+
+test('login submission respects the server minimum, overlaps uploads and aborts when cancelled', async () => {
+    const c = camera();
+    const frames = ['a', 'b', 'c', 'd', 'e'];
+    const options = { frames, startedAt: -1200, minElapsedMs: 3800, signal: c.signal.signal };
+    const chunks = [];
+    const streamer = {
+        enqueue(index, part) { chunks.push([index, part]); },
+        async buildFinalPayload() { return { frames_by_index: { 4: 'e' } }; },
+    };
+    const payload = await c.context.buildFaceLoginPayload({ ...options, streamer });
+    assert.deepEqual(chunks, [[2, ['c', 'd']]]);
+    assert.equal(payload.frames_by_index[4], 'e');
+    assert.ok(c.elapsed() + 1200 >= 3800);
+    const elapsed = c.elapsed();
+    const fallback = await c.context.buildFaceLoginPayload({ ...options, minElapsedMs: 3500 });
+    assert.equal(fallback.live_frames, frames);
+    assert.equal(c.elapsed(), elapsed, 'elapsed challenge does not add another delay');
+    c.context.setTimeout = setTimeout;
+    c.context.clearTimeout = clearTimeout;
+    const pending = c.context.buildFaceLoginPayload({ ...options, startedAt: elapsed });
+    c.signal.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+});
+
 test('dark missing faces get lighting guidance and multiple faces cannot drive the face meter', async () => {
     const c = camera();
     const readings = [];

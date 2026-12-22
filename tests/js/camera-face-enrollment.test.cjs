@@ -164,7 +164,9 @@ function createFakeDom(options = {}) {
             if (typeof opts.onGuide === 'function') {
                 opts.onGuide('Center your face.', 'adjust', 'Center your face.', 1, { stability: 0.4 });
                 // Even if adjust passed seconds=1, guideLabel must NEVER show "· 1" when yellow.
-                if (opts.livenessMode) {
+                if (opts.quickCapture) {
+                    opts.onGuide('Blink naturally or nod slightly...', 'valid', 'Blink naturally', 0, { countdownProgress: 0 });
+                } else if (opts.livenessMode) {
                     opts.onGuide('Blink naturally or nod slightly · 3…', 'valid', 'Blink naturally', 3, { countdownProgress: 0.1 });
                     opts.onGuide('Blink naturally or nod slightly · 2…', 'valid', 'Blink naturally', 2, { countdownProgress: 0.5 });
                     opts.onGuide('Blink naturally or nod slightly · 1…', 'valid', 'Blink naturally', 1, { countdownProgress: 0.9 });
@@ -354,7 +356,7 @@ test('local live mode captures once with blink prompts, submits the reviewed sam
     assert.equal(h.captureCalls.length, 1);
     assert.equal(h.captureCalls[0].livenessMode, true, 'Local live Step 1 capture must use blink/liveness prompts');
     assert.equal(h.captureCalls[0].allowManual, false, 'Local live Step 1 capture must disable manual capture');
-    assert.equal(h.captureCalls[0].countdownMs, 1800);
+    assert.equal(h.captureCalls[0].quickCapture, true);
     assert.equal(h.lightingStartCalls[0].stage, h.elementsById.get('cameraFaceStage'));
 
     // Step 2 -> Step 3: Tap "Register face" -> submits the SAME reviewed samples (no second capture) and fails
@@ -528,6 +530,8 @@ test('external FaceTec provider preserves Step 1 samples on liveness_failed and 
     await h.flush(40);
     assert.equal(sdkSessions, 1);
     assert.equal(h.captureCalls.length, 1, 'External SDK flow must not re-run Step 1 captureSequence');
+    assert.equal(h.captureCalls[0].quickCapture, undefined);
+    assert.equal(h.captureCalls[0].countdownMs, 1800);
     assert.equal(h.root.dataset.phase, 'liveness_failed');
     assert.equal(h.elementsById.get('cameraFaceRetryLivenessBtn').hidden, false);
 
