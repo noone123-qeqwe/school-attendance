@@ -911,7 +911,7 @@ class ParentBackendHardeningTest extends TestCase
         // 2. Calendar: Excused stats & legend, mobile Switch Child button, download attr, Bootstrap 5 pagination (no Tailwind SVG bloat)
         $calHtml = $this->actingAs($parent)->get(route('parent.calendar', ['child_id' => $childA->id]))->assertOk()->getContent();
         $this->assertStringContainsString('id="pfStatExcused"', $calHtml);
-        $this->assertStringContainsString('status-excused', $calHtml);
+        $this->assertStringContainsString('class="is-excused"', $calHtml);
         $this->assertStringContainsString('data-open-child-picker', $calHtml);
         $this->assertStringContainsString('download>', $calHtml);
         $this->assertStringContainsString('class="pagination"', $calHtml);

@@ -128,6 +128,7 @@ class UnifiedCalendarUiTest extends TestCase
         $this->assertStringContainsString('max-width: 359.98px', $html);
         $this->assertStringContainsString('id="tfRescheduleModal"', $html);
         $this->assertStringContainsString('Midterm Oral Defense', $html);
+        $this->assertStringContainsString('css/attendance-calendar.css', $html);
         $this->assertStringContainsString('tf-cal-today-tag', $html);
         $this->assertStringContainsString('tf-cal-dot is-today', $html);
         $this->assertStringNotContainsString('tf-cal-kbd-hint', $html);

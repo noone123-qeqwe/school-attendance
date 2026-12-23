@@ -2,6 +2,10 @@
 @section('portal-title', 'Attendance Reports')
 @section('page-title', 'Attendance Reports')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/attendance-calendar.css') }}?v={{ filemtime(public_path('css/attendance-calendar.css')) }}">
+@endpush
+
 @section('content')
 <div class="tf-page-head">
     <div>
@@ -46,7 +50,7 @@
 
 <div class="tf-card">
     <div class="tf-card-body" style="border-bottom:1px solid var(--tf-border);background:var(--tf-surface-2);">
-        <form method="GET" action="{{ route('teacher.reports') }}" class="teacher-filter-bar d-flex flex-wrap gap-3 align-items-end">
+        <form method="GET" action="{{ route('teacher.reports') }}" class="ac-report-filter teacher-filter-bar d-flex flex-wrap gap-3 align-items-end">
             <input type="hidden" name="type" value="{{ $type }}">
 
             @if($type === 'daily' || $type === 'weekly')
@@ -122,7 +126,7 @@
 
     <div class="tf-table-wrap">
         @if($type === 'percentage')
-            <table class="tf-table">
+            <table class="tf-table ac-log is-ranking">
                 <thead>
                     <tr>
                         <th style="width:44px;">#</th>
@@ -173,7 +177,7 @@
                 </tbody>
             </table>
         @else
-            <table class="tf-table">
+            <table class="tf-table ac-log is-report">
                 <thead>
                     <tr>
                         <th style="width:44px;">#</th>
@@ -190,7 +194,7 @@
                         <tr>
                             <td data-label="#" class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
                             <td data-label="Date" style="font-weight:650;">{{ $att->date ? (is_string($att->date) ? \Carbon\Carbon::parse($att->date)->format('M d, Y') : $att->date->format('M d, Y')) : 'N/A' }}</td>
-                            <td data-label="Time In" class="tf-mono" style="color:var(--tf-rose);">{{ $att->time_in ?? '—' }}</td>
+                            <td data-label="Time In" class="tf-mono" style="color:var(--tf-rose);">{{ $att->time_in ? \Carbon\Carbon::parse($att->time_in)->format('g:i A') : '—' }}</td>
                             <td data-label="Student Name" style="font-weight:650;">{{ $att->user->name ?? 'Unknown' }}</td>
                             <td data-label="Student ID"><span class="tf-pill tf-pill-muted tf-mono">{{ $att->user->student_number ?? 'N/A' }}</span></td>
                             <td data-label="Subject"><span class="tf-code-pill">{{ $att->subject_code }}</span></td>

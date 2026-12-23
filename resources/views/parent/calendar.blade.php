@@ -15,6 +15,10 @@
         : \Carbon\Carbon::create($year, $month, 1, 0, 0, 0, 'Asia/Manila');
 @endphp
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/attendance-calendar.css') }}?v={{ filemtime(public_path('css/attendance-calendar.css')) }}">
+@endpush
+
 @section('content')
 <div class="pf-stack">
     @if($children->isEmpty())
@@ -63,56 +67,23 @@
 
         {{-- TAB 1: CALENDAR --}}
         <div id="pfCalPanelCalendar" @if($initialTab !== 'calendar') hidden @endif>
-            {{-- Monthly Child Attendance Pulse Ribbon --}}
-            <section class="pf-cal-pulse-card" aria-live="polite" aria-label="Monthly attendance summary">
-                <div class="pf-cal-pulse-left">
-                    <div>
-                        <div class="pf-card-title" id="scalStatsMonth">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}</div>
-                        <div class="pf-card-sub">{{ $selectedChild?->name }} · Monthly attendance pulse</div>
-                    </div>
-                    <div class="pf-cal-pulse-rate-pill">
-                        <div class="pf-cal-pulse-bar" aria-hidden="true">
-                            <div class="pf-cal-pulse-bar-fill" id="pfPulseBarFill"></div>
-                        </div>
-                        <span class="pf-cal-pulse-rate" id="pfPulseRate">—</span>
-                    </div>
-                </div>
-                <div class="pf-cal-pulse-metrics">
-                    <span class="pf-cal-pulse-chip">
-                        <span style="display:inline-flex;align-items:center;gap:5px;"><span class="pf-cal-dot pf-dot-present"></span>Present</span>
-                        <span class="pf-cal-pulse-chip-val" id="pfStatPresent">0</span>
-                    </span>
-                    <span class="pf-cal-pulse-chip">
-                        <span style="display:inline-flex;align-items:center;gap:5px;"><span class="pf-cal-dot pf-dot-late"></span>Late</span>
-                        <span class="pf-cal-pulse-chip-val" id="pfStatLate">0</span>
-                    </span>
-                    <span class="pf-cal-pulse-chip">
-                        <span style="display:inline-flex;align-items:center;gap:5px;"><span class="pf-cal-dot pf-dot-absent"></span>Absent</span>
-                        <span class="pf-cal-pulse-chip-val" id="pfStatAbsent">0</span>
-                    </span>
-                    <span class="pf-cal-pulse-chip">
-                        <span style="display:inline-flex;align-items:center;gap:5px;"><span class="pf-cal-dot pf-dot-excused"></span>Excused</span>
-                        <span class="pf-cal-pulse-chip-val" id="pfStatExcused">0</span>
-                    </span>
-                    <span class="pf-cal-pulse-chip">
-                        <span style="display:inline-flex;align-items:center;gap:5px;"><span class="pf-cal-dot pf-dot-holiday"></span>Campus</span>
-                        <span class="pf-cal-pulse-chip-val" id="pfStatCampus">0</span>
-                    </span>
-                </div>
-            </section>
+            @include('partials.calendar-summary', ['who' => $selectedChild?->name, 'ids' => [
+                'rate' => 'pfPulseRate', 'bar' => 'pfPulseBar', 'period' => 'scalStatsMonth',
+                'present' => 'pfStatPresent', 'late' => 'pfStatLate', 'absent' => 'pfStatAbsent',
+                'excused' => 'pfStatExcused', 'campus' => 'pfStatCampus',
+            ]])
 
-            <div class="pf-cal-grid-wrap">
+            <div class="ac-board">
                 <section class="pf-card pf-cal-card" id="pfCalSwipeArea" aria-label="Monthly student calendar">
                     <div class="pf-cal-nav">
                         <div class="pf-cal-month-wrap">
                             <h2 class="pf-cal-month-title" id="scalMonthLabel" style="margin:0;">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}</h2>
-                            <button type="button" class="pf-cal-today-btn" id="scalTodayBtn" hidden>Today</button>
                         </div>
                         <div class="pf-cal-nav-arrows">
                             <button type="button" class="pf-cal-nav-btn" id="scalPrevBtn" aria-label="Previous month" title="Previous month ([)">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                             </button>
-                            <button type="button" class="pf-cal-nav-today" id="scalQuickToday" title="Jump to today (T)">Today</button>
+                            <button type="button" class="pf-cal-nav-today ac-today" id="scalTodayBtn" title="Jump to today (T)">Today</button>
                             <button type="button" class="pf-cal-nav-btn" id="scalNextBtn" aria-label="Next month" title="Next month (])">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                             </button>
@@ -120,7 +91,7 @@
                     </div>
 
                     <div class="pf-cal-grid-body">
-                        <div class="pf-cal-weekdays">
+                        <div class="ac-wd" aria-hidden="true">
                             <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
                         </div>
 
@@ -128,16 +99,7 @@
                     </div>
 
                     <div class="pf-cal-foot">
-                        <div class="pf-cal-legend-inline" aria-label="Calendar legend">
-                            <span class="pf-cal-legend-item"><span class="pf-cal-dot" style="width:11px;height:11px;border-radius:3.5px;background:rgba(138,48,69,0.80);border:1.5px solid #F3F0EC;box-shadow:0 0 0 1px rgba(243,240,236,0.24);"></span> Today</span>
-                            <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-present"></span> Present</span>
-                            <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-late"></span> Late</span>
-                            <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-excused"></span> Excused</span>
-                            <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-absent"></span> Absent</span>
-                            <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-holiday"></span> Holiday</span>
-                            <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-event"></span> Event</span>
-                            <span class="pf-cal-legend-item"><span class="pf-cal-dot pf-dot-exam"></span> Exam</span>
-                        </div>
+                        @include('partials.calendar-legend')
                         <button type="button" class="pf-legend-trigger" id="pfOpenLegendBtn">
                             <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
                             <span>Guide</span>
@@ -173,16 +135,12 @@
                     {{-- Month Highlights (Holidays / Exams / School Events) --}}
                     <div class="pf-inspector-upcoming" id="pfUpcomingWrap" hidden>
                         <div class="pf-inspector-upcoming-head">
-                            <span>This Month’s Campus Dates</span>
+                            <span>School dates this month</span>
                             <span class="pf-mono" id="pfUpcomingCount">0</span>
                         </div>
                         <div class="pf-inspector-upcoming-list" id="pfUpcomingList"></div>
                     </div>
 
-                    <div class="pf-card-footer-row" style="margin-top:4px;">
-                        <span class="pf-card-sub">Monthly tally</span>
-                        <span class="pf-mono" style="color:var(--pf-text);font-size:11.5px;" id="scalSummaryCounts">—</span>
-                    </div>
                 </aside>
             </div>
         </div>
@@ -279,16 +237,6 @@ let scalSelectedDate = @json($initialSelected->toDateString());
 
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const STATUS_CLASS = {
-    present: 'status-present',
-    late: 'status-late',
-    excused: 'status-excused',
-    absent: 'status-absent',
-    holiday: 'status-holiday',
-    exam: 'status-exam',
-    event: 'status-event',
-};
-
 function setCalSubTab(tab, syncUrl = true) {
     const panels = {
         calendar: document.getElementById('pfCalPanelCalendar'),
@@ -343,88 +291,19 @@ function scalGoToday() {
     scalJumpToDate(todayStr);
 }
 
-function scalGetDayStatuses(dateStr) {
-    const evts = scalEventMap[dateStr];
-    if (!evts || !evts.length) return [];
-    let hasPresent = false, hasLate = false, hasExcused = false, hasAbsent = false, hasEvent = false, hasHoliday = false, hasExam = false;
-    evts.forEach(ev => {
-        const t = (ev.type || '').toLowerCase();
-        const s = (ev.status || '').toLowerCase();
-        if (t === 'attendance') {
-            if (Boolean(ev.excused) || s === 'excused') hasExcused = true;
-            else if (s === 'absent' || s === 'escaped') hasAbsent = true;
-            else if (s === 'late') hasLate = true;
-            else if (s === 'present') hasPresent = true;
-        } else if (t === 'exam') hasExam = true;
-        else if (t === 'holiday') hasHoliday = true;
-        else hasEvent = true;
-    });
-    const out = [];
-    if (hasAbsent) out.push('absent');
-    if (hasLate) out.push('late');
-    if (hasExcused) out.push('excused');
-    if (hasPresent) out.push('present');
-    if (hasHoliday) out.push('holiday');
-    if (hasExam) out.push('exam');
-    if (hasEvent) out.push('event');
-    return out;
-}
-
 function scalUpdateStats() {
-    let present = 0, late = 0, excused = 0, absent = 0, campus = 0;
-    const highlights = [];
+    document.getElementById('scalStatsMonth').textContent = MONTH_NAMES[scalMonth - 1] + ' ' + scalYear;
+    renderCalendarSummary({
+        rate: 'pfPulseRate', bar: 'pfPulseBar',
+        present: 'pfStatPresent', late: 'pfStatLate', absent: 'pfStatAbsent',
+        excused: 'pfStatExcused', campus: 'pfStatCampus',
+    }, scalEventMap, scalDataState);
 
-    Object.entries(scalEventMap).forEach(([dateStr, evts]) => {
-        evts.forEach(ev => {
-            const t = (ev.type || '').toLowerCase();
-            if (t === 'attendance') {
-                const s = (ev.status || '').toLowerCase();
-                if (Boolean(ev.excused) || s === 'excused') excused++;
-                else if (s === 'present') present++;
-                else if (s === 'late') late++;
-                else if (s === 'absent' || s === 'escaped') absent++;
-            } else {
-                campus++;
-                highlights.push({ dateStr, ev });
-            }
-        });
-    });
+    const highlights = Object.entries(scalEventMap).flatMap(([dateStr, evts]) => evts
+        .filter(ev => (ev.type || '').toLowerCase() !== 'attendance')
+        .map(ev => ({ dateStr, ev })));
 
-    const labelEl = document.getElementById('scalStatsMonth');
-    const countsEl = document.getElementById('scalSummaryCounts');
-    if (labelEl) labelEl.textContent = MONTH_NAMES[scalMonth - 1] + ' ' + scalYear;
-    if (countsEl) {
-        countsEl.textContent = scalDataState === 'ready'
-            ? (present + 'P · ' + late + 'L · ' + excused + 'E · ' + absent + 'A')
-            : '—';
-    }
-
-    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
-    setVal('pfStatPresent', present);
-    setVal('pfStatLate', late);
-    setVal('pfStatExcused', excused);
-    setVal('pfStatAbsent', absent);
-    setVal('pfStatCampus', campus);
-
-    const totalAtt = present + late + excused + absent;
-    const rateEl = document.getElementById('pfPulseRate');
-    const barEl = document.getElementById('pfPulseBarFill');
-    if (rateEl && barEl) {
-        if (scalDataState !== 'ready') {
-            rateEl.textContent = '—';
-            barEl.style.width = '0%';
-        } else if (totalAtt === 0) {
-            rateEl.textContent = 'No logs';
-            barEl.style.width = '0%';
-        } else {
-            const rate = Math.round(((present + late + excused) / totalAtt) * 100);
-            rateEl.textContent = rate + '%';
-            barEl.style.width = rate + '%';
-            barEl.style.backgroundColor = rate >= 85 ? 'var(--pf-emerald)' : (rate >= 70 ? 'var(--pf-amber)' : 'var(--pf-danger)');
-        }
-    }
-
-    // Populate "This Month's Campus Dates" (show all up to 6 cleanly, never hide item #5!)
+    // Every school date this month; the list scrolls when it is long.
     const upWrap = document.getElementById('pfUpcomingWrap');
     const upList = document.getElementById('pfUpcomingList');
     const upCount = document.getElementById('pfUpcomingCount');
@@ -441,7 +320,7 @@ function scalUpdateStats() {
     if (upCount) upCount.textContent = String(highlights.length);
     upList.replaceChildren();
 
-    highlights.slice(0, 8).forEach(({ dateStr, ev }) => {
+    highlights.forEach(({ dateStr, ev }) => {
         const dObj = new Date(dateStr + 'T00:00:00');
         const t = (ev.type || 'event').toLowerCase();
         const accentCls = t === 'holiday' ? 'is-holiday' : (t === 'exam' ? 'is-exam' : 'is-event');
@@ -479,8 +358,7 @@ function scalRenderDay(dateStr) {
         tile.classList.toggle('is-selected', active);
         tile.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
-    const quickToday = document.getElementById('scalQuickToday');
-    if (quickToday) quickToday.classList.toggle('is-at-today', dateStr === CALENDAR_SERVER_TODAY);
+    calendarAtToday(dateStr);
     document.querySelectorAll('#pfUpcomingList .pf-inspector-upcoming-btn').forEach(btn => {
         btn.classList.toggle('is-active', btn.dataset.date === dateStr);
     });
@@ -507,15 +385,13 @@ function scalRenderDay(dateStr) {
         subEl.textContent = rel ? (rel + (childName ? ' · ' + childName : '')) : childName;
     }
 
-    const statuses = scalGetDayStatuses(dateStr);
-    const dom = statuses[0] || null;
+    const badge = calendarDayBadge(evts);
     if (badgeEl) {
-        if (dom) {
-            badgeEl.textContent = dom.charAt(0).toUpperCase() + dom.slice(1);
-            badgeEl.className = 'pf-pill ' + (dom === 'present' ? 'pf-pill-emerald' : (dom === 'late' ? 'pf-pill-amber' : (dom === 'excused' ? 'pf-pill-sky' : (dom === 'absent' ? 'pf-pill-rose' : (dom === 'holiday' ? 'pf-pill-teal' : (dom === 'exam' ? 'pf-pill-brand' : 'pf-pill-violet'))))));
-            badgeEl.style.display = 'inline-flex';
-        } else {
-            badgeEl.style.display = 'none';
+        badgeEl.style.display = badge ? 'inline-flex' : 'none';
+        if (badge) {
+            const tones = { present: 'emerald', late: 'amber', excused: 'sky', absent: 'rose', holiday: 'teal', exam: 'brand', event: 'violet' };
+            badgeEl.textContent = badge.text;
+            badgeEl.className = 'pf-pill pf-pill-' + tones[badge.kind];
         }
     }
 
@@ -576,7 +452,7 @@ function scalRenderDay(dateStr) {
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
                         <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.subject_name || ev.title)}</div>
-                        <div style="font-size:11px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(ev.time_string || 'Recorded check-in')} · ${parentEscapeHtml(ev.instructor_name || 'Faculty')}</div>
+                        <div style="font-size:11px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Faculty')}</div>
                     </div>
                     <span class="pf-pill ${pillCls}">${parentEscapeHtml(statusText)}</span>
                 </div>
@@ -609,11 +485,6 @@ function scalRender() {
     const curM = todayParts.length === 3 && todayParts[1] ? todayParts[1] : (now.getMonth() + 1);
     const curD = todayParts.length === 3 && todayParts[2] ? todayParts[2] : now.getDate();
     const isCurrentMonth = scalYear === curY && scalMonth === curM;
-    const todayButton = document.getElementById('scalTodayBtn');
-    if (todayButton) {
-        todayButton.hidden = isCurrentMonth;
-    }
-
     const monthPrefix = scalYear + '-' + String(scalMonth).padStart(2, '0');
     if (!scalSelectedDate || !scalSelectedDate.startsWith(monthPrefix)) {
         scalSelectedDate = isCurrentMonth
@@ -622,20 +493,7 @@ function scalRender() {
     }
 
     for (const tile of calendarGrid.querySelectorAll('button[data-date]')) {
-        const statuses = scalGetDayStatuses(tile.dataset.date);
-        const dominant = statuses[0] || null;
-        tile.classList.remove(...Object.values(STATUS_CLASS));
-        if (dominant && STATUS_CLASS[dominant]) {
-            tile.classList.add(STATUS_CLASS[dominant]);
-        }
-        tile.classList.toggle('is-selected', tile.dataset.date === scalSelectedDate);
-        const dots = tile.querySelector('.scal-dots-row');
-        dots.replaceChildren();
-        for (const status of statuses.slice(0, 3)) {
-            const dot = document.createElement('span');
-            dot.className = 'scal-mdot scal-dot-' + status;
-            dots.append(dot);
-        }
+        renderCalendarTile(tile, scalEventMap[tile.dataset.date] || []);
     }
     scalUpdateStats();
     scalRenderDay(scalSelectedDate);
@@ -687,7 +545,6 @@ window.addEventListener('popstate', () => {
 
 document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('scalTodayBtn')?.addEventListener('click', scalGoToday);
-    document.getElementById('scalQuickToday')?.addEventListener('click', scalGoToday);
     document.getElementById('scalPrevBtn')?.addEventListener('click', scalPrevMonth);
     document.getElementById('scalNextBtn')?.addEventListener('click', scalNextMonth);
     document.getElementById('pfOpenLegendBtn')?.addEventListener('click', () => window.openPfModal?.('pfLegendModal'));

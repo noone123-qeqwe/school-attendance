@@ -50,7 +50,7 @@
 
     /* ── Cards ───────────────────────────────────────────────────────────── */
     .sf-content .sf-card,
-    .tf-content :is(.tf-card, .tch-card, .ts-card, .ts-profile-hero, .tc-header, .tf-mc-card, .tf-mc-kpi, .tch-stat, .tf-cal-kpi-card),
+    .tf-content :is(.tf-card, .tch-card, .ts-card, .ts-profile-hero, .tc-header, .tf-mc-card, .tf-mc-kpi, .tch-stat),
     .pf-content :is(.pf-card, .pf-day-card, .pf-excuse-card, .pf-alert-card, .pf-cal-pulse-card),
     .af-content :is(.af-card, .saas-card, .adm-card, .ann-card, .par-card, .audit-panel, .audit-kpi-card, .ann-stat-card, .par-stat-card, .af-kpi-card, .af-cal-stat, .adm-info-card, .adm-profile-header, .policy-admin-card, .admin-report-picker, .admin-settings-section, .maintenance-tabs-nav, .telemetry-card, .readiness-bar-card, .update-hero-header),
     :is(.sf-content, .tf-content, .pf-content, .af-content) .device-usage-settings {
@@ -175,10 +175,10 @@
     .sf-content .sf-cal-grid-layout,
     .tf-content .tf-dash-stack,
     .tf-content .tf-dash-stack :is(.tf-bento-top, .tf-dash-exec-grid, .tf-dash-rail, .tf-dash-main),
-    .tf-content :is(.tf-mc-shell, .tf-mc-kpi-strip, .tf-mc-grid, .tf-cal-page, .tf-cal-kpi-grid, .tf-cal-layout, .tf-cal-side),
+    .tf-content :is(.tf-mc-shell, .tf-mc-kpi-strip, .tf-mc-grid, .tf-cal-page, .tf-cal-layout, .tf-cal-side),
     .pf-content > .pf-stack,
     .pf-content .pf-family > .pf-stack,
-    .pf-content :is(.pf-bento-grid, .pf-bento-col, .pf-cal-grid-wrap, .pf-children-grid, .pf-schedule-grid, .pf-settings-grid, .pf-settings-grid > .pf-stack),
+    .pf-content :is(.pf-bento-grid, .pf-bento-col, .pf-children-grid, .pf-schedule-grid, .pf-settings-grid, .pf-settings-grid > .pf-stack),
     .af-content > .af-stack,
     .af-content :is(.af-workspace, .af-work-main, .af-work-side, .af-kpi-grid, .af-bento-grid, .af-cal-overview, .af-cal-content, .ann-stats-grid, .par-stats-grid, .audit-kpi-grid) { gap: var(--dc-gap); }
 
@@ -234,7 +234,6 @@
 
 @media screen and (min-width: 1200px) {
     /* ── Student ─────────────────────────────────────────────────────────── */
-    .sf-content .sf-cal-grid-layout { grid-template-columns: minmax(400px, 5fr) minmax(0, 8fr); }
 
     /* Short records read faster in two columns than in one very wide one. */
     .sf-content .sf-card[aria-label^="Absences awaiting"] > div:has(> .sf-record-item),

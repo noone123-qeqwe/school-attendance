@@ -2,6 +2,10 @@
 
 @section('page-title', 'Calendar & Events')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/attendance-calendar.css') }}?v={{ filemtime(public_path('css/attendance-calendar.css')) }}">
+@endpush
+
 @section('content')
 <div id="holidayCalendarPage" class="af-stack">
 <style>
@@ -860,7 +864,7 @@
                     @php
                         $upcomingDate = \Carbon\Carbon::parse($upcomingItem->date);
                         $upcomingUrl = route('admin.calendar', ['hcal_year' => $upcomingDate->year, 'hcal_month' => $upcomingDate->month]);
-                        $daysDiff = $hcalNow->copy()->startOfDay()->diffInDays($upcomingDate->copy()->startOfDay(), false);
+                        $daysDiff = (int) round($hcalNow->copy()->startOfDay()->diffInDays(\Carbon\Carbon::parse($upcomingDate->toDateString(), 'Asia/Manila'), false));
                         $relLabel = $daysDiff === 0 ? 'Today' : ($daysDiff === 1 ? 'Tomorrow' : ($daysDiff > 1 ? 'In ' . $daysDiff . 'd' : abs($daysDiff) . 'd ago'));
                     @endphp
                     <a class="af-cal-agenda-item t-{{ $upcomingItem->type ?? 'national' }}" href="{{ $upcomingUrl }}" title="View {{ $upcomingItem->name }} on {{ $upcomingDate->format('F j, Y') }}">

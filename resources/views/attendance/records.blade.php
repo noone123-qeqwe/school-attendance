@@ -53,7 +53,7 @@
     </div>
 
     {{-- Inline Search & Date Filter --}}
-    <div style="padding:12px 16px;border-bottom:1px solid var(--sf-border);background:var(--sf-surface-2);">
+    <div class="sf-records-filter">
         <form method="GET" action="{{ route('student.calendar') }}#attendance-records" class="sf-records-filter-form">
             <input type="hidden" name="year" value="{{ $year }}" data-calendar-month="year">
             <input type="hidden" name="month" value="{{ $month }}" data-calendar-month="month">
@@ -68,10 +68,10 @@
                 <label class="sf-label" for="studentRecordDate">Date</label>
                 <input type="date" class="sf-input" id="studentRecordDate" name="record_date" value="{{ $filters['record_date'] ?? '' }}">
             </div>
-            <div class="sf-records-filter-actions" style="display:flex;gap:8px;align-items:center;">
-                <button type="submit" class="sf-btn sf-btn-primary sf-btn-sm">Apply</button>
+            <div class="sf-records-filter-actions">
+                <button type="submit" class="sf-btn sf-btn-primary">Apply</button>
                 @if($activeFilterCount > 0)
-                    <a class="sf-btn sf-btn-ghost sf-btn-sm" href="{{ route('student.calendar', compact('year', 'month')) }}#attendance-records" data-calendar-month-link>Clear</a>
+                    <a class="sf-btn sf-btn-ghost" href="{{ route('student.calendar', compact('year', 'month')) }}#attendance-records" data-calendar-month-link>Clear</a>
                 @endif
             </div>
         </form>
@@ -79,13 +79,16 @@
 
     {{-- Records List --}}
     <div class="sf-records-list" id="recordsContainer">
+        @php $lastDay = null; @endphp
         @forelse($records as $record)
             @php
                 $parsedDate = \Carbon\Carbon::parse($record->date);
                 $clockInTime = $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('g:i A') : ($record->checked_in_at ? $record->checked_in_at->format('g:i A') : null);
-                $clockInText = $clockInTime ?? ($record->status === 'Absent' ? 'No check-in' : '—');
+                $missedClass = in_array($record->status, ['Absent', 'Escaped', 'Excused'], true);
+                $clockInText = $clockInTime ?? ($missedClass ? 'No check-in' : '—');
                 $instName = $record->subject?->instructorUser?->name ?? $record->subject?->instructor ?? 'Instructor TBA';
-                $rawMethod = strtolower(trim((string) ($record->method ?? '')));
+                // A missed class has no check-in, so it has no check-in method either.
+                $rawMethod = $clockInTime === null && $missedClass ? '' : strtolower(trim((string) ($record->method ?? '')));
                 $methodLabel = match ($rawMethod) {
                     'qr', 'qr_code', 'qr_scan' => 'QR scan',
                     'code', 'pin', 'session_code' => 'PIN code',
@@ -109,54 +112,41 @@
                     default => 'is-danger',
                 };
             @endphp
-            <article class="sf-record-item record-card" data-status="{{ $record->status }}" data-excused="{{ $record->excused || $record->status === 'Excused' ? '1' : '0' }}">
-                <div class="sf-record-main">
-                    <div class="sf-record-left">
-                        <span class="sf-status-dot is-{{ $statusSlug }}" aria-hidden="true"></span>
-                        <div style="min-width:0;flex:1;">
-                            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-                                @if($record->subject_code)
-                                    <span class="sf-code-chip is-rose">{{ $record->subject_code }}</span>
-                                @endif
-                                <strong style="font-size:13px;color:var(--sf-text);">{{ $record->subject->name ?? $record->subject_name ?? $record->subject_code }}</strong>
-                            </div>
-                            <div style="font-size:11.5px;color:var(--sf-text-muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;">
-                                <span class="sf-mono">{{ $parsedDate->format('D, M j, Y') }}</span>
-                                <span>·</span>
-                                <span class="sf-mono">{{ $clockInText }}</span>
-                                @if($methodLabel)
-                                    <span>·</span>
-                                    <span>{{ $methodLabel }}</span>
-                                @endif
-                                <span>·</span>
-                                <span>{{ $instName }}</span>
-                            </div>
-                        </div>
-                    </div>
+            @if($lastDay !== $parsedDate->toDateString())
+                @php $lastDay = $parsedDate->toDateString(); @endphp
+                @include('partials.calendar-day-heading', ['date' => $parsedDate])
+            @endif
+            <article class="ac-row record-card is-{{ $statusSlug }}" data-status="{{ $record->status }}" data-excused="{{ $record->excused || $record->status === 'Excused' ? '1' : '0' }}">
+                <span class="ac-row-time">{{ $clockInText }}</span>
+                <div class="ac-row-name">
+                    <span>{{ $record->subject->name ?? $record->subject_name ?? $record->subject_code }}</span>
+                    @if($record->subject_code)
+                        <span class="sf-code-chip is-rose">{{ $record->subject_code }}</span>
+                    @endif
+                </div>
+                <span class="ac-row-meta">{{ $instName }}@if($methodLabel) · {{ $methodLabel }}@endif</span>
+                <div class="ac-row-actions">
+                    <span class="sf-pill ac-status {{ $pillClass }}">{{ $displayStatus }}</span>
 
-                    <div class="sf-record-actions">
-                        <span class="sf-pill {{ $pillClass }}">{{ $displayStatus }}</span>
+                    @if($record->status === 'Absent' && !$record->excuseSubmission)
+                        <button type="button" class="sf-btn sf-btn-secondary sf-btn-sm"
+                                onclick="openExcuseModal({{ $record->id }}, {{ \Illuminate\Support\Js::from($record->subject->name ?? $record->subject_code) }}, '{{ $parsedDate->format('M d, Y') }}')">
+                            Excuse
+                        </button>
+                    @elseif($record->excuseSubmission)
+                        <span class="sf-pill {{ $record->excuseSubmission->status === 'approved' ? 'is-emerald' : ($record->excuseSubmission->status === 'rejected' ? 'is-danger' : 'is-amber') }}">
+                            Excuse: {{ ucfirst($record->excuseSubmission->status) }}
+                        </span>
+                    @endif
 
-                        @if($record->status === 'Absent' && !$record->excuseSubmission)
-                            <button type="button" class="sf-btn sf-btn-secondary sf-btn-sm"
-                                    onclick="openExcuseModal({{ $record->id }}, {{ \Illuminate\Support\Js::from($record->subject->name ?? $record->subject_code) }}, '{{ $parsedDate->format('M d, Y') }}')">
-                                Excuse
-                            </button>
-                        @elseif($record->excuseSubmission)
-                            <span class="sf-pill {{ $record->excuseSubmission->status === 'approved' ? 'is-emerald' : ($record->excuseSubmission->status === 'rejected' ? 'is-danger' : 'is-amber') }}">
-                                Excuse: {{ ucfirst($record->excuseSubmission->status) }}
-                            </span>
-                        @endif
-
-                        @if($record->correction)
-                            <span class="sf-pill is-sky">Appeal: {{ ucfirst($record->correction->status) }}</span>
-                        @elseif(in_array($record->status, ['Late', 'Absent']))
-                            <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm"
-                                    onclick="openCorrectionModal({{ $record->id }}, {{ \Illuminate\Support\Js::from($record->subject->name ?? $record->subject_code) }}, '{{ $parsedDate->format('M d, Y') }}', '{{ $record->status }}')">
-                                Appeal
-                            </button>
-                        @endif
-                    </div>
+                    @if($record->correction)
+                        <span class="sf-pill is-sky">Appeal: {{ ucfirst($record->correction->status) }}</span>
+                    @elseif(in_array($record->status, ['Late', 'Absent']))
+                        <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm"
+                                onclick="openCorrectionModal({{ $record->id }}, {{ \Illuminate\Support\Js::from($record->subject->name ?? $record->subject_code) }}, '{{ $parsedDate->format('M d, Y') }}', '{{ $record->status }}')">
+                            Appeal
+                        </button>
+                    @endif
                 </div>
             </article>
         @empty
@@ -173,7 +163,7 @@
 
     @if($records->hasPages())
         <div class="sf-pagination-wrap" style="padding:12px 16px;border-top:1px solid var(--sf-border);" data-calendar-month-pagination>
-            {{ $records->links('pagination::bootstrap-5') }}
+            {{ $records->onEachSide(1)->links('pagination::bootstrap-5') }}
         </div>
     @endif
 </section>

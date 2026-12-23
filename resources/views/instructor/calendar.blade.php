@@ -2,6 +2,10 @@
 
 @section('page-title', 'School Calendar')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/attendance-calendar.css') }}?v={{ filemtime(public_path('css/attendance-calendar.css')) }}">
+@endpush
+
 @section('content')
 @php
     $nowDate = now('Asia/Manila');
@@ -14,71 +18,22 @@
     #tfCalendarApp .tf-cal-filter-pill:focus-visible,
     #tfCalendarApp .tf-cal-nav-btn:focus-visible,
     #tfCalendarApp .tf-cal-today-btn:focus-visible,
-    #tfCalendarApp .tf-cal-upcoming-row:focus-visible,
-    #tfCalendarApp .tf-cal-kpi-card:focus-visible {
+    #tfCalendarApp .tf-cal-upcoming-row:focus-visible {
         outline: 2px solid color-mix(in srgb, var(--tf-rose) 68%, transparent);
         outline-offset: 2px;
     }
     @media (max-width: 767.98px) {
-        #tfCalendarApp .tf-cal-filter-pill { height: 32px; }
         #tfCalendarApp .tf-cal-nav-btn { width: 34px; height: 34px; }
         #tfCalendarApp .tf-cal-today-btn { min-height: 30px; }
         #tfCalendarApp .tf-cal-upcoming-row { min-height: 46px; }
     }
+    /* The smallest phones: filters in twos, so no label is squeezed. */
     @media (max-width: 359.98px) {
-        #tfCalendarApp .tf-cal-kpi-card { min-height: 54px; padding: 8px 7px; gap: 6px; }
-        #tfCalendarApp .tf-cal-kpi-icon { width: 24px; height: 24px; }
-        #tfCalendarApp .tf-cal-kpi-label {
-            white-space: normal;
-            overflow: visible;
-            text-overflow: clip;
-            line-height: 1.15;
-        }
-        #tfCalendarApp .tf-cal-kpi-val { font-size: 14px; }
+        #tfCalendarApp .tf-cal-filter-pills { grid-template-columns: repeat(2, auto); }
     }
 </style>
 
 <div class="tf-cal-page" id="tfCalendarApp">
-    {{-- Compact Interactive Monthly KPI Ribbon --}}
-    <section class="tf-cal-kpi-grid" aria-label="Monthly calendar summary">
-        <button type="button" class="tf-cal-kpi-card is-interactive" data-kpi-filter="all" title="Show all calendar items">
-            <span class="tf-cal-kpi-icon is-brand" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
-            </span>
-            <div class="tf-cal-kpi-body">
-                <span class="tf-cal-kpi-label">Total This Month</span>
-                <span class="tf-cal-kpi-val" id="tfKpiTotal">0</span>
-            </div>
-        </button>
-        <button type="button" class="tf-cal-kpi-card is-interactive" data-kpi-filter="holiday" title="Filter to Holidays & No-Class">
-            <span class="tf-cal-kpi-icon is-teal" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
-            </span>
-            <div class="tf-cal-kpi-body">
-                <span class="tf-cal-kpi-label">Holidays &amp; No-Class</span>
-                <span class="tf-cal-kpi-val" id="tfKpiHolidays">0</span>
-            </div>
-        </button>
-        <button type="button" class="tf-cal-kpi-card is-interactive" data-kpi-filter="exam" title="Filter to Exams & Academic">
-            <span class="tf-cal-kpi-icon is-sky" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
-            </span>
-            <div class="tf-cal-kpi-body">
-                <span class="tf-cal-kpi-label">Exams &amp; Classes</span>
-                <span class="tf-cal-kpi-val" id="tfKpiAcademic">0</span>
-            </div>
-        </button>
-        <button type="button" class="tf-cal-kpi-card is-interactive" data-kpi-filter="school_event" title="Filter to Events & Meetings">
-            <span class="tf-cal-kpi-icon is-amber" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </span>
-            <div class="tf-cal-kpi-body">
-                <span class="tf-cal-kpi-label">Events &amp; Meetings</span>
-                <span class="tf-cal-kpi-val" id="tfKpiEvents">0</span>
-            </div>
-        </button>
-    </section>
-
     {{-- Main Split Workspace: Precision Monthly Matrix + Balanced Day Agenda & Schedule --}}
     <div class="tf-cal-layout">
         {{-- Left: Integrated Command Header + Filter Rail + 1px Hairline Calendar Matrix --}}
@@ -435,9 +390,6 @@
             b.classList.toggle('active', active);
             b.setAttribute('aria-pressed', String(active));
         });
-        document.querySelectorAll('[data-kpi-filter]').forEach(k => {
-            k.classList.toggle('is-active', k.dataset.kpiFilter === activeFilter && activeFilter !== 'all');
-        });
         renderGrid();
         renderUpcoming();
         renderAgenda(selectedDate);
@@ -451,11 +403,6 @@
         });
 
         const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
-        setText('tfKpiTotal', counts.all);
-        setText('tfKpiHolidays', counts.holiday);
-        setText('tfKpiAcademic', counts.exam + counts.class);
-        setText('tfKpiEvents', counts.school_event + counts.meeting);
-
         setText('tfCountAll', counts.all);
         setText('tfCountHoliday', counts.holiday);
         setText('tfCountExam', counts.exam);
@@ -1076,12 +1023,6 @@
         btn.addEventListener('click', () => setActiveFilter(btn.dataset.calFilter || 'all'));
     });
 
-    document.querySelectorAll('[data-kpi-filter]').forEach(card => {
-        card.addEventListener('click', () => {
-            const target = card.dataset.kpiFilter || 'all';
-            setActiveFilter(activeFilter === target ? 'all' : target);
-        });
-    });
 
     document.getElementById('tfViewRescheduleBtn')?.addEventListener('click', () => {
         if (activeModalEvent) openRescheduleModal(activeModalEvent);

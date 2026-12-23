@@ -78,7 +78,8 @@
     {{-- Attendance Records Card --}}
     <div class="pf-card is-flush">
         @if($records->count() > 0)
-            <div class="pf-list-divide">
+            <div>
+                @php $lastDay = null; @endphp
                 @foreach($records as $record)
                     @php
                         $st = strtolower((string) ($record->status ?? 'absent'));
@@ -86,19 +87,25 @@
                             ? 'pf-pill-sky'
                             : ($st === 'present' ? 'pf-pill-emerald' : ($st === 'late' ? 'pf-pill-amber' : 'pf-pill-rose'));
                         $statusText = ($record->excused || $record->status === 'Excused') ? 'Excused' : $record->status;
-                        $timeIn = $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('g:i A') : '—';
+                        $slug = $statusText === 'Excused' ? 'excused' : (in_array($st, ['present', 'late'], true) ? $st : 'absent');
+                        $timeIn = $record->time_in
+                            ? \Carbon\Carbon::parse($record->time_in)->format('g:i A')
+                            : (in_array($slug, ['absent', 'excused'], true) ? 'No check-in' : '—');
+                        $recordDate = \Carbon\Carbon::parse($record->date);
+                        $teacherName = $record->subject?->instructor;
                     @endphp
-                    <div class="pf-list-row is-padded">
-                        <div class="pf-list-row-copy">
-                            <div class="pf-list-row-title">
-                                <span class="pf-subject-code">{{ $record->subject->code ?? $record->subject_code }}</span>
-                                <span>{{ $record->subject->name ?? $record->subject_code }}</span>
-                            </div>
-                            <div class="pf-list-row-meta">
-                                {{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }} ({{ \Carbon\Carbon::parse($record->date)->format('D') }}) · Clock-in: <span class="pf-mono">{{ $timeIn }}</span>
-                            </div>
+                    @if($lastDay !== $recordDate->toDateString())
+                        @php $lastDay = $recordDate->toDateString(); @endphp
+                        @include('partials.calendar-day-heading', ['date' => $recordDate])
+                    @endif
+                    <div class="ac-row is-{{ $slug }}">
+                        <span class="ac-row-time">{{ $timeIn }}</span>
+                        <div class="ac-row-name">
+                            <span>{{ $record->subject->name ?? $record->subject_code }}</span>
+                            <span class="pf-subject-code">{{ $record->subject->code ?? $record->subject_code }}</span>
                         </div>
-                        <div class="pf-list-row-actions">
+                        <span class="ac-row-meta">{{ $teacherName }}</span>
+                        <div class="ac-row-actions">
                             @if($record->excuseSubmission)
                                 @php
                                     $recExSt = strtolower((string) $record->excuseSubmission->status);
@@ -108,7 +115,7 @@
                             @elseif(in_array($record->status, ['Absent', 'Late'], true) && !$record->excused)
                                 <a href="{{ route('parent.child.excuse', [$child, $record]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
                             @endif
-                            <span class="pf-pill {{ $pillCls }}">{{ $statusText }}</span>
+                            <span class="pf-pill ac-status {{ $pillCls }}">{{ $statusText }}</span>
                         </div>
                     </div>
                 @endforeach
@@ -122,6 +129,6 @@
     </div>
 
     @if($records->hasPages())
-        <div class="pf-pagination" data-calendar-month-pagination>{{ $records->links() }}</div>
+        <div class="pf-pagination" data-calendar-month-pagination>{{ $records->onEachSide(1)->links() }}</div>
     @endif
 </section>

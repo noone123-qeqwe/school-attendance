@@ -4073,85 +4073,6 @@ html.oc-kb-open .tf-content {
     gap: 14px;
 }
 
-.tf-cal-kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.tf-cal-kpi-card {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 100%), var(--tf-surface);
-    border: 1px solid var(--tf-border);
-    border-radius: 13px;
-    padding: 11px 14px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), var(--tf-shadow-card);
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    min-width: 0;
-    text-align: left;
-    font: inherit;
-    color: inherit;
-    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms var(--tf-ease), box-shadow 150ms ease;
-}
-
-.tf-cal-kpi-card.is-interactive {
-    cursor: pointer;
-}
-
-.tf-cal-kpi-card.is-interactive:hover {
-    border-color: var(--tf-border-strong);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%), var(--tf-surface-2);
-    transform: translateY(-1px);
-}
-
-.tf-cal-kpi-card.is-active {
-    border-color: rgba(216, 190, 196, 0.45);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 1px rgba(138, 48, 69, 0.4);
-}
-
-.tf-cal-kpi-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    border: 1px solid var(--tf-border);
-}
-
-.tf-cal-kpi-icon.is-brand { background: var(--tf-brand-pill-bg); border-color: var(--tf-brand-pill-border); color: var(--tf-rose); }
-.tf-cal-kpi-icon.is-teal { background: var(--tf-teal-bg); border-color: var(--tf-teal-border); color: var(--tf-teal); }
-.tf-cal-kpi-icon.is-sky { background: var(--tf-sky-bg); border-color: var(--tf-sky-border); color: var(--tf-sky); }
-.tf-cal-kpi-icon.is-amber { background: var(--tf-amber-bg); border-color: var(--tf-amber-border); color: var(--tf-amber-text); }
-
-.tf-cal-kpi-body {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-}
-
-.tf-cal-kpi-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--tf-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.tf-cal-kpi-val {
-    font-family: var(--tf-font-mono);
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--tf-text);
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-}
-
 .tf-cal-layout {
     display: grid;
     grid-template-columns: minmax(0, 7.6fr) minmax(0, 4.4fr);
@@ -5181,51 +5102,11 @@ html.oc-kb-open .tf-content {
     .tf-cal-layout {
         grid-template-columns: 1fr;
     }
-    .tf-cal-kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
 }
 
 @media (max-width: 767.98px) {
     .tf-cal-page {
         gap: 10px;
-    }
-    /* Ultra-compact 4-up KPI ribbon on mobile (saves ~70px vertical height above the calendar) */
-    .tf-cal-kpi-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 6px;
-    }
-    .tf-cal-kpi-card {
-        padding: 8px 6px;
-        gap: 4px;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        border-radius: 10px;
-    }
-    .tf-cal-kpi-icon {
-        display: none;
-    }
-    .tf-cal-kpi-body {
-        align-items: center;
-        flex-direction: column-reverse;
-        gap: 2px;
-    }
-    .tf-cal-kpi-label {
-        font-size: 9.5px;
-        line-height: 1.2;
-        max-width: none;
-        white-space: normal;
-        overflow: visible;
-        text-overflow: clip;
-        text-align: center;
-        min-height: 2.4em;
-        display: flex;
-        align-items: flex-start;
-        justify-content: center;
-    }
-    .tf-cal-kpi-val {
-        font-size: 16px;
     }
     .tf-cal-head {
         padding: 12px 13px;

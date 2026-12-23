@@ -14,7 +14,7 @@
                 data-outside-date="{{ $outDate->toDateString() }}"
                 aria-label="Go to {{ $outDate->format('F j, Y') }}"
                 tabindex="-1">
-            <span class="scal-num">{{ $outDate->day }}</span>
+            <span class="scal-head"><span class="scal-num">{{ $outDate->day }}</span></span>
         </button>
     @endfor
     @for($day = 1; $day <= $firstDate->daysInMonth; $day++)
@@ -24,9 +24,8 @@
                 data-date="{{ $date->toDateString() }}" aria-label="{{ $date->format('F j, Y') }}{{ $isToday ? ', Today' : '' }}"
                 @if($isToday) aria-current="date" @endif
                 aria-controls="sdDesktopDayInspector">
-            <span class="scal-num">{{ $day }}</span>
-            @if($isToday)<span class="scal-today-tag" aria-hidden="true">Today</span>@endif
-            <span class="scal-dots-row" aria-hidden="true"></span>
+            <span class="scal-head"><span class="scal-num">{{ $day }}</span>@if($isToday)<span class="scal-today-tag" aria-hidden="true">Today</span>@endif</span>
+            <span class="scal-marks" aria-hidden="true"></span>
         </button>
     @endfor
     @for($t = 1; $t <= $trailingDays; $t++)
@@ -35,7 +34,7 @@
                 data-outside-date="{{ $outDate->toDateString() }}"
                 aria-label="Go to {{ $outDate->format('F j, Y') }}"
                 tabindex="-1">
-            <span class="scal-num">{{ $outDate->day }}</span>
+            <span class="scal-head"><span class="scal-num">{{ $outDate->day }}</span></span>
         </button>
     @endfor
 </div>
@@ -44,172 +43,6 @@
     <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm pf-btn pf-btn-ghost is-sm ent-btn ent-btn-ghost" id="scalRetryButton" hidden>Retry loading details</button>
 </div>
 
-<style>
-    /* Nocturne Chronicle — Precision 1px Hairline Calendar Matrix (Student & Parent) */
-    #scalGrid {
-        display: grid !important;
-        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
-        gap: 1px !important;
-        padding: 0 !important;
-        border-radius: 12px;
-        overflow: hidden;
-        background: rgba(255, 255, 255, 0.075);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    #scalGrid .scal-tile {
-        position: relative;
-        min-width: 0 !important;
-        width: 100% !important;
-        aspect-ratio: auto !important;
-        height: 56px;
-        min-height: 56px;
-        margin: 0 !important;
-        padding: 6px 2px 5px !important;
-        border: none !important;
-        border-radius: 0 !important;
-        background: #160C10;
-        color: #F2ECEF;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
-        box-shadow: none;
-        transform: none !important;
-        transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
-    }
-    #scalGrid .scal-tile.sunday,
-    #scalGrid .scal-tile.saturday {
-        background: #130A0D;
-    }
-    #scalGrid .scal-tile.is-outside {
-        background: #0F080A !important;
-        color: rgba(176, 152, 160, 0.34) !important;
-        cursor: pointer;
-    }
-    #scalGrid .scal-tile.is-outside .scal-num {
-        color: rgba(176, 152, 160, 0.34) !important;
-        font-weight: 500;
-    }
-    #scalGrid .scal-tile.is-outside:hover {
-        background: #1B1014 !important;
-    }
-    #scalGrid .scal-tile.is-outside:hover .scal-num {
-        color: rgba(226, 210, 216, 0.72) !important;
-    }
-    #scalGrid .scal-tile:not(.is-outside):not(.today):hover {
-        background: #211318;
-    }
-    #scalGrid .scal-tile:focus-visible {
-        outline: none;
-        box-shadow: inset 0 0 0 2px #E5C7CF !important;
-        z-index: 3;
-    }
-    #scalGrid .scal-tile .scal-num {
-        font-size: 13px;
-        font-weight: 600;
-        line-height: 1;
-        font-variant-numeric: tabular-nums;
-        letter-spacing: -0.01em;
-    }
-    #scalGrid .scal-tile.sunday:not(.is-outside):not(.today):not(.is-selected-day):not(.is-selected) .scal-num {
-        color: #F08A9B;
-    }
-    /* Subtle luminous status surface tints */
-    #scalGrid .scal-tile.status-present { background: linear-gradient(180deg, rgba(52, 211, 153, 0.12) 0%, rgba(52, 211, 153, 0.05) 100%); }
-    #scalGrid .scal-tile.status-late { background: linear-gradient(180deg, rgba(245, 185, 76, 0.14) 0%, rgba(245, 185, 76, 0.05) 100%); }
-    #scalGrid .scal-tile.status-absent { background: linear-gradient(180deg, rgba(244, 114, 134, 0.15) 0%, rgba(244, 114, 134, 0.06) 100%); }
-    #scalGrid .scal-tile.status-excused { background: linear-gradient(180deg, rgba(96, 178, 240, 0.13) 0%, rgba(96, 178, 240, 0.05) 100%); }
-    #scalGrid .scal-tile.status-holiday { background: linear-gradient(180deg, rgba(45, 212, 191, 0.14) 0%, rgba(45, 212, 191, 0.05) 100%); }
-    #scalGrid .scal-tile.status-event { background: linear-gradient(180deg, rgba(167, 139, 250, 0.14) 0%, rgba(167, 139, 250, 0.05) 100%); }
-    #scalGrid .scal-tile.status-exam { background: linear-gradient(180deg, rgba(216, 190, 196, 0.16) 0%, rgba(138, 48, 69, 0.14) 100%); }
-
-    /* Selected day (distinct luminous oxblood-rose selection frame) */
-    #scalGrid .scal-tile.is-selected-day:not(.today),
-    #scalGrid .scal-tile.is-selected:not(.today) {
-        background: linear-gradient(160deg, rgba(114, 38, 56, 0.88) 0%, rgba(72, 24, 36, 0.94) 100%) !important;
-        box-shadow: inset 0 0 0 1.5px rgba(235, 210, 218, 0.72) !important;
-        color: #FFFFFF !important;
-        z-index: 2;
-    }
-    #scalGrid .scal-tile.is-selected-day:not(.today) .scal-num,
-    #scalGrid .scal-tile.is-selected:not(.today) .scal-num {
-        color: #FFFFFF !important;
-        font-weight: 700;
-    }
-
-    /* Unmistakable current-date medallion spotlight */
-    #scalGrid .scal-tile.today {
-        gap: 3px;
-        background: radial-gradient(circle at 50% 24%, rgba(154, 52, 76, 0.62) 0%, rgba(76, 26, 39, 0.72) 60%, rgba(34, 13, 20, 0.96) 100%) !important;
-        box-shadow: inset 0 0 0 1.5px rgba(243, 240, 236, 0.86), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
-        z-index: 2;
-    }
-    #scalGrid .scal-tile.today::after {
-        display: none !important;
-    }
-    #scalGrid .scal-tile.today:hover {
-        box-shadow: inset 0 0 0 2px #FFFFFF !important;
-    }
-    #scalGrid .scal-tile.today .scal-num,
-    #scalGrid .scal-tile.today.sunday .scal-num,
-    #scalGrid .scal-tile.today.is-selected-day .scal-num,
-    #scalGrid .scal-tile.today.is-selected .scal-num {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 24px;
-        height: 24px;
-        padding: 0 5px;
-        border-radius: 999px;
-        background: #F3F0EC;
-        color: #180C10 !important;
-        font-size: 12px;
-        font-weight: 800;
-        line-height: 1;
-        box-shadow: 0 2px 10px rgba(243, 240, 236, 0.30);
-    }
-    #scalGrid .scal-today-tag {
-        font-size: 7.5px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: rgba(243, 240, 236, 0.92);
-        line-height: 1;
-    }
-    #scalGrid .scal-tile.today .scal-dots-row:empty {
-        display: none;
-    }
-    #scalGrid .scal-tile.today.is-selected-day,
-    #scalGrid .scal-tile.today.is-selected {
-        box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 18px rgba(154, 52, 76, 0.34) !important;
-        z-index: 3;
-    }
-    @media (max-width: 767.98px) {
-        #scalGrid .scal-tile {
-            height: 48px;
-            min-height: 48px;
-            padding: 4px 1px !important;
-            gap: 3px;
-        }
-        #scalGrid .scal-tile .scal-num {
-            font-size: 12.5px;
-        }
-        #scalGrid .scal-tile.today .scal-num {
-            min-width: 22px;
-            height: 22px;
-            font-size: 11.5px;
-        }
-    }
-    @media (max-width: 420px) {
-        #scalGrid .scal-today-tag { display: none; }
-    }
-    .scal-load-feedback:has(#scalLoadStatus:empty) { display: none; }
-    .scal-load-feedback { margin-top: 10px; color: inherit; opacity: 0.78; font-size: .8125rem; }
-    .scal-load-feedback p { margin: 0; }
-    .scal-load-feedback button { margin-top: 8px; }
-    .scal-load-feedback button[hidden] { display: none !important; }
-</style>
 <script @cspNonce>
 const calendarGrid = document.getElementById('scalGrid');
 const calendarLoadStatus = document.getElementById('scalLoadStatus');
@@ -247,6 +80,119 @@ calendarGrid.addEventListener('keydown', event => {
     }
 });
 calendarRetry.addEventListener('click', () => scalLoadAndRender('none'));
+
+function calendarEl(tag, className, text) {
+    const el = document.createElement(tag);
+    el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+}
+
+function calendarTileHead(day, isToday = false) {
+    const head = calendarEl('span', 'scal-head');
+    head.append(calendarEl('span', 'scal-num', day));
+    if (isToday) {
+        const tag = calendarEl('span', 'scal-today-tag', 'Today');
+        tag.setAttribute('aria-hidden', 'true');
+        head.append(tag);
+    }
+    return head;
+}
+
+const CALENDAR_CLASS_KINDS = ['present', 'late', 'excused', 'absent'];
+
+/* What an entry means on the calendar. Null for a status the page does not know. */
+function calendarKind(event) {
+    const type = (event.type || '').toLowerCase();
+    if (type !== 'attendance') return type === 'exam' || type === 'holiday' ? type : 'event';
+    const status = (event.status || '').toLowerCase();
+    if (event.excused) return 'excused';
+    if (status === 'escaped') return 'absent';
+    return CALENDAR_CLASS_KINDS.includes(status) ? status : null;
+}
+
+function calendarCounts(events) {
+    const counts = { present: 0, late: 0, excused: 0, absent: 0, campus: 0 };
+    for (const event of events) {
+        const kind = calendarKind(event);
+        if (CALENDAR_CLASS_KINDS.includes(kind)) counts[kind]++;
+        else if (kind) counts.campus++;
+    }
+    counts.classes = counts.present + counts.late + counts.excused + counts.absent;
+    return counts;
+}
+
+/* One bar per class, the day's exception in words, and events by name. */
+function renderCalendarTile(tile, events) {
+    const marks = tile.querySelector('.scal-marks');
+    const counts = calendarCounts(events);
+    const campus = events.filter(event => calendarKind(event) && (event.type || '').toLowerCase() !== 'attendance');
+    const spoken = [];
+    marks.replaceChildren();
+
+    if (campus.length) {
+        const more = campus.length > 1 ? ' +' + (campus.length - 1) : '';
+        marks.append(calendarEl('span', 'scal-chip is-' + calendarKind(campus[0]), (campus[0].title || 'Event') + more));
+        spoken.push(...campus.map(event => event.title || 'Event'));
+    }
+    if (counts.classes) {
+        const main = ['absent', 'late', 'excused', 'present'].find(kind => counts[kind]);
+        marks.append(calendarEl('span', 'scal-note is-' + main, counts[main] + ' ' + main));
+        const bars = calendarEl('span', 'scal-bars');
+        for (const kind of CALENDAR_CLASS_KINDS) {
+            for (let i = 0; i < counts[kind]; i++) bars.append(calendarEl('span', 'is-' + kind));
+            if (counts[kind]) spoken.push(counts[kind] + ' ' + kind);
+        }
+        marks.append(bars);
+    }
+
+    tile.dataset.label ??= tile.getAttribute('aria-label');
+    tile.setAttribute('aria-label', [tile.dataset.label, ...spoken].join(', '));
+}
+
+/* Month totals. An excused or late class still counts as attended here. */
+function renderCalendarSummary(ids, eventMap, state) {
+    const counts = calendarCounts(Object.values(eventMap).flat());
+    for (const kind of [...CALENDAR_CLASS_KINDS, 'campus']) {
+        document.getElementById(ids[kind]).textContent = state === 'ready' ? counts[kind] : '—';
+    }
+    const rate = document.getElementById(ids.rate);
+    const bar = document.getElementById(ids.bar);
+    bar.replaceChildren();
+    if (state !== 'ready' || !counts.classes) {
+        rate.textContent = state === 'ready' ? 'No classes' : '—';
+        return;
+    }
+    rate.textContent = Math.round((counts.classes - counts.absent) / counts.classes * 100) + '%';
+    for (const kind of CALENDAR_CLASS_KINDS) {
+        if (!counts[kind]) continue;
+        const part = calendarEl('span', 'is-' + kind);
+        part.style.flexGrow = counts[kind];
+        bar.append(part);
+    }
+}
+
+/* Badge for the selected day: how many classes were attended, or what is on. */
+function calendarDayBadge(events) {
+    const counts = calendarCounts(events);
+    if (counts.classes) {
+        const kind = ['absent', 'late', 'excused', 'present'].find(name => counts[name]);
+        if (counts.classes === 1) return { kind, text: kind.charAt(0).toUpperCase() + kind.slice(1) };
+        return { kind, text: (counts.present + counts.late) + ' of ' + counts.classes + ' attended' };
+    }
+    const kind = events.map(calendarKind).find(Boolean);
+    return kind ? { kind, text: kind.charAt(0).toUpperCase() + kind.slice(1) } : null;
+}
+
+/* The Today button rests while today is already the selected day. */
+function calendarAtToday(dateStr) {
+    document.getElementById('scalTodayBtn')?.setAttribute('aria-disabled', String(dateStr === CALENDAR_SERVER_TODAY));
+}
+
+function calendarClassTime(event) {
+    if (event.time_string) return event.time_string;
+    return calendarKind(event) === 'absent' || calendarKind(event) === 'excused' ? 'No check-in' : 'Checked in';
+}
 
 function calendarMonthKey(year, month) {
     return year + '-' + String(month).padStart(2, '0');
@@ -310,10 +256,7 @@ function renderCalendarDates(year, month, monthName) {
         btn.dataset.outsideDate = outStr;
         btn.tabIndex = -1;
         btn.setAttribute('aria-label', 'Go to ' + outStr);
-        const num = document.createElement('span');
-        num.className = 'scal-num';
-        num.textContent = dNum;
-        btn.append(num);
+        btn.append(calendarTileHead(dNum));
         tiles.append(btn);
     }
     for (let day = 1; day <= dayCount; day++) {
@@ -331,21 +274,8 @@ function renderCalendarDates(year, month, monthName) {
         if (isToday) button.setAttribute('aria-current', 'date');
         button.setAttribute('aria-controls', 'sdDesktopDayInspector');
 
-        const number = document.createElement('span');
-        number.className = 'scal-num';
-        number.textContent = day;
-        const dots = document.createElement('span');
-        dots.className = 'scal-dots-row';
-        dots.setAttribute('aria-hidden', 'true');
-        if (isToday) {
-            const todayTag = document.createElement('span');
-            todayTag.className = 'scal-today-tag';
-            todayTag.setAttribute('aria-hidden', 'true');
-            todayTag.textContent = 'Today';
-            button.append(number, todayTag, dots);
-        } else {
-            button.append(number, dots);
-        }
+        button.append(calendarTileHead(day, isToday), calendarEl('span', 'scal-marks'));
+        button.lastChild.setAttribute('aria-hidden', 'true');
         tiles.append(button);
     }
     for (let t = 1; t <= trailingDays; t++) {
@@ -357,10 +287,7 @@ function renderCalendarDates(year, month, monthName) {
         btn.dataset.outsideDate = outStr;
         btn.tabIndex = -1;
         btn.setAttribute('aria-label', 'Go to ' + outStr);
-        const num = document.createElement('span');
-        num.className = 'scal-num';
-        num.textContent = t;
-        btn.append(num);
+        btn.append(calendarTileHead(t));
         tiles.append(btn);
     }
     calendarGrid.replaceChildren(tiles);

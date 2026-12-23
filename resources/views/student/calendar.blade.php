@@ -2,6 +2,10 @@
 
 @section('page-title', 'Attendance & Calendar')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/attendance-calendar.css') }}?v={{ filemtime(public_path('css/attendance-calendar.css')) }}">
+@endpush
+
 @section('content')
 @php
     $exportParams = array_filter([
@@ -22,13 +26,14 @@
     <header class="sf-page-head sf-cal-page-head">
         <div class="sf-cal-page-head-copy">
             <h1>Attendance &amp; Calendar</h1>
-            <p>Monthly attendance pulse, school holidays, and recorded check-ins</p>
+            <p>Your classes, school holidays and check-ins, month by month</p>
         </div>
         <div class="sf-page-actions sf-cal-page-actions">
             <a href="{{ route('mobile.scan') }}" class="sf-btn sf-btn-primary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
                 <span>Check in</span>
             </a>
+            <a href="#attendance-records" class="sf-btn sf-btn-secondary ac-jump">View history</a>
             <a href="{{ route('student.calendar.export-csv', $exportParams) }}" class="sf-btn sf-btn-secondary" download>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                 <span>Export CSV</span>
@@ -68,52 +73,26 @@
     </div>
 
     <div class="sf-cal-grid-layout">
-        {{-- Left Column: Monthly Pulse + Precision Hairline Calendar + Selected Date Inspector --}}
+        {{-- Month summary, then the calendar beside the selected day --}}
         <div id="scalWorkspaceCalendar" role="tabpanel" aria-labelledby="scalTabCalendar">
+            @include('partials.calendar-summary', ['ids' => [
+                'rate' => 'scalPulseRate', 'bar' => 'scalPulseBar', 'period' => 'scalPulsePeriod',
+                'present' => 'scalStatPresent', 'late' => 'scalStatLate', 'absent' => 'scalStatAbsent',
+                'excused' => 'scalStatExcused', 'campus' => 'scalStatEvents',
+            ]])
+            <div class="ac-board">
             <section class="sf-card scal-card" aria-label="Monthly attendance calendar">
-                {{-- Monthly Attendance Pulse Strip --}}
-                <div class="scal-pulse-strip" aria-live="polite">
-                    <div class="scal-pulse-top">
-                        <span class="scal-pulse-label" id="scalPulsePeriod">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }} Pulse</span>
-                        <div class="scal-pulse-rate-wrap">
-                            <div class="scal-pulse-bar" aria-hidden="true">
-                                <div class="scal-pulse-bar-fill" id="scalPulseBarFill"></div>
-                            </div>
-                            <span class="scal-pulse-rate" id="scalPulseRate">—</span>
-                        </div>
-                    </div>
-                    <div class="scal-pulse-metrics">
-                        <div class="scal-pulse-chip">
-                            <span class="scal-pulse-chip-lbl"><span class="sf-legend-dot" style="background:var(--sf-emerald);"></span>Present</span>
-                            <span class="scal-pulse-chip-val" id="scalStatPresent">0</span>
-                        </div>
-                        <div class="scal-pulse-chip">
-                            <span class="scal-pulse-chip-lbl"><span class="sf-legend-dot" style="background:var(--sf-amber);"></span>Late</span>
-                            <span class="scal-pulse-chip-val" id="scalStatLate">0</span>
-                        </div>
-                        <div class="scal-pulse-chip">
-                            <span class="scal-pulse-chip-lbl"><span class="sf-legend-dot" style="background:var(--sf-danger);"></span>Absent</span>
-                            <span class="scal-pulse-chip-val" id="scalStatAbsent">0</span>
-                        </div>
-                        <div class="scal-pulse-chip">
-                            <span class="scal-pulse-chip-lbl"><span class="sf-legend-dot" style="background:var(--sf-teal);"></span>Events</span>
-                            <span class="scal-pulse-chip-val" id="scalStatEvents">0</span>
-                        </div>
-                    </div>
-                </div>
-
                 <div class="scal-nav">
                     <div class="scal-nav-left">
                         <span class="scal-nav-title" id="scalMonthLabel" aria-live="polite">
                             {{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}
                         </span>
-                        <button type="button" class="scal-today-btn" id="scalTodayBtn" onclick="scalGoToday()" hidden>Today</button>
                     </div>
                     <div class="scal-nav-arrows">
                         <button type="button" class="scal-nav-btn" onclick="scalPrevMonth()" title="Previous month ([)" aria-label="Previous month">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                         </button>
-                        <button type="button" class="scal-nav-today" id="scalQuickToday" onclick="scalGoToday()" title="Jump to today (T)">Today</button>
+                        <button type="button" class="scal-nav-today ac-today" id="scalTodayBtn" onclick="scalGoToday()" title="Jump to today (T)">Today</button>
                         <button type="button" class="scal-nav-btn" onclick="scalNextMonth()" title="Next month (])" aria-label="Next month">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                         </button>
@@ -121,27 +100,20 @@
                 </div>
 
                 <div class="scal-matrix-wrap">
-                    <div class="scal-weekdays">
-                        @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $idx => $d)
-                            <div class="scal-wd {{ $idx === 0 ? 'is-sun' : ($idx === 6 ? 'is-sat' : '') }}">{{ $d }}</div>
-                        @endforeach
+                    <div class="ac-wd" aria-hidden="true">
+                        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
                     </div>
 
                     @include('partials.calendar-month-grid')
                 </div>
 
-                <div class="scal-legend-bar" aria-label="Calendar legend">
-                    <span class="sf-legend-item"><span class="sf-legend-dot is-today-swatch"></span> Today</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-emerald);"></span> Present</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-amber);"></span> Late</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-danger);"></span> Absent</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-sky);"></span> Excused</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-teal);"></span> Holiday</span>
-                    <span class="sf-legend-item"><span class="sf-legend-dot" style="background:var(--sf-rose);"></span> Exam</span>
+                <div class="scal-legend-bar">
+                    @include('partials.calendar-legend')
                 </div>
+            </section>
 
-                {{-- Embedded Selected-Date Inspector --}}
-                <div class="sf-cal-inspector" id="sdDesktopDayInspector" aria-live="polite">
+                {{-- Selected day --}}
+                <section class="sf-card sf-cal-inspector" id="sdDesktopDayInspector" aria-label="Selected day" aria-live="polite">
                     <div class="sf-cal-inspector-head">
                         <div class="sf-cal-date-badge-group">
                             <div class="sf-cal-leaf" id="sdInspectorLeaf" aria-hidden="true">
@@ -172,16 +144,16 @@
                     {{-- Month Highlights (Holidays / Exams / Events — zero silent truncation!) --}}
                     <div class="sf-cal-upcoming" id="sdUpcomingWrap" hidden>
                         <div class="sf-cal-upcoming-head">
-                            <span>This Month’s Campus Dates</span>
+                            <span>School dates this month</span>
                             <span class="sf-mono" id="sdUpcomingCount">0</span>
                         </div>
                         <div class="sf-cal-upcoming-list" id="sdUpcomingList"></div>
                     </div>
-                </div>
-            </section>
+                </section>
+            </div>
         </div>
 
-        {{-- Right Column: Attendance History Ledger --}}
+        {{-- Attendance history --}}
         <div id="scalWorkspaceRecords" role="tabpanel" aria-labelledby="scalTabRecords">
             @include('partials.calendar-records')
             @include('attendance.records')
@@ -202,40 +174,6 @@ let scalCampusExpanded = false;
 const MONTH_NAMES = ['January','February','March','April','May','June',
                      'July','August','September','October','November','December'];
 const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const STATUS_PRIORITY = ['absent','late','excused','present','exam','holiday','event'];
-const STATUS_CLASS = {
-    present : 'status-present',
-    late    : 'status-late',
-    absent  : 'status-absent',
-    excused : 'status-excused',
-    event   : 'status-event',
-    holiday : 'status-holiday',
-    exam    : 'status-exam',
-};
-
-function scalDayStatuses(dateStr) {
-    const evts = scalEventMap[dateStr];
-    if (!evts || evts.length === 0) return [];
-    const statuses = new Set();
-    evts.forEach(ev => {
-        const t = (ev.type || '').toLowerCase();
-        const s = (ev.status || '').toLowerCase();
-        if (t === 'attendance') {
-            if (ev.excused || s === 'excused') statuses.add('excused');
-            else if (s === 'absent' || s === 'escaped') statuses.add('absent');
-            else if (s === 'late') statuses.add('late');
-            else if (s === 'present') statuses.add('present');
-        } else if (t === 'exam')    statuses.add('exam');
-        else if (t === 'holiday')   statuses.add('holiday');
-        else                        statuses.add('event');
-    });
-    return STATUS_PRIORITY.filter(p => statuses.has(p));
-}
-
-function scalDominantStatus(dateStr) {
-    return scalDayStatuses(dateStr)[0] || null;
-}
-
 function scalCampusHighlights() {
     const highlights = [];
     Object.entries(scalEventMap).forEach(([dateStr, evts]) => {
@@ -250,52 +188,12 @@ function scalCampusHighlights() {
 }
 
 function scalUpdatePulse() {
-    let present = 0, late = 0, absent = 0, excused = 0, campusEvents = 0;
-
-    Object.entries(scalEventMap).forEach(([, evts]) => {
-        evts.forEach(ev => {
-            const t = (ev.type || '').toLowerCase();
-            if (t === 'attendance') {
-                const s = (ev.status || '').toLowerCase();
-                if (ev.excused || s === 'excused') excused++;
-                else if (s === 'present') present++;
-                else if (s === 'late') late++;
-                else if (s === 'absent' || s === 'escaped') absent++;
-            } else {
-                campusEvents++;
-            }
-        });
-    });
-
-    const periodEl = document.getElementById('scalPulsePeriod');
-    if (periodEl) periodEl.textContent = MONTH_NAMES[scalMonth - 1] + ' ' + scalYear + ' Pulse';
-
-    const pEl = document.getElementById('scalStatPresent');
-    const lEl = document.getElementById('scalStatLate');
-    const aEl = document.getElementById('scalStatAbsent');
-    const eEl = document.getElementById('scalStatEvents');
-    if (pEl) pEl.textContent = String(present);
-    if (lEl) lEl.textContent = String(late);
-    if (aEl) aEl.textContent = String(absent);
-    if (eEl) eEl.textContent = String(campusEvents);
-
-    const totalAtt = present + late + absent + excused;
-    const rateEl = document.getElementById('scalPulseRate');
-    const fillEl = document.getElementById('scalPulseBarFill');
-    if (rateEl && fillEl) {
-        if (scalDataState !== 'ready') {
-            rateEl.textContent = '—';
-            fillEl.style.width = '0%';
-        } else if (totalAtt === 0) {
-            rateEl.textContent = 'No logs';
-            fillEl.style.width = '0%';
-        } else {
-            const rate = Math.round(((present + late + excused) / totalAtt) * 100);
-            rateEl.textContent = rate + '%';
-            fillEl.style.width = rate + '%';
-            fillEl.style.backgroundColor = rate >= 85 ? 'var(--sf-emerald)' : (rate >= 70 ? 'var(--sf-amber)' : 'var(--sf-danger)');
-        }
-    }
+    document.getElementById('scalPulsePeriod').textContent = MONTH_NAMES[scalMonth - 1] + ' ' + scalYear;
+    renderCalendarSummary({
+        rate: 'scalPulseRate', bar: 'scalPulseBar',
+        present: 'scalStatPresent', late: 'scalStatLate', absent: 'scalStatAbsent',
+        excused: 'scalStatExcused', campus: 'scalStatEvents',
+    }, scalEventMap, scalDataState);
 
     // Populate "This Month's Campus Dates" — show up to 6 cleanly, expand if > 6 (never hide item #5!)
     const highlights = scalCampusHighlights();
@@ -367,26 +265,8 @@ function scalRender() {
     document.getElementById('scalMonthLabel').textContent = monthName + ' ' + scalYear;
     renderCalendarDates(scalYear, scalMonth, monthName);
 
-    const [todayY, todayM] = (CALENDAR_SERVER_TODAY || '').split('-').map(Number);
-    const now = new Date();
-    const isCurrentMonth = scalYear === (todayY || now.getFullYear()) && scalMonth === (todayM || (now.getMonth() + 1));
-    const todayBtn = document.getElementById('scalTodayBtn');
-    if (todayBtn) todayBtn.hidden = isCurrentMonth;
-
     for (const tile of calendarGrid.querySelectorAll('button[data-date]')) {
-        const statuses = scalDayStatuses(tile.dataset.date);
-        const dominant = statuses[0] || null;
-        tile.classList.remove(...Object.values(STATUS_CLASS));
-        const dots = tile.querySelector('.scal-dots-row');
-        dots.replaceChildren();
-        if (dominant) {
-            tile.classList.add(STATUS_CLASS[dominant]);
-            statuses.slice(0, 3).forEach(st => {
-                const dot = document.createElement('span');
-                dot.className = 'scal-dot is-' + st;
-                dots.append(dot);
-            });
-        }
+        renderCalendarTile(tile, scalEventMap[tile.dataset.date] || []);
     }
     scalUpdatePulse();
 }
@@ -434,8 +314,7 @@ function scalHighlightTile(dateStr) {
         tile.classList.toggle('is-selected-day', selected);
         tile.setAttribute('aria-pressed', selected ? 'true' : 'false');
     });
-    const quickToday = document.getElementById('scalQuickToday');
-    if (quickToday) quickToday.classList.toggle('is-at-today', dateStr === CALENDAR_SERVER_TODAY);
+    calendarAtToday(dateStr);
     document.querySelectorAll('#sdUpcomingList .sf-cal-upcoming-btn').forEach(btn => {
         btn.classList.toggle('is-active', btn.dataset.date === dateStr);
     });
@@ -474,14 +353,13 @@ function scalRenderDay(dateStr) {
         subEl.textContent = rel ? (rel + ' · ' + baseSub) : baseSub;
     }
 
-    const dom = scalDominantStatus(dateStr);
+    const badge = calendarDayBadge(evts);
     if (badgeEl) {
-        if (dom) {
-            badgeEl.textContent = dom.charAt(0).toUpperCase() + dom.slice(1);
-            badgeEl.className = 'sf-pill ' + (dom === 'present' ? 'is-emerald' : (dom === 'late' ? 'is-amber' : (dom === 'absent' ? 'is-danger' : (dom === 'holiday' ? 'is-teal' : (dom === 'exam' ? 'is-rose' : 'is-sky')))));
-            badgeEl.style.display = 'inline-flex';
-        } else {
-            badgeEl.style.display = 'none';
+        badgeEl.style.display = badge ? 'inline-flex' : 'none';
+        if (badge) {
+            const tones = { present: 'is-emerald', late: 'is-amber', absent: 'is-danger', holiday: 'is-teal', exam: 'is-rose' };
+            badgeEl.textContent = badge.text;
+            badgeEl.className = 'sf-pill ' + (tones[badge.kind] || 'is-sky');
         }
     }
 
@@ -571,7 +449,7 @@ function scalRenderDay(dateStr) {
         const meta = document.createElement('div');
         meta.className = 'sf-cal-event-meta';
         if (isAtt) {
-            meta.textContent = (ev.time_string || 'Recorded check-in') + (ev.instructor_name ? ' · ' + ev.instructor_name : '');
+            meta.textContent = calendarClassTime(ev) + (ev.instructor_name ? ' · ' + ev.instructor_name : '');
         } else {
             const loc = ev.location ? ' · ' + ev.location : '';
             meta.textContent = (ev.time_string || 'All Day') + loc;

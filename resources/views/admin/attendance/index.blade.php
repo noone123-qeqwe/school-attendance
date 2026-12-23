@@ -4,6 +4,10 @@
 @section('page-title', 'Attendance records')
 @section('page-sub', 'Classes and individual records')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/attendance-calendar.css') }}?v={{ filemtime(public_path('css/attendance-calendar.css')) }}">
+@endpush
+
 @section('content')
 @php
     $attendanceExportFilters = $tab === 'summary' ? request()->only(['date', 'subject']) : request()->except(['tab', 'page']);
@@ -42,7 +46,7 @@
     </a>
 </nav>
 
-<x-card title="{{ $tab === 'records' ? 'Student Attendance Logs' : 'Class & Subject Summaries' }}" icon="bi bi-clipboard-check">
+<x-card :title="$tab === 'records' ? 'Student Attendance Logs' : 'Class & Subject Summaries'" icon="bi bi-clipboard-check" class="ac-log-card">
     <x-slot name="headerActions">
         <form method="GET" action="{{ route('admin.attendance') }}" class="d-flex gap-3 align-items-center flex-wrap m-0 admin-filter-toolbar">
             <input type="hidden" name="tab" value="{{ $tab }}">
@@ -88,12 +92,12 @@
         $canMutate = auth()->user()->canMutateAsAdmin();
     @endphp
     <!-- INDIVIDUAL RECORDS TABLE -->
-    <x-data-table :headers="$canMutate ? ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status', 'Actions'] : ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status']">
+    <x-data-table class="ac-log is-records" :headers="$canMutate ? ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status', 'Actions'] : ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status']">
         @forelse($records as $rec)
         <tr>
             <td data-label="Date & Time">
                 <div style="font-weight:700; color:#f3e7cd;">{{ $rec->date ? (is_string($rec->date) ? \Carbon\Carbon::parse($rec->date)->format('M d, Y') : $rec->date->format('M d, Y')) : 'N/A' }}</div>
-                <div style="font-size:0.75rem; color:#cfa46f;"><i class="bi bi-clock me-1"></i>{{ $rec->time_in ?? 'No punch time' }}</div>
+                <div style="font-size:0.75rem; color:#cfa46f;"><i class="bi bi-clock me-1"></i>{{ $rec->time_in ? \Carbon\Carbon::parse($rec->time_in)->format('g:i A') : 'No check-in' }}</div>
             </td>
             <td data-label="Student">
                 <div style="font-weight:700; color:#f3e7cd;">{{ $rec->user?->name ?? 'Unknown Student' }}</div>
@@ -109,7 +113,7 @@
             <td data-label="Method">
                 <span class="saas-badge saas-badge-default" style="font-size:0.75rem;">
                     <i class="bi bi-{{ ($rec->method === 'code') ? 'keyboard' : 'qr-code-scan' }} me-1"></i>
-                    {{ strtoupper($rec->method ?? 'QR') }}
+                    {{ strtoupper(str_replace('_', ' ', $rec->method ?? 'QR')) }}
                 </span>
             </td>
             <td data-label="Status">
@@ -175,7 +179,7 @@
 
     @else
     <!-- CLASS SUMMARIES TABLE -->
-    <x-data-table :headers="['Subject', 'Total Logs', 'Present', 'Late', 'Absent', 'Excused', 'Attendance Rate']">
+    <x-data-table class="ac-log is-summary" :headers="['Subject', 'Total Logs', 'Present', 'Late', 'Absent', 'Excused', 'Attendance Rate']">
         @php $currentDate = null; @endphp
         @forelse($logs as $log)
         @php

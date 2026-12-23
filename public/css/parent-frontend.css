@@ -1852,92 +1852,7 @@ a.pf-kpi-card:hover {
 }
 
 /* ── Calendar & Attendance View ──────────────────────────────────────────── */
-.pf-cal-pulse-card {
-    background: var(--pf-hero-glow);
-    border: 1px solid var(--pf-border);
-    border-radius: 14px;
-    padding: 13px 16px;
-    box-shadow: var(--pf-shadow-card);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-}
 
-.pf-cal-pulse-left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-}
-
-.pf-cal-pulse-rate-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: var(--pf-surface);
-    border: 1px solid var(--pf-border);
-}
-
-.pf-cal-pulse-bar {
-    width: 68px;
-    height: 5px;
-    border-radius: 999px;
-    background: var(--pf-surface-3);
-    overflow: hidden;
-}
-
-.pf-cal-pulse-bar-fill {
-    height: 100%;
-    width: 0%;
-    border-radius: 999px;
-    background: var(--pf-emerald);
-    transition: width 240ms var(--pf-ease), background-color 180ms ease;
-}
-
-.pf-cal-pulse-rate {
-    font-family: var(--pf-font-mono);
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--pf-text);
-}
-
-.pf-cal-pulse-metrics {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.pf-cal-pulse-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: 9px;
-    background: var(--pf-surface);
-    border: 1px solid var(--pf-border);
-    font-size: 11.5px;
-    color: var(--pf-text-secondary);
-}
-
-.pf-cal-pulse-chip-val {
-    font-family: var(--pf-font-mono);
-    font-weight: 700;
-    color: var(--pf-text);
-    font-variant-numeric: tabular-nums;
-}
-
-.pf-cal-grid-wrap {
-    display: grid;
-    grid-template-columns: minmax(0, 7.6fr) minmax(0, 4.4fr);
-    gap: 16px;
-    align-items: start;
-}
 
 .pf-cal-card {
     padding: 0;
@@ -1966,29 +1881,6 @@ a.pf-kpi-card:hover {
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--pf-text);
-}
-
-.pf-cal-today-btn {
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 999px;
-    border: 1px solid var(--pf-brand-pill-border);
-    background: var(--pf-brand-pill-bg);
-    color: var(--pf-rose);
-    font-size: 10.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-}
-
-.pf-cal-today-btn:hover {
-    background: var(--pf-brand);
-    border-color: var(--pf-rose);
-    color: #FFFFFF;
-}
-
-.pf-cal-today-btn[hidden] {
-    display: none;
 }
 
 .pf-cal-nav-arrows {
@@ -2049,165 +1941,10 @@ a.pf-kpi-card:hover {
     padding: 12px 16px 14px;
 }
 
-.pf-cal-weekdays {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 6px;
-    text-align: center;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--pf-text-muted);
-    margin-bottom: 8px;
-}
-
-.pf-cal-weekdays span:first-child {
-    color: var(--pf-danger);
-    opacity: 0.85;
-}
-
 /* Shared partials.calendar-month-grid tiles styled natively for Parent Portal */
-.pf-cal-grid,
-.pf-cal-card .scal-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 6px;
-}
 
-.pf-cal-tile,
-.pf-cal-card .scal-tile {
-    position: relative;
-    height: 56px;
-    border-radius: 11px;
-    border: 1px solid var(--pf-border);
-    background: var(--pf-surface-2);
-    color: var(--pf-text);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    cursor: pointer;
-    padding: 0;
-    transition: background-color 140ms ease, border-color 140ms ease, transform 140ms var(--pf-ease), box-shadow 140ms ease;
-}
 
-.pf-cal-tile:not(.empty):hover,
-.pf-cal-card .scal-tile:not(.empty):hover {
-    background: var(--pf-surface-3);
-    border-color: var(--pf-border-strong);
-    transform: translateY(-1px);
-}
-
-.pf-cal-tile:not(.empty):focus-visible,
-.pf-cal-card .scal-tile:not(.empty):focus-visible {
-    outline: 2px solid var(--pf-rose);
-    outline-offset: 1px;
-}
-
-.pf-cal-tile.empty,
-.pf-cal-card .scal-tile.empty {
-    visibility: hidden;
-    pointer-events: none;
-    background: transparent !important;
-    border-color: transparent !important;
-}
-
-.pf-cal-card .scal-tile.status-present {
-    background: var(--pf-emerald-bg);
-    border-color: var(--pf-emerald-border);
-}
-
-.pf-cal-card .scal-tile.status-late {
-    background: var(--pf-amber-bg);
-    border-color: var(--pf-amber-border);
-}
-
-.pf-cal-card .scal-tile.status-absent {
-    background: var(--pf-danger-bg);
-    border-color: var(--pf-danger-border);
-}
-
-.pf-cal-card .scal-tile.status-excused {
-    background: var(--pf-sky-bg);
-    border-color: var(--pf-sky-border);
-}
-
-.pf-cal-card .scal-tile.status-holiday {
-    background: var(--pf-teal-bg);
-    border-color: var(--pf-teal-border);
-}
-
-.pf-cal-card .scal-tile.status-event {
-    background: var(--pf-violet-bg);
-    border-color: var(--pf-violet-border);
-}
-
-.pf-cal-card .scal-tile.status-exam {
-    background: var(--pf-brand-pill-bg);
-    border-color: var(--pf-brand-pill-border);
-}
-
-.pf-cal-tile.today,
-.pf-cal-card .scal-tile.today {
-    border-color: var(--pf-rose);
-    box-shadow: inset 0 0 0 1px var(--pf-rose);
-}
-
-.pf-cal-card .scal-tile.today::after {
-    content: "";
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 4.5px;
-    height: 4.5px;
-    border-radius: 50%;
-    background: var(--pf-rose);
-}
-
-.pf-cal-tile.is-selected,
-.pf-cal-card .scal-tile.is-selected {
-    background: var(--pf-brand) !important;
-    border-color: rgba(216, 190, 196, 0.58) !important;
-    color: #FFFFFF !important;
-    box-shadow: 0 6px 16px rgba(78, 28, 40, 0.36);
-    transform: translateY(-1px);
-}
-
-.pf-cal-card .scal-tile.is-selected::after {
-    background: #FFFFFF;
-}
-
-.pf-cal-tile .scal-num,
-.pf-cal-card .scal-tile .scal-num {
-    font-size: 13px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-}
-
-.pf-cal-card .scal-tile.is-selected .scal-num {
-    color: #FFFFFF;
-    font-weight: 700;
-}
-
-.pf-cal-tile.sunday:not(.is-selected) .scal-num,
-.pf-cal-card .scal-tile.sunday:not(.is-selected) .scal-num {
-    color: var(--pf-danger);
-}
-
-.pf-cal-dots-row,
-.pf-cal-card .scal-dots-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    min-height: 6px;
-}
-
-.pf-cal-dot,
-.pf-cal-card .scal-mdot {
+.pf-cal-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
@@ -2215,24 +1952,13 @@ a.pf-kpi-card:hover {
     flex-shrink: 0;
 }
 
-.pf-cal-card .scal-tile.is-selected .scal-mdot {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
-}
-
-.pf-dot-present,
-.pf-cal-card .scal-dot-present { background: var(--pf-emerald); }
-.pf-dot-late,
-.pf-cal-card .scal-dot-late { background: var(--pf-amber); }
-.pf-dot-absent,
-.pf-cal-card .scal-dot-absent { background: var(--pf-danger); }
-.pf-dot-excused,
-.pf-cal-card .scal-dot-excused { background: var(--pf-sky); }
-.pf-dot-holiday,
-.pf-cal-card .scal-dot-holiday { background: var(--pf-teal); }
-.pf-dot-event,
-.pf-cal-card .scal-dot-event { background: var(--pf-violet); }
-.pf-dot-exam,
-.pf-cal-card .scal-dot-exam { background: var(--pf-rose-bright); }
+.pf-dot-present { background: var(--pf-emerald); }
+.pf-dot-late { background: var(--pf-amber); }
+.pf-dot-absent { background: var(--pf-danger); }
+.pf-dot-excused { background: var(--pf-sky); }
+.pf-dot-holiday { background: var(--pf-teal); }
+.pf-dot-event { background: var(--pf-violet); }
+.pf-dot-exam { background: var(--pf-rose-bright); }
 
 .pf-cal-foot {
     padding: 11px 18px 13px;
@@ -2243,22 +1969,6 @@ a.pf-kpi-card:hover {
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
-}
-
-.pf-cal-legend-inline {
-    display: flex;
-    align-items: center;
-    gap: 7px 13px;
-    flex-wrap: wrap;
-}
-
-.pf-cal-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--pf-text-secondary);
 }
 
 .pf-legend-trigger {
@@ -3845,7 +3555,6 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .pf-bento-grid,
-    .pf-cal-grid-wrap,
     .pf-children-grid,
     .pf-settings-grid,
     .pf-thread-grid {
@@ -4074,33 +3783,6 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         padding: 0 6px;
         font-size: 11.5px;
     }
-    .pf-cal-pulse-card {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 10px;
-        padding: 12px;
-        max-width: 100%;
-        overflow: hidden;
-    }
-    .pf-cal-pulse-left {
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 8px;
-        width: 100%;
-    }
-    .pf-cal-pulse-metrics {
-        display: flex;
-        flex-wrap: wrap;
-        max-width: 100%;
-        min-width: 0;
-        gap: 6px;
-    }
-    .pf-cal-pulse-chip {
-        flex: 0 1 auto;
-        white-space: nowrap;
-        font-size: 11px;
-        padding: 4px 8px;
-    }
     .pf-child-row-card {
         flex-direction: column;
         align-items: stretch;
@@ -4213,7 +3895,6 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     .pf-cal-nav-today,
     .pf-inspector-upcoming-btn,
     .pf-notif-dd-mark,
-    .pf-cal-today-btn,
     .pf-legend-trigger,
     .pf-pagination .page-link {
         min-height: 44px;

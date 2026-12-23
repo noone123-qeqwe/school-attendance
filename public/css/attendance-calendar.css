@@ -1,0 +1,428 @@
+/* ==========================================================================
+   Attendance & Calendar: shared by the student, parent, teacher and admin pages.
+   Colours come from the portal tokens (osmena-tokens.css); none are new.
+   ========================================================================== */
+
+/* One colour per meaning, set once and used by bars, chips and dots. */
+.is-present { --ac: var(--oc-emerald); --ac-bg: var(--oc-emerald-bg); --ac-line: var(--oc-emerald-border); }
+.is-late { --ac: var(--oc-amber-text); --ac-bg: var(--oc-amber-bg); --ac-line: var(--oc-amber-border); }
+.is-absent { --ac: var(--oc-danger); --ac-bg: var(--oc-danger-bg); --ac-line: var(--oc-danger-border); }
+.is-excused { --ac: var(--oc-sky); --ac-bg: var(--oc-sky-bg); --ac-line: var(--oc-sky-border); }
+.is-holiday { --ac: var(--oc-teal); --ac-bg: var(--oc-teal-bg); --ac-line: var(--oc-teal-border); }
+.is-event { --ac: var(--oc-violet); --ac-bg: var(--oc-violet-bg); --ac-line: var(--oc-violet-border); }
+.is-exam { --ac: var(--oc-accent-bright); --ac-bg: var(--oc-brand-pill-bg); --ac-line: var(--oc-brand-pill-border); }
+
+/* ── Month summary ─────────────────────────────────────────────────────── */
+.ac-summary {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 1.9fr);
+    align-items: center;
+    gap: 16px 32px;
+    margin-bottom: 20px;
+    padding: 18px 22px;
+    border: 1px solid var(--oc-border);
+    border-radius: 16px;
+    background: var(--oc-surface);
+    box-shadow: var(--oc-shadow-card);
+}
+.ac-rate-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+.ac-rate-val {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--oc-text);
+}
+.ac-rate-lbl { font-size: 13px; line-height: 1.4; color: var(--oc-text-secondary); }
+.ac-bar {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--oc-surface-3);
+}
+.ac-bar > span { min-width: 4px; background: var(--ac); }
+.ac-counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; }
+.ac-counts > div { padding-left: 18px; border-left: 1px solid var(--oc-border); }
+.ac-counts dt {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--oc-text-secondary);
+    white-space: nowrap;
+}
+.ac-counts dt::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2.5px; background: var(--ac); }
+.ac-counts dd {
+    margin: 3px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--oc-text);
+}
+
+/* ── Calendar beside the selected day ──────────────────────────────────── */
+.ac-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 20px; align-items: start; }
+.ac-board > * { min-width: 0; }
+.ac-wd { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.ac-wd > span { padding-left: 10px; font-size: 12px; font-weight: 600; color: var(--oc-text-muted); }
+.ac-wd > span:first-child { color: var(--oc-danger); }
+.ac-today[aria-disabled="true"] { opacity: .5; cursor: default; }
+
+#scalGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+#scalGrid .scal-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    height: 98px;
+    margin: 0;
+    padding: 8px;
+    overflow: hidden;
+    border: 1px solid var(--oc-border);
+    border-radius: 11px;
+    background: var(--oc-surface-2);
+    color: var(--oc-text);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+#scalGrid .scal-tile:is(.sunday, .saturday) { background: transparent; }
+#scalGrid .scal-tile:hover { border-color: var(--oc-border-strong); background: var(--oc-surface-3); }
+#scalGrid .scal-tile:focus-visible { outline: 2px solid var(--oc-accent-bright); outline-offset: 2px; }
+#scalGrid .scal-tile.is-outside { border-color: transparent; background: transparent; color: var(--oc-text-muted); }
+#scalGrid .scal-tile.is-outside .scal-num { opacity: .5; font-weight: 500; }
+#scalGrid .scal-tile.is-outside:hover { border-color: var(--oc-border); }
+
+#scalGrid .scal-head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+#scalGrid .scal-num { padding-left: 2px; font-size: 13.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+#scalGrid .scal-tile.sunday:not(.is-outside, .today) .scal-num { color: var(--oc-danger); }
+#scalGrid .scal-today-tag { font-size: 11px; font-weight: 600; color: var(--oc-text-secondary); }
+#scalGrid .scal-tile.today .scal-num {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--oc-cta-bg);
+    color: var(--oc-cta-text);
+    font-size: 12.5px;
+    font-weight: 700;
+}
+#scalGrid .scal-tile:is(.is-selected, .is-selected-day) {
+    border-color: var(--oc-accent-bright);
+    background: var(--oc-surface-3);
+    box-shadow: inset 0 0 0 1px var(--oc-accent-bright);
+}
+
+#scalGrid .scal-marks { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; min-height: 0; }
+#scalGrid .scal-chip {
+    flex: none;
+    padding: 2px 6px;
+    overflow: hidden;
+    border-left: 2.5px solid var(--ac);
+    border-radius: 5px;
+    background: var(--ac-bg);
+    color: var(--oc-text);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.45;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#scalGrid .scal-note { margin-top: auto; padding-left: 2px; overflow: hidden; font-size: 11.5px; font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-text-muted); }
+#scalGrid .scal-note:is(.is-late, .is-absent, .is-excused) { font-weight: 600; color: var(--ac); }
+#scalGrid .scal-bars { display: flex; flex: none; gap: 3px; }
+#scalGrid .scal-bars > span { flex: 1 1 0; max-width: 22px; height: 5px; border-radius: 3px; background: var(--ac); }
+
+.scal-load-feedback { margin-top: 10px; font-size: 13px; color: var(--oc-text-secondary); }
+.scal-load-feedback:has(#scalLoadStatus:empty) { display: none; }
+.scal-load-feedback p { margin: 0; }
+.scal-load-feedback button { margin-top: 8px; }
+.scal-load-feedback button[hidden] { display: none; }
+
+/* ── Legend ────────────────────────────────────────────────────────────── */
+.ac-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 12px; color: var(--oc-text-secondary); }
+.ac-legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ac-legend i { width: 14px; height: 5px; border-radius: 3px; background: var(--ac); }
+.ac-legend i:is(.is-holiday, .is-exam, .is-event) { width: 9px; height: 11px; border-left: 2.5px solid var(--ac); border-radius: 3px; background: var(--ac-bg); }
+.ac-legend-lead { color: var(--oc-text-muted); }
+
+/* ── History, one group per day ────────────────────────────────────────── */
+.ac-day {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    padding: 9px 20px;
+    border-bottom: 1px solid var(--oc-border);
+    background: var(--oc-surface-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--oc-text);
+}
+.ac-day > span { font-weight: 500; color: var(--oc-text-muted); }
+.ac-row {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1.6fr) minmax(0, 1fr) minmax(230px, auto);
+    align-items: center;
+    gap: 4px 16px;
+    min-height: 58px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--oc-border);
+    box-shadow: inset 3px 0 0 var(--ac);
+    transition: background-color 130ms ease;
+}
+.ac-row:last-child { border-bottom: 0; }
+.ac-row:hover { background: var(--oc-surface-hover); }
+.ac-row-time { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--oc-text-secondary); }
+.ac-row-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--oc-text); }
+.ac-row-meta { min-width: 0; font-size: 13px; line-height: 1.4; color: var(--oc-text-muted); }
+.ac-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+
+/* The status sits in the same place on every row, after any buttons. */
+.ac-row-actions > .ac-status { order: 1; }
+
+/* ── Tablet and phone ──────────────────────────────────────────────────── */
+@media (max-width: 1120px) {
+    .ac-board { grid-template-columns: minmax(0, 1fr); }
+    .ac-jump { display: none !important; }
+}
+@media (max-width: 1024px) {
+    /* Two lines per class: the name, then the time and the teacher. */
+    .ac-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; }
+    .ac-row-name { grid-area: 1 / 1 / auto / span 2; }
+    .ac-row-time { grid-area: 2 / 1; font-size: 12.5px; }
+    .ac-row-meta { grid-area: 2 / 2; font-size: 12.5px; }
+    .ac-row-actions { grid-area: 1 / 3 / span 2; }
+}
+@media (max-width: 900px) {
+    .ac-summary { grid-template-columns: minmax(0, 1fr); }
+    .ac-counts > div:first-child { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 767.98px) {
+    .ac-summary { gap: 14px; margin-bottom: 12px; padding: 14px; }
+    .ac-rate-val { font-size: 24px; }
+    .ac-counts > div { padding-left: 9px; }
+    .ac-counts dt { gap: 5px; font-size: 11px; }
+    .ac-counts dt::before { width: 6px; height: 6px; border-radius: 2px; }
+    .ac-counts dd { font-size: 17px; }
+    .ac-board { gap: 12px; }
+    .ac-legend { gap: 6px 12px; font-size: 11.5px; }
+    .ac-day { padding: 8px 14px; }
+    .ac-row { padding: 11px 14px; }
+    .pf-records-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pf-records-filter-grid > div:last-of-type { grid-column: 1 / -1; }
+    .pf-records-filter-grid > div:last-of-type > * { flex: 1; }
+    .sf-records-filter-form { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* ── Narrow calendars, whatever the screen: a phone, or a tablet with the
+      sidebar open. Too narrow for words, so numbers and coloured bars. ──── */
+.scal-matrix-wrap, .pf-cal-grid-body, #tfCalendarApp .tf-cal-grid-body, #holidayCalendarPage .af-cal-matrix-frame { container-type: inline-size; }
+@container (max-width: 620px) {
+    .ac-wd, #scalGrid { gap: 4px; }
+    .ac-wd > span { padding: 0; font-size: 11px; text-align: center; }
+    #scalGrid .scal-tile { align-items: center; height: 54px; gap: 3px; padding: 5px 4px; border-radius: 9px; }
+    #scalGrid .scal-head { justify-content: center; }
+    #scalGrid .scal-num { padding: 0; font-size: 13px; }
+    #scalGrid .scal-tile.today .scal-num { min-width: 22px; height: 22px; padding: 0 5px; }
+    #scalGrid :is(.scal-today-tag, .scal-note) { display: none; }
+    #scalGrid .scal-marks { justify-content: flex-end; gap: 3px; width: 100%; }
+    #scalGrid .scal-chip { width: 100%; height: 4px; padding: 0; border: 0; border-radius: 2px; background: var(--ac); font-size: 0; }
+    #scalGrid .scal-chip ~ .scal-chip { display: none; }
+    #scalGrid .scal-bars { justify-content: center; gap: 2px; }
+    #scalGrid .scal-bars > span { max-width: 8px; height: 4px; }
+}
+
+/* ── Teacher calendar ──────────────────────────────────────────────────── */
+#tfCalendarApp .tf-cal-matrix-frame { padding: 0; border: 0; border-radius: 0; }
+#tfCalendarApp .tf-cal-wd { padding: 0 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-align: left; text-transform: none; }
+#tfCalendarApp .tf-cal-cell::before { content: none; }
+#tfCalendarApp .tf-cal-cell { height: auto; min-height: 98px; }
+#tfCalendarApp .tf-cal-grid { grid-auto-rows: minmax(98px, 1fr); gap: 6px; }
+#tfCalendarApp .tf-cal-num { font-size: 13.5px; }
+#tfCalendarApp .tf-cal-today-tag { padding: 0; border: 0; background: none; color: var(--oc-text-secondary); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+#tfCalendarApp .tf-cal-count-badge { font-size: 11px; }
+#tfCalendarApp .tf-cal-chip { padding: 2px 6px; font-size: 11px; line-height: 1.45; }
+#tfCalendarApp .tf-cal-more { font-size: 11px; font-weight: 600; }
+#tfCalendarApp .tf-cal-filter-pill { font-size: 12.5px; }
+#tfCalendarApp .tf-cal-filter-count { font-size: 11px; }
+#tfCalendarApp .tf-cal-legend-item { font-size: 12px; }
+#tfCalendarApp :is(.tf-cal-agenda-item-meta, .tf-cal-agenda-desc, .tf-cal-agenda-sub) { font-size: 12.5px; }
+#tfCalendarApp .tf-cal-leaf-mon { font-size: 10px; }
+@container (max-width: 620px) {
+    #tfCalendarApp .tf-cal-weekdays { gap: 4px; }
+    #tfCalendarApp .tf-cal-wd { padding: 0; font-size: 11px; text-align: center; }
+    #tfCalendarApp .tf-cal-grid { grid-auto-rows: 54px; gap: 4px; }
+    #tfCalendarApp .tf-cal-cell { min-height: 0; height: 54px; align-items: center; justify-content: space-between; padding: 5px 4px; border-radius: 9px; }
+    #tfCalendarApp .tf-cal-cell-top { flex: 1; justify-content: center; }
+    #tfCalendarApp :is(.tf-cal-cell-top-right, .tf-cal-chips, .tf-cal-more) { display: none; }
+    #tfCalendarApp .tf-cal-cell.is-today .tf-cal-num { min-width: 22px; height: 22px; }
+    #tfCalendarApp .tf-cal-mobile-dots { display: flex; width: 100%; gap: 2px; min-height: 4px; }
+    #tfCalendarApp .tf-cal-mobile-dot { flex: 1; width: auto; height: 4px; border-radius: 2px; box-shadow: none; }
+}
+@media (max-width: 767.98px) {
+    /* Every filter in view: two rows of three instead of a hidden sideways scroll. */
+    #tfCalendarApp .tf-cal-toolbar { padding: 8px; -webkit-mask-image: none; mask-image: none; }
+    #tfCalendarApp .tf-cal-filter-pills { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; overflow: visible; }
+    #tfCalendarApp .tf-cal-filter-pill { justify-content: center; height: 38px; padding: 0 6px; gap: 5px; font-size: 12px; }
+    #tfCalendarApp .tf-cal-legend { justify-content: flex-start; gap: 6px 12px; }
+    #tfCalendarApp .tf-cal-legend-item { font-size: 11.5px; }
+}
+
+/* ── Admin calendar ────────────────────────────────────────────────────── */
+#holidayCalendarPage .af-cal-matrix-frame { gap: 8px; overflow: visible; border: 0; border-radius: 0; background: none; }
+#holidayCalendarPage .af-cal-weekdays { gap: 6px; background: none; }
+#holidayCalendarPage .af-cal-weekday { padding: 0 0 0 10px; background: none; font-size: 12px; font-weight: 600; letter-spacing: 0; text-align: left; text-transform: lowercase; }
+#holidayCalendarPage .af-cal-weekday::first-letter { text-transform: uppercase; }
+#holidayCalendarPage .af-cal-filter-pills { flex-wrap: wrap; overflow: visible; }
+#holidayCalendarPage .af-cal-grid { gap: 6px; background: none; }
+#holidayCalendarPage .af-cal-tile { min-height: 98px; border: 1px solid var(--oc-border); border-radius: 11px; background: var(--oc-surface-2); }
+#holidayCalendarPage .af-cal-tile:is(.sunday, .saturday) { background: transparent; }
+#holidayCalendarPage .af-cal-tile:not(.is-outside, .today):hover { border-color: var(--oc-border-strong); background: var(--oc-surface-3); }
+#holidayCalendarPage .af-cal-tile.is-outside { border-color: transparent; background: transparent; }
+#holidayCalendarPage .af-cal-tile.is-outside:hover { border-color: var(--oc-border); }
+#holidayCalendarPage .af-cal-tile.is-outside .af-cal-day-num { color: var(--oc-text-muted) !important; opacity: .5; }
+#holidayCalendarPage .af-cal-tile.today { border-color: var(--oc-accent-bright); background: var(--oc-surface-3) !important; box-shadow: inset 0 0 0 1px var(--oc-accent-bright); }
+#holidayCalendarPage .af-cal-tile:focus-visible { outline: 2px solid var(--oc-accent-bright); outline-offset: 2px; box-shadow: none; }
+#holidayCalendarPage .af-cal-day-num { font-size: 13.5px; }
+#holidayCalendarPage .af-cal-today-pill { padding: 0; border: 0; background: none; color: var(--oc-text-secondary); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+#holidayCalendarPage .af-cal-tile-pill { padding: 2px 6px; font-size: 11px; line-height: 1.45; }
+#holidayCalendarPage .af-cal-tile-more { font-size: 11px; font-weight: 600; }
+#holidayCalendarPage :is(.af-cal-agenda-type, .af-cal-agenda-sub, .af-cal-month-count, .af-cal-stat-label, .af-cal-filter-status) { font-size: 12px; }
+#holidayCalendarPage .af-cal-agenda-name { font-size: 13px; }
+#holidayCalendarPage .af-cal-agenda-month { font-size: 10px; }
+#holidayCalendarPage .af-cal-agenda-rel { font-size: 11px; }
+#holidayCalendarPage .af-cal-filter-pill { font-size: 12.5px; }
+#holidayCalendarPage .af-cal-filter-count { font-size: 11px; }
+@container (max-width: 620px) {
+    #holidayCalendarPage :is(.af-cal-weekdays, .af-cal-grid) { gap: 4px; }
+    #holidayCalendarPage .af-cal-weekday { padding: 0; font-size: 11px; text-align: center; }
+    #holidayCalendarPage .af-cal-tile { min-height: 0; height: 54px; align-items: center; justify-content: space-between; gap: 3px; padding: 5px 4px; border-radius: 9px; }
+    #holidayCalendarPage .af-cal-tile-head { flex: 1; justify-content: center; }
+    #holidayCalendarPage :is(.af-cal-today-pill, .af-cal-pills-stack) { display: none; }
+    #holidayCalendarPage .af-cal-tile.today .af-cal-day-num { min-width: 22px; height: 22px; }
+    #holidayCalendarPage .af-cal-dots { display: flex; width: 100%; gap: 2px; margin: 0; }
+    #holidayCalendarPage .af-cal-dot { flex: 1; width: auto; height: 4px; border-radius: 2px; }
+}
+@media (max-width: 767.98px) {
+    #holidayCalendarPage .af-cal-actions { width: 100%; }
+    #holidayCalendarPage .af-cal-actions > * { flex: 1 1 auto; justify-content: center; }
+    #holidayCalendarPage .af-cal-actions > form > button { width: 100%; justify-content: center; }
+    #holidayCalendarPage .af-cal-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #holidayCalendarPage .af-cal-stat { grid-column: auto; align-items: flex-start; padding: 11px 12px; }
+    #holidayCalendarPage .af-cal-stat-icon { display: none; }
+    #holidayCalendarPage .af-cal-stat-label { font-size: 11.5px; }
+    #holidayCalendarPage .af-cal-filter-pill { flex: 1 1 auto; min-height: 40px; }
+}
+
+/* ── Teacher and admin attendance tables, as short rows on a phone ─────── */
+@media (max-width: 767.98px) {
+    table.ac-log.ac-log.ac-log tbody { display: block; }
+    table.ac-log.ac-log.ac-log tbody tr {
+        display: grid;
+        align-items: center;
+        gap: 6px 10px;
+        margin: 0;
+        padding: 12px 14px;
+        border: 0;
+        border-bottom: 1px solid var(--oc-border);
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+    table.ac-log.ac-log.ac-log tbody tr:last-child { border-bottom: 0; }
+    table.ac-log.ac-log.ac-log tbody tr:has(td[colspan]) { display: block; padding: 0; background: var(--oc-surface-2) !important; }
+    table.ac-log.ac-log.ac-log tbody tr:has(td.empty-state, td.border-0) { background: transparent !important; }
+    table.ac-log.ac-log.ac-log tbody tr td[data-label] {
+        display: block;
+        width: auto !important;
+        min-width: 0;
+        padding: 0 !important;
+        border: 0 !important;
+        text-align: left !important;
+    }
+    table.ac-log.ac-log.ac-log tbody tr td[data-label]::before { content: none; }
+    table.ac-log.ac-log.ac-log td:is([data-label="Status"], [data-label="Attendance %"], [data-label="Attendance Rate"], [data-label="Actions"], [data-label="Method"]) { justify-self: end; }
+
+    /* Counts keep their label, above the number. */
+    table.ac-log.ac-log.ac-log tbody tr td:is([data-label="Total"], [data-label="Total Logs"], [data-label="Present"], [data-label="Late"], [data-label="Absent"], [data-label="Excused"])::before {
+        content: attr(data-label);
+        display: block;
+        max-width: none;
+        padding: 0;
+        font-family: var(--oc-font-sans, inherit);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--oc-text-muted);
+    }
+
+    /* Teacher report: name and status, then class, ID, date and time. */
+    table.ac-log.ac-log.is-report tbody tr { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+    table.ac-log.ac-log.is-report td[data-label="#"] { display: none !important; }
+    table.ac-log.ac-log.is-report td[data-label="Student Name"] { grid-area: 1 / 1 / auto / span 3; font-size: 14px; }
+    table.ac-log.ac-log.is-report td[data-label="Status"] { grid-area: 1 / 4; }
+    table.ac-log.ac-log.is-report td[data-label="Subject"] { grid-area: 2 / 1; }
+    table.ac-log.ac-log.is-report td[data-label="Student ID"] { grid-area: 2 / 2; }
+    table.ac-log.ac-log.is-report td[data-label="Date"] { grid-area: 2 / 3; font-size: 12.5px; font-weight: 500 !important; }
+    table.ac-log.ac-log.is-report td[data-label="Time In"] { grid-area: 2 / 4; font-size: 12.5px; }
+
+    /* Teacher ranking. */
+    table.ac-log.ac-log.is-ranking tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    table.ac-log.ac-log.is-ranking td[data-label="#"] { display: none !important; }
+    table.ac-log.ac-log.is-ranking td[data-label="Student"] { grid-area: 1 / 1 / auto / span 2; font-size: 14px; }
+    table.ac-log.ac-log.is-ranking td[data-label="Attendance %"] { grid-area: 1 / 3 / auto / span 2; }
+    table.ac-log.ac-log.is-ranking td[data-label="Student ID"] { grid-area: 2 / 1 / auto / span 2; }
+    table.ac-log.ac-log.is-ranking td[data-label="Course & Section"] { grid-area: 2 / 3 / auto / span 2; justify-self: end; }
+
+    /* Admin class summaries. */
+    table.ac-log.ac-log.is-summary tbody tr { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    table.ac-log.ac-log.is-summary td[data-label="Subject"] { grid-area: 1 / 1 / auto / span 3; }
+    table.ac-log.ac-log.is-summary td[data-label="Attendance Rate"] { grid-area: 1 / 4 / auto / span 2; justify-self: stretch; }
+    table.ac-log.ac-log.is-summary td[data-label="Total Logs"] > div + div { display: none; }
+
+    /* Admin student records. */
+    table.ac-log.ac-log.is-records tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
+    table.ac-log.ac-log.is-records td[data-label="Student"] { grid-area: 1 / 1; }
+    table.ac-log.ac-log.is-records td[data-label="Status"] { grid-area: 1 / 2; }
+    table.ac-log.ac-log.is-records td[data-label="Subject"] { grid-area: 2 / 1; }
+    table.ac-log.ac-log.is-records td[data-label="Method"] { grid-area: 2 / 2; }
+    table.ac-log.ac-log.is-records td[data-label="Date & Time"] { grid-area: 3 / 1; }
+    table.ac-log.ac-log.is-records td[data-label="Student Number"] { grid-area: 3 / 2; justify-self: end; }
+    table.ac-log.ac-log.is-records td[data-label="Actions"] { grid-area: 4 / 1 / auto / -1; justify-self: stretch; }
+    table.ac-log.ac-log.is-records td[data-label="Actions"] > button { width: 100%; justify-content: center; }
+
+    /* Filters and totals above the tables. */
+    .ac-log-card .adm-card-head { flex-direction: column; align-items: stretch !important; padding: 14px !important; }
+    .ac-log-card .adm-card-head + div { padding: 0 !important; }
+    .ac-log-card .header-actions form { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; width: 100%; }
+    .ac-log-card .header-actions { width: 100%; }
+    .ac-log-card .header-actions form > * { width: 100% !important; min-width: 0; margin: 0; }
+    .ac-log-card .header-actions form > .saas-search { grid-column: 1 / -1; }
+    .ac-log-card .header-actions form > button { grid-column: 1 / -1; }
+    .ac-log-card .header-actions form > button:not(:last-child) { grid-column: auto; }
+    .ac-report-filter > div:not(:last-child) { flex: 1 1 130px !important; min-width: 0 !important; max-width: none !important; }
+    .teacher-report-stats { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 12px 10px !important; padding: 14px !important; }
+}
+
+@media (max-width: 359.98px) {
+    .ac-counts { grid-template-columns: repeat(5, auto); }
+    .ac-counts > div { padding-left: 6px; }
+    .ac-counts dt { gap: 4px; font-size: 10.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #scalGrid .scal-tile, .ac-row { transition: none; }
+}
