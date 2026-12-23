@@ -182,7 +182,11 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
 
         // Consent is required on direct enrollFace calls before saving
         Setting::set('feature.face_verification', 1);
-        $missingConsent = $this->actingAs($student)->postJson(route('profile.face.enroll'), [
+        $this->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
+        $faceAuthorization = $this->actingAs($student)
+            ->confirmBiometricAction('profile.face.start', 'StrongPass#12345');
+        $missingConsent = $this->withHeaders(['X-Biometric-Authorization' => $faceAuthorization])
+            ->postJson(route('profile.face.enroll'), [
             'face_image' => UploadedFile::fake()->image('face.jpg', 200, 200),
         ]);
         $missingConsent->assertStatus(422)->assertJsonPath('code', 'CONSENT_REQUIRED');
@@ -205,7 +209,9 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
         $this->assertTrue(ProfileFacePhoto::where('user_id', $student->id)->exists());
 
         // Camera-only user deleting via DELETE /profile/image clears encrypted face profile & revokes peer enrollment
-        $this->actingAs($student)->deleteJson(route('profile.image.delete'), ['current_password' => 'StrongPass#12345'])->assertOk()->assertJsonPath('success', true);
+        $imageAuthorization = $this->confirmBiometricAction('profile.image.delete', 'StrongPass#12345');
+        $this->withHeaders(['X-Biometric-Authorization' => $imageAuthorization])
+            ->deleteJson(route('profile.image.delete'))->assertOk()->assertJsonPath('success', true);
         $this->assertFalse(ProfileFacePhoto::where('user_id', $student->id)->exists());
         $this->assertNotNull(PeerFaceEnrollment::where('user_id', $student->id)->first()?->revoked_at);
 

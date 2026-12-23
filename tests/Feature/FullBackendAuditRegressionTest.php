@@ -250,7 +250,7 @@ class FullBackendAuditRegressionTest extends TestCase
 
         $this->actingAs($student)->withSession(['device_usage' => ['mode' => 'personal',
             'authenticated_at' => now()->timestamp, 'last_activity' => now()->timestamp]])
-            ->getJson(route('webauthn.register.options'))->assertOk()->assertJsonStructure(['challenge']);
+            ->authorizedBiometricOptions()->assertOk()->assertJsonStructure(['challenge']);
     }
 
     public function test_change_email_requires_session_target_rejects_soft_deleted_duplicate_and_revokes_other_sessions(): void

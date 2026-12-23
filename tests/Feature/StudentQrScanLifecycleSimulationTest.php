@@ -247,7 +247,7 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             $credIdB64Url = $webauthn->base64UrlEncode($rawCredId);
             $aliceDeviceKey = 'dev-bio-alice-' . bin2hex(random_bytes(8));
 
-            $setupOpts = $this->asActor($alice)->getJson(route('webauthn.register.options'))->assertOk()->json();
+            $setupOpts = $this->asActor($alice)->authorizedBiometricOptions()->assertOk()->json();
 
             $registerClientData = json_encode([
                 'type' => 'webauthn.create',

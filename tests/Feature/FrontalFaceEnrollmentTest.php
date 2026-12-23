@@ -129,15 +129,16 @@ class FrontalFaceEnrollmentTest extends TestCase
         $this->mock(FaceMatcherProcess::class)->shouldNotReceive('run');
         $this->postJson(route('profile.face.start'), ['consent_accepted' => true, 'current_password' => 'Fixture!123'])
             ->assertUnprocessable()->assertJsonPath('code', 'CONSENT_REQUIRED');
-        $this->postJson(route('profile.face.enroll'), ['face_image' => $this->frames()[0]] + self::ADULT)->assertUnprocessable();
-        $auth = $this->confirmBiometricAction('profile.face.start', 'Fixture!123');
-        $ticket = $this->withHeaders(['X-Biometric-Authorization' => $auth])
+        $this->faceAuthorization = $this->confirmBiometricAction('profile.face.start', 'Fixture!123');
+        $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])
+            ->postJson(route('profile.face.enroll'), ['face_image' => $this->frames()[0]] + self::ADULT)->assertUnprocessable();
+        $ticket = $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])
             ->postJson(route('profile.face.start'), self::ADULT)->assertOk()->json('id');
         $body = ['face_challenge' => $ticket, 'face_images' => $this->frames()] + self::ADULT;
-        $this->withHeaders(['X-Biometric-Authorization' => $auth])
+        $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])
             ->postJson(route('profile.face.enroll'), $body)->assertUnprocessable()->assertJsonPath('code', 'FACE_CHALLENGE_INVALID');
         $this->travel(71)->seconds();
-        $this->withHeaders(['X-Biometric-Authorization' => $auth])
+        $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])
             ->postJson(route('profile.face.enroll'), $body)->assertUnprocessable()->assertJsonPath('code', 'FACE_CHALLENGE_INVALID');
         $this->assertFalse(app(FaceAttendanceConsent::class)->approved($student));
         $this->assertDatabaseCount('profile_face_photos', 0);
@@ -157,10 +158,9 @@ class FrontalFaceEnrollmentTest extends TestCase
         $this->mock(FaceMatcherProcess::class)->shouldReceive('run')->once()
             ->andReturn(['valid' => false, 'code' => 'LIVE_IMAGE_BLURRY']);
         $ticket = $this->ticket(['replace_existing' => true]);
-        $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])
-            ->postJson(route('profile.face.enroll'), [
-                'face_challenge' => $ticket, 'face_images' => $this->frames(),
-            ])->assertUnprocessable()->assertJsonPath('code', 'LIVE_IMAGE_BLURRY');
+        $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])->postJson(route('profile.face.enroll'), [
+            'face_challenge' => $ticket, 'face_images' => $this->frames(),
+        ])->assertUnprocessable()->assertJsonPath('code', 'LIVE_IMAGE_BLURRY');
         $this->assertSame([$original], $photos->cameraReferences($student));
         $this->assertDatabaseHas('face_attendance_consents', ['student_id' => $student->id, 'source' => 'guardian']);
     }
@@ -171,21 +171,43 @@ class FrontalFaceEnrollmentTest extends TestCase
         $this->mock(FaceMatcherProcess::class)->shouldReceive('run')->once()
             ->andReturn(['liveness_passed' => false] + $this->ready());
         $ticket = $this->ticket();
-        $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])
-            ->postJson(route('profile.face.enroll'), [
-                'face_challenge' => $ticket, 'face_images' => $this->frames(),
-            ] + self::ADULT)->assertStatus(503);
+        $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])->postJson(route('profile.face.enroll'), [
+            'face_challenge' => $ticket, 'face_images' => $this->frames(),
+        ] + self::ADULT)->assertStatus(503);
         $this->assertFalse(app(FaceAttendanceConsent::class)->approved($student));
         $this->assertDatabaseCount('profile_face_photos', 0);
     }
 
-    public function test_teacher_cannot_start_student_camera_enrollment(): void
+    public function test_teacher_face_enrollment_requires_password_and_consent(): void
     {
-        $this->account('teacher');
-        $auth = $this->confirmBiometricAction('profile.face.start', 'Fixture!123');
-        $this->withHeaders(['X-Biometric-Authorization' => $auth])
+        $teacher = $this->account('teacher');
+        $this->postJson(route('profile.face.start'), ['consent_accepted' => true, 'current_password' => 'wrong'])->assertUnprocessable();
+        $this->postJson(route('profile.face.start'), ['current_password' => 'Fixture!123'])
+            ->assertUnprocessable()->assertJsonPath('code', 'CONSENT_REQUIRED');
+        $this->mock(FaceMatcherProcess::class)->shouldReceive('run')->once()->andReturn($this->ready());
+        $this->faceAuthorization = $this->confirmBiometricAction('profile.face.start', 'Fixture!123');
+        $ticket = $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])
+            ->postJson(route('profile.face.start'), ['consent_accepted' => true])->assertOk()->json('id');
+        $this->travel(4)->seconds();
+        $enrollment = $this->withHeaders(['X-Biometric-Authorization' => $this->faceAuthorization])
+            ->postJson(route('profile.face.enroll'), [
+                'face_challenge' => $ticket, 'face_images' => $this->frames(), 'consent_accepted' => true,
+            ]);
+        $enrollment->assertOk();
+        $this->rememberSessionCookie($enrollment);
+        $this->assertTrue(app(ProfileFacePhotoService::class)->hasCameraEnrollment($teacher));
+        $this->deleteJson(route('profile.face.withdraw'), ['current_password' => 'wrong'])->assertUnprocessable();
+        $this->deleteJson(route('profile.face.withdraw'), ['current_password' => 'Fixture!123'])->assertRedirect();
+        $this->assertFalse(app(ProfileFacePhotoService::class)->hasCameraEnrollment($teacher));
+    }
+
+    public function test_parent_cannot_enroll_a_face(): void
+    {
+        $this->account('parent');
+        $authorization = $this->confirmBiometricAction('profile.face.start', 'Fixture!123');
+        $this->withHeaders(['X-Biometric-Authorization' => $authorization])
             ->postJson(route('profile.face.start'), self::ADULT)->assertForbidden();
-        $this->withHeaders(['X-Biometric-Authorization' => $auth])
+        $this->withHeaders(['X-Biometric-Authorization' => $authorization])
             ->postJson(route('profile.face.enroll'), self::ADULT)->assertForbidden();
     }
 }
