@@ -1,5 +1,5 @@
-const APP_VERSION = '9.1.223';
-const CACHE_VERSION = 'v20261223012';
+const APP_VERSION = '9.1.224';
+const CACHE_VERSION = 'v20261223013';
 const CACHE_NAME = `attendance-${CACHE_VERSION}`;
 const STATIC_CACHE_NAME = CACHE_NAME;
 const RUNTIME_CACHE_NAME = `attendance-runtime-${CACHE_VERSION}`;
