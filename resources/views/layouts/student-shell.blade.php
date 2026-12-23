@@ -300,6 +300,7 @@
                         <button type="button" class="sf-icon-btn" id="topNavNotifBtn" aria-label="Notifications" aria-expanded="false" aria-controls="sfNotifDropdown">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                             <span class="sf-notif-dot" id="topNavNotifDot" @if(($shell['unreadNotificationsCount'] ?? 0) <= 0) hidden @endif></span>
+                            <span class="sf-nav-badge sf-notif-badge-num" id="topNavNotifCount" @if(($shell['unreadNotificationsCount'] ?? 0) <= 0) hidden @endif>{{ ($shell['unreadNotificationsCount'] ?? 0) > 99 ? '99+' : ($shell['unreadNotificationsCount'] ?? 0) }}</span>
                         </button>
                         <div class="sf-notif-dropdown" id="sfNotifDropdown" role="region" aria-label="Recent notifications">
                             <div class="sf-notif-dd-head">

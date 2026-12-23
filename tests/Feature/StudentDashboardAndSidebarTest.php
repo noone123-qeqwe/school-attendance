@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\ClassStudentAssistant;
+use App\Models\Notification;
 use App\Models\Schedule;
 use App\Models\Subject;
 use App\Models\User;
@@ -153,6 +154,29 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->assertStringContainsString('headerSearchBar', $headerHtml);
         $this->assertStringContainsString('sfMobileAvatarBtn', $headerHtml);
         $this->assertStringNotContainsString('My Profile', $headerHtml);
+    }
+
+    public function test_student_top_bar_bell_shows_the_unread_count_only_when_something_is_unread(): void
+    {
+        $student = $this->createStudent();
+        $badge = fn (): string => preg_match('/<span[^>]*id="topNavNotifCount"[^>]*>[^<]*<\/span>/', $this->actingAs($student)->get(route('home'))->assertOk()->getContent(), $match) ? $match[0] : '';
+
+        $this->assertStringContainsString(' hidden ', $badge());
+
+        foreach (['CS101', 'CS102'] as $code) {
+            Notification::create([
+                'user_id' => $student->id,
+                'type' => 'absence_alert',
+                'subject_code' => $code,
+                'message' => "Marked absent in {$code}.",
+                'is_read' => false,
+            ]);
+        }
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $unread = $badge();
+        $this->assertStringNotContainsString(' hidden ', $unread);
+        $this->assertSame('2', trim(strip_tags($unread)));
     }
 
     public function test_student_dashboard_shows_current_and_upcoming_classes_with_actionable_attendance(): void

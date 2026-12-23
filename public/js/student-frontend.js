@@ -370,6 +370,11 @@
             const count = Number(data.unread_count || 0);
             const dot = document.getElementById('topNavNotifDot');
             if (dot) dot.hidden = count <= 0;
+            const badgeNum = document.getElementById('topNavNotifCount');
+            if (badgeNum) {
+                badgeNum.hidden = count <= 0;
+                badgeNum.textContent = count > 99 ? '99+' : String(count);
+            }
 
             const markBtn = document.getElementById('sfNotifMarkAllBtn');
             if (markBtn) markBtn.hidden = count <= 0;
