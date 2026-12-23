@@ -154,7 +154,7 @@ try {
   const negative = ['outside-oval', 'blurry', 'frame-edge', 'glare'].includes(profile);
   const abortTimer = profile === 'cancel' ? setTimeout(() => controller.abort(), 700)
     : negative ? setTimeout(() => controller.abort(), 2200) : null;
-  let lastState = '', guideX = null;
+  let lastState = '', outlineX = null, outlineShown = false;
   try {
     const frames = await mod.captureSequence({ video, canvas: document.createElement('canvas'), detector,
       poses: Array(enrollment ? 3 : 5).fill('front'), count: enrollment ? 3 : 5, asBlobs: enrollment,
@@ -163,8 +163,12 @@ try {
       lighting, livenessMode: quick, quickCapture: quick, confirmReview: !quick,
       onGuide: (message, state) => {
         lastGuide = message; lastState = state;
-        const style = video.parentElement.style;
-        if (state === 'valid') guideX = parseFloat(style.getPropertyValue('--sample-oval-x'));
+        const outline = video.parentElement.querySelector('.face-outline');
+        if (!outline) return;
+        outlineShown ||= outline.dataset.visible === '1';
+        // The outline eases into place, so read it once the checks have passed.
+        const drawn = outline.querySelector('.face-outline-line').getBBox();
+        if (state === 'valid' && drawn.width) outlineX = drawn.x + drawn.width / 2 - video.clientWidth / 2;
       },
       onProgress: count => {
         progress.push(count);
@@ -178,7 +182,7 @@ try {
         (enrollment && !frames.every(f => f instanceof Blob))) throw new Error(uiError || 'Incomplete capture or review');
     window.__faceSmokeResult = { profile, frames: frames.length, elapsedMs: Math.round(performance.now() - start),
       diagnostics: mod.getFaceGuidanceDiagnostics(), quality: mod.getFaceCaptureDiagnostics(),
-      lastGuide, lastState, guideX, resets, progress, thermalReads, lastThermalStatus, peakBoost };
+      lastGuide, lastState, outlineX, outlineShown, resets, progress, thermalReads, lastThermalStatus, peakBoost };
   } catch (error) {
     if (['cancel', 'abort-review', 'outside-oval', 'blurry', 'frame-edge', 'glare'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
         !chunks && !uiError && !document.querySelector('.face-sample-controls,.face-sample-preview')) {
@@ -299,7 +303,7 @@ try {
         const passed = ['cancel', 'abort-review'].includes(profile) ? result.cancelled && result.diagnostics?.completed === 0
             : profile === 'outside-oval' ? result.cancelled && result.progress?.length === 0 && result.quality?.singleFace > 0
                 && result.quality?.status === 'FACE_OUTSIDE_OVAL' && result.lastState === 'invalid'
-                && result.lastGuide === 'Move your face inside the oval.'
+                && result.lastGuide === 'Move your face to the middle of the picture.'
             : profile === 'frame-edge' ? result.cancelled && result.progress?.length === 0 && result.lastState === 'invalid'
             : profile === 'glare' ? result.cancelled && result.progress?.length === 0
                 && result.quality?.status === 'FACE_GLARE' && /glasses/.test(result.lastGuide)
@@ -308,7 +312,7 @@ try {
                 && result.lastGuide === 'Image is blurry. Please adjust your position.'
             : result.frames === (['enroll', 'quick-enroll', 'dim-enroll'].includes(profile) ? 3 : 5) && result.diagnostics?.completed === 1 &&
                 // The face sits 250 px left of the middle in a 1280 px frame shown 288 px wide.
-                (profile !== 'off-center-login' || Math.abs(result.guideX + 56) < 12) &&
+                (profile !== 'off-center-login' || (result.outlineShown && Math.abs(result.outlineX + 56) < 12)) &&
                 (!profile.startsWith('dim-') || result.peakBoost > 0) &&
                 (!/^(quick|dim|grainy|glasses|off-center)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&

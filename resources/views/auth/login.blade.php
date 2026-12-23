@@ -2312,7 +2312,7 @@ async function startFaceVerificationLogin(identifier) {
             title: 'Face verification',
             headerIcon: 'bi-person-bounding-box',
             identifier: resolvedIdentifier,
-            message: 'Keep your full face and both eyes visible in the oval. Blink naturally while five live samples are captured and checked.',
+            message: 'Keep your full face and both eyes visible. Blink naturally while five live samples are captured and checked.',
             showFaceCapture: true,
             hidePrimaryBtn: true,
             secondaryBtnText: 'Use password',

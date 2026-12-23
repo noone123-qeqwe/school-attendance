@@ -588,7 +588,7 @@
 
                 phase('capture');
                 activateStage('detect_face');
-                status.textContent = 'Move your face into the oval.';
+                status.textContent = 'Show your face to the camera.';
                 resetGuideVisual('Position your face');
 
                 const { mod: guidance, detector } = await guidancePromise;
@@ -609,7 +609,7 @@
                     capturedCount = count;
                     instruction.textContent = count + (localLive ? ' of 3 live samples captured' : ' of 3 reference samples captured');
                     if (guideLabel) {
-                        guideLabel.textContent = count ? (count + ' / 3 samples captured') : 'Move your face into the oval';
+                        guideLabel.textContent = count ? (count + ' / 3 samples captured') : 'Show your face to the camera';
                     }
                     if (guide) {
                         const progressFrac = String(count / 3);

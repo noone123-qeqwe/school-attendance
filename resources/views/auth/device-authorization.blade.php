@@ -91,7 +91,7 @@
         {{-- SCREEN 2: Live Face Verification --}}
         <section id="daScreenFace" hidden>
             <h1 class="da-title">Verify Your Identity</h1>
-            <p class="da-desc">Position your face inside the oval to verify your identity.</p>
+            <p class="da-desc">Look at the camera to verify your identity.</p>
 
             <div id="daFaceAlert" class="da-alert da-alert--err" role="alert" hidden></div>
 
@@ -109,7 +109,7 @@
                 <div class="da-oval-guide" id="deviceAuthOvalGuide" data-state="invalid" aria-hidden="true"></div>
                 <div class="da-camera-pill">
                     <span class="da-status-dot" id="daCameraStatusDot" data-state="adjust" aria-hidden="true"></span>
-                    <span id="daCameraStatusText" aria-live="polite" aria-atomic="true">Move your face inside the oval.</span>
+                    <span id="daCameraStatusText" aria-live="polite" aria-atomic="true">Show your face to the camera.</span>
                 </div>
             </div>
             @include('partials.camera-light-controls', ['cameraLightId' => 'deviceAuthLight'])

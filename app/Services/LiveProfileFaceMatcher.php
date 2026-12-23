@@ -514,7 +514,7 @@ class LiveProfileFaceMatcher
             'PROFILE_MULTIPLE_FACES', 'PROFILE_FACE_TOO_SMALL', 'PROFILE_IMAGE_BLURRY', 'PROFILE_IMAGE_QUALITY',
             'PROFILE_FACE_OBSTRUCTED', 'PROFILE_FACE_POSITION' =>
                 'Your face profile needs clear camera captures. Register your face again in Settings > Biometrics > Face registration.',
-            'LIVE_FACE_NOT_FOUND' => 'Place your face inside the oval and look at the camera.',
+            'LIVE_FACE_NOT_FOUND' => 'Show your face to the camera and look straight at it.',
             'LIVE_FACE_TOO_SMALL' => 'Move closer to the camera and try again.',
             'LIVE_FACE_TOO_CLOSE' => 'Move slightly farther away so your whole face is visible.',
             'LIVE_FACE_OBSTRUCTED' => 'Keep both eyes, your nose and mouth visible. Check for glare.',
@@ -524,7 +524,7 @@ class LiveProfileFaceMatcher
             'LIVE_MULTIPLE_FACES' => 'Only one person can be in the camera frame. Please try again.',
             'LIVE_FRAME_INCONSISTENT' => 'Your face moved between the camera samples. Keep your face steady and retry.',
             'LIVE_IMAGE_LIGHTING' => 'Use even light from the front. Avoid bright lights behind you and try again.',
-            'LIVE_FACE_POSITION' => 'Keep your face inside the oval and try again.',
+            'LIVE_FACE_POSITION' => 'Keep your face in the middle of the picture and try again.',
             'LIVE_POSE_MISMATCH' => 'Look straight at the camera with your face centered and your head level.',
             'LIVENESS_FAILED' => 'Liveness could not be verified. Use the live camera, device verification, or ask your teacher for help.',
             'IDENTITY_UNCERTAIN' => 'The face match was unclear. Try again in even light or ask your teacher for help.',

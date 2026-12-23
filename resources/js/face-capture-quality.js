@@ -173,7 +173,8 @@ export function resolveCaptureLimits(base = captureQuality, {
 }
 
 export const captureMessages = Object.freeze({
-    insideOval: 'Move your face inside the oval.',
+    showFace: 'Show your face to the camera.',
+    insideFrame: 'Move your face to the middle of the picture.',
     centerFace: 'Center your face.',
     moveCloser: 'Move closer to the camera.',
     moveFarther: 'Move farther away.',
@@ -182,7 +183,7 @@ export const captureMessages = Object.freeze({
     holdStill: 'Hold still.',
     blurry: 'Image is blurry. Please adjust your position.',
     obstructed: 'Keep your eyes, nose, and mouth clearly visible.',
-    multipleFaces: 'Keep only one face inside the oval.',
+    multipleFaces: 'Keep only one face in view.',
     glare: 'Glare on your glasses. Tilt your chin down slightly.',
 });
 
@@ -235,7 +236,7 @@ export const guideRange = Object.freeze({ travelX: .24, travelY: .14, minScale: 
 const clamp = (value, min, max) => min > max ? (min + max) / 2 : Math.max(min, Math.min(max, value));
 
 // Full head outline in normalized coordinates, including the forehead and chin.
-function fullFaceBox({ originX: x, originY: y, width: w, height: h }, width, height, limits) {
+export function fullFaceBox({ originX: x, originY: y, width: w, height: h }, width, height, limits) {
     const nh = h / height;
     const top = y / height - nh * limits.foreheadExpand;
     const bottom = (y + h) / height + nh * limits.chinExpand;
@@ -244,10 +245,11 @@ function fullFaceBox({ originX: x, originY: y, width: w, height: h }, width, hei
 }
 
 /**
- * Fit the oval to the user instead of asking the user to fit a fixed oval.
+ * Fit the checked area to the user instead of asking the user to fit a fixed oval.
+ * Users never see this area. They see the outline from face-outline.js.
  * Distance limits still use the full-size oval, so a face that is too small for
  * reliable recognition is never accepted because its guide shrank with it.
- * Detector jitter stays inside a dead band, which keeps the guide still.
+ * Detector jitter stays inside a dead band, which keeps the area still.
  */
 export function createGuideTracker({ range = guideRange, lostMs = 700 } = {}) {
     let current = null, tracking = false, moving = false, lostAt = null, frame = '';
@@ -659,7 +661,7 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     const fail = (code, message, state = 'invalid') => ({ ...metrics, code, state, message });
 
     if (![x, y, w, h, cx, cy].every(Number.isFinite) || w <= 0 || h <= 0) {
-        return fail('FACE_NOT_DETECTED', captureMessages.insideOval, 'invalid');
+        return fail('FACE_NOT_DETECTED', captureMessages.showFace, 'invalid');
     }
 
     // Full-head silhouette including forehead and chin for strict oval containment.
@@ -681,7 +683,7 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     const primaryKeypoints = Array.isArray(detection.keypoints) ? detection.keypoints.slice(0, 4) : null;
     const frameClipped = left < 0.005 || right > 0.995 || top < 0.005 || bottom > 0.995;
     if (frameClipped || !faceBoundsInOval(fullBox, zone, primaryKeypoints, 1.0)) {
-        return fail('FACE_OUTSIDE_OVAL', captureMessages.insideOval, 'invalid');
+        return fail('FACE_OUTSIDE_OVAL', captureMessages.insideFrame, 'invalid');
     }
 
     // 3. Detection confidence check.
@@ -785,12 +787,12 @@ export function inspectLandmarks(result, width = 640, height = 640, limits = cap
         const p = points[i];
         if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         if (!inFrame(p) || ellipseDistance(p.x, p.y, oval) > contourTolerance) {
-            return { code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: captureMessages.insideOval };
+            return { code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: captureMessages.insideFrame };
         }
     }
     for (const i of required) {
         if (ellipseDistance(points[i].x, points[i].y, oval) > 1.0) {
-            return { code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: captureMessages.insideOval };
+            return { code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: captureMessages.insideFrame };
         }
     }
     const angles = {
@@ -969,7 +971,7 @@ export function buildAdaptiveCaption(sample, {
             return {
                 message: defaultSteady,
                 direction: livenessMode
-                    ? 'Low frame rate detected — keep steady inside the oval and blink naturally.'
+                    ? 'Low frame rate detected — keep steady and blink naturally.'
                     : 'Low frame rate detected — hold steady a moment longer.',
                 state: 'adjust',
                 isWarmup: false,

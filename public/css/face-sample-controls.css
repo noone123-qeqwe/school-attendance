@@ -5,7 +5,7 @@
     background: #100a0d;
 }
 
-/* The guide follows the face. JavaScript sets its size and offset from the same oval used for validation. */
+/* Centred oval for older WebViews only. Newer ones hide it and show .face-outline (end of this section). */
 #cameraFaceGuide, #bioFaceOvalGuide, #faceOvalGuide, #deviceAuthOvalGuide, .peer-viewport .peer-oval {
     width: var(--sample-oval-w, min(78%, 272px));
     height: var(--sample-oval-h, min(84%, 348px));
@@ -16,9 +16,7 @@
     border-style: solid;
     margin: auto;
     inset: 0;
-    translate: var(--sample-oval-x, 0) var(--sample-oval-y, 0);
-    transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease,
-        width .28s ease-out, height .28s ease-out, translate .28s ease-out;
+    transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
 @media (prefers-reduced-motion: reduce) {
     #cameraFaceGuide, #bioFaceOvalGuide, #faceOvalGuide, #deviceAuthOvalGuide, .peer-viewport .peer-oval { transition: none; }
@@ -70,6 +68,56 @@
     border-color: #34d399 !important;
     border-style: solid !important;
     box-shadow: 0 0 0 560px rgba(10, 3, 6, .42), 0 0 0 3px rgba(52, 211, 153, .28), inset 0 0 20px rgba(52, 211, 153, .14) !important;
+}
+
+/* Thin outline drawn around the detected face by face-outline.js. */
+.face-outline {
+    --face-outline-color: #fff;
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .25s ease;
+}
+.face-outline[data-visible="1"] { opacity: 1; }
+.face-outline[data-state="adjust"] { --face-outline-color: #fcd980; }
+.face-outline[data-state="valid"], .face-outline[data-state="review"] { --face-outline-color: #6ee7b7; }
+.face-outline path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+/* A soft dark edge keeps the light line visible on bright walls and pale skin. */
+.face-outline-shade { stroke: rgba(10, 3, 6, .28); stroke-width: 4; }
+.face-outline-line { stroke: var(--face-outline-color); stroke-width: 1.75; stroke-opacity: .8; transition: stroke .25s ease; }
+.face-outline-progress {
+    stroke: #34d399;
+    stroke-width: 2.25;
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 - 100 * var(--face-outline-progress, 0));
+    /* Fully hidden at zero, where a round line end would leave a dot. */
+    opacity: min(1, calc(20 * var(--face-outline-progress, 0)));
+    transition: stroke-dashoffset .16s linear, opacity .2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+    .face-outline, .face-outline path { transition: none; }
+}
+@supports (translate: 1px 1px) {
+    #bioFaceOvalGuide, #faceOvalGuide, #deviceAuthOvalGuide, .peer-viewport .peer-oval { visibility: hidden !important; }
+    /* The check-in success tick sits inside the old oval. */
+    #faceOvalGuide #faceSuccessCheck { visibility: visible; }
+    /* Registration keeps this element for its short text, now fixed at the bottom of the picture. */
+    #cameraFaceEnrollment #cameraFacePreviewWrap #cameraFaceGuide[id] {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        transform: none;
+    }
+    #cameraFaceEnrollment #cameraFaceGuide > span:first-child { bottom: 10px; }
+    #cameraFaceEnrollment #cameraFaceGuide .face-guide-ring { display: none; }
 }
 
 #bioFaceStatusDot[data-state="invalid"] {

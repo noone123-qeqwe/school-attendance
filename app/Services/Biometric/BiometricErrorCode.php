@@ -142,7 +142,7 @@ final class BiometricErrorCode
             self::MULTIPLE_FACES_DETECTED =>
                 'Multiple faces were detected. Make sure only your face is visible in the frame.',
             self::FACE_NOT_CENTERED =>
-                'Keep your face centered inside the oval and look straight ahead.',
+                'Keep your face in the middle of the picture and look straight ahead.',
             self::FACE_TOO_CLOSE =>
                 'Move slightly farther away so your full face fits inside the frame.',
             self::FACE_TOO_FAR =>

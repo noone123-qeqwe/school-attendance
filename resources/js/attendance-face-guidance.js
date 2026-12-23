@@ -1,10 +1,11 @@
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import {
     buildAdaptiveCaption, captureMessages, captureQuality, createDetectionView, createQualityHysteresis, createStabilityWindow,
-    createGuideTracker, describeLighting, detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks,
+    createGuideTracker, describeLighting, detectCameraQualityProfile, drawPreview, fullFaceBox, getOvalBounds, inspectFace, inspectLandmarks,
     isLightIssue, measureSurroundings, resolveCaptureLimits, retryDetectionClean, retryLandmarksClean,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
+import { measureOutline } from './face-outline.js';
 export {
     buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis,
     detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
@@ -378,7 +379,7 @@ export async function captureSequence({
     let lastNoiseRatio = 1;
     let lastEncodeMs = 0;
     let cameraProfile = null;
-    const guideTracker = controls?.canFollow ? createGuideTracker() : null;
+    const guideTracker = controls?.outline ? createGuideTracker() : null;
     const surroundView = document.createElement('canvas');
     let surroundings = null, surroundingsAt = -Infinity, lightIssueAt = null;
     let deliveredFps = null, framesAtStart = null;
@@ -434,6 +435,7 @@ export async function captureSequence({
         // Let the user finish reading a hint before replacing it with another of the same kind.
         const flicker = state !== 'valid' && details?.code !== 'MULTIPLE_FACES' && state === lastHint.state && message !== lastHint.message && at - lastHint.at < 600;
         if (flicker) return;
+        controls?.outline?.show(state, details?.countdownProgress);
         if (message !== lastHint.message || state !== lastHint.state) lastHint = { message, state, at };
         if (lastGuideKey !== key) {
             const enrichedDetails = (details && cameraProfile)
@@ -466,7 +468,7 @@ export async function captureSequence({
         }
     };
     try {
-        guide(captureMessages.insideOval, 'invalid');
+        guide(captureMessages.showFace, 'invalid');
         while (frames.length < count) {
             signal.throwIfAborted();
             const now = performance.now();
@@ -542,13 +544,16 @@ export async function captureSequence({
             }
             const zone = guideTracker?.observe(detections.length === 1 ? detections[0].boundingBox : null,
                 canvas.width, canvas.height, frameLimits, now) || null;
-            if (zone) controls.follow(zone);
+            // The outline shows the detection itself, not the smoothed area used by the checks.
+            controls?.outline?.track(detections.length === 1 ? measureOutline(
+                fullFaceBox(detections[0].boundingBox, canvas.width, canvas.height, frameLimits),
+                detections[0].keypoints, canvas.width, canvas.height) : null, now);
             const sample = detections.length === 1
                 ? inspectFace(canvas, ctx, detections[0], frameLimits, hysteresis.holdState, zone)
                 : {
                     code: detections.length ? 'MULTIPLE_FACES' : 'FACE_NOT_DETECTED',
                     state: 'invalid',
-                    message: detections.length ? captureMessages.multipleFaces : captureMessages.insideOval,
+                    message: detections.length ? captureMessages.multipleFaces : captureMessages.showFace,
                 };
             if (sample.positioned) lighting?.observeFace?.(sample.faceLuma, sample.bright);
             else lighting?.observeFace?.();
@@ -560,7 +565,7 @@ export async function captureSequence({
 
             if (now - start >= 650) {
                 if (sample.code === 'FACE_NOT_DETECTED' && Number.isFinite(lightState?.luminance) && lightState.luminance < 50) {
-                    sample.message = 'Face a light and move inside the oval.';
+                    sample.message = 'Face a light and show your face to the camera.';
                 } else if (sample.code === 'FACE_OBSTRUCTED' || sample.code === 'LANDMARK_DETECTION_FAILED') {
                     sample.message = 'Brush hair away from your eyes. Keep your nose and mouth visible.';
                 } else if (isLightIssue(sample.code)) {

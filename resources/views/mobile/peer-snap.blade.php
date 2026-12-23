@@ -29,7 +29,7 @@
             <video id="peerVideo" autoplay muted playsinline aria-label="Live front camera preview"></video>
             <div class="peer-oval" aria-hidden="true"></div>
         </div>
-        <p class="peer-camera-note" id="peerGuidance" role="status" aria-live="polite">Position one face inside the oval. Look directly at the camera.</p>
+        <p class="peer-camera-note" id="peerGuidance" role="status" aria-live="polite">Keep one face in view. Look directly at the camera.</p>
         @include('partials.camera-light-controls', ['cameraLightId' => 'peerFaceLight'])
         <div class="peer-challenge" id="peerChallenge" hidden></div>
         <button id="peerCapture" type="button" class="peer-primary" disabled>Begin live challenge</button>
@@ -100,7 +100,7 @@
         LIVENESS_CHECK:['MATCHING','FAILED','EXPIRED','IDLE'], MATCHING:['SUCCESS','FAILED','LOCKED','EXPIRED','IDLE'],
         SUCCESS:['IDLE'], FAILED:['IDLE'], LOCKED:['IDLE'], EXPIRED:['IDLE']
     };
-    const defaultGuidance = 'Position one face inside the oval. Look directly at the camera.';
+    const defaultGuidance = 'Keep one face in view. Look directly at the camera.';
     const pendingKey = 'peer-snap-pending-confirmation';
     let state = 'IDLE', stream = null, ticket = null, timer = null, detector = null, flowId = 0, sessionLoadId = 0;
     let cameraInitMs;

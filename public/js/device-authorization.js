@@ -322,7 +322,7 @@
                         progressStatus.textContent = state === 'review' ? 'Review capture'
                             : visual === 'valid' ? 'Scanning live — verifying automatically…'
                             : visual === 'adjust' ? ((direction && direction !== message) ? direction : 'Adjust position')
-                            : 'Place face inside oval';
+                            : 'Show your face to the camera';
                     }
                 },
                 onProgress(count) {

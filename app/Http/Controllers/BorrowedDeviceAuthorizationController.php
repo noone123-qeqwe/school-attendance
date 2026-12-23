@@ -429,7 +429,7 @@ class BorrowedDeviceAuthorizationController extends Controller
             'LIVENESS_UNCERTAIN', 'LIVENESS_MOTION_INSUFFICIENT' =>
                 $fallback !== '' ? $fallback : 'Live presence could not be confirmed. Face an even light, blink naturally and retry.',
             'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH', 'LIVE_FACE_NOT_FOUND', 'LIVE_FACE_TOO_SMALL', 'LIVE_FACE_TOO_CLOSE', 'LIVE_MULTIPLE_FACES', 'LIVE_FRAME_INCONSISTENT' =>
-                'Face positioning incorrect. Keep only your full face centered inside the oval and look straight ahead.',
+                'Face positioning incorrect. Keep only your full face in the middle of the picture and look straight ahead.',
             'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_OBSTRUCTED', 'LIVE_IMAGE_UNREADABLE', 'INVALID_LIVE_FRAME' =>
                 'Face image quality insufficient. Ensure good lighting, steady focus, and keep your eyes, nose, and mouth visible.',
             'MATCHER_UNAVAILABLE' => 'Verification service unavailable. Please try again shortly or ask your instructor for help.',

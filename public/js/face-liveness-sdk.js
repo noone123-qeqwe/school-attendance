@@ -9,7 +9,7 @@
         CAMERA_FRAME_UNAVAILABLE: 'The camera did not produce live video frames. Restart the camera and retry.',
         NO_FACE_DETECTED: 'Move your face into the frame and look directly at the camera.',
         MULTIPLE_FACES_DETECTED: 'Multiple faces were detected. Keep only your face inside the frame.',
-        FACE_NOT_CENTERED: 'Keep your face centered inside the oval.',
+        FACE_NOT_CENTERED: 'Keep your face in the middle of the picture.',
         FACE_TOO_CLOSE: 'Move slightly farther away so your full face fits inside the frame.',
         FACE_TOO_FAR: 'Move slightly closer to the camera.',
         POOR_LIGHTING: 'Improve the lighting. Face an even light source and avoid strong backlight.',

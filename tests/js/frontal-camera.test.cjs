@@ -12,7 +12,7 @@ const stripModules = text => text
 const source = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/attendance-face-guidance.js'), 'utf8'));
 const performanceSource = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-performance.js'), 'utf8'));
 const diagnosticsSource = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-diagnostics.js'), 'utf8'));
-const captureSources = ['face-capture-quality', 'face-capture-controls'].map(name =>
+const captureSources = ['face-capture-quality', 'face-outline', 'face-capture-controls'].map(name =>
     stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/' + name + '.js'), 'utf8')));
 
 function landmarks() {
@@ -101,7 +101,7 @@ test('frontal capture selects the sharper candidate, resets on a lost frame and 
     assert.deepEqual(c.progress, [1, 2, 3, 4, 5]);
     assert.equal(c.chunks.length, 1);
     assert.deepEqual(c.chunks[0], frames.slice(0, 2));
-    assert.ok(c.hints.includes('Move your face inside the oval.'));
+    assert.ok(c.hints.includes('Show your face to the camera.'));
     assert.ok(c.elapsed() >= 3500 && c.elapsed() < 5500);
     assert.ok(calls < 45);
     assert.equal(c.options.canvas.width, 0);
@@ -203,8 +203,8 @@ test('dark missing faces get lighting guidance and multiple faces cannot drive t
         return { detections: c.elapsed() < 900 ? [] : [c.face, c.face] };
     };
     await assert.rejects(c.context.captureSequence(c.options), { name: 'AbortError' });
-    assert.ok(c.hints.includes('Face a light and move inside the oval.'));
-    assert.ok(c.hints.includes('Keep only one face inside the oval.'));
+    assert.ok(c.hints.includes('Face a light and show your face to the camera.'));
+    assert.ok(c.hints.includes('Keep only one face in view.'));
     assert.ok(readings.length > 1 && readings.every(values => values.length === 0));
     assert.equal(c.encoded(), 0);
 });
@@ -307,7 +307,7 @@ test('strict oval geometry rejects forehead, chin, cheek and landmark boundary v
     const highForehead = inspect({ ...c.face, boundingBox: { originX: 200, originY: 45, width: 240, height: 240 } });
     assert.equal(highForehead.code, 'FACE_OUTSIDE_OVAL');
     assert.equal(highForehead.state, 'invalid');
-    assert.equal(highForehead.message, 'Move your face inside the oval.');
+    assert.equal(highForehead.message, 'Move your face to the middle of the picture.');
 
     // Chin below oval bottom -> invalid (Red)
     const lowChin = inspect({ ...c.face, boundingBox: { originX: 200, originY: 370, width: 240, height: 240 } });
@@ -559,7 +559,7 @@ test('quality hysteresis holds brief <=400ms soft adjust dips without resetting 
 
     // Hard safety failures (e.g. face outside oval) bypass grace immediately (0ms).
     assert.equal(h.observe(validSample, true, 2000).gateSatisfied, true);
-    const hardFail = h.observe({ cx: 0.5, cy: 0.5, code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: 'Move your face inside the oval.' }, false, 2050);
+    const hardFail = h.observe({ cx: 0.5, cy: 0.5, code: 'FACE_OUTSIDE_OVAL', state: 'invalid', message: 'Move your face to the middle of the picture.' }, false, 2050);
     assert.equal(hardFail.gateSatisfied, false);
     assert.equal(hardFail.isGraceHold, false);
 });
@@ -964,4 +964,41 @@ test('lighting advice names the cause and waits while the camera corrects itself
     const pixels = new Uint8ClampedArray(32 * 24 * 4).fill(200);
     for (let y = 6; y < 24; y++) for (let x = 10; x < 22; x++) pixels.fill(20, (y * 32 + x) * 4, (y * 32 + x) * 4 + 4);
     assert.ok(Math.abs(context.measureSurroundings(pixels, 32, 24, { left: .35, right: .65, top: .3, bottom: .8 }) - 200) < 1);
+});
+
+test('the outline is drawn around the detected head on a mirrored preview', () => {
+    const { context } = camera();
+    const box = { originX: 300, originY: 200, width: 200, height: 200 };
+    const bounds = context.fullFaceBox(box, 1280, 720, { foreheadExpand: .12, chinExpand: .04 });
+    const face = context.measureOutline(bounds, [{ x: .28, y: .38 }, { x: .34, y: .38 }], 1280, 720);
+    assert.equal(face.tilt, 0);
+    assert.ok(face.rx > bounds.rx && face.ry > bounds.ry, 'the line stays outside the measured head');
+
+    // 1280 x 720 fitted into 320 x 320 leaves 70 px above and below the picture.
+    const view = { videoWidth: 1280, videoHeight: 720, clientWidth: 320, clientHeight: 320, offsetLeft: 5, offsetTop: 0 };
+    const plain = context.placeOutline(face, view, false), mirrored = context.placeOutline(face, view, true);
+    assert.ok(Math.abs(plain.x - (5 + 400 / 4)) < .01);
+    assert.ok(Math.abs(mirrored.x - (5 + 320 - 400 / 4)) < .01);
+    assert.ok(plain.y > 70 && plain.y < 250);
+    assert.equal(context.placeOutline(face, { ...view, videoWidth: 0, videoHeight: 0 }, false), null);
+});
+
+test('the outline tilts with the head and ignores unusable eye points', () => {
+    const { context } = camera();
+    const bounds = { cx: .5, cy: .5, rx: .1, ry: .2 };
+    const eyes = [{ x: .45, y: .40 }, { x: .55, y: .45 }];
+    const tilt = context.measureOutline(bounds, eyes, 640, 480).tilt;
+    assert.ok(Math.abs(tilt - Math.atan2(.05 * 480, .1 * 640)) < 1e-9);
+    // The detector may list either eye first.
+    assert.equal(context.measureOutline(bounds, [...eyes].reverse(), 640, 480).tilt, tilt);
+    for (const bad of [null, [], [{ x: NaN, y: 0 }, { x: 1, y: 1 }], [{ x: .5, y: .1 }, { x: .51, y: .9 }]]) {
+        assert.equal(context.measureOutline(bounds, bad, 640, 480).tilt, 0);
+    }
+    assert.equal(context.measureOutline(null, eyes, 640, 480), null);
+    assert.equal(context.measureOutline({ ...bounds, rx: 0 }, eyes, 640, 480), null);
+
+    const view = { videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480 };
+    const face = context.measureOutline(bounds, eyes, 640, 480);
+    assert.equal(context.placeOutline(face, view, true).tilt, -context.placeOutline(face, view, false).tilt);
+    assert.match(context.outlinePath(context.placeOutline(face, view, false)), /^M[-\d. ]+(C[-\d. ]+){4}Z$/);
 });
