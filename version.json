@@ -1,33 +1,33 @@
 {
-    "version": "9.1.213",
-    "installed_version": "9.1.213",
-    "release_id": "20261223.002",
-    "build": "20261223.002",
-    "commit": "1093830",
+    "version": "9.1.214",
+    "installed_version": "9.1.214",
+    "release_id": "20261223.003",
+    "build": "20261223.003",
+    "commit": "349c3b3",
     "release_date": "2026-12-23",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.213",
+        "version": "9.1.214",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "docs(face): record that the crop change did not fix sign-in"
+            "feat(face): measure candidate anti-spoof models on real sign-ins"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.213",
-            "build": "20261223.002",
+            "version": "9.1.214",
+            "build": "20261223.003",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.213",
-            "build": "20261223.002",
-            "sw_version": "v20261223002",
+            "version": "9.1.214",
+            "build": "20261223.003",
+            "sw_version": "v20261223003",
             "min_supported_version": null
         },
         "android": {
