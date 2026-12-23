@@ -359,6 +359,13 @@
                 throw new Error(verData?.message || 'Face verification failed. Please try again.');
             }
 
+            if (verData.redirect) {
+                if (statusText) statusText.textContent = verData.title || 'Face Verification Successful';
+                if (progressStatus) progressStatus.textContent = verData.message || 'Opening your dashboard…';
+                window.location.replace(verData.redirect);
+                return;
+            }
+
             renderMethods(verData.methods);
             setAlert(methodAlert, 'ok', (verData.title || 'Face Verification Successful') + ' — ' + (verData.message || ''));
             showScreen('methods');

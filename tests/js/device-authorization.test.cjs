@@ -135,6 +135,7 @@ function createHarness({ faceVerifyHandler, guidanceOverrides = {} } = {}) {
         ...guidanceOverrides,
     };
 
+    const visited = [];
     const windowListeners = new Map();
     const win = {
         FaceCameraCapture: {
@@ -148,7 +149,7 @@ function createHarness({ faceVerifyHandler, guidanceOverrides = {} } = {}) {
             mount: () => ({ start() {}, stop() {} }),
         },
         __deviceAuthGuidanceLoader: () => guidanceModule,
-        location: { replace() {} },
+        location: { replace(url) { visited.push(url); } },
         addEventListener(type, fn) {
             if (!windowListeners.has(type)) windowListeners.set(type, []);
             windowListeners.get(type).push(fn);
@@ -227,6 +228,7 @@ function createHarness({ faceVerifyHandler, guidanceOverrides = {} } = {}) {
         elements,
         fetchCalls,
         guidanceCalls,
+        visited,
         getTrackStopCount: () => trackStopCount,
     };
 }
@@ -253,6 +255,26 @@ test('face verification closes webcam without self-aborting faceVerify and advan
     assert.equal(elements.get('daScreenFace').hidden, true);
     assert.equal(elements.get('daScreenMethods').hidden, false);
     assert.equal(elements.get('daFaceAlert').hidden, true);
+});
+
+test('a passed face check opens the dashboard without asking for a code', async () => {
+    const { elements, visited } = createHarness({
+        faceVerifyHandler: async () => ({
+            ok: true,
+            status: 200,
+            async json() {
+                return { success: true, code: 'FACE_VERIFIED', message: 'Opening your dashboard…', redirect: '/home' };
+            },
+        }),
+    });
+    elements.get('daScreenMethods').hidden = true;
+
+    elements.get('daContinueFaceBtn').click();
+    await flushMicrotasks();
+
+    assert.deepEqual(visited, ['/home']);
+    assert.equal(elements.get('daScreenMethods').hidden, true);
+    assert.equal(elements.get('daFaceLivenessStatus').textContent, 'Opening your dashboard…');
 });
 
 test('failed faceVerify surfaces error banner and reveals retry button instead of staying stuck', async () => {

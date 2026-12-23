@@ -301,6 +301,10 @@ All 30 real scans on this webcam from 15:24 to 20:18 were then grouped by the br
 
 A screen recording at 20:43 showed the first version of the page light switching off again after less than a second in both recorded scans. It had raised the face from 41 to 153 and from 62 to 169, but the webcam was still set for a dark room, so the face glared briefly and the light was blocked for the rest of the scan. The light now gets two seconds to settle, is softened to 60% and then 35% if the glare stays, and only then switches off. No samples are taken while it is changing, within the same 10 second limit. In that session 1 of 10 finished real scans passed (brightness 106, face 0.30 of the picture width); the refused ones were at 81 to 99.
 
+### Device authorization without a code, 23 December 2026
+
+By the owner's decision, a passed live face check on the device authorization page now signs the student in and opens the dashboard for every student. The SMS, email or recovery code step is skipped. The session stays temporary, the device is not remembered, and each grant is recorded as `device_auth_granted` with method `face`. This leaves the password and the face check as the only protections on an unrecognized device, and most accounts still use the MN3 liveness model. Photo and video tests on a phone camera are still open. Set `DEVICE_AUTH_REQUIRE_CODE=true` to bring the code step back.
+
 ### Limits
 
 - The built-in liveness check cannot reliably stop a moving, bent or dark photo, or a video of the real person. Where that risk matters, configure FaceTec or AWS Face Liveness, or require a second factor (`face_verification_additional_factor`).

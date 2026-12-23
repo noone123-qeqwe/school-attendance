@@ -28,6 +28,13 @@ class BorrowedDeviceAuthorizationTest extends TestCase
 {
     use RefreshDatabase, SignsLoginDeviceChallenges;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The numbered tests below cover the optional code step. The default is tested on its own.
+        config(['device_usage.require_code_after_face' => true]);
+    }
+
     private const PERSONAL_COOKIE = DeviceUsageService::PERSONAL_COOKIE;
 
     private function createSampleJpeg(): string
@@ -242,6 +249,44 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         // Borrowed device was NOT permanently registered under John, and Kevin's device remains intact.
         $this->assertSame(0, AuthorizedLoginDevice::where('user_id', $john->id)->count());
         $this->assertSame(1, AuthorizedLoginDevice::where('user_id', $kevin->id)->count());
+    }
+
+    public function test_a_passed_face_check_opens_the_dashboard_in_a_temporary_session(): void
+    {
+        config(['device_usage.require_code_after_face' => (require config_path('device_usage.php'))['require_code_after_face']]);
+        $john = $this->createEnrolledStudent('John Direct', '2026-1050', 'john.direct@gmail.com', '09170005050', 'JohnPass123!');
+        $this->startBorrowedLogin($john, 'JohnPass123!');
+        $this->get(route('device.auth.show'))->assertOk()
+            ->assertSee('Your dashboard opens when it passes.')
+            ->assertDontSee('One Additional Verification Method');
+
+        $results = [
+            ['match' => true, 'liveness_passed' => false, 'similarity' => 0.82, 'code' => 'LIVENESS_FAILED', 'message' => 'No'],
+            ['match' => true, 'liveness_passed' => true, 'similarity' => 0.82, 'code' => 'MATCH', 'message' => 'Yes'],
+        ];
+        $this->mock(LiveProfileFaceMatcher::class, function (MockInterface $mock) use ($results): void {
+            $mock->shouldReceive('attendanceReady')->andReturn(true);
+            $mock->shouldReceive('verifyAttendance')->twice()->andReturn(...$results);
+        });
+        $scan = function () {
+            $id = (string) $this->postJson(route('device.auth.face.options'))->assertOk()->json('face_challenge.id');
+            $this->travel(4)->seconds();
+
+            return $this->postJson(route('device.auth.face.verify'), ['face_challenge' => $id, 'live_frames' => $this->sampleFrames()]);
+        };
+
+        $scan()->assertUnauthorized()->assertJsonMissingPath('redirect');
+        $this->assertGuest();
+
+        $scan()->assertOk()->assertJsonPath('redirect', route('home'))->assertJsonMissingPath('methods')
+            ->assertCookieExpired(self::PERSONAL_COOKIE)->assertCookieMissing(auth()->getRecallerName());
+        $this->assertAuthenticatedAs($john);
+        $this->assertSame('temporary', session('device_usage.mode'));
+        $this->assertFalse((bool) session('device_usage.remember'));
+        $this->assertNull(session(BorrowedDeviceAuthorizationService::SESSION_KEY));
+        $this->assertSame(0, AuthorizedLoginDevice::where('user_id', $john->id)->count());
+        $this->assertDatabaseHas('device_security_events', ['user_id' => $john->id, 'event_type' => 'device_auth_granted']);
+        $this->get(route('home'))->assertOk()->assertSee('Temporary Session Active');
     }
 
     public function test_01b_borrowed_device_full_authorization_with_email_otp(): void

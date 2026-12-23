@@ -50,7 +50,7 @@
         <ol class="da-stepper" aria-label="Device authorization steps">
             <li id="daStep1" class="{{ $faceVerified ? 'is-done' : 'is-active' }}"><span>1</span>Notice</li>
             <li id="daStep2" class="{{ $faceVerified ? 'is-done' : '' }}"><span>2</span>Face check</li>
-            <li id="daStep3" class="{{ $faceVerified ? 'is-active' : '' }}"><span>3</span>Verify code</li>
+            <li id="daStep3" class="{{ $faceVerified ? 'is-active' : '' }}"><span>3</span>{{ $codeRequired ? 'Verify code' : 'Dashboard' }}</li>
         </ol>
 
         <div class="da-account-pill">
@@ -70,12 +70,14 @@
             <div class="da-info-box">
                 <div class="da-info-item">
                     <i class="bi bi-person-bounding-box" aria-hidden="true"></i>
-                    <span><strong>Step 1 — Mandatory Live Face Verification:</strong> Confirm your identity against your registered facial profile.</span>
+                    <span><strong>{{ $codeRequired ? 'Step 1 — ' : '' }}Mandatory Live Face Verification:</strong> Confirm your identity against your registered facial profile.{{ $codeRequired ? '' : ' Your dashboard opens when it passes.' }}</span>
                 </div>
+                @if($codeRequired)
                 <div class="da-info-item">
                     <i class="bi bi-key" aria-hidden="true"></i>
                     <span><strong>Step 2 — One Additional Verification Method:</strong> Choose SMS OTP, Email OTP, or a single-use Recovery Code belonging to your account.</span>
                 </div>
+                @endif
                 <div class="da-info-item">
                     <i class="bi bi-clock-history" aria-hidden="true"></i>
                     <span><strong>Temporary Access Only:</strong> This borrowed device will not be saved to your account, Remember me stays off, and the device owner’s registration remains unchanged.</span>

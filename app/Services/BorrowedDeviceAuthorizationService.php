@@ -137,6 +137,21 @@ class BorrowedDeviceAuthorizationService
         return $this->methodSummary($user);
     }
 
+    public function requiresCodeAfterFace(): bool
+    {
+        return (bool) config('device_usage.require_code_after_face', false);
+    }
+
+    /**
+     * Sign the student in after the live face check alone. Returns the page they were going to.
+     */
+    public function completeWithFace(Request $request, User $user): string
+    {
+        $this->completeAuthorization($request, $user, 'face');
+
+        return (string) $request->session()->get(self::COMPLETED_SESSION_KEY.'.target_url', route('home'));
+    }
+
     public function cancel(Request $request): void
     {
         $request->session()->forget([self::SESSION_KEY, 'webauthn']);
@@ -626,7 +641,7 @@ class BorrowedDeviceAuthorizationService
     {
         $state = $this->pending($request);
         if (!$state || (int) $state['user_id'] !== (int) $user->getKey() || ($state['face_verified'] ?? false) !== true) {
-            throw new \RuntimeException('Both verification stages must succeed before granting temporary access.');
+            throw new \RuntimeException('The live face check must succeed before granting temporary access.');
         }
 
         $targetUrl = is_string($state['target_url'] ?? null) && $state['target_url'] !== ''
@@ -669,7 +684,9 @@ class BorrowedDeviceAuthorizationService
             $user,
             'device_auth_granted',
             'success',
-            "Temporary access granted on unrecognized device after Live Face Verification + {$methodLabel}.",
+            $method === 'face'
+                ? 'Temporary access granted on unrecognized device after Live Face Verification.'
+                : "Temporary access granted on unrecognized device after Live Face Verification + {$methodLabel}.",
             $method,
             null,
             $request
