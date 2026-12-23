@@ -47,6 +47,8 @@ test('never keeps the wrong side, a tilted photo, a missing face or a short trac
     assert.deepEqual(kept(run(createTurnTracker(['left', 'right']), [null, 0, null, 0])), []);
     const flip = run(createTurnTracker(['left', 'right']), [0, 0, 45, 45, 45, 45, -55, -55, -55, 45, null, null]);
     assert.deepEqual(kept(flip), [1, 2, 3, 4]);
+    const atOnce = run(createTurnTracker(['left', 'right']), [0, 0, 45, 45, 45, -55, -55, null]);
+    assert.deepEqual(kept(atOnce), [1, 2, 3, 4]);
     const stays = run(createTurnTracker(['left', 'right']), [0, 0, 45, 45, 45, 45, null, -45, -45, -45, -45, -45]);
     assert.deepEqual(kept(stays), [1, 2, 3, 4, 11]);
 });

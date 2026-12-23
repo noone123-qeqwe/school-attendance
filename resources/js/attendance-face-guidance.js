@@ -5,7 +5,7 @@ import {
     isLightIssue, measureSurroundings, resolveCaptureLimits, retryDetectionClean, retryLandmarksClean,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
-import { measureOutline } from './face-outline.js';
+import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline } from './face-outline.js';
 import { createTurnArrow, createTurnTracker, isMirroredPreview, turnPoints, turnRules } from './face-head-turn.js';
 export {
     buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis,
@@ -383,6 +383,11 @@ export async function captureSequence({
     let lastEncodeMs = 0;
     let cameraProfile = null;
     const guideTracker = controls?.outline ? createGuideTracker() : null;
+    const sampler = createOutlineSampler({
+        video, outline: controls?.outline, wait: waitWithSignal,
+        detect: image => detector.detectForVideo(image, nextVideoTimestamp()).detections,
+        measure: outlineFrom,
+    });
     const surroundView = document.createElement('canvas');
     let surroundings = null, surroundingsAt = -Infinity, lightIssueAt = null;
     let deliveredFps = null, framesAtStart = null;
@@ -548,9 +553,7 @@ export async function captureSequence({
             const zone = guideTracker?.observe(detections.length === 1 ? detections[0].boundingBox : null,
                 canvas.width, canvas.height, frameLimits, now) || null;
             // The outline shows the detection itself, not the smoothed area used by the checks.
-            controls?.outline?.track(detections.length === 1 ? measureOutline(
-                fullFaceBox(detections[0].boundingBox, canvas.width, canvas.height, frameLimits),
-                detections[0].keypoints, canvas.width, canvas.height) : null, now);
+            controls?.outline?.track(detections.length === 1 ? outlineFrom(detections[0], canvas.width, canvas.height) : null, now);
             const sample = detections.length === 1
                 ? inspectFace(canvas, ctx, detections[0], frameLimits, hysteresis.holdState, zone)
                 : {
@@ -810,13 +813,14 @@ export async function captureSequence({
             // Slow analysis on a busy device is not a stalled camera. Time only the wait for new frames.
             lastVideoAt = performance.now();
             const delay = interval - (lastVideoAt - now);
-            await waitWithSignal(quick ? Math.max(16, Math.ceil(delay)) : Math.max(40, delay), signal);
+            await sampler.rest(quick ? Math.max(16, Math.ceil(delay)) : Math.max(40, delay), signal);
         }
         if (performance.now() >= deadline) throw new Error('The camera check expired. Try again.');
         if (timing) timing.completed = true;
         return frames;
     } finally {
         lighting?.observeFace?.();
+        sampler.dispose();
         controls?.dispose();
         if (timing) diagnostics.record({ ...timing, captureMs: performance.now() - start });
         if (guidanceDetector !== detector) {
@@ -829,6 +833,10 @@ export async function captureSequence({
     }
 }
 
+function outlineFrom({ boundingBox, keypoints }, width, height) {
+    return measureOutline(fullFaceBox(boundingBox, width, height, captureQuality), keypoints, width, height);
+}
+
 // Extra step on an unrecognized device, after the five frontal samples and before the camera closes.
 // Returns one frontal picture and up to three of each requested turn. The server checks them again.
 export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn, startedAt, onGuide, onProgress }) {
@@ -839,7 +847,18 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
     if (!ctx) throw new Error('Camera capture is unavailable. Use another verification method.');
     const limits = resolveCaptureLimits(captureQuality, { livenessMode: true });
     const tracker = createTurnTracker(turns);
-    const arrow = createTurnArrow(video, isMirroredPreview(video));
+    const mirrored = isMirroredPreview(video);
+    const arrow = createTurnArrow(video, mirrored);
+    // The outline uses the plain face detector, which keeps hold of a face through much wider turns.
+    const detector = await acquireDetector();
+    signal.throwIfAborted();
+    const outline = canShowOutline() ? createFaceOutline(video, mirrored) : null;
+    const sampler = createOutlineSampler({
+        video, outline, wait: waitWithSignal,
+        detect: image => detector.detectForVideo(image, nextVideoTimestamp()).detections,
+        measure: outlineFrom,
+    });
+    let turned = 0;
     const ticketEnd = startedAt + Number(expiresIn) * 1000 - 6000;
     const copies = [];
     let front = null, previousTime = -1, stepAt = performance.now();
@@ -867,6 +886,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
                 continue;
             }
             previousTime = video.currentTime;
+            sampler.look();
             drawPreview(video, canvas, ctx, limits);
             const step = tracker.observe(turnPoints(landmarker.detect(canvas), canvas.width, canvas.height));
             if (step.keep && step.turn < 0) {
@@ -878,6 +898,12 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
                 stepAt = performance.now();
                 onProgress?.(step.turn + 1, turns.length);
             }
+            // The arms grow with the turn itself and meet when both sides are done.
+            if (step.turn >= 0) {
+                const reached = step.finished ? 1 : step.keep ? .95 : step.amount;
+                if (reached !== null) turned = Math.max(step.turn / turns.length, (step.turn + reached) / turns.length);
+            }
+            outline?.show(step.state === 'invalid' ? 'invalid' : 'valid', turned);
             // Point to the next side at once, without waiting for another picture.
             arrow.point(step.finished ? turns[step.turn + 1] : step.side || (front ? turns[0] : null));
             onGuide?.(step.finished && turns[step.turn + 1] ? `Now turn to the ${turns[step.turn + 1]}.` : step.message, step.state);
@@ -901,6 +927,8 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
         return encoded;
     } finally {
         arrow.dispose();
+        sampler.dispose();
+        outline?.dispose();
         copies.forEach(image => { image.width = 0; });
         canvas.width = 0;
     }

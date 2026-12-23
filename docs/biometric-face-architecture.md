@@ -137,6 +137,7 @@ All local camera flows (registration, login, attendance, borrowed device, peer c
 - **Camera:** `preferSmoothVideo()` steps an HD camera running below 20 fps down to 640 x 480 once, before the preview
   starts. Delivered frame rate is then measured, because the advertised rate is often wrong.
 - **Outline:** `resources/js/face-outline.js` draws rounded corner brackets around the detected face. They tilt and turn
+- **Outline tracking:** between quality checks the outline runs the face detector on a 320 px copy, about 30 times a second, and also during head turns. It never feeds the checks and stops itself on a device where one look takes over 28 ms. Simulated on two recorded videos of the user's head turns, the average position error fell from 6% to 4-5% of the face size and the turn error by 36-55%.
   with the head, close in when the checks pass, grow along a faint full frame with each captured sample, and fade out
   when no single face is found. `createFaceFollower()` estimates the position between detections: noise barely moves the
   frame, real movement is followed and predicted for at most 120 ms. They show the raw detection and the state from the

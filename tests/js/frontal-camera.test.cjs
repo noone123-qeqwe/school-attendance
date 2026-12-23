@@ -1084,10 +1084,12 @@ test('the frame turns with the head, and the side turned away gets shorter', () 
     assert.equal(context.placeOutline(face, view, true).turn, -context.placeOutline(face, view, false).turn);
     const sides = turned => {
         const n = context.bracketPath({ x: 0, y: 0, rx: 50, ry: 80, tilt: 0, turn: turned }, 0).match(/-?[\d.]+ -?[\d.]+/g).map(p => p.split(' ').map(Number));
+        const edge = Math.max(...n.map(([x]) => x));
         const height = side => Math.max(...n.filter(([x]) => Math.abs(x - side) < .2).map(([, y]) => y));
-        return [height(-50), height(50)];
+        return [height(-edge), height(edge), edge];
     };
-    const [left, right] = sides(1), [evenLeft, evenRight] = sides(0);
+    const [left, right, turnedWidth] = sides(1), [evenLeft, evenRight, width] = sides(0);
+    assert.ok(turnedWidth < width, 'a turned frame is narrower');
     assert.equal(evenLeft, evenRight);
     assert.ok(right < evenRight && left > evenLeft);
 });
@@ -1108,10 +1110,39 @@ test('the frame rests on a still face and keeps up with a moving one', () => {
     for (let i = 0; i < 30; i++) moving.see(face(.2 + i * .01), i * 66);
     const last = 29 * 66, seen = .2 + 29 * .01;
     assert.ok(Math.abs(moving.where(last).cx - seen) < .003);
-    assert.ok(Math.abs(moving.where(last + 33).cx - (seen + .005)) < .003, 'it moves on between detections');
+    const ahead = moving.where(last + 33).cx - moving.where(last).cx;
+    assert.ok(ahead > .001 && ahead < .006, 'it moves on between detections: ' + ahead);
     assert.equal(moving.moving(last), true);
-    assert.equal(moving.where(last + 5000).cx, moving.where(last + 120).cx, 'it never runs far ahead of the last detection');
+    assert.equal(moving.where(last + 5000).cx, moving.where(last + 70).cx, 'it never runs far ahead of the last detection');
     assert.equal(moving.moving(last + 5000), false);
     moving.reset();
     assert.equal(moving.where(last), null);
+});
+
+test('the outline is followed between checks, never cleared by a miss, and stops on a slow device', async () => {
+    const { context } = camera();
+    let clock = 0, takes = 5, found = [{}], tracked = 0;
+    context.performance.now = () => clock;
+    const video = { readyState: 4, currentTime: 0, videoWidth: 1280, videoHeight: 720 };
+    const make = () => context.createOutlineSampler({
+        video, outline: { track: face => { assert.ok(face); tracked++; } }, measure: () => ({ cx: .5 }),
+        detect: view => { assert.equal(view.width, 320); assert.equal(view.height, 180); clock += takes; return found; },
+        wait: async ms => { clock += ms; video.currentTime += .033; },
+    });
+    let sampler = make();
+    await sampler.rest(200);
+    assert.ok(tracked >= 4 && clock >= 200 && clock < 215, tracked + ' looks in ' + clock);
+    found = []; tracked = 0;
+    await sampler.rest(200);
+    assert.equal(tracked, 0);
+    sampler.dispose();
+    found = [{}]; takes = 60; tracked = 0;
+    sampler = make();
+    for (let i = 0; i < 12; i++) await sampler.rest(400);
+    const before = tracked;
+    await sampler.rest(400);
+    assert.equal(tracked, before, 'it gave up');
+    const start = clock;
+    await context.createOutlineSampler({ video, outline: null, wait: async ms => { clock += ms; } }).rest(50);
+    assert.equal(clock - start, 50);
 });

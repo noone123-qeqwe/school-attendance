@@ -6,8 +6,9 @@
 const margin = { x: 1.14, y: 1.2, lift: .12 };
 // The frame sits a little wider until the face is ready, then closes in.
 const relaxed = 1.07;
-const lostMs = 350;
-const glideMs = 40;
+// A fast turn often hides the face for a moment. Wait it out instead of blinking.
+const lostMs = 500;
+const glideMs = 18;
 const settleMs = 150;
 // The frame arrives slightly large and closes in, so the eye catches where the face was found.
 const arriving = 1.2;
@@ -18,8 +19,9 @@ const tracked = ['cx', 'cy', 'rx', 'ry', 'tilt', 'turn'];
  * Estimates where the face is between detections, which arrive far less often than screen
  * frames. Small misses are mostly detector noise and barely move it, so the frame rests on a
  * still face. Large misses are real movement: it catches up and learns the speed.
+ * Tuned on recorded head turns, see docs/biometric-face-architecture.md.
  */
-export function createFaceFollower({ rest = .2, chase = .8, chaseAt = .08, learn = .5, maxAheadMs = 120 } = {}) {
+export function createFaceFollower({ rest = .12, chase = 1, chaseAt = .08, learn = .15, maxAheadMs = 70 } = {}) {
     let at = null, speed = null, time = 0;
     // Miss sizes are compared with the face, so near and far faces behave the same.
     const unit = key => key === 'cx' || key === 'rx' ? at.rx : key === 'cy' || key === 'ry' ? at.ry : 1;
@@ -32,9 +34,9 @@ export function createFaceFollower({ rest = .2, chase = .8, chaseAt = .08, learn
                 const dt = Math.max(1, Math.min(250, now - time)), next = {};
                 for (const key of tracked) {
                     const guess = at[key] + speed[key] * dt, miss = face[key] - guess;
-                    const real = Math.min(1, Math.abs(miss) / unit(key) / chaseAt);
+                    const real = Math.min(1, Math.abs(miss) / unit(key) / chaseAt) ** 1.6;
                     next[key] = guess + miss * (rest + (chase - rest) * real);
-                    speed[key] = speed[key] * .88 + miss / dt * (learn * real + .06);
+                    speed[key] = speed[key] * .8 + miss / dt * real * learn * Math.max(1, Math.min(3, dt / 33));
                 }
                 at = next;
             }
@@ -72,6 +74,8 @@ export function measureOutline(bounds, points, width, height) {
             const side = ((nose.x - (left.x + right.x) / 2) * width * dx + (nose.y - (left.y + right.y) / 2) * height * dy)
                 / (dx * dx + dy * dy);
             turn = Math.max(-1, Math.min(1, side * 2));
+            // Seen from the side the eyes are close together, which exaggerates their slope.
+            tilt *= 1 - .8 * turn * turn;
         }
     }
     return { cx: bounds.cx, cy: bounds.cy - bounds.ry * margin.lift, rx: bounds.rx * margin.x, ry: bounds.ry * margin.y, tilt, turn };
@@ -82,24 +86,27 @@ export function placeOutline(face, view, mirrored) {
     const scale = Math.min(view.clientWidth / view.videoWidth, view.clientHeight / view.videoHeight);
     const w = view.videoWidth * scale, h = view.videoHeight * scale;
     if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return null;
+    const turn = (mirrored ? -1 : 1) * (face.turn || 0);
     return {
-        x: (view.offsetLeft || 0) + view.clientWidth / 2 + (face.cx - .5) * w * (mirrored ? -1 : 1),
+        // The detector finds the front of the face. On a turned head the rest of it is behind that.
+        x: (view.offsetLeft || 0) + view.clientWidth / 2 + (face.cx - .5) * w * (mirrored ? -1 : 1) - turn * face.rx * w * .16,
         y: (view.offsetTop || 0) + view.clientHeight / 2 + (face.cy - .5) * h,
         rx: face.rx * w, ry: face.ry * h, tilt: mirrored ? -face.tilt : face.tilt,
-        turn: (mirrored ? -1 : 1) * (face.turn || 0),
+        turn,
     };
 }
 
 /**
- * Four rounded corners around the head. They lean with it, and the side turned away gets
- * shorter, like a card held in front of the face. `closed` (0 to 1) grows the arms along the
+ * Four rounded corners around the head. They lean with it. As it turns, the frame gets narrower
+ * and the side turned away shorter, like a card held in front of the face. `closed` (0 to 1) grows the arms along the
  * sides until they meet.
  */
 export function bracketPath({ x, y, rx, ry, tilt, turn = 0 }, closed = 0) {
     const cos = Math.cos(tilt), sin = Math.sin(tilt);
-    const lean = Math.max(-1, Math.min(1, turn)) * .16;
-    const at = (u, side) => {
-        const v = side * (1 - lean * u / rx);
+    const side3d = Math.max(-1, Math.min(1, turn));
+    const lean = side3d * .15, narrow = 1 - .06 * side3d * side3d;
+    const at = (along, side) => {
+        const u = along * narrow, v = side * (1 - lean * along / rx);
         return (x + u * cos - v * sin).toFixed(1) + ' ' + (y + u * sin + v * cos).toFixed(1);
     };
     const corner = rx * .42, bend = corner * .45;
@@ -109,6 +116,54 @@ export function bracketPath({ x, y, rx, ry, tilt, turn = 0 }, closed = 0) {
         + 'L' + at(h * rx, v * (ry - corner))
         + 'C' + [at(h * rx, v * (ry - bend)), at(h * (rx - bend), v * ry), at(h * (rx - corner), v * ry)].join(' ')
         + 'L' + at(h * (rx - corner - armX), v * ry)).join('');
+}
+
+// Older WebViews cannot hide the page's own oval, so they keep it instead of the outline.
+export function canShowOutline() {
+    return typeof CSS !== 'undefined' && Boolean(CSS.supports?.('translate', '1px 1px'));
+}
+
+/**
+ * Keeps the outline on the face between the slower quality checks. It runs the face detector on a
+ * small copy of the picture, about 30 times a second, and only moves the outline: nothing it finds
+ * reaches the checks. It stops by itself on a device where a look takes too long.
+ */
+export function createOutlineSampler({ video, outline, detect, measure, wait, tooSlowMs = 28, stepMs = 33 }) {
+    const view = document.createElement('canvas');
+    const ctx = view.getContext('2d');
+    let cost = 8, looks = 0, off = !outline || !ctx, lastTime = -1;
+    function look() {
+        if (off || video.readyState < 2 || video.currentTime === lastTime) return;
+        lastTime = video.currentTime;
+        const { videoWidth: w, videoHeight: h } = video, scale = 320 / Math.max(w, h);
+        if (!(scale > 0) || !Number.isFinite(scale)) return;
+        const width = Math.round(w * scale), height = Math.round(h * scale);
+        if (view.width !== width || view.height !== height) { view.width = width; view.height = height; }
+        const started = performance.now();
+        try {
+            ctx.drawImage(video, 0, 0, width, height);
+            const found = detect(view);
+            // A miss here is not proof that the face left. The full check decides that.
+            if (found?.length === 1) outline.track(measure(found[0], width, height), started);
+        } catch (_) { off = true; return; }
+        // The first look includes one-time setup.
+        if (looks++) cost += (performance.now() - started - cost) * .2;
+        if (looks > 5 && cost > tooSlowMs) off = true;
+    }
+    return {
+        look,
+        /** Waits like `wait(ms)`, and keeps the outline moving meanwhile. */
+        async rest(ms, signal) {
+            const end = performance.now() + ms;
+            for (;;) {
+                const left = end - performance.now();
+                if (off || left < stepMs + cost) return wait(Math.max(0, left), signal);
+                await wait(stepMs - Math.min(cost, stepMs / 2), signal);
+                look();
+            }
+        },
+        dispose() { off = true; view.width = 0; },
+    };
 }
 
 export function createFaceOutline(video, mirrored) {

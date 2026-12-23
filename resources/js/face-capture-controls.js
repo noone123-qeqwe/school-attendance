@@ -1,6 +1,6 @@
 // Shared by account enrollment, login, attendance and local peer verification.
 import { getOvalBounds } from './face-capture-quality.js';
-import { createFaceOutline } from './face-outline.js';
+import { canShowOutline, createFaceOutline } from './face-outline.js';
 
 export function createCaptureControls(after, video, { allowManual = true } = {}) {
     if (!after) return null;
@@ -35,7 +35,7 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
     const box = video.parentElement;
     // Older WebViews cannot hide the page's own oval (see face-sample-controls.css). They keep
     // it centred at the size used for validation. Everyone else gets the outline.
-    const canFollow = typeof CSS !== 'undefined' && Boolean(CSS.supports?.('translate', '1px 1px'));
+    const canFollow = canShowOutline();
     const mirrored = typeof getComputedStyle === 'function'
         && /^matrix(3d)?\(\s*-/.test(getComputedStyle(video).transform || '');
     const fitOval = () => {

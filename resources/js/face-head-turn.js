@@ -52,7 +52,7 @@ export function noseShift(front, turned) {
  */
 export function createTurnTracker(turns, rules = turnRules) {
     let front = null, steady = 0, step = 0, taken = 0, sure = 0, toward = null, flipped = false, across = 0;
-    const finish = () => { step++; taken = sure = 0; toward = toward === null ? null : -toward; };
+    const finish = () => { step++; taken = sure = 0; toward = toward === null ? null : -toward; flipped = toward !== null && toward <= -rules.reach; across = 0; };
     return {
         done: () => step >= turns.length,
         observe(points) {
@@ -80,8 +80,9 @@ export function createTurnTracker(turns, rules = turnRules) {
             const message = moving ? 'Good.'
                 : seen && toward <= -rules.reach ? `Other way. Turn to the ${side}.`
                 : seen ? `Turn your head to the ${side}.` : 'Come back into the picture.';
+            const amount = !seen ? null : Math.max(0, Math.min(1, toward / rules.reach));
             if (finished) finish();
-            return { keep, turn, side, finished, state: moving ? 'valid' : seen ? 'adjust' : 'invalid', message };
+            return { keep, turn, side, finished, amount, state: moving ? 'valid' : seen ? 'adjust' : 'invalid', message };
         },
     };
 }
