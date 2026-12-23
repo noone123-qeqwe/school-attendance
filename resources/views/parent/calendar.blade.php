@@ -116,7 +116,7 @@
                                 <span class="pf-cal-leaf-day" id="pfLeafDay">{{ $initialSelected->format('d') }}</span>
                             </div>
                             <div style="min-width:0;">
-                                <div class="pf-inspector-date" id="daySummaryTitle">{{ $initialSelected->format('l, M j, Y') }}</div>
+                                <div class="pf-inspector-date" id="daySummaryTitle">{{ $initialSelected->format('l, M j') }}</div>
                                 <div class="pf-inspector-student" id="pfInspectorSub">{{ $selectedChild?->name }}</div>
                             </div>
                         </div>
@@ -378,7 +378,7 @@ function scalRenderDay(dateStr) {
     if (leafMon) leafMon.textContent = SHORT_MONTHS[dateObj.getMonth()];
     if (leafDay) leafDay.textContent = String(dateObj.getDate()).padStart(2, '0');
     if (titleEl) {
-        titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+        titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     }
     if (subEl) {
         const childName = @json($selectedChild?->name ?? '');

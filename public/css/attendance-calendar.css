@@ -70,124 +70,198 @@
 /* ── Calendar beside the selected day ──────────────────────────────────── */
 .ac-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 20px; align-items: start; }
 .ac-board > * { min-width: 0; }
-.ac-wd { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.ac-wd { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; margin-bottom: 8px; }
 .ac-wd > span { padding-left: 12px; font-size: 12.5px; font-weight: 600; color: var(--oc-text-muted); }
 .ac-wd > span:first-child { color: var(--oc-danger); }
 .ac-today[aria-disabled="true"] { opacity: .5; cursor: default; }
 
-#scalGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 
-/* ── Day tiles, the same for every role ────────────────────────────────────
-   A tile takes the colour of what happened that day, so empty days recede.
-   Today is filled; the selected day is ringed. ──────────────────────────── */
-.tf-cal-cell.has-holiday { --ac: var(--oc-teal); --ac-bg: var(--oc-teal-bg); }
-.tf-cal-cell.has-exam { --ac: var(--oc-accent-bright); --ac-bg: var(--oc-brand-pill-bg); }
-.tf-cal-cell.has-school_event { --ac: var(--oc-violet); --ac-bg: var(--oc-violet-bg); }
-.tf-cal-cell.has-meeting { --ac: var(--oc-amber-text); --ac-bg: var(--oc-amber-bg); }
-.tf-cal-cell.has-class { --ac: var(--oc-sky); --ac-bg: var(--oc-sky-bg); }
-.af-cal-tile.has-type-national { --ac-bg: rgba(240, 113, 132, .14); }
-.af-cal-tile.has-type-local { --ac-bg: rgba(245, 185, 76, .14); }
-.af-cal-tile.has-type-school { --ac-bg: rgba(216, 190, 196, .14); }
-.af-cal-tile.has-type-no_class { --ac-bg: rgba(167, 139, 250, .15); }
-.af-cal-tile.has-type-announcement { --ac-bg: rgba(96, 178, 240, .14); }
-.af-cal-tile.has-type-school_event { --ac-bg: rgba(52, 211, 153, .14); }
-
+/* ── Month grid, the same for every role ───────────────────────────────────
+   One sheet with thin lines, so the only colour in it is what happened. ─── */
+:is(#scalGrid, #tfCalendarApp .tf-cal-grid, #holidayCalendarPage .af-cal-grid) {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: minmax(112px, 1fr);
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--oc-border);
+    border-radius: 12px;
+    background: var(--oc-border);
+}
 :is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile) {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 7px;
+    justify-content: flex-start;
+    gap: 6px;
     width: 100%;
     min-width: 0;
     height: auto;
-    min-height: 108px;
+    min-height: 0;
     margin: 0;
-    padding: 9px;
-    overflow: hidden;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    background: var(--oc-surface-2);
-    box-shadow: none;
-    color: var(--oc-text);
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease;
-}
-:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile):is(.sunday, .saturday, .is-sunday, .is-saturday) { border-color: var(--oc-border); background: transparent; }
-:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile):is(.has-marks, .has-event, .has-holiday, .has-exam, .has-school_event, .has-meeting, .has-class) { border-color: transparent; background: var(--ac-bg); }
-:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile):hover { border-color: var(--oc-border-strong); }
-:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile):focus-visible { outline: 2px solid var(--oc-accent-bright); outline-offset: 2px; }
-:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile).is-outside { border-color: transparent; background: transparent; opacity: 1; }
-:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile).is-outside:hover { border-color: var(--oc-border); }
-#scalGrid .scal-tile.today, #tfCalendarApp .tf-cal-cell.is-today, #holidayCalendarPage .af-cal-tile.today { border-color: var(--oc-border-accent); background: var(--oc-brand-grad) !important; box-shadow: none; }
-#scalGrid .scal-tile:is(.is-selected, .is-selected-day), #tfCalendarApp .tf-cal-cell.is-selected.is-selected { border-color: var(--oc-accent-bright); box-shadow: inset 0 0 0 1px var(--oc-accent-bright); }
-
-/* The number */
-:is(#scalGrid .scal-head, #tfCalendarApp .tf-cal-cell-top, #holidayCalendarPage .af-cal-tile-head) { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 7px; width: 100%; min-height: 26px; }
-:is(#scalGrid .scal-num, #tfCalendarApp .tf-cal-num, #holidayCalendarPage .af-cal-day-num) { min-width: 0; padding: 0 0 0 2px; font-size: 15px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-#scalGrid .scal-tile.sunday:not(.is-outside, .today) .scal-num, #tfCalendarApp .tf-cal-cell.is-sunday:not(.is-outside, .is-today) .tf-cal-num, #tfCalendarApp .tf-cal-wd.is-sun { color: var(--oc-danger); }
-#scalGrid .scal-tile.is-outside .scal-num, #tfCalendarApp .tf-cal-cell.is-outside .tf-cal-num, #holidayCalendarPage .af-cal-tile.is-outside .af-cal-day-num { color: var(--oc-text-muted) !important; font-weight: 500; opacity: .5; }
-#scalGrid .scal-tile.today .scal-num, #tfCalendarApp .tf-cal-cell.is-today .tf-cal-num, #holidayCalendarPage .af-cal-tile.today .af-cal-day-num {
-    display: inline-grid;
-    place-items: center;
-    min-width: 26px;
-    height: 26px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: var(--oc-cta-bg);
-    box-shadow: none;
-    color: var(--oc-cta-text);
-    font-size: 14px;
-    font-weight: 700;
-}
-:is(#scalGrid .scal-today-tag, #tfCalendarApp .tf-cal-today-tag, #holidayCalendarPage .af-cal-today-pill) { padding: 0; border: 0; background: none; color: var(--oc-text); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-
-/* What is on: the full name when it is alone; one line and a coloured dot each when the day is shared. */
-#scalGrid .scal-marks { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; min-height: 0; }
-:is(#tfCalendarApp .tf-cal-chips, #holidayCalendarPage .af-cal-pills-stack) { gap: 4px; }
-:is(#scalGrid .scal-chip, #tfCalendarApp .tf-cal-chip, #holidayCalendarPage .af-cal-tile-pill):not([hidden]) {
-    position: relative;
-    display: -webkit-box;
-    flex: none;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    padding: 0 0 0 2px;
+    padding: 8px 6px;
     overflow: hidden;
     border: 0;
     border-radius: 0;
-    background: none;
+    background: var(--oc-surface-2);
+    box-shadow: none;
     color: var(--oc-text);
+    opacity: 1;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile):is(.sunday, .saturday, .is-sunday, .is-saturday) { background: var(--oc-surface); }
+:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile).is-outside { background: var(--oc-sidebar); }
+:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile):hover { background: var(--oc-surface-3); }
+:is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile):focus-visible { outline: 2px solid var(--oc-accent-bright); outline-offset: -4px; box-shadow: none; }
+#holidayCalendarPage .af-cal-tile.is-filtered-out > * { opacity: .38; }
+
+/* Today keeps the cream number; the selected day is ringed. */
+#scalGrid .scal-tile.today, #tfCalendarApp .tf-cal-cell.is-today, #holidayCalendarPage .af-cal-tile.today { background: var(--oc-surface-3) !important; box-shadow: none; }
+#scalGrid .scal-tile:is(.is-selected, .is-selected-day)::after, #tfCalendarApp .tf-cal-cell.is-selected::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: 2;
+    border: 2px solid var(--oc-accent);
+    border-radius: 9px;
+    pointer-events: none;
+}
+
+/* The number */
+:is(#scalGrid .scal-head, #tfCalendarApp .tf-cal-cell-top, #holidayCalendarPage .af-cal-tile-head) { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 6px; width: 100%; min-height: 28px; }
+:is(#scalGrid .scal-num, #tfCalendarApp .tf-cal-num, #holidayCalendarPage .af-cal-day-num) {
+    display: inline-grid;
+    place-items: center;
+    min-width: 0;
+    height: 28px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: none;
+    box-shadow: none;
+    color: var(--oc-text);
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+#scalGrid .scal-tile.sunday .scal-num, #tfCalendarApp .tf-cal-cell.is-sunday .tf-cal-num, #holidayCalendarPage .af-cal-tile.sunday .af-cal-day-num, #tfCalendarApp .tf-cal-wd.is-sun { color: var(--oc-danger); }
+#scalGrid .scal-tile.is-outside .scal-num, #tfCalendarApp .tf-cal-cell.is-outside .tf-cal-num, #holidayCalendarPage .af-cal-tile.is-outside .af-cal-day-num { color: var(--oc-text-muted) !important; font-weight: 500; opacity: .55; }
+#scalGrid .scal-tile.today .scal-num, #tfCalendarApp .tf-cal-cell.is-today .tf-cal-num, #holidayCalendarPage .af-cal-tile.today .af-cal-day-num { min-width: 28px; padding: 0 4px; background: var(--oc-cta-bg); color: var(--oc-cta-text) !important; font-size: 14px; font-weight: 700; }
+:is(#scalGrid .scal-today-tag, #tfCalendarApp .tf-cal-today-tag, #holidayCalendarPage .af-cal-today-pill) { padding: 0; border: 0; background: none; color: var(--oc-text); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+/* What happened, in words. Solid labels are the ones to act on: absent, late, exam. */
+:is(#scalGrid .scal-marks, #tfCalendarApp .tf-cal-chips, #holidayCalendarPage .af-cal-pills-stack) { display: flex; flex-direction: column; gap: 3px; width: 100%; min-width: 0; }
+:is(#scalGrid .scal-chip, #tfCalendarApp .tf-cal-chip, #holidayCalendarPage .af-cal-tile-pill):not([hidden]) {
+    display: -webkit-box;
+    flex: none;
+    width: 100%;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    padding: 3px 7px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 6px;
+    background: var(--ac-bg);
+    color: var(--ac);
     font-size: 12px;
     font-weight: 600;
     line-height: 1.32;
     overflow-wrap: break-word;
     white-space: normal;
 }
-#scalGrid .scal-marks:has(.scal-note) .scal-chip:not([hidden]),
-#tfCalendarApp .tf-cal-chips:has(> :nth-child(2)) .tf-cal-chip:not([hidden]),
-#holidayCalendarPage .af-cal-pills-stack:has(> .af-cal-tile-pill:nth-child(2)) .af-cal-tile-pill:not([hidden]) { -webkit-line-clamp: 1; padding-left: 13px; overflow-wrap: anywhere; }
-#scalGrid .scal-marks:has(.scal-note) .scal-chip::before,
-#tfCalendarApp .tf-cal-chips:has(> :nth-child(2)) .tf-cal-chip::before,
-#holidayCalendarPage .af-cal-pills-stack:has(> .af-cal-tile-pill:nth-child(2)) .af-cal-tile-pill::before { content: ""; position: absolute; top: .34em; left: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--ac); }
-.tf-cal-chip.is-holiday { --ac: var(--oc-teal); }
-.tf-cal-chip.is-exam { --ac: var(--oc-accent-bright); }
-.tf-cal-chip.is-school_event { --ac: var(--oc-violet); }
-.tf-cal-chip.is-meeting { --ac: var(--oc-amber-text); }
-.tf-cal-chip.is-class { --ac: var(--oc-sky); }
-.af-cal-tile-pill { --ac: #F07184; }
-.af-cal-tile-pill.t-local { --ac: #F5B94C; }
-.af-cal-tile-pill.t-school { --ac: #D8BEC4; }
-.af-cal-tile-pill.t-no_class { --ac: #B49BFC; }
-.af-cal-tile-pill.t-announcement { --ac: #60B2F0; }
-.af-cal-tile-pill.t-school_event { --ac: #34D399; }
+:is(#scalGrid .scal-chip, #tfCalendarApp .tf-cal-chip, #holidayCalendarPage .af-cal-tile-pill):is(.is-absent, .is-late, .is-exam) { background: var(--ac); color: var(--oc-cta-text); }
+/* A shared day gives each entry one line. */
+:is(#scalGrid .scal-marks, #tfCalendarApp .tf-cal-chips):has(> :nth-child(2)) > :is(.scal-chip, .tf-cal-chip),
+#holidayCalendarPage .af-cal-pills-stack:has(> .af-cal-tile-pill:nth-child(2)) .af-cal-tile-pill:not([hidden]) { display: block; text-overflow: ellipsis; white-space: nowrap; }
+.tf-cal-chip.is-holiday { --ac: var(--oc-teal); --ac-bg: var(--oc-teal-bg); }
+.tf-cal-chip.is-school_event { --ac: var(--oc-violet); --ac-bg: var(--oc-violet-bg); }
+.tf-cal-chip.is-meeting { --ac: var(--oc-amber-text); --ac-bg: var(--oc-amber-bg); }
+.tf-cal-chip.is-class { --ac: var(--oc-sky); --ac-bg: var(--oc-sky-bg); }
+.af-cal-tile-pill { --ac: #F07184; --ac-bg: rgba(240, 113, 132, .15); }
+.af-cal-tile-pill.t-local { --ac: #F5B94C; --ac-bg: rgba(245, 185, 76, .15); }
+.af-cal-tile-pill.t-school { --ac: #D8BEC4; --ac-bg: rgba(216, 190, 196, .15); }
+.af-cal-tile-pill.t-no_class { --ac: #B49BFC; --ac-bg: rgba(167, 139, 250, .16); }
+.af-cal-tile-pill.t-announcement { --ac: #60B2F0; --ac-bg: rgba(96, 178, 240, .15); }
+.af-cal-tile-pill.t-school_event { --ac: #34D399; --ac-bg: rgba(52, 211, 153, .15); }
 
-/* Classes: the day's result in words over one bar, split per class. */
-#scalGrid .scal-note { margin-top: auto; padding-left: 2px; overflow: hidden; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; color: var(--ac); }
-#scalGrid .scal-tile.today .scal-note { color: var(--oc-text); }
-#scalGrid .scal-bars { display: flex; flex: none; gap: 3px; }
-#scalGrid .scal-bars > span { flex: 1 1 0; height: 6px; border-radius: 3px; background: var(--ac); }
+/* Beside an absence or a late, "present" steps back to plain text. */
+#scalGrid .scal-chip.is-present:not(:only-child) { background: none; }
 
-.scal-nav-title, .pf-cal-month-title, #tfCalendarApp .tf-cal-month-title { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+/* ── Month header ──────────────────────────────────────────────────────── */
+:is(.scal-nav, .pf-cal-nav) { padding: 16px 16px 14px; }
+:is(.scal-nav-title, .pf-cal-month-title, #tfCalendarApp .tf-cal-month-title, #holidayCalendarPage .af-cal-month-title) { font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
+:is(.scal-nav-arrows, .pf-cal-nav-arrows, #tfCalendarApp .tf-cal-nav-arrows) { gap: 2px; padding: 3px; border-radius: 11px; }
+:is(.scal-nav-btn, .pf-cal-nav-btn, #tfCalendarApp .tf-cal-nav-btn) { width: 34px; height: 32px; border-radius: 8px; color: var(--oc-text); }
+:is(.scal-nav-today, .pf-cal-nav-today, #tfCalendarApp .tf-cal-nav-today) { height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; }
+
+/* ── Beside the grid: the selected day, then the dates of the month ─────── */
+:is(.sf-cal-inspector-title, .pf-inspector-date, #tfCalendarApp .tf-cal-agenda-title) { font-size: 15px; }
+:is(.sf-cal-inspector-sub, .pf-inspector-student) { font-size: 12.5px; }
+:is(.sf-cal-event-item, .pf-inspector-event, #tfCalendarApp .tf-cal-agenda-item):is(div) { align-items: center; border: 1px solid var(--oc-border); border-radius: 11px; background: var(--oc-surface-2); }
+#tfCalendarApp .tf-cal-agenda-item:is(div) { align-items: stretch; }
+:is(.sf-cal-upcoming-head, .pf-inspector-upcoming-head) { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--oc-text); }
+:is(.sf-cal-upcoming-head, .pf-inspector-upcoming-head) > :last-child { font-family: inherit; font-weight: 500; color: var(--oc-text-muted); }
+
+.tf-cal-upcoming-row.is-school_event { --ac: var(--oc-violet); }
+.tf-cal-upcoming-row.is-meeting { --ac: var(--oc-amber-text); }
+.tf-cal-upcoming-row.is-class { --ac: var(--oc-sky); }
+.af-cal-agenda-item { --ac: #F07184; }
+.af-cal-agenda-item.t-local { --ac: #F5B94C; }
+.af-cal-agenda-item.t-school { --ac: #D8BEC4; }
+.af-cal-agenda-item.t-no_class { --ac: #B49BFC; }
+.af-cal-agenda-item.t-announcement { --ac: #60B2F0; }
+.af-cal-agenda-item.t-school_event { --ac: #34D399; }
+
+:is(.sf-cal-upcoming-list, .pf-inspector-upcoming-list, #tfCalendarApp .tf-cal-upcoming-list, #holidayCalendarPage .af-cal-agenda-list) { gap: 0; margin-inline: -8px; }
+#tfCalendarApp .tf-cal-upcoming-list { max-height: 520px; margin-inline: 0; padding: 6px 8px 8px; }
+#holidayCalendarPage .af-cal-agenda-list { grid-template-columns: minmax(0, 1fr); }
+:is(.sf-cal-upcoming-btn, .pf-inspector-upcoming-btn, .tf-cal-upcoming-row, .af-cal-agenda-item):is(button, a):not([hidden]) {
+    display: grid;
+    flex: none;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 8px;
+    border: 0;
+    border-top: 1px solid var(--oc-border);
+    border-radius: 0;
+    background: none;
+    color: var(--oc-text);
+    text-align: left;
+}
+:is(.sf-cal-upcoming-btn, .pf-inspector-upcoming-btn, .tf-cal-upcoming-row):is(button):first-child, #holidayCalendarPage .af-cal-agenda-item:first-child { border-top-color: transparent; }
+:is(.sf-cal-upcoming-btn, .pf-inspector-upcoming-btn, .tf-cal-upcoming-row, .af-cal-agenda-item):is(button, a):is(:hover, .is-active) { border-color: transparent; border-radius: 9px; background: var(--oc-surface-3); }
+:is(.sf-cal-upcoming-btn, .pf-inspector-upcoming-btn, .tf-cal-upcoming-row, .af-cal-agenda-item):is(button, a):is(:hover, .is-active) + :is(button, a) { border-top-color: transparent; }
+:is(.sf-cal-upcoming-btn, .pf-inspector-upcoming-btn, .tf-cal-upcoming-row, .af-cal-agenda-item):is(button, a):focus-visible { outline: 2px solid var(--oc-accent-bright); outline-offset: -2px; border-radius: 9px; box-shadow: none; }
+
+/* Date, then a dot in the event's colour and its full name, then how far away it is. */
+:is(.sf-cal-upcoming-date, .pf-inspector-upcoming-date, .tf-cal-upcoming-date, .af-cal-agenda-date):is(span) {
+    display: block;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    color: var(--oc-text-secondary);
+}
+#holidayCalendarPage .af-cal-agenda-date > span { margin: 0; font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+#holidayCalendarPage .af-cal-agenda-day::before { content: " "; }
+:is(.sf-cal-upcoming-name, .pf-inspector-upcoming-name, .tf-cal-upcoming-title, #holidayCalendarPage .af-cal-agenda-name) { position: relative; padding-left: 16px; font-size: 13.5px; font-weight: 600; line-height: 1.35; white-space: normal; }
+:is(.sf-cal-upcoming-name, .pf-inspector-upcoming-name, .tf-cal-upcoming-title, #holidayCalendarPage .af-cal-agenda-name)::before { content: ""; position: absolute; top: 5px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); }
+:is(.tf-cal-upcoming-sub, #holidayCalendarPage .af-cal-agenda-type) { padding-left: 16px; font-size: 12px; white-space: normal; }
+:is(.sf-cal-upcoming-rel, .pf-inspector-upcoming-rel, .tf-cal-upcoming-rel, #holidayCalendarPage .af-cal-agenda-rel):not(.is-today) { padding: 0; background: none; font-family: inherit; font-size: 12px; font-weight: 500; color: var(--oc-text-muted); opacity: 1; }
+:is(.sf-cal-upcoming-rel, .pf-inspector-upcoming-rel, .tf-cal-upcoming-rel, #holidayCalendarPage .af-cal-agenda-rel).is-today { padding: 2px 8px; font-family: inherit; font-size: 12px; font-weight: 700; }
+:is(button, a):has(> .is-past) :is(.sf-cal-upcoming-name, .pf-inspector-upcoming-name, .tf-cal-upcoming-title) { font-weight: 500; color: var(--oc-text-secondary); }
 
 .scal-load-feedback { margin-top: 10px; font-size: 13px; color: var(--oc-text-secondary); }
 .scal-load-feedback:has(#scalLoadStatus:empty) { display: none; }
@@ -198,9 +272,9 @@
 /* ── Legend ────────────────────────────────────────────────────────────── */
 .ac-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 12.5px; color: var(--oc-text-secondary); }
 .ac-legend > span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.ac-legend i { width: 18px; height: 6px; border-radius: 3px; background: var(--ac); }
-.ac-legend i:is(.is-holiday, .is-exam, .is-event) { width: 8px; height: 8px; border-radius: 50%; }
-.ac-legend i.is-day { width: 13px; height: 13px; border: 1px solid var(--oc-border-accent); border-radius: 4px; background: var(--oc-brand-grad); }
+.ac-legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--ac); }
+.ac-legend i.is-day { width: 13px; height: 13px; background: var(--oc-cta-bg); }
+#tfCalendarApp .tf-cal-legend-item .tf-cal-dot.is-today, #holidayCalendarPage .af-cal-legend-dot.is-today { width: 13px; height: 13px; border: 0; border-radius: 50%; background: var(--oc-cta-bg); box-shadow: none; }
 
 /* ── History, one group per day ────────────────────────────────────────── */
 .ac-day {
@@ -242,6 +316,7 @@
 @media (max-width: 1120px) {
     .ac-board { grid-template-columns: minmax(0, 1fr); }
     .ac-jump { display: none !important; }
+    #tfCalendarApp .tf-cal-upcoming-list { max-height: none; }
 }
 @media (max-width: 1024px) {
     /* Two lines per class: the name, then the time and the teacher. */
@@ -264,6 +339,10 @@
     .ac-counts dd { font-size: 17px; }
     .ac-board { gap: 12px; }
     .ac-legend { gap: 6px 12px; font-size: 11.5px; }
+    :is(.scal-nav, .pf-cal-nav) { padding: 12px 12px 10px; }
+    :is(.scal-nav-title, .pf-cal-month-title, #tfCalendarApp .tf-cal-month-title, #holidayCalendarPage .af-cal-month-title) { font-size: 19px; }
+    :is(.scal-nav-btn, .pf-cal-nav-btn, #tfCalendarApp .tf-cal-nav-btn) { width: 38px; min-width: 38px; height: 38px; min-height: 38px; }
+    :is(.scal-nav-today, .pf-cal-nav-today, #tfCalendarApp .tf-cal-nav-today) { height: 38px; min-height: 38px; padding: 0 9px; }
     .ac-day { padding: 8px 14px; }
     .ac-row { padding: 11px 14px; }
     .pf-records-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -276,25 +355,25 @@
       sidebar open. Too narrow for words, so numbers and coloured bars. ──── */
 .scal-matrix-wrap, .pf-cal-grid-body, #tfCalendarApp .tf-cal-grid-body, #holidayCalendarPage .af-cal-matrix-frame { container-type: inline-size; }
 @container (max-width: 620px) {
-    .ac-wd, #scalGrid { gap: 4px; }
-    .ac-wd > span { padding: 0; font-size: 11px; text-align: center; }
-    :is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile) { align-items: center; justify-content: space-between; gap: 3px; height: 56px; min-height: 0; padding: 5px; border-radius: 10px; }
-    :is(#scalGrid .scal-head, #tfCalendarApp .tf-cal-cell-top, #holidayCalendarPage .af-cal-tile-head) { flex: 1; justify-content: center; min-height: 24px; }
-    :is(#scalGrid .scal-num, #tfCalendarApp .tf-cal-num, #holidayCalendarPage .af-cal-day-num) { padding: 0; font-size: 14px; }
-    #scalGrid .scal-tile.today .scal-num, #tfCalendarApp .tf-cal-cell.is-today .tf-cal-num, #holidayCalendarPage .af-cal-tile.today .af-cal-day-num { min-width: 24px; height: 24px; padding: 0 4px; font-size: 13px; }
-    #scalGrid :is(.scal-today-tag, .scal-note) { display: none; }
-    #scalGrid .scal-marks { flex: none; justify-content: flex-end; gap: 3px; width: 100%; min-height: 4px; }
-    #scalGrid .scal-marks .scal-chip.scal-chip:not([hidden]) { width: 100%; height: 4px; padding: 0; border-radius: 2px; background: var(--ac); font-size: 0; }
-    #scalGrid .scal-marks .scal-chip.scal-chip::before { content: none; }
-    #scalGrid .scal-bars { gap: 2px; }
-    #scalGrid .scal-bars > span { height: 4px; border-radius: 2px; }
+    .ac-wd > span { padding: 0; font-size: 11.5px; text-align: center; }
+    :is(#scalGrid, #tfCalendarApp .tf-cal-grid, #holidayCalendarPage .af-cal-grid) { grid-auto-rows: minmax(56px, 1fr); }
+    :is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile) { align-items: center; justify-content: flex-start; gap: 5px; height: auto; padding: 6px 2px; }
+    :is(#scalGrid .scal-head, #tfCalendarApp .tf-cal-cell-top, #holidayCalendarPage .af-cal-tile-head) { flex: none; justify-content: center; }
+    :is(#scalGrid .scal-num, #tfCalendarApp .tf-cal-num, #holidayCalendarPage .af-cal-day-num) { min-width: 28px; padding: 0 4px; }
+    #scalGrid .scal-today-tag { display: none; }
+    /* The same labels, as dots. */
+    #scalGrid .scal-marks { flex-direction: row; justify-content: center; gap: 3px; }
+    #scalGrid .scal-marks > .scal-chip.scal-chip { display: block; width: 8px; height: 8px; padding: 0; border-radius: 50%; background: var(--ac); font-size: 0; }
+    :is(#tfCalendarApp .tf-cal-mobile-dots, #holidayCalendarPage .af-cal-dots) { display: flex; justify-content: center; gap: 3px; width: 100%; min-height: 0; margin: 0; }
+    :is(#tfCalendarApp .tf-cal-mobile-dot, #holidayCalendarPage .af-cal-dot:not([hidden])) { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: none; }
+    #scalGrid .scal-tile:is(.is-selected, .is-selected-day)::after, #tfCalendarApp .tf-cal-cell.is-selected::after { inset: 1px; border-radius: 8px; }
 }
 
 /* ── Teacher calendar ──────────────────────────────────────────────────── */
 #tfCalendarApp .tf-cal-matrix-frame { padding: 0; border: 0; border-radius: 0; }
 #tfCalendarApp .tf-cal-wd { padding: 0 0 0 12px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-align: left; text-transform: none; }
+#tfCalendarApp .tf-cal-weekdays { gap: 1px; }
 #tfCalendarApp .tf-cal-cell::before { content: none; }
-#tfCalendarApp .tf-cal-grid { grid-auto-rows: minmax(108px, 1fr); gap: 6px; }
 #tfCalendarApp .tf-cal-count-badge { display: none; }
 #tfCalendarApp .tf-cal-more { font-size: 11px; font-weight: 600; }
 #tfCalendarApp .tf-cal-filter-pill { font-size: 12.5px; }
@@ -303,12 +382,8 @@
 #tfCalendarApp :is(.tf-cal-agenda-item-meta, .tf-cal-agenda-desc, .tf-cal-agenda-sub) { font-size: 12.5px; }
 #tfCalendarApp .tf-cal-leaf-mon { font-size: 10px; }
 @container (max-width: 620px) {
-    #tfCalendarApp .tf-cal-weekdays { gap: 4px; }
     #tfCalendarApp .tf-cal-wd { padding: 0; font-size: 11px; text-align: center; }
-    #tfCalendarApp .tf-cal-grid { grid-auto-rows: 56px; gap: 4px; }
     #tfCalendarApp :is(.tf-cal-cell-top-right, .tf-cal-chips, .tf-cal-more) { display: none; }
-    #tfCalendarApp .tf-cal-mobile-dots { display: flex; width: 100%; gap: 2px; min-height: 4px; }
-    #tfCalendarApp .tf-cal-mobile-dot { flex: 1; width: auto; height: 4px; border-radius: 2px; box-shadow: none; }
 }
 @media (max-width: 767.98px) {
     /* Every filter in view: two rows of three instead of a hidden sideways scroll. */
@@ -321,24 +396,17 @@
 
 /* ── Admin calendar ────────────────────────────────────────────────────── */
 #holidayCalendarPage .af-cal-matrix-frame { gap: 8px; overflow: visible; border: 0; border-radius: 0; background: none; }
-#holidayCalendarPage .af-cal-weekdays { gap: 6px; background: none; }
+#holidayCalendarPage .af-cal-weekdays { gap: 1px; background: none; }
 #holidayCalendarPage .af-cal-weekday { padding: 0 0 0 12px; background: none; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-align: left; text-transform: lowercase; }
 #holidayCalendarPage .af-cal-weekday::first-letter { text-transform: uppercase; }
 #holidayCalendarPage .af-cal-filter-pills { flex-wrap: wrap; overflow: visible; }
-#holidayCalendarPage .af-cal-grid { gap: 6px; background: none; }
 #holidayCalendarPage .af-cal-tile-more { font-size: 11px; font-weight: 600; }
-#holidayCalendarPage :is(.af-cal-agenda-type, .af-cal-agenda-sub, .af-cal-month-count, .af-cal-stat-label, .af-cal-filter-status) { font-size: 12px; }
-#holidayCalendarPage .af-cal-agenda-name { font-size: 13px; }
-#holidayCalendarPage .af-cal-agenda-month { font-size: 10px; }
-#holidayCalendarPage .af-cal-agenda-rel { font-size: 11px; }
+#holidayCalendarPage :is(.af-cal-agenda-sub, .af-cal-month-count, .af-cal-stat-label, .af-cal-filter-status) { font-size: 12px; }
 #holidayCalendarPage .af-cal-filter-pill { font-size: 12.5px; }
 #holidayCalendarPage .af-cal-filter-count { font-size: 11px; }
 @container (max-width: 620px) {
-    #holidayCalendarPage :is(.af-cal-weekdays, .af-cal-grid) { gap: 4px; }
     #holidayCalendarPage .af-cal-weekday { padding: 0; font-size: 11px; text-align: center; }
     #holidayCalendarPage :is(.af-cal-today-pill, .af-cal-pills-stack) { display: none; }
-    #holidayCalendarPage .af-cal-dots { display: flex; width: 100%; gap: 2px; margin: 0; }
-    #holidayCalendarPage .af-cal-dot { flex: 1; width: auto; height: 4px; border-radius: 2px; }
 }
 @media (max-width: 767.98px) {
     #holidayCalendarPage .af-cal-actions { width: 100%; }
@@ -446,6 +514,8 @@
     .ac-counts { grid-template-columns: repeat(5, auto); }
     .ac-counts > div { padding-left: 6px; }
     .ac-counts dt { gap: 4px; font-size: 10.5px; }
+    :is(.scal-nav-title, .pf-cal-month-title, #tfCalendarApp .tf-cal-month-title) { font-size: 17px; }
+    :is(.scal-nav-btn, .pf-cal-nav-btn, #tfCalendarApp .tf-cal-nav-btn) { width: 34px; min-width: 34px; }
 }
 @media (prefers-reduced-motion: reduce) {
     :is(.scal-tile, .tf-cal-cell, .af-cal-tile, .ac-row) { transition: none !important; }

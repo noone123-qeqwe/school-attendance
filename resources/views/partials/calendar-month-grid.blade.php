@@ -101,8 +101,6 @@ function calendarTileHead(day, isToday = false) {
 
 const CALENDAR_CLASS_KINDS = ['present', 'late', 'excused', 'absent'];
 
-const CALENDAR_TILE_KINDS = [...CALENDAR_CLASS_KINDS, 'holiday', 'exam', 'event'].map(kind => 'is-' + kind);
-
 /* What an entry means on the calendar. Null for a status the page does not know. */
 function calendarKind(event) {
     const type = (event.type || '').toLowerCase();
@@ -124,30 +122,23 @@ function calendarCounts(events) {
     return counts;
 }
 
-/* The tile's colour, the day's exception in words, one bar per class, and events by name. */
+/* What the day holds, in words: events by name, then classes with the worst result first. */
 function renderCalendarTile(tile, events) {
     const marks = tile.querySelector('.scal-marks');
     const counts = calendarCounts(events);
     const campus = events.filter(event => calendarKind(event) && (event.type || '').toLowerCase() !== 'attendance');
     const spoken = [];
     marks.replaceChildren();
-    tile.classList.remove('has-marks', ...CALENDAR_TILE_KINDS);
 
     if (campus.length) {
         const more = campus.length > 1 ? ' +' + (campus.length - 1) : '';
         marks.append(calendarEl('span', 'scal-chip is-' + calendarKind(campus[0]), (campus[0].title || 'Event') + more));
         spoken.push(...campus.map(event => event.title || 'Event'));
     }
-    const main = ['absent', 'late', 'excused', 'present'].find(kind => counts[kind]);
-    if (main || campus.length) tile.classList.add('has-marks', 'is-' + (main || calendarKind(campus[0])));
-    if (main) {
-        marks.append(calendarEl('span', 'scal-note is-' + main, counts[main] + ' ' + main));
-        const bars = calendarEl('span', 'scal-bars');
-        for (const kind of CALENDAR_CLASS_KINDS) {
-            for (let i = 0; i < counts[kind]; i++) bars.append(calendarEl('span', 'is-' + kind));
-            if (counts[kind]) spoken.push(counts[kind] + ' ' + kind);
-        }
-        marks.append(bars);
+    for (const kind of ['absent', 'late', 'excused', 'present']) {
+        if (!counts[kind]) continue;
+        spoken.push(counts[kind] + ' ' + kind);
+        if (marks.childElementCount < 3) marks.append(calendarEl('span', 'scal-chip is-' + kind, counts[kind] + ' ' + kind));
     }
 
     tile.dataset.label ??= tile.getAttribute('aria-label');
@@ -176,16 +167,16 @@ function renderCalendarSummary(ids, eventMap, state) {
     }
 }
 
-/* Badge for the selected day: how many classes were attended, or what is on. */
+/* Badge for a selected day with several entries; a single entry already says it. */
 function calendarDayBadge(events) {
+    if (events.length < 2) return null;
     const counts = calendarCounts(events);
     if (counts.classes) {
         const kind = ['absent', 'late', 'excused', 'present'].find(name => counts[name]);
-        if (counts.classes === 1) return { kind, text: kind.charAt(0).toUpperCase() + kind.slice(1) };
         return { kind, text: (counts.present + counts.late) + ' of ' + counts.classes + ' attended' };
     }
     const kind = events.map(calendarKind).find(Boolean);
-    return kind ? { kind, text: kind.charAt(0).toUpperCase() + kind.slice(1) } : null;
+    return kind ? { kind, text: events.length + ' events' } : null;
 }
 
 /* The Today button rests while today is already the selected day. */

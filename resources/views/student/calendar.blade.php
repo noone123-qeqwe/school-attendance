@@ -121,7 +121,7 @@
                                 <span class="sf-cal-leaf-day" id="sdLeafDay">{{ $initialSelected->format('d') }}</span>
                             </div>
                             <div class="sf-cal-inspector-date">
-                                <span class="sf-cal-inspector-title" id="sdInspectorTitle">{{ $initialSelected->format('l, M j, Y') }}</span>
+                                <span class="sf-cal-inspector-title" id="sdInspectorTitle">{{ $initialSelected->format('l, M j') }}</span>
                                 <span class="sf-cal-inspector-sub" id="sdInspectorSubtitle">Select any date tile to inspect attendance &amp; school events.</span>
                             </div>
                         </div>
@@ -344,11 +344,11 @@ function scalRenderDay(dateStr) {
     if (leafMon) leafMon.textContent = SHORT_MONTHS[dateObj.getMonth()];
     if (leafDay) leafDay.textContent = String(dateObj.getDate()).padStart(2, '0');
     if (titleEl) {
-        titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+        titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     }
     if (subEl) {
         const baseSub = evts.length > 0
-            ? (evts.length + ' ' + (evts.length === 1 ? 'activity recorded' : 'activities recorded'))
+            ? (evts.length + ' ' + (evts.length === 1 ? 'activity' : 'activities'))
             : 'Clear day — no logs or notices';
         subEl.textContent = rel ? (rel + ' · ' + baseSub) : baseSub;
     }
@@ -458,7 +458,7 @@ function scalRenderDay(dateStr) {
 
         const pill = document.createElement('span');
         pill.className = 'sf-pill ' + pillClass;
-        pill.textContent = isAtt ? (isExcused ? 'Excused' : (ev.status || 'Logged')) : (evType.replace('_', ' ') || 'Event');
+        pill.textContent = isAtt ? (isExcused ? 'Excused' : (ev.status || 'Logged')) : (calendarKind(ev) || 'event').replace(/^./, c => c.toUpperCase());
 
         row.append(left, pill);
         listEl.appendChild(row);

@@ -140,7 +140,7 @@
                         </div>
                         <div style="min-width:0;">
                             <div class="tf-cal-agenda-title-row">
-                                <h3 class="tf-cal-agenda-title" id="tfAgendaDateTitle">{{ $initialSelected->format('l, M j, Y') }}</h3>
+                                <h3 class="tf-cal-agenda-title" id="tfAgendaDateTitle">{{ $initialSelected->format('l, M j') }}</h3>
                             </div>
                             <div class="tf-cal-agenda-sub" id="tfAgendaDateSub">Selected day schedule</div>
                         </div>
@@ -681,7 +681,7 @@
         document.getElementById('tfLeafMonth').textContent = SHORT_MONTHS[dObj.getMonth()];
         document.getElementById('tfLeafDay').textContent = pad2(dObj.getDate());
         document.getElementById('tfAgendaDateTitle').textContent =
-            dObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+            dObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
         const list = filteredEvents();
         const visibleMap = groupByDate(list);
