@@ -31,8 +31,10 @@ except ImportError:
 
 # After the OpenCV check above, which must fail closed first.
 if __package__:
+    from .face_average import distinct_score
     from .face_context_liveness import ContextPad, valid_models
 else:
+    from face_average import distinct_score
     from face_context_liveness import ContextPad, valid_models
 
 _PAD_MEAN = np.array((151.2405, 119.5950, 107.8395), dtype=np.float32) if np is not None else (151.2405, 119.5950, 107.8395)
@@ -500,10 +502,17 @@ def validate_views(paths, detector_path, recognizer_path, threshold_text):
 
 
 @timed_stage("matching")
-def best_reference_score(references, feature, recognizer):
+def best_reference_score(references, feature, recognizer, frontal=True):
+    """Best score against any reference. Frontal faces must also match without what most faces share.
+
+    The lower of the two scores counts, so this can refuse a match but never add one.
+    Turned faces have their own lower limit, which was set on the plain score.
+    """
     raw_scores = [float(recognizer.match(reference, feature, cv2.FaceRecognizerSF_FR_COSINE)) for reference in references]
     if not raw_scores or not all(math.isfinite(score) and -1.0001 <= score <= 1.0001 for score in raw_scores):
         raise RuntimeError("Invalid reference score")
+    if frontal:
+        raw_scores = [min(score, distinct_score(reference, feature)) for score, reference in zip(raw_scores, references)]
     return max(-1.0, min(1.0, max(raw_scores)))
 
 

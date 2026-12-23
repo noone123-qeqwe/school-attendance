@@ -13,8 +13,9 @@ return [
     'attendance_enabled' => (bool) env('FACE_ATTENDANCE_LIVENESS_ENABLED', false),
     'attendance_pad_threshold' => env('FACE_ATTENDANCE_PAD_THRESHOLD', 0.90),
     // MiniFASNet anti-spoof models. For these user IDs both must pass attendance_pad_threshold,
-    // in place of attendance_pad_model. An empty list turns them off.
-    'context_pad_user_ids' => env('FACE_CONTEXT_PAD_USER_IDS', '2'),
+    // in place of attendance_pad_model, at registration, sign-in and face check-in.
+    // Use * for everyone, or an empty list to turn them off.
+    'context_pad_user_ids' => env('FACE_CONTEXT_PAD_USER_IDS', '*'),
     'context_pad_models' => [
         'v2' => env('FACE_SHADOW_MODEL_V2', '/opt/face-models/minifasnet-v2.onnx'),
         'v1se' => env('FACE_SHADOW_MODEL_V1SE', '/opt/face-models/minifasnet-v1se.onnx'),

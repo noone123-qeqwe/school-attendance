@@ -37,7 +37,8 @@ class PeerSnapMatcherTests(unittest.TestCase):
         recognizer = mock.MagicMock()
         recognizer.match.side_effect = scores
         buf = io.StringIO()
-        with redirect_stdout(buf):
+        # The samples are placeholders, so only the plain scores above decide.
+        with redirect_stdout(buf), mock.patch.object(matcher, "distinct_score", return_value=1.0):
             matcher.verify_peer_snap(samples, challenge, ["ref1"], recognizer, threshold, pad_threshold)
         return json.loads(buf.getvalue().strip())
 

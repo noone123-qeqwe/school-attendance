@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceMatcherProcess;
 use App\Services\LiveProfileFaceMatcher;
+use App\Services\ProfileFaceEnrollmentService;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -57,6 +58,61 @@ class FaceContextPadTest extends TestCase
         foreach ([4, 2, 421] as $other) {
             $this->assertArrayNotHasKey('pad_context_models', $this->requestFor($other));
         }
+    }
+
+    public function test_everyone_uses_the_two_model_check_by_default(): void
+    {
+        $this->assertSame('*', config('face_match.context_pad_user_ids'));
+    }
+
+    public function test_a_star_lists_every_account(): void
+    {
+        $models = ['v2' => __FILE__, 'v1se' => __FILE__];
+        config(['face_match.context_pad_models' => $models, 'face_match.context_pad_user_ids' => '*']);
+
+        foreach ([2, 42, 421] as $id) {
+            $this->assertSame($models, $this->requestFor($id)['pad_context_models']);
+        }
+    }
+
+    public function test_registration_uses_the_same_live_person_check_as_sign_in(): void
+    {
+        config([
+            'face_match.context_pad_models' => ['v2' => __FILE__, 'v1se' => __FILE__],
+            'face_match.context_pad_user_ids' => '42',
+        ]);
+
+        foreach ([42, 7] as $id) {
+            $keys = array_flip(['pad_model', 'pad_threshold', 'pad_context_models']);
+            $signIn = array_intersect_key($this->requestFor($id), $keys);
+            $registration = $this->registrationRequestFor($id);
+
+            $this->assertSame('enroll_frontal', $registration['mode']);
+            $this->assertSame(0.90, $registration['pad_threshold']);
+            $this->assertEquals($signIn, array_intersect_key($registration, $keys));
+            $this->assertSame($id === 42, isset($registration['pad_context_models']));
+        }
+    }
+
+    /** @return array<string, mixed> the request registration sends to the matcher for this account */
+    private function registrationRequestFor(int $id): array
+    {
+        $sent = [];
+        $this->mock(FaceMatcherProcess::class, function (MockInterface $mock) use (&$sent): void {
+            $mock->shouldReceive('run')->once()->andReturnUsing(function (array $payload) use (&$sent): array {
+                $sent = $payload;
+
+                return ['valid' => false, 'code' => 'LIVENESS_FAILED'];
+            });
+        });
+        $image = imagecreatetruecolor(120, 120);
+        ob_start();
+        imagejpeg($image, null, 85);
+        $view = (string) ob_get_clean();
+
+        app(ProfileFaceEnrollmentService::class)->validateViews([$view, $view, $view], (new User())->forceFill(['id' => $id]));
+
+        return $sent;
     }
 
     public function test_a_listed_account_falls_back_to_the_current_model_when_files_are_missing(): void

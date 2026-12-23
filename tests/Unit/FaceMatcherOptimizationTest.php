@@ -351,7 +351,7 @@ class FaceMatcherOptimizationTest extends TestCase
                 $this->makeJpeg(610),
                 $this->makeJpeg(611),
                 $this->makeJpeg(612),
-            ]);
+            ], $student);
             $this->assertTrue($validated['valid']);
             $this->assertSame([$emb0, $emb1, $emb2], $validated['embeddings']);
 

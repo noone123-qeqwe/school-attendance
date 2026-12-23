@@ -68,7 +68,7 @@ def _judge_picture(source, turn, front, known, detector, state, recognizer, m):
         feature = m._checked_feature(recognizer, recognizer.alignCrop(image, face))
     except ValueError:
         return None, None, False
-    match = m.best_reference_score(known, feature, recognizer)
+    match = m.best_reference_score(known, feature, recognizer, frontal=False)
     return round(shift, 3), round(match, 3), match >= MIN_TURNED_MATCH
 
 

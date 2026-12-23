@@ -856,7 +856,7 @@ class FaceBiometricOrchestrator
             $views[] = $normalized;
         }
 
-        $quality = app(ProfileFaceEnrollmentService::class)->validateViews($views);
+        $quality = app(ProfileFaceEnrollmentService::class)->validateViews($views, $user);
         if (!($quality['valid'] ?? false)) {
             $legacyCode = (string) ($quality['code'] ?? 'BACKEND_VERIFICATION_ERROR');
             $canonical = BiometricErrorCode::fromLegacyCode($legacyCode);

@@ -255,9 +255,45 @@ Limits: one person, two screenshots with the guide drawn over them rather than o
 | Real face, phone, 13:17:11 | 0.000-0.001 | 0.96-0.98 | yes |
 | Photo held to a computer camera, 4 scans | 0.03-0.93 | 0.00-0.09 | no |
 
-**In use for listed accounts.** Accounts in `face_match.context_pad_user_ids` are checked by the MiniFASNet pair instead of MN3 at sign-in and face check-in. Both models must reach the same 0.90 limit, and the same early and final rules apply. Everyone else, all face registration and Peer Snap still use MN3. If the model files are missing, listed accounts fall back to MN3. An empty list turns the pair off.
+**In use for everyone since 24 December 2026.** Accounts in `face_match.context_pad_user_ids` (`*` means all) are checked by the MiniFASNet pair instead of MN3 at registration, sign-in and face check-in. Both models must reach the same 0.90 limit, and the same early and final rules apply. Peer Snap still uses MN3. If the model files are missing, MN3 checks everyone. `FACE_CONTEXT_PAD_USER_IDS=2` limits the pair to one account again, and an empty value turns it off.
 
-Limits: one person, one phone for the real scans, and one photo setup on a different camera for the fakes. Not yet tested: a photo or video shown to the phone's own camera, a print, a real face on a computer camera, and other people. Test those before listing more accounts. Two of the five real scans still fail; distance to the camera did not explain it. Score recording stops at `face_match.shadow_until`; then remove `FaceLivenessShadow` and `scripts/face_shadow_liveness.py`.
+Limits: one person, one phone for the real scans, and one photo setup on a different camera for the fakes. Not yet tested: a photo or video shown to the phone's own camera, a print, a real face on a computer camera, and other people. The owner chose to widen it to everyone with these limits known; see "Men and women" below. Two of the five real scans still fail; distance to the camera did not explain it. Score recording stops at `face_match.shadow_until`; then remove `FaceLivenessShadow` and `scripts/face_shadow_liveness.py`.
+
+### Men and women, 24 December 2026
+
+Public labelled photos were run through every check: 4,500 FairFace photos (CC BY 4.0) of people aged 10 and up. 1,921 were front-facing and passed every picture check. These are web photos, not camera scans, so compare the columns with each other. They are not pass rates for this app. The photos are not in the repository.
+
+| Check | Men | Women |
+| --- | ---: | ---: |
+| Face found | 87.4% | 91.0% |
+| Refused as blurry (aligned face) | 6.6% | 7.2% |
+| Refused as covered | 0.2% | 0.2% |
+| Refused for light | 0.4% | 0.4% |
+| MN3 at 0.90 | 86.6% | 83.4% |
+| MN3 at 0.90, Southeast Asian, front-facing | 88.4% | 73.8% |
+| MiniFASNet pair at 0.90 | 72.8% | 76.1% |
+| MiniFASNet pair at 0.90, Southeast Asian, front-facing | 76.0% | 67.7% |
+
+MN3 refuses bright faces more often, and women's faces were brighter in these photos. Darkening bright faces made MN3 worse, so it was not adopted.
+
+| Single frames at 0.90 | MN3 | Pair |
+| --- | ---: | ---: |
+| Owner's real face, 4 webcam videos | 1 of 46 | 28 of 46 |
+| Photo on a phone, 2 webcam videos | 9 of 30 | 1 of 30 |
+| Simulated phone or print held in front of a scene | 79 of 317 | 0 of 317 |
+
+These are simulated or single-person results, and no single check stops every fake. The movement check still applies.
+
+**Matching.** Two different women from the same FairFace group reached the 0.388 sign-in cutoff 2.5 times as often as two different men. `scripts/face_average.py` now removes the part of a template that most faces share, and a frontal match must pass both the plain and the new score. It can only refuse more, never accept more, and the cutoffs did not change.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Different men, same group, at 0.388 | 0.24% | 0.20% |
+| Different women, same group, at 0.388 | 0.59% | 0.34% |
+| Real photo pairs of one person refused at 0.388 (740 LFW pairs) | 1.89% | 1.89% |
+| Same pairs refused at 0.363 | 1.22% | 1.35% |
+
+Limits: a gap remains. LFW has no gender labels, so refusals of the right person were not split by gender. The offset was chosen on the same 740 pairs that measured it. Single photos were compared, while a sign-in needs all five frames to match.
 
 ### Capture checks, 23 December 2026
 

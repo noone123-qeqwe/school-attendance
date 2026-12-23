@@ -135,7 +135,7 @@ class ProfilePhotoController extends Controller
                 'message' => 'Repeated camera frames detected. Start a new live scan.',
             ], 422);
         }
-        $quality = app(ProfileFaceEnrollmentService::class)->validateViews($views);
+        $quality = app(ProfileFaceEnrollmentService::class)->validateViews($views, $user);
         if (!$quality['valid']) {
             $canonical = BiometricErrorCode::fromLegacyCode((string) ($quality['code'] ?? 'BACKEND_VERIFICATION_ERROR'));
             return response()->json([

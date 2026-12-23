@@ -144,7 +144,8 @@ class FaceMatcherOptimizationTests(unittest.TestCase):
             self.assertEqual(payload["code"], "MATCHER_UNAVAILABLE")
             self.assertEqual(code, 2)
 
-    def test_best_reference_score_clamps_tiny_float32_overshoot_and_rejects_invalid(self):
+    @mock.patch.object(matcher, "distinct_score", return_value=1.0)
+    def test_best_reference_score_clamps_tiny_float32_overshoot_and_rejects_invalid(self, _distinct):
         rec = mock.MagicMock()
         rec.match.return_value = 1.0000001
         self.assertEqual(matcher.best_reference_score(["r"], "f", rec), 1.0)

@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\User;
+
 class ProfileFaceEnrollmentService
 {
     /** Validate all views in one model process; do not trust pose labels from the browser. */
-    public function validateViews(array $views): array
+    public function validateViews(array $views, User $user): array
     {
         if (!array_is_list($views) || count($views) !== FaceAttendanceChallenge::ENROLL_COUNT) {
             return $this->failure('PROFILE_POSES_REQUIRED');
@@ -28,14 +30,12 @@ class ProfileFaceEnrollmentService
         try {
             $result = app(FaceMatcherProcess::class)->run([
                 'mode' => 'enroll_frontal',
-                'pad_model' => (string) config('face_match.attendance_pad_model'),
-                'pad_threshold' => (float) config('face_match.attendance_pad_threshold'),
                 'frames_b64' => array_values(array_map('base64_encode', $views)),
                 'detector_model' => (string) config('face_match.detector_model'),
                 'recognizer_model' => (string) config('face_match.recognizer_model'),
                 'threshold' => (float) $threshold,
                 'emit_reference_embeddings' => true,
-            ], 20);
+            ] + LiveProfileFaceMatcher::padPayload($user), 20);
             if (!is_array($result)) return $this->failure('MATCHER_UNAVAILABLE');
             $index = $result['reference_index'] ?? null;
             $embeddings = $result['computed_reference_embeddings'] ?? null;

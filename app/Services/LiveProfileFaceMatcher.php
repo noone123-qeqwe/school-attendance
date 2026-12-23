@@ -35,9 +35,11 @@ class LiveProfileFaceMatcher
      * MN3 checks everyone. Listed accounts are checked by the MiniFASNet pair instead, at the same limit.
      * If a listed account's models are missing, MN3 still checks it.
      *
+     * Registration uses this too, so a face that signs in can also be registered.
+     *
      * @return array<string, mixed>
      */
-    private function padPayload(User $user): array
+    public static function padPayload(User $user): array
     {
         $payload = [
             'pad_model' => (string) config('face_match.attendance_pad_model'),
@@ -45,7 +47,8 @@ class LiveProfileFaceMatcher
         ];
         $ids = array_map('trim', explode(',', (string) config('face_match.context_pad_user_ids')));
         $models = (array) config('face_match.context_pad_models');
-        if (in_array((string) $user->getKey(), $ids, true) && self::contextModelsReadable($models)) {
+        $listed = in_array('*', $ids, true) || in_array((string) $user->getKey(), $ids, true);
+        if ($listed && self::contextModelsReadable($models)) {
             $payload['pad_context_models'] = $models;
         }
 
@@ -197,7 +200,7 @@ class LiveProfileFaceMatcher
             'recognizer_model' => (string) config('face_match.recognizer_model'),
             'poses' => array_values($poses),
             'frames_by_index' => $framesB64,
-        ] + $this->padPayload($user);
+        ] + self::padPayload($user);
 
         $result = app(FaceMatcherProcess::class)->run($payload, 18);
         if (!is_array($result)) {
@@ -280,7 +283,7 @@ class LiveProfileFaceMatcher
                 'poses' => array_values($poses),
                 'frames_by_index' => $framesB64,
                 'precomputed_samples' => $precomputed,
-            ] + $this->padPayload($user);
+            ] + self::padPayload($user);
             if ($cachedEmbeddings !== null) {
                 $payload['reference_embeddings'] = $cachedEmbeddings;
                 $payload['enrolled_reference_count'] = $gallery['enrolled'];
@@ -369,7 +372,7 @@ class LiveProfileFaceMatcher
             ];
             if ($cameraOnly) {
                 $payload['poses'] = array_values($poses);
-                $payload += $this->padPayload($user);
+                $payload += self::padPayload($user);
             }
             if ($cachedEmbeddings !== null) {
                 $payload['reference_embeddings'] = $cachedEmbeddings;
