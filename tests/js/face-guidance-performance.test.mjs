@@ -120,3 +120,27 @@ test('cancellation closes a newly created delegate', async () => {
     await assert.rejects(probeGuidanceGpu({ ...f.options, signal: controller.signal }), { name: 'AbortError' });
     assert.equal(f.closed(), 1);
 });
+
+test('a stalled GPU initialization times out and closes the late delegate', async () => {
+    const f = fixture();
+    let finish;
+    const pending = new Promise(resolve => { finish = resolve; });
+    const result = await probeGuidanceGpu({ ...f.options, createGpu: () => pending, startupTimeoutMs: 10 });
+    assert.equal(result, null);
+    finish(f.gpu);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(f.closed(), 1);
+});
+
+test('cancelling a pending GPU initialization closes the late delegate', async () => {
+    const f = fixture();
+    const controller = new AbortController();
+    let finish;
+    const pending = new Promise(resolve => { finish = resolve; });
+    const probe = probeGuidanceGpu({ ...f.options, createGpu: () => pending, signal: controller.signal });
+    controller.abort();
+    await assert.rejects(probe, { name: 'AbortError' });
+    finish(f.gpu);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(f.closed(), 1);
+});

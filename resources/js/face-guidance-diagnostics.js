@@ -3,6 +3,11 @@
 export function createFaceDiagnostics(enabled = false) {
     const attempts = [];
     const metrics = ['cameraMs', 'captureMs', 'analysisMs', 'encodeMs'];
+    const executionKeys = { profiles: ['baseline', 'lightweight', 'balanced', 'high'],
+        gpu: ['selected', 'rejected', 'unavailable', 'fallbackNoDetection', 'fallbackError', 'fallbackPressure'] };
+    const cleanExecution = value => Object.fromEntries(Object.entries(executionKeys).map(([group, keys]) =>
+        [group, Object.fromEntries(keys.map(key => [key, Number.isSafeInteger(value?.[group]?.[key])
+            ? Math.max(0, Math.min(10000, value[group][key])) : 0]))]));
     const summary = values => {
         if (!values.length) return null;
         const sorted = [...values].sort((a, b) => a - b);
@@ -19,6 +24,7 @@ export function createFaceDiagnostics(enabled = false) {
                 const values = Array.isArray(attempt[key]) ? attempt[key] : [attempt[key]];
                 clean[key] = values.filter(v => Number.isFinite(v) && v >= 0).slice(0, 256);
             }
+            clean.execution = cleanExecution(attempt.execution);
             attempts.push(clean);
             if (attempts.length > 50) attempts.shift();
         },
@@ -26,6 +32,10 @@ export function createFaceDiagnostics(enabled = false) {
             if (!enabled) return null;
             const result = { attempts: attempts.length, completed: attempts.filter(a => a.completed).length };
             for (const key of metrics) result[key] = summary(attempts.flatMap(a => a[key]));
+            result.execution = cleanExecution();
+            for (const attempt of attempts) for (const [group, keys] of Object.entries(executionKeys)) {
+                for (const key of keys) result.execution[group][key] += attempt.execution[group][key];
+            }
             return result;
         },
         clear() { attempts.length = 0; },

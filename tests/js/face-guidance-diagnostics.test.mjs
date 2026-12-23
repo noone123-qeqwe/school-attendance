@@ -23,3 +23,18 @@ test('local summaries are bounded and exclude unrelated data', () => {
     diagnostics.clear();
     assert.equal(diagnostics.snapshot().attempts, 0);
 });
+
+test('execution diagnostics retain only bounded profile and fallback counts', () => {
+    const diagnostics = createFaceDiagnostics(true);
+    diagnostics.record({ completed: true, execution: { profiles: { high: 4, lightweight: 3, private: 9 },
+        gpu: { selected: 1, fallbackPressure: 1, rejected: -2, unavailable: Infinity, identifier: 'excluded' } } });
+    diagnostics.record({ execution: { profiles: { baseline: 2, balanced: 20000 }, gpu: { fallbackError: 1 } } });
+    const { execution } = diagnostics.snapshot();
+    assert.deepEqual(execution.profiles, { baseline: 2, lightweight: 3, balanced: 10000, high: 4 });
+    assert.equal(execution.gpu.selected, 1);
+    assert.equal(execution.gpu.fallbackPressure, 1);
+    assert.equal(execution.gpu.fallbackError, 1);
+    assert.equal(execution.gpu.rejected, 0);
+    assert.equal(execution.gpu.unavailable, 0);
+    assert.equal(JSON.stringify(execution).includes('excluded'), false);
+});

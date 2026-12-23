@@ -287,7 +287,9 @@ try {
                 (!profile.startsWith('dim-') || result.peakBoost > 0) &&
                 (!/^(quick|dim|grainy)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
-                (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3));
+                (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3 &&
+                    result.diagnostics.execution.profiles.lightweight > 0 &&
+                    result.diagnostics.execution.profiles.balanced + result.diagnostics.execution.profiles.high > 0));
         if (result.error || !passed) {
             throw new Error(`Real MediaPipe capture failed for ${profile}.`);
         }

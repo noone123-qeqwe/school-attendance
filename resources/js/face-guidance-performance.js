@@ -99,14 +99,37 @@ function comparable(a, b, width, height) {
 // Probe the optional GPU delegate against the CPU on the same in-memory frame.
 // The delegate is returned only when outputs agree and its startup cost can
 // plausibly be recovered. Caller owns and must close a returned detector.
-export async function probeGuidanceGpu({ cpu, createGpu, canvas, timestamp, signal, now = () => performance.now() }) {
+async function createGpuWithinBudget(createGpu, signal, timeoutMs) {
+    let timer, onAbort;
+    const pending = Promise.resolve().then(createGpu);
+    const timeout = new Promise(resolve => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+        onAbort = () => resolve(null);
+        signal?.addEventListener('abort', onAbort, { once: true });
+        if (signal?.aborted) onAbort();
+    });
+    try {
+        const instance = await Promise.race([pending, timeout]);
+        if (!instance) {
+            // A delegate that finishes initializing after timeout still needs closing.
+            pending.then(late => { try { late?.close?.(); } catch (_) {} }, () => {});
+            signal?.throwIfAborted();
+        }
+        return instance;
+    } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+    }
+}
+
+export async function probeGuidanceGpu({ cpu, createGpu, canvas, timestamp, signal, now = () => performance.now(), startupTimeoutMs = 750 }) {
     let gpu = null;
     try {
         signal?.throwIfAborted();
         const start = now();
-        gpu = await createGpu();
+        gpu = await createGpuWithinBudget(createGpu, signal, startupTimeoutMs);
         signal?.throwIfAborted();
-        if (now() - start > 750) return null;
+        if (!gpu || now() - start > startupTimeoutMs) return null;
         const run = detector => {
             const t = now();
             const result = detector.detectForVideo(canvas, timestamp());
@@ -115,7 +138,7 @@ export async function probeGuidanceGpu({ cpu, createGpu, canvas, timestamp, sign
         // Warm the delegate before measuring steady-state execution.
         run(gpu);
         const startup = now() - start;
-        if (startup > 750) return null;
+        if (startup > startupTimeoutMs) return null;
         const cpuTimes = [], gpuTimes = [];
         for (let i = 0; i < 3; i++) {
             signal?.throwIfAborted();
