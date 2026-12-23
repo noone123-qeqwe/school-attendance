@@ -136,9 +136,10 @@ All local camera flows (registration, login, attendance, borrowed device, peer c
 
 - **Camera:** `preferSmoothVideo()` steps an HD camera running below 20 fps down to 640 x 480 once, before the preview
   starts. Delivered frame rate is then measured, because the advertised rate is often wrong.
-- **Outline:** `resources/js/face-outline.js` draws a thin head-shaped line around the detected face. It tilts with the
-  head, and fades out when no single face is found. It shows the raw detection and the state from the checks, and never
-  affects them. A green outline is not proof of liveness. WebViews without CSS `translate` keep the old centred oval.
+- **Outline:** `resources/js/face-outline.js` draws rounded corner brackets around the detected face. They tilt with the
+  head, close in when the checks pass, grow along the sides with each captured sample, and fade out when no single face
+  is found. They show the raw detection and the state from the checks, and never affect them. A green frame is not proof
+  of liveness. WebViews without CSS `translate` keep a fixed, centred rounded frame.
 - **Checked area:** `createGuideTracker()` moves and resizes an unseen oval to fit the face, within `guideRange`. A dead band ignores
   detector jitter. `guide_center()` in `scripts/match_profile_face.py` enforces the same range on the server; change both
   together. Away from the middle, the server also requires the full anti-spoof crop to be inside the picture.

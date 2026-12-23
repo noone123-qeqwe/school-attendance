@@ -437,7 +437,7 @@ export async function captureSequence({
         // Let the user finish reading a hint before replacing it with another of the same kind.
         const flicker = state !== 'valid' && details?.code !== 'MULTIPLE_FACES' && state === lastHint.state && message !== lastHint.message && at - lastHint.at < 600;
         if (flicker) return;
-        controls?.outline?.show(state, details?.countdownProgress);
+        controls?.outline?.show(state, frames.length / count);
         if (message !== lastHint.message || state !== lastHint.state) lastHint = { message, state, at };
         if (lastGuideKey !== key) {
             const enrichedDetails = (details && cameraProfile)

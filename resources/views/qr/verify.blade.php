@@ -133,7 +133,7 @@
 
                 <div class="camera-status-pill" id="cameraStatusPill">
                     <span class="status-dot pulsing" id="cameraStatusDot" aria-hidden="true"></span>
-                    <span id="cameraStatusText" aria-live="polite" aria-atomic="true">Align face within oval</span>
+                    <span id="cameraStatusText" aria-live="polite" aria-atomic="true">Show your face to the camera</span>
                 </div>
             </div>
 

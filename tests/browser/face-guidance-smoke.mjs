@@ -155,6 +155,7 @@ try {
   const abortTimer = profile === 'cancel' ? setTimeout(() => controller.abort(), 700)
     : negative ? setTimeout(() => controller.abort(), 2200) : null;
   let lastState = '', outlineX = null, outlineShown = false;
+  const outlineLengths = [];
   try {
     const frames = await mod.captureSequence({ video, canvas: document.createElement('canvas'), detector,
       poses: Array(enrollment ? 3 : 5).fill('front'), count: enrollment ? 3 : 5, asBlobs: enrollment,
@@ -167,7 +168,8 @@ try {
         if (!outline) return;
         outlineShown ||= outline.dataset.visible === '1';
         // The outline eases into place, so read it once the checks have passed.
-        const drawn = outline.querySelector('.face-outline-line').getBBox();
+        const line = outline.querySelector('.face-outline-line'), drawn = line.getBBox();
+        if (state === 'valid' && drawn.width) outlineLengths.push(line.getTotalLength() / (drawn.width + drawn.height));
         if (state === 'valid' && drawn.width) outlineX = drawn.x + drawn.width / 2 - video.clientWidth / 2;
       },
       onProgress: count => {
@@ -182,7 +184,7 @@ try {
         (enrollment && !frames.every(f => f instanceof Blob))) throw new Error(uiError || 'Incomplete capture or review');
     window.__faceSmokeResult = { profile, frames: frames.length, elapsedMs: Math.round(performance.now() - start),
       diagnostics: mod.getFaceGuidanceDiagnostics(), quality: mod.getFaceCaptureDiagnostics(),
-      lastGuide, lastState, outlineX, outlineShown, resets, progress, thermalReads, lastThermalStatus, peakBoost };
+      lastGuide, lastState, outlineX, outlineShown, outlineGrowth: Math.max(...outlineLengths) / outlineLengths[0], resets, progress, thermalReads, lastThermalStatus, peakBoost };
   } catch (error) {
     if (['cancel', 'abort-review', 'outside-oval', 'blurry', 'frame-edge', 'glare'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
         !chunks && !uiError && !document.querySelector('.face-sample-controls,.face-sample-preview')) {
@@ -312,7 +314,9 @@ try {
                 && result.lastGuide === 'Image is blurry. Please adjust your position.'
             : result.frames === (['enroll', 'quick-enroll', 'dim-enroll'].includes(profile) ? 3 : 5) && result.diagnostics?.completed === 1 &&
                 // The face sits 250 px left of the middle in a 1280 px frame shown 288 px wide.
-                (profile !== 'off-center-login' || (result.outlineShown && Math.abs(result.outlineX + 56) < 12)) &&
+                (profile !== 'off-center-login' || (result.outlineShown && Math.abs(result.outlineX + 56) < 12 &&
+                    // The corner arms grow as samples are taken.
+                    result.outlineGrowth > 1.25)) &&
                 (!profile.startsWith('dim-') || result.peakBoost > 0) &&
                 (!/^(quick|dim|grainy|glasses|off-center)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&

@@ -1022,5 +1022,24 @@ test('the outline tilts with the head and ignores unusable eye points', () => {
     const view = { videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480 };
     const face = context.measureOutline(bounds, eyes, 640, 480);
     assert.equal(context.placeOutline(face, view, true).tilt, -context.placeOutline(face, view, false).tilt);
-    assert.match(context.outlinePath(context.placeOutline(face, view, false)), /^M[-\d. ]+(C[-\d. ]+){4}Z$/);
+    assert.match(context.bracketPath(context.placeOutline(face, view, false)), /^(M[-\d. ]+L[-\d. ]+Q[-\d. ]+L[-\d. ]+){4}$/);
+});
+
+test('the frame is four corner brackets whose arms meet when the scan is done', () => {
+    const { context } = camera();
+    const spot = { x: 100, y: 200, rx: 50, ry: 80, tilt: 0 };
+    // End points of each corner: [vertical arm, horizontal arm].
+    const ends = closed => context.bracketPath(spot, closed).split('M').slice(1).map(part => {
+        const n = part.match(/-?[\d.]+/g).map(Number);
+        return [n.slice(0, 2), n.slice(-2)];
+    });
+    const open = ends(0), half = ends(.5), done = ends(1);
+    assert.equal(open.length, 4);
+    for (let i = 0; i < 4; i++) {
+        assert.ok([50, 150].includes(open[i][0][0]) && [120, 280].includes(open[i][1][1]), 'corners sit on the head box');
+        assert.ok(Math.abs(open[i][0][1] - 200) > Math.abs(half[i][0][1] - 200), 'arms grow with progress');
+        assert.deepEqual(done[i], [[open[i][0][0], 200], [100, open[i][1][1]]]);
+    }
+    assert.deepEqual(ends(7), done);
+    assert.deepEqual(ends(-1), open);
 });

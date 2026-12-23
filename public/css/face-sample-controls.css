@@ -5,13 +5,13 @@
     background: #100a0d;
 }
 
-/* Centred oval for older WebViews only. Newer ones hide it and show .face-outline (end of this section). */
+/* Centred frame for older WebViews only. Newer ones hide it and show .face-outline (end of this section). */
 #cameraFaceGuide, #bioFaceOvalGuide, #faceOvalGuide, #deviceAuthOvalGuide, .peer-viewport .peer-oval {
     width: var(--sample-oval-w, min(78%, 272px));
     height: var(--sample-oval-h, min(84%, 348px));
     max-width: 92%;
     max-height: 92%;
-    border-radius: 50% !important;
+    border-radius: 56px !important;
     border-width: 3px;
     border-style: solid;
     margin: auto;
@@ -30,7 +30,7 @@
     animation: none;
 }
 
-/* Unified 3-state real-time interactive oval feedback: Red (invalid), Yellow (adjust), Green (valid). */
+/* Unified 3-state real-time interactive frame feedback: Red (invalid), Yellow (adjust), Green (valid). */
 #cameraFaceEnrollment #cameraFaceGuide[data-state="invalid"],
 #faceCapturePanel #faceOvalGuide[data-state="invalid"],
 #biometricModal #bioFaceCameraBox #bioFaceOvalGuide[data-state="invalid"],
@@ -70,7 +70,7 @@
     box-shadow: 0 0 0 560px rgba(10, 3, 6, .42), 0 0 0 3px rgba(52, 211, 153, .28), inset 0 0 20px rgba(52, 211, 153, .14) !important;
 }
 
-/* Thin outline drawn around the detected face by face-outline.js. */
+/* Corner brackets drawn around the detected face by face-outline.js. */
 .face-outline {
     --face-outline-color: #fff;
     position: absolute;
@@ -84,23 +84,17 @@
     transition: opacity .25s ease;
 }
 .face-outline[data-visible="1"] { opacity: 1; }
-.face-outline[data-state="adjust"] { --face-outline-color: #fcd980; }
-.face-outline[data-state="valid"], .face-outline[data-state="review"] { --face-outline-color: #6ee7b7; }
+.face-outline[data-state="adjust"] { --face-outline-color: #fbbf24; }
+.face-outline[data-state="valid"], .face-outline[data-state="review"] { --face-outline-color: #34d399; }
+/* The sign-in window's fixed corners are its waiting look. Only one frame shows at a time. */
+.bio-login-reticle-corner { transition: opacity .25s ease; }
+.bio-login-reticle-corner:has(~ .face-outline[data-visible="1"]) { opacity: 0; }
 .face-outline path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 /* A soft dark edge keeps the light line visible on bright walls and pale skin. */
-.face-outline-shade { stroke: rgba(10, 3, 6, .28); stroke-width: 4; }
-.face-outline-line { stroke: var(--face-outline-color); stroke-width: 1.75; stroke-opacity: .8; transition: stroke .25s ease; }
-.face-outline-progress {
-    stroke: #34d399;
-    stroke-width: 2.25;
-    stroke-dasharray: 100;
-    stroke-dashoffset: calc(100 - 100 * var(--face-outline-progress, 0));
-    /* Fully hidden at zero, where a round line end would leave a dot. */
-    opacity: min(1, calc(20 * var(--face-outline-progress, 0)));
-    transition: stroke-dashoffset .16s linear, opacity .2s ease;
-}
+.face-outline-shade { stroke: rgba(10, 3, 6, .34); stroke-width: 6.5; }
+.face-outline-line { stroke: var(--face-outline-color); stroke-width: 3.5; transition: stroke .25s ease; }
 @media (prefers-reduced-motion: reduce) {
-    .face-outline, .face-outline path { transition: none; }
+    .face-outline, .face-outline path, .bio-login-reticle-corner { transition: none; }
 }
 @supports (translate: 1px 1px) {
     #bioFaceOvalGuide, #faceOvalGuide, #deviceAuthOvalGuide, .peer-viewport .peer-oval { visibility: hidden !important; }

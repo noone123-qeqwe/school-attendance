@@ -1014,7 +1014,7 @@ async function startFaceScan() {
     progress.value = 0;
     progressLabel.textContent = '0/5 samples captured';
     confirmation.textContent = '';
-    instruction.textContent = 'Move your face inside the oval.';
+    instruction.textContent = 'Show your face to the camera.';
     status.textContent = 'Liveness check pending';
     setCameraStatus('Starting camera…', 'adjust');
     const startupTimeout = setTimeout(() => {
