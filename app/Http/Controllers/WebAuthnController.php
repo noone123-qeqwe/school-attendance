@@ -779,8 +779,7 @@ class WebAuthnController extends Controller
             'live_frames.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
             'frames_by_index' => ['required_without:live_frames', 'nullable', 'array', 'min:1', 'max:' . FaceAttendanceChallenge::FRAME_COUNT],
             'frames_by_index.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
-            'turn_frames' => ['nullable', 'array', 'max:' . (FaceAttendanceChallenge::TURN_COUNT + 1)],
-            'turn_frames.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
+            ...FaceAttendanceChallenge::turnFrameRules(),
             'qr_token' => ['nullable', 'string', 'max:512'],
         ]);
 

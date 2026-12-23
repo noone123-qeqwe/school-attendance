@@ -13,7 +13,8 @@ class FaceAttendanceChallenge
     public const FRAME_COUNT = 5;
     public const ENROLL_COUNT = 3;
     public const MIN_ELAPSED_MS = 3500;
-    public const TURN_COUNT = 3;
+    public const TURN_COUNT = 2;
+    public const TURN_PICTURES = 3;
     public const TURN_TTL_SECONDS = 110;
     public const MAX_FRAME_LENGTH = 240000;
 
@@ -74,14 +75,24 @@ class FaceAttendanceChallenge
         return in_array('*', $ids, true) || in_array((string) $user->getKey(), $ids, true);
     }
 
-    /** @return list<string> Always contains both sides, in one of six random orders. */
+    /** @return list<string> One turn to each side, in a random order. */
     private function randomTurns(): array
     {
-        do {
-            $turns = array_map(static fn (): string => random_int(0, 1) === 1 ? 'left' : 'right', range(1, self::TURN_COUNT));
-        } while (count(array_unique($turns)) < 2);
+        return random_int(0, 1) === 1 ? ['left', 'right'] : ['right', 'left'];
+    }
 
-        return $turns;
+    /** @return array<string, list<string>> One frontal picture and one to three pictures of each turn. */
+    public static function turnFrameRules(): array
+    {
+        $picture = ['string', 'max:'.self::MAX_FRAME_LENGTH];
+
+        return [
+            'turn_frames' => ['nullable', 'array'],
+            'turn_frames.front' => ['nullable', ...$picture],
+            'turn_frames.turns' => ['nullable', 'array', 'max:'.self::TURN_COUNT],
+            'turn_frames.turns.*' => ['array', 'max:'.self::TURN_PICTURES],
+            'turn_frames.turns.*.*' => ['required', ...$picture],
+        ];
     }
 
     public function issueForLogin(Request $request, User $user, bool $unrecognizedDevice = false): array

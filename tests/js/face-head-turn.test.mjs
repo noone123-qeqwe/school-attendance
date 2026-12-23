@@ -19,23 +19,36 @@ test('a turned head shifts the nose and a tilted photo does not', () => {
     for (let yaw = -60; yaw <= 60; yaw += 5) assert.ok(Math.abs(noseShift(seen(0, true), seen(yaw, true))) < .15);
 });
 
-test('keeps one straight picture and one per requested turn, looking ahead in between', () => {
-    const tracker = createTurnTracker(['left', 'right', 'left']);
-    const steps = run(tracker, [0, 0, 15, 45, 45, 45, 0, -45, null, -45, 0, 45, 45]);
-    assert.deepEqual(steps.map((s, i) => s.keep ? i : -1).filter(i => i >= 0), [1, 4, 9, 12]);
-    assert.equal(steps[5].message, 'Look straight ahead again.');
-    assert.equal(tracker.next().done, true);
+const kept = steps => steps.map((s, i) => s.keep ? i : -1).filter(i => i >= 0);
+
+test('follows a fast turn straight through to the other side without stopping', () => {
+    const tracker = createTurnTracker(['left', 'right']);
+    const steps = run(tracker, [0, 0, 30, 45, 50, 40, 10, -20, -45, -50, -45]);
+    assert.deepEqual(kept(steps), [1, 3, 4, 5, 8, 9, 10]);
+    assert.deepEqual(steps.filter(s => s.keep).map(s => s.turn), [-1, 0, 0, 0, 1, 1, 1]);
+    assert.equal(tracker.done(), true);
 });
 
-test('never keeps the wrong side, a tilted photo, a turn that is too far, or a missing face', () => {
-    const wrong = createTurnTracker(['left', 'right', 'left']);
-    const steps = run(wrong, [0, 0, -45, -45, -45]);
-    assert.equal(steps.filter(s => s.keep).length, 1);
-    assert.match(steps.at(-1).message, /Other way/);
-    assert.equal(run(createTurnTracker(['left']), [0, 0, 45, 45, 45, -45, -45], true).filter(s => s.keep).length, 1);
-    const far = run(createTurnTracker(['left']), [0, 0, 65, 65]);
-    assert.match(far.at(-1).message, /Too far/);
-    assert.equal(run(createTurnTracker(['left']), [null, 0, null, 0]).some(s => s.keep), false);
+test('keeps pictures when a fast turn hides the face, and accepts a short turn that is already over', () => {
+    const lost = createTurnTracker(['left', 'right']);
+    assert.deepEqual(kept(run(lost, [0, 0, 20, null, null, null, null])), [1, 3, 4, 5]);
+    const short = createTurnTracker(['left', 'right']);
+    const steps = run(short, [0, 0, 45, 5, -45, 0]);
+    assert.deepEqual(kept(steps), [1, 2, 4]);
+    assert.equal(short.done(), true);
+});
+
+test('never keeps the wrong side, a tilted photo, a missing face or a short tracking flip', () => {
+    const wrong = run(createTurnTracker(['left', 'right']), [0, 0, -45, -45, null, null, -45]);
+    assert.deepEqual(kept(wrong), [1]);
+    assert.match(wrong.at(-1).message, /Other way/);
+    assert.deepEqual(kept(run(createTurnTracker(['left', 'right']), [0, 0, 50, 50, -50, null, null], true)), [1]);
+    assert.deepEqual(kept(run(createTurnTracker(['left', 'right']), [0, 0, null, null, null, null])), [1]);
+    assert.deepEqual(kept(run(createTurnTracker(['left', 'right']), [null, 0, null, 0])), []);
+    const flip = run(createTurnTracker(['left', 'right']), [0, 0, 45, 45, 45, 45, -55, -55, -55, 45, null, null]);
+    assert.deepEqual(kept(flip), [1, 2, 3, 4]);
+    const stays = run(createTurnTracker(['left', 'right']), [0, 0, 45, 45, 45, 45, null, -45, -45, -45, -45, -45]);
+    assert.deepEqual(kept(stays), [1, 2, 3, 4, 11]);
 });
 
 test('needs exactly one face', () => {

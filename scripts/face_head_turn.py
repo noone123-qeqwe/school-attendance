@@ -20,7 +20,8 @@ MAX_FRONT_OFFSET = 0.18
 # the frontal samples of the same scan still have to pass the full match threshold.
 MIN_TURNED_MATCH = 0.20
 DETECTION_SCORE = 0.70
-TURNS = 3
+TURNS = 2
+MAX_PICTURES = 3
 
 
 def nose_shift(front, turned):
@@ -57,15 +58,32 @@ def _find_face(source, detector, state, m):
     return image, face
 
 
+def _judge_picture(source, turn, front, known, detector, state, recognizer, m):
+    """Return (shift, match, passed) for one picture. A poor picture only fails itself."""
+    try:
+        image, face = _find_face(source, detector, state, m)
+        shift = nose_shift(front, np.asarray(face[4:14], dtype=np.float64).reshape(5, 2))
+        if not MIN_SHIFT <= (shift if turn == "left" else -shift) <= MAX_SHIFT:
+            return round(shift, 3), None, False
+        feature = m._checked_feature(recognizer, recognizer.alignCrop(image, face))
+    except ValueError:
+        return None, None, False
+    match = m.best_reference_score(known, feature, recognizer)
+    return round(shift, 3), round(match, 3), match >= MIN_TURNED_MATCH
+
+
 def run(req, runtime, m):
-    turns, frames = req.get("turns"), req.get("frames_b64")
+    turns, front_b64, pictures = req.get("turns"), req.get("front_b64"), req.get("turns_b64")
     threshold = float(req.get("threshold", 0))
-    if (not isinstance(turns, list) or len(turns) != TURNS or not set(turns) <= {"left", "right"}
-            or not isinstance(frames, list) or len(frames) != TURNS + 1 or not 0 < threshold <= 1):
+    if (not isinstance(turns, list) or len(turns) != TURNS or set(turns) != {"left", "right"}
+            or not isinstance(pictures, list) or len(pictures) != TURNS or not 0 < threshold <= 1
+            or not all(isinstance(group, list) and 1 <= len(group) <= MAX_PICTURES for group in pictures)):
         return {"ok": False, "code": "MATCHER_UNAVAILABLE"}, 2
-    if len(set(frames)) != len(frames):
+    every = [front_b64, *(item for group in pictures for item in group)]
+    if len(set(every)) != len(every):
         raise ValueError("LIVENESS_FAILED")
-    sources = [m._decode_b64_bytes(item, "LIVE") for item in frames]
+    front_source = m._decode_b64_bytes(front_b64, "LIVE")
+    sources = [[m._decode_b64_bytes(item, "LIVE") for item in group] for group in pictures]
     detector, state = runtime.detector(req["detector_model"])
     recognizer = runtime.recognizer(req["recognizer_model"])
     references, _ = m._resolve_references(
@@ -75,24 +93,22 @@ def run(req, runtime, m):
     # Turned faces score lower than the frontal limit. Other checks share this detector.
     detector.setScoreThreshold(DETECTION_SCORE)
     try:
-        found = [_find_face(source, detector, state, m) for source in sources]
+        image, face = _find_face(front_source, detector, state, m)
+        if abs(m.pose_offset(face)) > MAX_FRONT_OFFSET:
+            raise ValueError("LIVE_POSE_MISMATCH")
+        feature = m._checked_feature(recognizer, recognizer.alignCrop(image, face))
+        if m.best_reference_score(references, feature, recognizer) < threshold:
+            return {"ok": False, "code": "BIOMETRIC_MISMATCH"}, 0
+        front = np.asarray(face[4:14], dtype=np.float64).reshape(5, 2)
+        shifts, matches, passed = [], [], []
+        # One good picture is enough for a turn: the others are often blurred or taken too early or late.
+        for turn, group in zip(turns, sources):
+            judged = [_judge_picture(source, turn, front, [feature, *references], detector, state, recognizer, m)
+                      for source in group]
+            shifts.append([item[0] for item in judged])
+            matches.append([item[1] for item in judged])
+            passed.append(any(item[2] for item in judged))
     finally:
         detector.setScoreThreshold(0.9)
-    points = [np.asarray(face[4:14], dtype=np.float64).reshape(5, 2) for _, face in found]
-    if abs(m.pose_offset(found[0][1])) > MAX_FRONT_OFFSET:
-        raise ValueError("LIVE_POSE_MISMATCH")
-    shifts = [nose_shift(points[0], turned) for turned in points[1:]]
-    out = {"ok": False, "code": "HEAD_TURN_FAILED", "shifts": [round(value, 3) for value in shifts]}
-    for turn, value in zip(turns, shifts):
-        toward = value if turn == "left" else -value
-        if not MIN_SHIFT <= toward <= MAX_SHIFT:
-            return out, 0
-
-    features = [m._checked_feature(recognizer, recognizer.alignCrop(image, face)) for image, face in found]
-    if m.best_reference_score(references, features[0], recognizer) < threshold:
-        return dict(out, code="BIOMETRIC_MISMATCH"), 0
-    matches = [m.best_reference_score([features[0], *references], turned, recognizer) for turned in features[1:]]
-    out["matches"] = [round(value, 3) for value in matches]
-    if min(matches) < MIN_TURNED_MATCH:
-        return dict(out, code="LIVE_FRAME_INCONSISTENT"), 0
-    return dict(out, ok=True, code="HEAD_TURNS_PASSED"), 0
+    return {"ok": all(passed), "code": "HEAD_TURNS_PASSED" if all(passed) else "HEAD_TURN_FAILED",
+            "shifts": shifts, "matches": matches}, 0

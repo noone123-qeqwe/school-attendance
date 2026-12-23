@@ -830,7 +830,7 @@ export async function captureSequence({
 }
 
 // Extra step on an unrecognized device, after the five frontal samples and before the camera closes.
-// Returns one frontal picture and one per requested turn. The server checks all of them again.
+// Returns one frontal picture and up to three of each requested turn. The server checks them again.
 export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn, startedAt, onGuide, onProgress }) {
     signal.throwIfAborted();
     const landmarker = await acquireLandmarker();
@@ -841,37 +841,67 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
     const tracker = createTurnTracker(turns);
     const arrow = createTurnArrow(video, isMirroredPreview(video));
     const ticketEnd = startedAt + Number(expiresIn) * 1000 - 6000;
-    const frames = [];
-    let previousTime = -1, stepAt = performance.now();
+    const copies = [];
+    let front = null, previousTime = -1, stepAt = performance.now();
+    // Copying is fast. Compressing is slow, so it waits until the turns are over.
+    const copy = longest => {
+        const image = document.createElement('canvas');
+        const scale = Math.min(1, longest / Math.max(canvas.width, canvas.height));
+        image.width = Math.round(canvas.width * scale);
+        image.height = Math.round(canvas.height * scale);
+        image.getContext('2d').drawImage(canvas, 0, 0, image.width, image.height);
+        copies.push(image);
+        return image;
+    };
+    const pictures = turns.map(() => []);
     try {
-        while (frames.length <= turns.length) {
+        while (!tracker.done()) {
             signal.throwIfAborted();
             const now = performance.now();
             if (document.hidden) throw new Error('Camera paused. Start a new scan.');
             if (!(now < Math.min(stepAt + turnRules.turnMs, ticketEnd))) {
-                throw new Error('The head turn took too long. Try again and turn slowly toward the arrow.');
+                throw new Error('The head turn took too long. Try again and turn your head toward the arrow.');
             }
             if (video.readyState < 2 || video.currentTime === previousTime) {
-                await waitWithSignal(24, signal);
+                await waitWithSignal(8, signal);
                 continue;
             }
             previousTime = video.currentTime;
             drawPreview(video, canvas, ctx, limits);
             const step = tracker.observe(turnPoints(landmarker.detect(canvas), canvas.width, canvas.height));
-            arrow.point(step.side || null);
-            onGuide?.(step.message, step.state);
-            if (step.keep) {
-                const frame = await encodeFrame(canvas, false);
-                signal.throwIfAborted();
-                frames.push(frame);
+            if (step.keep && step.turn < 0) {
+                front = copy(Infinity);
                 stepAt = performance.now();
-                onProgress?.(frames.length - 1, turns.length);
+                onProgress?.(0, turns.length);
+            } else if (step.keep) pictures[step.turn].push(copy(640));
+            if (step.finished) {
+                stepAt = performance.now();
+                onProgress?.(step.turn + 1, turns.length);
             }
-            await waitWithSignal(Math.max(16, 70 - (performance.now() - now)), signal);
+            // Point to the next side at once, without waiting for another picture.
+            arrow.point(step.finished ? turns[step.turn + 1] : step.side || (front ? turns[0] : null));
+            onGuide?.(step.finished && turns[step.turn + 1] ? `Now turn to the ${turns[step.turn + 1]}.` : step.message, step.state);
+            // Leave the page time to draw, but do not miss a fast turn.
+            await waitWithSignal(Math.max(8, 40 - (performance.now() - now)), signal);
         }
-        return frames;
+        arrow.point(null);
+        const encoded = { front: await encodeFrame(front, false), turns: [] };
+        const sent = new Set([encoded.front]);
+        for (const group of pictures) {
+            const list = [];
+            for (const image of group) {
+                const picture = await encodeFrame(image, false);
+                // Some cameras repeat a picture in low light, and the server refuses repeats.
+                if (!sent.has(picture)) list.push(picture);
+                sent.add(picture);
+            }
+            signal.throwIfAborted();
+            encoded.turns.push(list);
+        }
+        return encoded;
     } finally {
         arrow.dispose();
+        copies.forEach(image => { image.width = 0; });
         canvas.width = 0;
     }
 }

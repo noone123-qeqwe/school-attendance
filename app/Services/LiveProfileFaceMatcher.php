@@ -79,14 +79,20 @@ class LiveProfileFaceMatcher
      */
     public function rejectHeadTurns(User $user, mixed $frames, array $turns): ?array
     {
-        if (!is_array($frames) || !array_is_list($frames) || count($frames) !== count($turns) + 1) {
+        $groups = is_array($frames) ? ($frames['turns'] ?? null) : null;
+        if (!is_array($groups) || !array_is_list($groups) || count($groups) !== count($turns) || !isset($frames['front'])) {
             return $this->failure('HEAD_TURN_REQUIRED');
+        }
+        foreach ($groups as $group) {
+            if (!is_array($group) || !array_is_list($group) || $group === [] || count($group) > FaceAttendanceChallenge::TURN_PICTURES) {
+                return $this->failure('HEAD_TURN_REQUIRED');
+            }
         }
         if (!$this->attendanceReady()) {
             return $this->failure('MATCHER_UNAVAILABLE');
         }
         $images = $hashes = [];
-        foreach ($frames as $frame) {
+        foreach ([$frames['front'], ...array_merge(...$groups)] as $frame) {
             $decoded = $this->decodeLiveFrame(is_string($frame) ? $frame : null);
             if ($decoded === null) {
                 return $this->failure('INVALID_LIVE_FRAME');
@@ -106,7 +112,10 @@ class LiveProfileFaceMatcher
         $payload = [
             'mode' => 'head_turns',
             'turns' => $turns,
-            'frames_b64' => $images,
+            'front_b64' => array_shift($images),
+            'turns_b64' => array_map(static function (array $group) use (&$images): array {
+                return array_splice($images, 0, count($group));
+            }, $groups),
             'threshold' => (float) config('face_match.threshold'),
             'detector_model' => (string) config('face_match.detector_model'),
             'recognizer_model' => (string) config('face_match.recognizer_model'),
@@ -128,13 +137,16 @@ class LiveProfileFaceMatcher
             $result = null;
         }
         // Numbers only, to check the limits before more accounts are added.
-        \Illuminate\Support\Facades\Log::info('Head turn check', [
-            'user_id' => (int) $user->id,
-            'turns' => $turns,
-            'code' => $result['code'] ?? null,
-            'shifts' => $result['shifts'] ?? null,
-            'matches' => $result['matches'] ?? null,
-        ]);
+        try {
+            activity('face-head-turn')->causedBy($user)->withProperties([
+                'turns' => $turns,
+                'code' => $result['code'] ?? null,
+                'shifts' => $result['shifts'] ?? null,
+                'matches' => $result['matches'] ?? null,
+            ])->log('Head turn check');
+        } catch (\Throwable $e) {
+            report($e);
+        }
         if (($result['ok'] ?? null) === true && ($result['code'] ?? null) === 'HEAD_TURNS_PASSED') {
             return null;
         }
@@ -611,7 +623,7 @@ class LiveProfileFaceMatcher
             'LIVENESS_MOTION_INSUFFICIENT' =>
                 'Subtle live movement is needed to confirm presence. Look at the camera and blink naturally or gently nod while retrying.',
             'ENROLLMENT_UPDATE_SUGGESTED' => 'Your face still does not match your saved face. If your look has changed, use your password and update it in Settings > Biometrics > Face registration.',
-            'HEAD_TURN_FAILED' => 'We could not confirm your head turns. Turn slowly toward each arrow, keep your face in the picture, then try again.',
+            'HEAD_TURN_FAILED' => 'We could not confirm your head turns. Turn your head toward each arrow without leaving the picture, then try again.',
             'HEAD_TURN_REQUIRED' => 'This device also needs a short head turn check. Refresh the page and try again.',
             'MATCHER_TIMEOUT' => 'Connection timed out while verifying your scan — please retry.',
             'INCOMPLETE_MULTI_FRAME_CAPTURE' => 'The camera capture was incomplete. Please retry the face check.',

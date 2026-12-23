@@ -3,7 +3,7 @@
 
 // The same five points as the server's detector: right eye, left eye, nose tip, mouth corners.
 const pairs = [[33, 133], [263, 362], [1, 1], [61, 61], [291, 291]];
-export const turnRules = { reach: .40, limit: .75, front: .10, settle: .16, turnMs: 12000, recenterFor: .15 };
+export const turnRules = { reach: .40, started: .08, keep: 3, trust: 5, front: .10, turnMs: 12000 };
 
 export function turnPoints(result, width, height) {
     if (result?.faceLandmarks?.length !== 1) return null;
@@ -44,51 +44,44 @@ export function noseShift(front, turned) {
     return ((turned[2].x - fitX(front[2])) * dx + (turned[2].y - fitY(front[2])) * dy) / (dx * dx + dy * dy);
 }
 
-/** Decides from one picture at a time what to say and when to keep the picture. */
+/**
+ * Decides from one picture at a time what to say and which pictures to keep.
+ * Nobody has to hold still or stop in the middle. Up to three pictures are kept as the head passes
+ * through a turn, and the server needs only one good one. The face is often lost during a fast or
+ * wide turn, so pictures taken right after it moved the right way are kept too.
+ */
 export function createTurnTracker(turns, rules = turnRules) {
-    let front = null, step = 0, centered = true, previous = null, held = 0;
-    const next = () => ({ side: turns[step], done: step >= turns.length });
+    let front = null, steady = 0, step = 0, taken = 0, sure = 0, toward = null, flipped = false, across = 0;
+    const finish = () => { step++; taken = sure = 0; toward = toward === null ? null : -toward; };
     return {
-        next,
+        done: () => step >= turns.length,
         observe(points) {
-            // The face is often lost for a moment while the head moves. That does not restart the turn.
-            if (!points) {
-                if (!front) held = 0;
-                return front && centered
-                    ? { keep: false, side: turns[step], state: 'invalid', message: `Turn slowly to the ${turns[step]}, not too far.` }
-                    : { keep: false, state: 'invalid', message: front ? 'Look straight ahead again.' : 'Keep your face in the picture.' };
-            }
             if (!front) {
-                const steady = Math.abs(frontOffset(points)) <= rules.front;
-                held = steady ? held + 1 : 0;
-                if (held < 2) return { keep: false, state: 'adjust', message: 'Look straight at the camera.' };
-                front = points;
-                held = 0;
-                return { keep: true, state: 'valid', message: 'Look straight at the camera.' };
+                steady = points && Math.abs(frontOffset(points)) <= rules.front ? steady + 1 : 0;
+                if (steady >= 2) front = points;
+                return { keep: Boolean(front), turn: -1, state: front ? 'valid' : points ? 'adjust' : 'invalid',
+                    message: points ? 'Look straight at the camera.' : 'Keep your face in the picture.' };
             }
-            const shift = noseShift(front, points), side = turns[step];
-            if (!Number.isFinite(shift)) return { keep: false, state: 'invalid', message: 'Keep your face in the picture.' };
-            if (!centered) {
-                if (Math.abs(shift) > rules.recenterFor) return { keep: false, side: null, state: 'adjust', message: 'Look straight ahead again.' };
-                centered = true;
-            }
-            const toward = side === 'left' ? shift : -shift;
-            const message = `Turn your head to the ${side}.`;
-            const change = previous === null ? Infinity : Math.abs(toward - previous);
-            previous = toward;
-            if (toward < rules.reach) {
-                held = 0;
-                return { keep: false, side, state: 'adjust', message: toward < -rules.reach ? `Other way. Turn to the ${side}.` : message };
-            }
-            if (toward > rules.limit) { held = 0; return { keep: false, side, state: 'adjust', message: 'Too far. Turn back a little.' }; }
-            held++;
-            // A picture taken mid-turn is blurry, so wait for the head to slow down, but not for long.
-            if (change > rules.settle && held < 4) return { keep: false, side, state: 'valid', message: 'Good. Hold it there.' };
-            step++;
-            centered = false;
-            previous = null;
-            held = 0;
-            return { keep: true, side, state: 'valid', message: 'Good. Hold it there.' };
+            const turn = step, side = turns[step];
+            const shift = points ? noseShift(front, points) : NaN;
+            const seen = Number.isFinite(shift);
+            if (seen) toward = side === 'left' ? shift : -shift;
+            // Tracking can flip a turned face to the other side for a few pictures. A real head
+            // passes the middle on its way there, or stays on the new side.
+            if (seen && toward <= -rules.reach) { flipped = true; across = 0; }
+            else if (seen && flipped) flipped = toward >= rules.reach && ++across < rules.trust;
+            const reached = seen && toward >= rules.reach && !flipped;
+            const lostInTurn = !seen && toward !== null && toward >= rules.started && !flipped;
+            const keep = reached || (lostInTurn && taken < rules.keep);
+            if (keep) { taken++; if (reached) sure++; }
+            // The head already came back, or enough pictures were taken.
+            const finished = taken >= rules.keep || (!keep && sure > 0);
+            const moving = keep || taken > 0;
+            const message = moving ? 'Good.'
+                : seen && toward <= -rules.reach ? `Other way. Turn to the ${side}.`
+                : seen ? `Turn your head to the ${side}.` : 'Come back into the picture.';
+            if (finished) finish();
+            return { keep, turn, side, finished, state: moving ? 'valid' : seen ? 'adjust' : 'invalid', message };
         },
     };
 }

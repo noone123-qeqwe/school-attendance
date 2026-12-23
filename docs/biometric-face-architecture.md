@@ -313,14 +313,14 @@ By the owner's decision, a passed live face check on the device authorization pa
 
 ## Head turns on unrecognized devices
 
-A sign-in with a face on a device that is not registered to the account, and every device authorization, can ask for three head turns after the five frontal samples. The server picks one of six random orders of left and right, keeps it in the ticket, and measures the turns itself.
+A sign-in with a face on a device that is not registered to the account, and every device authorization, can ask for one head turn to each side after the five frontal samples. The server picks which side comes first, keeps it in the ticket, and measures the turns itself.
 
-- `scripts/face_head_turn.py` maps the eyes and mouth corners of each turned picture back onto a frontal one. A flat photo or screen leaves the nose in place, however it is tilted. A real head moves it sideways by at least 0.30 eye distances. The frontal picture must also pass the full match limit, and each turned picture must resemble the same head.
-- `resources/js/face-head-turn.js` guides the person and picks the pictures. Its limits are only for guidance.
+- `scripts/face_head_turn.py` maps the eyes and mouth corners of each turned picture back onto a frontal one. A flat photo or screen leaves the nose in place, however it is tilted. A real head moves it sideways by at least 0.30 eye distances. The frontal picture must also pass the full match limit, and each turn needs one picture that shows both the depth and the same head. Up to three pictures are sent per turn, because single genuine pictures often fail: in the user's near video 29% of pictures at a medium turn matched below 0.20. This first version, with one picture per turn, refused three genuine scans in a row.
+- `resources/js/face-head-turn.js` guides the person and keeps pictures as the head passes through the turn, also when tracking loses the face. Nobody has to hold still. Its limits are only for guidance.
 - The normal frontal, liveness and match checks are unchanged and still run after the turns pass.
 - `FACE_TURN_CHECK_USER_IDS` lists the accounts that need it. `*` means everyone and an empty value turns it off. The default is user 2 while it is being tested.
 - A recognized device skips the turns through its signed device ticket. Attendance scans never ask for them.
 - The older `biometrics/face/verify` route has no turns, so its local path refuses to sign in these accounts on an unrecognized device.
-- Each check logs `Head turn check` with numbers only.
+- Each check adds a `face-head-turn` row with numbers only to `activity_log`.
 
-The limits come from one person, one webcam and one phone photo (23 December 2026), so check the logged numbers of more people before adding accounts. The turns do not stop a video of the person making the same turns in the same order, a synthetic camera, or a live deepfake.
+The limits come from one person, one webcam and one phone photo (23 December 2026), so check the logged numbers of more people before adding accounts. With one turn to each side there are only two orders, so a prepared video has the right one half of the time. The turns do not stop a video of the person making the same turns in the same order, a synthetic camera, or a live deepfake.
