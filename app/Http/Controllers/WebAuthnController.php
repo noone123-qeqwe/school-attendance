@@ -854,9 +854,11 @@ class WebAuthnController extends Controller
                 }
                 $audit->record($user, $request, 0, false, 'login_invalid_challenge_or_capture');
                 $limiter->recordFailure($user, 0);
-                $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
-                if ($attempt['locked']) {
-                    return $this->lockedAccountResponse($attempt['lockout_seconds']);
+                if (!$limiter->testingSignIn($user)) {
+                    $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
+                    if ($attempt['locked']) {
+                        return $this->lockedAccountResponse($attempt['lockout_seconds']);
+                    }
                 }
 
                 return response()->json([
@@ -896,9 +898,11 @@ class WebAuthnController extends Controller
                 $audit->record($user, $request, 0, false, 'login_' . strtolower($code));
                 if ($code !== 'MATCHER_UNAVAILABLE') {
                     $limiter->recordFailure($user, 0);
-                    $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
-                    if ($attempt['locked']) {
-                        return $this->lockedAccountResponse($attempt['lockout_seconds']);
+                    if (!$limiter->testingSignIn($user)) {
+                        $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);
+                        if ($attempt['locked']) {
+                            return $this->lockedAccountResponse($attempt['lockout_seconds']);
+                        }
                     }
                 }
 

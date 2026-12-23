@@ -4,15 +4,39 @@ namespace App\Services;
 
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 
 class FaceVerificationAttemptLimiter
 {
     public const MAX_ATTEMPTS = 5;
 
+    public const TEST_MAX_ATTEMPTS = 30;
+
     public function isLocked(User $user, int $sessionId): bool
     {
-        return RateLimiter::tooManyAttempts($this->key($user, $sessionId), self::MAX_ATTEMPTS);
+        return RateLimiter::tooManyAttempts($this->key($user, $sessionId), $this->maxAttempts($user, $sessionId));
+    }
+
+    private function maxAttempts(User $user, int $sessionId): int
+    {
+        return $sessionId === 0 && $this->testingSignIn($user) ? self::TEST_MAX_ATTEMPTS : self::MAX_ATTEMPTS;
+    }
+
+    /** Temporary higher sign-in limit for listed test accounts. Any unclear setting keeps the normal limit. */
+    public function testingSignIn(User $user): bool
+    {
+        $ids = array_map('trim', explode(',', (string) config('face_match.limit_test_user_ids')));
+        $until = (string) config('face_match.limit_test_until');
+        if ($until === '' || !in_array((string) $user->getKey(), $ids, true)) {
+            return false;
+        }
+
+        try {
+            return now()->lte(Carbon::parse($until, config('app.timezone')));
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     public function recordFailure(User $user, int $sessionId): int
