@@ -182,7 +182,7 @@ test('browser verification waits for a fresh tap when account lookup consumes ac
     login.context.navigator.userActivation = { isActive: false };
     await login.context.startFingerprintWithIdentifier(identifier);
     assert.equal(login.browserRequests.length, 0);
-    assert.equal(login.modal.primaryBtnText, 'Verify with Device Passkey');
+    assert.equal(login.modal.primaryBtnText, 'Verify with fingerprint');
     login.context.navigator.userActivation.isActive = true;
     login.modal.onPrimaryClick();
     await settle();
@@ -697,7 +697,7 @@ test('clicking Sign in with Biometrics never flashes a Checking biometric option
     );
 });
 
-test('web browsers label WebAuthn as Device Passkey Verification and never claim fingerprint-only', async () => {
+test('web browsers offer Fingerprint Verification and say the device may accept another unlock', async () => {
     for (const [ua, camera, available] of [
         ['Windows Chrome', true, true], ['iPhone Safari', true, true],
         ['Macintosh Safari', false, true], ['Android Chrome', true, true],
@@ -712,11 +712,11 @@ test('web browsers label WebAuthn as Device Passkey Verification and never claim
         assert.equal(login.modal.methods[0].desc, 'Use your registered face to verify your identity securely.');
         assert.equal(method.disabled, !available);
         if (available) {
-            assert.equal(method.name, 'Device Passkey Verification');
-            assert.equal(method.icon, 'bi-shield-lock');
+            assert.equal(method.name, 'Fingerprint Verification');
+            assert.equal(method.icon, 'bi-fingerprint');
             assert.equal(method.authModality, 'device_passkey');
             assert.equal(method.verificationMethod, 'device-passkey');
-            assert.match(method.availabilityNote, /Browsers cannot guarantee fingerprint-only authentication/i);
+            assert.match(method.availabilityNote, /may also accept its own face unlock or screen lock/i);
         } else {
             assert.equal(method.name, 'Fingerprint Verification');
             assert.equal(method.verificationMethod, null);

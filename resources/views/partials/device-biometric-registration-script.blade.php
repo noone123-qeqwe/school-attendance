@@ -91,14 +91,14 @@ function updateCapabilityPresentation(result) {
         }
         if (padIcon) padIcon.className = 'bi bi-shield-check';
         if (heroIcon) heroIcon.className = 'bi bi-shield-lock';
-        if (capTitle) capTitle.textContent = result.authenticatorLabel || 'Device Passkey Verification ready';
+        if (capTitle) capTitle.textContent = result.authenticatorLabel || 'Fingerprint Verification ready';
         if (capDesc) capDesc.textContent = stage
             ? (result?.authModality === 'fingerprint_only'
                 ? 'Confirm with your dedicated fingerprint sensor to link a hardware-backed security key for sign-in and attendance.'
-                : 'Use your device’s screen lock to create a WebAuthn passkey for sign-in and attendance.')
+                : 'Register your fingerprint on this device for sign-in and attendance. Your device may also accept its own face unlock or screen lock.')
             : result.disclaimer || 'Your device confirms your identity locally. The school stores a protected verification key and device details.';
-        if (btnText) btnText.textContent = result?.authModality === 'fingerprint_only' ? 'Register Fingerprint Key' : 'Register Device Passkey';
-        if (btnIcon) btnIcon.className = result?.authModality === 'fingerprint_only' ? 'bi bi-fingerprint' : 'bi bi-shield-check';
+        if (btnText) btnText.textContent = 'Register fingerprint';
+        if (btnIcon) btnIcon.className = 'bi bi-fingerprint';
         if (unsupportedPanel) unsupportedPanel.hidden = true;
         if (controlsWrap) controlsWrap.hidden = false;
     } else {
@@ -316,7 +316,7 @@ async function loadDevices() {
                 div.querySelector('[data-device-name]').textContent = displayName;
                 const attachmentLabel = d.auth_modality === 'fingerprint_only'
                     ? 'Fingerprint Verification'
-                    : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Device Passkey Verification');
+                    : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Fingerprint');
                 div.querySelector('[data-device-meta]').textContent = d.user_agent_summary && d.user_agent_summary !== displayName
                     ? `${attachmentLabel} · ${d.user_agent_summary}`
                     : attachmentLabel;
@@ -373,10 +373,10 @@ function requestCredentialAuthorization(scope, action) {
 }
 
 async function renameRegisteredDevice(credentialId, currentName) {
-    const name = window.prompt('Enter a name for this passkey', currentName)?.trim();
+    const name = window.prompt('Enter a name for this device', currentName)?.trim();
     if (!name || name === currentName) return;
     if (name.length > 80) { showDeviceActionStatus('Use a name of 80 characters or fewer.'); return; }
-    const authorization = await requestCredentialAuthorization('webauthn.rename', 'rename this registered passkey');
+    const authorization = await requestCredentialAuthorization('webauthn.rename', 'rename this registered device');
     if (!authorization) return;
     try {
         const response = await fetch('{{ route("webauthn.rename") }}', {
@@ -390,13 +390,13 @@ async function renameRegisteredDevice(credentialId, currentName) {
             if (['REAUTHENTICATION_REQUIRED', 'REAUTHORIZATION_EXPIRED', 'REAUTHORIZATION_REVOKED'].includes(data.code)) {
                 window.invalidateBiometricAuthorization?.('webauthn.rename', authorization);
             }
-            throw new Error(data.message || 'Could not rename this passkey.');
+            throw new Error(data.message || 'Could not rename this device.');
         }
         await window.revokeBiometricAuthorization?.('webauthn.rename');
         await loadDevices();
-        showDeviceActionStatus('Passkey renamed.');
+        showDeviceActionStatus('Device renamed.');
     } catch (error) {
-        showDeviceActionStatus(error.message || 'Could not rename this passkey.');
+        showDeviceActionStatus(error.message || 'Could not rename this device.');
     }
 }
 

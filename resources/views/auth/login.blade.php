@@ -1528,15 +1528,15 @@ async function openBiometricSetupModal(identifier, signal) {
         return;
     }
     openBiometricModal({
-        title: 'Register this device',
-        headerIcon: capability.supportsFingerprintSpecificUi ? 'bi-fingerprint' : 'bi-shield-lock',
+        title: 'Register your fingerprint',
+        headerIcon: 'bi-fingerprint',
         identifier: activeSetupIdentifier,
         message: 'Confirm your password and consent below. ' + (capability.disclaimer || 'Your device verifies you locally. The school saves a public key and device details.'),
         showPassword: true,
         showConsent: true,
         resetConsent: true,
         badgeType: 'info',
-        primaryBtnText: capability.supportsFingerprintSpecificUi ? 'Verify & register fingerprint' : 'Verify & register device',
+        primaryBtnText: 'Verify & register fingerprint',
         secondaryBtnText: 'Enter password',
         showCancelBtn: true,
         onPrimaryClick: handleSetupBiometricsClick,
@@ -2622,13 +2622,13 @@ async function openBiometricSignInChoices(identifier) {
         var unavailableNote = window.DevicePasskeys.fingerprintUnavailableReason(capability);
         var deviceOption = {
             id: 'fingerprint',
-            name: isWebPasskey ? 'Device Passkey Verification' : 'Fingerprint Verification',
+            name: 'Fingerprint Verification',
             desc: isStrictFingerprint
                 ? "Use your device's verified fingerprint sensor to unlock your hardware security key."
                 : (isWebPasskey
-                    ? 'Use a WebAuthn passkey saved on this device to verify your account.'
+                    ? 'Use your registered fingerprint to verify your identity securely.'
                     : 'Fingerprint-only authentication is unavailable on this device. Use your password instead.'),
-            icon: isStrictFingerprint ? 'bi-fingerprint' : 'bi-shield-lock',
+            icon: 'bi-fingerprint',
             accentClass: 'bio-method-icon-box--fingerprint',
             disabled: !methodReady,
             verificationMethod: verificationMethod,
@@ -2636,7 +2636,7 @@ async function openBiometricSignInChoices(identifier) {
             availabilityNote: isStrictFingerprint
                 ? ''
                 : (isWebPasskey
-                    ? 'Uses WebAuthn Device Passkey Verification. Browsers cannot guarantee fingerprint-only authentication.'
+                    ? 'Your device may also accept its own face unlock or screen lock.'
                     : unavailableNote)
         };
         showChoices('Choose a verification method to securely sign in to your account.', [faceOption, deviceOption]);

@@ -783,7 +783,7 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
                 setIcon('#f0fdf4', isVerifiedFp ? 'bi bi-fingerprint' : 'bi bi-shield-check', '#16a34a');
                 document.getElementById('vTitle').textContent = 'Identity Verified';
                 document.getElementById('vSub').textContent = 'Clocking you in now...';
-                showMsg('ok', isVerifiedFp ? 'Fingerprint verified.' : 'Device Passkey verified.', 'bi bi-check-circle');
+                showMsg('ok', isVerifiedFp ? 'Fingerprint verified.' : 'Identity verified.', 'bi bi-check-circle');
                 window.location.href = response.redirect || '/home';
             }
             return;
@@ -936,14 +936,11 @@ async function showFingerprintReady() {
         return;
     }
 
-    setIcon('rgba(52, 211, 153, 0.14)', isNativeFp ? 'bi bi-fingerprint' : 'bi bi-shield-lock', '#34d399');
-    document.getElementById('vTitle').textContent = isNativeFp
-        ? 'Ready for Fingerprint Verification'
-        : 'Ready for Device Passkey Verification';
+    setIcon('rgba(52, 211, 153, 0.14)', 'bi bi-fingerprint', '#34d399');
+    document.getElementById('vTitle').textContent = 'Ready for Fingerprint Verification';
     document.getElementById('vSub').textContent = capability.disclaimer
-        || 'Tap the button below to verify with your registered WebAuthn Device Passkey.';
-    btn.innerHTML = '<i class="bi ' + (isNativeFp ? 'bi-fingerprint' : 'bi-shield-lock') + '"></i> '
-        + (isNativeFp ? 'Verify Fingerprint' : 'Verify with Device Passkey');
+        || 'Tap the button below to verify with your registered fingerprint.';
+    btn.innerHTML = '<i class="bi bi-fingerprint"></i> Verify fingerprint';
     btn.onclick = function() { doFingerprint(false); };
     btn.style.display = 'flex';
 }
@@ -1441,18 +1438,12 @@ function retryScanFromOutsidePopup() {
 function showFpError(msg, actionLink) {
     fingerprintInProgress = false; // Reset the flag on error
     revealStatusHeader();
-    var isVerifiedFp = Boolean(window.DevicePasskeys?.fingerprintAvailable?.());
-    setIcon('#fef2f2', isVerifiedFp ? 'bi bi-fingerprint' : 'bi bi-shield-lock', '#dc2626');
-    document.getElementById('vTitle').textContent = isVerifiedFp
-        ? 'Fingerprint Verification Required'
-        : 'Device Passkey Verification Required';
-    document.getElementById('vSub').textContent = isVerifiedFp
-        ? 'You must verify your fingerprint to clock in.'
-        : 'Complete Device Passkey Verification to clock in.';
+    setIcon('#fef2f2', 'bi bi-fingerprint', '#dc2626');
+    document.getElementById('vTitle').textContent = 'Fingerprint Verification Required';
+    document.getElementById('vSub').textContent = 'You must verify your fingerprint to clock in.';
     showMsg('err', msg, 'bi bi-exclamation-circle', actionLink);
     var btn = document.getElementById('retryFpBtn');
-    btn.innerHTML = '<i class="bi ' + (isVerifiedFp ? 'bi-fingerprint' : 'bi-shield-lock') + '"></i> '
-        + (isVerifiedFp ? 'Try Fingerprint Again' : 'Try Device Passkey Again');
+    btn.innerHTML = '<i class="bi bi-fingerprint"></i> Try fingerprint again';
     btn.onclick = function() { doFingerprint(); };
     btn.style.display = 'flex';
 }

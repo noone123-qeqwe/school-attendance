@@ -59,10 +59,8 @@ try {
         })()`);
         assert.deepEqual(state.names, ['face', 'fingerprint']);
         assert.match(state.text[0], /registered face/);
-        assert.match(state.text[1], /Device Passkey Verification|Fingerprint Verification/);
-        if (state.text[1].includes('Device Passkey Verification')) {
-            assert.match(state.text[1], /cannot guarantee fingerprint-only authentication/i);
-        }
+        assert.match(state.text[1], /Fingerprint Verification/);
+        assert.match(state.text[1], /may also accept its own face unlock or screen lock|unavailable|password/i);
         assert.equal(state.diagnostics, false);
         assert.match(state.password, /Use password/i);
         assert.ok(state.cancel && state.visible && !state.overflow, JSON.stringify(state));

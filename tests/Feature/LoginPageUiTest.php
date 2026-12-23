@@ -84,11 +84,12 @@ class LoginPageUiTest extends TestCase
         $response->assertSee('id="bioModalFaceWrap"', false);
         $response->assertSee('id="bioFaceCameraVideo"', false);
         $response->assertSee("faceOption.name = 'Face Verification'", false);
-        $response->assertSee("name: isWebPasskey ? 'Device Passkey Verification' : 'Fingerprint Verification'", false);
+        $response->assertSee("name: 'Fingerprint Verification'", false);
         $response->assertSee('DevicePasskeys.authModality(capability)', false);
         $response->assertSee('DevicePasskeys.verificationMethod(capability)', false);
         $response->assertSee('startFingerprintWithIdentifier(identifier, method.verificationMethod)', false);
-        $response->assertSee('Uses WebAuthn Device Passkey Verification. Browsers cannot guarantee fingerprint-only authentication.', false);
+        $response->assertSee('Your device may also accept its own face unlock or screen lock.', false);
+        $response->assertDontSee('Device Passkey', false);
         $response->assertDontSee('This browser cannot inspect fingerprint hardware', false);
         $response->assertSee('verifyFingerprint(opts, attemptObj.signal, authenticationMethod)', false);
         $this->assertStringNotContainsString('this platform does not identify fingerprint-only sign-in', $response->getContent());

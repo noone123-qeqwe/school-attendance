@@ -715,7 +715,7 @@ async function loadDevices() {
                 typePill.className = 'pk-device-pill';
                 typePill.textContent = d.auth_modality === 'fingerprint_only'
                     ? 'Fingerprint Verification'
-                    : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Device Passkey');
+                    : (d.authenticator_attachment === 'cross-platform' ? 'Security key' : 'Fingerprint');
 
                 titleRow.append(nameEl, typePill);
 

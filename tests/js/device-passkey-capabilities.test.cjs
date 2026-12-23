@@ -155,7 +155,7 @@ test('supports confirmed platform authenticator on desktop browsers without misl
         assert.equal(result.platform.browser, 'chrome');
         assert.equal(result.defaultDeviceName, 'Chrome on Windows PC');
         assert.equal(result.authModality, 'device_passkey');
-        assert.match(result.disclaimer, /Device Passkey Verification.*do not guarantee fingerprint-only/i);
+        assert.match(result.disclaimer, /may also accept its own face unlock or screen lock/i);
     }
 });
 
@@ -538,31 +538,31 @@ test('checkCamera detects hardware camera presence, no-camera desktops, Android 
     assert.equal((await insecure.checkCamera()).reason, 'insecure');
 });
 
-test('getDeviceSignInCopy labels all web browsers as Device Passkey Verification and never claims fingerprint-only or Touch ID', async () => {
+test('getDeviceSignInCopy uses the Fingerprint name in browsers and says the device may accept another unlock', async () => {
     const winCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0.0.0'
     }).check('get');
-    assert.equal(winCap.signInCopy.passkeyName, 'Device Passkey Verification');
-    assert.equal(winCap.signInCopy.passkeyIcon, 'bi-shield-lock');
-    assert.match(winCap.signInCopy.passkeyDesc, /does not guarantee fingerprint-only/i);
+    assert.equal(winCap.signInCopy.passkeyName, 'Fingerprint Verification');
+    assert.equal(winCap.signInCopy.passkeyIcon, 'bi-fingerprint');
+    assert.match(winCap.signInCopy.passkeyDesc, /may also accept its own face unlock or screen lock/i);
 
     const iosCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1'
     }).check('get');
-    assert.equal(iosCap.signInCopy.passkeyName, 'Device Passkey Verification');
-    assert.equal(iosCap.signInCopy.passkeyIcon, 'bi-shield-lock');
+    assert.equal(iosCap.signInCopy.passkeyName, 'Fingerprint Verification');
+    assert.equal(iosCap.signInCopy.passkeyIcon, 'bi-fingerprint');
 
     const macCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) Safari/605.1.15'
     }).check('get');
-    assert.equal(macCap.signInCopy.passkeyName, 'Device Passkey Verification');
-    assert.equal(macCap.signInCopy.passkeyIcon, 'bi-shield-lock');
+    assert.equal(macCap.signInCopy.passkeyName, 'Fingerprint Verification');
+    assert.equal(macCap.signInCopy.passkeyIcon, 'bi-fingerprint');
 
     const androidWebCap = await loadPasskeys(platform(true), {
         userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128.0.0.0 Mobile Safari/537.36'
     }).check('get');
-    assert.equal(androidWebCap.signInCopy.passkeyName, 'Device Passkey Verification');
-    assert.equal(androidWebCap.signInCopy.passkeyIcon, 'bi-shield-lock');
+    assert.equal(androidWebCap.signInCopy.passkeyName, 'Fingerprint Verification');
+    assert.equal(androidWebCap.signInCopy.passkeyIcon, 'bi-fingerprint');
 });
 
 test('registerFingerprint falls back to non-discoverable platform credential on NotReadableError', async () => {

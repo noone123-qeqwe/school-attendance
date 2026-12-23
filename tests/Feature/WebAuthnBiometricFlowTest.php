@@ -1127,7 +1127,8 @@ class WebAuthnBiometricFlowTest extends TestCase
         $this->assertStringNotContainsString('verify your passkey', $html);
 
         $visibleHtml = (string) preg_replace('#<script\b[^>]*>.*?</script>#is', '', $html);
-        $this->assertMatchesRegularExpression('/Device Passkey/i', strip_tags($visibleHtml));
-        $this->assertMatchesRegularExpression('/cannot guarantee fingerprint-only/i', strip_tags($visibleHtml));
+        $this->assertStringContainsString('Register fingerprint', strip_tags($visibleHtml));
+        $this->assertStringNotContainsStringIgnoringCase('passkey', strip_tags($visibleHtml));
+        $this->assertMatchesRegularExpression('/may also accept its own face unlock or screen lock/i', strip_tags($visibleHtml));
     }
 }

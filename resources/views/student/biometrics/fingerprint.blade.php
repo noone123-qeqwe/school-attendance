@@ -25,7 +25,7 @@
     </div>
     <div class="bio-panel">
         <div id="bioIdleView">
-            <h1 id="bioRegistrationHeading">Register this device</h1>
+            <h1 id="bioRegistrationHeading">Register your fingerprint</h1>
             <p class="bio-intro" id="bioCapabilityDesc">Checking how this device can verify you for sign-in and attendance.</p>
             <div id="bioUnsupportedPanel" hidden>
                 <div class="bio-notice" id="deviceUnavailableStatus" role="status"></div>
@@ -50,11 +50,11 @@
                     <label for="bioConsentCheckbox">I agree to link this device to {{ auth()->user()->student_number }} for sign-in and attendance. Anyone authorized by this device can unlock its key.</label>
                 </div>
                 <button type="button" id="startBioBtn" class="flow-button flow-primary" aria-describedby="deviceBiometricStatus" disabled>
-                    <i class="bi bi-shield-lock" id="startBioBtnIcon" aria-hidden="true"></i>
-                    <span id="startBioBtnText">Register Device Passkey</span>
+                    <i class="bi bi-fingerprint" id="startBioBtnIcon" aria-hidden="true"></i>
+                    <span id="startBioBtnText">Register fingerprint</span>
                 </button>
                 <p id="deviceBiometricStatus" class="sf-sr-only" role="status">Checking device compatibility…</p>
-                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Biometric data stays on this device. Browsers cannot guarantee fingerprint-only verification. On a borrowed phone, use face verification or your password instead.</span></p>
+                <p class="bio-privacy-note"><i class="bi bi-lock" aria-hidden="true"></i><span>Your fingerprint stays on this device. Your device may also accept its own face unlock or screen lock. On a borrowed phone, use face verification or your password instead.</span></p>
             </div>
         </div>
         <div id="bioScanningView" style="display:none" aria-live="polite">

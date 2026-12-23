@@ -387,9 +387,9 @@
             return 'Fingerprint-only authentication is unavailable on this Android device. Sign in with your password instead.';
         }
         if (capability?.available) {
-            return 'Web browsers cannot guarantee fingerprint-only authentication. Use Device Passkey Verification or your password.';
+            return 'Your device may also accept its own face unlock or screen lock.';
         }
-        return 'Fingerprint-only authentication and Device Passkey Verification are unavailable in this browser. Sign in with your password instead.';
+        return 'Fingerprint Verification is unavailable in this browser. Sign in with your password instead.';
     }
 
     function verificationMethod(capability) {
@@ -679,29 +679,30 @@
             };
         }
 
-        // ALL WebAuthn web browsers MUST be labeled "Device Passkey Verification".
-        // Browsers cannot guarantee whether WebAuthn used fingerprint, face, PIN, or device password.
+        // People choose between Face and Fingerprint, so browsers use the Fingerprint name too.
+        // A browser never reveals whether fingerprint, face or PIN was used, so the text must keep
+        // saying that, and authModality must stay 'device_passkey'.
         return {
             os: os,
             osLabel: osLabel,
             isDesktop: isDesktop,
-            passkeyName: 'Device Passkey Verification',
-            passkeyShort: 'Device Passkey Verification',
-            passkeyDesc: 'Use a WebAuthn passkey saved on this ' + osLabel + '. Your browser does not guarantee fingerprint-only authentication.',
-            passkeyIcon: 'bi-shield-lock',
-            passkeyBtnLabel: 'Verify with Device Passkey',
-            passkeyUseBtn: 'Use Device Passkey Verification',
-            passkeyRetryName: 'Try Device Passkey Verification again',
-            passkeyPromptTitle: 'Device Passkey Verification',
-            passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for a WebAuthn passkey registered on this ' + osLabel + '.',
-            passkeyPromptBtn: 'Verify with Device Passkey',
-            passkeyNoCredTitle: 'No Device Passkey registered on this ' + osLabel,
-            passkeyLinkTitle: 'Register Device Passkey',
-            passkeyIncompleteTitle: 'Device Passkey Verification incomplete',
-            passkeyUnavailableTitle: 'Device Passkey Verification unavailable',
-            passkeyRegisterDesc: 'Confirm your account password, then create a WebAuthn passkey on this device.',
-            passkeyVerifyTitle: 'Device Passkey Verification',
-            passkeyVerifyMessage: 'Follow your browser’s WebAuthn passkey prompt to continue.',
+            passkeyName: 'Fingerprint Verification',
+            passkeyShort: 'fingerprint verification',
+            passkeyDesc: 'Use the fingerprint registered on this device. Your device may also accept its own face unlock or screen lock.',
+            passkeyIcon: 'bi-fingerprint',
+            passkeyBtnLabel: 'Verify with fingerprint',
+            passkeyUseBtn: 'Use fingerprint',
+            passkeyRetryName: 'Try fingerprint again',
+            passkeyPromptTitle: 'Fingerprint Verification',
+            passkeyPromptMessage: 'Enter your Student ID, Email, or Mobile Number to check for a fingerprint registered on this device.',
+            passkeyPromptBtn: 'Verify with fingerprint',
+            passkeyNoCredTitle: 'No fingerprint registered on this device',
+            passkeyLinkTitle: 'Register fingerprint',
+            passkeyIncompleteTitle: 'Fingerprint verification incomplete',
+            passkeyUnavailableTitle: 'Fingerprint verification unavailable',
+            passkeyRegisterDesc: 'Confirm your account password, then register your fingerprint on this device.',
+            passkeyVerifyTitle: 'Fingerprint Verification',
+            passkeyVerifyMessage: 'Touch your fingerprint sensor when your device asks. Your device may also accept its own face unlock or screen lock.',
             faceDesc: 'Use your camera for a live face scan to verify liveness and sign in.'
         };
     }
@@ -760,7 +761,7 @@
             ? 'Fingerprint Verification'
             : (modality === 'device_biometric'
                 ? 'Device Biometric Verification'
-                : 'Device Passkey Verification');
+                : 'Fingerprint Verification');
 
         var methodLabel = authenticatorLabel;
 
@@ -768,7 +769,7 @@
             ? 'Verified hardware fingerprint-only key protection is active. Your biometric data stays on your device and never leaves secure hardware.'
             : (usesNativeAndroidPrompt || usesNativeIos
                 ? 'Fingerprint-only authentication cannot be guaranteed on this device. Your biometric data stays on your device; use your account password instead.'
-                : 'WebAuthn Device Passkey Verification confirms you locally through your browser authenticator. Browsers do not guarantee fingerprint-only authentication.');
+                : 'Your fingerprint is checked on this device and is never sent to the school. Your device may also accept its own face unlock or screen lock.');
 
         var detail = Object.assign({}, base, {
             platform: platform,
