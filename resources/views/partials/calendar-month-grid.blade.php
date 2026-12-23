@@ -101,6 +101,8 @@ function calendarTileHead(day, isToday = false) {
 
 const CALENDAR_CLASS_KINDS = ['present', 'late', 'excused', 'absent'];
 
+const CALENDAR_TILE_KINDS = [...CALENDAR_CLASS_KINDS, 'holiday', 'exam', 'event'].map(kind => 'is-' + kind);
+
 /* What an entry means on the calendar. Null for a status the page does not know. */
 function calendarKind(event) {
     const type = (event.type || '').toLowerCase();
@@ -122,21 +124,23 @@ function calendarCounts(events) {
     return counts;
 }
 
-/* One bar per class, the day's exception in words, and events by name. */
+/* The tile's colour, the day's exception in words, one bar per class, and events by name. */
 function renderCalendarTile(tile, events) {
     const marks = tile.querySelector('.scal-marks');
     const counts = calendarCounts(events);
     const campus = events.filter(event => calendarKind(event) && (event.type || '').toLowerCase() !== 'attendance');
     const spoken = [];
     marks.replaceChildren();
+    tile.classList.remove('has-marks', ...CALENDAR_TILE_KINDS);
 
     if (campus.length) {
         const more = campus.length > 1 ? ' +' + (campus.length - 1) : '';
         marks.append(calendarEl('span', 'scal-chip is-' + calendarKind(campus[0]), (campus[0].title || 'Event') + more));
         spoken.push(...campus.map(event => event.title || 'Event'));
     }
-    if (counts.classes) {
-        const main = ['absent', 'late', 'excused', 'present'].find(kind => counts[kind]);
+    const main = ['absent', 'late', 'excused', 'present'].find(kind => counts[kind]);
+    if (main || campus.length) tile.classList.add('has-marks', 'is-' + (main || calendarKind(campus[0])));
+    if (main) {
         marks.append(calendarEl('span', 'scal-note is-' + main, counts[main] + ' ' + main));
         const bars = calendarEl('span', 'scal-bars');
         for (const kind of CALENDAR_CLASS_KINDS) {
