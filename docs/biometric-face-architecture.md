@@ -214,6 +214,29 @@ Measured on one real phone capture with small random changes in position, angle,
 
 This is one person and simulated fakes, not an accuracy rate. Fakes at half strength now score higher per frame than before. The photo attack table above was measured with the earlier crop and has not been repeated.
 
+**Update, same day: this did not fix sign-in.** Three more live attempts at 12:51-12:52 were refused with `LIVENESS_FAILED`. It was not confirmed that the new crop was live by then, but on the faces in two of that user's screenshots both crops fail:
+
+| Input | MN3, old crop | MN3, new crop | Face match (needs 0.388) |
+| --- | ---: | ---: | ---: |
+| 12:51 screenshot | 0.00 | 0.00 | 0.73 |
+| 12:52 screenshot | 0.00 | 0.01 | 0.47 |
+
+The capture in the table above was a saved registration scan with far more contrast than these pictures. Lowering its contrast to a similar level takes MN3 from 0.97 to 0.02. Stretching contrast is not a safe fix: it did not get the live faces to 0.90, but took a simulated flat print to 0.97.
+
+MiniFASNetV2 and MiniFASNetV1SE (Apache-2.0) were tested as replacements and not adopted. Scores are the mean of both models; the share is how many of 25 slightly varied copies reached 0.90.
+
+| Input | Median | Reached 0.90 |
+| --- | ---: | ---: |
+| 12:51 screenshot, real | 0.94 | 96% |
+| 12:52 screenshot, real | 0.58 | 0% |
+| Saved registration scan, real | 0.89 | 48% |
+| Two fake samples from the model's authors | 0.13, 0.00 | 0% |
+| Simulated phone or print held in front of a room | 0.00, 0.01 | 0% |
+| Simulated screen filling the frame | 0.79 | 8% |
+| Simulated print filling the frame | 0.95 | 76% |
+
+Limits: one person, two screenshots with the guide drawn over them rather than original frames, and mostly simulated fakes. The simulated print is close to a soft, low-contrast real picture, so it cannot settle how the models treat real prints. Choosing a model or limit needs original frames from several consenting people, and real photos and screens held up to the same cameras.
+
 ### Capture checks, 23 December 2026
 
 Run with real MediaPipe in headless desktop Chrome on a generated drawing (`tests/browser/face-guidance-smoke.mjs`). Run one browser at a time: parallel software-rendered browsers starve each other and time out.
