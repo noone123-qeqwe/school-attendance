@@ -191,7 +191,9 @@ func (s *VerificationService) CompleteVerification(ctx context.Context, principa
 	if err != nil {
 		return failSession(err, nil, nil)
 	}
-	if rec == nil || rec.Status != models.EnrollmentEnrolled || rec.ExternalRefID != session.ExternalRefID {
+	if rec == nil || rec.Status != models.EnrollmentEnrolled || rec.ExternalRefID != session.ExternalRefID ||
+		// The reference id is fixed per user, so a replaced face is only visible in its date.
+		rec.EnrolledAt.After(session.CreatedAt) {
 		return failSession(bioerr.New(bioerr.LivenessSessionMismatch, "enrollment changed or revoked during verification", nil), nil, nil)
 	}
 

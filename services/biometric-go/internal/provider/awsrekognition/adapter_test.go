@@ -142,3 +142,51 @@ func TestAWSRekognitionAdapter_RejectsUnsupportedRegionExpiredAndLowConfidence(t
 		t.Fatalf("expected LIVENESS_VERIFICATION_FAILED, got %v", err)
 	}
 }
+
+func TestAWSRekognitionAdapter_MatchMustBeTheMainFace(t *testing.T) {
+	face := func(size float32) *rektypes.ComparedFace {
+		return &rektypes.ComparedFace{BoundingBox: &rektypes.BoundingBox{Width: aws.Float32(size), Height: aws.Float32(size)}}
+	}
+	reference := []byte(strings.Repeat("R", 256))
+	for _, tc := range []struct {
+		name    string
+		matched *rektypes.ComparedFace
+		other   *rektypes.ComparedFace
+		pass    bool
+	}{
+		{"alone without box data", nil, nil, true},
+		{"small bystander behind the user", face(0.5), face(0.1), true},
+		{"photo of the user beside another live person", face(0.1), face(0.5), false},
+		{"two people of similar size", face(0.4), face(0.38), false},
+		{"unknown sizes", nil, face(0.1), false},
+		{"unknown bystander size", face(0.5), &rektypes.ComparedFace{}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := &rekognition.CompareFacesOutput{
+				FaceMatches: []rektypes.CompareFacesMatch{{Similarity: aws.Float32(99), Face: tc.matched}},
+			}
+			if tc.other != nil {
+				out.UnmatchedFaces = []rektypes.ComparedFace{*tc.other}
+			}
+			adapter := NewAdapterWithClient(config.AWSRekognitionConfig{
+				Region: "us-east-1", LivenessConfidenceMin: 85, FaceMatchSimilarityMin: 90,
+			}, &fakeRekognitionClient{
+				resultsOut: &rekognition.GetFaceLivenessSessionResultsOutput{
+					Status:         rektypes.LivenessSessionStatusSucceeded,
+					Confidence:     aws.Float32(97),
+					ReferenceImage: &rektypes.AuditImage{Bytes: reference},
+				},
+				compareOut: out,
+			})
+			_, err := adapter.MatchRegisteredFace(context.Background(), provider.LivenessSubmission{
+				ProviderSessionID: "sess", ExternalRefID: "ref",
+			}, reference)
+			if tc.pass && err != nil {
+				t.Fatalf("expected a match, got %v", err)
+			}
+			if !tc.pass && (err == nil || bioerr.As(err).Code != bioerr.MultipleFacesDetected) {
+				t.Fatalf("expected MULTIPLE_FACES_DETECTED, got %v", err)
+			}
+		})
+	}
+}

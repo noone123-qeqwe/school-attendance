@@ -329,14 +329,51 @@ func (a *Adapter) compareTwoFaces(ctx context.Context, sourceBytes, targetBytes 
 	if out == nil || len(out.FaceMatches) == 0 {
 		return 0, bioerr.New(bioerr.FaceMatchFailed, "CompareFaces found no matching face above threshold", nil)
 	}
-	if len(out.UnmatchedFaces) > 0 && len(out.FaceMatches) > 1 {
-		return 0, bioerr.New(bioerr.MultipleFacesDetected, "CompareFaces detected multiple faces in target frame", nil)
+	if !matchIsMainFace(out) {
+		return 0, bioerr.New(bioerr.MultipleFacesDetected, "CompareFaces matched a face that is not clearly the main face in the target frame", nil)
 	}
 	best := float64(aws.ToFloat32(out.FaceMatches[0].Similarity))
 	if best < a.cfg.FaceMatchSimilarityMin {
 		return best, bioerr.New(bioerr.FaceMatchFailed, fmt.Sprintf("CompareFaces similarity %.2f < %.2f", best, a.cfg.FaceMatchSimilarityMin), nil)
 	}
 	return best, nil
+}
+
+// matchIsMainFace reports whether the matched face is clearly the largest one in the target image.
+// Liveness is proven for the person in front of the camera. Without this check, a photo of the
+// enrolled user held beside a different live person could satisfy the comparison.
+func matchIsMainFace(out *rekognition.CompareFacesOutput) bool {
+	if len(out.FaceMatches) == 1 && len(out.UnmatchedFaces) == 0 {
+		return true
+	}
+	if out.FaceMatches[0].Face == nil {
+		return false
+	}
+	// A small bystander in a busy classroom is acceptable. A face of similar size is ambiguous.
+	limit := boxArea(out.FaceMatches[0].Face.BoundingBox) / 2
+	if limit <= 0 {
+		return false
+	}
+	others := append([]rektypes.ComparedFace(nil), out.UnmatchedFaces...)
+	for _, match := range out.FaceMatches[1:] {
+		if match.Face == nil {
+			return false
+		}
+		others = append(others, *match.Face)
+	}
+	for _, face := range others {
+		if area := boxArea(face.BoundingBox); area <= 0 || area > limit {
+			return false
+		}
+	}
+	return true
+}
+
+func boxArea(box *rektypes.BoundingBox) float64 {
+	if box == nil {
+		return 0
+	}
+	return float64(aws.ToFloat32(box.Width)) * float64(aws.ToFloat32(box.Height))
 }
 
 func (a *Adapter) CancelVerificationSession(_ context.Context, _ string) error {

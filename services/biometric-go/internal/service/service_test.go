@@ -221,6 +221,45 @@ func TestRegistrationAndVerification_EndToEndAndSecurityDefenses(t *testing.T) {
 	}
 }
 
+func TestVerification_StopsWhenTheFaceWasReplacedDuringTheSession(t *testing.T) {
+	prov := &stubProvider{name: "facetec", configured: true, livenessPass: true, matchPass: true}
+	regSvc, verSvc, _, _ := setupServices(t, prov)
+	user := &auth.Principal{UserID: "77", UserRole: "student", DeviceID: "dev-77"}
+	clock := time.Now().UTC()
+	regSvc.now = func() time.Time { return clock }
+	verSvc.now = func() time.Time { return clock }
+	enroll := func(replace bool) {
+		t.Helper()
+		sess, err := regSvc.CreateEnrollmentSession(context.Background(), user, CreateEnrollSessionRequest{
+			ConsentAccepted: true, ReplaceExisting: replace,
+		})
+		if err != nil {
+			t.Fatalf("enroll session failed: %v", err)
+		}
+		if _, err = regSvc.CompleteEnrollment(context.Background(), user, CompleteEnrollRequest{
+			SessionID: sess.SessionID, FaceScan: "scan",
+		}); err != nil {
+			t.Fatalf("enroll failed: %v", err)
+		}
+	}
+
+	enroll(false)
+	clock = clock.Add(time.Second)
+	sess, err := verSvc.CreateVerificationSession(context.Background(), user, CreateVerifySessionRequest{})
+	if err != nil {
+		t.Fatalf("verify session failed: %v", err)
+	}
+	clock = clock.Add(time.Second)
+	enroll(true)
+	clock = clock.Add(time.Second)
+	_, err = verSvc.CompleteVerification(context.Background(), user, CompleteVerifyRequest{
+		SessionID: sess.SessionID, FaceScan: "scan",
+	})
+	if err == nil || bioerr.As(err).Code != bioerr.LivenessSessionMismatch {
+		t.Fatalf("expected LIVENESS_SESSION_MISMATCH, got %v", err)
+	}
+}
+
 func TestRegistration_FailedLivenessDoesNotEnrollAndAllowsCleanRetry(t *testing.T) {
 	prov := &stubProvider{
 		name:         "facetec",
