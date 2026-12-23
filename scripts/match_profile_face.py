@@ -170,6 +170,7 @@ class MatcherRuntime:
         self._recognizer_sig = None
         self._pad = None
         self._pad_sig = None
+        self._shadow = {}
         self._last_used = 0.0
         self._cpu_tuning_signature = None
 
@@ -202,6 +203,14 @@ class MatcherRuntime:
             self._pad_sig = sig
         self.touch()
         return self._pad
+
+    def shadow(self, path):
+        """Candidate models that are only being measured. No check reads their scores."""
+        sig = _file_signature(path)
+        if path not in self._shadow or self._shadow[path][0] != sig:
+            self._shadow[path] = (sig, cv2.dnn.readNetFromONNX(path))
+        self.touch()
+        return self._shadow[path][1]
 
     def tune_cpu(self, detector_path, recognizer_path, pad_path):
         """Calibrate only synthetic inputs, once per loaded model set."""
@@ -248,6 +257,7 @@ class MatcherRuntime:
         self._recognizer_sig = None
         self._pad = None
         self._pad_sig = None
+        self._shadow = {}
         self._cpu_tuning_signature = None
         if had_models:
             gc.collect()
@@ -1719,6 +1729,10 @@ def _handle_request(req, runtime):
                 emit_embeddings=bool(req.get("emit_reference_embeddings", False)),
             )
 
+        if mode == "shadow_liveness":
+            import face_shadow_liveness
+            return face_shadow_liveness.run(req, runtime, sys.modules[__name__])
+
         if mode == "extract_samples":
             raw_map_in = req.get("frames_by_index")
             if not isinstance(raw_map_in, dict) or not 1 <= len(raw_map_in) <= 3:
@@ -1849,13 +1863,13 @@ def _handle_request(req, runtime):
     except ValueError as exc:
         if mode in ("validate_profile", "validate_views", "enroll_frontal"):
             return {"valid": False, "code": str(exc)}, 0
-        if mode == "extract_samples":
+        if mode in ("extract_samples", "shadow_liveness"):
             return {"ok": False, "code": str(exc)}, 0
         return build_result(False, str(exc)), 0
     except Exception:
         if mode in ("validate_profile", "validate_views", "enroll_frontal"):
             return {"valid": False, "code": "MATCHER_UNAVAILABLE"}, 2
-        if mode == "extract_samples":
+        if mode in ("extract_samples", "shadow_liveness"):
             return {"ok": False, "code": "MATCHER_UNAVAILABLE"}, 2
         return build_result(False, "MATCHER_UNAVAILABLE"), 2
 

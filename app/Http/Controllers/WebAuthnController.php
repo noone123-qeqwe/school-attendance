@@ -12,6 +12,7 @@ use App\Services\BiometricVerificationAuditService;
 use App\Services\DeviceUsageService;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceAttendanceConsent;
+use App\Services\FaceLivenessShadow;
 use App\Services\FaceVerificationAttemptLimiter;
 use App\Services\FeatureFlagService;
 use App\Services\LiveProfileFaceMatcher;
@@ -747,6 +748,9 @@ class WebAuthnController extends Controller
             ])->header('Cache-Control', 'private, no-store');
         }
 
+        // Refused frames are sent again with the final request and are scored there.
+        app(FaceLivenessShadow::class)->later($user, $rawMap, $challengeId, 'early', 'accepted');
+
         $stored = [];
         foreach ($extracted['hashes'] as $idx => $sha256) {
             $sample = $extracted['samples'][(string) $idx] ?? null;
@@ -880,6 +884,13 @@ class WebAuthnController extends Controller
                     $chunkStore->forgetAll((int) $user->id, $binding, $challengeId);
                 }
             }
+            app(FaceLivenessShadow::class)->later(
+                $user,
+                $useChunked ? (array) $rawIndexed : (array) $frames,
+                $challengeId,
+                'final',
+                (string) ($result['code'] ?? 'MATCHER_UNAVAILABLE')
+            );
             if (($result['liveness_passed'] ?? false) !== true || ($result['match'] ?? false) !== true) {
                 $code = $result['code'] ?? 'MATCHER_UNAVAILABLE';
                 $audit->record($user, $request, 0, false, 'login_' . strtolower($code));

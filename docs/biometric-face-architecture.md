@@ -237,6 +237,8 @@ MiniFASNetV2 and MiniFASNetV1SE (Apache-2.0) were tested as replacements and not
 
 Limits: one person, two screenshots with the guide drawn over them rather than original frames, and mostly simulated fakes. The simulated print is close to a soft, low-contrast real picture, so it cannot settle how the models treat real prints. Choosing a model or limit needs original frames from several consenting people, and real photos and screens held up to the same cameras.
 
+**Scores-only test.** `FaceLivenessShadow` runs both MiniFASNet models on real sign-in frames for the accounts in `face_match.shadow_user_ids`, until `face_match.shadow_until`. It runs after the response is sent, stores numbers only (`activity_log`, `face-liveness-test`) and no face check reads them. MN3, its 0.90 limit and the attempt limits still decide. Frames MN3 accepted early are scored in their own `early` entry. Remove the service, `scripts/face_shadow_liveness.py`, the settings and the Dockerfile step once a model has been chosen.
+
 ### Capture checks, 23 December 2026
 
 Run with real MediaPipe in headless desktop Chrome on a generated drawing (`tests/browser/face-guidance-smoke.mjs`). Run one browser at a time: parallel software-rendered browsers starve each other and time out.
