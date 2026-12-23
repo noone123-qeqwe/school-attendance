@@ -949,26 +949,38 @@ test('glasses glare is named before upload, while a bright scene or a small high
     assert.notEqual(inspect(.35, .2, 100).code, 'FACE_GLARE');
 });
 
-test('a dim face on a computer camera asks for light for a few seconds, then scans anyway', () => {
+test('a far or dim face on a computer camera gets advice for a few seconds, then scans anyway', () => {
     const { context } = camera();
-    const good = (brightness, extra = {}) => ({ code: null, state: 'valid', message: null, brightness, ...extra });
-    const hold = context.createDimLightHold();
-    const first = good(70);
-    assert.equal(hold.apply(first, 1000), true);
-    assert.deepEqual([first.code, first.state], ['INSUFFICIENT_LIGHTING', 'adjust']);
-    assert.match(first.message, /light in front of you/);
-    assert.equal(hold.apply(good(120), 2000), false, 'a bright enough face scans at once');
-    assert.equal(hold.apply(good(70), 4900), true);
-    const late = good(70);
-    assert.equal(hold.apply(late, 5000), false, 'the scan is never blocked for longer');
+    const { rx } = context.getOvalBounds(1280, 720);
+    // Face widths are shares of a 1280 x 720 picture.
+    const good = (width, brightness = 120) => ({ code: null, state: 'valid', message: null, width, ovalRx: rx, brightness });
+    const hold = context.createBestPictureHold();
+    const far = good(.23);
+    assert.equal(hold.apply(far, 1000), true);
+    assert.deepEqual([far.code, far.state, far.message], ['FACE_TOO_SMALL', 'adjust', 'Move a little closer.']);
+    assert.equal(hold.apply(good(.30), 2000), false, 'a close, bright face scans at once');
+    assert.equal(context.createBestPictureHold().apply(good(.27), 0), true);
+    const dim = good(.30, 70);
+    assert.equal(hold.apply(dim, 3000), true);
+    assert.deepEqual([dim.code, dim.state], ['INSUFFICIENT_LIGHTING', 'adjust']);
+    assert.match(dim.message, /light in front of you/);
+    const both = good(.23, 70);
+    hold.apply(both, 5900);
+    assert.equal(both.code, 'FACE_TOO_SMALL', 'moving closer to the screen also brings light');
+    const late = good(.23, 70);
+    assert.equal(hold.apply(late, 6000), false, 'both hints share one short wait, so the scan is never blocked');
     assert.equal(late.code, null);
-    assert.equal(hold.apply(good(60), 9000), false, 'the wait is not repeated');
+    assert.equal(hold.apply(good(.23), 9000), false, 'the wait is not repeated');
 
-    const other = context.createDimLightHold();
-    const blurry = { code: 'IMAGE_TOO_BLURRY', state: 'adjust', message: 'Blurry', brightness: 60 };
+    const other = context.createBestPictureHold();
+    const blurry = { ...good(.23), code: 'IMAGE_TOO_BLURRY', state: 'adjust', message: 'Blurry' };
     assert.equal(other.apply(blurry, 0), false);
     assert.equal(blurry.message, 'Blurry');
-    assert.equal(other.apply(good(NaN), 0), false);
+    assert.equal(other.apply(good(NaN, NaN), 0), false);
+    // The same head size in a 640 x 480 picture is judged the same way.
+    const vga = context.getOvalBounds(640, 480).rx;
+    assert.equal(other.apply({ ...good(.30 * vga / rx), ovalRx: vga }, 0), false);
+    assert.equal(other.apply({ ...good(.23 * vga / rx), ovalRx: vga }, 0), true);
 });
 
 test('lighting advice names the cause and waits while the camera corrects itself', () => {
@@ -1022,7 +1034,7 @@ test('the outline tilts with the head and ignores unusable eye points', () => {
     const view = { videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480 };
     const face = context.measureOutline(bounds, eyes, 640, 480);
     assert.equal(context.placeOutline(face, view, true).tilt, -context.placeOutline(face, view, false).tilt);
-    assert.match(context.bracketPath(context.placeOutline(face, view, false)), /^(M[-\d. ]+L[-\d. ]+Q[-\d. ]+L[-\d. ]+){4}$/);
+    assert.match(context.bracketPath(context.placeOutline(face, view, false)), /^(M[-\d. ]+L[-\d. ]+C[-\d. ]+L[-\d. ]+){4}$/);
 });
 
 test('the frame is four corner brackets whose arms meet when the scan is done', () => {
@@ -1042,4 +1054,55 @@ test('the frame is four corner brackets whose arms meet when the scan is done', 
     }
     assert.deepEqual(ends(7), done);
     assert.deepEqual(ends(-1), open);
+});
+
+test('the frame turns with the head, and the side turned away gets shorter', () => {
+    const { context } = camera();
+    const bounds = { cx: .5, cy: .5, rx: .1, ry: .2 };
+    const points = nose => [{ x: .45, y: .45 }, { x: .55, y: .45 }, { x: nose, y: .52 }];
+    const turn = nose => context.measureOutline(bounds, points(nose), 640, 480).turn;
+    assert.ok(Math.abs(turn(.5)) < 1e-9, 'a front view is not turned');
+    assert.ok(turn(.53) > .4 && turn(.47) < -.4);
+    assert.equal(turn(.9), 1);
+    assert.equal(context.measureOutline(bounds, points(.5).slice(0, 2), 640, 480).turn, 0, 'no nose, no turn');
+    // A tilted head looking straight ahead is not a turned one: move the nose along the head's own axis.
+    const a = .3, w = 640, h = 480;
+    const spin = (u, v) => ({ x: .5 + (u * Math.cos(a) - v * Math.sin(a)) / w, y: .5 + (u * Math.sin(a) + v * Math.cos(a)) / h });
+    assert.ok(Math.abs(context.measureOutline(bounds, [spin(-30, 0), spin(30, 0), spin(0, 35)], w, h).turn) < 1e-9);
+
+    const view = { videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480 };
+    const face = context.measureOutline(bounds, points(.53), 640, 480);
+    assert.equal(context.placeOutline(face, view, true).turn, -context.placeOutline(face, view, false).turn);
+    const sides = turned => {
+        const n = context.bracketPath({ x: 0, y: 0, rx: 50, ry: 80, tilt: 0, turn: turned }, 0).match(/-?[\d.]+ -?[\d.]+/g).map(p => p.split(' ').map(Number));
+        const height = side => Math.max(...n.filter(([x]) => Math.abs(x - side) < .2).map(([, y]) => y));
+        return [height(-50), height(50)];
+    };
+    const [left, right] = sides(1), [evenLeft, evenRight] = sides(0);
+    assert.equal(evenLeft, evenRight);
+    assert.ok(right < evenRight && left > evenLeft);
+});
+
+test('the frame rests on a still face and keeps up with a moving one', () => {
+    const { context } = camera();
+    const face = cx => ({ cx, cy: .5, rx: .1, ry: .2, tilt: 0, turn: 0 });
+    const still = context.createFaceFollower();
+    let wander = 0;
+    for (let i = 0; i < 60; i++) {
+        still.see(face(.5 + (i % 2 ? .001 : -.001)), i * 66);
+        if (i > 5) wander = Math.max(wander, Math.abs(still.where(i * 66).cx - .5));
+    }
+    assert.ok(wander < .0004, 'most detector noise is ignored: ' + wander);
+    assert.equal(still.moving(59 * 66), false);
+
+    const moving = context.createFaceFollower();
+    for (let i = 0; i < 30; i++) moving.see(face(.2 + i * .01), i * 66);
+    const last = 29 * 66, seen = .2 + 29 * .01;
+    assert.ok(Math.abs(moving.where(last).cx - seen) < .003);
+    assert.ok(Math.abs(moving.where(last + 33).cx - (seen + .005)) < .003, 'it moves on between detections');
+    assert.equal(moving.moving(last), true);
+    assert.equal(moving.where(last + 5000).cx, moving.where(last + 120).cx, 'it never runs far ahead of the last detection');
+    assert.equal(moving.moving(last + 5000), false);
+    moving.reset();
+    assert.equal(moving.where(last), null);
 });

@@ -333,18 +333,20 @@ export function describeLighting(sample, surroundings = null) {
     return { issue: 'dark', message: 'Too dark. Move toward a light.' };
 }
 
-// A laptop webcam in dim light adds grain, and the server then often cannot tell a real face
-// from a photo. Give the user a moment to add light, once per scan, and never block the scan.
-export function createDimLightHold({ minBrightness = 90, maxMs = 4000 } = {}) {
+// Laptop webcams often leave the server unsure when the face is far away or dim. Ask for a
+// better picture first, for a few seconds per scan in all. This is advice and never blocks a scan.
+export function createBestPictureHold({ minOvalShare = .74, minBrightness = 90, maxMs = 5000 } = {}) {
     let since = null;
     return {
         apply(sample, now) {
-            if (sample?.code || sample?.state !== 'valid' || !(sample.brightness < minBrightness)) return false;
+            if (!sample || sample.code || sample.state !== 'valid') return false;
+            const far = sample.width < sample.ovalRx * 2 * minOvalShare;
+            if (!far && !(sample.brightness < minBrightness)) return false;
             since ??= now;
             if (now - since >= maxMs) return false;
-            Object.assign(sample, {
-                code: 'INSUFFICIENT_LIGHTING', state: 'adjust', message: 'Add light in front of you for a better scan.',
-            });
+            Object.assign(sample, { state: 'adjust' }, far
+                ? { code: 'FACE_TOO_SMALL', message: 'Move a little closer.' }
+                : { code: 'INSUFFICIENT_LIGHTING', message: 'Add light in front of you for a better scan.' });
             return true;
         },
     };

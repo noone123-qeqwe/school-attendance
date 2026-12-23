@@ -136,10 +136,12 @@ All local camera flows (registration, login, attendance, borrowed device, peer c
 
 - **Camera:** `preferSmoothVideo()` steps an HD camera running below 20 fps down to 640 x 480 once, before the preview
   starts. Delivered frame rate is then measured, because the advertised rate is often wrong.
-- **Outline:** `resources/js/face-outline.js` draws rounded corner brackets around the detected face. They tilt with the
-  head, close in when the checks pass, grow along the sides with each captured sample, and fade out when no single face
-  is found. They show the raw detection and the state from the checks, and never affect them. A green frame is not proof
-  of liveness. WebViews without CSS `translate` keep a fixed, centred rounded frame.
+- **Outline:** `resources/js/face-outline.js` draws rounded corner brackets around the detected face. They tilt and turn
+  with the head, close in when the checks pass, grow along a faint full frame with each captured sample, and fade out
+  when no single face is found. `createFaceFollower()` estimates the position between detections: noise barely moves the
+  frame, real movement is followed and predicted for at most 120 ms. They show the raw detection and the state from the
+  checks, and never affect them. A green frame is not proof of liveness. WebViews without CSS `translate` keep a fixed,
+  centred rounded frame.
 - **Checked area:** `createGuideTracker()` moves and resizes an unseen oval to fit the face, within `guideRange`. A dead band ignores
   detector jitter. `guide_center()` in `scripts/match_profile_face.py` enforces the same range on the server; change both
   together. Away from the middle, the server also requires the full anti-spoof crop to be inside the picture.
@@ -289,9 +291,11 @@ This webcam also keeps its brightness setting after the page releases it. Pages 
 
 Raising that setting adds no light. Making the same pictures paler lowered the real face and left the photo refused: random groups of five from the second video would pass 34% of the time as recorded and 1% when washed out, and the photo 0% both times. The site therefore no longer raises camera brightness; it uses exposure and screen light, and only trims brightness in glare.
 
-On computers (`pointer: fine`), `createDimLightHold()` asks for light in front of the user while the face is under 90, for at most four seconds per scan. The scan then goes ahead, so a dim room is slower but never blocked. The hint is advice only and changes no server limit.
+On computers (`pointer: fine`), `createBestPictureHold()` first asks for a closer face (under about 28% of a 16:9 picture's width) or for light in front of the user (face under 90). Both hints share one wait of at most five seconds per scan. The scan then goes ahead, so nobody is blocked. The hints are advice only and change no server limit.
 
 With more light, one of four live sign-ins on this webcam passed; two were near misses and one had glare. This webcam stays less reliable than the phone, which passed three of three.
+
+Distance, same webcam: from 15:26 to 17:43, 1 of 14 real scans passed with the face under 27% of the picture's width, and 2 of 3 passed above that (the third had glare). Distance alone is not the proven cause: in the recorded videos the same face scored about 0.99 from 20% to 32% and only dropped when closer. Sitting closer also brings the screen's light nearer.
 
 ### Limits
 

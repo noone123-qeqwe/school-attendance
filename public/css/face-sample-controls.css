@@ -90,9 +90,14 @@
 .bio-login-reticle-corner { transition: opacity .25s ease; }
 .bio-login-reticle-corner:has(~ .face-outline[data-visible="1"]) { opacity: 0; }
 .face-outline path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+/* The faint full frame shows how far the corners still have to grow. */
+.face-outline-guide { stroke: var(--face-outline-color); stroke-width: 1.5; stroke-opacity: .28; }
 /* A soft dark edge keeps the light line visible on bright walls and pale skin. */
-.face-outline-shade { stroke: rgba(10, 3, 6, .34); stroke-width: 6.5; }
-.face-outline-line { stroke: var(--face-outline-color); stroke-width: 3.5; transition: stroke .25s ease; }
+.face-outline-shade { stroke: rgba(10, 3, 6, .34); stroke-width: calc(var(--face-outline-width, 3.5px) + 3px); }
+/* A wide see-through line instead of a blur filter, which slow phones redraw every frame. */
+.face-outline-glow { stroke: #34d399; stroke-width: calc(var(--face-outline-width, 3.5px) * 3.2); stroke-opacity: .2; opacity: 0; transition: opacity .3s ease; }
+.face-outline[data-state="valid"] .face-outline-glow, .face-outline[data-state="review"] .face-outline-glow { opacity: 1; }
+.face-outline-line { stroke: var(--face-outline-color); stroke-width: var(--face-outline-width, 3.5px); transition: stroke .25s ease; }
 @media (prefers-reduced-motion: reduce) {
     .face-outline, .face-outline path, .bio-login-reticle-corner { transition: none; }
 }

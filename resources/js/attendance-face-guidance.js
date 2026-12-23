@@ -1,6 +1,6 @@
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import {
-    buildAdaptiveCaption, captureMessages, captureQuality, createDetectionView, createDimLightHold, createQualityHysteresis, createStabilityWindow,
+    buildAdaptiveCaption, captureMessages, captureQuality, createDetectionView, createBestPictureHold, createQualityHysteresis, createStabilityWindow,
     createGuideTracker, describeLighting, detectCameraQualityProfile, drawPreview, fullFaceBox, getOvalBounds, inspectFace, inspectLandmarks,
     isLightIssue, measureSurroundings, resolveCaptureLimits, retryDetectionClean, retryLandmarksClean,
 } from './face-capture-quality.js';
@@ -358,8 +358,8 @@ export async function captureSequence({
     const counts = diagnosticsEnabled ? { analyzed: 0, singleFace: 0, selected: 0 } : null;
     const stability = createStabilityWindow(baseLimits);
     const hysteresis = createQualityHysteresis({ graceMs: 420, livenessMode });
-    // Phones have cleaner cameras and passed in dimmer light, so only computers wait for light.
-    const dimHold = livenessMode && globalThis.matchMedia?.('(pointer: fine)')?.matches ? createDimLightHold() : null;
+    // Phones have cleaner cameras and passed in dimmer light, so only computers wait for a better picture.
+    const pictureHold = livenessMode && globalThis.matchMedia?.('(pointer: fine)')?.matches ? createBestPictureHold() : null;
     let countdownEnd = 0;
     let poseCheckedAt = -Infinity;
     let gap = 0;
@@ -560,7 +560,7 @@ export async function captureSequence({
             if (sample.positioned) lighting?.observeFace?.(sample.faceLuma, sample.bright);
             else lighting?.observeFace?.();
             sample.zone = zone;
-            const waitingForLight = !frames.length && Boolean(dimHold?.apply(sample, now));
+            const advised = !frames.length && Boolean(pictureHold?.apply(sample, now));
             if (!isLightIssue(sample.code)) lightIssueAt = null;
             else lightIssueAt ??= now;
             const correctingLight = lightIssueAt !== null && now - lightIssueAt < 1500
@@ -571,7 +571,7 @@ export async function captureSequence({
                     sample.message = 'Face a light and show your face to the camera.';
                 } else if (sample.code === 'FACE_OBSTRUCTED' || sample.code === 'LANDMARK_DETECTION_FAILED') {
                     sample.message = 'Brush hair away from your eyes. Keep your nose and mouth visible.';
-                } else if (isLightIssue(sample.code) && !waitingForLight) {
+                } else if (isLightIssue(sample.code) && !advised) {
                     sample.message = describeLighting(sample, readSurroundings(sample, now)).message;
                 }
             }
