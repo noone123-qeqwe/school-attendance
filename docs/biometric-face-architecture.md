@@ -197,6 +197,23 @@ Because matching had this much room, no matching cutoff or lighting step was cha
 
 These attacks used clean digital pixels without the print or screen texture that MN3 looks for, which favours the attacker. All accepted attacks used one of the two portraits; MN3 refused the other. Simulated live movement of the drawn face (1–3° of head sway, blinks, dark and low-resolution video) still passed the movement check in 143 of 143 usable sequences. Larger tracking crops and noise smoothing were also tried. Neither separated photos from live faces reliably, so neither was adopted.
 
+### Anti-spoof crop, 23 December 2026
+
+Real sign-ins were being refused with `LIVENESS_FAILED` on good cameras in good light: 1 of 32 recorded attempts had succeeded. The anti-spoof crop had been moved up toward the forehead, where MN3 is unstable. It is now centred on the detected face again. The 0.90 limit and every other check are unchanged.
+
+Measured on one real phone capture with small random changes in position, angle, size, light and compression. "Passes" means all five sign-in frames pass; the two figures are the early check and the final check, and frames refused early are sent again for the final one.
+
+| Input | Passes before | Passes now |
+| --- | ---: | ---: |
+| Real face, 1280 px | 4% / 13% | 77% / 100% |
+| Real face, 960 px | 2% / 18% | 77% / 100% |
+| Real face, 720 px | 7% / 26% | 92% / 100% |
+| Real face, 540 px | 65% / 81% | 90% / 100% |
+| Simulated screen, print or re-photographed photo | 0% / 0% | 0% / 0% |
+| The same screen or print effect at half strength | 0% / 0% | 0% / up to 2% |
+
+This is one person and simulated fakes, not an accuracy rate. Fakes at half strength now score higher per frame than before. The photo attack table above was measured with the earlier crop and has not been repeated.
+
 ### Capture checks, 23 December 2026
 
 Run with real MediaPipe in headless desktop Chrome on a generated drawing (`tests/browser/face-guidance-smoke.mjs`). Run one browser at a time: parallel software-rendered browsers starve each other and time out.

@@ -744,12 +744,12 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
     return (feature, box, pose_offset(face)) if include_pose else (feature, box)
 
 
-# Head-framed PAD alignments: (vertical offset as a fraction of the YuNet box height, scale).
-# YuNet boxes start at the brows and end below the chin, so a box-centred crop cuts the
-# forehead and adds neck/background. anti-spoof-mn3 scored genuine phone captures as
-# low as 0.34 on that framing; head-framed crops score genuine faces consistently
-# above the 0.90 threshold while generated drawings remain far below 0.5.
-_PAD_ALIGNMENTS = ((-0.16, 0.92), (-0.15, 0.96), (-0.18, 0.90))
+# PAD alignments: (vertical offset as a fraction of the YuNet box height, scale).
+# anti-spoof-mn3 is stable on the detector's own face box. Moving the crop up to the
+# forehead put a genuine, sharp, well-lit phone capture on a steep edge of the model:
+# neighbouring crops of one frame scored 0.56 and 0.99. The low scores once blamed on
+# this framing came from dim frames, which _normalize_pad_exposure() now corrects.
+_PAD_ALIGNMENTS = ((0.0, 1.0), (0.0, 1.05), (-0.03, 1.08))
 
 
 def _normalize_pad_exposure(region):
@@ -773,7 +773,7 @@ def _normalize_pad_exposure(region):
 
 
 def _pad_crops(image, x, y, w, h, width, height):
-    """Return a (N, 128, 128, 3) stack of head-framed crops robust across HD, VGA, SD, and MJPEG cameras."""
+    """Return a (N, 128, 128, 3) stack of face-box crops robust across HD, VGA, SD, and MJPEG cameras."""
     crops = []
     for dy, scale in _PAD_ALIGNMENTS:
         cw = min(width, max(32, int(round(w * scale))))

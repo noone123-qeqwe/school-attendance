@@ -244,13 +244,23 @@ class FrontalMatcherTests(unittest.TestCase):
         severe_face[44:60, 24:52] = 255
         self.assertEqual(m._has_specular_eye_glare(severe_face), (True, True))
 
-    def test_pad_score_uses_median_of_head_framed_crop_stack(self):
+    def test_pad_score_uses_median_of_the_crop_stack(self):
         stack = m.np.zeros((3, 128, 128, 3), dtype="uint8")
         with patch.object(m, "_score_single_pad_crop", side_effect=[.99, .20, .93]):
             self.assertEqual(m._score_pad_crop(stack, None), .93)
         image = self.images[0]
         crops = m._pad_crops(m.cv2.resize(image, (480, 640)), 120., 300., 240., 330., 480, 640)
         self.assertEqual(crops.shape, (3, 128, 128, 3))
+
+    def test_pad_crops_stay_on_the_detected_face(self):
+        # Moving these crops up to the forehead made MN3 refuse most genuine, sharp phone
+        # captures. Brightness encodes the row, so each crop's mean gives its centre.
+        rows = m.np.linspace(130, 250, 640).astype("float32")
+        image = m.np.repeat(m.np.repeat(rows[:, None], 480, axis=1)[:, :, None], 3, axis=2).astype("uint8")
+        x, y, w, h = 120., 240., 240., 330.
+        for crop in m._pad_crops(image, x, y, w, h, 480, 640):
+            centre = (float(crop.mean()) - 130) / 120 * 639
+            self.assertLess(abs(centre - (y + h / 2)), .06 * h)
 
     def test_sequence_pad_allows_single_mild_dip_while_enforcing_floor_and_median(self):
         # One mild indoor-noise dip (0.85) with median >= 0.90 and mean >= 0.87 passes.
