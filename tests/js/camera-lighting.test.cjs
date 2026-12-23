@@ -776,3 +776,56 @@ test('the camera gets its own brightness back even when the page closes it strai
         assert.equal(camera.live(), 0, 'the camera must be fully off');
     }
 });
+
+function roomLightScan(luma, { fine = true, width = 1440, surround = true } = {}) {
+    const h = createHarness({ initialPixels: makeSolidRgb(luma) });
+    const page = new Map();
+    h.doc.documentElement = { setAttribute: (k, v) => page.set(k, v), removeAttribute: k => page.delete(k) };
+    h.win.matchMedia = query => ({ matches: query === '(pointer: fine)' && fine });
+    h.win.innerWidth = width;
+    const api = CameraLighting.mount(h.root);
+    const stream = h.makeStream(h.makeTrack());
+    h.attachVideo(stream);
+    const start = () => api.start(stream, surround
+        ? { surround: { getBoundingClientRect: () => ({ top: 90, left: 480, width: 480, height: 700 }) } } : undefined);
+    start();
+    return { h, api, start, lit: () => page.has('data-camera-room-light') };
+}
+
+test('a computer lights the page around the scan window before the picture gets too dim', async () => {
+    const { h, api, lit } = roomLightScan(92);
+    await h.advance(1000);
+    assert.equal(api.getState().roomLight, true);
+    assert.equal(lit(), true);
+    const light = h.bodyChildren.find(el => el.className === 'camera-room-light');
+    assert.equal(light.style.getPropertyValue('--room-light-left'), '480px');
+    h.setScene(150);
+    await h.advance(3000);
+    assert.equal(lit(), true, 'the light stays on once it is working');
+    api.stop();
+    assert.equal(lit(), false, 'the page goes back to normal when the camera closes');
+});
+
+test('the page light stays off in good light, on phones and small windows, and on pages that do not ask for it', async () => {
+    for (const [luma, options] of [[140, {}], [92, { fine: false }], [92, { width: 700 }], [92, { surround: false }]]) {
+        const { h, api, lit } = roomLightScan(luma, options);
+        await h.advance(3000);
+        assert.equal(lit(), false, JSON.stringify([luma, options]));
+        api.stop();
+    }
+});
+
+test('a page light that glares switches off and does not flicker back until the next scan', async () => {
+    const { h, api, start, lit } = roomLightScan(92);
+    await h.advance(1000);
+    h.setScene(250);
+    await h.advance(3000);
+    assert.equal(lit(), false);
+    h.setScene(80);
+    await h.advance(4000);
+    assert.equal(lit(), false);
+    start();
+    await h.advance(1000);
+    assert.equal(lit(), true);
+    api.stop();
+});

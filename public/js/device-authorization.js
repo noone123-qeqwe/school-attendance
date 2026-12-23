@@ -274,7 +274,7 @@
             video.srcObject = stream;
             await Promise.all([video.play(), window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0])]);
             signal.throwIfAborted();
-            faceLighting?.start(stream, { video, stage: video?.parentElement });
+            faceLighting?.start(stream, { video, stage: video?.parentElement, surround: video?.closest?.('.da-card') });
             if (statusText) statusText.textContent = 'Preparing face detection…';
 
             const [{ mod, detector }, { response: optRes, data: optData }] = await Promise.all([guidancePromise, optionsPromise]);

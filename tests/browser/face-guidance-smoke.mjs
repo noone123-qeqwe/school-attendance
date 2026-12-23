@@ -35,7 +35,7 @@ const page = `<!doctype html><meta charset="utf-8"><title>Face guidance test</ti
 const profile = new URL(location.href).searchParams.get('profile');
 const interactive = ['review', 'manual', 'abort-review'].includes(profile);
 const enrollment = ['enroll', 'quick-enroll', 'dim-enroll'].includes(profile);
-// Computers first wait up to five seconds for a closer, brighter face. One scenario keeps that wait.
+// Computers first wait up to ten seconds for a closer, brighter face. One scenario keeps that wait.
 const media = window.matchMedia.bind(window);
 window.matchMedia = query => query === '(pointer: fine)' ? { matches: profile === 'off-center-login' } : media(query);
 const dim = profile === 'dim-enroll' || profile === 'dim-login';
@@ -319,7 +319,7 @@ try {
                 // The face sits 250 px left of the middle in a 1280 px frame shown 288 px wide.
                 (profile !== 'off-center-login' || (result.outlineShown && Math.abs(result.outlineX + 56) < 12 &&
                     // The small drawing gets the computer-only hint first, then scans anyway.
-                    result.elapsedMs > 5000 &&
+                    result.elapsedMs > 10000 &&
                     // The corner arms grow as samples are taken.
                     result.outlineGrowth > 1.25)) &&
                 (!profile.startsWith('dim-') || result.peakBoost > 0) &&

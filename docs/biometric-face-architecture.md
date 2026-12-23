@@ -297,6 +297,8 @@ With more light, one of four live sign-ins on this webcam passed; two were near 
 
 Distance, same webcam: from 15:26 to 17:43, 1 of 14 real scans passed with the face under 27% of the picture's width, and 2 of 3 passed above that (the third had glare). Distance alone is not the proven cause: in the recorded videos the same face scored about 0.99 from 20% to 32% and only dropped when closer. Sitting closer also brings the screen's light nearer.
 
+All 30 real scans on this webcam from 15:24 to 20:18 were then grouped by the brightness of the face: 3 of 9 passed at 115 or more, and 0 of 21 below. Device authorization uses the same camera code and failed for the same reason. Two changes follow from that, on computers only. The wait for a better picture now asks for 115 instead of 90, for up to 10 seconds, and then scans anyway. When the face is under 122, the page around the scan window turns warm white, because the strip around the preview gave almost no light (average screen brightness went from 31 to 171 on the device authorization page). The liveness limits are unchanged. Six of the nine brighter scans still failed, so this should help but does not make this webcam reliable, and the page light has not yet been measured on a real face.
+
 ### Limits
 
 - The built-in liveness check cannot reliably stop a moving, bent or dark photo, or a video of the real person. Where that risk matters, configure FaceTec or AWS Face Liveness, or require a second factor (`face_verification_additional_factor`).

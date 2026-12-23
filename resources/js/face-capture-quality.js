@@ -335,7 +335,7 @@ export function describeLighting(sample, surroundings = null) {
 
 // Laptop webcams often leave the server unsure when the face is far away or dim. Ask for a
 // better picture first, for a few seconds per scan in all. This is advice and never blocks a scan.
-export function createBestPictureHold({ minOvalShare = .74, minBrightness = 90, maxMs = 5000 } = {}) {
+export function createBestPictureHold({ minOvalShare = .74, minBrightness = 115, maxMs = 10000 } = {}) {
     let since = null;
     return {
         apply(sample, now) {

@@ -13,6 +13,11 @@
     const MAX_BOOST = 1.0;
     const MAX_SCREEN_FILL = 0.72;
 
+    // Webcam scans of a real face were refused below about 115, so a computer screen helps before that.
+    const ROOM_LIGHT_ON_LUMA = 122;
+    const ROOM_LIGHT_OFF_LUMA = 185;
+    const ROOM_LIGHT_MIN_WIDTH = 900;
+
     const SAMPLE_WIDTH = 64;
     const SAMPLE_HEIGHT = 48;
     const INITIAL_SAMPLE_DELAY_MS = 120;
@@ -403,6 +408,10 @@
 
         let controller = createInitialController();
         let currentFill = 0;
+        let surround = null;
+        let roomLight = null;
+        let roomLightOn = false;
+        let roomLightBlocked = false;
 
         let exposureRange = null;
         let supportsExposureMode = false;
@@ -495,6 +504,56 @@
 
         function onViewportGeometryChange() {
             if (currentFill > 0) syncFillGeometry();
+        }
+
+        /**
+         * The thin strip around the preview gives almost no light. On a computer, everything
+         * outside the scan window turns warm white instead, so the screen works as a lamp.
+         */
+        function placeRoomLight() {
+            const rect = surround?.getBoundingClientRect?.();
+            if (!roomLight || !rect || !(rect.width > 0) || !(rect.height > 0)) return false;
+            roomLight.style.setProperty('--room-light-top', Math.round(rect.top) + 'px');
+            roomLight.style.setProperty('--room-light-left', Math.round(rect.left) + 'px');
+            roomLight.style.setProperty('--room-light-width', Math.round(rect.width) + 'px');
+            roomLight.style.setProperty('--room-light-height', Math.round(rect.height) + 'px');
+            return true;
+        }
+
+        function setRoomLight(on) {
+            if (on === roomLightOn) return;
+            if (on) {
+                if (!roomLight) {
+                    roomLight = doc.createElement('div');
+                    roomLight.className = 'camera-room-light';
+                    roomLight.setAttribute('aria-hidden', 'true');
+                }
+                if (!placeRoomLight()) return;
+                doc.body?.appendChild(roomLight);
+                doc.documentElement?.setAttribute?.('data-camera-room-light', '1');
+                win.addEventListener?.('resize', placeRoomLight, { passive: true });
+                win.addEventListener?.('scroll', placeRoomLight, { passive: true, capture: true });
+            } else {
+                roomLight?.remove?.();
+                doc.documentElement?.removeAttribute?.('data-camera-room-light');
+                win.removeEventListener?.('resize', placeRoomLight);
+                win.removeEventListener?.('scroll', placeRoomLight, true);
+            }
+            roomLightOn = on;
+        }
+
+        function syncRoomLight() {
+            if (!surround || roomLightBlocked) return;
+            const { smoothedLuma, smoothedHighlights } = controller;
+            // Once it glares, leave it off for this scan so it never flickers.
+            if (roomLightOn && (smoothedHighlights >= HIGHLIGHT_HARD || smoothedLuma > ROOM_LIGHT_OFF_LUMA)) {
+                roomLightBlocked = true;
+                setRoomLight(false);
+            } else if (!roomLightOn && smoothedLuma < ROOM_LIGHT_ON_LUMA && smoothedHighlights < HIGHLIGHT_SOFT) {
+                setRoomLight(true);
+            } else if (roomLightOn) {
+                placeRoomLight();
+            }
         }
 
         function bindGeometryTracking(stageEl) {
@@ -984,6 +1043,7 @@
             }
             meteringFace = Boolean(sample.fromFace);
             controller = stepController(controller, sample);
+            syncRoomLight();
             const allocation = buildCurrentAllocation();
             syncVisuals(allocation, false);
             maybeQueueHardware(allocation);
@@ -994,6 +1054,7 @@
             meteringFace = false;
             suspended = true;
             clearTimers();
+            setRoomLight(false);
             setFillOpacity(0, true);
             releaseNativeBrightness();
         }
@@ -1015,6 +1076,8 @@
             faceReading = null;
             meteringFace = false;
             controller = createInitialController();
+            setRoomLight(false);
+            roomLightBlocked = true;
             setFillOpacity(0, true);
             releaseNativeBrightness();
             if (track && (hardwareModifiedExposure || hardwareModifiedBrightness)) {
@@ -1095,6 +1158,9 @@
             hardwareModifiedBrightness = false;
             brightnessMismatchCount = 0;
 
+            setRoomLight(false);
+            surround = null;
+            roomLightBlocked = false;
             setFillOpacity(0, true);
             releaseNativeBrightness();
             root.hidden = true;
@@ -1144,6 +1210,8 @@
                 explicitStage = (options && typeof options === 'object' && options.stage)
                     ? options.stage
                     : null;
+                surround = options?.surround && win.matchMedia?.('(pointer: fine)')?.matches
+                    && win.innerWidth >= ROOM_LIGHT_MIN_WIDTH ? options.surround : null;
                 cachedVideo = null;
 
                 let capabilities = {};
@@ -1235,6 +1303,7 @@
                     highlightRatio: controller.smoothedHighlights !== null ? round3(controller.smoothedHighlights) : null,
                     boost: controller.boost,
                     screenFill: currentFill,
+                    roomLight: roomLightOn,
                     exposureCompensation: appliedExposure,
                     brightness: appliedBrightness,
                     nativeScreenBrightness: appliedNativeBrightness,

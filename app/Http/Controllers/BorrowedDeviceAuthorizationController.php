@@ -8,6 +8,7 @@ use App\Services\BorrowedDeviceAuthorizationService;
 use App\Services\DeviceSecurityAuditService;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceChallengeChunkStore;
+use App\Services\FaceLivenessShadow;
 use App\Services\FaceVerificationAttemptLimiter;
 use App\Services\LiveProfileFaceMatcher;
 use Illuminate\Http\JsonResponse;
@@ -141,6 +142,9 @@ class BorrowedDeviceAuthorizationController extends Controller
                 'message' => (string) ($extracted['message'] ?? ''),
             ]);
         }
+
+        // Refused frames are sent again with the final request and are scored there.
+        app(FaceLivenessShadow::class)->later($user, $rawMap, $challengeId, 'early', 'accepted');
 
         $store = app(FaceChallengeChunkStore::class);
         $stored = [];
@@ -280,6 +284,13 @@ class BorrowedDeviceAuthorizationController extends Controller
             }
 
             $code = (string) ($result['code'] ?? 'MATCHER_UNAVAILABLE');
+            app(FaceLivenessShadow::class)->later(
+                $user,
+                $useChunked ? (array) $rawIndexed : (array) $frames,
+                $challengeId,
+                'final',
+                $code
+            );
             $verified = ($result['match'] ?? false) === true && ($result['liveness_passed'] ?? false) === true;
 
             if (!$verified) {
@@ -425,7 +436,7 @@ class BorrowedDeviceAuthorizationController extends Controller
     {
         return match ($code) {
             'BIOMETRIC_MISMATCH', 'IDENTITY_UNCERTAIN' => 'Face mismatch. The captured face did not match your registered biometric profile.',
-            'LIVENESS_FAILED' => 'Liveness verification failed. Please use the live camera directly without photos or screens.',
+            'LIVENESS_FAILED' => 'We could not confirm a live person. Face a lamp or window, sit a little closer, and use the live camera, not a photo or screen.',
             'LIVENESS_UNCERTAIN', 'LIVENESS_MOTION_INSUFFICIENT' =>
                 $fallback !== '' ? $fallback : 'Live presence could not be confirmed. Face an even light, blink naturally and retry.',
             'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH', 'LIVE_FACE_NOT_FOUND', 'LIVE_FACE_TOO_SMALL', 'LIVE_FACE_TOO_CLOSE', 'LIVE_MULTIPLE_FACES', 'LIVE_FRAME_INCONSISTENT' =>

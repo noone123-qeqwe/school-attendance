@@ -99,6 +99,35 @@ class FaceLivenessShadowTest extends TestCase
         $this->assertStringNotContainsString('AAAA', $rows[0]->properties);
     }
 
+    public function test_scores_are_also_recorded_when_authorizing_a_device(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        $this->mock(LiveProfileFaceMatcher::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('attendanceReady')->andReturn(true);
+            $mock->shouldReceive('verifyAttendance')->once()->andReturn([
+                'match' => false, 'liveness_passed' => false, 'code' => 'LIVENESS_FAILED', 'message' => 'No.',
+            ]);
+        });
+        $this->mock(FaceMatcherProcess::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('run')->once()->andReturn(['scores' => ['0' => ['v2' => 0.4, 'v1se' => 0.6, 'brightness' => 92.0]]]);
+        });
+
+        $login = $this->post(route('login.submit'), ['identifier' => $student->student_number, 'password' => 'StudentPass123!'])
+            ->assertRedirect(route('device.auth.show'));
+        $this->withCredentials()->withCookie(config('session.cookie'), $login->getCookie(config('session.cookie'))->getValue());
+        $challenge = $this->postJson(route('device.auth.face.options'))->assertOk()->json('face_challenge.id');
+        $this->travel(5)->seconds();
+        $this->postJson(route('device.auth.face.verify'), [
+            'face_challenge' => $challenge,
+            'live_frames' => array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'data:image/jpeg;base64,' . base64_encode($this->jpeg())),
+        ])->assertUnauthorized()->assertJsonPath('code', 'LIVENESS_FAILED');
+
+        $this->assertGuest();
+        $this->assertCount(1, $this->rows());
+        $this->assertStringContainsString('"brightness":92', $this->rows()[0]->properties);
+    }
+
     public function test_a_crash_in_the_test_does_not_change_the_answer(): void
     {
         $plain = $this->refusedSignIn($this->student());

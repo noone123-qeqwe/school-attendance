@@ -40,6 +40,33 @@
     );
 }
 
+/* Computers only: the page outside the scan window becomes the lamp. */
+.camera-room-light {
+    position: fixed;
+    top: var(--room-light-top, 0);
+    left: var(--room-light-left, 0);
+    width: var(--room-light-width, 100%);
+    height: var(--room-light-height, 100%);
+    z-index: 100015;
+    pointer-events: none;
+    border-radius: 24px;
+    box-shadow: 0 0 0 200vmax #fff8f0;
+    animation: camera-room-light-in 420ms ease-out;
+}
+
+@keyframes camera-room-light-in {
+    from { opacity: 0; }
+}
+
+/* Keep the page's own Cancel link readable on the light. */
+html[data-camera-room-light="1"] .da-topbar {
+    position: relative;
+    z-index: 100016;
+    border-radius: 14px;
+    box-shadow: 0 0 0 8px #1b1014;
+    background: #1b1014;
+}
+
 .camera-light-fill.is-active {
     will-change: opacity;
 }
@@ -72,5 +99,9 @@ html[data-camera-fill-active="1"] #cameraFaceEnrollment .bio-verify-stages {
 @media (prefers-reduced-motion: reduce) {
     .camera-light-fill {
         transition: none;
+    }
+
+    .camera-room-light {
+        animation: none;
     }
 }

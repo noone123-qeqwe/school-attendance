@@ -960,17 +960,19 @@ test('a far or dim face on a computer camera gets advice for a few seconds, then
     assert.deepEqual([far.code, far.state, far.message], ['FACE_TOO_SMALL', 'adjust', 'Move a little closer.']);
     assert.equal(hold.apply(good(.30), 2000), false, 'a close, bright face scans at once');
     assert.equal(context.createBestPictureHold().apply(good(.27), 0), true);
+    assert.equal(context.createBestPictureHold().apply(good(.30, 92), 0), true, 'webcam scans this dim were always refused');
+    assert.equal(context.createBestPictureHold().apply(good(.30, 118), 0), false);
     const dim = good(.30, 70);
     assert.equal(hold.apply(dim, 3000), true);
     assert.deepEqual([dim.code, dim.state], ['INSUFFICIENT_LIGHTING', 'adjust']);
     assert.match(dim.message, /light in front of you/);
     const both = good(.23, 70);
-    hold.apply(both, 5900);
+    hold.apply(both, 10900);
     assert.equal(both.code, 'FACE_TOO_SMALL', 'moving closer to the screen also brings light');
     const late = good(.23, 70);
-    assert.equal(hold.apply(late, 6000), false, 'both hints share one short wait, so the scan is never blocked');
+    assert.equal(hold.apply(late, 11000), false, 'both hints share one short wait, so the scan is never blocked');
     assert.equal(late.code, null);
-    assert.equal(hold.apply(good(.23), 9000), false, 'the wait is not repeated');
+    assert.equal(hold.apply(good(.23), 14000), false, 'the wait is not repeated');
 
     const other = context.createBestPictureHold();
     const blurry = { ...good(.23), code: 'IMAGE_TOO_BLURRY', state: 'adjust', message: 'Blurry' };

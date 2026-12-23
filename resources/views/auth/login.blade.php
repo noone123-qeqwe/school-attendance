@@ -2384,7 +2384,7 @@ async function startFaceVerificationLogin(identifier) {
             cameraBox.style.setProperty('--camera-aspect',
                 String(Math.min(16 / 9, Math.max(9 / 16, video.videoWidth / video.videoHeight))));
         }
-        getBioFaceLightControl()?.start?.(stream, { video: video, stage: document.getElementById('bioFaceCameraBox') || (video && video.parentElement) });
+        getBioFaceLightControl()?.start?.(stream, { video: video, stage: document.getElementById('bioFaceCameraBox') || (video && video.parentElement), surround: document.querySelector('#biometricModal .bio-modal-card') });
 
         var loadedGuidance = await runWithCredentialWatchdog(function() {
             return guidanceWarmPromise;
