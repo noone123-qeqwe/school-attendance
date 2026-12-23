@@ -56,7 +56,7 @@ class FrontalMatcherTests(unittest.TestCase):
             for score, code in [(.1, "LIVENESS_FAILED"), (.899, "LIVENESS_UNCERTAIN")]:
                 self.assertEqual(self.execute(req, pad=score)["code"], code)
             self.assertEqual(self.execute(req, motion=None)["code"], "LIVENESS_UNCERTAIN")
-            self.assertEqual(self.execute(req, motion=.09)["code"], "LIVENESS_UNCERTAIN")
+            self.assertEqual(self.execute(req, motion=.09)["code"], "LIVENESS_MOTION_INSUFFICIENT")
             self.assertEqual(self.execute(dict(req, pad_model=None))["code"], "MATCHER_UNAVAILABLE")
         self.rec.feature.assert_not_called()
 
@@ -73,9 +73,9 @@ class FrontalMatcherTests(unittest.TestCase):
     def test_exposure_recheck_can_only_veto_and_cannot_promote_a_weak_pair(self):
         for req in [self.req, self.enroll()]:
             with patch.object(m, "_exposure_matched_motion", return_value=.19):
-                self.assertEqual(self.execute(req, motion=.30)["code"], "LIVENESS_UNCERTAIN")
+                self.assertEqual(self.execute(req, motion=.30)["code"], "LIVENESS_MOTION_INSUFFICIENT")
             with patch.object(m, "_exposure_matched_motion", return_value=.35) as recheck:
-                self.assertEqual(self.execute(req, motion=.19)["code"], "LIVENESS_UNCERTAIN")
+                self.assertEqual(self.execute(req, motion=.19)["code"], "LIVENESS_MOTION_INSUFFICIENT")
                 recheck.assert_not_called()
         self.rec.match.assert_not_called()
 
@@ -164,7 +164,7 @@ class FrontalMatcherTests(unittest.TestCase):
             return (0., .55), (.48, .5, .4, .5), .99, None, gray, None
         with self.assertRaisesRegex(ValueError, "LIVENESS_FAILED"):
             m.check_frontal_sequence([sample(image)] * 3)
-        with self.assertRaisesRegex(ValueError, "LIVENESS_UNCERTAIN"):
+        with self.assertRaisesRegex(ValueError, "LIVENESS_(UNCERTAIN|MOTION_INSUFFICIENT)"):
             m.check_frontal_sequence([sample(m.np.roll(image, i, axis=1)) for i in range(3)])
 
     def test_alignment_rejects_blank_eye_region_or_severe_blur(self):
@@ -312,7 +312,7 @@ class FrontalMatcherTests(unittest.TestCase):
             samples = [((0., .55), (.5, .5, .4, .5), .98, None, self.images[i][:, :, 0], 50.) for i in range(count)]
             with patch.object(m, "_local_motion", side_effect=readings), \
                  patch.object(m, "_exposure_matched_motion", return_value=.42), \
-                 self.assertRaisesRegex(ValueError, "LIVENESS_UNCERTAIN"):
+                 self.assertRaisesRegex(ValueError, "LIVENESS_MOTION_INSUFFICIENT"):
                 m.check_frontal_sequence(samples)
 
     def test_recent_look_must_match_the_enrolled_scan_not_an_earlier_recent_look(self):

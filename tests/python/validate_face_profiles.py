@@ -87,6 +87,9 @@ def load_cases(manifest):
     return cases
 
 
+LIVENESS_REJECTIONS = ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN", "LIVENESS_MOTION_INSUFFICIENT")
+
+
 def expected_result(label, result):
     if label == "genuine":
         return result.get("match") is True and result.get("liveness_passed") is True
@@ -94,7 +97,7 @@ def expected_result(label, result):
         return (result.get("match") is False and result.get("liveness_passed") is True
                 and result.get("code") in ("BIOMETRIC_MISMATCH", "IDENTITY_UNCERTAIN"))
     # A missing face, bad image or unavailable model is inconclusive for spoofing.
-    return result.get("match") is False and result.get("code") in ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN")
+    return result.get("match") is False and result.get("code") in LIVENESS_REJECTIONS
 
 
 def decision_rates(observations):
@@ -102,7 +105,7 @@ def decision_rates(observations):
     genuine, impostor, live, spoof = [], [], [], []
     for label, result in observations:
         passed = result.get("liveness_passed") is True
-        rejected = result.get("code") in ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN")
+        rejected = result.get("code") in LIVENESS_REJECTIONS
         if passed or rejected:
             (spoof if label == "spoof" else live).append(passed)
         if passed and label != "spoof" and result.get("code") in ("MATCH", "BIOMETRIC_MISMATCH", "IDENTITY_UNCERTAIN"):

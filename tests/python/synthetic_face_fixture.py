@@ -31,6 +31,8 @@ def change_look(image, look):
     if "glasses" in look:
         frame = (25, 25, 28)
         for side in (-1, 1):
+            if "glare" in look:
+                cv2.ellipse(image, (320 + side * 52, 270), (40, 31), 0, 0, 360, (252, 252, 252), -1, cv2.LINE_AA)
             cv2.ellipse(image, (320 + side * 52, 270), (40, 31), 0, 0, 360, frame, 5, cv2.LINE_AA)
             cv2.line(image, (320 + side * 92, 266), (320 + side * 118, 258), frame, 5, cv2.LINE_AA)
         cv2.line(image, (308, 268), (332, 268), frame, 5, cv2.LINE_AA)

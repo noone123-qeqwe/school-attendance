@@ -32,6 +32,24 @@ class FaceEnrollmentAdvisor
         Cache::forget($this->key($userId, $enrollmentVersion));
     }
 
+    /**
+     * Same advice for FaceTec and AWS sessions. The provider reports a face mismatch only
+     * after its own liveness check has passed, so other failures must never be sent here.
+     */
+    public function recordProviderResult(int $userId, bool $matched): bool
+    {
+        $version = $this->references->metadata($userId, true)['version'] ?? null;
+        if ($version === null) {
+            return false;
+        }
+        if ($matched) {
+            $this->recordMatch($userId, $version);
+            return false;
+        }
+
+        return $this->recordMismatch($userId, $version);
+    }
+
     /** A new enrollment has a new version, so the suggestion ends when the face is updated. */
     public function updateSuggested(int $userId): bool
     {

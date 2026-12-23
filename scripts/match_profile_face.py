@@ -677,7 +677,9 @@ def _validate_aligned_crop(aligned, kind, native_face_dim=None):
     dark_floor = 3 if core_mean < 65.0 else 5
     for region in (aligned_gray[46:57, 28:49], aligned_gray[46:57, 63:84], aligned_gray[85:97, 34:78]):
         if region.std() < min_std or np.mean((region < dark_floor) | (region > 250)) > .85:
-            raise ValueError(f"{kind}_FACE_OBSTRUCTED")
+            # A fully white lens also hides the eye. Give the reason the user can act on.
+            glare = _has_specular_eye_glare(aligned_gray)[0]
+            raise ValueError(f"{kind}_FACE_GLARE" if glare else f"{kind}_FACE_OBSTRUCTED")
     return aligned_gray, eff_raw_focus
 
 
@@ -1523,9 +1525,12 @@ def check_frontal_sequence(samples):
                 tracked += 1
                 confirmed += corroborates(prev_gray, gray, change)
     # Static, translated test portraits had residuals up to 0.17px. Insufficient
-    # evidence is uncertain, even if all individual MN3 scores are high.
-    if tracked < (len(samples) // 2) or confirmed < _MOTION_PAIRS:
+    # evidence is uncertain, even if all individual MN3 scores are high. Too few
+    # trackable pairs is an image problem. Tracked but still is a movement problem.
+    if tracked < (len(samples) // 2):
         raise ValueError("LIVENESS_UNCERTAIN")
+    if confirmed < _MOTION_PAIRS:
+        raise ValueError("LIVENESS_MOTION_INSUFFICIENT")
 
 
 @timed_stage("embedding")

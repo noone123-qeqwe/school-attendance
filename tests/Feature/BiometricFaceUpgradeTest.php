@@ -315,6 +315,66 @@ class BiometricFaceUpgradeTest extends TestCase
         ]);
     }
 
+    public function test_provider_mismatches_suggest_an_update_but_failed_liveness_never_does(): void
+    {
+        $this->enableGoFaceTec();
+        $student = $this->createStudent('2026-7703');
+        $this->actingAs($student)->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
+        \App\Models\ProfileFacePhoto::query()->create([
+            'user_id' => $student->id,
+            'source_path' => 'camera-face-enrollment',
+            'mime_type' => 'image/jpeg',
+            'image_ciphertext' => \Illuminate\Support\Facades\Crypt::encryptString('photo'),
+        ]);
+        \App\Models\FaceBiometricEnrollment::query()->create([
+            'user_id' => $student->id, 'status' => 'enrolled', 'provider' => 'facetec',
+            'external_ref_id' => 'ref-7703', 'reference_format' => 'facetec-3d-facemap-v1',
+            'template_ciphertext' => 'x', 'reference_sha256' => hash('sha256', 'ref-7703'), 'sample_count' => 3,
+            'consent_version' => 'v', 'consented_at' => now(), 'liveness_verified_at' => now(),
+            'retention_expires_at' => now()->addYear(),
+        ]);
+        $orchestrator = app(\App\Services\Biometric\FaceBiometricOrchestrator::class);
+        $advisor = app(\App\Services\FaceEnrollmentAdvisor::class);
+        $outcome = null;
+        $count = 0;
+        Http::fake([
+            '*/verify/session' => function () use (&$count) {
+                $count++;
+                return Http::response(['success' => true, 'session_id' => 'ver_' . $count, 'provider' => 'facetec',
+                    'provider_session_id' => 'tok_' . $count, 'expires_in_seconds' => 120, 'client_payload' => []]);
+            },
+            '*/verify/complete' => function () use (&$outcome) {
+                return $outcome === 'MATCH'
+                    ? Http::response(['success' => true, 'verified' => true])
+                    : Http::response(['success' => false, 'code' => $outcome, 'message' => 'Provider message.'], 401);
+            },
+        ]);
+        $verify = function (string $result) use (&$outcome, $orchestrator, $student): array {
+            $outcome = $result;
+            $request = \Illuminate\Http\Request::create('/', 'POST');
+            $request->setLaravelSession(app('session.store'));
+            $session = $orchestrator->createVerificationSession($student, $request);
+            $this->assertSame(200, $session['status'], json_encode($session));
+            return $orchestrator->completeVerification($student, $request, [
+                'session_id' => $session['body']['session_id'], 'face_scan' => 'scan']);
+        };
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->assertFalse($verify(BiometricErrorCode::LIVENESS_VERIFICATION_FAILED)['verified']);
+        }
+        $this->assertFalse($advisor->updateSuggested($student->id));
+
+        for ($i = 1; $i <= 3; $i++) {
+            $failed = $verify(BiometricErrorCode::FACE_MATCH_FAILED);
+            $this->assertFalse($failed['verified']);
+            $this->assertSame($i === 3, str_contains($failed['body']['message'], 'If your look has changed'));
+        }
+        $this->assertTrue($advisor->updateSuggested($student->id));
+
+        $this->assertTrue($verify('MATCH')['verified']);
+        $this->assertFalse($advisor->updateSuggested($student->id));
+    }
+
     public function test_unconfigured_facetec_fails_closed_and_never_silently_downgrades(): void
     {
         config([
@@ -402,10 +462,17 @@ class BiometricFaceUpgradeTest extends TestCase
         $this->assertSame(422, BiometricErrorCode::httpStatus($glare['error_code']));
         $this->assertStringContainsStringIgnoringCase('glare', $glare['message']);
 
-        $motion = BiometricErrorCode::payload('LIVENESS_UNCERTAIN');
+        $motion = BiometricErrorCode::payload('LIVENESS_MOTION_INSUFFICIENT');
         $this->assertSame(BiometricErrorCode::LIVENESS_MOTION_REQUIRED, $motion['error_code']);
         $this->assertSame(422, BiometricErrorCode::httpStatus($motion['error_code']));
         $this->assertStringContainsStringIgnoringCase('blink', $motion['message']);
+
+        // An unclear picture is not a request to move, and never counts as proven liveness.
+        $unclear = BiometricErrorCode::payload('LIVENESS_UNCERTAIN');
+        $this->assertSame(BiometricErrorCode::LIVENESS_VERIFICATION_FAILED, $unclear['error_code']);
+        $matcher = app(\App\Services\LiveProfileFaceMatcher::class);
+        $this->assertStringContainsString('light', $matcher->message('LIVENESS_UNCERTAIN'));
+        $this->assertStringContainsString('blink', $matcher->message('LIVENESS_MOTION_INSUFFICIENT'));
 
         $timeout = BiometricErrorCode::payload('MATCHER_TIMEOUT');
         $this->assertSame(BiometricErrorCode::LIVENESS_NETWORK_TIMEOUT, $timeout['error_code']);

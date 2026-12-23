@@ -425,7 +425,9 @@ class BorrowedDeviceAuthorizationController extends Controller
     {
         return match ($code) {
             'BIOMETRIC_MISMATCH', 'IDENTITY_UNCERTAIN' => 'Face mismatch. The captured face did not match your registered biometric profile.',
-            'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN' => 'Liveness verification failed. Please use the live camera directly without photos or screens.',
+            'LIVENESS_FAILED' => 'Liveness verification failed. Please use the live camera directly without photos or screens.',
+            'LIVENESS_UNCERTAIN', 'LIVENESS_MOTION_INSUFFICIENT' =>
+                $fallback !== '' ? $fallback : 'Live presence could not be confirmed. Face an even light, blink naturally and retry.',
             'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH', 'LIVE_FACE_NOT_FOUND', 'LIVE_FACE_TOO_SMALL', 'LIVE_FACE_TOO_CLOSE', 'LIVE_MULTIPLE_FACES', 'LIVE_FRAME_INCONSISTENT' =>
                 'Face positioning incorrect. Keep only your full face centered inside the oval and look straight ahead.',
             'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_OBSTRUCTED', 'LIVE_IMAGE_UNREADABLE', 'INVALID_LIVE_FRAME' =>

@@ -130,6 +130,16 @@ class SyntheticFaceModelTests(unittest.TestCase):
                     self.assertGreaterEqual(
                         matcher.best_reference_score([enrolled], changed, self.recognizer), .363 + .025)
 
+    def test_only_a_lens_reflection_is_reported_as_glare(self):
+        # tests/browser/face-guidance-smoke.mjs draws the same two looks for the live camera.
+        from synthetic_face_fixture import change_look
+        sample = matcher._frontal_frame(self.encoded(change_look(self.image, "glasses")),
+                                        self.detector, self.recognizer, self.state)
+        self.assertEqual(matcher._has_specular_eye_glare(sample[4], sample[3]), (False, False))
+        with self.assertRaisesRegex(ValueError, "LIVE_FACE_GLARE"):
+            matcher._frontal_frame(self.encoded(change_look(self.image, "glasses glare")),
+                                   self.detector, self.recognizer, self.state)
+
     def test_poor_cameras_and_light_keep_matching_the_enrolled_drawing(self):
         cv, np = matcher.cv2, matcher.np
         rng = np.random.default_rng(3)

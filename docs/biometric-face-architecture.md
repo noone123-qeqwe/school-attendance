@@ -142,6 +142,9 @@ All local camera flows (registration, login, attendance, borrowed device, peer c
 - **Distance** is always measured against the full-size oval. A small guide never makes a distant face acceptable.
 - **Lighting:** `describeLighting()` only chooses advice (dark, backlit, uneven, too bright). It appears after automatic
   exposure and screen light have had 1.5 seconds to work.
+- **Glasses glare:** `measureEyeGlare()` measures the same eye areas, with the same severe limit, as
+  `_has_specular_eye_glare()` on the server. The live camera asks the user to tilt their chin down before anything is
+  uploaded. Smaller reflections do not block, but sharper frames without them are preferred. Change both together.
 - **Green guide** means position and image quality are good. It does not mean liveness or identity has been verified.
   Those stay separate server stages with unchanged thresholds, and blinking is a prompt, not proof of liveness.
 
@@ -151,11 +154,13 @@ Provider sessions through `services/biometric-go` use the provider's own camera 
 
 **References.** A verified sign-in with a strong score can add one *recent look* to the short-lived encrypted reference cache. The enrolled scan and its durable template are never changed by a verification. The recent look must now match the enrolled scan itself at the stricter refresh cutoff (0.528 with the default threshold). Before, matching the previous recent look was enough, so references could move away from the enrolled person one sign-in at a time. The cache records how many entries are enrolled (`enrolled_reference_count`), and an unknown count is treated as one. The cache prefix is now `v2`, so older entries are dropped and rebuilt from the enrollment.
 
-**Suggesting an update.** `FaceEnrollmentAdvisor` counts checks that passed liveness but failed identity, per enrollment version, for 14 days. The third one adds a suggestion to the failure message and to the face registration page. A match or a new registration ends it. It never changes a decision, an attempt limit or an enrollment. Checks completed by FaceTec or AWS are not counted.
+**Suggesting an update.** `FaceEnrollmentAdvisor` counts checks that passed liveness but failed identity, per enrollment version, for 14 days. The third one adds a suggestion to the failure message and to the face registration page. A match or a new registration ends it. It never changes a decision, an attempt limit or an enrollment. FaceTec and AWS checks count too, but only when the provider reports `FACE_MATCH_FAILED`, which it does after its own liveness check has passed.
 
 **Replacing a face** still needs the account password, a fresh single-use session and a live scan. The activity log now records `matches_previous_face` (true, false, or null when there is no readable earlier template). `false` can be a big change in appearance or a different person using a shared password, so review those entries.
 
 **Movement check.** Evidence of non-planar movement must now appear in two compared pairs of samples, not one. Every sample belongs to at least two pairs, so a real blink or head movement shows up twice. The 0.20 px limit is unchanged.
+
+**Liveness reasons.** `LIVENESS_MOTION_INSUFFICIENT` means the face was tracked but stayed too still, so the user is asked to blink or nod. `LIVENESS_UNCERTAIN` means the picture was too unclear to decide, so the user is asked to fix the lens or light. Both are refusals. The limits did not change.
 
 ### Measured results, 23 December 2026
 
@@ -191,6 +196,22 @@ Because matching had this much room, no matching cutoff or lighting step was cha
 | Paper bent strongly | 16 of 32 | 16 of 32 |
 
 These attacks used clean digital pixels without the print or screen texture that MN3 looks for, which favours the attacker. All accepted attacks used one of the two portraits; MN3 refused the other. Simulated live movement of the drawn face (1–3° of head sway, blinks, dark and low-resolution video) still passed the movement check in 143 of 143 usable sequences. Larger tracking crops and noise smoothing were also tried. Neither separated photos from live faces reliably, so neither was adopted.
+
+### Capture checks, 23 December 2026
+
+Run with real MediaPipe in headless desktop Chrome on a generated drawing (`tests/browser/face-guidance-smoke.mjs`). Run one browser at a time: parallel software-rendered browsers starve each other and time out.
+
+| Scenario | Result |
+| --- | --- |
+| Quick sign-in, plain drawing | 5 samples in 1.5 s |
+| Quick sign-in, drawn glasses | 5 samples in 1.5 s |
+| Dim room with a changed hairline / heavy grain / face off centre | 5 samples in 1.6 s / 1.9 s / 1.5 s |
+| White reflection on both lenses | Refused before upload, glare named |
+| Blurred, outside the oval, cut off by the frame | Refused, no samples |
+| Face lost for 2.5 s, then back | Restarted the samples without restarting the camera, 5 samples |
+| 4x CPU slowdown / simulated phone overheating | 5 samples in 5.1 s / 3.7 s |
+
+A fully white lens used to be reported by the server as a covered face. It is still refused, but now as glare.
 
 ### Limits
 

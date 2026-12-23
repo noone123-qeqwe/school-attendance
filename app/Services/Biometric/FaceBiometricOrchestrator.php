@@ -492,14 +492,21 @@ class FaceBiometricOrchestrator
 
             if (!$goResp['ok'] || ($goResp['data']['verified'] ?? false) !== true) {
                 $errCode = $goResp['error_code'] ?? BiometricErrorCode::LIVENESS_VERIFICATION_FAILED;
-                $this->finishSession($session, 'failed', $errCode, false, false);
+                // The provider only compares faces after its liveness check has passed.
+                $mismatch = !$goResp['ok'] && $errCode === BiometricErrorCode::FACE_MATCH_FAILED;
+                $this->finishSession($session, 'failed', $errCode, $mismatch, false);
                 $this->audit->record($user, $request, 0, false, strtolower($errCode));
                 $this->authLog->record($user, $session->id, 'face_verify', 'failure', $session->provider, $errCode);
-                return ['status' => $goResp['status'], 'body' => $goResp['data'], 'verified' => false];
+                $body = $goResp['data'];
+                if ($mismatch && app(FaceEnrollmentAdvisor::class)->recordProviderResult((int) $user->id, false)) {
+                    $body['message'] = app(LiveProfileFaceMatcher::class)->message('ENROLLMENT_UPDATE_SUGGESTED');
+                }
+                return ['status' => $goResp['status'], 'body' => $body, 'verified' => false];
             }
 
             $data = $goResp['data'];
             $this->finishSession($session, 'completed', null, true, true);
+            app(FaceEnrollmentAdvisor::class)->recordProviderResult((int) $user->id, true);
             $this->audit->record($user, $request, 0, true, '');
             $this->authLog->record($user, $session->id, 'face_verify', 'success', $session->provider);
 
@@ -767,6 +774,8 @@ class FaceBiometricOrchestrator
         }
 
         $this->finishSession($session, 'completed', null, true, true);
+        // The saved photo keeps its version when the provider sends no preview, so end old advice here.
+        app(FaceEnrollmentAdvisor::class)->recordProviderResult((int) $user->id, true);
         $this->authLog->record($user, $session->id, 'face_enroll_complete', 'success', $enrollment->provider);
 
         return [

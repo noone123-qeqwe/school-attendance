@@ -32,6 +32,9 @@ export const captureQuality = Object.freeze({
     contrast: 15, severeContrast: 11,
     focusRaw: 26, focus: 20, severeFocus: 11,
     regionStdMin: 4.5, regionClipMax: .80,
+    // Share of one eye area hidden by a reflection. Keep equal to the severe limit
+    // in _has_specular_eye_glare() in match_profile_face.py.
+    eyeGlareMax: .36,
     // Strict consecutive-frame stability: any failed frame resets the streak.
     window: 8, required: 6, sampleStreak: 3, steadyMs: 450,
     maxDrift: .038, maxSizeChange: .095,
@@ -180,6 +183,7 @@ export const captureMessages = Object.freeze({
     blurry: 'Image is blurry. Please adjust your position.',
     obstructed: 'Keep your eyes, nose, and mouth clearly visible.',
     multipleFaces: 'Keep only one face inside the oval.',
+    glare: 'Glare on your glasses. Tilt your chin down slightly.',
 });
 
 // Single canonical oval definition shared 1:1 by the CSS guide, frontend validation, and Python backend.
@@ -443,6 +447,37 @@ function featureSharpness(smooth, size, { u, v }) {
     return count ? Math.log1p(detail / count) : 0;
 }
 
+/**
+ * Largest share of either eye area that is blown out by a reflection, usually on
+ * glasses. Uses the same areas and limits as the server, measured in eye distances,
+ * so users hear about glare before an upload instead of after a failed check.
+ * A bright scene is not glare: the lens must stand out from the lower face.
+ */
+function measureEyeGlare(smooth, size, eyes) {
+    const [a, b] = eyes.map(({ u, v }) => ({ x: u * size, y: v * size }));
+    const unit = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(unit >= 12)) return 0;
+    const area = (x0, y0, x1, y1) => {
+        const values = [];
+        for (let y = Math.max(1, Math.round(y0)); y < Math.min(size - 1, y1); y++) {
+            for (let x = Math.max(1, Math.round(x0)); x < Math.min(size - 1, x1); x++) values.push(smooth[y * size + x]);
+        }
+        return values.sort((first, second) => first - second);
+    };
+    const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+    const lower = area(midX - .74 * unit, midY + .35 * unit, midX + .74 * unit, midY + 1.25 * unit);
+    if (!lower.length) return 0;
+    const skin = lower[lower.length >> 1];
+    if (skin >= 205) return 0;
+    let worst = 0;
+    for (const eye of [a, b]) {
+        const values = area(eye.x - .4 * unit, eye.y - .23 * unit, eye.x + .4 * unit, eye.y + .23 * unit);
+        if (!values.length || values[Math.floor(values.length * .95)] - skin < 75) continue;
+        worst = Math.max(worst, values.filter(value => value >= 238).length / values.length);
+    }
+    return worst;
+}
+
 function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
     const ix = Math.max(0, Math.floor(x));
     const iy = Math.max(0, Math.floor(y));
@@ -545,6 +580,7 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
     let featureDetail = 0;
     let faceLuma = brightness;
     let sideDifference = 0;
+    let eyeGlare = 0;
     if (Array.isArray(keypoints) && keypoints.length >= 4) {
         const toRel = p => ({ u: (p.x * canvasWidth - ix) / iw, v: (p.y * canvasHeight - iy) / ih });
         const [e1, e2, nose, mouth] = keypoints.slice(0, 4).map(toRel);
@@ -558,6 +594,7 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
         for (const point of [e1, e2, nose, mouth]) {
             featureDetail += featureSharpness(smooth, gridSize, point) / 4;
         }
+        eyeGlare = measureEyeGlare(smooth, gridSize, [e1, e2]);
         const left = cheek(e1), right = cheek(e2);
         faceLuma = (left + right) / 2;
         sideDifference = Math.abs(left - right);
@@ -575,7 +612,7 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
 
     return {
         brightness,
-        faceLuma, sideDifference, featureDetail,
+        faceLuma, sideDifference, featureDetail, eyeGlare,
         dark: n ? low / n : 1,
         bright: n ? high / n : 0,
         focusRaw,
@@ -683,6 +720,8 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
 
     // 7. Face pixels: lighting, noise-resistant focus, and eye/mouth obstruction checks.
     Object.assign(metrics, measureFace(ctx, x, y, w, h, detection.keypoints, width, height));
+    // Name glasses glare before general lighting, which would give the wrong advice.
+    if (metrics.eyeGlare >= limits.eyeGlareMax) return fail('FACE_GLARE', captureMessages.glare, 'adjust');
     const holdLit = Boolean(holdState?.lit);
     const briMin = holdLit ? Math.max(limits.severeBrightnessMin + 4, limits.brightnessMin - 10) : limits.brightnessMin;
     const briMax = holdLit ? Math.min(limits.severeBrightnessMax - 4, limits.brightnessMax + 13) : limits.brightnessMax;
@@ -718,7 +757,8 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     metrics.state = 'valid';
     // Rank only frames that already passed all exposure, focus and visibility checks.
     metrics.quality = metrics.featureDetail - Math.abs(metrics.faceLuma - 130) / 100 - metrics.sideDifference / 160
-        - Math.hypot(fullBox.cx - zone.cx, fullBox.cy - zone.cy) - Math.abs(pose.yaw) + confidence;
+        - Math.hypot(fullBox.cx - zone.cx, fullBox.cy - zone.cy) - Math.abs(pose.yaw) + confidence
+        - metrics.eyeGlare * 2;
     return metrics;
 }
 

@@ -88,7 +88,7 @@ def main():
                            ("exposure_chunked", exposure_final)]:
         out, status = m.handle_request(request, rt)
         print(label, out["code"])
-        if status or out["code"] not in ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN"):
+        if status or out["code"] not in ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN", "LIVENESS_MOTION_INSUFFICIENT"):
             raise RuntimeError("Unexpected result on static negative control")
 
     first = images[0]

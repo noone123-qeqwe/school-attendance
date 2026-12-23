@@ -922,6 +922,33 @@ test('following the face changes only its position check, never distance or imag
     assert.equal(inspect(boxAt(.04, .5, 270)).code, 'FACE_OUTSIDE_OVAL');
 });
 
+test('glasses glare is named before upload, while a bright scene or a small highlight is not glare', () => {
+    const c = camera(), canvas = c.options.canvas;
+    const clean = canvas.getContext('2d').getImageData(0, 0, 240, 240);
+    const [e1, e2] = c.face.keypoints.map(p => ({
+        x: p.x * canvas.width - c.face.boundingBox.originX, y: p.y * canvas.height - c.face.boundingBox.originY }));
+    const unit = Math.hypot(e2.x - e1.x, e2.y - e1.y);
+    const inspect = (halfWidth, halfHeight, lift = 0) => {
+        const data = new Uint8ClampedArray(clean.data);
+        for (let i = 0; lift && i < data.length; i++) if (i % 4 !== 3) data[i] += lift;
+        for (let y = Math.ceil(e1.y - halfHeight * unit); y < e1.y + halfHeight * unit; y++) {
+            for (let x = Math.ceil(e1.x - halfWidth * unit); x < e1.x + halfWidth * unit; x++) {
+                data.fill(252, (y * 240 + x) * 4, (y * 240 + x) * 4 + 4);
+            }
+        }
+        return c.context.inspectFace(canvas, { getImageData: () => ({ data }) }, c.face);
+    };
+    const glare = inspect(.35, .2);
+    assert.deepEqual([glare.code, glare.state], ['FACE_GLARE', 'adjust']);
+    assert.match(glare.message, /glasses/);
+    assert.ok(!glare.lit);
+    const plain = inspect(0, 0), small = inspect(.12, .1);
+    assert.equal(plain.eyeGlare, 0);
+    assert.notEqual(small.code, 'FACE_GLARE');
+    assert.ok(small.eyeGlare > 0 && small.eyeGlare < .36);
+    assert.notEqual(inspect(.35, .2, 100).code, 'FACE_GLARE');
+});
+
 test('lighting advice names the cause and waits while the camera corrects itself', () => {
     const { context } = camera();
     const dark = { code: 'INSUFFICIENT_LIGHTING', faceLuma: 40, sideDifference: 5 };

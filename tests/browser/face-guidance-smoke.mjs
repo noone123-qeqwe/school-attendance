@@ -36,8 +36,9 @@ const profile = new URL(location.href).searchParams.get('profile');
 const interactive = ['review', 'manual', 'abort-review'].includes(profile);
 const enrollment = ['enroll', 'quick-enroll', 'dim-enroll'].includes(profile);
 const dim = profile === 'dim-enroll' || profile === 'dim-login';
+const glasses = ['glasses-login', 'glare'].includes(profile);
 const followed = ['off-center-login', 'frame-edge'].includes(profile);
-const quick = dim || followed || profile.startsWith('quick-') || profile === 'grainy-login';
+const quick = dim || followed || glasses || profile.startsWith('quick-') || profile === 'grainy-login';
 const lighting = dim ? window.CameraLighting.mount(document.createElement('div')) : null;
 let peakBoost = 0;
 const constrained = ['low', 'throttled'].includes(profile);
@@ -105,6 +106,16 @@ try {
       ctx.fillRect(0, 0, 640, 640);
       ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, 180, 640);
     } else ctx.drawImage(image, 0, 0);
+    if (glasses) {
+      // Same frames and lens reflection as change_look() in synthetic_face_fixture.py.
+      ctx.strokeStyle = '#1c1919'; ctx.lineWidth = 5;
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.ellipse(320 + side * 52, 270, 40, 31, 0, 0, Math.PI * 2);
+        if (profile === 'glare') { ctx.fillStyle = '#fcfcfc'; ctx.fill(); }
+        ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(308, 268); ctx.lineTo(332, 268); ctx.stroke();
+    }
     if (grain.length) ctx.drawImage(grain[tick % grain.length], 0, 0);
     // Distinct test frames like a running camera. The drawing is never sent
     // to an account or used to assert that liveness has succeeded.
@@ -140,7 +151,7 @@ try {
     else if (profile === 'review' && reviews === 1) secondary.click();
     else { confirmed = true; primary.click(); }
   }, 40);
-  const negative = ['outside-oval', 'blurry', 'frame-edge'].includes(profile);
+  const negative = ['outside-oval', 'blurry', 'frame-edge', 'glare'].includes(profile);
   const abortTimer = profile === 'cancel' ? setTimeout(() => controller.abort(), 700)
     : negative ? setTimeout(() => controller.abort(), 2200) : null;
   let lastState = '', guideX = null;
@@ -169,7 +180,7 @@ try {
       diagnostics: mod.getFaceGuidanceDiagnostics(), quality: mod.getFaceCaptureDiagnostics(),
       lastGuide, lastState, guideX, resets, progress, thermalReads, lastThermalStatus, peakBoost };
   } catch (error) {
-    if (['cancel', 'abort-review', 'outside-oval', 'blurry', 'frame-edge'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
+    if (['cancel', 'abort-review', 'outside-oval', 'blurry', 'frame-edge', 'glare'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
         !chunks && !uiError && !document.querySelector('.face-sample-controls,.face-sample-preview')) {
       window.__faceSmokeResult = { profile, cancelled: true, diagnostics: mod.getFaceGuidanceDiagnostics(),
         quality: mod.getFaceCaptureDiagnostics(), progress, lastGuide, lastState };
@@ -279,7 +290,7 @@ try {
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
     const only = process.env.FACE_SMOKE_PROFILES?.split(',');
-    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'quick-enroll', 'quick-login', 'dim-enroll', 'dim-login', 'grainy-login', 'off-center-login', 'outside-oval', 'frame-edge', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel'].filter(name => !only || only.includes(name))) {
+    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'quick-enroll', 'quick-login', 'dim-enroll', 'dim-login', 'grainy-login', 'glasses-login', 'glare', 'off-center-login', 'outside-oval', 'frame-edge', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel'].filter(name => !only || only.includes(name))) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
         const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
         const result = await evaluate(target.webSocketDebuggerUrl, url, profile === 'throttled' ? 4 : 1);
@@ -290,6 +301,8 @@ try {
                 && result.quality?.status === 'FACE_OUTSIDE_OVAL' && result.lastState === 'invalid'
                 && result.lastGuide === 'Move your face inside the oval.'
             : profile === 'frame-edge' ? result.cancelled && result.progress?.length === 0 && result.lastState === 'invalid'
+            : profile === 'glare' ? result.cancelled && result.progress?.length === 0
+                && result.quality?.status === 'FACE_GLARE' && /glasses/.test(result.lastGuide)
             : profile === 'blurry' ? result.cancelled && result.progress?.length === 0 && result.quality?.singleFace > 0
                 && result.quality?.status === 'IMAGE_TOO_BLURRY'
                 && result.lastGuide === 'Image is blurry. Please adjust your position.'
@@ -297,7 +310,7 @@ try {
                 // The face sits 250 px left of the middle in a 1280 px frame shown 288 px wide.
                 (profile !== 'off-center-login' || Math.abs(result.guideX + 56) < 12) &&
                 (!profile.startsWith('dim-') || result.peakBoost > 0) &&
-                (!/^(quick|dim|grainy|off-center)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
+                (!/^(quick|dim|grainy|glasses|off-center)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
                 (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3 &&
                     result.diagnostics.execution.profiles.lightweight > 0 &&
