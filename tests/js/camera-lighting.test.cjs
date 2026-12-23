@@ -505,22 +505,22 @@ test('handles unsupported devices and rejected or ignored hardware constraints g
     await h.advance(3500);
     const state = api.getState();
     assert.equal(state.capabilities.exposureCompensation, false, 'ignored exposure must be disabled');
-    assert.equal(state.capabilities.brightness, false, 'rejected brightness must be disabled');
     assert.equal(state.exposureCompensation, null, 'must not claim hardware exposure changed');
-    assert.equal(state.brightness, null, 'must not claim hardware brightness changed');
+    assert.equal(state.brightness, 50, 'must report the unchanged brightness');
+    assert.ok(!track.appliedHistory.some(c => c.advanced?.some(a => 'brightness' in a)), 'darkness must not touch it');
     assert.equal(state.capabilities.nativeScreenBrightness, false);
     assert.ok(state.screenFill > 0.5, 'must fall back cleanly to screen fill');
     api.stop();
 });
 
 test('preserves exposure when brightness fails individually and keeps working exposure', async () => {
-    const h = createHarness({ initialPixels: makeSolidRgb(10) });
+    const h = createHarness({ initialPixels: makeSolidRgb(250) });
     const track = h.makeTrack({
         capabilities: {
             exposureCompensation: { min: -2, max: 2, step: 0.5 },
             brightness: { min: 0, max: 100, step: 10 },
         },
-        settings: { exposureCompensation: 0, brightness: 50 },
+        settings: { exposureCompensation: 0, brightness: 100 },
         async onApply(next, settings) {
             const last = next.advanced[next.advanced.length - 1];
             if ('brightness' in last) throw new Error('brightness unsupported');
@@ -537,7 +537,7 @@ test('preserves exposure when brightness fails individually and keeps working ex
     const state = api.getState();
     assert.equal(state.capabilities.exposureCompensation, true);
     assert.equal(state.capabilities.brightness, false);
-    assert.ok(state.exposureCompensation >= 1.5);
+    assert.ok(state.exposureCompensation <= -0.5);
     api.stop();
 });
 
@@ -707,9 +707,57 @@ function makeSharedCamera(h, settings) {
     return { open: makeOne, live: () => open.filter(track => track.readyState === 'live').length };
 }
 
-test('the camera gets its own brightness back even when the page closes it straight after a scan', async () => {
+test('a dark room never raises the camera brightness, which only washes the picture out', async () => {
     const h = createHarness({ initialPixels: makeSolidRgb(20) });
     const settings = { brightness: 0 };
+    const camera = makeSharedCamera(h, settings);
+    const api = CameraLighting.mount(h.root);
+    const track = camera.open();
+    const stream = h.makeStream(track);
+    h.attachVideo(stream);
+    api.start(stream);
+    await h.advance(5000);
+    assert.equal(settings.brightness, 0);
+    assert.ok(api.getState().screenFill > 0.5, 'the screen must light the face instead');
+    api.stop();
+    for (const boost of [0.3, 0.7, 1]) {
+        for (const exposureRange of [null, { min: -2, max: 2, step: 0.25, span: 4 }]) {
+            const { brightnessTarget } = computeAllocation(boost, {
+                exposureRange, baseExposure: 0, brightnessRange: { min: -64, max: 64, step: 1, span: 128 }, baseBrightness: 0,
+            });
+            assert.equal(brightnessTarget, 0);
+        }
+    }
+});
+
+test('a brightness left raised by an earlier version is put back during the scan and stays back', async () => {
+    const h = createHarness({ initialPixels: makeSolidRgb(20) });
+    const saved = new Map([['camera-light-baseline:cam-1', JSON.stringify({ brightness: 5 })]]);
+    h.win.localStorage = {
+        getItem: key => (saved.has(key) ? saved.get(key) : null),
+        setItem: (key, value) => saved.set(key, String(value)),
+        removeItem: key => saved.delete(key),
+    };
+    const settings = { brightness: 25 };
+    const camera = makeSharedCamera(h, settings);
+    const api = CameraLighting.mount(h.root);
+    const track = camera.open();
+    const stream = h.makeStream(track);
+    h.attachVideo(stream);
+    api.start(stream);
+    await h.advance(4000);
+    assert.equal(settings.brightness, 5, 'the scan itself must not use the washed-out setting');
+    api.stop();
+    track.stop();
+    await h.flushMicrotasks();
+    await h.advance(2000);
+    assert.equal(settings.brightness, 5);
+    assert.equal(camera.live(), 0, 'the camera must be fully off');
+});
+
+test('the camera gets its own brightness back even when the page closes it straight after a scan', async () => {
+    const h = createHarness({ initialPixels: makeSolidRgb(250) });
+    const settings = { brightness: 40 };
     const camera = makeSharedCamera(h, settings);
     const api = CameraLighting.mount(h.root);
     for (let scan = 0; scan < 3; scan++) {
@@ -717,48 +765,14 @@ test('the camera gets its own brightness back even when the page closes it strai
         const stream = h.makeStream(track);
         h.attachVideo(stream);
         api.start(stream);
-        await h.advance(4000);
-        assert.ok(settings.brightness > 0, 'a dark room must raise the brightness');
+        await h.advance(6000);
+        assert.ok(settings.brightness < 40, 'a glaring scene must still trim the brightness');
         api.stop();
         track.stop();
         await h.flushMicrotasks();
         await h.flushMicrotasks();
         await h.advance(2000);
-        assert.equal(settings.brightness, 0, 'scan ' + (scan + 1) + ' must not leave the camera brighter');
+        assert.equal(settings.brightness, 40, 'scan ' + (scan + 1) + ' must not leave the camera changed');
         assert.equal(camera.live(), 0, 'the camera must be fully off');
     }
-});
-
-test('a baseline that could not be restored is used again instead of the raised setting', async () => {
-    const h = createHarness({ initialPixels: makeSolidRgb(20) });
-    const saved = new Map();
-    h.win.localStorage = {
-        getItem: key => (saved.has(key) ? saved.get(key) : null),
-        setItem: (key, value) => saved.set(key, String(value)),
-        removeItem: key => saved.delete(key),
-    };
-    const settings = { brightness: 5 };
-    const camera = makeSharedCamera(h, settings);
-    const api = CameraLighting.mount(h.root);
-    const scan = async clone => {
-        const track = camera.open();
-        if (!clone) track.clone = undefined;
-        const stream = h.makeStream(track);
-        h.attachVideo(stream);
-        api.start(stream);
-        await h.advance(4000);
-        api.stop();
-        track.stop();
-        await h.flushMicrotasks();
-        await h.flushMicrotasks();
-        await h.advance(2000);
-    };
-    await scan(false);
-    const raised = settings.brightness;
-    assert.ok(raised > 5);
-    await scan(false);
-    assert.equal(settings.brightness, raised, 'a second scan must not climb further');
-    await scan(true);
-    assert.equal(settings.brightness, 5);
-    assert.equal(saved.size, 0, 'nothing is remembered once the camera is restored');
 });

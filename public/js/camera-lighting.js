@@ -259,8 +259,9 @@
     }
 
     /**
-     * Stages normalized boost across exposure compensation, conservative camera brightness,
-     * warm-neutral screen fill, and optional native screen brightness.
+     * Stages normalized boost across exposure compensation, warm-neutral screen fill, and
+     * optional native screen brightness. Camera brightness is only ever trimmed: raising it
+     * adds no light, it washes the picture out and lowers a real face's liveness score.
      */
     function computeAllocation(boost, caps) {
         const hasExposure = Boolean(caps.exposureRange);
@@ -287,15 +288,9 @@
         if (hasBrightness) {
             const range = caps.brightnessRange;
             const base = caps.baseBrightness;
-            const headroomUp = Math.max(0, range.max - base);
             const headroomDown = Math.max(0, base - range.min);
-            const startThreshold = hasExposure ? 0.65 : 0.08;
-            const maxLiftRatio = hasExposure ? 0.18 : 0.28;
             let raw = base;
-            if (boost > startThreshold && headroomUp > 0) {
-                const frac = clamp((boost - startThreshold) / (1 - startThreshold), 0, 1);
-                raw = base + frac * headroomUp * maxLiftRatio;
-            } else if (boost < -0.15 && headroomDown > 0) {
+            if (boost < -0.15 && headroomDown > 0) {
                 const frac = clamp((Math.abs(boost) - 0.15) / (Math.abs(MIN_BOOST) - 0.15), 0, 1);
                 raw = base - frac * headroomDown * 0.10;
             }
@@ -1181,7 +1176,9 @@
                             ? baseline.brightness
                             : (briRange.min + briRange.max) / 2;
                         baseBrightness = quantize(initialBri, briRange);
-                        lastRequestedBrightness = baseBrightness;
+                        // Start from the real setting, so one left changed is put back during the scan.
+                        lastRequestedBrightness = Number.isFinite(initialSettings.brightness)
+                            ? initialSettings.brightness : baseBrightness;
                         hardwareModifiedBrightness = Number.isFinite(initialSettings.brightness)
                             && Math.abs(initialSettings.brightness - baseBrightness) > briRange.step * 0.5;
                         appliedBrightness = Number.isFinite(initialSettings.brightness) ? round3(initialSettings.brightness) : null;

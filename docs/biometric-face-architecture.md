@@ -286,6 +286,12 @@ In dim light the webcam adds grain, and the two groups overlap. A lower limit wo
 
 This webcam also keeps its brightness setting after the page releases it. Pages stop the camera straight after `CameraLighting.stop()`, so the old value was never put back and each scan started brighter than the last (0, 8, 17, 25). `stop()` now restores it through a short-lived copy of the track, and remembers the camera's own value in `localStorage` until that has worked.
 
+Raising that setting adds no light. Making the same pictures paler lowered the real face and left the photo refused: random groups of five from the second video would pass 34% of the time as recorded and 1% when washed out, and the photo 0% both times. The site therefore no longer raises camera brightness; it uses exposure and screen light, and only trims brightness in glare.
+
+On computers (`pointer: fine`), `createDimLightHold()` asks for light in front of the user while the face is under 90, for at most four seconds per scan. The scan then goes ahead, so a dim room is slower but never blocked. The hint is advice only and changes no server limit.
+
+With more light, one of four live sign-ins on this webcam passed; two were near misses and one had glare. This webcam stays less reliable than the phone, which passed three of three.
+
 ### Limits
 
 - The built-in liveness check cannot reliably stop a moving, bent or dark photo, or a video of the real person. Where that risk matters, configure FaceTec or AWS Face Liveness, or require a second factor (`face_verification_additional_factor`).

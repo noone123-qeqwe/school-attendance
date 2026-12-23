@@ -949,6 +949,28 @@ test('glasses glare is named before upload, while a bright scene or a small high
     assert.notEqual(inspect(.35, .2, 100).code, 'FACE_GLARE');
 });
 
+test('a dim face on a computer camera asks for light for a few seconds, then scans anyway', () => {
+    const { context } = camera();
+    const good = (brightness, extra = {}) => ({ code: null, state: 'valid', message: null, brightness, ...extra });
+    const hold = context.createDimLightHold();
+    const first = good(70);
+    assert.equal(hold.apply(first, 1000), true);
+    assert.deepEqual([first.code, first.state], ['INSUFFICIENT_LIGHTING', 'adjust']);
+    assert.match(first.message, /light in front of you/);
+    assert.equal(hold.apply(good(120), 2000), false, 'a bright enough face scans at once');
+    assert.equal(hold.apply(good(70), 4900), true);
+    const late = good(70);
+    assert.equal(hold.apply(late, 5000), false, 'the scan is never blocked for longer');
+    assert.equal(late.code, null);
+    assert.equal(hold.apply(good(60), 9000), false, 'the wait is not repeated');
+
+    const other = context.createDimLightHold();
+    const blurry = { code: 'IMAGE_TOO_BLURRY', state: 'adjust', message: 'Blurry', brightness: 60 };
+    assert.equal(other.apply(blurry, 0), false);
+    assert.equal(blurry.message, 'Blurry');
+    assert.equal(other.apply(good(NaN), 0), false);
+});
+
 test('lighting advice names the cause and waits while the camera corrects itself', () => {
     const { context } = camera();
     const dark = { code: 'INSUFFICIENT_LIGHTING', faceLuma: 40, sideDifference: 5 };
