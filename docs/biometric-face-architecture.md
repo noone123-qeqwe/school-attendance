@@ -255,7 +255,7 @@ Limits: one person, two screenshots with the guide drawn over them rather than o
 | Real face, phone, 13:17:11 | 0.000-0.001 | 0.96-0.98 | yes |
 | Photo held to a computer camera, 4 scans | 0.03-0.93 | 0.00-0.09 | no |
 
-**In use for everyone since 24 December 2026.** Accounts in `face_match.context_pad_user_ids` (`*` means all) are checked by the MiniFASNet pair instead of MN3 at registration, sign-in and face check-in. Both models must reach the same 0.90 limit, and the same early and final rules apply. Peer Snap still uses MN3. If the model files are missing, MN3 checks everyone. `FACE_CONTEXT_PAD_USER_IDS=2` limits the pair to one account again, and an empty value turns it off.
+**In use for everyone since 24 December 2026.** Accounts in `face_match.context_pad_user_ids` (`*` means all) are checked by the MiniFASNet pair instead of MN3 at registration, sign-in and face check-in. Both models must reach the same 0.90 limit, and the same early and final rules apply. Peer Snap uses the pair for the classmate too, with its own limit. If the model files are missing, MN3 checks everyone. `FACE_CONTEXT_PAD_USER_IDS=2` limits the pair to one account again, and an empty value turns it off.
 
 Limits: one person, one phone for the real scans, and one photo setup on a different camera for the fakes. Not yet tested: a photo or video shown to the phone's own camera, a print, a real face on a computer camera, and other people. The owner chose to widen it to everyone with these limits known; see "Men and women" below. Two of the five real scans still fail; distance to the camera did not explain it. Score recording stops at `face_match.shadow_until`; then remove `FaceLivenessShadow` and `scripts/face_shadow_liveness.py`.
 
@@ -293,6 +293,21 @@ These are simulated or single-person results, and no single check stops every fa
 | Real photo pairs of one person refused at 0.388 (740 LFW pairs) | 1.89% | 1.89% |
 | Same pairs refused at 0.363 | 1.22% | 1.35% |
 
+**Camera page.** The page's own checks were run on 1,500 of these photos with the real MediaPipe models: 53.2% of men and 58.2% of women passed the sign-in checks, so they were left alone.
+
+**Distance.** The pair looks at the face with its surroundings, so it needs room around the head. The same photos and videos, cropped tighter:
+
+| Face height as a share of a 3:4 picture | 0.38 | 0.46 | 0.54 | 0.62 | 0.70 | 0.80 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Men, real | 69.8% | 72.2% | 71.0% | 61.9% | 46.4% | 29.9% |
+| Women, real | 71.0% | 72.9% | 75.5% | 66.7% | 57.4% | 42.0% |
+| Owner's webcam videos, real | 63.4% | 65.9% | 75.6% | 70.7% | 48.8% | 4.9% |
+| Photo on a phone, 2 webcam videos | 0% | 3.8% | 0% | 0% | 0% | 0% |
+
+The page used to ask computer users to come closer until about 0.59, and never asked anyone to move back. `createBestPictureHold()` now asks for closer only below about 0.53, and on every device asks to move back above about 0.68. The range is wide because live scans on the owner's webcam did better fairly close, where the screen adds light. It is still advice for at most 10 seconds and changes no limit.
+
+Taking the median of shifted crops, brightening or smoothing the picture first did not help real faces. Averaging the two models helped by 3 to 10 points but also let more fakes through, so the lower score still decides.
+
 Limits: a gap remains. LFW has no gender labels, so refusals of the right person were not split by gender. The offset was chosen on the same 740 pairs that measured it. Single photos were compared, while a sign-in needs all five frames to match.
 
 ### Capture checks, 23 December 2026
@@ -328,7 +343,7 @@ This webcam also keeps its brightness setting after the page releases it. Pages 
 
 Raising that setting adds no light. Making the same pictures paler lowered the real face and left the photo refused: random groups of five from the second video would pass 34% of the time as recorded and 1% when washed out, and the photo 0% both times. The site therefore no longer raises camera brightness; it uses exposure and screen light, and only trims brightness in glare.
 
-On computers (`pointer: fine`), `createBestPictureHold()` first asks for a closer face (under about 28% of a 16:9 picture's width) or for light in front of the user (face under 90). Both hints share one wait of at most five seconds per scan. The scan then goes ahead, so nobody is blocked. The hints are advice only and change no server limit.
+On computers (`pointer: fine`), `createBestPictureHold()` first asks for a closer face or for light in front of the user. Both hints share one short wait per scan (see "Distance" below for the current limits). The scan then goes ahead, so nobody is blocked. The hints are advice only and change no server limit.
 
 With more light, one of four live sign-ins on this webcam passed; two were near misses and one had glare. This webcam stays less reliable than the phone, which passed three of three.
 

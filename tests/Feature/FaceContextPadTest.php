@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\PeerVouchRequest;
 use App\Models\User;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceMatcherProcess;
 use App\Services\LiveProfileFaceMatcher;
+use App\Services\PeerFaceVerifier;
 use App\Services\ProfileFaceEnrollmentService;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -91,6 +93,29 @@ class FaceContextPadTest extends TestCase
             $this->assertSame(0.90, $registration['pad_threshold']);
             $this->assertEquals($signIn, array_intersect_key($registration, $keys));
             $this->assertSame($id === 42, isset($registration['pad_context_models']));
+        }
+    }
+
+    public function test_peer_snap_uses_the_same_live_person_check_with_its_own_limit(): void
+    {
+        $models = ['v2' => __FILE__, 'v1se' => __FILE__];
+        config([
+            'face_match.context_pad_models' => $models,
+            'face_match.context_pad_user_ids' => '42',
+            'peer_snap.pad_threshold' => 0.95,
+        ]);
+
+        foreach ([42 => $models, 7 => null] as $id => $expected) {
+            $payload = (new \ReflectionMethod(PeerFaceVerifier::class, 'localRequest'))->invoke(
+                app(PeerFaceVerifier::class),
+                (new PeerVouchRequest())->forceFill(['challenge' => 'front']),
+                (new User())->forceFill(['id' => $id]),
+                ['ZnJhbWU=']
+            );
+            $this->assertSame('peer_snap', $payload['mode']);
+            $this->assertSame(0.95, $payload['pad_threshold']);
+            $this->assertSame($expected, $payload['pad_context_models'] ?? null);
+            $this->assertArrayHasKey('pad_model', $payload);
         }
     }
 

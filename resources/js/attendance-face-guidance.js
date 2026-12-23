@@ -360,7 +360,9 @@ export async function captureSequence({
     const stability = createStabilityWindow(baseLimits);
     const hysteresis = createQualityHysteresis({ graceMs: 420, livenessMode });
     // Phones have cleaner cameras and passed in dimmer light, so only computers wait for a better picture.
-    const pictureHold = livenessMode && globalThis.matchMedia?.('(pointer: fine)')?.matches ? createBestPictureHold() : null;
+    // Phones only get the "move back" part: their cameras cope with a far or dim face.
+    const pictureHold = livenessMode
+        ? createBestPictureHold({ closeOnly: !globalThis.matchMedia?.('(pointer: fine)')?.matches }) : null;
     let countdownEnd = 0;
     let poseCheckedAt = -Infinity;
     let gap = 0;

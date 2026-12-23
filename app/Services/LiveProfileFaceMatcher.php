@@ -622,7 +622,7 @@ class LiveProfileFaceMatcher
             'LIVENESS_FAILED' => 'Liveness could not be verified. Use the live camera, device verification, or ask your teacher for help.',
             'IDENTITY_UNCERTAIN' => 'The face match was unclear. Try again in even light or ask your teacher for help.',
             'LIVENESS_UNCERTAIN' =>
-                'The camera picture was not clear enough to confirm a live person. Wipe the lens, face an even light and retry.',
+                'The camera picture was not clear enough to confirm a live person. Hold the camera about an arm\'s length away, face an even light and retry.',
             'LIVENESS_MOTION_INSUFFICIENT' =>
                 'Subtle live movement is needed to confirm presence. Look at the camera and blink naturally or gently nod while retrying.',
             'ENROLLMENT_UPDATE_SUGGESTED' => 'Your face still does not match your saved face. If your look has changed, use your password and update it in Settings > Biometrics > Face registration.',

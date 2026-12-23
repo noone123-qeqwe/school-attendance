@@ -953,16 +953,17 @@ test('a far or dim face on a computer camera gets advice for a few seconds, then
     const { context } = camera();
     const { rx } = context.getOvalBounds(1280, 720);
     // Face widths are shares of a 1280 x 720 picture.
-    const good = (width, brightness = 120) => ({ code: null, state: 'valid', message: null, width, ovalRx: rx, brightness });
+    const good = (width, brightness = 120) => ({
+        code: null, state: 'valid', message: null, width, height: width * 1280 / 720, ovalRx: rx, brightness,
+    });
     const hold = context.createBestPictureHold();
     const far = good(.23);
     assert.equal(hold.apply(far, 1000), true);
     assert.deepEqual([far.code, far.state, far.message], ['FACE_TOO_SMALL', 'adjust', 'Move a little closer.']);
-    assert.equal(hold.apply(good(.30), 2000), false, 'a close, bright face scans at once');
-    assert.equal(context.createBestPictureHold().apply(good(.27), 0), true);
-    assert.equal(context.createBestPictureHold().apply(good(.30, 92), 0), true, 'webcam scans this dim were always refused');
-    assert.equal(context.createBestPictureHold().apply(good(.30, 118), 0), false);
-    const dim = good(.30, 70);
+    assert.equal(hold.apply(good(.27), 2000), false, 'a well placed, bright face scans at once');
+    assert.equal(context.createBestPictureHold().apply(good(.27, 92), 0), true, 'webcam scans this dim were always refused');
+    assert.equal(context.createBestPictureHold().apply(good(.27, 118), 0), false);
+    const dim = good(.27, 70);
     assert.equal(hold.apply(dim, 3000), true);
     assert.deepEqual([dim.code, dim.state], ['INSUFFICIENT_LIGHTING', 'adjust']);
     assert.match(dim.message, /light in front of you/);
@@ -975,11 +976,11 @@ test('a far or dim face on a computer camera gets advice for a few seconds, then
     assert.equal(hold.apply(good(.23), 14000), false, 'the wait is not repeated');
 
     const lit = context.createBestPictureHold();
-    const changing = good(.30, 130);
+    const changing = good(.27, 130);
     assert.equal(lit.apply(changing, 0, true), true, 'no samples while the page light and the camera are still changing');
     assert.deepEqual([changing.state, changing.message], ['adjust', 'Adjusting to your lighting…']);
-    assert.equal(lit.apply(good(.30, 130), 2000, false), false);
-    assert.equal(lit.apply(good(.30, 130), 10000, true), false, 'this shares the same limited wait');
+    assert.equal(lit.apply(good(.27, 130), 2000, false), false);
+    assert.equal(lit.apply(good(.27, 130), 10000, true), false, 'this shares the same limited wait');
 
     const other = context.createBestPictureHold();
     const blurry = { ...good(.23), code: 'IMAGE_TOO_BLURRY', state: 'adjust', message: 'Blurry' };
@@ -988,8 +989,30 @@ test('a far or dim face on a computer camera gets advice for a few seconds, then
     assert.equal(other.apply(good(NaN, NaN), 0), false);
     // The same head size in a 640 x 480 picture is judged the same way.
     const vga = context.getOvalBounds(640, 480).rx;
-    assert.equal(other.apply({ ...good(.30 * vga / rx), ovalRx: vga }, 0), false);
-    assert.equal(other.apply({ ...good(.23 * vga / rx), ovalRx: vga }, 0), true);
+    const onVga = width => ({ ...good(width * vga / rx), height: width * vga / rx * 640 / 480, ovalRx: vga });
+    assert.equal(other.apply(onVga(.27), 0), false);
+    assert.equal(other.apply(onVga(.23), 0), true);
+});
+
+test('a face too close for the live-person check is asked to move back on every device', () => {
+    const { context } = camera();
+    // The browser box is square in pixels. Sizes are shares of the picture height.
+    const seen = (size, w, h, brightness = 120) => ({
+        code: null, state: 'valid', message: null, brightness, ovalRx: context.getOvalBounds(w, h).rx,
+        width: size * h / w, height: size,
+    });
+    for (const [w, h, fine, close] of [[1280, 720, .50, .58], [720, 960, .48, .57], [720, 1280, .36, .42]]) {
+        for (const closeOnly of [false, true]) {
+            const good = seen(fine, w, h), near = seen(close, w, h);
+            assert.equal(context.createBestPictureHold({ closeOnly }).apply(good, 0), false, `${w}x${h}`);
+            assert.equal(context.createBestPictureHold({ closeOnly }).apply(near, 0), true, `${w}x${h}`);
+            assert.deepEqual([near.code, near.state, near.message], ['FACE_TOO_CLOSE', 'adjust', 'Move back a little.']);
+        }
+    }
+    const phone = context.createBestPictureHold({ closeOnly: true });
+    assert.equal(phone.apply(seen(.2, 720, 1280, 60), 0, true), false, 'phones get no far, dim or page-light wait');
+    assert.equal(phone.apply(seen(.45, 720, 1280), 1000), true);
+    assert.equal(phone.apply(seen(.45, 720, 1280), 11000), false, 'it is advice, so the scan still goes ahead');
 });
 
 test('lighting advice names the cause and waits while the camera corrects itself', () => {

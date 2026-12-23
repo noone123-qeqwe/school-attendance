@@ -333,19 +333,32 @@ export function describeLighting(sample, surroundings = null) {
     return { issue: 'dark', message: 'Too dark. Move toward a light.' };
 }
 
-// Laptop webcams often leave the server unsure when the face is far away or dim. Ask for a
-// better picture first, for a few seconds per scan in all. This is advice and never blocks a scan.
-export function createBestPictureHold({ minOvalShare = .74, minBrightness = 115, maxMs = 10000 } = {}) {
+/**
+ * How much of the picture the head fills, as the server measures it. The live-person check looks
+ * at the face with its surroundings, so the tighter side of the picture decides. The factors turn
+ * the browser detector's square box into the server's taller, narrower one.
+ */
+export const pictureShare = ({ width, height }) => Math.max(height * 1.19, width * .92);
+
+// The live-person check is most reliable when the head fills about half of the picture. Too close
+// hides the surroundings it needs, and laptop webcams also leave it unsure when the face is far away
+// or dim. Ask for a better picture first, for a few seconds per scan in all. This never blocks a scan.
+export function createBestPictureHold({
+    minOvalShare = .66, maxPictureShare = .68, minBrightness = 115, maxMs = 10000, closeOnly = false,
+} = {}) {
     let since = null;
     return {
         apply(sample, now, lightChanging = false) {
             if (!sample || sample.code || sample.state !== 'valid') return false;
-            const far = sample.width < sample.ovalRx * 2 * minOvalShare;
-            const dim = sample.brightness < minBrightness;
-            if (!far && !dim && !lightChanging) return false;
+            const close = pictureShare(sample) > maxPictureShare;
+            const far = !closeOnly && sample.width < sample.ovalRx * 2 * minOvalShare;
+            const dim = !closeOnly && sample.brightness < minBrightness;
+            if (!close && !far && !dim && (closeOnly || !lightChanging)) return false;
             since ??= now;
             if (now - since >= maxMs) return false;
-            Object.assign(sample, { state: 'adjust' }, far
+            Object.assign(sample, { state: 'adjust' }, close
+                ? { code: 'FACE_TOO_CLOSE', message: 'Move back a little.' }
+                : far
                 ? { code: 'FACE_TOO_SMALL', message: 'Move a little closer.' }
                 : { code: 'INSUFFICIENT_LIGHTING', message: lightChanging
                     ? 'Adjusting to your lighting…' : 'Add light in front of you for a better scan.' });

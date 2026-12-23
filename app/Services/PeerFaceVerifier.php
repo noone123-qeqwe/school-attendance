@@ -167,16 +167,7 @@ class PeerFaceVerifier
             return ['accepted' => false, 'reason' => 'liveness'];
         }
 
-        $payload = [
-            'mode' => 'peer_snap',
-            'challenge' => (string) $attempt->challenge,
-            'pad_model' => (string) config('face_match.attendance_pad_model'),
-            'pad_threshold' => (float) config('peer_snap.pad_threshold', 0.90),
-            'detector_model' => (string) config('face_match.detector_model'),
-            'recognizer_model' => (string) config('face_match.recognizer_model'),
-            'threshold' => (float) config('peer_snap.local_match_threshold', config('face_match.threshold', 0.363)),
-            'frames_b64' => $framesB64,
-        ];
+        $payload = $this->localRequest($attempt, $subject, $framesB64);
         if ($cachedEmbeddings !== null) {
             $payload['reference_embeddings'] = $cachedEmbeddings;
         } else {
@@ -215,5 +206,20 @@ class PeerFaceVerifier
         };
 
         return ['accepted' => false, 'reason' => $reason];
+    }
+
+    /** @param list<string> $framesB64 @return array<string, mixed> */
+    private function localRequest(PeerVouchRequest $attempt, User $subject, array $framesB64): array
+    {
+        return [
+            'mode' => 'peer_snap',
+            'challenge' => (string) $attempt->challenge,
+            // Peer Snap keeps its own limit, but the classmate gets the same live-person check as at sign-in.
+            'pad_threshold' => (float) config('peer_snap.pad_threshold', 0.90),
+            'detector_model' => (string) config('face_match.detector_model'),
+            'recognizer_model' => (string) config('face_match.recognizer_model'),
+            'threshold' => (float) config('peer_snap.local_match_threshold', config('face_match.threshold', 0.363)),
+            'frames_b64' => $framesB64,
+        ] + LiveProfileFaceMatcher::padPayload($subject);
     }
 }
