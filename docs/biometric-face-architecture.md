@@ -310,3 +310,17 @@ By the owner's decision, a passed live face check on the device authorization pa
 - The built-in liveness check cannot reliably stop a moving, bent or dark photo, or a video of the real person. Where that risk matters, configure FaceTec or AWS Face Liveness, or require a second factor (`face_verification_additional_factor`).
 - Raising the movement limit would block more photos but could lock out people who sit still. It needs recordings of consenting people first. Use `tests/python/validate_face_profiles.py` for that study.
 - Natural ageing, real glasses reflections, iOS and Android cameras, and different skin tones were not measured.
+
+## Head turns on unrecognized devices
+
+A sign-in with a face on a device that is not registered to the account, and every device authorization, can ask for three head turns after the five frontal samples. The server picks one of six random orders of left and right, keeps it in the ticket, and measures the turns itself.
+
+- `scripts/face_head_turn.py` maps the eyes and mouth corners of each turned picture back onto a frontal one. A flat photo or screen leaves the nose in place, however it is tilted. A real head moves it sideways by at least 0.30 eye distances. The frontal picture must also pass the full match limit, and each turned picture must resemble the same head.
+- `resources/js/face-head-turn.js` guides the person and picks the pictures. Its limits are only for guidance.
+- The normal frontal, liveness and match checks are unchanged and still run after the turns pass.
+- `FACE_TURN_CHECK_USER_IDS` lists the accounts that need it. `*` means everyone and an empty value turns it off. The default is user 2 while it is being tested.
+- A recognized device skips the turns through its signed device ticket. Attendance scans never ask for them.
+- The older `biometrics/face/verify` route has no turns, so its local path refuses to sign in these accounts on an unrecognized device.
+- Each check logs `Head turn check` with numbers only.
+
+The limits come from one person, one webcam and one phone photo (23 December 2026), so check the logged numbers of more people before adding accounts. The turns do not stop a video of the person making the same turns in the same order, a synthetic camera, or a live deepfake.

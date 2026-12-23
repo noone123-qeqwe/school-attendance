@@ -687,7 +687,11 @@ class WebAuthnController extends Controller
             return $this->faceCooldownResponse($limiter, $user);
         }
 
-        $challenge = app(FaceAttendanceChallenge::class)->issueForLogin($request, $user);
+        $challenge = app(FaceAttendanceChallenge::class)->issueForLogin(
+            $request,
+            $user,
+            !app(\App\Services\LoginDeviceProof::class)->isRecognized($request, $user)
+        );
 
         return response()->json([
             'success' => true,
@@ -775,6 +779,8 @@ class WebAuthnController extends Controller
             'live_frames.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
             'frames_by_index' => ['required_without:live_frames', 'nullable', 'array', 'min:1', 'max:' . FaceAttendanceChallenge::FRAME_COUNT],
             'frames_by_index.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
+            'turn_frames' => ['nullable', 'array', 'max:' . (FaceAttendanceChallenge::TURN_COUNT + 1)],
+            'turn_frames.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
             'qr_token' => ['nullable', 'string', 'max:512'],
         ]);
 
@@ -842,6 +848,7 @@ class WebAuthnController extends Controller
 
             $challengeId = (string) $request->input('face_challenge');
             $binding = $challengeService->bindingForLogin($request);
+            $turns = $challengeService->inspectForLogin($request, $user)['turns'] ?? [];
             $poses = $challengeService->consumeForLogin($request, $user);
             $frames = $request->input('live_frames', []);
             $rawIndexed = $request->input('frames_by_index');
@@ -869,7 +876,11 @@ class WebAuthnController extends Controller
             }
 
             try {
-                if ($useChunked && $binding !== null) {
+                $turnFailure = $turns === [] ? null : app(LiveProfileFaceMatcher::class)
+                    ->rejectHeadTurns($user, $request->input('turn_frames'), $turns);
+                if ($turnFailure !== null) {
+                    $result = $turnFailure;
+                } elseif ($useChunked && $binding !== null) {
                     $rawMap = [];
                     foreach ($rawIndexed as $k => $v) {
                         if (is_int($k) && is_string($v)) {

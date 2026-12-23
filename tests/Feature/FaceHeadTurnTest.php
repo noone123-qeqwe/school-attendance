@@ -1,0 +1,238 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\FaceAttendanceChallenge;
+use App\Services\FaceAttendanceConsent;
+use App\Services\FaceMatcherProcess;
+use App\Services\LiveProfileFaceMatcher;
+use App\Services\LoginDeviceProof;
+use App\Services\ProfileFacePhotoService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Mockery\MockInterface;
+use Tests\SignsLoginDeviceChallenges;
+use Tests\TestCase;
+
+class FaceHeadTurnTest extends TestCase
+{
+    use RefreshDatabase, SignsLoginDeviceChallenges;
+
+    private int $shade = 0;
+
+    private function student(string $number = '2026-9301'): User
+    {
+        $student = User::forceCreate([
+            'name' => 'Head Turn Student', 'email' => $number.'@example.test', 'email_verified_at' => now(),
+            'student_number' => $number, 'role' => 'student', 'is_active' => true,
+            'student_registration_pending' => false, 'must_change_password' => false,
+            'password' => Hash::make('StudentPass123!'),
+        ]);
+        app(ProfileFacePhotoService::class)->saveCameraViews($student, array_fill_keys(['front', 'left', 'right'], $this->jpeg()));
+        app(FaceAttendanceConsent::class)->update($student, $student, 'adult_student');
+
+        return $student;
+    }
+
+    private function jpeg(): string
+    {
+        $image = imagecreatetruecolor(120, 120);
+        $this->shade = ($this->shade + 7) % 250;
+        imagefill($image, 0, 0, imagecolorallocate($image, $this->shade, 150, 140));
+        for ($i = 0; $i < 60; $i++) {
+            imageline($image, $i * 2, 0, 120 - $i, 120, imagecolorallocate($image, $i * 4, $this->shade, 90));
+        }
+        ob_start();
+        imagejpeg($image, null, 85);
+        imagedestroy($image);
+
+        return (string) ob_get_clean();
+    }
+
+    private function frames(int $count): array
+    {
+        return array_map(fn (): string => 'data:image/jpeg;base64,'.base64_encode($this->jpeg()), range(1, $count));
+    }
+
+    private function enableFor(User $student): void
+    {
+        config([
+            'face_match.turn_check_user_ids' => (string) $student->id,
+            'face_match.detector_model' => __FILE__,
+            'face_match.recognizer_model' => __FILE__,
+            'face_match.attendance_pad_model' => __FILE__,
+        ]);
+    }
+
+    private function challenge(User $student, array $extra = []): array
+    {
+        $challenge = $this->postJson(route('webauthn.face.options'), ['identifier' => $student->student_number] + $extra)
+            ->assertOk()->json('face_challenge');
+        $this->travel(4)->seconds();
+
+        return $challenge;
+    }
+
+    private function signIn(User $student, array $challenge, array $extra = [])
+    {
+        return $this->postJson(route('webauthn.face.login'), $extra + [
+            'identifier' => $student->student_number,
+            'face_challenge' => $challenge['id'],
+            'live_frames' => $this->frames(FaceAttendanceChallenge::FRAME_COUNT),
+        ]);
+    }
+
+    public function test_an_unrecognized_device_gets_random_turns_with_both_sides_only_for_enabled_accounts(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        $seen = [];
+        for ($i = 0; $i < 8; $i++) {
+            $challenge = $this->postJson(route('webauthn.face.options'), ['identifier' => $student->student_number])->json('face_challenge');
+            $this->assertCount(3, $challenge['turns']);
+            $this->assertEqualsCanonicalizing(['left', 'right'], array_values(array_unique($challenge['turns'])));
+            $this->assertSame(FaceAttendanceChallenge::TURN_TTL_SECONDS, $challenge['expires_in']);
+            $seen[implode($challenge['turns'])] = true;
+        }
+        $this->assertGreaterThan(1, count($seen));
+
+        $other = $this->student('2026-9302');
+        $this->assertArrayNotHasKey('turns', $this->challenge($other));
+        config(['face_match.turn_check_user_ids' => '*']);
+        $this->assertCount(3, $this->challenge($other)['turns']);
+    }
+
+    public function test_leaving_out_the_turns_is_refused_before_the_face_is_checked(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        $this->mock(FaceMatcherProcess::class)->shouldNotReceive('run');
+
+        $this->signIn($student, $this->challenge($student))->assertUnprocessable()->assertJsonPath('code', 'HEAD_TURN_REQUIRED');
+        $this->signIn($student, $this->challenge($student), ['turn_frames' => $this->frames(2)])
+            ->assertUnprocessable()->assertJsonPath('code', 'HEAD_TURN_REQUIRED');
+        $same = $this->frames(1)[0];
+        $this->signIn($student, $this->challenge($student), ['turn_frames' => [$same, $same, $same, $same]])
+            ->assertUnprocessable()->assertJsonPath('code', 'LIVENESS_FAILED');
+        $this->assertGuest();
+    }
+
+    public function test_the_server_checks_its_own_turns_and_a_failed_turn_blocks_sign_in(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        $sent = [];
+        $this->mock(FaceMatcherProcess::class)->shouldReceive('run')->once()
+            ->andReturnUsing(function (array $payload) use (&$sent): array {
+                $sent = $payload;
+
+                return ['ok' => false, 'code' => 'HEAD_TURN_FAILED', 'shifts' => [0.05, 0.04, 0.02]];
+            });
+        $challenge = $this->challenge($student);
+
+        $this->signIn($student, $challenge, ['turn_frames' => $this->frames(4), 'turns' => ['left', 'left', 'left']])
+            ->assertUnprocessable()->assertJsonPath('code', 'HEAD_TURN_FAILED');
+        $this->assertSame('head_turns', $sent['mode']);
+        $this->assertSame($challenge['turns'], $sent['turns']);
+        $this->assertCount(4, $sent['frames_b64']);
+        $this->assertSame(0.363, $sent['threshold']);
+        $this->assertGuest();
+    }
+
+    public function test_passed_turns_still_need_the_normal_face_check(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        $this->partialMock(LiveProfileFaceMatcher::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('rejectHeadTurns')->twice()->andReturnNull();
+            $mock->shouldReceive('verifyAttendance')->twice()->andReturn(
+                ['match' => false, 'liveness_passed' => false, 'code' => 'LIVENESS_FAILED', 'message' => 'No'],
+                ['match' => true, 'liveness_passed' => true, 'code' => 'MATCH', 'message' => 'Yes'],
+            );
+        });
+
+        $this->signIn($student, $this->challenge($student), ['turn_frames' => $this->frames(4)])->assertUnprocessable();
+        $this->assertGuest();
+        $this->signIn($student, $this->challenge($student), ['turn_frames' => $this->frames(4)])->assertOk();
+        $this->assertAuthenticatedAs($student);
+    }
+
+    public function test_a_worker_result_counts_only_when_it_clearly_passed(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        $matcher = app(LiveProfileFaceMatcher::class);
+        $turns = ['left', 'right', 'left'];
+        foreach ([
+            [['ok' => true, 'code' => 'HEAD_TURNS_PASSED'], null],
+            [['ok' => true], 'MATCHER_UNAVAILABLE'],
+            [null, 'MATCHER_UNAVAILABLE'],
+            [['ok' => false, 'code' => 'LIVE_FACE_NOT_FOUND'], 'HEAD_TURN_FAILED'],
+            [['ok' => false, 'code' => 'BIOMETRIC_MISMATCH'], 'BIOMETRIC_MISMATCH'],
+        ] as [$answer, $expected]) {
+            $this->mock(FaceMatcherProcess::class)->shouldReceive('run')->once()->andReturn($answer);
+            $this->assertSame($expected, $matcher->rejectHeadTurns($student, $this->frames(4), $turns)['code'] ?? null);
+        }
+    }
+
+    public function test_a_recognized_device_skips_the_turns_without_using_up_its_ticket(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        $other = $this->student('2026-9303');
+        $key = $this->deviceKey();
+        $this->actingAs($student)->authorizeBrowser('StudentPass123!', $key, 'My Phone');
+        $this->post(route('logout'));
+        $ticket = $this->postJson(route('login.device.recognize'),
+            $this->deviceProof($key, 'recognize') + ['identifier' => $student->student_number])->assertOk()->json('ticket');
+        $this->assertNotNull($ticket);
+
+        $this->assertArrayNotHasKey('turns', $this->challenge($student, ['device_ticket' => $ticket]));
+        $this->assertArrayNotHasKey('turns', $this->challenge($student, ['device_ticket' => $ticket]));
+        $this->assertCount(3, $this->challenge($student, ['device_ticket' => str_repeat('a', 64)])['turns']);
+        config(['face_match.turn_check_user_ids' => '*']);
+        $this->assertCount(3, $this->challenge($other, ['device_ticket' => $ticket])['turns']);
+        $request = request();
+        $request->setLaravelSession(app('session.store'));
+        $request->merge(['device_ticket' => $ticket]);
+        $this->assertNotNull(app(LoginDeviceProof::class)->forLogin($request, $student));
+        $this->assertFalse(app(LoginDeviceProof::class)->isRecognized($request, $student));
+    }
+
+    public function test_the_older_face_sign_in_route_cannot_be_used_to_skip_the_turns(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        config(['biometric.face_provider' => 'local_live']);
+        $this->mock(FaceMatcherProcess::class)->shouldNotReceive('run');
+        $this->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
+        $body = ['identifier' => $student->student_number, 'purpose' => 'verify_login'];
+        $session = $this->postJson(route('biometrics.face.verify.session'), $body)->assertOk()->json('session_id');
+        $this->travel(4)->seconds();
+
+        $response = $this->postJson(route('biometrics.face.verify.complete'), $body + [
+            'session_id' => $session, 'live_frames' => $this->frames(5),
+        ]);
+        $this->assertNotTrue($response->json('success'));
+        $this->assertStringContainsString('head turn', (string) $response->json('message'));
+        $this->assertGuest();
+    }
+
+    public function test_device_authorization_always_asks_for_the_turns(): void
+    {
+        $student = $this->student();
+        $this->enableFor($student);
+        $this->mock(FaceMatcherProcess::class)->shouldNotReceive('run');
+        $this->post(route('login.submit'), ['identifier' => $student->student_number, 'password' => 'StudentPass123!'])
+            ->assertRedirect(route('device.auth.show'));
+
+        $challenge = $this->postJson(route('device.auth.face.options'))->assertOk()->json('face_challenge');
+        $this->assertCount(3, $challenge['turns']);
+        $this->travel(4)->seconds();
+        $this->postJson(route('device.auth.face.verify'), ['face_challenge' => $challenge['id'], 'live_frames' => $this->frames(5)])
+            ->assertUnprocessable()->assertJsonPath('code', 'HEAD_TURN_REQUIRED')
+            ->assertJsonPath('message', 'This device also needs a short head turn check. Refresh the page and try again.');
+        $this->assertGuest();
+    }
+}

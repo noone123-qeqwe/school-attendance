@@ -2286,6 +2286,7 @@ async function startFaceVerificationLogin(identifier) {
                 'Accept': 'application/json'
             },
             body: JSON.stringify({
+                device_ticket: window.LoginDevice?.options(resolvedIdentifier)?.device_ticket || null,
                 identifier: resolvedIdentifier,
                 student_number: resolvedIdentifier
             })
@@ -2450,6 +2451,26 @@ async function startFaceVerificationLogin(identifier) {
         });
         if (isStaleBiometricAttempt(attemptObj)) return;
 
+        var turnFrames = optData.face_challenge.turns?.length ? await guidance.captureHeadTurns({
+            video: video,
+            canvas: canvas,
+            turns: optData.face_challenge.turns,
+            signal: attemptObj.signal,
+            expiresIn: optData.face_challenge.expires_in,
+            startedAt: optionsIssuedAt,
+            onGuide: function(message, state) {
+                if (faceGuideEl) faceGuideEl.dataset.state = state;
+                updateFaceCaptureStatus(message, 'Turn toward the arrow', state);
+            },
+            onProgress: function(done, total) {
+                if (progressFill) progressFill.style.width = Math.round((done / total) * 100) + '%';
+                if (progressLabel) progressLabel.textContent = done + '/' + total + ' head turns';
+                if (confirmEl) confirmEl.textContent = done ? 'Turn ' + done + ' of ' + total + ' done.' : '';
+                window.triggerHaptic?.('light');
+            }
+        }) : null;
+        if (isStaleBiometricAttempt(attemptObj)) return;
+
         stopFaceLoginCapture();
         showBiometricProgress(
             'Checking face verification',
@@ -2476,7 +2497,7 @@ async function startFaceVerificationLogin(identifier) {
             student_number: resolvedIdentifier,
             face_challenge: optData.face_challenge.id,
             qr_token: biometricQrToken
-        }, framePayload);
+        }, framePayload, turnFrames ? { turn_frames: turnFrames } : {});
         var loginFetch = await fetchJsonWithTimeout(faceLoginUrl, {
             method: 'POST',
             credentials: 'same-origin',

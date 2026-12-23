@@ -23,6 +23,9 @@ return [
     // refusals do not lock their password sign-in. Password and class check-in limits still apply.
     'limit_test_user_ids' => env('FACE_LIMIT_TEST_USER_IDS', '2'),
     'limit_test_until' => env('FACE_LIMIT_TEST_UNTIL', '2026-12-23 23:59:59'),
+    // On an unrecognized device these user IDs must also turn their head left and right in a random order.
+    // Use * for everyone, or leave it empty to turn the check off.
+    'turn_check_user_ids' => env('FACE_TURN_CHECK_USER_IDS', '2'),
     // Scores of every model are recorded for these user IDs until this date.
     'shadow_user_ids' => env('FACE_SHADOW_USER_IDS', '2'),
     'shadow_until' => env('FACE_SHADOW_UNTIL', '2027-01-06'),

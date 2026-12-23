@@ -72,6 +72,84 @@ class LiveProfileFaceMatcher
     }
 
     /**
+     * Check the head turns asked for on an unrecognized device. Returns null when they pass.
+     *
+     * @param list<string> $turns
+     * @return array<string, mixed>|null
+     */
+    public function rejectHeadTurns(User $user, mixed $frames, array $turns): ?array
+    {
+        if (!is_array($frames) || !array_is_list($frames) || count($frames) !== count($turns) + 1) {
+            return $this->failure('HEAD_TURN_REQUIRED');
+        }
+        if (!$this->attendanceReady()) {
+            return $this->failure('MATCHER_UNAVAILABLE');
+        }
+        $images = $hashes = [];
+        foreach ($frames as $frame) {
+            $decoded = $this->decodeLiveFrame(is_string($frame) ? $frame : null);
+            if ($decoded === null) {
+                return $this->failure('INVALID_LIVE_FRAME');
+            }
+            $images[] = $decoded['b64'];
+            $hashes[] = hash('sha256', $decoded['bytes']);
+        }
+        if (!app(FaceEvidenceGuard::class)->claim((int) $user->id, $hashes)) {
+            return $this->failure('LIVENESS_FAILED');
+        }
+
+        $cache = app(FaceReferenceEmbeddingCache::class);
+        $meta = $cache->metadata((int) $user->id, true);
+        if ($meta === null) {
+            return $this->failure('NO_PROFILE_PHOTO');
+        }
+        $payload = [
+            'mode' => 'head_turns',
+            'turns' => $turns,
+            'frames_b64' => $images,
+            'threshold' => (float) config('face_match.threshold'),
+            'detector_model' => (string) config('face_match.detector_model'),
+            'recognizer_model' => (string) config('face_match.recognizer_model'),
+        ];
+        $gallery = $this->resolveCachedOrPersistedEmbeddings((int) $user->id, $meta, true, $cache);
+        if ($gallery !== null) {
+            $payload['reference_embeddings'] = $gallery['embeddings'];
+        } else {
+            $references = app(ProfileFacePhotoService::class)->cameraReferences($user);
+            if ($references === []) {
+                return $this->failure('NO_PROFILE_PHOTO');
+            }
+            $payload['references_b64'] = array_map('base64_encode', $references);
+        }
+
+        try {
+            $result = app(FaceMatcherProcess::class)->run($payload, 18);
+        } catch (\Throwable) {
+            $result = null;
+        }
+        // Numbers only, to check the limits before more accounts are added.
+        \Illuminate\Support\Facades\Log::info('Head turn check', [
+            'user_id' => (int) $user->id,
+            'turns' => $turns,
+            'code' => $result['code'] ?? null,
+            'shifts' => $result['shifts'] ?? null,
+            'matches' => $result['matches'] ?? null,
+        ]);
+        if (($result['ok'] ?? null) === true && ($result['code'] ?? null) === 'HEAD_TURNS_PASSED') {
+            return null;
+        }
+        $code = (string) ($result['code'] ?? 'MATCHER_UNAVAILABLE');
+        if (str_starts_with($code, 'PROFILE_')) {
+            return $this->failure($code);
+        }
+
+        return $this->failure(match ($code) {
+            'BIOMETRIC_MISMATCH', 'MATCHER_TIMEOUT', 'MATCHER_UNAVAILABLE', 'LIVENESS_FAILED', 'LIVE_MULTIPLE_FACES' => $code,
+            default => 'HEAD_TURN_FAILED',
+        });
+    }
+
+    /**
      * Extract compact descriptors for a progressive chunk. The complete
      * sequence is checked together on the final request.
      *
@@ -533,6 +611,8 @@ class LiveProfileFaceMatcher
             'LIVENESS_MOTION_INSUFFICIENT' =>
                 'Subtle live movement is needed to confirm presence. Look at the camera and blink naturally or gently nod while retrying.',
             'ENROLLMENT_UPDATE_SUGGESTED' => 'Your face still does not match your saved face. If your look has changed, use your password and update it in Settings > Biometrics > Face registration.',
+            'HEAD_TURN_FAILED' => 'We could not confirm your head turns. Turn slowly toward each arrow, keep your face in the picture, then try again.',
+            'HEAD_TURN_REQUIRED' => 'This device also needs a short head turn check. Refresh the page and try again.',
             'MATCHER_TIMEOUT' => 'Connection timed out while verifying your scan — please retry.',
             'INCOMPLETE_MULTI_FRAME_CAPTURE' => 'The camera capture was incomplete. Please retry the face check.',
             'INVALID_LIVE_FRAME', 'LIVE_IMAGE_UNREADABLE' => 'The camera frame could not be read. Please retry the camera scan.',

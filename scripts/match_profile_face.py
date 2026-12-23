@@ -1746,6 +1746,10 @@ def _handle_request(req, runtime):
             import face_shadow_liveness
             return face_shadow_liveness.run(req, runtime, sys.modules[__name__])
 
+        if mode == "head_turns":
+            import face_head_turn
+            return face_head_turn.run(req, runtime, sys.modules[__name__])
+
         if mode == "extract_samples":
             raw_map_in = req.get("frames_by_index")
             if not isinstance(raw_map_in, dict) or not 1 <= len(raw_map_in) <= 3:
@@ -1876,13 +1880,13 @@ def _handle_request(req, runtime):
     except ValueError as exc:
         if mode in ("validate_profile", "validate_views", "enroll_frontal"):
             return {"valid": False, "code": str(exc)}, 0
-        if mode in ("extract_samples", "shadow_liveness"):
+        if mode in ("extract_samples", "shadow_liveness", "head_turns"):
             return {"ok": False, "code": str(exc)}, 0
         return build_result(False, str(exc)), 0
     except Exception:
         if mode in ("validate_profile", "validate_views", "enroll_frontal"):
             return {"valid": False, "code": "MATCHER_UNAVAILABLE"}, 2
-        if mode in ("extract_samples", "shadow_liveness"):
+        if mode in ("extract_samples", "shadow_liveness", "head_turns"):
             return {"ok": False, "code": "MATCHER_UNAVAILABLE"}, 2
         return build_result(False, "MATCHER_UNAVAILABLE"), 2
 

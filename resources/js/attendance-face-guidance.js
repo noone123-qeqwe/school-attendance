@@ -6,6 +6,7 @@ import {
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
 import { measureOutline } from './face-outline.js';
+import { createTurnArrow, createTurnTracker, isMirroredPreview, turnPoints, turnRules } from './face-head-turn.js';
 export {
     buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis,
     detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
@@ -824,6 +825,53 @@ export async function captureSequence({
         detectionView.dispose();
         landmarkView.dispose();
         candidate.width = surroundView.width = 0;
+        canvas.width = 0;
+    }
+}
+
+// Extra step on an unrecognized device, after the five frontal samples and before the camera closes.
+// Returns one frontal picture and one per requested turn. The server checks all of them again.
+export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn, startedAt, onGuide, onProgress }) {
+    signal.throwIfAborted();
+    const landmarker = await acquireLandmarker();
+    signal.throwIfAborted();
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('Camera capture is unavailable. Use another verification method.');
+    const limits = resolveCaptureLimits(captureQuality, { livenessMode: true });
+    const tracker = createTurnTracker(turns);
+    const arrow = createTurnArrow(video, isMirroredPreview(video));
+    const ticketEnd = startedAt + Number(expiresIn) * 1000 - 6000;
+    const frames = [];
+    let previousTime = -1, stepAt = performance.now();
+    try {
+        while (frames.length <= turns.length) {
+            signal.throwIfAborted();
+            const now = performance.now();
+            if (document.hidden) throw new Error('Camera paused. Start a new scan.');
+            if (!(now < Math.min(stepAt + turnRules.turnMs, ticketEnd))) {
+                throw new Error('The head turn took too long. Try again and turn slowly toward the arrow.');
+            }
+            if (video.readyState < 2 || video.currentTime === previousTime) {
+                await waitWithSignal(24, signal);
+                continue;
+            }
+            previousTime = video.currentTime;
+            drawPreview(video, canvas, ctx, limits);
+            const step = tracker.observe(turnPoints(landmarker.detect(canvas), canvas.width, canvas.height));
+            arrow.point(step.side || null);
+            onGuide?.(step.message, step.state);
+            if (step.keep) {
+                const frame = await encodeFrame(canvas, false);
+                signal.throwIfAborted();
+                frames.push(frame);
+                stepAt = performance.now();
+                onProgress?.(frames.length - 1, turns.length);
+            }
+            await waitWithSignal(Math.max(16, 70 - (performance.now() - now)), signal);
+        }
+        return frames;
+    } finally {
+        arrow.dispose();
         canvas.width = 0;
     }
 }

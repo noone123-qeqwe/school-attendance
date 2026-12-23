@@ -72,6 +72,19 @@ class LoginDeviceProof
         return $id ? AuthorizedLoginDevice::forAccount($user)->find($id) : null;
     }
 
+    /** Check a ticket without using it up, so the sign-in that follows can still use it. */
+    public function isRecognized(Request $request, User $user): bool
+    {
+        $nonce = $request->input('device_ticket');
+        if (!is_string($nonce) || !preg_match('/\A[a-f0-9]{64}\z/', $nonce)) {
+            return false;
+        }
+        $key = $this->key($request, 'login', $nonce);
+        $id = Cache::has($key.':used') ? null : Cache::get($key);
+
+        return $id && AuthorizedLoginDevice::forAccount($user)->find($id) !== null;
+    }
+
     private function issue(Request $request, string $purpose, mixed $value, int $ttl): string
     {
         $nonce = bin2hex(random_bytes(32));

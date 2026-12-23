@@ -13,6 +13,8 @@ class FaceAttendanceChallenge
     public const FRAME_COUNT = 5;
     public const ENROLL_COUNT = 3;
     public const MIN_ELAPSED_MS = 3500;
+    public const TURN_COUNT = 3;
+    public const TURN_TTL_SECONDS = 110;
     public const MAX_FRAME_LENGTH = 240000;
 
     public const ADMIT_INITIAL_TTL_SECONDS = 100;
@@ -64,9 +66,32 @@ class FaceAttendanceChallenge
         return $challenge;
     }
 
-    public function issueForLogin(Request $request, User $user): array
+    /** The server decides who needs head turns, so a page cannot leave them out. */
+    public function needsHeadTurns(User $user): bool
     {
-        $challenge = $this->buildChallenge(self::TTL_SECONDS);
+        $ids = array_map('trim', explode(',', (string) config('face_match.turn_check_user_ids')));
+
+        return in_array('*', $ids, true) || in_array((string) $user->getKey(), $ids, true);
+    }
+
+    /** @return list<string> Always contains both sides, in one of six random orders. */
+    private function randomTurns(): array
+    {
+        do {
+            $turns = array_map(static fn (): string => random_int(0, 1) === 1 ? 'left' : 'right', range(1, self::TURN_COUNT));
+        } while (count(array_unique($turns)) < 2);
+
+        return $turns;
+    }
+
+    public function issueForLogin(Request $request, User $user, bool $unrecognizedDevice = false): array
+    {
+        $withTurns = $unrecognizedDevice && $this->needsHeadTurns($user);
+        $ttl = $withTurns ? self::TURN_TTL_SECONDS : self::TTL_SECONDS;
+        $challenge = $this->buildChallenge($ttl);
+        if ($withTurns) {
+            $challenge['turns'] = $this->randomTurns();
+        }
         $request->session()->put('webauthn.face_login', [
             'user_id' => (int) $user->id,
             'challenge_hash' => hash('sha256', $challenge['id']),
@@ -77,8 +102,8 @@ class FaceAttendanceChallenge
             'binding' => $binding,
             'user_id' => (int) $user->id,
             'issued_at' => now()->getTimestampMs(),
-            'expires_at' => now()->addSeconds(self::TTL_SECONDS)->getTimestampMs(),
-        ], self::TTL_SECONDS);
+            'expires_at' => now()->addSeconds($ttl)->getTimestampMs(),
+        ], $ttl);
 
         return $challenge;
     }
@@ -96,7 +121,7 @@ class FaceAttendanceChallenge
     /**
      * Non-consuming validation for progressive per-pose chunk uploads.
      *
-     * @return array{poses: list<string>, remaining_seconds: int, binding: string}|null
+     * @return array{poses: list<string>, turns: list<string>, remaining_seconds: int, binding: string}|null
      */
     public function inspect(Request $request, AttendanceSession $session): ?array
     {
@@ -124,7 +149,7 @@ class FaceAttendanceChallenge
     /**
      * Non-consuming validation for progressive login face chunk uploads.
      *
-     * @return array{poses: list<string>, remaining_seconds: int, binding: string}|null
+     * @return array{poses: list<string>, turns: list<string>, remaining_seconds: int, binding: string}|null
      */
     public function inspectForLogin(Request $request, User $user): ?array
     {
@@ -221,7 +246,7 @@ class FaceAttendanceChallenge
         ];
     }
 
-    /** @return array{poses: list<string>, remaining_seconds: int, binding: string}|null */
+    /** @return array{poses: list<string>, turns: list<string>, remaining_seconds: int, binding: string}|null */
     private function inspectTicket(string $key, string $expectedBinding, mixed $submittedId, ?int $expectedUserId = null): ?array
     {
         $ticket = Cache::get($key);
@@ -240,6 +265,7 @@ class FaceAttendanceChallenge
 
         return [
             'poses' => $ticket['challenge']['poses'],
+            'turns' => $ticket['challenge']['turns'] ?? [],
             'remaining_seconds' => max(1, (int) ceil(($ticket['expires_at'] - $now) / 1000)),
             'binding' => $expectedBinding,
         ];

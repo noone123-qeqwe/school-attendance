@@ -335,6 +335,26 @@
             });
 
             signal.throwIfAborted();
+            const turnFrames = challenge.turns?.length ? await mod.captureHeadTurns({
+                video,
+                canvas,
+                turns: challenge.turns,
+                signal,
+                expiresIn: challenge.expires_in,
+                startedAt: optionsIssuedAt,
+                onGuide(message, state) {
+                    if (ovalGuide) ovalGuide.dataset.state = state;
+                    if (statusDot) statusDot.dataset.state = state;
+                    if (statusText) statusText.textContent = message;
+                    if (progressStatus) progressStatus.textContent = 'Turn toward the arrow';
+                },
+                onProgress(done, total) {
+                    if (progressLabel) progressLabel.textContent = done + '/' + total + ' head turns';
+                    if (progressFill) progressFill.style.width = Math.round((done / total) * 100) + '%';
+                },
+            }) : null;
+
+            signal.throwIfAborted();
             closeFaceStream();
             if (progressStatus) progressStatus.textContent = 'Face verification in progress…';
             if (statusText) statusText.textContent = 'Face verification in progress…';
@@ -353,6 +373,7 @@
             const { response: verRes, data: verData } = await postJson(cfg.routes.faceVerify, {
                 face_challenge: challenge.id,
                 ...payload,
+                ...(turnFrames ? { turn_frames: turnFrames } : {}),
             }, signal);
 
             if (!verRes.ok || !verData?.success) {

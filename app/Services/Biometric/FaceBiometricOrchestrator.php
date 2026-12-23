@@ -526,6 +526,18 @@ class FaceBiometricOrchestrator
             ];
         }
 
+        // This older local path has no head turns, so it cannot sign in an account that needs them.
+        if ($purpose === 'verify_login' && $request->hasSession()
+            && app(FaceAttendanceChallenge::class)->needsHeadTurns($user)
+            && !app(\App\Services\LoginDeviceProof::class)->isRecognized($request, $user)) {
+            $this->finishSession($session, 'failed', BiometricErrorCode::INCOMPLETE_CAPTURE, false, false);
+
+            return $this->fail(
+                BiometricErrorCode::INCOMPLETE_CAPTURE,
+                app(LiveProfileFaceMatcher::class)->message('HEAD_TURN_REQUIRED')
+            ) + ['verified' => false];
+        }
+
         // Local live verification path (strictly requires 5 live frontal frames & valid challenge)
         $frames = $input['live_frames'] ?? [];
         if (!is_array($frames) || count($frames) !== FaceAttendanceChallenge::FRAME_COUNT) {

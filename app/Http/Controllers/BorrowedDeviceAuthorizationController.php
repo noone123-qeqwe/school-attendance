@@ -96,7 +96,7 @@ class BorrowedDeviceAuthorizationController extends Controller
             ], 429);
         }
 
-        $challenge = app(FaceAttendanceChallenge::class)->issueForLogin($request, $user);
+        $challenge = app(FaceAttendanceChallenge::class)->issueForLogin($request, $user, true);
 
         return $this->json([
             'success' => true,
@@ -171,6 +171,8 @@ class BorrowedDeviceAuthorizationController extends Controller
             'live_frames.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
             'frames_by_index' => ['required_without:live_frames', 'nullable', 'array', 'min:1', 'max:' . FaceAttendanceChallenge::FRAME_COUNT],
             'frames_by_index.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
+            'turn_frames' => ['nullable', 'array', 'max:' . (FaceAttendanceChallenge::TURN_COUNT + 1)],
+            'turn_frames.*' => ['required', 'string', 'max:' . FaceAttendanceChallenge::MAX_FRAME_LENGTH],
         ]);
 
         $user = $service->pendingUser($request);
@@ -232,6 +234,7 @@ class BorrowedDeviceAuthorizationController extends Controller
 
             $challengeId = (string) $request->input('face_challenge');
             $binding = $challengeService->bindingForLogin($request);
+            $turns = $challengeService->inspectForLogin($request, $user)['turns'] ?? [];
             $poses = $challengeService->consumeForLogin($request, $user);
             $frames = $request->input('live_frames', []);
             $rawIndexed = $request->input('frames_by_index');
@@ -263,7 +266,10 @@ class BorrowedDeviceAuthorizationController extends Controller
             }
 
             try {
-                if ($useChunked && $binding !== null) {
+                $turnFailure = $turns === [] ? null : $matcher->rejectHeadTurns($user, $request->input('turn_frames'), $turns);
+                if ($turnFailure !== null) {
+                    $result = $turnFailure;
+                } elseif ($useChunked && $binding !== null) {
                     $cached = $chunkStore->pullAll((int) $user->id, $binding, $challengeId);
                     $remaining = [];
                     foreach ($rawIndexed as $k => $v) {
@@ -454,6 +460,7 @@ class BorrowedDeviceAuthorizationController extends Controller
                 'Face positioning incorrect. Keep only your full face in the middle of the picture and look straight ahead.',
             'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_OBSTRUCTED', 'LIVE_IMAGE_UNREADABLE', 'INVALID_LIVE_FRAME' =>
                 'Face image quality insufficient. Ensure good lighting, steady focus, and keep your eyes, nose, and mouth visible.',
+            'HEAD_TURN_FAILED', 'HEAD_TURN_REQUIRED' => $fallback,
             'MATCHER_UNAVAILABLE' => 'Verification service unavailable. Please try again shortly or ask your instructor for help.',
             default => $fallback !== '' ? $fallback : 'Authorization failed. Please try face verification again.',
         };
