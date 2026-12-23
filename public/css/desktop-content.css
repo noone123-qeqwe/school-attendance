@@ -1,0 +1,330 @@
+/* ==========================================================================
+   Desktop content layer: one layout system for the main content area of every
+   student, teacher, parent and admin page, including Settings.
+
+   Loaded last, from partials/pwa-tags. It only sets layout, spacing, size and
+   type. It never names a colour: each role keeps its own tokens. Phones
+   (under 768px) and the sidebar and top bar are not affected.
+   ========================================================================== */
+
+@media screen and (min-width: 768px) {
+    :is(.sf-content, .tf-content, .pf-content, .af-content) {
+        --dc-gap: 16px;
+        --dc-inset: 18px;
+        --dc-radius: 16px;
+        --dc-control: 40px;
+    }
+
+    /* ── Page headings ───────────────────────────────────────────────────── */
+    .sf-content :is(.sf-page-head h1, .sf-settings-head h1, .sf-settings-head h2, .sf-identity-name),
+    .tf-content :is(.tf-page-head h1, .tf-mc-head h1, .tc-title, .tf-dash-greeting-title, .teacher-settings-heading h1, .teacher-settings-detail-heading h2),
+    .pf-content .pf-settings-panel > div:not([class]) > .pf-card-title,
+    .af-content :is(.admin-section-masthead h1, .admin-page-heading h1, .ann-page-title, .par-page-title, .af-cal-heading, .saas-heading-lg, .policy-admin-header h1),
+    body.admin-portal #mainContent :is(.admin-settings-header, .admin-section-masthead) h1 {
+        margin-bottom: 4px;
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -.022em;
+        text-wrap: balance;
+    }
+
+    .sf-content :is(.sf-page-head p, .sf-settings-head p),
+    .tf-content :is(.tf-page-head p, .tf-mc-head p, .tc-header-copy p, .teacher-settings-heading p),
+    .pf-content .pf-settings-panel > div:not([class]) > .pf-card-sub,
+    .af-content :is(.admin-section-masthead p, .admin-page-heading p, .ann-header-bar p, .par-header-bar p, .audit-title-wrap p, .af-cal-topbar p) {
+        max-width: 78ch;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .sf-content .sf-page-head,
+    .tf-content .tf-page-head,
+    .af-content :is(.admin-section-masthead, .admin-page-heading, .af-cal-topbar) {
+        align-items: center;
+        gap: 12px 20px;
+    }
+
+    .sf-content .sf-page-head,
+    .tf-content .tf-page-head { margin-bottom: 20px; }
+
+    /* ── Cards ───────────────────────────────────────────────────────────── */
+    .sf-content .sf-card,
+    .tf-content :is(.tf-card, .tch-card, .ts-card, .ts-profile-hero, .tc-header, .tf-mc-card, .tf-mc-kpi, .tch-stat, .tf-cal-kpi-card),
+    .pf-content :is(.pf-card, .pf-day-card, .pf-excuse-card, .pf-alert-card, .pf-cal-pulse-card),
+    .af-content :is(.af-card, .saas-card, .adm-card, .ann-card, .par-card, .audit-panel, .audit-kpi-card, .ann-stat-card, .par-stat-card, .af-kpi-card, .af-cal-stat, .adm-info-card, .adm-profile-header, .policy-admin-card, .admin-report-picker, .admin-settings-section, .maintenance-tabs-nav, .telemetry-card, .readiness-bar-card, .update-hero-header),
+    :is(.sf-content, .tf-content, .pf-content, .af-content) .device-usage-settings {
+        border-radius: var(--dc-radius);
+    }
+
+    .sf-content .sf-card-title,
+    .tf-content :is(.tf-rail-title, .tf-card-title, .tch-card-title, .ts-card-title),
+    .pf-content .pf-card-title,
+    .af-content :is(.af-card-title, .af-card-head h2, .adm-card-title, .adm-info-card-title, .saas-heading-sm) {
+        font-size: 16px;
+        line-height: 1.35;
+        letter-spacing: -.012em;
+    }
+
+    .sf-content .sf-card-head {
+        min-height: 56px;
+        padding: 12px var(--dc-inset);
+        gap: 12px;
+    }
+
+    .sf-content .sf-card-body { padding: var(--dc-inset); }
+    .pf-content :is(.pf-children-grid, .pf-settings-grid) .pf-card { padding: 20px; }
+
+    /* ── Buttons, inputs and filters ─────────────────────────────────────── */
+    .sf-content .sf-btn:not(.sf-btn-sm, .sf-btn-lg),
+    .sf-content :is(.sf-input, .sf-select):not(textarea),
+    .tf-content .tf-btn:not(.tf-btn-sm),
+    .tf-content .tf-input:not(textarea),
+    .pf-content .pf-btn:not(.is-sm, .is-lg),
+    .pf-content :is(.pf-input, .pf-select):not(textarea),
+    .af-content :is(.af-btn, .saas-btn, .adm-input, .saas-input, .saas-search-input, .ann-input, .ann-select, .ann-btn-filter, .par-input, .par-select, .par-btn-filter, .audit-search-input, .audit-select, .audit-date-input, .form-control, .form-select):not(textarea, .hero-btn-secondary, .btn-sm) {
+        min-height: var(--dc-control);
+        border-radius: 10px;
+    }
+
+    .sf-content .sf-btn-sm,
+    .pf-content .pf-btn.is-sm,
+    .tf-content .tf-btn-sm {
+        min-height: 34px;
+        border-radius: 9px;
+        font-size: 12.5px;
+    }
+
+    .sf-content .sf-filter-pill,
+    .pf-content .pf-filter-pill,
+    .af-content .audit-pill-btn {
+        min-height: 34px;
+        padding-inline: 14px;
+        font-size: 13px;
+    }
+
+    .sf-content .sf-filter-pills,
+    .pf-content :is(.pf-filter-pills, .pf-day-jump-pills) { gap: 8px; }
+
+    .sf-content .sf-label,
+    .tf-content .tf-label,
+    .pf-content .pf-label,
+    .af-content :is(.saas-label, .adm-form-label) { font-size: 13px; }
+
+    /* ── Tables ──────────────────────────────────────────────────────────── */
+    .tf-content .tf-table thead th,
+    .tf-content .tch-table thead th,
+    .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) thead th {
+        padding: 12px 16px;
+        font-size: 11.5px;
+        line-height: 1.4;
+        white-space: nowrap;
+    }
+
+    .tf-content .tf-table tbody td,
+    .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) tbody td:not([colspan]) {
+        padding: 13px 16px;
+        font-size: 13.5px;
+        line-height: 1.45;
+        vertical-align: middle;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .tf-content .tf-table :is(th, td):first-child,
+    .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) :is(th, td):first-child { padding-left: 20px; }
+    .tf-content .tf-table :is(th, td):last-child,
+    .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) :is(th, td):last-child { padding-right: 20px; }
+}
+
+/* Tablet and small laptop: the sidebar leaves little room, so controls wrap
+   and tables use tighter cells. */
+@media screen and (min-width: 768px) and (max-width: 1199.98px) {
+    .tf-content .tf-table :is(thead th, tbody td),
+    .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) :is(thead th, tbody td:not([colspan])) { padding-inline: 10px; }
+    .tf-content .tf-mc-foot { flex-wrap: wrap; }
+    .tf-content .tf-mc-foot > .tf-mc-btn { flex: 1 1 auto; }
+    .tf-content #excuses-tab td[data-label="Reason"] { min-width: 135px; }
+    .af-content .adm-card-head,
+    .af-content .adm-card-head .header-actions,
+    .af-content .adm-card-head .header-actions > div { flex-wrap: wrap !important; }
+    .af-content .adm-card-head .header-actions { min-width: 0; max-width: 100%; }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1023.98px) {
+    body.tf-body .tf-content .tch-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ==========================================================================
+   Desktop and laptop: shared page width, then each page's own layout.
+   ========================================================================== */
+@media screen and (min-width: 1024px) {
+    :is(.sf-content, .tf-content, .pf-content, .af-content) {
+        --dc-gap: 20px;
+        --dc-inset: 20px;
+        max-width: 1560px;
+        padding: 26px clamp(22px, 2.2vw, 36px) 52px;
+    }
+
+    body.tf-body .tf-content:has(> .tf-dash-stack) { max-width: 1560px; }
+    :is(.sf-content, .tf-content, .pf-content).is-narrow { max-width: 1320px; }
+
+    /* Even spacing between sections, whichever role's stack holds them. */
+    .sf-content .sf-dash-stack,
+    .sf-content :is(.sf-dash-main, .sf-dash-rail, .sf-dash-subgrid),
+    .sf-content .sf-dash-stack .sf-dash-grid,
+    .sf-content .sf-cal-grid-layout,
+    .tf-content .tf-dash-stack,
+    .tf-content .tf-dash-stack :is(.tf-bento-top, .tf-dash-exec-grid, .tf-dash-rail, .tf-dash-main),
+    .tf-content :is(.tf-mc-shell, .tf-mc-kpi-strip, .tf-mc-grid, .tf-cal-page, .tf-cal-kpi-grid, .tf-cal-layout, .tf-cal-side),
+    .pf-content > .pf-stack,
+    .pf-content .pf-family > .pf-stack,
+    .pf-content :is(.pf-bento-grid, .pf-bento-col, .pf-cal-grid-wrap, .pf-children-grid, .pf-schedule-grid, .pf-settings-grid, .pf-settings-grid > .pf-stack),
+    .af-content > .af-stack,
+    .af-content :is(.af-workspace, .af-work-main, .af-work-side, .af-kpi-grid, .af-bento-grid, .af-cal-overview, .af-cal-content, .ann-stats-grid, .par-stats-grid, .audit-kpi-grid) { gap: var(--dc-gap); }
+
+    /* ── Student ─────────────────────────────────────────────────────────── */
+    .sf-content .temp-session-banner { margin-bottom: 20px; }
+    .sf-content .sf-course-row { padding: 18px var(--dc-inset); }
+    .sf-content .sf-record-item { padding: 16px var(--dc-inset); }
+    .sf-content .sf-classes-section-head { margin-top: 20px; }
+    .sf-content .sf-classes-section-head h2 { font-size: 16px; }
+    .sf-content .sf-profile-page { max-width: none; gap: var(--dc-gap); }
+    .sf-content .sf-profile-two-col { gap: var(--dc-gap); }
+
+    /* ── Teacher ─────────────────────────────────────────────────────────── */
+    .tf-content .tf-dash-stack .tf-schedule-row { grid-template-columns: 112px minmax(0, 1fr) auto; }
+    .tf-content .tf-mc-card { padding: 20px; }
+    .tf-content .tf-mc-title { font-size: 17px; }
+    .tf-content .teacher-report-navigation { gap: 8px; margin-bottom: 20px; }
+    .tf-content .teacher-report-navigation .tf-btn-sm { min-height: 36px; padding-inline: 14px; }
+    .tf-content .tc-header { padding: 22px 24px; }
+    .tf-content #excuses-tab :is(th, td) { padding-inline: 10px; }
+
+    /* Icon beside the number: the same facts in half the height. */
+    body.tf-body .tf-content .tch-stat {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 14px;
+        align-content: center;
+        padding: 18px 20px;
+    }
+    body.tf-body .tf-content .tch-stat > :first-child { grid-row: 1 / span 2; align-self: center; margin: 0; }
+    body.tf-body .tf-content .tch-stat :is(.tch-stat-val, .tch-stat-lbl) { margin: 0; }
+
+    /* ── Parent ──────────────────────────────────────────────────────────── */
+    .pf-content .pf-excuse-card,
+    .pf-content .pf-alert-card { padding: 18px 20px; }
+    .pf-content .pf-day-card { padding: 18px; }
+
+    /* ── Admin ───────────────────────────────────────────────────────────── */
+    .af-content :is(.ann-header-bar, .par-header-bar, .audit-page-header) { margin-bottom: 20px; }
+    .af-content :is(.ann-stats-grid, .par-stats-grid, .audit-kpi-grid) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        margin-bottom: 20px;
+    }
+    .af-content :is(.ann-stat-label, .par-stat-label, .audit-kpi-lbl) { line-height: 1.35; }
+    .af-content .admin-report-picker { padding: 18px 20px; }
+    .af-content .adm-card > div > .admin-record-wrap { margin: 0; }
+    .af-content .adm-card > div:has(> .admin-record-wrap) { padding: 0 !important; }
+    .af-content > .container-fluid:has(> .policy-admin-card) { padding: 0 !important; }
+    .af-content .policy-admin-card { max-width: none; margin: 0; }
+    .af-content .admin-record-wrap + .saas-card-body { padding: 10px 20px !important; }
+    .af-content .update-hero-title { font-size: 26px; }
+}
+
+@media screen and (min-width: 1200px) {
+    /* ── Student ─────────────────────────────────────────────────────────── */
+    .sf-content .sf-cal-grid-layout { grid-template-columns: minmax(400px, 5fr) minmax(0, 8fr); }
+
+    /* Short records read faster in two columns than in one very wide one. */
+    .sf-content .sf-card[aria-label^="Absences awaiting"] > div:has(> .sf-record-item),
+    .sf-content section.sf-card:has(> .sf-excuse-card-row) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sf-content .sf-card[aria-label^="Absences awaiting"] > div:has(> .sf-record-item) > :not(.sf-record-item),
+    .sf-content section.sf-card:has(> .sf-excuse-card-row) > :not(.sf-excuse-card-row),
+    .sf-content .sf-card:is([aria-label^="Absences awaiting"], [aria-label^="Excuse submission"]) :is(.sf-record-item, .sf-excuse-card-row):only-child { grid-column: 1 / -1; }
+
+    /* ── Teacher ─────────────────────────────────────────────────────────── */
+    /* The tall review queue keeps its own column; the shorter cards fill the
+       space beside it, under the schedule. */
+    .tf-content .tf-dash-exec-grid:has(> .tf-dash-rail.has-reviews) { grid-template-rows: auto auto 1fr; align-items: start; }
+    .tf-content .tf-dash-exec-grid:has(> .tf-dash-rail.has-reviews) > .tf-dash-main { grid-area: 1 / 1; }
+    .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews { display: contents; }
+    .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews > * { grid-column: 1; min-width: 0; }
+    .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews > #pendingReviewsCard { grid-area: 1 / 2 / span 8; }
+
+    /* ── Parent ──────────────────────────────────────────────────────────── */
+    .pf-content .pf-family .pf-subject-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .pf-content .pf-family .pf-subject-title-wrap { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .pf-content .pf-stack:has(> .pf-excuse-card) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--dc-gap); }
+    .pf-content .pf-stack:has(> .pf-excuse-card) > :not(.pf-excuse-card),
+    .pf-content .pf-excuse-card:only-child { grid-column: 1 / -1; }
+    .pf-content .pf-excuse-card { display: flex; flex-direction: column; }
+    .pf-content .pf-excuse-foot { margin-top: auto; }
+    .pf-content .pf-schedule-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+    /* ── Admin ───────────────────────────────────────────────────────────── */
+    /* Some admin roles see one card on the right. The faculty requests join it
+       there, so the trend chart is not left beside an empty column. */
+    .af-content .af-workspace:has(> .af-work-side > :only-child) { grid-template-rows: auto 1fr; align-items: start; }
+    .af-content .af-workspace:has(> .af-work-side > :only-child) > div { display: contents; }
+    .af-content .af-workspace:has(> .af-work-side > :only-child) > div > * { grid-column: 2; }
+    .af-content .af-workspace:has(> .af-work-side > :only-child) > .af-work-main > #afAttendanceTrendCard { grid-area: 1 / 1 / span 4; }
+}
+
+@media screen and (min-width: 1360px) {
+    /* The release form is twice as tall as its neighbours. */
+    .af-content .operations-cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dc-gap); }
+    .af-content .operations-cards-grid > #opCardRelease { grid-area: 1 / 3 / span 2; }
+}
+
+@media screen and (min-width: 1600px) {
+    /* Room for the row actions on one line without squeezing the reason. */
+    .tf-content #excuses-tab td:is([data-label="Absent Date"], [data-label="Actions"]) { white-space: nowrap; }
+    .tf-content #excuses-tab td .action-group { flex-wrap: nowrap; }
+    .pf-content .pf-schedule-grid { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+}
+
+/* ==========================================================================
+   Settings: related groups side by side, on the same edges as every page.
+   ========================================================================== */
+@media screen and (min-width: 768px) {
+    :is(.sf-content, .tf-content, .pf-content) .device-usage-settings { padding: 18px 20px; }
+    .sf-content .sf-settings-container { max-width: none; }
+    .sf-content .sf-settings-root .sf-settings-head p,
+    .tf-content .teacher-settings :is(.teacher-settings-heading, .teacher-settings-detail-heading) p,
+    .pf-content .pf-settings-shell .pf-settings-panel > div:not([class]) > .pf-card-sub { max-width: 90ch; }
+    .sf-content .sf-settings-root .sf-profile-hero { align-content: center; }
+    .sf-content .sf-setting-row { padding-inline: var(--dc-inset); }
+    .tf-content .teacher-settings { max-width: none; }
+    .tf-content .teacher-settings input:is([type="checkbox"], [type="radio"]) { min-height: 0; }
+
+    /* The form had a second, invisible frame around its sections. */
+    .af-content .admin-settings-page .admin-settings-form { padding: 0 !important; }
+    .af-content .admin-settings-section-body { padding: 20px !important; }
+}
+
+@media screen and (min-width: 1200px) {
+    .sf-content .sf-settings-panel.active,
+    .tf-content .teacher-settings #tab-preferences.active {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--dc-gap);
+        align-items: start;
+    }
+
+    .sf-content .sf-settings-panel.active { align-items: stretch; }
+
+    /* Headings and single, full-size panels keep the whole row. */
+    .sf-content .sf-settings-panel.active > :not(.sf-card),
+    .sf-content #tab-profile > .sf-card:last-of-type:nth-child(even),
+    .sf-content #tab-recovery > .sf-card { grid-column: 1 / -1; }
+
+    .tf-content .teacher-settings #tab-preferences > .ts-card:first-of-type { grid-row: span 2; height: 100%; }
+    body.tf-body .teacher-settings .ts-spec-grid.ts-user-information-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .af-content .admin-settings-page .admin-settings-layout { grid-template-columns: minmax(0, 1fr) 320px !important; }
+    .af-content .admin-settings-aside { position: sticky; top: 84px; }
+}
