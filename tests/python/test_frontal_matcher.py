@@ -363,3 +363,36 @@ class FrontalMatcherTests(unittest.TestCase):
         flat_blur = m.np.full((112, 112, 3), 115, dtype=m.np.uint8)
         with self.assertRaisesRegex(ValueError, "LIVE_IMAGE_BLURRY"):
             m._validate_aligned_crop(flat_blur, "LIVE", native_face_dim=68.0)
+
+
+class GrainyCameraDetectionTest(unittest.TestCase):
+    """Heavy sensor grain is smoothed for face location only."""
+
+    def _run(self, smoothed_faces):
+        import numpy
+        image = numpy.random.default_rng(5).integers(90, 170, (360, 640, 3), dtype=numpy.uint8)
+        before = image.copy()
+
+        class Detector:
+            def setInputSize(self, size):
+                pass
+
+            def detect(self, seen):
+                return 0, (None if numpy.array_equal(seen, before) else smoothed_faces)
+
+        try:
+            return m.detect_primary_face(image, Detector(), "LIVE")
+        finally:
+            self.assertTrue(numpy.array_equal(image, before))
+
+    def test_locates_one_face_and_keeps_vetoes(self):
+        import numpy
+        face = numpy.array([200, 90, 180, 220, 250, 160, 330, 160, 290, 200, 260, 250, 320, 250, .93], dtype=numpy.float32)
+        found, width, height = self._run(numpy.stack([face]))
+        self.assertEqual((width, height), (640, 360))
+        self.assertTrue(numpy.array_equal(found, face))
+        with self.assertRaisesRegex(ValueError, "LIVE_MULTIPLE_FACES"):
+            self._run(numpy.stack([face, face]))
+        with self.assertRaisesRegex(ValueError, "LIVE_FACE_NOT_FOUND"):
+            self._run(None)
+

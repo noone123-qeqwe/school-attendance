@@ -242,6 +242,64 @@ export function drawPreview(video, canvas, ctx, limits = captureQuality) {
     ctx.drawImage(video, 0, 0, w, h);
 }
 
+// BlazeFace reads a 128px input without antialiasing, so grain from a weak sensor
+// aliases into it and hides the face. Averaging the frame down first removes the
+// grain. Halve in steps: one large drawImage reduction skips source pixels.
+export function createDetectionView(longSide = 160) {
+    const steps = [];
+    return {
+        render(source) {
+            let input = source, w = source.width, h = source.height;
+            for (let i = 0; Math.max(w, h) > longSide; i++) {
+                const scale = Math.max(.5, longSide / Math.max(w, h));
+                w = Math.max(1, Math.round(w * scale));
+                h = Math.max(1, Math.round(h * scale));
+                const step = steps[i] ||= document.createElement('canvas');
+                if (step.width !== w || step.height !== h) { step.width = w; step.height = h; }
+                const ctx = step.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(input, 0, 0, w, h);
+                input = step;
+            }
+            return input;
+        },
+        dispose() {
+            for (const step of steps) step.width = step.height = 0;
+            steps.length = 0;
+        },
+    };
+}
+
+// Retry weak or missing detections on the clean view. Only the face location is
+// reused: exposure, focus and visibility are still measured on the camera pixels.
+// More than one face in either image is kept, so the bystander veto still applies.
+export function retryDetectionClean(original, detect, canvas, view, trusted = captureQuality.confidence) {
+    const found = original.detections || [];
+    if (found.length > 1 || found[0]?.categories?.[0]?.score >= trusted) return original;
+    const small = view.render(canvas);
+    if (small === canvas) return original;
+    const cleaned = detect(small).detections || [];
+    if (!cleaned.length) return original;
+    if (cleaned.length === 1 && found.length && !(cleaned[0].categories?.[0]?.score > found[0].categories?.[0]?.score)) {
+        return original;
+    }
+    const sx = canvas.width / small.width, sy = canvas.height / small.height;
+    // Keypoints are already normalized to the image; boxes are in pixels.
+    return { ...original, detections: cleaned.map(face => ({ ...face, boundingBox: {
+        ...face.boundingBox,
+        originX: face.boundingBox.originX * sx, originY: face.boundingBox.originY * sy,
+        width: face.boundingBox.width * sx, height: face.boundingBox.height * sy,
+    } })) };
+}
+
+// Landmarks need more detail than the detector. Their coordinates are normalized.
+export function retryLandmarksClean(original, detect, canvas, view) {
+    if (original.faceLandmarks?.length) return original;
+    const small = view.render(canvas);
+    return small === canvas ? original : detect(small);
+}
+
 function measureRegion(grid, gridSize, u0, v0, u1, v1) {
     const c0 = Math.max(0, Math.min(gridSize - 1, Math.floor(u0 * gridSize)));
     const c1 = Math.max(c0 + 1, Math.min(gridSize, Math.ceil(u1 * gridSize)));

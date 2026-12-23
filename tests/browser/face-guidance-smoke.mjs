@@ -36,7 +36,7 @@ const profile = new URL(location.href).searchParams.get('profile');
 const interactive = ['review', 'manual', 'abort-review'].includes(profile);
 const enrollment = ['enroll', 'quick-enroll', 'dim-enroll'].includes(profile);
 const dim = profile === 'dim-enroll' || profile === 'dim-login';
-const quick = dim || profile.startsWith('quick-');
+const quick = dim || profile.startsWith('quick-') || profile === 'grainy-login';
 const lighting = dim ? window.CameraLighting.mount(document.createElement('div')) : null;
 let peakBoost = 0;
 const constrained = ['low', 'throttled'].includes(profile);
@@ -61,6 +61,16 @@ try {
   if (profile === 'manual') { canvas.width = 720; canvas.height = 1280; }
   const ctx = canvas.getContext('2d');
   let tick = 0;
+  // Coarse sensor grain, as from a budget webcam at high gain.
+  const grain = Array.from({ length: profile === 'grainy-login' ? 4 : 0 }, () => {
+    const layer = document.createElement('canvas'); layer.width = layer.height = 640;
+    const g = layer.getContext('2d'), pixels = g.createImageData(640, 640);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const n = (Math.random() + Math.random() + Math.random() - 1.5) * 170;
+      pixels.data.fill(n > 0 ? 255 : 0, i, i + 3); pixels.data[i + 3] = Math.min(255, Math.abs(n));
+    }
+    g.putImageData(pixels, 0, 0); return layer;
+  });
   const draw = () => {
     ctx.filter = 'none';
     if (profile === 'cancel' || performance.now() < blankUntil) { ctx.fillStyle = '#222'; ctx.fillRect(0, 0, 640, 640); }
@@ -90,6 +100,7 @@ try {
       ctx.fillRect(0, 0, 640, 640);
       ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, 180, 640);
     } else ctx.drawImage(image, 0, 0);
+    if (grain.length) ctx.drawImage(grain[tick % grain.length], 0, 0);
     // Distinct test frames like a running camera. The drawing is never sent
     // to an account or used to assert that liveness has succeeded.
     ctx.fillStyle = 'rgb(' + (++tick % 256) + ',60,60)';
@@ -258,7 +269,8 @@ try {
         const file = join(profileDir, 'DevToolsActivePort');
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
-    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'quick-enroll', 'quick-login', 'dim-enroll', 'dim-login', 'outside-oval', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel']) {
+    const only = process.env.FACE_SMOKE_PROFILES?.split(',');
+    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'quick-enroll', 'quick-login', 'dim-enroll', 'dim-login', 'grainy-login', 'outside-oval', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel'].filter(name => !only || only.includes(name))) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
         const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
         const result = await evaluate(target.webSocketDebuggerUrl, url, profile === 'throttled' ? 4 : 1);
@@ -273,7 +285,7 @@ try {
                 && result.lastGuide === 'Image is blurry. Please adjust your position.'
             : result.frames === (['enroll', 'quick-enroll', 'dim-enroll'].includes(profile) ? 3 : 5) && result.diagnostics?.completed === 1 &&
                 (!profile.startsWith('dim-') || result.peakBoost > 0) &&
-                (!/^(quick|dim)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
+                (!/^(quick|dim|grainy)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
                 (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3));
         if (result.error || !passed) {

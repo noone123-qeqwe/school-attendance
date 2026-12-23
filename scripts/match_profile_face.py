@@ -534,7 +534,7 @@ def _inner_face_tone_stats(gray):
     return full_mean, eff_mean, eff_contrast
 
 
-def _detect_at_scale(image, detector, det_scale, width, height, size_state):
+def _detect_at_scale(image, detector, det_scale, width, height, size_state, denoise=False):
     if abs(det_scale - 1.0) > 1e-6:
         det_w = max(100, int(round(width * det_scale)))
         det_h = max(100, int(round(height * det_scale)))
@@ -543,6 +543,8 @@ def _detect_at_scale(image, detector, det_scale, width, height, size_state):
     else:
         det_w, det_h = width, height
         det_image = image
+    if denoise:
+        det_image = cv2.GaussianBlur(det_image, (5, 5), 1.2)
     _set_detector_input_size(detector, (det_w, det_h), size_state)
     _, faces = detector.detect(det_image)
     return faces
@@ -589,6 +591,10 @@ def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=No
         lifted = _lift_low_light_detection_image(image)
         if lifted is not None:
             faces = _detect_at_scale(lifted, detector, det_scale, width, height, size_state)
+    if faces is None or len(faces) == 0:
+        # Heavy grain from weak sensors hides faces from YuNet. Locate the face on a
+        # smoothed copy only: quality, anti-spoof and matching keep the original pixels.
+        faces = _detect_at_scale(image, detector, det_scale, width, height, size_state, denoise=True)
     if faces is None or len(faces) == 0:
         raise ValueError(f"{kind}_FACE_NOT_FOUND")
     if len(faces) != 1:

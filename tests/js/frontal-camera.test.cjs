@@ -832,3 +832,38 @@ test('camera quality and speed profiles adapt canvas resolution, soft optics, st
     );
     assert.ok(lowFpsHold.direction.includes('Low frame rate'));
 });
+
+test('grainy camera frames are located on a clean view without weakening the bystander veto', () => {
+    const { context } = camera();
+    const canvas = { width: 1280, height: 720 };
+    const view = { render: () => ({ width: 160, height: 90 }) };
+    const face = (score, originX = 50) => ({
+        boundingBox: { originX, originY: 30, width: 48, height: 48 }, categories: [{ score }], keypoints: [{ x: .4, y: .4 }],
+    });
+    const retry = (original, cleaned) => context.retryDetectionClean({ detections: original }, () => ({ detections: cleaned }), canvas, view).detections;
+
+    const [located] = retry([], [face(.9)]);
+    assert.deepEqual({ ...located.boundingBox }, { originX: 400, originY: 240, width: 384, height: 384 });
+    assert.deepEqual(located.keypoints, [{ x: .4, y: .4 }]);
+    assert.equal(retry([face(.72)], [face(.9)])[0].categories[0].score, .9);
+    // A clear original, or a worse retry, keeps the original result.
+    assert.equal(retry([face(.93, 7)], [face(.99)])[0].boundingBox.originX, 7);
+    assert.equal(retry([face(.75, 7)], [face(.71)])[0].boundingBox.originX, 7);
+    assert.equal(retry([face(.75, 7)], [])[0].boundingBox.originX, 7);
+    // Two people in either image always remain two people.
+    assert.equal(retry([face(.9), face(.8)], [face(.9)]).length, 2);
+    assert.equal(retry([face(.75)], [face(.9), face(.8)]).length, 2);
+
+    const found = { faceLandmarks: [[]] }, missing = { faceLandmarks: [] };
+    assert.equal(context.retryLandmarksClean(missing, () => found, canvas, view), found);
+    assert.equal(context.retryLandmarksClean(found, () => { throw new Error('unexpected retry'); }, canvas, view), found);
+});
+
+test('a 640 x 360 webcam completes the standard attendance capture', async () => {
+    const c = camera();
+    c.options.video.videoWidth = 640;
+    c.options.video.videoHeight = 360;
+    c.face.boundingBox = { originX: 220, originY: 90, width: 200, height: 200 };
+    const frames = await c.context.captureSequence(c.options);
+    assert.equal(frames.length, 5);
+});

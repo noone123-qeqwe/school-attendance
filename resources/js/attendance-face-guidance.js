@@ -1,7 +1,8 @@
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import {
-    buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis, createStabilityWindow,
+    buildAdaptiveCaption, captureMessages, captureQuality, createDetectionView, createQualityHysteresis, createStabilityWindow,
     detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
+    retryDetectionClean, retryLandmarksClean,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
 export {
@@ -273,7 +274,27 @@ async function encodeFrame(canvas, asBlobs, { cameraProfile = null, lastEncodeMs
     let blob;
     for (const quality of qualities) {
         blob = await jpeg(quality);
-        if (blob && blob.size <= 179970) break;
+        // Lower quality at most halves the size. Skip attempts that cannot fit.
+        if (blob && (blob.size <= 179970 || blob.size > 360000)) break;
+    }
+    if (blob?.size > 179970) {
+        // Sensor grain compresses poorly. Average some of it away at a smaller size
+        // before giving up detail to stronger JPEG compression.
+        const original = canvas;
+        canvas = document.createElement('canvas');
+        try {
+            for (const [scale, quality] of [[.75, .80], [.625, .74], [.5, .74]]) {
+                canvas.width = Math.round(original.width * scale);
+                canvas.height = Math.round(original.height * scale);
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(original, 0, 0, canvas.width, canvas.height);
+                blob = await jpeg(quality);
+                if (blob && blob.size <= 179970) break;
+            }
+        } finally {
+            canvas.width = canvas.height = 0;
+        }
     }
     if (!blob || blob.type !== 'image/jpeg' || blob.size > 179970) {
         throw new Error('The camera sample could not be saved. Try again in even light.');
@@ -356,6 +377,10 @@ export async function captureSequence({
     let lastNoiseRatio = 1;
     let lastEncodeMs = 0;
     let cameraProfile = null;
+    const detectionView = createDetectionView();
+    const landmarkView = createDetectionView(320);
+    const findLandmarks = image => retryLandmarksClean(landmarker.detect(image),
+        view => landmarker.detect(view), image, landmarkView);
     const readTrackMetadata = () => {
         const track = video.srcObject?.getVideoTracks?.()?.[0] || null;
         const inspector = typeof globalThis !== 'undefined' ? globalThis.FaceCameraCapture?.inspectCameraTrack : null;
@@ -428,6 +453,9 @@ export async function captureSequence({
             const analysisStart = performance.now();
             if (lastGood && (lastGood.sourceWidth !== video.videoWidth || lastGood.sourceHeight !== video.videoHeight)) reset();
             const trackMeta = readTrackMetadata();
+            // Budget webcams often top out at 640 × 360. Accept them in every flow,
+            // but keep full-size review samples for cameras that can provide them.
+            const compact = livenessMode || Math.min(video.videoWidth, video.videoHeight) < captureQuality.minShortSide;
             cameraProfile = adaptiveGuidanceEnabled
                 ? detectCameraQualityProfile({
                     width: video.videoWidth,
@@ -437,15 +465,15 @@ export async function captureSequence({
                     noiseRatio: lastNoiseRatio,
                     analysisMs: avgAnalysisMs,
                     performanceProfile: performanceProfile?.profile ?? null,
-                    allowCompactResolution: livenessMode,
+                    allowCompactResolution: compact,
                 })
-                : (livenessMode || trackMeta.fixedFocus
+                : (compact || trackMeta.fixedFocus
                     ? detectCameraQualityProfile({
                         width: video.videoWidth,
                         height: video.videoHeight,
                         fixedFocus: trackMeta.fixedFocus,
                         noiseRatio: lastNoiseRatio,
-                        allowCompactResolution: livenessMode,
+                        allowCompactResolution: compact,
                     })
                     : null);
             const lightState = lighting?.getState?.();
@@ -463,6 +491,10 @@ export async function captureSequence({
                     guidanceDetector = detector;
                     detectionResult = detector.detectForVideo(canvas, nextVideoTimestamp());
                     gpuProbeRejected = true;
+                }
+                if (guidanceDetector === detector) {
+                    detectionResult = retryDetectionClean(detectionResult,
+                        image => detector.detectForVideo(image, nextVideoTimestamp()), canvas, detectionView);
                 }
             } catch (error) {
                 if (guidanceDetector === detector) throw error;
@@ -525,7 +557,7 @@ export async function captureSequence({
             const rawGateReady = frames.length ? stable.sampleReady : stable.ready;
             let initialPose;
             if (rawGateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
-                initialPose = inspectLandmarks(landmarker.detect(canvas), canvas.width, canvas.height, frameLimits);
+                initialPose = inspectLandmarks(findLandmarks(canvas), canvas.width, canvas.height, frameLimits);
                 poseCheckedAt = now;
                 if (initialPose.message) {
                     Object.assign(sample, initialPose, { positioned: false, sharp: false });
@@ -606,7 +638,7 @@ export async function captureSequence({
                     }
                     if (ready) {
                         const angles = firstApproved ? initialPose
-                            : inspectLandmarks(landmarker.detect(candidate), candidate.width, candidate.height, frameLimits);
+                            : inspectLandmarks(findLandmarks(candidate), candidate.width, candidate.height, frameLimits);
                         if (angles.message) {
                             recordQuality(video, best, stable, counts, angles);
                             if (angles.code === 'MULTIPLE_FACES') reset();
@@ -743,6 +775,8 @@ export async function captureSequence({
         if (guidanceDetector !== detector) {
             try { guidanceDetector.close(); } catch (_) {}
         }
+        detectionView.dispose();
+        landmarkView.dispose();
         candidate.width = 0;
         canvas.width = 0;
     }
