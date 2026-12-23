@@ -224,6 +224,109 @@ export function faceBoundsInOval(fullBox, oval, keypoints = null, tolerance = 1.
     return true;
 }
 
+// The guide follows the face inside this range. The Python verifier applies the
+// same rule with a small allowance for its own detector, so keep both in step.
+export const guideRange = Object.freeze({ travelX: .24, travelY: .14, minScale: .5, fill: .70, frameMargin: .01 });
+
+const clamp = (value, min, max) => min > max ? (min + max) / 2 : Math.max(min, Math.min(max, value));
+
+// Full head outline in normalized coordinates, including the forehead and chin.
+function fullFaceBox({ originX: x, originY: y, width: w, height: h }, width, height, limits) {
+    const nh = h / height;
+    const top = y / height - nh * limits.foreheadExpand;
+    const bottom = (y + h) / height + nh * limits.chinExpand;
+    const left = x / width, right = (x + w) / width;
+    return { left, right, top, bottom, cx: (left + right) / 2, cy: (top + bottom) / 2, rx: (right - left) / 2, ry: (bottom - top) / 2 };
+}
+
+/**
+ * Fit the oval to the user instead of asking the user to fit a fixed oval.
+ * Distance limits still use the full-size oval, so a face that is too small for
+ * reliable recognition is never accepted because its guide shrank with it.
+ * Detector jitter stays inside a dead band, which keeps the guide still.
+ */
+export function createGuideTracker({ range = guideRange, lostMs = 700 } = {}) {
+    let current = null, tracking = false, moving = false, lostAt = null, frame = '';
+    function observe(box, width, height, limits = captureQuality, now = 0) {
+        const base = getOvalBounds(width, height);
+        // A new camera shape makes the previous normalized guide meaningless.
+        if (frame !== width / height) { frame = width / height; current = null; tracking = moving = false; }
+        current ||= { ...base, scale: 1 };
+        const usable = box && [box.originX, box.originY, box.width, box.height].every(Number.isFinite)
+            && box.width > 0 && box.height > 0;
+        if (!usable) {
+            lostAt ??= now;
+            if (tracking && now - lostAt >= lostMs) {
+                current = { ...base, scale: 1 };
+                tracking = moving = false;
+            }
+            return current;
+        }
+        lostAt = null;
+        const face = fullFaceBox(box, width, height, limits);
+        const scale = clamp(Math.max(face.rx / base.rx, face.ry / base.ry) / range.fill, range.minScale, 1);
+        const rx = base.rx * scale, ry = base.ry * scale;
+        const cx = clamp(face.cx, Math.max(base.cx - range.travelX, rx + range.frameMargin),
+            Math.min(base.cx + range.travelX, 1 - rx - range.frameMargin));
+        const cy = clamp(face.cy, Math.max(base.cy - range.travelY, ry + range.frameMargin),
+            Math.min(base.cy + range.travelY, 1 - ry - range.frameMargin));
+        const shift = Math.hypot((cx - current.cx) / current.rx, (cy - current.cy) / current.ry);
+        const resize = Math.abs(scale / current.scale - 1);
+        if (!tracking) moving = true;
+        else if (shift > .10 || resize > .09) moving = true;
+        else if (shift < .03 && resize < .03) moving = false;
+        if (!moving) return current;
+        // Snap to a newly found face. Afterwards approach it, so one odd box cannot jerk the guide.
+        const step = tracking ? .6 : 1;
+        tracking = true;
+        const mix = (from, to) => from + (to - from) * step;
+        const next = mix(current.scale, scale);
+        current = {
+            cx: mix(current.cx, cx), cy: mix(current.cy, cy), scale: next,
+            rx: base.rx * next, ry: base.ry * next, widthPx: base.widthPx * next, heightPx: base.heightPx * next,
+        };
+        return current;
+    }
+    return { observe };
+}
+
+/** Mean brightness around the face, from a small RGBA thumbnail. Needed to recognise backlighting. */
+export function measureSurroundings(data, columns, rows, box) {
+    const left = (box.left ?? 0) - .06, right = (box.right ?? 1) + .06;
+    let sum = 0, count = 0;
+    for (let y = 0; y < rows; y++) {
+        const v = (y + .5) / rows;
+        for (let x = 0; x < columns; x++) {
+            const u = (x + .5) / columns;
+            // Skip the face, and the neck and clothing below it.
+            if (u > left && u < right && v > (box.top ?? 0) - .06) continue;
+            const i = (y * columns + x) * 4;
+            sum += data[i] * .299 + data[i + 1] * .587 + data[i + 2] * .114;
+            count++;
+        }
+    }
+    return count >= 12 ? sum / count : null;
+}
+
+const LIGHT_CODES = new Set(['INSUFFICIENT_LIGHTING', 'OVEREXPOSED_IMAGE', 'LOW_CONTRAST']);
+export const isLightIssue = code => LIGHT_CODES.has(code);
+
+/**
+ * Explain why a frame failed its lighting check. This only chooses the advice.
+ * inspectFace() alone decides whether a frame is good enough to use.
+ */
+export function describeLighting(sample, surroundings = null) {
+    if (!isLightIssue(sample?.code)) return null;
+    if (sample.code === 'OVEREXPOSED_IMAGE') return { issue: 'bright', message: 'Too bright. Move away from direct glare.' };
+    const face = Number.isFinite(sample.faceLuma) ? sample.faceLuma : sample.brightness;
+    if (Number.isFinite(surroundings) && Number.isFinite(face) && surroundings - face >= 45) {
+        return { issue: 'backlit', message: 'Bright light behind you. Turn to face it.' };
+    }
+    if (sample.sideDifference > 55) return { issue: 'uneven', message: 'Turn toward the light to even out the shadows.' };
+    if (sample.code === 'LOW_CONTRAST') return { issue: 'flat', message: 'Improve your lighting. Face a lamp or window.' };
+    return { issue: 'dark', message: 'Too dark. Move toward a light.' };
+}
+
 export function drawPreview(video, canvas, ctx, limits = captureQuality) {
     const { videoWidth: width, videoHeight: height } = video;
     const longest = Math.max(width, height);
@@ -507,9 +610,10 @@ function poseFromEyes(keypoints, width, height) {
     };
 }
 
-export function inspectFace(canvas, ctx, detection, limits = captureQuality, holdState = null) {
+export function inspectFace(canvas, ctx, detection, limits = captureQuality, holdState = null, guide = null) {
     const { width, height } = canvas;
     const oval = getOvalBounds(width, height);
+    const zone = guide || oval;
     const { originX: x, originY: y, width: w, height: h } = detection.boundingBox || {};
     const confidence = detection.categories?.[0]?.score;
     const cx = (x + w / 2) / width, cy = (y + h / 2) / height;
@@ -522,16 +626,9 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     }
 
     // Full-head silhouette including forehead and chin for strict oval containment.
-    const top = y / height - nh * limits.foreheadExpand;
-    const bottom = (y + h) / height + nh * limits.chinExpand;
-    const left = x / width;
-    const right = (x + w) / width;
-    const fullBox = {
-        cx: (left + right) / 2,
-        cy: (top + bottom) / 2,
-        rx: (right - left) / 2,
-        ry: (bottom - top) / 2,
-    };
+    const fullBox = fullFaceBox(detection.boundingBox, width, height, limits);
+    const { top, bottom, left, right } = fullBox;
+    metrics.bounds = { top, bottom, left, right };
     const ovalW = oval.rx * 2;
     const ovalH = oval.ry * 2;
     const fullW = fullBox.rx * 2;
@@ -546,7 +643,7 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     // 2. Strict full-face oval containment: forehead, chin, left/right cheeks, and keypoints must stay inside oval.
     const primaryKeypoints = Array.isArray(detection.keypoints) ? detection.keypoints.slice(0, 4) : null;
     const frameClipped = left < 0.005 || right > 0.995 || top < 0.005 || bottom > 0.995;
-    if (frameClipped || !faceBoundsInOval(fullBox, oval, primaryKeypoints, 1.0)) {
+    if (frameClipped || !faceBoundsInOval(fullBox, zone, primaryKeypoints, 1.0)) {
         return fail('FACE_OUTSIDE_OVAL', captureMessages.insideOval, 'invalid');
     }
 
@@ -565,8 +662,8 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     const holdPos = Boolean(holdState?.positioned);
     const centerXLimit = holdPos ? limits.centerOffsetXRatio * 1.22 : limits.centerOffsetXRatio;
     const centerYLimit = holdPos ? limits.centerOffsetYRatio * 1.20 : limits.centerOffsetYRatio;
-    if (Math.abs(fullBox.cx - oval.cx) > oval.rx * centerXLimit
-        || Math.abs(fullBox.cy - oval.cy) > oval.ry * centerYLimit) {
+    if (Math.abs(fullBox.cx - zone.cx) > zone.rx * centerXLimit
+        || Math.abs(fullBox.cy - zone.cy) > zone.ry * centerYLimit) {
         return fail('FACE_NOT_CENTERED', captureMessages.centerFace, 'adjust');
     }
 
@@ -621,7 +718,7 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     metrics.state = 'valid';
     // Rank only frames that already passed all exposure, focus and visibility checks.
     metrics.quality = metrics.featureDetail - Math.abs(metrics.faceLuma - 130) / 100 - metrics.sideDifference / 160
-        - Math.hypot(fullBox.cx - oval.cx, fullBox.cy - oval.cy) - Math.abs(pose.yaw) + confidence;
+        - Math.hypot(fullBox.cx - zone.cx, fullBox.cy - zone.cy) - Math.abs(pose.yaw) + confidence;
     return metrics;
 }
 
@@ -633,7 +730,7 @@ const FACE_OVAL_CONTOUR = [
 ];
 
 // Check detailed anatomy, 3D head angles, and full contour oval containment on selected pixels.
-export function inspectLandmarks(result, width = 640, height = 640, limits = captureQuality) {
+export function inspectLandmarks(result, width = 640, height = 640, limits = captureQuality, guide = null) {
     if (result.faceLandmarks?.length > 1) {
         return { code: 'MULTIPLE_FACES', state: 'invalid', message: captureMessages.multipleFaces };
     }
@@ -642,7 +739,7 @@ export function inspectLandmarks(result, width = 640, height = 640, limits = cap
     if (!points || !required.every(i => inFrame(points[i])) || m?.length !== 16 || !m.every(Number.isFinite)) {
         return missingLandmarks;
     }
-    const oval = getOvalBounds(width, height);
+    const oval = guide || getOvalBounds(width, height);
     const contourTolerance = Number.isFinite(limits?.ovalContourTolerance) ? limits.ovalContourTolerance : 1.02;
     for (const i of FACE_OVAL_CONTOUR) {
         const p = points[i];
@@ -779,8 +876,18 @@ export function buildAdaptiveCaption(sample, {
     cameraProfile = null,
     elapsedMs = 1000,
     allowWarmup = true,
+    correctingLight = false,
 } = {}) {
     const code = sample?.code || null;
+    // Give exposure and screen light a moment to work before asking the user to move.
+    if (correctingLight && isLightIssue(code)) {
+        return {
+            message: 'Adjusting to your lighting…',
+            direction: 'Adjusting to your lighting…',
+            state: 'adjust',
+            isWarmup: elapsedMs < 650,
+        };
+    }
     if (allowWarmup && elapsedMs >= 0 && elapsedMs < 650
         && ['INSUFFICIENT_LIGHTING', 'OVEREXPOSED_IMAGE', 'LOW_CONTRAST', 'IMAGE_TOO_BLURRY'].includes(code)) {
         return {
@@ -815,7 +922,7 @@ export function buildAdaptiveCaption(sample, {
         };
     }
     const defaultSteady = livenessMode
-        ? 'Keep your face inside the oval and blink naturally.'
+        ? 'Hold steady and blink naturally.'
         : captureMessages.holdStill;
     if (!sample?.message) {
         if (cameraProfile?.speedTier === 'slow') {

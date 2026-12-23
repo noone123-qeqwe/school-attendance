@@ -47,6 +47,10 @@ _OVAL_CENTER_Y = 0.5
 _OVAL_MAX_WIDTH_FRAC = 0.80
 _OVAL_MAX_HEIGHT_FRAC = 0.86
 _OVAL_ASPECT = 1.28
+# The live guide follows the face. These match guideRange in face-capture-quality.js,
+# plus a small allowance because YuNet and the browser detector box faces differently.
+_GUIDE_TRAVEL_X = 0.24 + 0.03
+_GUIDE_TRAVEL_Y = 0.14 + 0.03
 
 
 def oval_bounds(width, height):
@@ -58,9 +62,22 @@ def oval_bounds(width, height):
     return (_OVAL_CENTER_X, _OVAL_CENTER_Y, (oval_w / 2.0) / float(width), (oval_h / 2.0) / float(height))
 
 
-def face_in_oval(x, y, w, h, width, height, face=None, tolerance=1.04):
+def guide_center(x, y, w, h, width, height):
+    """Centre of the guide that follows this face, limited to the range the live UI allows."""
+    ocx, ocy, _, _ = oval_bounds(width, height)
+    cx = (float(x) + float(w) / 2.0) / float(width)
+    cy = (float(y) + float(h) / 2.0) / float(height)
+    return (
+        min(ocx + _GUIDE_TRAVEL_X, max(ocx - _GUIDE_TRAVEL_X, cx)),
+        min(ocy + _GUIDE_TRAVEL_Y, max(ocy - _GUIDE_TRAVEL_Y, cy)),
+    )
+
+
+def face_in_oval(x, y, w, h, width, height, face=None, tolerance=1.04, center=None):
     """Verify the entire face ellipse (forehead, chin, cheeks) and landmarks fit inside the oval."""
     ocx, ocy, rx, ry = oval_bounds(width, height)
+    if center is not None:
+        ocx, ocy = center
     fcx = (float(x) + float(w) / 2.0) / float(width)
     fcy = (float(y) + float(h) / 2.0) / float(height)
     frx = (float(w) / 2.0) / float(width)
@@ -837,11 +854,17 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
         raise ValueError("LIVE_FACE_TOO_SMALL")
     if x < 0 or y < 0 or x + w > width or y + h > height:
         raise ValueError("LIVE_FACE_POSITION")
-    if not face_in_oval(x, y, w, h, width, height, face):
-        raise ValueError("LIVE_FACE_POSITION")
     box = ((x + w / 2) / width, (y + h / 2) / height, w / width, h / height)
-    if abs(box[0] - ocx) > rx * 0.38 or abs(box[1] - ocy) > ry * 0.40:
-        raise ValueError("LIVE_FACE_POSITION")
+    centered = (face_in_oval(x, y, w, h, width, height, face)
+                and abs(box[0] - ocx) <= rx * 0.38 and abs(box[1] - ocy) <= ry * 0.40)
+    if not centered:
+        # Away from the middle, the guide must be able to reach the face and the
+        # anti-spoof crop, which starts above the brows, must be complete.
+        gcx, gcy = guide_center(x, y, w, h, width, height)
+        if (not face_in_oval(x, y, w, h, width, height, face, center=(gcx, gcy))
+                or abs(box[0] - gcx) > rx * 0.38 or abs(box[1] - gcy) > ry * 0.40
+                or y - 0.14 * h < 0):
+            raise ValueError("LIVE_FACE_POSITION")
 
     crop = image[int(y):math.ceil(y + h), int(x):math.ceil(x + w)]
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)

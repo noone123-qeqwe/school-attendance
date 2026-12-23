@@ -56,6 +56,21 @@ class SyntheticFaceModelTests(unittest.TestCase):
         finally:
             cv.setNumThreads(previous)
 
+    def test_followed_off_centre_face_gets_the_same_anti_spoof_and_identity_crops(self):
+        cv, np = matcher.cv2, matcher.np
+        inspected = []
+        for left in (320, 70):
+            frame = np.full((720, 1280, 3), 110, dtype='uint8')
+            frame[40:680, left:left + 640] = self.image
+            inspected.append(matcher.inspect_attendance_frame(
+                self.encoded(frame), self.detector, self.recognizer, size_state=self.state))
+        (_, middle, middle_pad, middle_face, _), (_, side, side_pad, side_face, _) = inspected
+        self.assertGreater(middle[0] - side[0], .15)
+        scores = [matcher._score_pad_crop(crop, self.pad) for crop in (middle_pad, side_pad)]
+        self.assertAlmostEqual(*scores, delta=.05)
+        features = [matcher._face_embedding(self.recognizer, face).copy() for face in (middle_face, side_face)]
+        self.assertGreater(matcher.best_reference_score([features[0]], features[1], self.recognizer), .95)
+
     def test_upright_jpeg_matches_the_same_preprocessing_in_both_orientations(self):
         cv, np = matcher.cv2, matcher.np
         for width, height, size in [(640, 480, 640), (1280, 720, 900), (720, 1280, 980)]:

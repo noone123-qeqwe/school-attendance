@@ -1432,21 +1432,8 @@ html.oc-vh-locked body.biometric-flow-page {
     background: linear-gradient(90deg, #8f3447, #f3b9ab);
 }
 
-#biometricModal .bio-face-pose-text {
-    margin: 0 0 12px;
-    padding: 10px 12px;
-    border: 1px solid rgba(237, 204, 203, .12);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, .035);
-    color: #f3d8d2;
-    font-size: 13px;
-    font-weight: 620;
-    line-height: 1.45;
-    text-align: left;
-}
-
 #biometricModal .bio-login-camera-box {
-    --camera-stage-h: clamp(200px, calc(100svh - 420px), 340px);
+    --camera-stage-h: clamp(220px, calc(100svh - 370px), 380px);
     width: 100%;
     max-width: min(100%, calc(var(--camera-stage-h) * var(--camera-aspect, 1.3333)));
     height: auto;
@@ -1472,8 +1459,10 @@ html.oc-vh-locked body.biometric-flow-page {
     backdrop-filter: blur(10px);
 }
 
-/* While the camera starts, the status sits in the empty oval. Afterwards the
-   instruction above the preview carries the guidance and the face stays clear. */
+#biometricModal #bioFaceStatusDot { flex: none; }
+
+/* While the camera starts, the status sits in the empty oval. During the scan
+   the same text gives short instructions along the bottom of the preview. */
 #biometricModal #bioFaceCameraBox[data-phase="starting"] #bioFaceStatusPill {
     top: 50%;
     bottom: auto;
@@ -1489,7 +1478,6 @@ html.oc-vh-locked body.biometric-flow-page {
     height: 86%;
     aspect-ratio: 1 / 1.28;
 }
-#biometricModal #bioFaceCameraBox[data-phase="live"] #bioFaceStatusPill { display: none; }
 
 #biometricModal[data-auth-view="face"] .bio-modal-actions {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));

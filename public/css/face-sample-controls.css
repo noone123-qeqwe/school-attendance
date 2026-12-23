@@ -5,7 +5,7 @@
     background: #100a0d;
 }
 
-/* Synchronized 1:1 oval geometry driven by --sample-oval-w and --sample-oval-h from getOvalBounds(). */
+/* The guide follows the face. JavaScript sets its size and offset from the same oval used for validation. */
 #cameraFaceGuide, #bioFaceOvalGuide, #faceOvalGuide, #deviceAuthOvalGuide, .peer-viewport .peer-oval {
     width: var(--sample-oval-w, min(78%, 272px));
     height: var(--sample-oval-h, min(84%, 348px));
@@ -16,7 +16,12 @@
     border-style: solid;
     margin: auto;
     inset: 0;
-    transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+    translate: var(--sample-oval-x, 0) var(--sample-oval-y, 0);
+    transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease,
+        width .28s ease-out, height .28s ease-out, translate .28s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    #cameraFaceGuide, #bioFaceOvalGuide, #faceOvalGuide, #deviceAuthOvalGuide, .peer-viewport .peer-oval { transition: none; }
 }
 
 /* Avoid repainting animated scan bars and blurred live video on every

@@ -1428,13 +1428,6 @@
         #biometricModal [hidden] {
             display: none !important;
         }
-        .bio-face-pose-text {
-            margin: 0 0 10px;
-            font-size: 0.88rem;
-            font-weight: 700;
-            color: var(--gold-soft, #f3d78a);
-            text-align: center;
-        }
         .bio-face-oval-reticle {
             position: absolute;
             width: 56%;

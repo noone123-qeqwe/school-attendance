@@ -194,6 +194,32 @@ class FrontalMatcherTests(unittest.TestCase):
         bad_lm = [200, 170, 240, 300, 50, 320, 360, 280, 320, 320, 290, 390, 350, 390, 0.99]
         self.assertFalse(m.face_in_oval(200, 170, 240, 300, 640, 640, face=bad_lm))
 
+    def test_followed_faces_pass_off_centre_but_not_at_the_edge_or_at_a_bad_distance(self):
+        def verdict(cx, cy, w, h, width=1280, height=720):
+            x, y = cx * width - w / 2, cy * height - h / 2
+            marks = [x + w * .3, y + h * .35, x + w * .7, y + h * .35, x + w * .5, y + h * .55,
+                     x + w * .35, y + h * .78, x + w * .65, y + h * .78]
+            face = [x, y, w, h, *marks, .95]
+            image = m.np.full((height, width, 3), 120, dtype="uint8")
+            with patch.object(m, "_decode_image", return_value=image), \
+                 patch.object(m, "detect_primary_face", return_value=(m.np.array(face, dtype="float32"), width, height)), \
+                 patch.object(m, "_inner_face_tone_stats", side_effect=RuntimeError("positioned")):
+                try:
+                    m.inspect_attendance_frame(b"x", None, None)
+                except (RuntimeError, ValueError) as error:
+                    return str(error)
+
+        self.assertEqual(verdict(.5, .5, 250, 330), "positioned")
+        self.assertEqual(verdict(.28, .5, 250, 330), "positioned")
+        self.assertEqual(verdict(.74, .55, 250, 330), "positioned")
+        self.assertEqual(verdict(.12, .5, 250, 330), "LIVE_FACE_POSITION")
+        self.assertEqual(verdict(.05, .5, 250, 330), "LIVE_FACE_POSITION")
+        # The forehead needed by the anti-spoof crop would be cut off.
+        self.assertEqual(verdict(.28, .27, 250, 340), "LIVE_FACE_POSITION")
+        # Distance limits do not follow the face.
+        self.assertEqual(verdict(.28, .5, 120, 160), "LIVE_FACE_TOO_SMALL")
+        self.assertEqual(verdict(.5, .5, 560, 700), "LIVE_FACE_TOO_CLOSE")
+
     def test_specular_eyeglass_glare_detection_separates_glare_from_spoof_and_noise(self):
         # Uniform random noise should never trigger specular eye glare.
         noise_gray = m.cv2.cvtColor(self.images[0], m.cv2.COLOR_BGR2GRAY)

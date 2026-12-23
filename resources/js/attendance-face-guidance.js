@@ -1,8 +1,8 @@
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import {
     buildAdaptiveCaption, captureMessages, captureQuality, createDetectionView, createQualityHysteresis, createStabilityWindow,
-    detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
-    retryDetectionClean, retryLandmarksClean,
+    createGuideTracker, describeLighting, detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks,
+    isLightIssue, measureSurroundings, resolveCaptureLimits, retryDetectionClean, retryLandmarksClean,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
 export {
@@ -372,11 +372,35 @@ export async function captureSequence({
     let best = null;
     let nextSample = start;
     let lastGuideKey = '';
+    let lastHint = { message: '', state: '', at: -Infinity };
     let streamed = false;
     let avgAnalysisMs = 0;
     let lastNoiseRatio = 1;
     let lastEncodeMs = 0;
     let cameraProfile = null;
+    const guideTracker = controls?.canFollow ? createGuideTracker() : null;
+    const surroundView = document.createElement('canvas');
+    let surroundings = null, surroundingsAt = -Infinity, lightIssueAt = null;
+    let deliveredFps = null, framesAtStart = null;
+    // The advertised rate is only a promise. Dim rooms and busy USB ports often deliver less.
+    const measureDelivery = now => {
+        const total = video.getVideoPlaybackQuality?.().totalVideoFrames;
+        if (!Number.isFinite(total)) return;
+        if (!framesAtStart) framesAtStart = { total, at: now };
+        else if (now - framesAtStart.at >= 800 && !frames.length && total > framesAtStart.total) {
+            deliveredFps = (total - framesAtStart.total) * 1000 / (now - framesAtStart.at);
+            framesAtStart = { total, at: now };
+        }
+    };
+    const readSurroundings = (sample, now) => {
+        if (now - surroundingsAt < 400 || !sample.bounds) return surroundings;
+        surroundView.width = 32; surroundView.height = 24;
+        const view = surroundView.getContext('2d', { willReadFrequently: true });
+        view.drawImage(canvas, 0, 0, 32, 24);
+        surroundingsAt = now;
+        surroundings = measureSurroundings(view.getImageData(0, 0, 32, 24).data, 32, 24, sample.bounds);
+        return surroundings;
+    };
     const detectionView = createDetectionView();
     const landmarkView = createDetectionView(320);
     const findLandmarks = image => retryLandmarksClean(landmarker.detect(image),
@@ -406,6 +430,11 @@ export async function captureSequence({
             ? 'Review your sample before sending.'
             : (customDirection || message);
         const key = `${state}|${seconds}|${ringStep}|${message}|${direction}`;
+        const at = performance.now();
+        // Let the user finish reading a hint before replacing it with another of the same kind.
+        const flicker = state !== 'valid' && details?.code !== 'MULTIPLE_FACES' && state === lastHint.state && message !== lastHint.message && at - lastHint.at < 600;
+        if (flicker) return;
+        if (message !== lastHint.message || state !== lastHint.state) lastHint = { message, state, at };
         if (lastGuideKey !== key) {
             const enrichedDetails = (details && cameraProfile)
                 ? {
@@ -453,6 +482,8 @@ export async function captureSequence({
             const analysisStart = performance.now();
             if (lastGood && (lastGood.sourceWidth !== video.videoWidth || lastGood.sourceHeight !== video.videoHeight)) reset();
             const trackMeta = readTrackMetadata();
+            measureDelivery(now);
+            if (deliveredFps) trackMeta.frameRate = Math.min(trackMeta.frameRate || Infinity, deliveredFps);
             // Budget webcams often top out at 640 × 360. Accept them in every flow,
             // but keep full-size review samples for cameras that can provide them.
             const compact = livenessMode || Math.min(video.videoWidth, video.videoHeight) < captureQuality.minShortSide;
@@ -509,8 +540,11 @@ export async function captureSequence({
                 counts.analyzed++;
                 if (detections.length === 1) counts.singleFace++;
             }
+            const zone = guideTracker?.observe(detections.length === 1 ? detections[0].boundingBox : null,
+                canvas.width, canvas.height, frameLimits, now) || null;
+            if (zone) controls.follow(zone);
             const sample = detections.length === 1
-                ? inspectFace(canvas, ctx, detections[0], frameLimits, hysteresis.holdState)
+                ? inspectFace(canvas, ctx, detections[0], frameLimits, hysteresis.holdState, zone)
                 : {
                     code: detections.length ? 'MULTIPLE_FACES' : 'FACE_NOT_DETECTED',
                     state: 'invalid',
@@ -518,18 +552,19 @@ export async function captureSequence({
                 };
             if (sample.positioned) lighting?.observeFace?.(sample.faceLuma, sample.bright);
             else lighting?.observeFace?.();
+            sample.zone = zone;
+            if (!isLightIssue(sample.code)) lightIssueAt = null;
+            else lightIssueAt ??= now;
+            const correctingLight = lightIssueAt !== null && now - lightIssueAt < 1500
+                && Boolean(lightState?.active) && lightBoost < .95;
 
             if (now - start >= 650) {
                 if (sample.code === 'FACE_NOT_DETECTED' && Number.isFinite(lightState?.luminance) && lightState.luminance < 50) {
                     sample.message = 'Face a light and move inside the oval.';
                 } else if (sample.code === 'FACE_OBSTRUCTED' || sample.code === 'LANDMARK_DETECTION_FAILED') {
                     sample.message = 'Brush hair away from your eyes. Keep your nose and mouth visible.';
-                } else if (sample.code === 'OVEREXPOSED_IMAGE') {
-                    sample.message = 'Move away from direct glare.';
-                } else if (sample.code === 'INSUFFICIENT_LIGHTING' || sample.code === 'LOW_CONTRAST') {
-                    sample.message = sample.sideDifference > 55
-                        ? 'Turn toward the light to brighten both sides of your face.'
-                        : 'Face a light or move away from the bright background.';
+                } else if (isLightIssue(sample.code)) {
+                    sample.message = describeLighting(sample, readSurroundings(sample, now)).message;
                 }
             }
             if (Number.isFinite(sample.noiseRatio)) {
@@ -557,7 +592,7 @@ export async function captureSequence({
             const rawGateReady = frames.length ? stable.sampleReady : stable.ready;
             let initialPose;
             if (rawGateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
-                initialPose = inspectLandmarks(findLandmarks(canvas), canvas.width, canvas.height, frameLimits);
+                initialPose = inspectLandmarks(findLandmarks(canvas), canvas.width, canvas.height, frameLimits, zone);
                 poseCheckedAt = now;
                 if (initialPose.message) {
                     Object.assign(sample, initialPose, { positioned: false, sharp: false });
@@ -583,6 +618,7 @@ export async function captureSequence({
                     cameraProfile,
                     elapsedMs: now - start,
                     allowWarmup: adaptiveGuidanceEnabled && !frames.length,
+                    correctingLight,
                 });
                 const statusCode = sample.code || (stable.moving ? 'FACE_MOVING' : 'FACE_NOT_STABLE');
                 guide(caption.message, caption.state, 0, {
@@ -638,7 +674,7 @@ export async function captureSequence({
                     }
                     if (ready) {
                         const angles = firstApproved ? initialPose
-                            : inspectLandmarks(findLandmarks(candidate), candidate.width, candidate.height, frameLimits);
+                            : inspectLandmarks(findLandmarks(candidate), candidate.width, candidate.height, frameLimits, best.zone);
                         if (angles.message) {
                             recordQuality(video, best, stable, counts, angles);
                             if (angles.code === 'MULTIPLE_FACES') reset();
@@ -762,7 +798,9 @@ export async function captureSequence({
                     interval = Math.min(interval, candidateLeadMs);
                 }
             }
-            const delay = interval - (performance.now() - now);
+            // Slow analysis on a busy device is not a stalled camera. Time only the wait for new frames.
+            lastVideoAt = performance.now();
+            const delay = interval - (lastVideoAt - now);
             await waitWithSignal(quick ? Math.max(16, Math.ceil(delay)) : Math.max(40, delay), signal);
         }
         if (performance.now() >= deadline) throw new Error('The camera check expired. Try again.');
@@ -777,7 +815,7 @@ export async function captureSequence({
         }
         detectionView.dispose();
         landmarkView.dispose();
-        candidate.width = 0;
+        candidate.width = surroundView.width = 0;
         canvas.width = 0;
     }
 }

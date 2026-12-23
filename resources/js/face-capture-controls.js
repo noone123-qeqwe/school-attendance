@@ -33,21 +33,34 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
     after.after(panel);
     const box = video.parentElement;
     // Synchronize the visual CSS oval dimensions 1:1 with the canonical validation ellipse.
+    let guide = null;
+    const mirrored = typeof getComputedStyle === 'function'
+        && /^matrix(3d)?\(\s*-/.test(getComputedStyle(video).transform || '');
     const fitOval = () => {
         const { videoWidth: w, videoHeight: h, clientWidth: cw, clientHeight: ch } = video;
         if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0 || !cw || !ch) return;
         const renderScale = Math.min(cw / w, ch / h);
         const renderedW = w * renderScale;
         const renderedH = h * renderScale;
-        const oval = getOvalBounds(w, h);
+        const oval = guide || getOvalBounds(w, h);
         const pixelW = Math.round(oval.rx * 2 * renderedW);
         const pixelH = Math.round(oval.ry * 2 * renderedH);
         if (Number.isFinite(pixelW) && pixelW > 0 && Number.isFinite(pixelH) && pixelH > 0) {
             box.style.setProperty('--sample-oval-w', pixelW + 'px');
             box.style.setProperty('--sample-oval-h', pixelH + 'px');
             box.style.setProperty('--sample-oval', pixelW + 'px');
+            box.style.setProperty('--sample-oval-x', Math.round((oval.cx - .5) * renderedW * (mirrored ? -1 : 1)) + 'px');
+            box.style.setProperty('--sample-oval-y', Math.round((oval.cy - .5) * renderedH) + 'px');
         }
     };
+    // Older WebViews cannot move the guide. They keep the centred oval, so what
+    // the user sees always matches what is being checked.
+    const canFollow = typeof CSS !== 'undefined' && Boolean(CSS.supports?.('translate', '1px 1px'));
+    function follow(next) {
+        if (next === guide) return;
+        guide = next;
+        fitOval();
+    }
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fitOval) : null;
     observer?.observe(video);
     video.addEventListener('resize', fitOval);
@@ -157,8 +170,8 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
         video.removeEventListener('loadedmetadata', fitOval);
         box.style.removeProperty('--sample-oval-w');
         box.style.removeProperty('--sample-oval-h');
-        box.style.removeProperty('--sample-oval');
+        for (const name of ['--sample-oval', '--sample-oval-x', '--sample-oval-y']) box.style.removeProperty(name);
         panel.remove();
     }
-    return { update, review, get manual() { return allowManual && manual; }, get requested() { return allowManual && requested; }, dispose };
+    return { update, review, follow, canFollow, get manual() { return allowManual && manual; }, get requested() { return allowManual && requested; }, dispose };
 }

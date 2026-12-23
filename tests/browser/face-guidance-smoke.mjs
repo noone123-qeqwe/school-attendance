@@ -36,7 +36,8 @@ const profile = new URL(location.href).searchParams.get('profile');
 const interactive = ['review', 'manual', 'abort-review'].includes(profile);
 const enrollment = ['enroll', 'quick-enroll', 'dim-enroll'].includes(profile);
 const dim = profile === 'dim-enroll' || profile === 'dim-login';
-const quick = dim || profile.startsWith('quick-') || profile === 'grainy-login';
+const followed = ['off-center-login', 'frame-edge'].includes(profile);
+const quick = dim || followed || profile.startsWith('quick-') || profile === 'grainy-login';
 const lighting = dim ? window.CameraLighting.mount(document.createElement('div')) : null;
 let peakBoost = 0;
 const constrained = ['low', 'throttled'].includes(profile);
@@ -58,6 +59,7 @@ try {
   const image = new Image(); image.src = '/synthetic-face.png'; await image.decode();
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 640;
   if (profile === 'review') { canvas.width = 1280; canvas.height = 720; }
+  if (followed) { canvas.width = 1280; canvas.height = 720; }
   if (profile === 'manual') { canvas.width = 720; canvas.height = 1280; }
   const ctx = canvas.getContext('2d');
   let tick = 0;
@@ -78,6 +80,9 @@ try {
       ctx.fillStyle = '#73706f'; ctx.fillRect(0, 0, 640, 640);
       // Shift face so right cheek/temple extends well outside the canonical oval.
       ctx.drawImage(image, 155, 0);
+    } else if (followed) {
+      ctx.fillStyle = '#73706f'; ctx.fillRect(0, 0, 1280, 720);
+      ctx.drawImage(image, profile === 'frame-edge' ? -300 : 70, 40, 640, 640);
     } else if (profile === 'blurry') {
       ctx.filter = 'blur(5px)';
       ctx.drawImage(image, 0, 0);
@@ -135,17 +140,21 @@ try {
     else if (profile === 'review' && reviews === 1) secondary.click();
     else { confirmed = true; primary.click(); }
   }, 40);
-  const negative = ['outside-oval', 'blurry'].includes(profile);
+  const negative = ['outside-oval', 'blurry', 'frame-edge'].includes(profile);
   const abortTimer = profile === 'cancel' ? setTimeout(() => controller.abort(), 700)
     : negative ? setTimeout(() => controller.abort(), 2200) : null;
-  let lastState = '';
+  let lastState = '', guideX = null;
   try {
     const frames = await mod.captureSequence({ video, canvas: document.createElement('canvas'), detector,
       poses: Array(enrollment ? 3 : 5).fill('front'), count: enrollment ? 3 : 5, asBlobs: enrollment,
-      controlsAfter: interactive || enrollment ? video.parentElement : null,
+      controlsAfter: interactive || enrollment || followed ? video.parentElement : null,
       signal: controller.signal, expiresIn: 30, startedAt: start,
       lighting, livenessMode: quick, quickCapture: quick, confirmReview: !quick,
-      onGuide: (message, state) => { lastGuide = message; lastState = state; },
+      onGuide: (message, state) => {
+        lastGuide = message; lastState = state;
+        const style = video.parentElement.style;
+        if (state === 'valid') guideX = parseFloat(style.getPropertyValue('--sample-oval-x'));
+      },
       onProgress: count => {
         progress.push(count);
         if (profile === 'reacquire' && count === 2 && !interrupted) {
@@ -158,9 +167,9 @@ try {
         (enrollment && !frames.every(f => f instanceof Blob))) throw new Error(uiError || 'Incomplete capture or review');
     window.__faceSmokeResult = { profile, frames: frames.length, elapsedMs: Math.round(performance.now() - start),
       diagnostics: mod.getFaceGuidanceDiagnostics(), quality: mod.getFaceCaptureDiagnostics(),
-      lastGuide, lastState, resets, progress, thermalReads, lastThermalStatus, peakBoost };
+      lastGuide, lastState, guideX, resets, progress, thermalReads, lastThermalStatus, peakBoost };
   } catch (error) {
-    if (['cancel', 'abort-review', 'outside-oval', 'blurry'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
+    if (['cancel', 'abort-review', 'outside-oval', 'blurry', 'frame-edge'].includes(profile) && controller.signal.aborted && error.name === 'AbortError' &&
         !chunks && !uiError && !document.querySelector('.face-sample-controls,.face-sample-preview')) {
       window.__faceSmokeResult = { profile, cancelled: true, diagnostics: mod.getFaceGuidanceDiagnostics(),
         quality: mod.getFaceCaptureDiagnostics(), progress, lastGuide, lastState };
@@ -270,7 +279,7 @@ try {
         return existsSync(file) && readFileSync(file, 'utf8').split('\n')[0];
     }, 20000);
     const only = process.env.FACE_SMOKE_PROFILES?.split(',');
-    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'quick-enroll', 'quick-login', 'dim-enroll', 'dim-login', 'grainy-login', 'outside-oval', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel'].filter(name => !only || only.includes(name))) {
+    for (const profile of ['manual', 'review', 'abort-review', 'enroll', 'quick-enroll', 'quick-login', 'dim-enroll', 'dim-login', 'grainy-login', 'off-center-login', 'outside-oval', 'frame-edge', 'blurry', 'baseline', 'low', 'high', 'throttled', 'thermal', 'reacquire', 'cancel'].filter(name => !only || only.includes(name))) {
         const url = `http://127.0.0.1:${port}/face-guidance-smoke?profile=${profile}`;
         const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
         const result = await evaluate(target.webSocketDebuggerUrl, url, profile === 'throttled' ? 4 : 1);
@@ -280,12 +289,15 @@ try {
             : profile === 'outside-oval' ? result.cancelled && result.progress?.length === 0 && result.quality?.singleFace > 0
                 && result.quality?.status === 'FACE_OUTSIDE_OVAL' && result.lastState === 'invalid'
                 && result.lastGuide === 'Move your face inside the oval.'
+            : profile === 'frame-edge' ? result.cancelled && result.progress?.length === 0 && result.lastState === 'invalid'
             : profile === 'blurry' ? result.cancelled && result.progress?.length === 0 && result.quality?.singleFace > 0
                 && result.quality?.status === 'IMAGE_TOO_BLURRY'
                 && result.lastGuide === 'Image is blurry. Please adjust your position.'
             : result.frames === (['enroll', 'quick-enroll', 'dim-enroll'].includes(profile) ? 3 : 5) && result.diagnostics?.completed === 1 &&
+                // The face sits 250 px left of the middle in a 1280 px frame shown 288 px wide.
+                (profile !== 'off-center-login' || Math.abs(result.guideX + 56) < 12) &&
                 (!profile.startsWith('dim-') || result.peakBoost > 0) &&
-                (!/^(quick|dim|grainy)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
+                (!/^(quick|dim|grainy|off-center)-/.test(profile) || (result.quality?.landmarks === 'checked' && result.quality?.selected === result.frames)) &&
                 (profile !== 'reacquire' || (result.resets > 0 && result.progress.includes(0))) &&
                 (profile !== 'thermal' || (result.thermalReads >= 2 && result.lastThermalStatus === 3 &&
                     result.diagnostics.execution.profiles.lightweight > 0 &&

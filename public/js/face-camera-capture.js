@@ -188,7 +188,39 @@
         if (stream && typeof stream.getTracks === 'function') {
             activeStreams.add(stream);
         }
+        await preferSmoothVideo(stream?.getVideoTracks?.()[0]);
         return stream;
+    }
+
+    /**
+     * Many budget webcams offer HD only at 5-15 fps but run smoothly at 640 x 480.
+     * Smooth video matters more for a live scan, so step down once, before the
+     * preview starts. Every failure keeps the stream the browser already chose.
+     */
+    async function preferSmoothVideo(track, timeoutMs = 600) {
+        if (typeof track?.applyConstraints !== 'function') return false;
+        let settings, limits;
+        try {
+            settings = track.getSettings?.() || {};
+            limits = track.getCapabilities?.()?.frameRate;
+        } catch (_) { return false; }
+        if (!(settings.frameRate > 0 && settings.frameRate < 20)
+            || Math.max(settings.width || 0, settings.height || 0) <= 640
+            || (Number.isFinite(limits?.max) && limits.max < 20)) return false;
+        let timer;
+        try {
+            return await Promise.race([
+                track.applyConstraints({
+                    facingMode: { ideal: 'user' },
+                    width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 },
+                }).then(() => true),
+                new Promise(resolve => { timer = setTimeout(() => resolve(false), timeoutMs); }),
+            ]);
+        } catch (_) {
+            return false;
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     async function waitForLiveVideo(video, stream, { timeoutMs = 8000, signal = null } = {}) {
@@ -452,6 +484,7 @@
         stopStream,
         stopAll,
         requestContinuousAutofocus,
+        preferSmoothVideo,
         inspectCameraTrack,
         diagnostics: () => lastCamera && { ...lastCamera },
     });

@@ -867,3 +867,74 @@ test('a 640 x 360 webcam completes the standard attendance capture', async () =>
     const frames = await c.context.captureSequence(c.options);
     assert.equal(frames.length, 5);
 });
+
+const boxAt = (cx, cy, size, width = 1280, height = 720) => ({
+    originX: cx * width - size / 2, originY: cy * height - size / 2, width: size, height: size,
+});
+
+test('the guide follows and fits the face, ignores jitter and returns to the middle', () => {
+    const { context } = camera();
+    const limits = context.resolveCaptureLimits(undefined, { livenessMode: true });
+    const guide = context.createGuideTracker();
+    const see = (box, now) => guide.observe(box, 1280, 720, limits, now);
+    const idle = see(null, 0);
+    assert.equal(idle.cx, .5);
+    const near = see(boxAt(.35, .5, 280), 100);
+    assert.ok(Math.abs(near.cx - .35) < .01, near.cx);
+    assert.ok(near.rx < idle.rx);
+    assert.ok(Math.abs(near.heightPx / near.widthPx - 1.28) < .001, 'keeps its proportions');
+    assert.equal(see(boxAt(.352, .503, 284), 200), near, 'jitter does not move the guide');
+    const small = context.createGuideTracker().observe(boxAt(.5, .5, 190), 1280, 720, limits, 0);
+    assert.ok(small.rx < near.rx);
+    let moved = near;
+    for (let i = 0; i < 8; i++) moved = see(boxAt(.6, .5, 280), 300 + i * 100);
+    assert.ok(Math.abs(moved.cx - .6) < .01, moved.cx);
+    assert.equal(see(null, 1200), moved, 'a brief detection gap does not move the guide');
+    assert.equal(see(null, 2000).cx, .5);
+});
+
+test('the guide never leaves the picture or its allowed range', () => {
+    const { context } = camera();
+    for (const [width, height] of [[1280, 720], [720, 1280], [640, 480], [640, 360]]) {
+        for (const cx of [0, .2, .8, 1]) for (const cy of [0, .3, .9]) for (const size of [60, 200, 600]) {
+            const g = context.createGuideTracker().observe(boxAt(cx, cy, size, width, height), width, height);
+            assert.ok(g.cx - g.rx >= 0 && g.cx + g.rx <= 1 && g.cy - g.ry >= 0 && g.cy + g.ry <= 1);
+            assert.ok(Math.abs(g.cx - .5) <= .2401 && Math.abs(g.cy - .5) <= .1401);
+        }
+    }
+});
+
+test('following the face changes only its position check, never distance or image quality', () => {
+    const c = camera();
+    const limits = c.context.resolveCaptureLimits(undefined, { livenessMode: true });
+    const inspect = (box, follow = true) => {
+        const canvas = { width: 1280, height: 720 };
+        const at = (u, v) => ({ x: (box.originX + box.width * u) / 1280, y: (box.originY + box.height * v) / 720 });
+        const face = { boundingBox: box, categories: [{ score: .95 }], keypoints: [at(.3, .3), at(.7, .3), at(.5, .55), at(.5, .78)] };
+        const guide = follow ? c.context.createGuideTracker().observe(box, 1280, 720, limits, 0) : null;
+        return c.context.inspectFace(canvas, c.options.canvas.getContext('2d'), face, limits, null, guide);
+    };
+    const side = boxAt(.32, .5, 270);
+    assert.equal(inspect(side, false).code, 'FACE_OUTSIDE_OVAL');
+    assert.equal(inspect(side).positioned, true);
+    assert.equal(inspect(boxAt(.32, .5, 120)).code, 'FACE_TOO_SMALL');
+    assert.equal(inspect(boxAt(.5, .5, 640)).code, 'FACE_TOO_CLOSE');
+    assert.equal(inspect(boxAt(.04, .5, 270)).code, 'FACE_OUTSIDE_OVAL');
+});
+
+test('lighting advice names the cause and waits while the camera corrects itself', () => {
+    const { context } = camera();
+    const dark = { code: 'INSUFFICIENT_LIGHTING', faceLuma: 40, sideDifference: 5 };
+    assert.equal(context.describeLighting(dark, 50).issue, 'dark');
+    assert.equal(context.describeLighting(dark, 150).issue, 'backlit');
+    assert.equal(context.describeLighting({ ...dark, sideDifference: 70 }, 50).issue, 'uneven');
+    assert.equal(context.describeLighting({ code: 'OVEREXPOSED_IMAGE' }).issue, 'bright');
+    assert.equal(context.describeLighting({ code: 'IMAGE_TOO_BLURRY' }), null);
+    const caption = context.buildAdaptiveCaption({ ...dark, message: 'Too dark.' }, { correctingLight: true });
+    assert.deepEqual([caption.message, caption.state], ['Adjusting to your lighting…', 'adjust']);
+    assert.equal(context.buildAdaptiveCaption({ code: 'FACE_TOO_SMALL', message: 'Move closer.', state: 'adjust' },
+        { correctingLight: true }).message, 'Move closer.');
+    const pixels = new Uint8ClampedArray(32 * 24 * 4).fill(200);
+    for (let y = 6; y < 24; y++) for (let x = 10; x < 22; x++) pixels.fill(20, (y * 32 + x) * 4, (y * 32 + x) * 4 + 4);
+    assert.ok(Math.abs(context.measureSurroundings(pixels, 32, 24, { left: .35, right: .65, top: .3, bottom: .8 }) - 200) < 1);
+});

@@ -126,3 +126,23 @@ Supported targets verified via automated suites and device QA checklist:
 - **Native Android App** (`apps/android_app`): `AndroidFaceLivenessBridge` (FaceTec Android AAR / AWS Amplify Android Liveness + Camera2 lifecycle + origin-checked WebView permission grant).
 - **Native iOS App** (`apps/ios_app`): `IOSFaceLivenessBridge` (FaceTec iOS XCFramework / AWS Amplify Swift Liveness + `AVCaptureDevice` lifecycle + `WKScriptMessageHandler`).
 - **Mobile & Desktop Browsers**: Android Chrome, iOS Safari (15+), Desktop Chrome, Desktop Edge, Desktop Firefox, Desktop Safari — unified `FaceCameraCapture` lifecycle manager + `FaceLivenessSDK` provider bridge.
+
+---
+
+## Adaptive Local Capture
+
+All local camera flows (registration, login, attendance, borrowed device, peer check) use `captureSequence()` in
+`resources/js/attendance-face-guidance.js`, so these rules apply to each of them.
+
+- **Camera:** `preferSmoothVideo()` steps an HD camera running below 20 fps down to 640 x 480 once, before the preview
+  starts. Delivered frame rate is then measured, because the advertised rate is often wrong.
+- **Guide:** `createGuideTracker()` moves and resizes the oval to fit the face, within `guideRange`. A dead band ignores
+  detector jitter. `guide_center()` in `scripts/match_profile_face.py` enforces the same range on the server; change both
+  together. Away from the middle, the server also requires the full anti-spoof crop to be inside the picture.
+- **Distance** is always measured against the full-size oval. A small guide never makes a distant face acceptable.
+- **Lighting:** `describeLighting()` only chooses advice (dark, backlit, uneven, too bright). It appears after automatic
+  exposure and screen light have had 1.5 seconds to work.
+- **Green guide** means position and image quality are good. It does not mean liveness or identity has been verified.
+  Those stay separate server stages with unchanged thresholds, and blinking is a prompt, not proof of liveness.
+
+Provider sessions through `services/biometric-go` use the provider's own camera screen and are not affected.

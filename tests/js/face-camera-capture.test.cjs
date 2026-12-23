@@ -141,3 +141,27 @@ test('progressive VGA and bare front-camera fallbacks open older webcams and ins
     assert.equal(sdCam.resolutionTier, 'sd');
     assert.equal(sdCam.fpsTier, 'low');
 });
+
+test('a camera with slow HD steps down once to smooth VGA and other cameras are left alone', async () => {
+    const api = cameraApi();
+    const open = async (settings, capabilities, apply) => {
+        const requests = [];
+        const track = {
+            getSettings: () => settings, getCapabilities: () => capabilities, stop() {},
+            applyConstraints: async request => { requests.push(request); await apply?.(); },
+        };
+        const stream = { getTracks: () => [track], getVideoTracks: () => [track] };
+        assert.equal(await api.open({ getUserMedia: async () => stream }), stream);
+        return JSON.parse(JSON.stringify(requests));
+    };
+    const slowHd = { width: 1280, height: 720, frameRate: 10 };
+    assert.deepEqual(await open(slowHd, { frameRate: { max: 30 } }), [{
+        facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 },
+    }]);
+    // A rejected change keeps the original stream.
+    assert.equal((await open(slowHd, {}, async () => { throw new Error('unsupported'); })).length, 1);
+    assert.deepEqual(await open({ width: 1280, height: 720, frameRate: 30 }, {}), []);
+    assert.deepEqual(await open({ width: 640, height: 480, frameRate: 10 }, {}), []);
+    assert.deepEqual(await open(slowHd, { frameRate: { max: 15 } }), []);
+    assert.deepEqual(await open({}, {}), []);
+});
