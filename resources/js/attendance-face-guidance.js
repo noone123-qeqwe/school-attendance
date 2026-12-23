@@ -560,7 +560,7 @@ export async function captureSequence({
             if (sample.positioned) lighting?.observeFace?.(sample.faceLuma, sample.bright);
             else lighting?.observeFace?.();
             sample.zone = zone;
-            const advised = !frames.length && Boolean(pictureHold?.apply(sample, now));
+            const advised = !frames.length && Boolean(pictureHold?.apply(sample, now, Boolean(lightState?.roomLightSettling)));
             if (!isLightIssue(sample.code)) lightIssueAt = null;
             else lightIssueAt ??= now;
             const correctingLight = lightIssueAt !== null && now - lightIssueAt < 1500

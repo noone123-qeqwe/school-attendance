@@ -338,15 +338,17 @@ export function describeLighting(sample, surroundings = null) {
 export function createBestPictureHold({ minOvalShare = .74, minBrightness = 115, maxMs = 10000 } = {}) {
     let since = null;
     return {
-        apply(sample, now) {
+        apply(sample, now, lightChanging = false) {
             if (!sample || sample.code || sample.state !== 'valid') return false;
             const far = sample.width < sample.ovalRx * 2 * minOvalShare;
-            if (!far && !(sample.brightness < minBrightness)) return false;
+            const dim = sample.brightness < minBrightness;
+            if (!far && !dim && !lightChanging) return false;
             since ??= now;
             if (now - since >= maxMs) return false;
             Object.assign(sample, { state: 'adjust' }, far
                 ? { code: 'FACE_TOO_SMALL', message: 'Move a little closer.' }
-                : { code: 'INSUFFICIENT_LIGHTING', message: 'Add light in front of you for a better scan.' });
+                : { code: 'INSUFFICIENT_LIGHTING', message: lightChanging
+                    ? 'Adjusting to your lighting…' : 'Add light in front of you for a better scan.' });
             return true;
         },
     };

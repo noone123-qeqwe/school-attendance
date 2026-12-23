@@ -17,6 +17,9 @@
     const ROOM_LIGHT_ON_LUMA = 122;
     const ROOM_LIGHT_OFF_LUMA = 185;
     const ROOM_LIGHT_MIN_WIDTH = 900;
+    // A webcam set for a dark room glares for a second or two before it adapts to the light.
+    const ROOM_LIGHT_SETTLE_MS = 2000;
+    const ROOM_LIGHT_LEVELS = [1, 0.6, 0.35];
 
     const SAMPLE_WIDTH = 64;
     const SAMPLE_HEIGHT = 48;
@@ -412,6 +415,8 @@
         let roomLight = null;
         let roomLightOn = false;
         let roomLightBlocked = false;
+        let roomLightStep = 0;
+        let roomLightChangedAt = 0;
 
         let exposureRange = null;
         let supportsExposureMode = false;
@@ -520,6 +525,16 @@
             return true;
         }
 
+        function setRoomLightStep(step) {
+            roomLightStep = step;
+            roomLightChangedAt = currentTimeMs();
+            roomLight?.style.setProperty('--room-light-level', String(ROOM_LIGHT_LEVELS[step]));
+        }
+
+        function roomLightSettling() {
+            return roomLightOn && currentTimeMs() - roomLightChangedAt < ROOM_LIGHT_SETTLE_MS;
+        }
+
         function setRoomLight(on) {
             if (on === roomLightOn) return;
             if (on) {
@@ -529,6 +544,7 @@
                     roomLight.setAttribute('aria-hidden', 'true');
                 }
                 if (!placeRoomLight()) return;
+                setRoomLightStep(roomLightStep);
                 doc.body?.appendChild(roomLight);
                 doc.documentElement?.setAttribute?.('data-camera-room-light', '1');
                 win.addEventListener?.('resize', placeRoomLight, { passive: true });
@@ -542,13 +558,20 @@
             roomLightOn = on;
         }
 
-        function syncRoomLight() {
+        function syncRoomLight(sample) {
             if (!surround || roomLightBlocked) return;
             const { smoothedLuma, smoothedHighlights } = controller;
-            // Once it glares, leave it off for this scan so it never flickers.
-            if (roomLightOn && (smoothedHighlights >= HIGHLIGHT_HARD || smoothedLuma > ROOM_LIGHT_OFF_LUMA)) {
-                roomLightBlocked = true;
-                setRoomLight(false);
+            // The averages lag behind the camera, so the current picture has to glare as well.
+            const glares = (highlights, luma) => highlights >= HIGHLIGHT_HARD || luma > ROOM_LIGHT_OFF_LUMA;
+            const glaring = glares(smoothedHighlights, smoothedLuma) && glares(sample.highlightRatio, sample.luma);
+            if (roomLightOn && glaring && !roomLightSettling()) {
+                // Soften it before giving up. It never gets brighter again in the same scan, so it cannot flicker.
+                if (roomLightStep < ROOM_LIGHT_LEVELS.length - 1) {
+                    setRoomLightStep(roomLightStep + 1);
+                } else {
+                    roomLightBlocked = true;
+                    setRoomLight(false);
+                }
             } else if (!roomLightOn && smoothedLuma < ROOM_LIGHT_ON_LUMA && smoothedHighlights < HIGHLIGHT_SOFT) {
                 setRoomLight(true);
             } else if (roomLightOn) {
@@ -1043,7 +1066,7 @@
             }
             meteringFace = Boolean(sample.fromFace);
             controller = stepController(controller, sample);
-            syncRoomLight();
+            syncRoomLight(sample);
             const allocation = buildCurrentAllocation();
             syncVisuals(allocation, false);
             maybeQueueHardware(allocation);
@@ -1161,6 +1184,7 @@
             setRoomLight(false);
             surround = null;
             roomLightBlocked = false;
+            roomLightStep = 0;
             setFillOpacity(0, true);
             releaseNativeBrightness();
             root.hidden = true;
@@ -1304,6 +1328,8 @@
                     boost: controller.boost,
                     screenFill: currentFill,
                     roomLight: roomLightOn,
+                    roomLightLevel: roomLightOn ? ROOM_LIGHT_LEVELS[roomLightStep] : 0,
+                    roomLightSettling: roomLightSettling(),
                     exposureCompensation: appliedExposure,
                     brightness: appliedBrightness,
                     nativeScreenBrightness: appliedNativeBrightness,

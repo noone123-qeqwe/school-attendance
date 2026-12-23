@@ -974,6 +974,13 @@ test('a far or dim face on a computer camera gets advice for a few seconds, then
     assert.equal(late.code, null);
     assert.equal(hold.apply(good(.23), 14000), false, 'the wait is not repeated');
 
+    const lit = context.createBestPictureHold();
+    const changing = good(.30, 130);
+    assert.equal(lit.apply(changing, 0, true), true, 'no samples while the page light and the camera are still changing');
+    assert.deepEqual([changing.state, changing.message], ['adjust', 'Adjusting to your lighting…']);
+    assert.equal(lit.apply(good(.30, 130), 2000, false), false);
+    assert.equal(lit.apply(good(.30, 130), 10000, true), false, 'this shares the same limited wait');
+
     const other = context.createBestPictureHold();
     const blurry = { ...good(.23), code: 'IMAGE_TOO_BLURRY', state: 'adjust', message: 'Blurry' };
     assert.equal(other.apply(blurry, 0), false);

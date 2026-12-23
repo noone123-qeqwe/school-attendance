@@ -815,11 +815,33 @@ test('the page light stays off in good light, on phones and small windows, and o
     }
 });
 
-test('a page light that glares switches off and does not flicker back until the next scan', async () => {
+test('the page light stays on while the webcam adapts to it', async () => {
+    // A recorded scan: the face glared for under a second before the camera lowered its exposure.
+    const { h, api, lit } = roomLightScan(62);
+    await h.advance(700);
+    assert.equal(lit(), true);
+    assert.equal(api.getState().roomLightSettling, true);
+    h.setScene(250);
+    await h.advance(1000);
+    assert.equal(lit(), true, 'a moment of glare must not switch the light off');
+    h.setScene(140);
+    await h.advance(4000);
+    assert.equal(lit(), true);
+    assert.equal(api.getState().roomLightLevel, 1);
+    assert.equal(api.getState().roomLightSettling, false);
+    api.stop();
+});
+
+test('a page light that keeps glaring gets softer first, then switches off until the next scan', async () => {
     const { h, api, start, lit } = roomLightScan(92);
     await h.advance(1000);
     h.setScene(250);
-    await h.advance(3000);
+    await h.advance(2400);
+    assert.equal(lit(), true);
+    assert.equal(api.getState().roomLightLevel, 0.6);
+    const light = h.bodyChildren.find(el => el.className === 'camera-room-light');
+    assert.equal(light.style.getPropertyValue('--room-light-level'), '0.6');
+    await h.advance(6000);
     assert.equal(lit(), false);
     h.setScene(80);
     await h.advance(4000);
@@ -827,5 +849,6 @@ test('a page light that glares switches off and does not flicker back until the 
     start();
     await h.advance(1000);
     assert.equal(lit(), true);
+    assert.equal(api.getState().roomLightLevel, 1);
     api.stop();
 });
