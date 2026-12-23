@@ -1,33 +1,33 @@
 {
-    "version": "9.1.232",
-    "installed_version": "9.1.232",
-    "release_id": "20261223.021",
-    "build": "20261223.021",
-    "commit": "163bf31",
+    "version": "9.1.233",
+    "installed_version": "9.1.233",
+    "release_id": "20261223.022",
+    "build": "20261223.022",
+    "commit": "19a3602",
     "release_date": "2026-12-23",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.232",
+        "version": "9.1.233",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Turn the calendars into one clean month grid with matching date lists"
+            "Improve the top bar for every role"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.232",
-            "build": "20261223.021",
+            "version": "9.1.233",
+            "build": "20261223.022",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.232",
-            "build": "20261223.021",
-            "sw_version": "v20261223021",
+            "version": "9.1.233",
+            "build": "20261223.022",
+            "sw_version": "v20261223022",
             "min_supported_version": null
         },
         "android": {
