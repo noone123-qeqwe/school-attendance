@@ -1,33 +1,33 @@
 {
-    "version": "9.1.228",
-    "installed_version": "9.1.228",
-    "release_id": "20261223.017",
-    "build": "20261223.017",
-    "commit": "16bb032",
+    "version": "9.1.229",
+    "installed_version": "9.1.229",
+    "release_id": "20261223.018",
+    "build": "20261223.018",
+    "commit": "0aeda0f",
     "release_date": "2026-12-23",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.228",
+        "version": "9.1.229",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "fix(face): one head turn to each side, and follow fast turns"
+            "feat(face): brackets follow the head closely, also during head turns"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.228",
-            "build": "20261223.017",
+            "version": "9.1.229",
+            "build": "20261223.018",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.228",
-            "build": "20261223.017",
-            "sw_version": "v20261223017",
+            "version": "9.1.229",
+            "build": "20261223.018",
+            "sw_version": "v20261223018",
             "min_supported_version": null
         },
         "android": {
