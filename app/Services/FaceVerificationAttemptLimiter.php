@@ -11,24 +11,26 @@ class FaceVerificationAttemptLimiter
 {
     public const MAX_ATTEMPTS = 5;
 
-    public const TEST_MAX_ATTEMPTS = 30;
-
     public function isLocked(User $user, int $sessionId): bool
     {
-        return RateLimiter::tooManyAttempts($this->key($user, $sessionId), $this->maxAttempts($user, $sessionId));
+        if ($sessionId === 0 && $this->testingSignIn($user)) {
+            return false;
+        }
+
+        return RateLimiter::tooManyAttempts($this->key($user, $sessionId), self::MAX_ATTEMPTS);
     }
 
-    private function maxAttempts(User $user, int $sessionId): int
-    {
-        return $sessionId === 0 && $this->testingSignIn($user) ? self::TEST_MAX_ATTEMPTS : self::MAX_ATTEMPTS;
-    }
-
-    /** Temporary higher sign-in limit for listed test accounts. Any unclear setting keeps the normal limit. */
+    /** Listed test accounts have no face sign-in limit for a short time. Any unclear setting keeps the normal limit. */
     public function testingSignIn(User $user): bool
+    {
+        return $this->testingSignInId((string) $user->getKey());
+    }
+
+    public function testingSignInId(string $userId): bool
     {
         $ids = array_map('trim', explode(',', (string) config('face_match.limit_test_user_ids')));
         $until = (string) config('face_match.limit_test_until');
-        if ($until === '' || !in_array((string) $user->getKey(), $ids, true)) {
+        if ($until === '' || $userId === '' || !in_array($userId, $ids, true)) {
             return false;
         }
 

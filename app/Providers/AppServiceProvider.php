@@ -221,7 +221,11 @@ class AppServiceProvider extends ServiceProvider
             // For identifier-less discoverable passkey logins (no identifier and no session uid),
             // avoid collapsing all shared campus Wi-Fi users into one 5/min 'missing|<ip>' bucket.
             $isDiscoverableWebAuthn = $canonicalIdentity === '' && $request->routeIs('webauthn.login', 'webauthn.setup.register');
-            if (!$isDiscoverableWebAuthn) {
+            // Face sign-in only, for accounts listed in face_match.limit_test_user_ids until the end time.
+            $isFaceLimitTest = $request->routeIs('webauthn.face.login')
+                && str_starts_with($canonicalIdentity, 'uid:')
+                && app(\App\Services\FaceVerificationAttemptLimiter::class)->testingSignInId(substr($canonicalIdentity, 4));
+            if (!$isDiscoverableWebAuthn && !$isFaceLimitTest) {
                 $accountIpKey = $this->rateLimitKey('login_id', ($canonicalIdentity ?: 'missing') . '|' . $ip);
                 $limits[] = Limit::perMinute(5)->by($accountIpKey)->response(function (Request $request, array $headers) use ($identifier, $ip) {
                     $lockout = app(\App\Services\AccountLockoutService::class);

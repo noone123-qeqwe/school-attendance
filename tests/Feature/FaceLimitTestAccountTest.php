@@ -18,6 +18,8 @@ class FaceLimitTestAccountTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const MANY = 100;
+
     private function student(string $number): User
     {
         return User::forceCreate([
@@ -35,7 +37,7 @@ class FaceLimitTestAccountTest extends TestCase
     private function failuresUntilLocked(User $user, int $session = 0): int
     {
         $limiter = app(FaceVerificationAttemptLimiter::class);
-        for ($count = 0; !$limiter->isLocked($user, $session); $count++) {
+        for ($count = 0; $count < self::MANY && !$limiter->isLocked($user, $session); $count++) {
             $limiter->recordFailure($user, $session);
         }
         $limiter->clear($user, $session);
@@ -43,13 +45,13 @@ class FaceLimitTestAccountTest extends TestCase
         return $count;
     }
 
-    public function test_only_the_listed_account_gets_more_sign_in_attempts_and_only_until_the_end_time(): void
+    public function test_only_the_listed_account_has_no_sign_in_limit_and_only_until_the_end_time(): void
     {
         $listed = $this->student('2026-6001');
         $other = $this->student('2026-6002');
         $this->raiseFor($listed, now()->addHour()->toDateTimeString());
 
-        $this->assertSame(30, $this->failuresUntilLocked($listed));
+        $this->assertSame(self::MANY, $this->failuresUntilLocked($listed));
         $this->assertSame(5, $this->failuresUntilLocked($listed, 7), 'Class check-in keeps the normal limit.');
         $this->assertSame(5, $this->failuresUntilLocked($other));
 
@@ -89,6 +91,29 @@ class FaceLimitTestAccountTest extends TestCase
             $lockout->recordFailedAttemptForUser($listed, $listed->student_number, '203.0.113.9');
         }
         $this->assertTrue($lockout->isUserLocked($listed), 'Wrong passwords must still lock the test account.');
+    }
+
+    public function test_the_listed_account_can_scan_quickly_but_its_password_and_other_accounts_cannot(): void
+    {
+        $listed = $this->student('2026-6001');
+        $other = $this->student('2026-6002');
+        $this->raiseFor($listed, now()->addHour()->toDateTimeString());
+        $statuses = function (string $route, User $user, array $data = []): array {
+            $seen = [];
+            for ($i = 0; $i < 12; $i++) {
+                $seen[] = $this->postJson(route($route), ['identifier' => $user->student_number] + $data)->status();
+            }
+
+            return $seen;
+        };
+
+        $this->assertNotContains(429, $statuses('webauthn.face.login', $listed));
+        $this->assertSame(429, $statuses('webauthn.face.login', $other)[5]);
+        // The device sign-in shares the password sign-in's limit.
+        $this->assertSame(429, $statuses('webauthn.login', $listed)[5]);
+
+        $this->travel(61)->minutes();
+        $this->assertSame(429, $statuses('webauthn.face.login', $listed)[5]);
     }
 
     private function enroll(User $user): void

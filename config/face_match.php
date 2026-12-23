@@ -19,8 +19,8 @@ return [
         'v2' => env('FACE_SHADOW_MODEL_V2', '/opt/face-models/minifasnet-v2.onnx'),
         'v1se' => env('FACE_SHADOW_MODEL_V1SE', '/opt/face-models/minifasnet-v1se.onnx'),
     ],
-    // These user IDs get 30 refused face sign-ins instead of 5 until this time (app timezone),
-    // and those refusals do not lock their password sign-in.
+    // These user IDs have no limit on refused face sign-ins until this time (app timezone), and those
+    // refusals do not lock their password sign-in. Password and class check-in limits still apply.
     'limit_test_user_ids' => env('FACE_LIMIT_TEST_USER_IDS', '2'),
     'limit_test_until' => env('FACE_LIMIT_TEST_UNTIL', '2026-12-23 23:59:59'),
     // Scores of every model are recorded for these user IDs until this date.
