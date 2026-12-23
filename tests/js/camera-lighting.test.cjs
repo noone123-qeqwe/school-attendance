@@ -684,3 +684,81 @@ test('scopes fill light strictly to camera preview bezel and caps maximum glare 
     assert.equal(stageAttrs.has('data-camera-fill-active'), false);
     assert.equal(fill.classList.contains('is-stage-bezel'), false);
 });
+
+// One physical camera: every track and clone changes the same settings, which outlast the page.
+function makeSharedCamera(h, settings) {
+    const open = [];
+    const makeOne = () => {
+        const track = h.makeTrack({
+            capabilities: { brightness: { min: -64, max: 64, step: 1 } },
+            settings: { deviceId: 'cam-1' },
+            onApply(next) {
+                if (track.readyState === 'ended') throw new Error('InvalidStateError');
+                const last = next.advanced[next.advanced.length - 1];
+                if (typeof last.brightness === 'number') settings.brightness = last.brightness;
+            },
+        });
+        track.getSettings = () => ({ deviceId: 'cam-1', ...settings });
+        track.stop = () => { track.readyState = 'ended'; };
+        track.clone = () => makeOne();
+        open.push(track);
+        return track;
+    };
+    return { open: makeOne, live: () => open.filter(track => track.readyState === 'live').length };
+}
+
+test('the camera gets its own brightness back even when the page closes it straight after a scan', async () => {
+    const h = createHarness({ initialPixels: makeSolidRgb(20) });
+    const settings = { brightness: 0 };
+    const camera = makeSharedCamera(h, settings);
+    const api = CameraLighting.mount(h.root);
+    for (let scan = 0; scan < 3; scan++) {
+        const track = camera.open();
+        const stream = h.makeStream(track);
+        h.attachVideo(stream);
+        api.start(stream);
+        await h.advance(4000);
+        assert.ok(settings.brightness > 0, 'a dark room must raise the brightness');
+        api.stop();
+        track.stop();
+        await h.flushMicrotasks();
+        await h.flushMicrotasks();
+        await h.advance(2000);
+        assert.equal(settings.brightness, 0, 'scan ' + (scan + 1) + ' must not leave the camera brighter');
+        assert.equal(camera.live(), 0, 'the camera must be fully off');
+    }
+});
+
+test('a baseline that could not be restored is used again instead of the raised setting', async () => {
+    const h = createHarness({ initialPixels: makeSolidRgb(20) });
+    const saved = new Map();
+    h.win.localStorage = {
+        getItem: key => (saved.has(key) ? saved.get(key) : null),
+        setItem: (key, value) => saved.set(key, String(value)),
+        removeItem: key => saved.delete(key),
+    };
+    const settings = { brightness: 5 };
+    const camera = makeSharedCamera(h, settings);
+    const api = CameraLighting.mount(h.root);
+    const scan = async clone => {
+        const track = camera.open();
+        if (!clone) track.clone = undefined;
+        const stream = h.makeStream(track);
+        h.attachVideo(stream);
+        api.start(stream);
+        await h.advance(4000);
+        api.stop();
+        track.stop();
+        await h.flushMicrotasks();
+        await h.flushMicrotasks();
+        await h.advance(2000);
+    };
+    await scan(false);
+    const raised = settings.brightness;
+    assert.ok(raised > 5);
+    await scan(false);
+    assert.equal(settings.brightness, raised, 'a second scan must not climb further');
+    await scan(true);
+    assert.equal(settings.brightness, 5);
+    assert.equal(saved.size, 0, 'nothing is remembered once the camera is restored');
+});

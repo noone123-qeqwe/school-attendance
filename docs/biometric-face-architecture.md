@@ -271,6 +271,21 @@ Run with real MediaPipe in headless desktop Chrome on a generated drawing (`test
 
 A fully white lens used to be reported by the server as a covered face. It is still refused, but now as glare.
 
+### Light on a laptop webcam, 23 December 2026
+
+One laptop webcam (1280x720), one person and one photo of them. The score is the lower of the two MiniFASNet scores for each picture; a scan needs a middle score of 0.90.
+
+| Brightness of the face (0-255) | Real face: pictures, middle score, share at 0.90 | Photo: pictures, middle score, share at 0.90 |
+| --- | --- | --- |
+| Under 90 | 25, 0.21-0.24, 0% | 3, 0.72, 33% |
+| 90-105 | 15, 0.81, 47% | 2, 0.31, 0% |
+| 105-130 | 13, 0.98, 92% | 15, 0.00, 0% |
+| Over 130 | 10, 0.98, 80% | 19, 0.02, 5% |
+
+In dim light the webcam adds grain, and the two groups overlap. A lower limit would therefore let photos in, so the light has to improve instead. The brighter real pictures came from video recordings, whose compression also removes grain, so the exact level still has to be confirmed with live scans in good light. A phone passed at about 83, so one level may not suit every camera.
+
+This webcam also keeps its brightness setting after the page releases it. Pages stop the camera straight after `CameraLighting.stop()`, so the old value was never put back and each scan started brighter than the last (0, 8, 17, 25). `stop()` now restores it through a short-lived copy of the track, and remembers the camera's own value in `localStorage` until that has worked.
+
 ### Limits
 
 - The built-in liveness check cannot reliably stop a moving, bent or dark photo, or a video of the real person. Where that risk matters, configure FaceTec or AWS Face Liveness, or require a second factor (`face_verification_additional_factor`).

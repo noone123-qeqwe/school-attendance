@@ -31,6 +31,7 @@
     const MAX_EXPOSURE_LIFT_EV = 2.0;
     const MAX_EXPOSURE_TRIM_EV = 1.0;
     const MIN_EXPOSURE_DELTA = 0.15;
+    const RESTORE_TIMEOUT_MS = 1500;
     const MAX_HARDWARE_MISMATCHES = 2;
 
     const NATIVE_FILL_ON_THRESHOLD = 0.22;
@@ -770,6 +771,7 @@
                     sendingBrightness = true;
                 }
                 if (!sendingExposure && !sendingBrightness) return;
+                rememberBaseline(target);
 
                 let exposureAppliedOk = false;
                 let brightnessAppliedOk = false;
@@ -1027,6 +1029,31 @@
             }
         }
 
+        // Some webcams keep these settings after the page lets go of them. The camera's own
+        // values are remembered until they are back, so a raised one is never taken as normal.
+        function baselineKey(target) {
+            const id = readSettings(target).deviceId;
+            return id ? 'camera-light-baseline:' + id : null;
+        }
+
+        function readBaseline(target) {
+            try { return JSON.parse(win.localStorage.getItem(baselineKey(target))) || {}; } catch (_) { return {}; }
+        }
+
+        function rememberBaseline(target) {
+            const key = baselineKey(target);
+            if (!key) return;
+            const values = {};
+            if (exposureRange) values.exposureCompensation = baseExposure;
+            if (brightnessRange) values.brightness = baseBrightness;
+            try { win.localStorage.setItem(key, JSON.stringify(values)); } catch (_) {}
+        }
+
+        function forgetBaseline(target) {
+            const key = baselineKey(target);
+            try { if (key) win.localStorage.removeItem(key); } catch (_) {}
+        }
+
         function stop() {
             faceReading = null;
             meteringFace = false;
@@ -1078,15 +1105,29 @@
             root.hidden = true;
 
             if (shouldRestore) {
+                // Pages stop their track right after this call, so restore through a copy
+                // that stays open just long enough to finish.
+                let copy = null;
+                try { copy = previous.clone?.() || null; } catch (_) {}
+                const target = copy || previous;
+                const release = () => { try { copy?.stop?.(); } catch (_) {} };
+                const timeout = win.setTimeout(release, RESTORE_TIMEOUT_MS);
                 pending = pending.catch(() => {}).then(async () => {
-                    if (previous.readyState === 'ended') return;
                     try {
-                        await previous.applyConstraints({
+                        if (target.readyState === 'ended') return;
+                        await target.applyConstraints({
                             ...base,
                             advanced: [...(base.advanced || []), restore],
                         });
+                        const now = readSettings(target);
+                        const restored = Object.keys(restore).every(name => !Number.isFinite(now[name])
+                            || Math.abs(now[name] - restore[name]) < 0.01);
+                        if (restored) forgetBaseline(target);
                     } catch (_) {
-                        // Track may have closed while restoring constraints.
+                        // Track may have closed while restoring; the remembered values are used next time.
+                    } finally {
+                        win.clearTimeout(timeout);
+                        release();
                     }
                 });
             }
@@ -1114,6 +1155,7 @@
                 try { capabilities = track.getCapabilities?.() || {}; } catch (_) {}
                 try { originalConstraints = track.getConstraints?.() || {}; } catch (_) { originalConstraints = {}; }
                 const initialSettings = readSettings(track);
+                const baseline = { ...initialSettings, ...readBaseline(track) };
                 const canAdjust = typeof track.applyConstraints === 'function';
 
                 if (canAdjust) {
@@ -1122,22 +1164,26 @@
                         exposureRange = expRange;
                         supportsExposureMode = Array.isArray(capabilities.exposureMode)
                             && capabilities.exposureMode.includes('continuous');
-                        const initialExp = Number.isFinite(initialSettings.exposureCompensation)
-                            ? initialSettings.exposureCompensation
+                        const initialExp = Number.isFinite(baseline.exposureCompensation)
+                            ? baseline.exposureCompensation
                             : (0 >= expRange.min && 0 <= expRange.max ? 0 : (expRange.min + expRange.max) / 2);
                         baseExposure = quantize(initialExp, expRange);
                         lastRequestedExposure = baseExposure;
+                        hardwareModifiedExposure = Number.isFinite(initialSettings.exposureCompensation)
+                            && Math.abs(initialSettings.exposureCompensation - baseExposure) > expRange.step * 0.5;
                         appliedExposure = Number.isFinite(initialSettings.exposureCompensation) ? round3(initialSettings.exposureCompensation) : null;
                     }
 
                     const briRange = normalizeRange(capabilities.brightness);
                     if (briRange) {
                         brightnessRange = briRange;
-                        const initialBri = Number.isFinite(initialSettings.brightness)
-                            ? initialSettings.brightness
+                        const initialBri = Number.isFinite(baseline.brightness)
+                            ? baseline.brightness
                             : (briRange.min + briRange.max) / 2;
                         baseBrightness = quantize(initialBri, briRange);
                         lastRequestedBrightness = baseBrightness;
+                        hardwareModifiedBrightness = Number.isFinite(initialSettings.brightness)
+                            && Math.abs(initialSettings.brightness - baseBrightness) > briRange.step * 0.5;
                         appliedBrightness = Number.isFinite(initialSettings.brightness) ? round3(initialSettings.brightness) : null;
                     }
                 }
