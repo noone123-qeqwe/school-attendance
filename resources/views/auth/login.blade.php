@@ -567,7 +567,7 @@ if (document.readyState === 'loading') {
                     <progress id="bioFaceProgress" value="0" max="5" hidden></progress>
                 </div>
                 <p id="bioFacePoseInstruction" class="bio-face-pose-text" aria-live="polite">Position your face inside the oval.</p>
-                <div class="bio-login-camera-box" id="bioFaceCameraBox">
+                <div class="bio-login-camera-box" id="bioFaceCameraBox" data-phase="starting">
                     <video id="bioFaceCameraVideo" class="bio-login-face-feed" autoplay playsinline muted></video>
                     <canvas id="bioFaceCaptureCanvas" style="display:none;"></canvas>
                     <div class="bio-login-reticle-corner tl"></div>
@@ -575,7 +575,7 @@ if (document.readyState === 'loading') {
                     <div class="bio-login-reticle-corner bl"></div>
                     <div class="bio-login-reticle-corner br"></div>
                     <div class="bio-login-laser-bar" id="bioFaceLaserBar"></div>
-                    <div class="bio-face-oval-reticle" id="bioFaceOvalGuide"></div>
+                    <div class="bio-face-oval-reticle" id="bioFaceOvalGuide" data-state="searching"></div>
                     <div class="bio-login-hud-badge" id="bioFaceStatusPill">
                         <span class="bio-login-pulse-dot" id="bioFaceStatusDot" aria-hidden="true"></span>
                         <span id="bioFaceStatusText" aria-live="polite" aria-atomic="true">Starting camera…</span>
@@ -2333,9 +2333,17 @@ async function startFaceVerificationLogin(identifier) {
         if (progressEl) progressEl.value = 0;
         if (progressFill) progressFill.style.width = '0%';
         if (progressFill?.parentElement) progressFill.parentElement.setAttribute('aria-valuenow', '0');
-        if (faceGuideEl) faceGuideEl.dataset.state = 'invalid';
+        // Nothing has been checked yet, so stay neutral until live guidance starts.
+        var cameraBox = document.getElementById('bioFaceCameraBox');
+        if (cameraBox) {
+            cameraBox.dataset.phase = 'starting';
+            ['--camera-aspect', '--sample-oval-w', '--sample-oval-h', '--sample-oval'].forEach(function(name) {
+                cameraBox.style.removeProperty(name);
+            });
+        }
+        if (faceGuideEl) faceGuideEl.dataset.state = 'searching';
         if (progressLabel) progressLabel.textContent = '0/5 samples captured';
-        if (instructionEl) instructionEl.textContent = 'Move your face inside the oval.';
+        if (instructionEl) instructionEl.textContent = 'Get ready to position your face inside the oval.';
         if (confirmEl) confirmEl.textContent = '';
         updateFaceCaptureStatus('Starting camera…', 'Liveness check pending', 'adjust');
 
@@ -2374,6 +2382,11 @@ async function startFaceVerificationLogin(identifier) {
             window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0]),
         ]);
         if (isStaleBiometricAttempt(attemptObj)) return;
+        // Match the frame to the camera so the preview isn't letterboxed.
+        if (cameraBox && video?.videoWidth > 0 && video.videoHeight > 0) {
+            cameraBox.style.setProperty('--camera-aspect',
+                String(Math.min(16 / 9, Math.max(9 / 16, video.videoWidth / video.videoHeight))));
+        }
         getBioFaceLightControl()?.start?.(stream, { video: video, stage: document.getElementById('bioFaceCameraBox') || (video && video.parentElement) });
 
         var loadedGuidance = await runWithCredentialWatchdog(function() {
@@ -2418,20 +2431,24 @@ async function startFaceVerificationLogin(identifier) {
             onGuide: function(message, state, direction) {
                 var visualState = (state === 'valid' || state === 'detected' || state === 'review') ? 'valid'
                     : (state === 'adjust' ? 'adjust' : 'invalid');
+                if (cameraBox) cameraBox.dataset.phase = 'live';
                 if (faceGuideEl) faceGuideEl.dataset.state = visualState;
-                if (instructionEl && direction && instructionEl.textContent !== direction) {
-                    instructionEl.textContent = direction;
+                // The message includes the countdown, so it is the one place to look while scanning.
+                var guidanceText = message || direction;
+                if (instructionEl && guidanceText && instructionEl.textContent !== guidanceText) {
+                    instructionEl.textContent = guidanceText;
                 }
                 updateFaceCaptureStatus(message, state === 'review' ? 'Camera paused'
-                    : visualState === 'valid' ? 'Scanning live — signing in automatically…'
-                    : visualState === 'adjust' ? ((direction && direction !== message) ? direction : 'Adjust position')
-                    : 'Place face inside oval', visualState);
+                    : visualState === 'valid' ? 'Scanning live'
+                    : visualState === 'adjust' ? 'Almost ready'
+                    : 'Waiting for your face', visualState);
             },
             onProgress: function(count) {
                 if (progressEl) progressEl.value = count;
                 if (progressFill) progressFill.style.width = Math.round((count / 5) * 100) + '%';
                 if (progressFill?.parentElement) progressFill.parentElement.setAttribute('aria-valuenow', String(count));
-                if (faceGuideEl) faceGuideEl.dataset.state = count >= 5 ? 'complete' : count > 0 ? 'valid' : 'invalid';
+                if (faceGuideEl) faceGuideEl.dataset.state = count >= 5 ? 'complete' : count > 0 ? 'valid'
+                    : cameraBox?.dataset.phase === 'live' ? 'invalid' : 'searching';
                 if (progressLabel) progressLabel.textContent = count + '/5 samples captured';
                 if (confirmEl) confirmEl.textContent = count ? 'Sample ' + count + ' of 5 validated.' : '';
                 if (count) window.triggerHaptic?.('light');

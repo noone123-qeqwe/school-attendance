@@ -1111,6 +1111,8 @@ html.oc-vh-locked body.biometric-flow-page {
     inset: 24px auto 24px 24px;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: center;
     width: 236px;
     min-height: 0;
     padding: 16px;
@@ -1118,49 +1120,64 @@ html.oc-vh-locked body.biometric-flow-page {
     border: 1px solid rgba(237, 204, 203, .14);
     border-radius: 19px;
     background:
-        radial-gradient(ellipse at 52% 35%, rgba(112, 41, 57, .30), transparent 58%),
-        radial-gradient(#ffd6ca18 .75px, transparent 1px) 50% 50% / 15px 15px,
+        radial-gradient(circle at 50% 38%, rgba(122, 44, 62, .34), transparent 220px),
         #180b10;
+    text-align: center;
 }
 
+/* A square stage keeps the rings circular at any dialog height. */
 #biometricModal .bio-auth-visual-stage {
     position: relative;
     display: grid;
-    flex: 1 1 auto;
+    flex: none;
     place-items: center;
-    min-height: 210px;
-    overflow: hidden;
-    border-radius: 14px;
-    background: radial-gradient(ellipse at center, rgba(115, 47, 61, .15), transparent 69%);
+    width: 100%;
+    aspect-ratio: 1;
+}
+
+#biometricModal .bio-auth-visual-orbit,
+#biometricModal .bio-auth-visual-stage::after {
+    position: absolute;
+    inset: 0;
+    border: 1px solid rgba(243, 185, 171, .14);
+    border-radius: 50%;
 }
 
 #biometricModal .bio-auth-visual-orbit {
-    position: absolute;
-    width: 74%;
-    aspect-ratio: 1;
-    border: 1px solid rgba(243, 185, 171, .15);
-    border-radius: 50%;
-    box-shadow: 0 0 0 22px rgba(243, 185, 171, .025), 0 0 0 44px rgba(243, 185, 171, .02);
+    background: radial-gradient(circle closest-side, rgba(146, 58, 78, .38), rgba(122, 44, 62, .1) 78%, rgba(122, 44, 62, .04));
 }
 
 #biometricModal .bio-auth-visual-stage::after {
-    position: absolute;
-    inset: 12%;
-    border: 1px solid rgba(243, 185, 171, .09);
-    border-radius: 50%;
+    inset: 7%;
+    border-color: rgba(243, 185, 171, .08);
     content: "";
 }
 
 #biometricModal .bio-auth-visual-stage img {
     position: absolute;
     z-index: 1;
-    width: 94%;
-    height: 94%;
     object-fit: contain;
     opacity: 0;
     mix-blend-mode: screen;
-    transform: scale(.96) translateY(5px);
+    transform: scale(.96);
     transition: opacity .3s ease, transform .4s cubic-bezier(.16, 1, .3, 1);
+}
+
+/* The face artwork has its own oval rings; show only the face inside ours. */
+#biometricModal .bio-auth-visual-stage .bio-auth-visual-face {
+    left: -3%;
+    top: 1%;
+    width: 106%;
+    height: 106%;
+    -webkit-mask-image: radial-gradient(ellipse 26% 36% at 50% 46%, #000 94%, transparent);
+    mask-image: radial-gradient(ellipse 26% 36% at 50% 46%, #000 94%, transparent);
+}
+
+#biometricModal .bio-auth-visual-stage .bio-auth-visual-fingerprint {
+    left: 8%;
+    top: 8%;
+    width: 84%;
+    height: 84%;
 }
 
 #biometricModal[data-auth-view="face"] .bio-auth-visual-face,
@@ -1170,21 +1187,21 @@ html.oc-vh-locked body.biometric-flow-page {
     transform: none;
 }
 
-#biometricModal[data-auth-view="choices"] .bio-auth-visual-face {
-    left: -10%;
-    top: -4%;
-    width: 72%;
-    height: 72%;
-    opacity: .92;
+#biometricModal[data-auth-view="choices"] .bio-auth-visual-stage .bio-auth-visual-face {
+    left: -3%;
+    top: 4%;
+    width: 71%;
+    height: 71%;
+    opacity: 1;
     transform: none;
 }
 
-#biometricModal[data-auth-view="choices"] .bio-auth-visual-fingerprint {
-    right: -10%;
-    bottom: -8%;
-    width: 72%;
-    height: 72%;
-    opacity: .9;
+#biometricModal[data-auth-view="choices"] .bio-auth-visual-stage .bio-auth-visual-fingerprint {
+    left: 41%;
+    top: 37%;
+    width: 53%;
+    height: 53%;
+    opacity: 1;
     transform: none;
 }
 
@@ -1207,7 +1224,7 @@ html.oc-vh-locked body.biometric-flow-page {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    margin-top: 14px;
+    margin-top: 22px;
     color: #f3b9ab;
     font-size: 10px;
     font-weight: 750;
@@ -1396,7 +1413,7 @@ html.oc-vh-locked body.biometric-flow-page {
 
 #biometricModal #bioModalConsentCheckbox { accent-color: #8f3447; }
 
-#biometricModal .bio-login-progress-wrap { margin: 0 0 14px !important; }
+#biometricModal .bio-login-progress-wrap { max-width: none; margin: 0 0 14px !important; }
 
 #biometricModal .bio-login-progress-meta {
     flex-wrap: wrap;
@@ -1429,10 +1446,11 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 
 #biometricModal .bio-login-camera-box {
+    --camera-stage-h: clamp(200px, calc(100svh - 420px), 340px);
     width: 100%;
-    max-width: 388px;
+    max-width: min(100%, calc(var(--camera-stage-h) * var(--camera-aspect, 1.3333)));
     height: auto;
-    aspect-ratio: 1;
+    aspect-ratio: var(--camera-aspect, 1.3333);
     margin: 0 auto;
     border-color: rgba(243, 185, 171, .34) !important;
     border-radius: 18px !important;
@@ -1452,6 +1470,29 @@ html.oc-vh-locked body.biometric-flow-page {
     background: rgba(17, 7, 11, .78);
     color: #fff3ef;
     backdrop-filter: blur(10px);
+}
+
+/* While the camera starts, the status sits in the empty oval. Afterwards the
+   instruction above the preview carries the guidance and the face stays clear. */
+#biometricModal #bioFaceCameraBox[data-phase="starting"] #bioFaceStatusPill {
+    top: 50%;
+    bottom: auto;
+    max-width: 42%;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    transform: translate(-50%, -50%);
+}
+#biometricModal #bioFaceCameraBox[data-phase="starting"] #bioFaceOvalGuide {
+    width: auto;
+    height: 86%;
+    aspect-ratio: 1 / 1.28;
+}
+#biometricModal #bioFaceCameraBox[data-phase="live"] #bioFaceStatusPill { display: none; }
+
+#biometricModal[data-auth-view="face"] .bio-modal-actions {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
 }
 
 #biometricModal .bio-face-confirm-text { color: #c7e8d4; font-size: 11px; }
@@ -1505,7 +1546,7 @@ html.oc-vh-locked body.biometric-flow-page {
     #biometricModal .bio-auth-visual { display: none; }
     #biometricModal .bio-dialog-heading { gap: 2px 11px; }
     #biometricModal .bio-modal-desc { margin: 12px 0 16px; }
-    #biometricModal .bio-login-camera-box { max-width: min(372px, 90vw); height: auto; aspect-ratio: 4 / 5; }
+    #biometricModal .bio-login-camera-box { --camera-stage-h: clamp(300px, 50svh, 420px); }
 }
 
 @media (max-width: 380px) {
