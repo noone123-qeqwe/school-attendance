@@ -12,12 +12,14 @@ return [
     'reference_cache_ttl' => max(0, (int) env('FACE_MATCH_REFERENCE_CACHE_TTL', 86400)),
     'attendance_enabled' => (bool) env('FACE_ATTENDANCE_LIVENESS_ENABLED', false),
     'attendance_pad_threshold' => env('FACE_ATTENDANCE_PAD_THRESHOLD', 0.90),
-    // Temporary test of candidate anti-spoof models. Scores are recorded for these user IDs
-    // until this date and never affect a face check. Remove once a model has been chosen.
-    'shadow_models' => [
+    // MiniFASNet anti-spoof models. For these user IDs both must pass attendance_pad_threshold,
+    // in place of attendance_pad_model. An empty list turns them off.
+    'context_pad_user_ids' => env('FACE_CONTEXT_PAD_USER_IDS', '2'),
+    'context_pad_models' => [
         'v2' => env('FACE_SHADOW_MODEL_V2', '/opt/face-models/minifasnet-v2.onnx'),
         'v1se' => env('FACE_SHADOW_MODEL_V1SE', '/opt/face-models/minifasnet-v1se.onnx'),
     ],
+    // Scores of every model are recorded for these user IDs until this date.
     'shadow_user_ids' => env('FACE_SHADOW_USER_IDS', '2'),
     'shadow_until' => env('FACE_SHADOW_UNTIL', '2027-01-06'),
     'threshold' => (function () {

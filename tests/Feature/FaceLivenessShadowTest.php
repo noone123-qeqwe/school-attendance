@@ -44,7 +44,7 @@ class FaceLivenessShadowTest extends TestCase
     private function enableFor(User $user): void
     {
         config([
-            'face_match.shadow_models' => ['v2' => __FILE__, 'v1se' => __FILE__],
+            'face_match.context_pad_models' => ['v2' => __FILE__, 'v1se' => __FILE__],
             'face_match.shadow_user_ids' => (string) $user->id,
             'face_match.shadow_until' => now()->addDay()->toDateString(),
         ]);
@@ -126,7 +126,7 @@ class FaceLivenessShadowTest extends TestCase
         $this->assertFalse($shadow->enabledFor($listed));
 
         $this->enableFor($listed);
-        config(['face_match.shadow_models' => ['v2' => __FILE__, 'v1se' => '/missing.onnx']]);
+        config(['face_match.context_pad_models' => ['v2' => __FILE__, 'v1se' => '/missing.onnx']]);
         $this->assertFalse($shadow->enabledFor($listed));
     }
 }

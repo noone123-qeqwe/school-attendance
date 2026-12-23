@@ -29,6 +29,12 @@ try:
 except ImportError:
     np = None  # Allows unit tests stubbing only cv2 to import pure scoring helpers.
 
+# After the OpenCV check above, which must fail closed first.
+if __package__:
+    from .face_context_liveness import ContextPad, valid_models
+else:
+    from face_context_liveness import ContextPad, valid_models
+
 _PAD_MEAN = np.array((151.2405, 119.5950, 107.8395), dtype=np.float32) if np is not None else (151.2405, 119.5950, 107.8395)
 _PAD_INV_STD = (
     np.array((1.0 / 63.0105, 1.0 / 56.4570, 1.0 / 55.0035), dtype=np.float32)
@@ -170,7 +176,7 @@ class MatcherRuntime:
         self._recognizer_sig = None
         self._pad = None
         self._pad_sig = None
-        self._shadow = {}
+        self._context_nets = {}
         self._last_used = 0.0
         self._cpu_tuning_signature = None
 
@@ -204,13 +210,12 @@ class MatcherRuntime:
         self.touch()
         return self._pad
 
-    def shadow(self, path):
-        """Candidate models that are only being measured. No check reads their scores."""
+    def context_net(self, path):
         sig = _file_signature(path)
-        if path not in self._shadow or self._shadow[path][0] != sig:
-            self._shadow[path] = (sig, cv2.dnn.readNetFromONNX(path))
+        if path not in self._context_nets or self._context_nets[path][0] != sig:
+            self._context_nets[path] = (sig, cv2.dnn.readNetFromONNX(path))
         self.touch()
-        return self._shadow[path][1]
+        return self._context_nets[path][1]
 
     def tune_cpu(self, detector_path, recognizer_path, pad_path):
         """Calibrate only synthetic inputs, once per loaded model set."""
@@ -257,7 +262,7 @@ class MatcherRuntime:
         self._recognizer_sig = None
         self._pad = None
         self._pad_sig = None
-        self._shadow = {}
+        self._context_nets = {}
         self._cpu_tuning_signature = None
         if had_models:
             gc.collect()
@@ -845,7 +850,7 @@ def _score_single_pad_crop(pad_crop_128, pad):
 
 
 @timed_stage("quality")
-def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast_max_side=None, return_native_dim=False):
+def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast_max_side=None, return_native_dim=False, make_pad_crops=None):
     """Phase 1: detect, validate quality & pose, and return compact PAD/aligned crops."""
     image = _decode_image(source, "LIVE")
     face, width, height = detect_primary_face(
@@ -888,7 +893,7 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
 
     pose = _check_landmark_geometry(face, x, y, w, h, "LIVE")
 
-    pad_crop = _pad_crops(image, x, y, w, h, width, height)
+    pad_crop = (make_pad_crops or _pad_crops)(image, x, y, w, h, width, height)
     aligned = recognizer.alignCrop(image, face)
     thumb = cv2.resize(gray, (32, 32)).astype("float32")
     if return_native_dim:
@@ -1370,11 +1375,11 @@ _MOTION_PAIRS = 2
 
 
 @timed_stage("quality")
-def _frontal_frame(source, detector, recognizer, state):
+def _frontal_frame(source, detector, recognizer, state, **inspect_options):
     # Do not downsample to the 320px shortcut. YuNet's five points drive both
     # the pose gate and the full SFace alignment on the original camera image.
     inspected = inspect_attendance_frame(
-        source, detector, recognizer, size_state=state, return_native_dim=True
+        source, detector, recognizer, size_state=state, return_native_dim=True, **inspect_options
     )
     if len(inspected) == 6:
         pose, box, pad_crop, aligned, _, native_dim = inspected
@@ -1556,11 +1561,13 @@ def _checked_feature(recognizer, aligned):
 
 
 def _frontal_sample(source, detector, recognizer, state, pad, pad_threshold, enforce_full_threshold=True):
-    pose, box, crop, aligned, gray, focus = _frontal_frame(source, detector, recognizer, state)
+    context = isinstance(pad, ContextPad)
+    options = {"make_pad_crops": pad.crops} if context else {}
+    pose, box, crop, aligned, gray, focus = _frontal_frame(source, detector, recognizer, state, **options)
     severe_glare, moderate_glare = _has_specular_eye_glare(gray, aligned)
     if severe_glare:
         raise ValueError("LIVE_FACE_GLARE")
-    score = _score_pad_crop(crop, pad)
+    score = pad.score(crop) if context else _score_pad_crop(crop, pad)
     min_frame_pad = pad_threshold if enforce_full_threshold else max(0.5, pad_threshold - 0.12)
     if score < min_frame_pad:
         if moderate_glare and score >= 0.35:
@@ -1612,7 +1619,13 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
         raise ValueError("LIVENESS_FAILED")
     detector, state = runtime.detector(req["detector_model"])
     recognizer = runtime.recognizer(req["recognizer_model"])
-    pad = runtime.pad(req["pad_model"])
+    context_models = req.get("pad_context_models")
+    if context_models is None:
+        pad = runtime.pad(req["pad_model"])
+    elif valid_models(context_models):
+        pad = ContextPad({name: runtime.context_net(path) for name, path in context_models.items()})
+    else:
+        raise RuntimeError("Invalid context model configuration")
     samples = []
     for i in sorted(indices):
         if i in pre:

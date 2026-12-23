@@ -3435,7 +3435,7 @@ class QrAttendanceController extends Controller
 
         $challengeId = (string) $request->input('face_challenge');
         $store = app(\App\Services\FaceChallengeChunkStore::class);
-        $extracted = app(LiveProfileFaceMatcher::class)->extractAttendanceChunk($rawMap, $info['poses']);
+        $extracted = app(LiveProfileFaceMatcher::class)->extractAttendanceChunk($user, $rawMap, $info['poses']);
         if (($extracted['ok'] ?? false) !== true) {
             return response()->json([
                 'ok' => false,

@@ -237,7 +237,20 @@ MiniFASNetV2 and MiniFASNetV1SE (Apache-2.0) were tested as replacements and not
 
 Limits: one person, two screenshots with the guide drawn over them rather than original frames, and mostly simulated fakes. The simulated print is close to a soft, low-contrast real picture, so it cannot settle how the models treat real prints. Choosing a model or limit needs original frames from several consenting people, and real photos and screens held up to the same cameras.
 
-**Scores-only test.** `FaceLivenessShadow` runs both MiniFASNet models on real sign-in frames for the accounts in `face_match.shadow_user_ids`, until `face_match.shadow_until`. It runs after the response is sent, stores numbers only (`activity_log`, `face-liveness-test`) and no face check reads them. MN3, its 0.90 limit and the attempt limits still decide. Frames MN3 accepted early are scored in their own `early` entry. Remove the service, `scripts/face_shadow_liveness.py`, the settings and the Dockerfile step once a model has been chosen.
+**Real camera results.** `FaceLivenessShadow` recorded every model's score on original sign-in frames for one consenting account. Each cell is the range over the scan's frames; the pair column is the lower of the two MiniFASNet scores.
+
+| Scan | MN3 | MiniFASNet pair | All frames at 0.90 |
+| --- | ---: | ---: | --- |
+| Real face, phone, 13:16:08 | 0.001-0.002 | 0.24-0.73 | no |
+| Real face, phone, 13:16:17 | 0.001 | 0.61-0.89 | no |
+| Real face, phone, 13:16:35 | 0.000-0.001 | 1.00 | yes |
+| Real face, phone, 13:16:51 | 0.001 | 0.92-0.97 | yes |
+| Real face, phone, 13:17:11 | 0.000-0.001 | 0.96-0.98 | yes |
+| Photo held to a computer camera, 4 scans | 0.03-0.93 | 0.00-0.09 | no |
+
+**In use for listed accounts.** Accounts in `face_match.context_pad_user_ids` are checked by the MiniFASNet pair instead of MN3 at sign-in and face check-in. Both models must reach the same 0.90 limit, and the same early and final rules apply. Everyone else, all face registration and Peer Snap still use MN3. If the model files are missing, listed accounts fall back to MN3. An empty list turns the pair off.
+
+Limits: one person, one phone for the real scans, and one photo setup on a different camera for the fakes. Not yet tested: a photo or video shown to the phone's own camera, a print, a real face on a computer camera, and other people. Test those before listing more accounts. Two of the five real scans still fail; distance to the camera did not explain it. Score recording stops at `face_match.shadow_until`; then remove `FaceLivenessShadow` and `scripts/face_shadow_liveness.py`.
 
 ### Capture checks, 23 December 2026
 

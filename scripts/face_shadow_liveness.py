@@ -3,33 +3,8 @@
 import math
 
 import cv2
-import numpy as np
 
-# Crop size around the face that each MiniFASNet model was trained with.
-SCALES = {"v2": 2.7, "v1se": 4.0}
-_INPUT = 80
-
-
-def context_crop(image, box, scale):
-    """The authors' crop: the face and its surroundings, moved back inside the picture at the edges."""
-    height, width = image.shape[:2]
-    x, y, w, h = box
-    scale = min((height - 1) / h, (width - 1) / w, scale)
-    new_w, new_h = w * scale, h * scale
-    left = min(max(0.0, x + w / 2 - new_w / 2), max(0.0, width - 1 - new_w))
-    top = min(max(0.0, y + h / 2 - new_h / 2), max(0.0, height - 1 - new_h))
-    return image[int(top):int(top + new_h) + 1, int(left):int(left + new_w) + 1]
-
-
-def real_score(net, crop):
-    # The models take raw 0-255 BGR values. Class 1 is a real face.
-    pixels = cv2.resize(crop, (_INPUT, _INPUT)).astype(np.float32)
-    net.setInput(pixels.transpose(2, 0, 1)[None])
-    logits = net.forward().reshape(-1)
-    if len(logits) != 3 or not np.isfinite(logits).all():
-        raise RuntimeError("Invalid candidate model output")
-    odds = np.exp(logits - logits.max())
-    return float(odds[1] / odds.sum())
+from face_context_liveness import SCALES, context_crop, real_score, valid_models
 
 
 def score_frame(m, source, detector, state, pad, nets):
@@ -56,11 +31,11 @@ def run(req, runtime, m):
     frames = req.get("frames_by_index")
     models = req.get("shadow_models")
     if (not isinstance(frames, dict) or not 1 <= len(frames) <= 5
-            or not isinstance(models, dict) or set(models) != set(SCALES)):
+            or not valid_models(models)):
         return {"ok": False, "code": "MATCHER_UNAVAILABLE"}, 2
     detector, state = runtime.detector(req["detector_model"])
     pad = runtime.pad(req["pad_model"])
-    nets = {name: runtime.shadow(models[name]) for name in SCALES}
+    nets = {name: runtime.context_net(models[name]) for name in SCALES}
     scores = {}
     for index, encoded in frames.items():
         try:

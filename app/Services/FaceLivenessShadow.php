@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 
 /**
- * Temporary test of candidate anti-spoof models on real sign-in frames.
+ * Temporary record of how each anti-spoof model scores real sign-in frames.
  *
  * Runs after the response has been sent, for listed accounts only, and records
  * numbers only. Frames are never stored, and no face check reads these scores.
@@ -36,12 +36,11 @@ class FaceLivenessShadow
     {
         $ids = array_map('trim', explode(',', (string) config('face_match.shadow_user_ids')));
         $until = (string) config('face_match.shadow_until');
-        $models = (array) config('face_match.shadow_models');
+        $models = (array) config('face_match.context_pad_models');
 
         return in_array((string) $user->getKey(), $ids, true)
             && $until !== '' && now()->lte(Carbon::parse($until)->endOfDay())
-            && $models !== []
-            && array_filter($models, static fn ($path): bool => !is_string($path) || !is_readable($path)) === [];
+            && LiveProfileFaceMatcher::contextModelsReadable($models);
     }
 
     private function record(User $user, array $frames, string $attempt, string $stage, string $outcome): void
@@ -62,7 +61,7 @@ class FaceLivenessShadow
                 'mode' => 'shadow_liveness',
                 'detector_model' => (string) config('face_match.detector_model'),
                 'pad_model' => (string) config('face_match.attendance_pad_model'),
-                'shadow_models' => (array) config('face_match.shadow_models'),
+                'shadow_models' => (array) config('face_match.context_pad_models'),
                 'frames_by_index' => $encoded,
             ], self::TIMEOUT_SECONDS);
 

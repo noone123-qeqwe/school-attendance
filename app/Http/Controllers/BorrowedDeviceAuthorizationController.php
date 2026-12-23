@@ -133,7 +133,7 @@ class BorrowedDeviceAuthorizationController extends Controller
             $rawMap[$k] = $v;
         }
 
-        $extracted = app(LiveProfileFaceMatcher::class)->extractAttendanceChunk($rawMap, $info['poses']);
+        $extracted = app(LiveProfileFaceMatcher::class)->extractAttendanceChunk($user, $rawMap, $info['poses']);
         if (($extracted['ok'] ?? false) !== true) {
             return $this->json([
                 'ok' => false,

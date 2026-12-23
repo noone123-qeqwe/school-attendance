@@ -31,6 +31,34 @@ class LiveProfileFaceMatcher
             && is_readable(config('face_match.recognizer_model'));
     }
 
+    /**
+     * MN3 checks everyone. Listed accounts are checked by the MiniFASNet pair instead, at the same limit.
+     * If a listed account's models are missing, MN3 still checks it.
+     *
+     * @return array<string, mixed>
+     */
+    private function padPayload(User $user): array
+    {
+        $payload = [
+            'pad_model' => (string) config('face_match.attendance_pad_model'),
+            'pad_threshold' => (float) config('face_match.attendance_pad_threshold'),
+        ];
+        $ids = array_map('trim', explode(',', (string) config('face_match.context_pad_user_ids')));
+        $models = (array) config('face_match.context_pad_models');
+        if (in_array((string) $user->getKey(), $ids, true) && self::contextModelsReadable($models)) {
+            $payload['pad_context_models'] = $models;
+        }
+
+        return $payload;
+    }
+
+    /** @param array<mixed> $models */
+    public static function contextModelsReadable(array $models): bool
+    {
+        return $models !== []
+            && array_filter($models, static fn ($path): bool => !is_string($path) || !is_readable($path)) === [];
+    }
+
     public function verifyAttendance(User $user, array $frames, array $poses): array
     {
         if (count($frames) !== FaceAttendanceChallenge::FRAME_COUNT || $poses !== array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front')) {
@@ -51,7 +79,7 @@ class LiveProfileFaceMatcher
      * @param list<string> $poses
      * @return array<string, mixed>
      */
-    public function extractAttendanceChunk(array $rawFramesByIndex, array $poses): array
+    public function extractAttendanceChunk(User $user, array $rawFramesByIndex, array $poses): array
     {
         if ($poses !== array_fill(0, FaceAttendanceChallenge::FRAME_COUNT, 'front')
             || !$this->attendanceReady() || $rawFramesByIndex === [] || count($rawFramesByIndex) > 3) {
@@ -77,11 +105,9 @@ class LiveProfileFaceMatcher
             'threshold' => (float) config('face_match.threshold'),
             'detector_model' => (string) config('face_match.detector_model'),
             'recognizer_model' => (string) config('face_match.recognizer_model'),
-            'pad_model' => (string) config('face_match.attendance_pad_model'),
-            'pad_threshold' => (float) config('face_match.attendance_pad_threshold'),
             'poses' => array_values($poses),
             'frames_by_index' => $framesB64,
-        ];
+        ] + $this->padPayload($user);
 
         $result = app(FaceMatcherProcess::class)->run($payload, 18);
         if (!is_array($result)) {
@@ -162,11 +188,9 @@ class LiveProfileFaceMatcher
                 'recognizer_model' => (string) config('face_match.recognizer_model'),
                 'threshold' => (float) $threshold,
                 'poses' => array_values($poses),
-                'pad_model' => (string) config('face_match.attendance_pad_model'),
-                'pad_threshold' => (float) config('face_match.attendance_pad_threshold'),
                 'frames_by_index' => $framesB64,
                 'precomputed_samples' => $precomputed,
-            ];
+            ] + $this->padPayload($user);
             if ($cachedEmbeddings !== null) {
                 $payload['reference_embeddings'] = $cachedEmbeddings;
                 $payload['enrolled_reference_count'] = $gallery['enrolled'];
@@ -255,8 +279,7 @@ class LiveProfileFaceMatcher
             ];
             if ($cameraOnly) {
                 $payload['poses'] = array_values($poses);
-                $payload['pad_model'] = (string) config('face_match.attendance_pad_model');
-                $payload['pad_threshold'] = (float) config('face_match.attendance_pad_threshold');
+                $payload += $this->padPayload($user);
             }
             if ($cachedEmbeddings !== null) {
                 $payload['reference_embeddings'] = $cachedEmbeddings;

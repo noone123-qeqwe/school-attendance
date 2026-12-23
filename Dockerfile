@@ -43,14 +43,14 @@ RUN mkdir -p /opt/face-models \
     && curl -fsSL --retry 3 -o /tmp/attendance-face-assets/face-landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task \
     && echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  /tmp/attendance-face-assets/face-landmarker.task' | sha256sum -c -
 
-# Candidate anti-spoof models, only measured (config/face_match.php, shadow_models).
-# A failed download skips the test. It must not block a deploy.
+# MiniFASNet anti-spoof models for listed accounts (config/face_match.php, context_pad_models).
+# Without them those accounts are checked by MN3, so a failed download must not block a deploy.
 RUN (curl -fsSL --retry 3 -o /opt/face-models/minifasnet-v2.onnx https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/MiniFASNetV2.onnx \
     && curl -fsSL --retry 3 -o /opt/face-models/minifasnet-v1se.onnx https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/MiniFASNetV1SE.onnx \
     && echo 'b32929adc2d9c34b9486f8c4c7bc97c1b69bc0ea9befefc380e4faae4e463907  /opt/face-models/minifasnet-v2.onnx' | sha256sum -c - \
     && echo 'ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676  /opt/face-models/minifasnet-v1se.onnx' | sha256sum -c - \
     && curl -fsSL --retry 3 -o /opt/face-models/MINIFASNET-LICENSE https://raw.githubusercontent.com/yakhyo/face-anti-spoofing/main/LICENSE) \
-    || (rm -f /opt/face-models/minifasnet-*.onnx && echo 'Candidate anti-spoof models skipped')
+    || (rm -f /opt/face-models/minifasnet-*.onnx && echo 'MiniFASNet models skipped')
 
 # Install and configure PHP extensions
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
