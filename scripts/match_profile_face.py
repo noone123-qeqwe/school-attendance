@@ -1352,6 +1352,9 @@ def _extract_sources(req, b64_key, path_key, kind):
 
 _FRONTAL_COUNT = 5
 _ENROLL_COUNT = 3
+# Every sample belongs to at least two compared pairs, so real movement in any one
+# of them shows up twice. A single pair above the limit is usually tracking error.
+_MOTION_PAIRS = 2
 
 
 @timed_stage("quality")
@@ -1487,7 +1490,17 @@ def check_frontal_sequence(samples):
     previous = None
     anchor = samples[0][4]
     tracked = 0
-    evidence = False
+    confirmed = 0
+
+    def corroborates(first, second, change):
+        # A shifted still with auto-exposure variation produced >.20 px of
+        # apparent flow. The same pair must clear both checks. Never use
+        # corrected pixels for PAD, SFace, or to rescue a weak pair.
+        if change < .20 or confirmed >= _MOTION_PAIRS:
+            return False
+        corrected = _exposure_matched_motion(first, second)
+        return corrected is not None and math.isfinite(corrected) and corrected >= .20
+
     for i, (pose, box, _, _, gray, _) in enumerate(samples):
         if previous is not None:
             if math.hypot(box[0] - previous[0], box[1] - previous[1]) > .16 or max(
@@ -1498,27 +1511,20 @@ def check_frontal_sequence(samples):
             change = _local_motion(anchor, gray)
             if change is not None and math.isfinite(change):
                 tracked += 1
-                # A shifted still with auto-exposure variation produced >.20 px
-                # of apparent flow. The same pair must clear both checks. Never
-                # use corrected pixels for PAD, SFace, or to rescue a weak pair.
-                if change >= .20 and not evidence:
-                    corrected = _exposure_matched_motion(anchor, gray)
-                    evidence = corrected is not None and math.isfinite(corrected) and corrected >= .20
+                confirmed += corroborates(anchor, gray, change)
         previous = box
     # If anchor comparisons were inconclusive (e.g. blink/nod occurred between frames 1 and 2
     # or frame 0 had brief lens glare), check consecutive non-anchor pairs under the exact same veto.
-    if not evidence and len(samples) >= 3:
+    if confirmed < _MOTION_PAIRS and len(samples) >= 3:
         for i in range(2, len(samples)):
             prev_gray, gray = samples[i - 1][4], samples[i][4]
             change = _local_motion(prev_gray, gray)
             if change is not None and math.isfinite(change):
                 tracked += 1
-                if change >= .20 and not evidence:
-                    corrected = _exposure_matched_motion(prev_gray, gray)
-                    evidence = corrected is not None and math.isfinite(corrected) and corrected >= .20
+                confirmed += corroborates(prev_gray, gray, change)
     # Static, translated test portraits had residuals up to 0.17px. Insufficient
     # evidence is uncertain, even if all individual MN3 scores are high.
-    if tracked < (len(samples) // 2) or not evidence:
+    if tracked < (len(samples) // 2) or confirmed < _MOTION_PAIRS:
         raise ValueError("LIVENESS_UNCERTAIN")
 
 
@@ -1655,7 +1661,15 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     out = build_result(code == "MATCH", code, score, count, liveness_passed=True)
     if emitted is not None:
         out["computed_reference_embeddings"] = emitted
-    if mode != "peer_snap" and code == "MATCH" and score >= max(0.52, cutoff + 0.14):
+    # A recent look may join the references only if it strongly matches the enrolled
+    # scan itself. Matching an earlier recent look is not enough, or the references
+    # could walk away from the enrolled person one sign-in at a time.
+    enrolled_count = req.get("enrolled_reference_count", len(references) if emitted is not None else 1)
+    if not isinstance(enrolled_count, int) or not 1 <= enrolled_count <= len(references):
+        raise RuntimeError("Invalid enrolled reference count")
+    refresh_cutoff = max(0.52, cutoff + 0.14)
+    if mode != "peer_snap" and code == "MATCH" and score >= refresh_cutoff and all(
+            best_reference_score(references[:enrolled_count], f, recognizer) >= refresh_cutoff for f in features):
         best_live = max(range(count), key=lambda i: float(samples[i][5]) if samples[i][5] is not None else -1.0)
         out["adaptive_live_embedding"] = encode_embedding(features[best_live])
     return out

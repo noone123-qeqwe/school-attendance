@@ -472,4 +472,43 @@ class BiometricFaceUpgradeTest extends TestCase
             ])->assertStatus(504)
             ->assertJsonPath('error_code', BiometricErrorCode::LIVENESS_NETWORK_TIMEOUT);
     }
+
+    public function test_replacing_a_face_needs_the_password_and_records_whether_the_person_looks_the_same(): void
+    {
+        config([
+            'biometric.face_provider' => 'local_live',
+            'face_match.detector_model' => __FILE__,
+            'face_match.recognizer_model' => __FILE__,
+            'face_match.attendance_pad_model' => __FILE__,
+        ]);
+        $student = $this->createStudent('2026-7710');
+        $this->actingAs($student)->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());
+        $embedding = static function (int $axis): string {
+            $values = array_fill(0, 128, 0.0);
+            $values[$axis] = 1.0;
+            return base64_encode(pack('g*', ...$values));
+        };
+        $ready = fn (int $axis): array => ['valid' => true, 'code' => 'PROFILE_READY', 'liveness_passed' => true,
+            'frame_count' => 3, 'reference_index' => 0, 'computed_reference_embeddings' => array_fill(0, 3, $embedding($axis))];
+        $this->mock(FaceMatcherProcess::class)->shouldReceive('run')->times(3)
+            ->andReturn($ready(0), $ready(0), $ready(5));
+        $consent = ['consent_accepted' => true, 'adult_confirmed' => true, 'replace_existing' => true];
+
+        $this->postJson(route('biometrics.face.enroll.session'), $consent)->assertUnprocessable()
+            ->assertSee('Confirm your account password');
+
+        foreach ([null, true, false] as $round => $expected) {
+            $this->travel(5)->seconds();
+            $token = $this->confirmBiometricAction('profile.face.start', 'StudentPass123!');
+            $session = $this->withHeaders(['X-Biometric-Authorization' => $token])
+                ->postJson(route('biometrics.face.enroll.session'), $consent)->assertOk()->json('session_id');
+            $frames = array_map(fn (int $i) => UploadedFile::fake()->image("r$round$i.jpg", 300 + 3 * $round + $i, 240), [0, 1, 2]);
+            $this->withHeaders(['X-Biometric-Authorization' => $token])
+                ->postJson(route('biometrics.face.enroll.complete'), ['session_id' => $session, 'face_images' => $frames])
+                ->assertOk();
+            $log = \Spatie\Activitylog\Models\Activity::where('log_name', 'biometric')->latest('id')->first();
+            $this->assertSame('Updated live camera face enrollment', $log->description);
+            $this->assertSame($expected, $log->properties['matches_previous_face']);
+        }
+    }
 }

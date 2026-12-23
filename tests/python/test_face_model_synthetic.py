@@ -115,6 +115,39 @@ class SyntheticFaceModelTests(unittest.TestCase):
         self.assertFalse(result.get("ok", False))
         self.assertIn(result.get("code"), ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN"))
 
+    def feature(self, image):
+        sample = matcher._frontal_frame(self.encoded(image), self.detector, self.recognizer, self.state)
+        return matcher._checked_feature(self.recognizer, sample[3])
+
+    def test_changed_look_keeps_matching_the_enrolled_drawing_at_the_normal_cutoff(self):
+        from synthetic_face_fixture import change_look
+        plain = self.feature(self.image)
+        with_glasses = self.feature(change_look(self.image, "glasses"))
+        for look in ("beard", "fringe", "long hair", "glasses", "beard glasses", "fringe glasses"):
+            with self.subTest(look=look):
+                changed = self.feature(change_look(self.image, look))
+                for enrolled in (plain, with_glasses):
+                    self.assertGreaterEqual(
+                        matcher.best_reference_score([enrolled], changed, self.recognizer), .363 + .025)
+
+    def test_poor_cameras_and_light_keep_matching_the_enrolled_drawing(self):
+        cv, np = matcher.cv2, matcher.np
+        rng = np.random.default_rng(3)
+        def light(scale):
+            return np.clip(self.image * scale, 0, 255)
+        def grain(image, amount):
+            return np.clip(image + rng.normal(0, amount, image.shape), 0, 255).astype("uint8")
+        shade = np.linspace(.35, 1.1, 640)[None, :, None]
+        small = cv.resize(cv.resize(self.image, (320, 320), interpolation=cv.INTER_AREA), (640, 640))
+        conditions = {"dark and grainy": grain(light(.4), 6), "bright": light(1.12).astype("uint8"),
+                      "light from one side": light(shade).astype("uint8"), "grainy": grain(self.image, 12),
+                      "low resolution": small, "slight motion blur": cv.blur(self.image, (5, 1))}
+        enrolled = self.feature(self.image)
+        for name, image in conditions.items():
+            with self.subTest(condition=name):
+                self.assertGreaterEqual(
+                    matcher.best_reference_score([enrolled], self.feature(image), self.recognizer), .363 + .025)
+
     def test_real_liveness_model_rejects_the_drawing(self):
         image = base64.b64encode(self.encoded(self.image)).decode("ascii")
         request = dict(self.models, mode="extract_samples", poses=["front"] * 5,

@@ -51,6 +51,24 @@ class FaceEnrollmentManagementDisplayTest extends TestCase
             ->assertSee('December 17, 2026');
     }
 
+    public function test_repeated_live_mismatches_suggest_an_update_until_the_face_is_registered_again(): void
+    {
+        $student = $this->student('face-changed@example.test', '2766110');
+        $this->saveCameraPhoto($student, 'old-look', '2026-12-10 11:00:00');
+        $advisor = app(\App\Services\FaceEnrollmentAdvisor::class);
+        $version = app(\App\Services\FaceReferenceEmbeddingCache::class)->metadata($student->id, true)['version'];
+        $advisor->recordMismatch($student->id, $version);
+        $advisor->recordMismatch($student->id, $version);
+        $this->actingAs($student)->get(route('settings.biometrics.face'))->assertDontSee('If your look has changed');
+
+        $advisor->recordMismatch($student->id, $version);
+        $this->get(route('settings.biometrics.face'))->assertOk()->assertSee('If your look has changed')
+            ->assertSee('change your password');
+
+        DB::table('profile_face_photos')->where('user_id', $student->id)->update(['updated_at' => '2026-12-20 11:00:00']);
+        $this->get(route('settings.biometrics.face'))->assertOk()->assertDontSee('If your look has changed');
+    }
+
     public function test_enrollment_photo_is_bound_to_the_signed_in_student(): void
     {
         $first = $this->student('face-first@example.test', '2766103');

@@ -86,6 +86,9 @@
                         <span class="bio-enrollment-date" id="faceEnrollmentDateValue">Verified</span>
                     @endif
                     @if($faceEnrollmentAvailable)
+                        @if($biometricFaceStatus['update_suggested'] ?? false)
+                            <p>Recent face checks didn’t match this scan. If your look has changed, scan again below. If those checks weren’t you, change your password.</p>
+                        @endif
                         <p>Your current scan stays active until we verify its replacement.</p>
                     @endif
                 @else

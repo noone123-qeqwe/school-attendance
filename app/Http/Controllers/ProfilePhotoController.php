@@ -160,6 +160,7 @@ class ProfilePhotoController extends Controller
                 if ($student->isStudent() && !$ticket['approved']) {
                     $consent->update($student, $student, 'adult_student');
                 }
+                $matchesPrevious = $cache->matchesCurrentEnrollment((int) $student->id, $quality['embeddings'] ?? null);
                 $photos->saveCameraEnrollment($student, $jpeg);
                 $meta = $cache->metadata((int) $student->id, true);
                 $templateCiphertext = (is_array($meta) && is_array($quality['embeddings'] ?? null))
@@ -190,6 +191,7 @@ class ProfilePhotoController extends Controller
                     ->update(['revoked_at' => null, 'consented_at' => now()]);
                 activity('biometric')->causedBy($student)->withProperties([
                     'consent' => true, 'notice_version' => FaceAttendanceConsent::NOTICE_VERSION,
+                    'matches_previous_face' => $matchesPrevious,
                 ])->log('Updated frontal camera face enrollment');
 
                 return $meta;

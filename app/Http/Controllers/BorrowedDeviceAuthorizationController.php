@@ -300,7 +300,9 @@ class BorrowedDeviceAuthorizationController extends Controller
                 return $this->json([
                     'success' => false,
                     'code' => $code,
-                    'message' => $this->friendlyFaceFailure($code, (string) ($result['message'] ?? '')),
+                    'message' => ($result['enrollment_update_suggested'] ?? false) === true
+                        ? (string) $result['message']
+                        : $this->friendlyFaceFailure($code, (string) ($result['message'] ?? '')),
                 ], $status);
             }
 

@@ -300,12 +300,33 @@ class FrontalMatcherTests(unittest.TestCase):
     def test_consecutive_pair_fallback_accepts_blink_between_frames_1_and_2(self):
         samples = [
             ((0., .55), (.5, .5, .4, .5), .98, None, m.cv2.cvtColor(self.images[i], m.cv2.COLOR_BGR2GRAY), 50.0)
-            for i in range(3)
+            for i in range(5)
         ]
-        # Anchor pairs (0,1) and (0,2) yield <0.20, while pair (1,2) shows real non-planar blink motion (0.45).
-        with patch.object(m, "_local_motion", side_effect=[0.12, 0.14, 0.45]), \
+        # Glare on frame 0 hides it from tracking. A blink in frame 2 still shows in both of its other pairs.
+        with patch.object(m, "_local_motion", side_effect=[None, None, None, None, 0.45, 0.41, 0.03]), \
              patch.object(m, "_exposure_matched_motion", return_value=0.42):
             m.check_frontal_sequence(samples)
+
+    def test_one_pair_above_the_motion_limit_is_not_corroborated_evidence(self):
+        for count, readings in [(5, [.05, .26, .08, .07, .1, .12, .09]), (3, [.12, .14, .45])]:
+            samples = [((0., .55), (.5, .5, .4, .5), .98, None, self.images[i][:, :, 0], 50.) for i in range(count)]
+            with patch.object(m, "_local_motion", side_effect=readings), \
+                 patch.object(m, "_exposure_matched_motion", return_value=.42), \
+                 self.assertRaisesRegex(ValueError, "LIVENESS_UNCERTAIN"):
+                m.check_frontal_sequence(samples)
+
+    def test_recent_look_must_match_the_enrolled_scan_not_an_earlier_recent_look(self):
+        enrolled, recent, live = (m.np.full((1, 128), v, dtype="float32") for v in (1., 2., 3.))
+        self.rec.feature.return_value = live
+        req = dict(self.req, reference_embeddings=[m.encode_embedding(v) for v in (enrolled, recent)],
+                   enrolled_reference_count=1)
+        for own_score, refreshed in [(.45, False), (.80, True)]:
+            self.rec.match.side_effect = lambda a, b, _: own_score if a[0, 0] == 1 else .95
+            out = self.execute(req)
+            self.assertTrue(out["match"])
+            self.assertEqual("adaptive_live_embedding" in out, refreshed)
+        for bad in (0, 3, "1"):
+            self.assertEqual(self.execute(dict(req, enrolled_reference_count=bad))["code"], "MATCHER_UNAVAILABLE")
 
     def test_low_light_detection_focus_pad_and_haircut_lighting_normalization(self):
         # 1. Haircut/background invariance: outer top crown (dark bangs vs bright buzz-cut wall)

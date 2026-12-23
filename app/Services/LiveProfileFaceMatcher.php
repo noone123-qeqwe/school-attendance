@@ -117,7 +117,8 @@ class LiveProfileFaceMatcher
         if ($meta === null) {
             return $this->failure('NO_PROFILE_PHOTO');
         }
-        $cachedEmbeddings = $this->resolveCachedOrPersistedEmbeddings((int) $user->id, $meta, true, $embeddingCache);
+        $gallery = $this->resolveCachedOrPersistedEmbeddings((int) $user->id, $meta, true, $embeddingCache);
+        $cachedEmbeddings = $gallery['embeddings'] ?? null;
         $references = [];
         if ($cachedEmbeddings === null) {
             $references = app(ProfileFacePhotoService::class)->cameraReferences($user);
@@ -168,6 +169,7 @@ class LiveProfileFaceMatcher
             ];
             if ($cachedEmbeddings !== null) {
                 $payload['reference_embeddings'] = $cachedEmbeddings;
+                $payload['enrolled_reference_count'] = $gallery['enrolled'];
             } else {
                 $payload['references_b64'] = array_map('base64_encode', $references);
                 $payload['emit_reference_embeddings'] = true;
@@ -184,7 +186,7 @@ class LiveProfileFaceMatcher
                 $embeddingCache,
                 (int) $user->id,
                 $meta,
-                $cachedEmbeddings
+                $gallery
             );
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
@@ -201,7 +203,8 @@ class LiveProfileFaceMatcher
             || $meta['source_path'] === 'camera-face-enrollment'
             || hash_equals($meta['source_path'], (string) $user->profile_image)
         );
-        $cachedEmbeddings = $this->resolveCachedOrPersistedEmbeddings((int) $user->id, $meta, $cacheEligible, $embeddingCache);
+        $gallery = $this->resolveCachedOrPersistedEmbeddings((int) $user->id, $meta, $cacheEligible, $embeddingCache);
+        $cachedEmbeddings = $gallery['embeddings'] ?? null;
         $references = [];
 
         if ($cachedEmbeddings === null) {
@@ -257,6 +260,7 @@ class LiveProfileFaceMatcher
             }
             if ($cachedEmbeddings !== null) {
                 $payload['reference_embeddings'] = $cachedEmbeddings;
+                $payload['enrolled_reference_count'] = $gallery['enrolled'];
             } else {
                 $payload['references_b64'] = array_map('base64_encode', $references);
                 if ($cacheEligible) {
@@ -275,7 +279,7 @@ class LiveProfileFaceMatcher
                 $embeddingCache,
                 (int) $user->id,
                 $cacheEligible ? $meta : null,
-                $cachedEmbeddings
+                $gallery
             );
         } catch (\Throwable) {
             return $this->failure('MATCHER_UNAVAILABLE');
@@ -286,7 +290,7 @@ class LiveProfileFaceMatcher
      * Resolve cached embeddings or fall back to a version-matched encrypted enrollment template.
      *
      * @param array{user_id: int, source_path: string, version: string}|null $meta
-     * @return list<string>|null
+     * @return array{embeddings: list<string>, enrolled: int}|null
      */
     private function resolveCachedOrPersistedEmbeddings(
         int $userId,
@@ -298,7 +302,7 @@ class LiveProfileFaceMatcher
             return null;
         }
 
-        $cached = $embeddingCache->get($userId, $meta['version']);
+        $cached = $embeddingCache->gallery($userId, $meta['version']);
         if ($cached !== null) {
             return $cached;
         }
@@ -312,7 +316,7 @@ class LiveProfileFaceMatcher
         $persisted = $embeddingCache->decryptTemplate(is_string($ciphertext) ? $ciphertext : null, $meta['version'], $userId);
         if ($persisted !== null) {
             $embeddingCache->put($userId, $meta['version'], $persisted);
-            return $persisted;
+            return ['embeddings' => $persisted, 'enrolled' => count($persisted)];
         }
 
         return null;
@@ -324,7 +328,7 @@ class LiveProfileFaceMatcher
      * @param list<string> $frameHashes
      * @param array{version: string}|null $cacheMetaToPopulate
      * @param array{version: string}|null $activeMeta
-     * @param list<string>|null $activeEmbeddings
+     * @param array{embeddings: list<string>, enrolled: int}|null $activeGallery
      */
     private function interpretMatcherResult(
         ?array $result,
@@ -336,7 +340,7 @@ class LiveProfileFaceMatcher
         FaceReferenceEmbeddingCache $embeddingCache,
         int $userId,
         ?array $activeMeta = null,
-        ?array $activeEmbeddings = null
+        ?array $activeGallery = null
     ): array {
         if (!is_array($result) || !is_bool($result['match'] ?? null)) {
             return $this->failure('MATCHER_UNAVAILABLE');
@@ -388,28 +392,41 @@ class LiveProfileFaceMatcher
         }
 
         if ($match && $livenessPassed && $activeMeta !== null && is_string($result['adaptive_live_embedding'] ?? null)) {
-            $baseEmbeddings = $activeEmbeddings
+            $baseEmbeddings = $activeGallery['embeddings']
                 ?? (is_array($result['computed_reference_embeddings'] ?? null) ? $result['computed_reference_embeddings'] : null);
             if (is_array($baseEmbeddings)) {
                 $embeddingCache->refreshAuxiliaryEmbedding(
                     $userId,
                     $activeMeta['version'],
                     $baseEmbeddings,
-                    $result['adaptive_live_embedding']
+                    $result['adaptive_live_embedding'],
+                    $activeGallery['enrolled'] ?? count($baseEmbeddings)
                 );
+            }
+        }
+
+        // Only a check that proved a live face can say anything about a changed appearance.
+        $suggestUpdate = false;
+        if ($livenessPassed && $activeMeta !== null) {
+            $advisor = app(FaceEnrollmentAdvisor::class);
+            if ($match) {
+                $advisor->recordMatch($userId, $activeMeta['version']);
+            } elseif (in_array($code, ['BIOMETRIC_MISMATCH', 'IDENTITY_UNCERTAIN'], true)) {
+                $suggestUpdate = $advisor->recordMismatch($userId, $activeMeta['version']);
             }
         }
 
         return [
             'match' => $match,
             'code' => $code,
+            'enrollment_update_suggested' => $suggestUpdate,
             'similarity' => $similarity,
             'method' => 'opencv_yunet_sface',
             'frame_count' => count($frameHashes),
             'liveness_passed' => $livenessPassed,
             // Identical samples are recorded only as a diagnostic; they are not proof of spoofing.
             'frames_identical' => count(array_unique($frameHashes)) === 1,
-            'message' => $this->message($code),
+            'message' => $this->message($suggestUpdate ? 'ENROLLMENT_UPDATE_SUGGESTED' : $code),
         ];
     }
 
@@ -490,6 +507,7 @@ class LiveProfileFaceMatcher
             'IDENTITY_UNCERTAIN' => 'The face match was unclear. Try again in even light or ask your teacher for help.',
             'LIVENESS_UNCERTAIN', 'LIVENESS_MOTION_INSUFFICIENT' =>
                 'Subtle live movement is needed to confirm presence. Look at the camera and blink naturally or gently nod while retrying.',
+            'ENROLLMENT_UPDATE_SUGGESTED' => 'Your face still does not match your saved face. If your look has changed, use your password and update it in Settings > Biometrics > Face registration.',
             'MATCHER_TIMEOUT' => 'Connection timed out while verifying your scan — please retry.',
             'INCOMPLETE_MULTI_FRAME_CAPTURE' => 'The camera capture was incomplete. Please retry the face check.',
             'INVALID_LIVE_FRAME', 'LIVE_IMAGE_UNREADABLE' => 'The camera frame could not be read. Please retry the camera scan.',

@@ -79,7 +79,7 @@ class FaceMatcherOptimizationTest extends TestCase
         $cache->put((int) $student->id, $meta['version'], $embeddings);
 
         // Raw cache payload must never contain the plaintext embedding string.
-        $rawEntry = Cache::get('face_ref_emb:v1:' . $student->id);
+        $rawEntry = Cache::get('face_ref_emb:v2:' . $student->id);
         $this->assertIsArray($rawEntry);
         $this->assertStringNotContainsString($embeddings[0], (string) ($rawEntry['ciphertext'] ?? ''));
 
@@ -101,14 +101,14 @@ class FaceMatcherOptimizationTest extends TestCase
             'left' => $jpeg2,
             'right' => $jpeg2,
         ]);
-        $this->assertNull(Cache::get('face_ref_emb:v1:' . $student->id));
+        $this->assertNull(Cache::get('face_ref_emb:v2:' . $student->id));
 
         // Deleting the row also invalidates cache automatically.
         $meta2 = $cache->metadata((int) $student->id, true);
         $cache->put((int) $student->id, $meta2['version'], $embeddings);
         $this->assertNotNull($cache->get((int) $student->id, $meta2['version']));
         ProfileFacePhoto::find($student->id)?->delete();
-        $this->assertNull(Cache::get('face_ref_emb:v1:' . $student->id));
+        $this->assertNull(Cache::get('face_ref_emb:v2:' . $student->id));
         // Deleting via ProfileFacePhotoService::delete() (mass where->delete) also purges immediately.
         $jpeg3 = $this->makeJpeg(3);
         app(ProfileFacePhotoService::class)->saveCameraViews($student, [
@@ -119,7 +119,7 @@ class FaceMatcherOptimizationTest extends TestCase
         $meta3 = $cache->metadata((int) $student->id, true);
         $cache->put((int) $student->id, $meta3['version'], $embeddings);
         app(ProfileFacePhotoService::class)->delete($student);
-        $this->assertNull(Cache::get('face_ref_emb:v1:' . $student->id));
+        $this->assertNull(Cache::get('face_ref_emb:v2:' . $student->id));
     }
 
     #[TestWith([2])]
@@ -387,6 +387,64 @@ class FaceMatcherOptimizationTest extends TestCase
             $res = app(LiveProfileFaceMatcher::class)->verifyAttendance($student, $frames, $poses);
             $this->assertTrue($res['match']);
             $this->assertSame([$emb0, $emb1, $adaptiveEmb], $cache->get((int) $student->id, $meta['version']));
+            $this->assertSame(2, $cache->gallery((int) $student->id, $meta['version'])['enrolled']);
+
+            // 4. A single-photo enrollment keeps its one anchor. An earlier recent look is never promoted.
+            $cache->put((int) $student->id, $meta['version'], [$emb0]);
+            foreach ([$emb1, $emb2] as $recent) {
+                $gallery = $cache->gallery((int) $student->id, $meta['version']);
+                $cache->refreshAuxiliaryEmbedding((int) $student->id, $meta['version'], $gallery['embeddings'], $recent, $gallery['enrolled']);
+            }
+            $this->assertSame(['embeddings' => [$emb0, $emb2], 'enrolled' => 1], $cache->gallery((int) $student->id, $meta['version']));
+
+            // 5. The matcher is told which references are enrolled. Repeated live mismatches
+            // suggest an update, leave the references alone and stop after a match.
+            $outcome = ['match' => false, 'code' => 'BIOMETRIC_MISMATCH', 'similarity' => 0.2,
+                'frame_count' => FaceAttendanceChallenge::FRAME_COUNT, 'liveness_passed' => true];
+            $this->mock(FaceMatcherProcess::class, function (MockInterface $mock) use (&$outcome): void {
+                $mock->shouldReceive('run')->andReturnUsing(function (array $payload) use (&$outcome): array {
+                    $this->assertSame(1, $payload['enrolled_reference_count']);
+                    return $outcome;
+                });
+            });
+            $seed = 720;
+            $attempt = function () use (&$seed, $student, $poses): array {
+                $frames = [];
+                foreach ($poses as $ignored) {
+                    $frames[] = 'data:image/jpeg;base64,' . base64_encode($this->makeJpeg($seed++));
+                }
+                return app(LiveProfileFaceMatcher::class)->verifyAttendance($student, $frames, $poses);
+            };
+            $advisor = app(\App\Services\FaceEnrollmentAdvisor::class);
+            $this->assertFalse($attempt()['enrollment_update_suggested']);
+            $this->assertFalse($attempt()['enrollment_update_suggested']);
+            // A failed liveness check says nothing about appearance.
+            $outcome = ['match' => false, 'code' => 'LIVENESS_FAILED', 'similarity' => 0.0, 'liveness_passed' => false];
+            $this->assertFalse($attempt()['enrollment_update_suggested']);
+            $this->assertFalse($advisor->updateSuggested((int) $student->id));
+            $outcome = ['match' => false, 'code' => 'IDENTITY_UNCERTAIN', 'similarity' => 0.37,
+                'frame_count' => FaceAttendanceChallenge::FRAME_COUNT, 'liveness_passed' => true];
+            $third = $attempt();
+            $this->assertFalse($third['match']);
+            $this->assertTrue($third['enrollment_update_suggested']);
+            $this->assertStringContainsString('Settings > Biometrics', $third['message']);
+            $this->assertTrue($advisor->updateSuggested((int) $student->id));
+            $this->assertSame([$emb0, $emb2], $cache->get((int) $student->id, $meta['version']));
+            $outcome = ['match' => true, 'code' => 'MATCH', 'similarity' => 0.6, 'frame_consistent' => true,
+                'frame_count' => FaceAttendanceChallenge::FRAME_COUNT, 'liveness_passed' => true];
+            $this->assertTrue($attempt()['match']);
+            $this->assertFalse($advisor->updateSuggested((int) $student->id));
+
+            // 6. A replacement scan is compared with the enrolled scan, never the recent look.
+            $axis = static function (int $i): string {
+                $values = array_fill(0, 128, 0.0);
+                $values[$i] = 1.0;
+                return base64_encode(pack('g*', ...$values));
+            };
+            $cache->put((int) $student->id, $meta['version'], [$axis(0), $axis(1)], 1);
+            $this->assertTrue($cache->matchesCurrentEnrollment((int) $student->id, [$axis(0)]));
+            $this->assertFalse($cache->matchesCurrentEnrollment((int) $student->id, [$axis(1)]));
+            $this->assertNull($cache->matchesCurrentEnrollment((int) $student->id + 999, [$axis(0)]));
         } finally {
             @unlink($dummy);
         }

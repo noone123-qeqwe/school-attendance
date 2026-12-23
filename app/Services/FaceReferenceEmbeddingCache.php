@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\FaceBiometricEnrollment;
 use App\Models\ProfileFacePhoto;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Crypt;
  */
 class FaceReferenceEmbeddingCache
 {
-    private const CACHE_PREFIX = 'face_ref_emb:v1:';
+    private const CACHE_PREFIX = 'face_ref_emb:v2:';
     private const FORMAT_VERSION = 'sface-f32le-v1';
     private const EXPECTED_BYTE_LENGTH = 128 * 4;
     private const MAX_VIEWS = 3;
@@ -64,6 +65,17 @@ class FaceReferenceEmbeddingCache
      */
     public function get(int $userId, string $version): ?array
     {
+        return $this->gallery($userId, $version)['embeddings'] ?? null;
+    }
+
+    /**
+     * Cached references plus how many of the leading entries came from the enrolled
+     * scan. Any entry after those is a recent look added by a verified sign-in.
+     *
+     * @return array{embeddings: list<string>, enrolled: int}|null
+     */
+    public function gallery(int $userId, string $version): ?array
+    {
         if ($this->ttl() <= 0 || $userId <= 0 || $version === '') {
             return null;
         }
@@ -92,15 +104,23 @@ class FaceReferenceEmbeddingCache
             return null;
         }
 
-        return $this->sanitizeEmbeddings($decoded['embeddings']);
+        $embeddings = $this->sanitizeEmbeddings($decoded['embeddings']);
+        $enrolled = $decoded['enrolled'] ?? null;
+        if ($embeddings === null || !is_int($enrolled) || $enrolled < 1 || $enrolled > count($embeddings)) {
+            $this->forget($userId);
+            return null;
+        }
+
+        return ['embeddings' => $embeddings, 'enrolled' => $enrolled];
     }
 
     /**
      * Encrypt and store validated SFace reference embeddings for a user.
      *
      * @param array<int, mixed> $embeddings
+     * @param int|null $enrolled Leading entries from the enrolled scan. All of them by default.
      */
-    public function put(int $userId, string $version, array $embeddings): void
+    public function put(int $userId, string $version, array $embeddings, ?int $enrolled = null): void
     {
         $ttl = $this->ttl();
         if ($ttl <= 0 || $userId <= 0 || $version === '') {
@@ -117,6 +137,7 @@ class FaceReferenceEmbeddingCache
                 'format' => self::FORMAT_VERSION,
                 'version' => $version,
                 'user_id' => $userId,
+                'enrolled' => $enrolled ?? count($clean),
                 'embeddings' => $clean,
             ], JSON_THROW_ON_ERROR));
 
@@ -189,6 +210,8 @@ class FaceReferenceEmbeddingCache
     /**
      * Refresh the auxiliary gallery slot with a high-confidence liveness-verified live embedding
      * while permanently keeping original enrolled anchor slots pinned against gradual drift.
+     * Only one recent look is kept. It replaces the previous one, never an enrolled anchor,
+     * and the durable encrypted enrollment is not touched.
      *
      * @param array<int, mixed> $existingEmbeddings
      * @return list<string>|null
@@ -197,9 +220,10 @@ class FaceReferenceEmbeddingCache
         int $userId,
         string $version,
         array $existingEmbeddings,
-        string $adaptiveEmbedding
+        string $adaptiveEmbedding,
+        int $enrolled
     ): ?array {
-        if ($userId <= 0 || $version === '') {
+        if ($userId <= 0 || $version === '' || $enrolled < 1) {
             return null;
         }
 
@@ -209,13 +233,60 @@ class FaceReferenceEmbeddingCache
             return null;
         }
 
-        $updated = count($cleanExisting) === 1
-            ? [$cleanExisting[0], $cleanNew[0]]
-            : [$cleanExisting[0], $cleanExisting[1], $cleanNew[0]];
+        $anchors = array_slice($cleanExisting, 0, min($enrolled, self::MAX_VIEWS - 1));
+        $updated = [...$anchors, $cleanNew[0]];
 
-        $this->put($userId, $version, $updated);
+        $this->put($userId, $version, $updated, count($anchors));
 
         return $updated;
+    }
+
+    /**
+     * Whether new enrollment embeddings still look like the currently enrolled person.
+     * Recorded for review only. Null means there is no readable earlier template.
+     *
+     * @param array<int, mixed>|null $newEmbeddings
+     */
+    public function matchesCurrentEnrollment(int $userId, ?array $newEmbeddings): ?bool
+    {
+        $version = $this->metadata($userId, true)['version'] ?? null;
+        $new = is_array($newEmbeddings) ? $this->sanitizeEmbeddings($newEmbeddings) : null;
+        if ($version === null || $new === null) {
+            return null;
+        }
+        $gallery = $this->gallery($userId, $version);
+        $ciphertext = $gallery === null
+            ? FaceBiometricEnrollment::query()->whereKey($userId)->value('template_ciphertext')
+            : null;
+        $current = $gallery !== null
+            ? array_slice($gallery['embeddings'], 0, $gallery['enrolled'])
+            : $this->decryptTemplate(is_string($ciphertext) ? $ciphertext : null, $version, $userId);
+        if ($current === null) {
+            return null;
+        }
+
+        $best = -1.0;
+        foreach ($current as $old) {
+            foreach ($new as $candidate) {
+                $best = max($best, $this->cosine($old, $candidate));
+            }
+        }
+
+        return $best >= (float) config('face_match.threshold');
+    }
+
+    private function cosine(string $first, string $second): float
+    {
+        $a = unpack('g*', (string) base64_decode($first, true));
+        $b = unpack('g*', (string) base64_decode($second, true));
+        $dot = $normA = $normB = 0.0;
+        foreach ($a as $i => $value) {
+            $dot += $value * $b[$i];
+            $normA += $value * $value;
+            $normB += $b[$i] * $b[$i];
+        }
+
+        return $dot / sqrt($normA * $normB);
     }
 
     public function forget(int $userId): void

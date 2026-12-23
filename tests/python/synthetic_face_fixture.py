@@ -7,6 +7,36 @@ import cv2
 import numpy as np
 
 
+def change_look(image, look):
+    """Draw a temporary change of appearance over the fictional face."""
+    image = image.copy()
+    rng = np.random.default_rng(7)
+    if "beard" in look:
+        mask = np.zeros(image.shape[:2], np.uint8)
+        cv2.ellipse(mask, (320, 395), (100, 85), 0, 0, 360, 255, -1)
+        cv2.ellipse(mask, (320, 393), (46, 14), 0, 0, 360, 0, -1)
+        mask[:372] = 0
+        yy, xx = np.mgrid[0:640, 0:640]
+        mask[((xx - 320) / 118) ** 2 + ((yy - 305) / 168) ** 2 > 1] = 0
+        weight = cv2.GaussianBlur(mask, (9, 9), 0)[..., None] / 255 * .92
+        texture = np.clip(np.array([38, 42, 50]) + rng.normal(0, 9, image.shape), 0, 255)
+        image = (image * (1 - weight) + texture * weight).astype("uint8")
+        cv2.ellipse(image, (320, 368), (42, 8), 0, 0, 360, (36, 40, 48), -1, cv2.LINE_AA)
+    if "fringe" in look:
+        cv2.fillPoly(image, [np.array([[205, 150], [435, 150], [425, 232], [320, 222], [215, 232]], np.int32)],
+                     (30, 34, 40))
+    if "long hair" in look:
+        for x in (185, 455):
+            cv2.rectangle(image, (x - 30, 150), (x + 30, 520), (30, 34, 40), -1)
+    if "glasses" in look:
+        frame = (25, 25, 28)
+        for side in (-1, 1):
+            cv2.ellipse(image, (320 + side * 52, 270), (40, 31), 0, 0, 360, frame, 5, cv2.LINE_AA)
+            cv2.line(image, (320 + side * 92, 266), (320 + side * 118, 258), frame, 5, cv2.LINE_AA)
+        cv2.line(image, (308, 268), (332, 268), frame, 5, cv2.LINE_AA)
+    return image
+
+
 def render_face():
     height = width = 640
     yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)

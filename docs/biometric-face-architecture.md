@@ -146,3 +146,54 @@ All local camera flows (registration, login, attendance, borrowed device, peer c
   Those stay separate server stages with unchanged thresholds, and blinking is a prompt, not proof of liveness.
 
 Provider sessions through `services/biometric-go` use the provider's own camera screen and are not affected.
+
+## Appearance Changes, References and Re-registration
+
+**References.** A verified sign-in with a strong score can add one *recent look* to the short-lived encrypted reference cache. The enrolled scan and its durable template are never changed by a verification. The recent look must now match the enrolled scan itself at the stricter refresh cutoff (0.528 with the default threshold). Before, matching the previous recent look was enough, so references could move away from the enrolled person one sign-in at a time. The cache records how many entries are enrolled (`enrolled_reference_count`), and an unknown count is treated as one. The cache prefix is now `v2`, so older entries are dropped and rebuilt from the enrollment.
+
+**Suggesting an update.** `FaceEnrollmentAdvisor` counts checks that passed liveness but failed identity, per enrollment version, for 14 days. The third one adds a suggestion to the failure message and to the face registration page. A match or a new registration ends it. It never changes a decision, an attempt limit or an enrollment. Checks completed by FaceTec or AWS are not counted.
+
+**Replacing a face** still needs the account password, a fresh single-use session and a live scan. The activity log now records `matches_previous_face` (true, false, or null when there is no readable earlier template). `false` can be a big change in appearance or a different person using a shared password, so review those entries.
+
+**Movement check.** Evidence of non-planar movement must now appear in two compared pairs of samples, not one. Every sample belongs to at least two pairs, so a real blink or head movement shows up twice. The 0.20 px limit is unchanged.
+
+### Measured results, 23 December 2026
+
+Real YuNet, SFace and MN3 models, with the unchanged 0.388 sign-in cutoff. Inputs were two public portraits and one computer-drawn face. **No live people, real haircuts, real glasses or physical phones were tested.** These numbers show how the models react. They are not accuracy, false-accept or false-reject rates.
+
+| Two portraits, condition changed by software | Same person | Different people |
+| --- | ---: | ---: |
+| Dim (60%) | 0.96–0.98 | 0.14–0.18 |
+| Dark (35%) with grain | 0.93 | 0.16–0.20 |
+| Very dark (22%) with grain | 0.76, other portrait refused for lighting | 0.15 |
+| Very bright (190%) | 0.56–0.82 | 0.15–0.20 |
+| Strong light from one side | 0.95–0.99 | 0.14–0.19 |
+| Backlit | 0.92–0.93 | 0.12–0.18 |
+| 320×240 or 240×180 camera | 0.98–0.99 | 0.16–0.18 |
+| Motion blur | 0.92–0.99 | 0.17–0.20 |
+
+| Drawn face, look changed by drawing | Score against the plain drawing |
+| --- | ---: |
+| Thin, thick or tinted glasses | 0.76–0.81 |
+| Stubble, moustache or full beard | 0.95–0.97 |
+| Fringe, long hair or shaved head | 0.94–0.96 |
+| Makeup or smile | 0.98 |
+| Beard or fringe together with thick glasses | 0.74–0.78 |
+
+Because matching had this much room, no matching cutoff or lighting step was changed.
+
+| Simulated photo attack | Accepted before | Accepted now |
+| --- | ---: | ---: |
+| Held still, shifted, shifted with changing light, or with screen patterns | 0 of 128 | 0 of 128 |
+| Tilted back and forth | 11 of 32 | 4 of 32 |
+| Paper bent slightly | 13 of 32 | 7 of 32 |
+| Dark, grainy picture | 16 of 32 | 14 of 32 |
+| Paper bent strongly | 16 of 32 | 16 of 32 |
+
+These attacks used clean digital pixels without the print or screen texture that MN3 looks for, which favours the attacker. All accepted attacks used one of the two portraits; MN3 refused the other. Simulated live movement of the drawn face (1–3° of head sway, blinks, dark and low-resolution video) still passed the movement check in 143 of 143 usable sequences. Larger tracking crops and noise smoothing were also tried. Neither separated photos from live faces reliably, so neither was adopted.
+
+### Limits
+
+- The built-in liveness check cannot reliably stop a moving, bent or dark photo, or a video of the real person. Where that risk matters, configure FaceTec or AWS Face Liveness, or require a second factor (`face_verification_additional_factor`).
+- Raising the movement limit would block more photos but could lock out people who sit still. It needs recordings of consenting people first. Use `tests/python/validate_face_profiles.py` for that study.
+- Natural ageing, real glasses reflections, iOS and Android cameras, and different skin tones were not measured.

@@ -10,6 +10,7 @@ use App\Services\BiometricAuthenticationLogService;
 use App\Services\BiometricVerificationAuditService;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceAttendanceConsent;
+use App\Services\FaceEnrollmentAdvisor;
 use App\Services\FaceEvidenceGuard;
 use App\Services\FaceReferenceEmbeddingCache;
 use App\Services\FeatureFlagService;
@@ -111,6 +112,7 @@ class FaceBiometricOrchestrator
         return [
             'success' => true,
             'enrolled' => $enrolled,
+            'update_suggested' => $hasCameraPhoto && app(FaceEnrollmentAdvisor::class)->updateSuggested((int) $user->id),
             'status' => $enrolled ? 'enrolled' : 'not_enrolled',
             'feature_enabled' => $featureEnabled,
             'provider' => $record?->provider ?? ($goStatus['provider'] ?? $provider),
@@ -852,6 +854,7 @@ class FaceBiometricOrchestrator
                 if ($lockedUser->isStudent() && !$this->consent->approved($lockedUser)) {
                     $this->consent->update($lockedUser, $lockedUser, 'adult_student');
                 }
+                $matchesPrevious = $this->embeddingCache->matchesCurrentEnrollment((int) $lockedUser->id, $quality['embeddings'] ?? null);
                 $this->photos->saveCameraEnrollment($lockedUser, $selectedJpeg);
                 $meta = $this->embeddingCache->metadata((int) $lockedUser->id, true);
                 $templateCiphertext = (is_array($meta) && is_array($quality['embeddings'] ?? null))
@@ -885,6 +888,7 @@ class FaceBiometricOrchestrator
                     'provider' => self::PROVIDER_LOCAL_LIVE,
                     'consent' => true,
                     'notice_version' => FaceAttendanceConsent::NOTICE_VERSION,
+                    'matches_previous_face' => $matchesPrevious,
                 ])->log('Updated live camera face enrollment');
 
                 return [
