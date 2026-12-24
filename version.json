@@ -1,33 +1,33 @@
 {
-    "version": "9.1.242",
-    "installed_version": "9.1.242",
-    "release_id": "20261224.006",
-    "build": "20261224.006",
-    "commit": "1ed98d9",
+    "version": "9.1.243",
+    "installed_version": "9.1.243",
+    "release_id": "20261224.007",
+    "build": "20261224.007",
+    "commit": "6070e38",
     "release_date": "2026-12-24",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.242",
+        "version": "9.1.243",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "feat(mis): match, approve, apply and undo MIS class lists"
+            "feat(admin): give many classes a term at once"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.242",
-            "build": "20261224.006",
+            "version": "9.1.243",
+            "build": "20261224.007",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.242",
-            "build": "20261224.006",
-            "sw_version": "v20261224006",
+            "version": "9.1.243",
+            "build": "20261224.007",
+            "sw_version": "v20261224007",
             "min_supported_version": null
         },
         "android": {
