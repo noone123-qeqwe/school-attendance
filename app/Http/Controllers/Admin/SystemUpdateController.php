@@ -19,7 +19,7 @@ class SystemUpdateController extends Controller
 {
     public function index(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $activeTab = $request->query('tab', 'updates');
 
@@ -198,7 +198,7 @@ class SystemUpdateController extends Controller
 
     public function runFullUpdate(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $lock = \Illuminate\Support\Facades\Cache::lock('admin:db-backup-restore', 300);
         if (!$lock->get()) {
@@ -347,7 +347,7 @@ class SystemUpdateController extends Controller
 
     public function runMigrations(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         try {
             Artisan::call('migrate', ['--force' => true]);
             $output = trim(Artisan::output());
@@ -367,7 +367,7 @@ class SystemUpdateController extends Controller
 
     public function checkMigrations(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         try {
             $pending = $this->getPendingMigrationsInternal();
             $appliedCount = Schema::hasTable('migrations') ? DB::table('migrations')->count() : 0;
@@ -392,7 +392,7 @@ class SystemUpdateController extends Controller
 
     public function clearCaches(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         try {
             // Clear compiled framework caches and UI caches WITHOUT flushing the shared
             // cache store (which preserves brute-force rate limiters, lockouts, and OTP counters).
@@ -421,7 +421,7 @@ class SystemUpdateController extends Controller
 
     public function bumpPwaVersion(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         try {
             $newVer = $this->bumpPwaVersionInternal();
 
@@ -447,7 +447,7 @@ class SystemUpdateController extends Controller
 
     public function toggleMaintenance(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         try {
             if (app()->isDownForMaintenance()) {
                 Artisan::call('up');
@@ -492,7 +492,7 @@ class SystemUpdateController extends Controller
 
     public function runHealthCheck(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         
         $checks = [];
 
@@ -603,10 +603,10 @@ class SystemUpdateController extends Controller
         return app(\App\Services\VersionService::class)->bumpBuild();
     }
 
-    /** Endpoint to bump the semantic application release version (Super Admin). */
+    /** Endpoint to bump the semantic application release version (administrators). */
     public function bumpAppVersion(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         $validated = $request->validate([
             'version'                   => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
             'type'                      => ['sometimes', 'string', 'in:patch,minor,major'],
@@ -694,10 +694,10 @@ class SystemUpdateController extends Controller
         return app(\App\Services\VersionService::class)->incrementSemver($version, 'patch');
     }
 
-    /** Send an independent diagnostic test email (Super Admin tool). */
+    /** Send an independent diagnostic test email (administrators). */
     public function sendTestEmail(Request $request, \App\Services\Email\EmailDeliveryService $emailDeliveryService)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $request->validate(['email' => 'required|email|max:255']);
         $email = trim((string) $request->input('email'));

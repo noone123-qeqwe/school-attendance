@@ -9,6 +9,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -284,6 +285,15 @@ class User extends Authenticatable
 
         return false;
     }
+
+    public const ADMIN_SUB_ROLE_FULL = 'admin';
+    public const ADMIN_SUB_ROLE_AUDITOR = 'auditor';
+
+    /**
+     * Sub-roles with full administrator access. The last two are old names
+     * that can come back when an older backup is restored.
+     */
+    public const FULL_ADMIN_SUB_ROLES = [self::ADMIN_SUB_ROLE_FULL, 'super_admin', 'data_entry'];
 
     public const SHARED_STARTER_PASSWORDS = ['password', 'student123', 'teacher123', 'parent123'];
 
@@ -847,17 +857,6 @@ class User extends Authenticatable
     }
 
     /**
-     * Check if the user is a super admin.
-     * Super administrator access requires an explicit subrole.
-     */
-    public function isSuperAdmin(): bool
-    {
-        return $this->isActive()
-            && $this->role === 'admin'
-            && $this->admin_sub_role === 'super_admin';
-    }
-
-    /**
      * Check whether this administrator sub-role is authorized to mutate state.
      * Uses an explicit allowlist so null or unknown sub-roles fail closed.
      */
@@ -865,7 +864,25 @@ class User extends Authenticatable
     {
         return $this->isActive()
             && $this->isAdmin()
-            && in_array($this->admin_sub_role, ['super_admin', 'data_entry'], true);
+            && in_array($this->admin_sub_role, self::FULL_ADMIN_SUB_ROLES, true);
+    }
+
+    /**
+     * Active administrators with full access (not auditors).
+     */
+    public function scopeActiveFullAdmins(Builder $query): Builder
+    {
+        return $query->where('role', 'admin')
+            ->whereIn('admin_sub_role', self::FULL_ADMIN_SUB_ROLES)
+            ->where(fn (Builder $active) => $active->where('is_active', true)->orWhereNull('is_active'));
+    }
+
+    /**
+     * The administrator role to show on screen.
+     */
+    public function adminRoleLabel(): string
+    {
+        return $this->admin_sub_role === self::ADMIN_SUB_ROLE_AUDITOR ? 'Auditor' : 'Administrator';
     }
 
     /**
@@ -873,9 +890,8 @@ class User extends Authenticatable
      */
     public function canViewAdminAuditLogs(): bool
     {
-        return $this->isActive()
-            && $this->isAdmin()
-            && in_array($this->admin_sub_role, ['super_admin', 'auditor'], true);
+        return $this->canMutateAsAdmin()
+            || ($this->isActive() && $this->isAdmin() && $this->admin_sub_role === self::ADMIN_SUB_ROLE_AUDITOR);
     }
 
     /**

@@ -106,7 +106,8 @@ class AdminPortalRedesignTest extends TestCase
             ->getContent();
         $this->assertStringNotContainsString('Light Porcelain', $profileHtml);
         $this->assertStringNotContainsString('data-theme-choice="light"', $profileHtml);
-        $this->assertStringContainsString('Super Admin', $profileHtml);
+        $this->assertStringContainsString('Administrator', $profileHtml);
+        $this->assertStringNotContainsString('Super Admin', $profileHtml);
         $this->assertStringContainsString('css/profile-photo-manager.css', $profileHtml);
         $this->assertSame(1, preg_match_all('/<h1\b/', $profileHtml), 'Profile should have exactly one <h1>.');
 

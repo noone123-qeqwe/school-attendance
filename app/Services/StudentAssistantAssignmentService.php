@@ -188,8 +188,8 @@ class StudentAssistantAssignmentService
 
     /**
      * Revoke an active student assistant assignment as part of an authorized admin
-     * enrollment removal or student deactivation/deletion workflow (supports both
-     * super_admin and data_entry without requiring direct assistant-management role).
+     * enrollment removal or student deactivation/deletion workflow. Any
+     * administrator who can make changes may do this.
      */
     public function revokeForStudentLifecycle(Subject $subject, User $actor, ClassStudentAssistant $assignment, string $reason = 'unenrolled'): void
     {

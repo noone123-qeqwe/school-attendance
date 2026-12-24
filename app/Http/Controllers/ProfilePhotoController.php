@@ -33,10 +33,10 @@ class ProfilePhotoController extends Controller
         return $this->faceEnrollmentImage($student);
     }
 
-    /** Stream a student's encrypted face enrollment preview to an authorized super-admin. */
+    /** Stream a student's encrypted face enrollment preview to an administrator. */
     public function showStudentFaceEnrollmentPhoto(Request $request, User $student)
     {
-        abort_unless($request->user()?->isSuperAdmin(), 403);
+        abort_unless($request->user()?->canMutateAsAdmin(), 403);
         abort_unless($student->role === 'student', 404);
 
         return $this->faceEnrollmentImage($student);

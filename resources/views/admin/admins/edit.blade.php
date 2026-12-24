@@ -2,6 +2,7 @@
 @section('page-title', 'Edit Admin')
 
 @section('content')
+@include('partials.biometric-reauth')
 <x-back-link :href="route('admin.admins')" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
@@ -18,7 +19,7 @@
         </div>
         @endif
 
-        <form method="POST" action="{{ route('admin.admin.update', $admin) }}">
+        <form method="POST" data-biometric-reauth="change this administrator" data-biometric-reauth-scope="admin.sensitive" action="{{ route('admin.admin.update', $admin) }}">
             @csrf @method('PUT')
             <div class="row g-3">
                 <div class="col-md-6">

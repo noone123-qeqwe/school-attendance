@@ -13,7 +13,7 @@ class GpsController extends Controller
 {
     public function showConfig()
     {
-        abort_unless(Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $rawLat = Setting::get('gps_lat', '12.37186');
         $rawLng = Setting::get('gps_lng', '123.62011');
@@ -27,7 +27,7 @@ class GpsController extends Controller
 
     public function updateConfig(Request $request)
     {
-        abort_unless(Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $validated = $request->validate([
             'latitude' => ['required', ValidCoordinate::latitude()],
@@ -64,7 +64,7 @@ class GpsController extends Controller
 
     public function quickUpdate(Request $request)
     {
-        abort_unless(Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $validated = $request->validate([
             'latitude' => ['required', ValidCoordinate::latitude()],

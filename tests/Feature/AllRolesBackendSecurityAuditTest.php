@@ -789,15 +789,15 @@ class AllRolesBackendSecurityAuditTest extends TestCase
         $this->assertTrue((bool) $parent->must_change_password);
         $this->assertNotSame('init-tok', $parent->remember_token);
 
-        // 2. data_entry is blocked (403) from academic-years mutations, super_admin succeeds & clears current_id cache
+        // 2. auditors are blocked (403) from academic-years mutations, administrators succeed & clears current_id cache
         $this->flushSession();
-        $this->actingAs($dataEntry)
+        $this->actingAs($auditor)
             ->withSession([
                 'admin_2fa_verified' => true,
-                'admin_2fa_user_id' => $dataEntry->id,
+                'admin_2fa_user_id' => $auditor->id,
                 'admin_2fa_verified_at' => now()->timestamp,
             ])
-            ->post(route('admin.academic-years.store'), [
+            ->postJson(route('admin.academic-years.store'), [
                 'name' => '2027-2028',
                 'semester' => 1,
                 'start_date' => '2027-08-01',
@@ -824,14 +824,14 @@ class AllRolesBackendSecurityAuditTest extends TestCase
             ->assertRedirect(route('admin.academic-years.index'));
         $this->assertNull(Cache::get('academic_year:current_id:v1'));
 
-        // 3. StudentPolicy blocks auditor from update/delete; deactivated super admin fails isSuperAdmin()
+        // 3. StudentPolicy blocks auditor from update/delete; a deactivated administrator has no admin powers
         $studentPolicy = new StudentPolicy();
         $this->assertFalse($studentPolicy->update($auditor, $student));
         $this->assertFalse($studentPolicy->delete($auditor, $student));
         $this->assertTrue($studentPolicy->update($dataEntry, $student));
 
         $inactiveSuper = $this->createUser('admin', ['admin_sub_role' => 'super_admin', 'is_active' => false]);
-        $this->assertFalse($inactiveSuper->isSuperAdmin());
+        $this->assertFalse($inactiveSuper->canMutateAsAdmin());
 
         // 4. Schedule day text parses TUE/THU/TUESDAY/WEDNESDAY accurately
         $this->assertSame(['Tuesday', 'Thursday'], \App\Support\ScheduleDays::parse('TUE/THU'));

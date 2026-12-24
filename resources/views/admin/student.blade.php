@@ -164,7 +164,7 @@
     </div>
 </div>
 
-@if(auth()->user()->isSuperAdmin())
+@if(auth()->user()->canMutateAsAdmin())
 <section class="adm-card mb-4" aria-labelledby="faceEnrollmentHeading">
     <div class="adm-card-head">
         <h2 id="faceEnrollmentHeading" class="adm-card-title">Face enrollment</h2>
@@ -198,7 +198,7 @@
 </section>
 @endif
 
-@if(auth()->user()->isSuperAdmin() && config('face_match.attendance_enabled'))
+@if(auth()->user()->canMutateAsAdmin() && config('face_match.attendance_enabled'))
 <section class="adm-card mb-4" aria-labelledby="cameraAttendanceConsentHeading">
     <div class="adm-card-head">
         <h2 id="cameraAttendanceConsentHeading" class="adm-card-title">Camera attendance consent</h2>

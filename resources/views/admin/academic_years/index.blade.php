@@ -6,7 +6,7 @@
 
 @section('content')
 @php
-    $canManageTerms = auth()->user()->isSuperAdmin();
+    $canManageTerms = auth()->user()->canMutateAsAdmin();
 @endphp
 <div class="admin-page-heading">
     <div>

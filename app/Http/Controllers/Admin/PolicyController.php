@@ -21,7 +21,7 @@ class PolicyController extends Controller
      */
     public function edit()
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $privacy = $this->policyService->getPrivacyPolicy();
         $terms = $this->policyService->getTermsAndConditions();
@@ -34,7 +34,7 @@ class PolicyController extends Controller
      */
     public function update(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $validatedType = $request->validate([
             'policy_type' => 'required|in:privacy,terms',
@@ -99,7 +99,7 @@ class PolicyController extends Controller
      */
     public function reset(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $validated = $request->validate([
             'type' => 'required|in:privacy,terms',

@@ -14,7 +14,7 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
-        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only super administrators and auditors can view activity logs.');
+        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only administrators and auditors can view activity logs.');
 
         $query = $this->buildQuery($request);
         $logs = $query->paginate(20)->withQueryString();
@@ -61,7 +61,7 @@ class ActivityLogController extends Controller
 
     public function export(Request $request)
     {
-        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only super administrators and auditors can export activity logs.');
+        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only administrators and auditors can export activity logs.');
 
         $baseQuery = $this->buildQuery($request)->orderByDesc('id');
         $filename = 'activity-logs-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.csv';

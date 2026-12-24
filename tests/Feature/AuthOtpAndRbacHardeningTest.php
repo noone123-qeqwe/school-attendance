@@ -221,43 +221,41 @@ class AuthOtpAndRbacHardeningTest extends TestCase
         $this->assertAuthenticatedAs($student);
     }
 
-    public function test_data_entry_admin_cannot_access_super_admin_or_audit_routes_and_mobile_admin_requires_2fa(): void
+    public function test_auditor_cannot_open_admin_only_pages_and_mobile_admin_requires_2fa(): void
     {
-        $dataEntry = $this->createUser([
+        $auditor = $this->createUser([
             'role' => 'admin',
-            'admin_sub_role' => 'data_entry',
-            'email' => 'entry@gmail.com',
+            'admin_sub_role' => 'auditor',
+            'email' => 'auditor@gmail.com',
         ]);
 
-        $superAdmin = $this->createUser([
+        $admin = $this->createUser([
             'role' => 'admin',
-            'admin_sub_role' => 'super_admin',
-            'email' => 'super@gmail.com',
+            'admin_sub_role' => 'admin',
+            'email' => 'fulladmin@gmail.com',
         ]);
 
-        $this->actingAs($dataEntry)->get(route('admin.admins'))->assertForbidden();
-        $this->actingAs($dataEntry)->get(route('admin.admin.create'))->assertForbidden();
-        $this->actingAs($dataEntry)->get(route('admin.activity.log'))->assertForbidden();
-        $this->actingAs($dataEntry)->get(route('admin.activity.log.export'))->assertForbidden();
-        $this->actingAs($dataEntry)->get(route('admin.settings'))->assertForbidden();
+        $this->actingAs($auditor)->get(route('admin.admins'))->assertForbidden();
+        $this->actingAs($auditor)->get(route('admin.admin.create'))->assertForbidden();
+        $this->actingAs($auditor)->get(route('admin.settings'))->assertForbidden();
 
         // Clear session password hash before switching authenticated users under AuthenticateSession
         $this->flushSession();
 
         // Unverified 2FA session on mobile admin routes redirects to 2FA prompt
-        $this->actingAs($superAdmin)
+        $this->actingAs($admin)
             ->withSession(['admin_2fa_verified' => false])
             ->get(route('mobile.dashboard'))
             ->assertRedirect(route('admin.2fa.form'));
 
-        $this->actingAs($superAdmin)
+        $this->actingAs($admin)
             ->withSession(['admin_2fa_verified' => false])
             ->get(route('mobile.settings'))
             ->assertRedirect(route('admin.2fa.form'));
 
-        // Verified super admin succeeds
-        $this->actingAs($superAdmin)->get(route('admin.admins'))->assertOk();
-        $this->actingAs($superAdmin)->get(route('admin.activity.log'))->assertOk();
+        // A verified administrator succeeds
+        $this->actingAs($admin)->get(route('admin.admins'))->assertOk();
+        $this->actingAs($admin)->get(route('admin.activity.log'))->assertOk();
     }
 
     public function test_device_management_routes_enforce_rate_limiting(): void

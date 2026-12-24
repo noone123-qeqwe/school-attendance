@@ -9,6 +9,7 @@ use App\Models\ClassStudentAssistant;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\AnalyticsService;
+use App\Services\SecurityAlertService;
 use App\Services\StudentAssistantAssignmentService;
 use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class RoleController extends Controller
 {
     public function index(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Only super_admin can manage roles.');
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Only administrators can manage roles.');
 
         $validated = $request->validate([
             'role' => 'nullable|in:admin,teacher,student,parent',
@@ -52,13 +53,13 @@ class RoleController extends Controller
 
     public function update(Request $request, User $role)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Only super_admin can change roles.');
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Only administrators can change roles.');
 
         $user = $role; // Route model binding uses 'role' as the parameter name
 
         $validated = $request->validate([
             'role' => 'required|in:admin,teacher,student,parent',
-            'admin_sub_role' => 'required_if:role,admin|nullable|in:super_admin,data_entry,auditor',
+            'admin_sub_role' => 'required_if:role,admin|nullable|in:admin,auditor',
         ]);
 
         $newRole = $validated['role'];
@@ -75,15 +76,11 @@ class RoleController extends Controller
         $oldSubRole = $user->admin_sub_role;
         $roleChanged = false;
 
-        $blockedLastSuperAdmin = DB::transaction(function () use ($user, $newRole, $newSubRole, &$oldRole, &$oldSubRole, &$roleChanged): bool {
+        $blockedLastAdmin = DB::transaction(function () use ($user, $newRole, $newSubRole, &$oldRole, &$oldSubRole, &$roleChanged): bool {
             // Single deterministic ORDER BY id lock prevents AB-BA deadlocks across concurrent role changes
             $lockedUsers = User::where(function ($q) use ($user) {
                     $q->whereKey($user->id)
-                        ->orWhere(function ($sq) {
-                            $sq->where('role', 'admin')
-                                ->where('admin_sub_role', 'super_admin')
-                                ->where(fn ($a) => $a->where('is_active', true)->orWhereNull('is_active'));
-                        });
+                        ->orWhere(fn ($admins) => $admins->activeFullAdmins());
                 })
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -97,9 +94,9 @@ class RoleController extends Controller
             $oldSubRole = $lockedUser->admin_sub_role;
             $roleChanged = ($newRole !== $oldRole) || ($newSubRole !== $oldSubRole);
 
-            if ($lockedUser->isSuperAdmin() && $lockedUser->isActive() && ($newRole !== 'admin' || $newSubRole !== 'super_admin')) {
-                $activeSuperAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->isSuperAdmin() && $candidate->isActive())->count();
-                if ($activeSuperAdmins <= 1) {
+            if ($lockedUser->canMutateAsAdmin() && ($newRole !== 'admin' || $newSubRole !== User::ADMIN_SUB_ROLE_FULL)) {
+                $activeAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->canMutateAsAdmin())->count();
+                if ($activeAdmins <= 1) {
                     return true;
                 }
             }
@@ -113,9 +110,9 @@ class RoleController extends Controller
             return false;
         }, 3);
 
-        if ($blockedLastSuperAdmin) {
+        if ($blockedLastAdmin) {
             return redirect()->route('admin.roles.index')
-                ->with('error', 'Cannot demote the last active Super Admin account.');
+                ->with('error', 'Cannot demote the last active administrator.');
         }
 
         if ($roleChanged) {
@@ -243,6 +240,16 @@ class RoleController extends Controller
                     'ip' => $request->ip(),
                 ])
                 ->log('Updated user role and privileges');
+
+            if ($oldRole === 'admin' || $newRole === 'admin') {
+                $label = static fn (string $role, ?string $subRole): string => match (true) {
+                    $role !== 'admin' => ucfirst($role),
+                    $subRole === User::ADMIN_SUB_ROLE_AUDITOR => 'Auditor',
+                    default => 'Administrator',
+                };
+                app(SecurityAlertService::class)->adminAction('admin_role_changed', 'Administrator access changed',
+                    "{$user->name}: {$label($oldRole, $oldSubRole)} to {$label($newRole, $newSubRole)}");
+            }
 
             SidebarComposer::forgetAllAdminCaches();
             SidebarComposer::forgetTeacherCache((int) $user->id);

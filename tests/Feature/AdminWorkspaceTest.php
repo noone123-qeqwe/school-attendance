@@ -125,13 +125,13 @@ class AdminWorkspaceTest extends TestCase
         $this->postJson(route('admin.notifications.markAllRead'))->assertForbidden();
 
         $this->flushSession();
-        $this->actingAs($this->user('admin', 'data_entry'))
+        $this->actingAs($this->user('admin', 'admin'))
             ->withSession(['admin_2fa_verified' => true])
             ->get(route('admin.academic.overview'))->assertOk()
-            ->assertDontSee('data-title="System settings"', false)
-            ->assertDontSee('data-title="Audit logs"', false);
-        $this->get(route('admin.settings'))->assertForbidden();
-        $this->get(route('admin.activity.log'))->assertForbidden();
+            ->assertSee(route('admin.settings'), false)
+            ->assertSee(route('admin.activity.log'), false);
+        $this->get(route('admin.settings'))->assertOk();
+        $this->get(route('admin.activity.log'))->assertOk();
     }
 
     public function test_remaining_admin_destinations_render_with_the_shared_navigation(): void
@@ -177,8 +177,8 @@ class AdminWorkspaceTest extends TestCase
         $this->assertSame('pending', $excuse->fresh()->status);
 
         $this->flushSession();
-        $this->actingAs($this->user('admin', 'data_entry'))->get(route('admin.dashboard'))->assertOk()
-            ->assertDontSee('Recent audit activity')->assertSee($approve)
+        $this->actingAs($this->user('admin', 'admin'))->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Recent audit activity')->assertSee($approve)
             ->assertSee(route('admin.excuses', ['status' => 'pending']));
         $this->post($approve)->assertSessionHas('success');
         $this->assertSame('approved', $excuse->fresh()->status);

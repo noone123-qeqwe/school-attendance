@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Crypt;
  */
 class BiometricReauthGrantService
 {
+    /** One confirmation covers all of these until it expires. */
+    public const ADMIN_SCOPE = 'admin.sensitive';
+
     private const GRANTS_KEY = 'biometric_reauth.grants';
     private const FAILURES_KEY = 'biometric_reauth.failures';
     private const REVOKED_KEY = 'biometric_reauth.revoked';
@@ -42,6 +45,20 @@ class BiometricReauthGrantService
         'device.bind' => ['device.bind'],
         'device.unlock' => ['device.unlock'],
         'device.unbind' => ['device.unbind'],
+        self::ADMIN_SCOPE => [
+            'admin.admin.store',
+            'admin.admin.update',
+            'admin.admin.destroy',
+            'admin.admin.deactivate',
+            'admin.admin.reactivate',
+            'admin.roles.update',
+            'admin.user.reset_password',
+            'admin.settings.update',
+            'admin.backups.download',
+            'admin.backups.restore',
+            'admin.backups.upload-restore',
+            'admin.backups.destroy',
+        ],
         'admin.student.face-attendance-consent.store' => ['admin.student.face-attendance-consent.store'],
         'admin.student.face-attendance-consent.destroy' => ['admin.student.face-attendance-consent.destroy'],
     ];
@@ -87,6 +104,7 @@ class BiometricReauthGrantService
     public function shouldRevokeAfterSuccess(?string $routeName): bool
     {
         if (!is_string($routeName) || in_array($routeName, [
+            ...self::SCOPES[self::ADMIN_SCOPE],
             'profile.face.start',
             'biometrics.face.enroll.session',
             'api.biometrics.face.enroll.session',

@@ -198,10 +198,9 @@ class FullStackFinalizationAuditTest extends TestCase
             ->assertDontSee('Add Term');
     }
 
-    public function test_data_entry_and_auditor_do_not_see_super_admin_only_gps_or_academic_year_mutations(): void
+    public function test_auditor_does_not_see_gps_or_academic_year_mutations_but_admins_do(): void
     {
-        $superAdmin = $this->makeUser('admin', ['admin_sub_role' => 'super_admin']);
-        $dataEntry = $this->makeUser('admin', ['admin_sub_role' => 'data_entry']);
+        $admin = $this->makeUser('admin', ['admin_sub_role' => 'admin']);
         $auditor = $this->makeUser('admin', ['admin_sub_role' => 'auditor']);
 
         $flattenTabRoutes = static fn (User $u): array => array_column(
@@ -209,23 +208,19 @@ class FullStackFinalizationAuditTest extends TestCase
             1
         );
 
-        $superTabRoutes = $flattenTabRoutes($superAdmin);
-        $dataEntryTabRoutes = $flattenTabRoutes($dataEntry);
+        $adminTabRoutes = $flattenTabRoutes($admin);
         $auditorTabRoutes = $flattenTabRoutes($auditor);
 
-        $this->assertContains('admin.gps', $superTabRoutes);
-        $this->assertNotContains('admin.gps', $dataEntryTabRoutes);
+        $this->assertContains('admin.gps', $adminTabRoutes);
         $this->assertNotContains('admin.gps', $auditorTabRoutes);
 
-        $superSearchIds = array_column(AdminNavigation::searchItems($superAdmin), 'id');
-        $dataEntrySearchIds = array_column(AdminNavigation::searchItems($dataEntry), 'id');
+        $adminSearchIds = array_column(AdminNavigation::searchItems($admin), 'id');
         $auditorSearchIds = array_column(AdminNavigation::searchItems($auditor), 'id');
-        $this->assertContains('admin.gps', $superSearchIds);
-        $this->assertNotContains('admin.gps', $dataEntrySearchIds);
+        $this->assertContains('admin.gps', $adminSearchIds);
         $this->assertNotContains('admin.gps', $auditorSearchIds);
 
-        // Data entry admin cannot mutate academic years (routes require admin.super)
-        $this->actingAsVerifiedAdmin($dataEntry)
+        // Auditors cannot change academic years (routes require admin.full)
+        $this->actingAsVerifiedAdmin($auditor)
             ->get(route('admin.academic-years.index'))
             ->assertOk()
             ->assertDontSee('Add Term');

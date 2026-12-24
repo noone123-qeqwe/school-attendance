@@ -13,7 +13,7 @@ class FaceAttendanceConsentController extends Controller
     public function store(Request $request, User $student, FaceAttendanceConsent $consent): RedirectResponse
     {
         abort_unless($student->isStudent(), 404);
-        abort_unless($request->user()?->isSuperAdmin(), 403);
+        abort_unless($request->user()?->canMutateAsAdmin(), 403);
 
         if (!$student->isActive() || $student->student_registration_pending) {
             return back()->with('error', 'Camera attendance consent can only be recorded for active, approved students.');
@@ -31,7 +31,7 @@ class FaceAttendanceConsentController extends Controller
     public function destroy(Request $request, User $student, FaceAttendanceConsent $consent): RedirectResponse
     {
         abort_unless($student->isStudent(), 404);
-        abort_unless($request->user()?->isSuperAdmin(), 403);
+        abort_unless($request->user()?->canMutateAsAdmin(), 403);
 
         $consent->update($student, $request->user(), null);
 

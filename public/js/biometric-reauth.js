@@ -277,6 +277,8 @@
         }
         field.value = token;
         form.dataset.verified = '1';
+        // The admin "Are you sure?" pop-up already ran before the password prompt.
+        if (form.hasAttribute('data-af-confirm')) form.dataset.afConfirmed = '1';
         form.requestSubmit();
     });
 })();

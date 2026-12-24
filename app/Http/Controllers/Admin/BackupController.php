@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Services\AnalyticsService;
 use App\Services\DatabaseBackupService;
 use App\Services\PostgresBackupService;
+use App\Services\SecurityAlertService;
 use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,13 +20,13 @@ class BackupController extends Controller
 {
     public function index()
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         return redirect()->route('admin.system-update.index', ['tab' => 'backups']);
     }
 
     public function create(DatabaseBackupService $backupService)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $lock = Cache::lock('admin:db-backup-restore', 120);
         if (!$lock->get()) {
@@ -84,7 +85,7 @@ class BackupController extends Controller
 
     public function restore(BackupLog $backup, DatabaseBackupService $backupService)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $safeFilename = $backupService->safeBackupFilename($backup->filename);
         if ($safeFilename === null) {
@@ -110,6 +111,7 @@ class BackupController extends Controller
                 ->causedBy(Auth::user())
                 ->withProperties(['filename' => $safeFilename, 'backup_id' => $backup->id, 'ip' => request()->ip()])
                 ->log('Restored database from backup');
+            $this->alertAdmins('database_restored', 'Database restored', "The database was replaced with {$safeFilename}");
 
             return back()->with('success', "Database successfully restored from {$safeFilename}!");
         } catch (\Throwable $e) {
@@ -126,7 +128,7 @@ class BackupController extends Controller
 
     public function uploadRestore(Request $request, DatabaseBackupService $backupService)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $request->validate([
             'backup_file' => 'required|file|max:10240',
@@ -194,6 +196,8 @@ class BackupController extends Controller
                 Log::warning('Post-restore backup log warning.', ['exception' => get_class($logErr)]);
             }
 
+            $this->alertAdmins('database_restored', 'Database restored', 'The database was replaced with an uploaded backup');
+
             return back()->with('success', 'Database successfully restored from uploaded file!');
         } catch (\Throwable $e) {
             if (file_exists($stagingPath)) {
@@ -210,6 +214,11 @@ class BackupController extends Controller
         } finally {
             $lock->release();
         }
+    }
+
+    private function alertAdmins(string $event, string $title, string $message): void
+    {
+        app(SecurityAlertService::class)->adminAction($event, $title, $message);
     }
 
     private function executeSqlFile(string $filepath): void
@@ -487,7 +496,7 @@ class BackupController extends Controller
 
     public function download(BackupLog $backup, DatabaseBackupService $backupService)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $safeFilename = $backupService->safeBackupFilename($backup->filename);
         if ($safeFilename === null) {
@@ -502,6 +511,7 @@ class BackupController extends Controller
                 ->causedBy(Auth::user())
                 ->withProperties(['filename' => $safeFilename, 'ip' => request()->ip()])
                 ->log('Downloaded database backup');
+            $this->alertAdmins('backup_downloaded', 'Backup downloaded', "{$safeFilename} was downloaded");
 
             return response()->download($filepath, $safeFilename, [
                 'Content-Type' => 'application/octet-stream',
@@ -515,7 +525,7 @@ class BackupController extends Controller
 
     public function destroy(BackupLog $backup, DatabaseBackupService $backupService)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $lock = Cache::lock('admin:db-backup-restore', 120);
         if (!$lock->get()) {
@@ -540,6 +550,7 @@ class BackupController extends Controller
                 ->causedBy(Auth::user())
                 ->withProperties(['filename' => $deletedName, 'ip' => request()->ip()])
                 ->log('Deleted database backup');
+            $this->alertAdmins('backup_deleted', 'Backup deleted', "{$deletedName} was deleted");
 
             return back()->with('success', 'Backup deleted successfully!');
         } finally {

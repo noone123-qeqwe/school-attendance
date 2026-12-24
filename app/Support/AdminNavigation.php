@@ -35,7 +35,7 @@ class AdminNavigation
         if ($user->canViewAdminAuditLogs()) {
             $groups[2]['items'][] = ['Audit logs', 'admin.activity.log', 'bi-list-check', ['admin.activity.log*']];
         }
-        if ($user->isSuperAdmin()) {
+        if ($user->canMutateAsAdmin()) {
             $groups[2]['items'] = array_merge($groups[2]['items'], [
                 ['System settings', 'admin.settings', 'bi-sliders', ['admin.settings*']],
                 ['Administrators', 'admin.admins', 'bi-person-gear', ['admin.admins*', 'admin.admin.*']],
@@ -59,7 +59,7 @@ class AdminNavigation
             ['Student QR codes', 'admin.qr', 'bi-qr-code', ['admin.qr*'], 'Printable student codes'],
         ];
 
-        if ($user === null || $user->isSuperAdmin()) {
+        if ($user === null || $user->canMutateAsAdmin()) {
             $attendanceItems[] = ['Classroom location', 'admin.gps', 'bi-geo-alt', ['admin.gps*']];
         }
 

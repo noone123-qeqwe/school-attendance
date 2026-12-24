@@ -23,15 +23,15 @@ class VersionController extends Controller
     {
         $sanctumUser = $request->user('sanctum');
         $webUser = $request->user();
-        $isSuperAdmin = false;
+        $isFullAdmin = false;
 
-        if ($sanctumUser && $sanctumUser->isSuperAdmin() && \App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $sanctumUser)) {
+        if ($sanctumUser && $sanctumUser->canMutateAsAdmin() && \App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $sanctumUser)) {
             $token = $sanctumUser->currentAccessToken();
             $abilities = $token instanceof \Laravel\Sanctum\PersonalAccessToken ? ($token->abilities ?? []) : [];
-            $isSuperAdmin = in_array('admin-2fa-verified', $abilities, true)
+            $isFullAdmin = in_array('admin-2fa-verified', $abilities, true)
                 || ($token instanceof \Laravel\Sanctum\TransientToken && \App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $sanctumUser));
-        } elseif ($webUser && $webUser->isSuperAdmin() && \App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $webUser)) {
-            $isSuperAdmin = \App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $webUser);
+        } elseif ($webUser && $webUser->canMutateAsAdmin() && \App\Http\Middleware\EnsureAdminIpWhitelisted::allowsAdminRequest($request, $webUser)) {
+            $isFullAdmin = \App\Http\Middleware\AdminTwoFactor::isVerifiedFor($request, $webUser);
         }
 
         $platformParam = is_string($request->query('platform')) ? strtolower(trim((string) $request->query('platform'))) : null;
@@ -47,9 +47,9 @@ class VersionController extends Controller
             'client_version' => $clientVersionParam,
             'client_version_code' => $clientCodeParam,
             'include_legacy_apk_keys' => false,
-            'include_internals' => $isSuperAdmin,
-            'include_commit' => $isSuperAdmin,
-            'include_installed_state' => $isSuperAdmin,
+            'include_internals' => $isFullAdmin,
+            'include_commit' => $isFullAdmin,
+            'include_installed_state' => $isFullAdmin,
             'include_changelog' => false,
             'version_prefix_v' => false,
         ]);
@@ -81,7 +81,7 @@ class VersionController extends Controller
      */
     public function update(Request $request): JsonResponse
     {
-        abort_if(!$request->user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_if(!$request->user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $validated = $request->validate([
             'version' => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],
@@ -123,7 +123,7 @@ class VersionController extends Controller
      */
     public function release(Request $request): JsonResponse
     {
-        abort_if(!$request->user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_if(!$request->user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $validated = $request->validate([
             'version'                   => ['nullable', 'string', 'max:32', 'regex:/^v?\d+(?:\.\d+){0,3}$/i'],

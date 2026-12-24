@@ -3,6 +3,7 @@
 @section('page-title', 'System settings')
 
 @section('content')
+@include('partials.biometric-reauth')
 <div class="admin-settings-page">
 <div class="admin-settings-header admin-section-masthead">
     <div>
@@ -332,12 +333,27 @@
 
             <div class="saas-form-group" style="margin-bottom:32px;">
                 <label class="saas-label">Admin IP Whitelist</label>
-                <input type="text" name="admin_ip_whitelist" class="saas-input" value="{{ \App\Models\Setting::get('admin_ip_whitelist', '') }}" placeholder="e.g. 192.168.1.1, 10.0.0.5">
-                <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Comma-separated list of IP addresses allowed to access the Admin panel. Leave blank to disable whitelisting.</p>
+                <input type="text" name="admin_ip_whitelist" id="adminIpWhitelist" class="saas-input" value="{{ \App\Models\Setting::get('admin_ip_whitelist', '') }}" placeholder="e.g. 192.168.1.1, 10.0.0.5">
+                <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Comma-separated list of IP addresses allowed to access the Admin panel. Leave blank to disable whitelisting. Changing this list asks for your password.</p>
             </div>
 
                 </div>
             </details>
+            <script @cspNonce>
+            (function () {
+                // Everyday settings save normally; only a changed IP list asks for the password.
+                const ipList = document.getElementById('adminIpWhitelist');
+                const form = document.getElementById('settingsForm');
+                ipList.addEventListener('input', function () {
+                    if (ipList.value === ipList.defaultValue) {
+                        delete form.dataset.biometricReauth;
+                    } else {
+                        form.dataset.biometricReauth = 'change the admin IP list';
+                        form.dataset.biometricReauthScope = 'admin.sensitive';
+                    }
+                });
+            })();
+            </script>
             <div class="admin-settings-footer">
                 <button type="submit" class="saas-btn saas-btn-primary"><i class="bi bi-save"></i> Save Changes</button>
             </div>

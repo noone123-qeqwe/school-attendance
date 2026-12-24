@@ -3,6 +3,7 @@
 @section('title', 'User Management')
 
 @section('content')
+@include('partials.biometric-reauth')
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">User Management</h1>
@@ -90,8 +91,8 @@
                     <td>
                         @if($user->role === 'admin')
                             <span class="saas-badge saas-badge-danger"><i class="bi bi-shield-lock" style="margin-right:4px;"></i> Administrator</span>
-                            @if($user->admin_sub_role)
-                                <span class="saas-badge" style="background:var(--saas-border); color:var(--saas-text);">{{ ucwords(str_replace('_', ' ', $user->admin_sub_role)) }}</span>
+                            @if($user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR)
+                                <span class="saas-badge" style="background:var(--saas-border); color:var(--saas-text);">Auditor</span>
                             @endif
                         @elseif($user->role === 'teacher')
                             <span class="saas-badge saas-badge-info"><i class="bi bi-person-workspace" style="margin-right:4px;"></i> Instructor</span>
@@ -119,7 +120,7 @@
                             title="Edit Roles"
                             data-user-id="{{ $user->id }}"
                             data-user-role="{{ $user->role }}"
-                            data-user-sub-role="{{ $user->admin_sub_role ?? '' }}"
+                            data-user-sub-role="{{ $user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR ? 'auditor' : 'admin' }}"
                             data-user-name="{{ $user->name }}">
                             <i class="bi bi-shield-check"></i>
                         </button>
@@ -157,7 +158,7 @@
             <div class="saas-heading saas-heading-sm">Edit Role for <span id="editRoleUserName"></span></div>
             <button onclick="closeModal('editRoleModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
         </div>
-        <form id="editRoleForm" method="POST" action="">
+        <form id="editRoleForm" method="POST" data-biometric-reauth="change this role" data-biometric-reauth-scope="admin.sensitive" action="">
             @csrf
             @method('PUT')
             <div class="saas-card-body" style="padding:24px;">
@@ -173,11 +174,10 @@
                 </div>
 
                 <div class="saas-form-group" id="adminSubRoleGroup" style="display:none; margin-bottom:16px;">
-                    <label class="saas-label">Admin Sub-Role</label>
+                    <label class="saas-label">Admin access</label>
                     <select name="admin_sub_role" id="editSubRoleSelect" class="saas-input saas-select">
-                        <option value="super_admin">Super Admin (IT/System)</option>
-                        <option value="data_entry">Data Entry</option>
-                        <option value="auditor">Auditor (Read Only)</option>
+                        <option value="admin">Administrator (full access)</option>
+                        <option value="auditor">Auditor (view only)</option>
                     </select>
                 </div>
 
@@ -225,7 +225,7 @@
         if (role === 'admin' && subRole) {
             document.getElementById('editSubRoleSelect').value = subRole;
         } else {
-            document.getElementById('editSubRoleSelect').value = 'data_entry';
+            document.getElementById('editSubRoleSelect').value = 'admin';
         }
 
         openModal('editRoleModal');

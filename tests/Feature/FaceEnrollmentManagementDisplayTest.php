@@ -104,16 +104,16 @@ class FaceEnrollmentManagementDisplayTest extends TestCase
 
     }
 
-    public function test_data_entry_admin_cannot_read_student_face_photo(): void
+    public function test_auditor_cannot_read_student_face_photo(): void
     {
-        $student = $this->student('face-data-entry@example.test', '2766107');
+        $student = $this->student('face-auditor@example.test', '2766107');
         $this->saveCameraPhoto($student, 'protected-face', '2026-12-14 14:00:00');
-        $dataEntryAdmin = $this->admin('data_entry');
+        $auditor = $this->admin('auditor');
 
-        $this->actingAs($dataEntryAdmin)
+        $this->actingAs($auditor)
             ->withSession([
                 'admin_2fa_verified' => true,
-                'admin_2fa_user_id' => $dataEntryAdmin->id,
+                'admin_2fa_user_id' => $auditor->id,
                 'admin_2fa_verified_at' => now()->timestamp,
             ])
             ->get(route('admin.student.face-photo', $student))

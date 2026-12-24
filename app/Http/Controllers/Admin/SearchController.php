@@ -15,7 +15,7 @@ class SearchController extends Controller
     {
         $rawQ = $request->input('q', $request->input('query', ''));
         $q = is_string($rawQ) ? mb_substr(trim($rawQ), 0, 100) : '';
-        $isSuperAdmin = Auth::user()?->isSuperAdmin() ?? false;
+        $isFullAdmin = Auth::user()?->canMutateAsAdmin() ?? false;
 
         if ($q === '') {
             $users = collect();
@@ -34,7 +34,7 @@ class SearchController extends Controller
                         ->orWhereLike('employee_id', $like, caseSensitive: false);
                 });
 
-            if (!$isSuperAdmin) {
+            if (!$isFullAdmin) {
                 $userQuery->where('role', '!=', 'admin');
             }
 

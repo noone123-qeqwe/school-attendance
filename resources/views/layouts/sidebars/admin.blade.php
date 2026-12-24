@@ -5,7 +5,7 @@
         'announcementsCount' => 0,
         'unlinkedParentsCount' => 0,
     ];
-    $isSuperAdmin = $isSuperAdmin ?? (bool) $adminUser?->isSuperAdmin();
+    $canMutate = $canMutate ?? (bool) $adminUser?->canMutateAsAdmin();
     $canViewAuditLogs = $canViewAuditLogs ?? (bool) $adminUser?->canViewAdminAuditLogs();
     $announcementsCount = (int) ($announcementsCount ?? $shell['announcementsCount'] ?? 0);
     $unlinkedParentsCount = (int) ($unlinkedParentsCount ?? $shell['unlinkedParentsCount'] ?? 0);
@@ -33,7 +33,7 @@
             ],
         ];
 
-        if ($isSuperAdmin) {
+        if ($canMutate) {
             $settingsItems = array_merge($settingsItems, [
                 [
                     'label' => 'System Settings',

@@ -689,6 +689,7 @@ class FullBackendAuditRegressionTest extends TestCase
             ->withSession(['admin_2fa_verified' => true])
             ->put(route('admin.roles.update', $parent), [
                 'role' => 'teacher',
+                'current_password' => 'StrongPass#12345',
             ])
             ->assertRedirect(route('admin.roles.index'))
             ->assertSessionHas('success');
@@ -887,7 +888,7 @@ class FullBackendAuditRegressionTest extends TestCase
         $this->flushSession();
         $this->actingAs($superAdmin)
             ->withSession(['admin_2fa_verified' => true])
-            ->put(route('admin.roles.update', $parentDemoted), ['role' => 'teacher'])
+            ->put(route('admin.roles.update', $parentDemoted), ['role' => 'teacher', 'current_password' => 'StrongPass#12345'])
             ->assertRedirect(route('admin.roles.index'));
 
         $this->assertSame('grandma.custom@gmail.com', $childWithOtherGuardian->fresh()->guardian_email);

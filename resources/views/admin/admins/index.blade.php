@@ -3,6 +3,7 @@
 @section('title', 'Admins')
 
 @section('content')
+@include('partials.biometric-reauth')
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Administrators</h1>
@@ -88,7 +89,7 @@
                                 <i class="bi bi-pencil"></i>
                             </a>
                             @if(auth()->id() !== $admin->id)
-                            <form action="{{ route('admin.admin.destroy', $admin) }}" method="POST" data-af-confirm="Delete administrator {{ $admin->name }}?" data-af-confirm-title="Delete administrator" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0;">
+                            <form action="{{ route('admin.admin.destroy', $admin) }}" method="POST" data-biometric-reauth="delete this administrator" data-biometric-reauth-scope="admin.sensitive" data-af-confirm="Delete administrator {{ $admin->name }}?" data-af-confirm-title="Delete administrator" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0;">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="saas-btn saas-btn-secondary" style="padding:4px 8px; color:var(--saas-danger);" title="Delete">
                                     <i class="bi bi-trash"></i>

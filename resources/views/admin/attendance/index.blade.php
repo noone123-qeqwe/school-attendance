@@ -19,7 +19,7 @@
     </div>
 
     <div class="admin-page-actions attendance-actions">
-        @if(Auth::user()->admin_sub_role !== 'data_entry')
+        @if(Auth::user()->canViewAdminAuditLogs())
         <a href="{{ route('admin.activity.log') }}" class="saas-btn saas-btn-secondary">
             <i class="bi bi-shield-lock" aria-hidden="true"></i> Audit trail
         </a>

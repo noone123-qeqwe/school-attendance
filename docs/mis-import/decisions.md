@@ -9,6 +9,7 @@ Reasons and evidence are in [00-assessment.md](00-assessment.md). Fill in **Answ
 | Student number format | Seven digits. Numbers with a letter in MIS files are MIS errors. The registration rule stays as it is. | Project owner | 2026-12-24 |
 | Valid number (`1234567`) | Must match exactly. If it is not found, or the name is clearly different, report it. | Project owner | 2026-12-24 |
 | Number with a letter (`123A567`) | Match by the last 3 digits **and** the name. One student fits: matched and shown in review. None or several: an admin chooses. | Project owner | 2026-12-24 |
+| No super admin | The `super_admin` role is gone from the whole app. Every administrator has the same full access, including the import. Auditors can only view. | Project owner | 2026-12-24 |
 
 ## Answered for Phase 1
 
@@ -51,7 +52,7 @@ This adds an optional term to `subjects`. Classes without a term keep working as
 | D5 | May an import create classes? May it create student or teacher accounts? | Classes: yes, after approval. Accounts: no. MIS gives no email address, so list the unknown people for an admin. | |
 | D6 | Do the last 3 digits of the 10 wrong student numbers match the students' real numbers? | Check a few by hand first. If they do not match, those students will always need an admin. | |
 | D7 | May an admin link a printed teacher name to an account once, and may later imports reuse the link? | Yes. Without it, every import needs every teacher chosen again. | |
-| D10 | May the person who uploads also approve? Who may roll back? | `data_entry` and `super_admin` upload and review. Only `super_admin` approves and rolls back. | |
+| D10 | May the person who uploads also approve? Who may roll back? | Any admin who can make changes may upload, approve and roll back, including their own uploads. Every step is logged with the admin's name. Auditors can only view. | No `super_admin` step (2026-12-24). |
 | D12 | When does an approved change start? | At once by default, with a warning if the class meets today. No scheduled start dates in the first version. | |
 | D13 | What happens to classes already in the system for the same term? | Never replace them automatically. Show possible duplicates and let an admin link or keep them. | |
 | D14 | Our app needs one year level per class. What if the class list has mixed year levels? | Use the year level when all students share it. Otherwise an admin chooses. | |
@@ -61,7 +62,7 @@ This adds an optional term to `subjects`. Classes without a term keep working as
 
 | # | Question | Recommended | Before | Answer / date |
 |---|---|---|---|---|
-| D9 | How long do we keep uploaded files and extracted data, and who may open them? Confirm with the data protection officer. | Files: until the end of the next semester. Access: `super_admin` and `data_entry`. | Phase 2 | |
+| D9 | How long do we keep uploaded files and extracted data, and who may open them? Confirm with the data protection officer. | Files: until the end of the next semester. Access: admins who can make changes. | Phase 2 | No `super_admin` step (2026-12-24). How long to keep files is still open. |
 | D16 | Will MIS ever send digital PDFs, or only paper CORs and Excel files? | If only paper, skip PDF text reading and go straight to scans. | Phase 4 | |
 | D8 | Where does OCR run? | Decide after a trial on real scans. Start with Tesseract in its own worker, so it cannot slow down attendance. Avoid outside services, because they would receive student data. | Phase 5 | |
 | D11 | How does MIS get the upload link, and how long does it last? | One link per semester with a passcode sent separately. An admin can cancel it at any time. | Phase 6 | |

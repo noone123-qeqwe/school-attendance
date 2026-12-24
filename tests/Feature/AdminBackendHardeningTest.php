@@ -107,7 +107,7 @@ class AdminBackendHardeningTest extends TestCase
     {
         $student = $this->createUser('student');
         $auditor = $this->createUser('admin', ['admin_sub_role' => 'auditor']);
-        $dataEntry = $this->createUser('admin', ['admin_sub_role' => 'data_entry']);
+        $unknownRole = $this->createUser('admin', ['admin_sub_role' => null]);
         $inactiveAdmin = $this->createUser('admin', ['admin_sub_role' => 'super_admin', 'is_active' => false]);
 
         $this->actingAs($student)
@@ -115,11 +115,12 @@ class AdminBackendHardeningTest extends TestCase
             ->assertStatus(403);
 
         $this->flushSession();
-        $this->actingAs($dataEntry)
+        $this->actingAs($auditor)
             ->getJson(route('admin.settings'))
             ->assertStatus(403);
 
-        $this->actingAs($dataEntry)
+        $this->flushSession();
+        $this->actingAs($unknownRole)
             ->getJson(route('admin.activity.log'))
             ->assertStatus(403);
 
@@ -159,6 +160,7 @@ class AdminBackendHardeningTest extends TestCase
         $this->actingAs($super)
             ->post(route('admin.settings.update'), [
                 'admin_ip_whitelist' => '203.0.113.10',
+                'current_password' => 'StrongPass#12345',
             ])
             ->assertSessionHasErrors('admin_ip_whitelist');
 
@@ -177,6 +179,7 @@ class AdminBackendHardeningTest extends TestCase
                 'security_toggles_present' => '1',
                 'require_biometric' => '0',
                 'admin_ip_whitelist' => '127.0.0.0/8',
+                'current_password' => 'StrongPass#12345',
             ])
             ->assertRedirect();
 
@@ -289,7 +292,7 @@ class AdminBackendHardeningTest extends TestCase
         $this->assertDatabaseMissing('device_bindings', ['id' => $binding->id]);
     }
 
-    public function test_admin_lifecycle_blocks_non_admin_idor_and_protects_last_active_super_admin(): void
+    public function test_admin_lifecycle_blocks_non_admin_idor_and_protects_own_account(): void
     {
         $super = $this->createUser('admin', ['admin_sub_role' => 'super_admin']);
         $student = $this->createUser('student');
@@ -297,42 +300,44 @@ class AdminBackendHardeningTest extends TestCase
 
         // Deactivate admin must return 404 when targeting a non-admin user (IDOR fix).
         $this->actingAs($super)
-            ->patch(route('admin.admin.deactivate', $student))
+            ->patch(route('admin.admin.deactivate', $student), ['current_password' => 'StrongPass#12345'])
             ->assertStatus(404);
         $this->assertTrue((bool) $student->fresh()->is_active);
 
-        // Revoking otherSuper's tokens on role demotion works while another super_admin exists.
+        // Revoking otherSuper's tokens on role demotion works while another administrator exists.
         $otherSuper->createToken('mobile-session');
         $this->actingAs($super)
             ->put(route('admin.roles.update', $otherSuper), [
                 'role' => 'admin',
                 'admin_sub_role' => 'auditor',
+                'current_password' => 'StrongPass#12345',
             ])
             ->assertRedirect();
         $this->assertSame('auditor', $otherSuper->fresh()->admin_sub_role);
         $this->assertSame(0, $otherSuper->tokens()->count());
 
-        // Super admin cannot demote self (403) and cannot delete or deactivate self.
+        // An administrator cannot demote self (403) and cannot delete or deactivate self.
         $this->actingAs($super)
             ->put(route('admin.roles.update', $super), [
                 'role' => 'admin',
                 'admin_sub_role' => 'auditor',
+                'current_password' => 'StrongPass#12345',
             ])
             ->assertStatus(403);
         $this->assertSame('super_admin', $super->fresh()->admin_sub_role);
 
         $this->actingAs($super)
-            ->patch(route('admin.admin.deactivate', $super))
+            ->patch(route('admin.admin.deactivate', $super), ['current_password' => 'StrongPass#12345'])
             ->assertStatus(400);
         $this->assertTrue((bool) $super->fresh()->is_active);
     }
 
-    public function test_gps_controller_blocks_data_entry_rejects_null_island_and_preserves_radius_on_quick_update(): void
+    public function test_gps_controller_blocks_auditors_rejects_null_island_and_preserves_radius_on_quick_update(): void
     {
         $super = $this->createUser('admin', ['admin_sub_role' => 'super_admin']);
-        $dataEntry = $this->createUser('admin', ['admin_sub_role' => 'data_entry']);
+        $auditor = $this->createUser('admin', ['admin_sub_role' => 'auditor']);
 
-        $this->actingAs($dataEntry)
+        $this->actingAs($auditor)
             ->get(route('admin.gps'))
             ->assertStatus(403);
 
@@ -426,9 +431,9 @@ class AdminBackendHardeningTest extends TestCase
         ]);
 
         $this->actingAs($super)
-            ->get(route('admin.backups.download', $tampered))
+            ->post(route('admin.backups.download', $tampered), ['current_password' => 'StrongPass#12345'])
             ->assertRedirect()
-            ->assertSessionHas('error');
+            ->assertSessionHas('error', 'Invalid backup filename.');
     }
 
     public function test_version_service_blocks_script_injection_clear_caches_preserves_lockouts_and_api_version_hides_internals(): void
@@ -494,7 +499,7 @@ class AdminBackendHardeningTest extends TestCase
     public function test_search_controller_excludes_soft_deleted_records_hides_admins_and_handles_array_query(): void
     {
         $super = $this->createUser('admin', ['admin_sub_role' => 'super_admin', 'name' => 'Secret Boss Target']);
-        $dataEntry = $this->createUser('admin', ['admin_sub_role' => 'data_entry']);
+        $auditor = $this->createUser('admin', ['admin_sub_role' => 'auditor']);
         $activeStudent = $this->createUser('student', ['name' => 'Visible Student Target']);
         $deletedStudent = $this->createUser('student', ['name' => 'Ghost Student Target']);
         $deletedStudent->delete();
@@ -515,14 +520,14 @@ class AdminBackendHardeningTest extends TestCase
         $this->assertNotContains('Ghost Student Target', $names);
         $this->assertContains('Secret Boss Target', $names);
 
-        // Non-super-admin must NOT see admin accounts in omni-search.
+        // Auditors must NOT see admin accounts in omni-search.
         $this->flushSession();
-        $dataEntryRes = $this->actingAs($dataEntry)
+        $auditorRes = $this->actingAs($auditor)
             ->getJson(route('admin.search', ['q' => 'Target']))
             ->assertOk();
-        $deNames = collect($dataEntryRes->json('users'))->pluck('name')->all();
-        $this->assertContains('Visible Student Target', $deNames);
-        $this->assertNotContains('Secret Boss Target', $deNames);
+        $auditorNames = collect($auditorRes->json('users'))->pluck('name')->all();
+        $this->assertContains('Visible Student Target', $auditorNames);
+        $this->assertNotContains('Secret Boss Target', $auditorNames);
     }
 
     public function test_activity_log_redacts_sensitive_properties_and_sanitizes_csv_formulas(): void
@@ -642,39 +647,39 @@ class AdminBackendHardeningTest extends TestCase
         $this->assertSame('approved', $excuse->fresh()->status);
     }
 
-    public function test_admin_notifications_isolate_data_entry_and_reset_password_blocks_self_and_privilege_escalation(): void
+    public function test_auditors_cannot_change_notifications_and_reset_password_blocks_self_and_auditors(): void
     {
         $super = $this->createUser('admin', ['admin_sub_role' => 'super_admin']);
-        $dataEntry = $this->createUser('admin', ['admin_sub_role' => 'data_entry']);
+        $auditor = $this->createUser('admin', ['admin_sub_role' => 'auditor']);
         $student = $this->createUser('student');
 
         $superNotif = Notification::create([
             'user_id' => $super->id,
             'type' => 'system',
-            'message' => 'Confidential super-admin alert',
+            'message' => 'Confidential admin alert',
             'is_read' => false,
         ]);
 
-        // data_entry must NOT mutate or delete another user's notification.
-        $this->actingAs($dataEntry)
-            ->post(route('admin.notifications.markRead', $superNotif))
+        // An auditor must NOT mutate or delete another user's notification.
+        $this->actingAs($auditor)
+            ->postJson(route('admin.notifications.markRead', $superNotif))
             ->assertStatus(403);
-        $this->actingAs($dataEntry)
-            ->delete(route('admin.notifications.delete', $superNotif))
+        $this->actingAs($auditor)
+            ->deleteJson(route('admin.notifications.delete', $superNotif))
             ->assertStatus(403);
         $this->assertFalse((bool) $superNotif->fresh()->is_read);
 
-        // resetPassword blocks self-reset AND blocks data_entry from resetting a super_admin.
+        // resetPassword blocks self-reset AND blocks auditors from resetting an administrator.
         $this->flushSession();
         $this->actingAs($super)
-            ->post(route('admin.user.reset_password', $super))
+            ->post(route('admin.user.reset_password', $super), ['current_password' => 'StrongPass#12345'])
             ->assertStatus(403);
         $this->flushSession();
-        $this->actingAs($dataEntry)
-            ->post(route('admin.user.reset_password', $super))
+        $this->actingAs($auditor)
+            ->postJson(route('admin.user.reset_password', $super), ['current_password' => 'StrongPass#12345'])
             ->assertStatus(403);
 
-        // Super admin resetting student revokes student's Sanctum tokens.
+        // An administrator resetting a student revokes student's Sanctum tokens.
         $this->flushSession();
         $student->createToken('student-mobile');
         $this->actingAs($super)

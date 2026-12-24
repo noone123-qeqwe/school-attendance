@@ -29,6 +29,7 @@ try {
 
     const reauthSource = readFileSync('public/js/biometric-reauth.js', 'utf8');
     const toggleSource = readFileSync('public/js/password-toggle.js', 'utf8');
+    const adminSource = readFileSync('public/js/admin-frontend.js', 'utf8');
     const toggleCss = readFileSync('public/css/password-toggle.css', 'utf8');
 
     for (const width of [390, 1366]) {
@@ -202,6 +203,46 @@ try {
         await evaluate(`document.querySelector('dialog [data-cancel]').click(); void 0;`);
         assert.equal(await evaluate(`window.reauthAfterExpiry`), null);
     }
+    // Admin forms with an "Are you sure?" pop-up ask once, then for the password, then submit once.
+    await call('Page.navigate', { url: 'about:blank' });
+    await delay(100);
+    await evaluate(`
+        document.body.innerHTML = '<form id="risky" data-af-confirm="Delete?" data-biometric-reauth="delete this" data-biometric-reauth-scope="admin.sensitive"><button>Delete</button></form>'
+            + '<div class="af-modal-backdrop" id="afConfirmModal"><h3 id="afConfirmTitle"></h3><p id="afConfirmMessage"></p><button id="afConfirmCancelBtn"></button><button id="afConfirmAcceptBtn"></button></div>';
+        window.fetch = async (url, opts) => JSON.parse(opts.body).current_password === 'correct'
+            ? { ok: true, json: async () => ({ success: true, scope: 'admin.sensitive', token: 'admin-token', expires_at: Math.floor(Date.now() / 1000) + 300 }) }
+            : { ok: false, status: 403, json: async () => ({ success: false, code: 'REAUTHENTICATION_REQUIRED' }) };
+        for (const source of [${JSON.stringify(reauthSource)}, ${JSON.stringify(adminSource)}]) {
+            const script = document.createElement('script');
+            script.dataset.verifyUrl = '/verify';
+            script.textContent = source;
+            document.body.appendChild(script);
+        }
+        document.dispatchEvent(new Event('DOMContentLoaded'));
+        window.asked = 0;
+        window.sent = [];
+        new MutationObserver(() => { if (document.getElementById('afConfirmMessage').textContent) window.asked++; })
+            .observe(document.getElementById('afConfirmMessage'), { childList: true });
+        window.addEventListener('submit', event => {
+            if (event.target.id === 'risky' && !event.defaultPrevented) {
+                event.preventDefault();
+                window.sent.push(new FormData(event.target).get('_biometric_reauth_token'));
+            }
+        });
+        document.querySelector('#risky button').click();
+        void 0;
+    `);
+    await delay(50);
+    assert.equal(await evaluate(`window.asked`), 1);
+    assert.equal(await evaluate(`document.querySelectorAll('dialog').length`), 0, 'The password prompt waits for the pop-up.');
+    await evaluate(`document.getElementById('afConfirmAcceptBtn').click(); void 0;`);
+    for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('dialog')`)); i++) await delay(25);
+    assert.deepEqual(await evaluate(`window.sent`), []);
+    await evaluate(`document.querySelector('dialog input').value = 'correct'; document.querySelector('dialog form').requestSubmit(); void 0;`);
+    await delay(150);
+    assert.equal(await evaluate(`window.asked`), 1, 'The pop-up must not appear a second time.');
+    assert.deepEqual(await evaluate(`window.sent`), ['admin-token']);
+
     console.log('Biometric re-auth dialog & universal password visibility toggle passed at mobile (390px) and desktop (1366px).');
 } finally {
     socket?.close(); browser?.kill();

@@ -187,21 +187,21 @@ class UnifiedPortalSidebarTest extends TestCase
             }
         }
 
-        // Data-entry admin RBAC: must NOT see Audit Logs in main nav or super-admin-only links in settings/popover.
+        // Auditors see Audit Logs, but not the links that need full administrator access.
         $this->flushSession();
-        $dataEntryAdmin = $this->createUser('admin', ['admin_sub_role' => 'data_entry']);
-        $dashHtml = $this->actingAs($dataEntryAdmin)
+        $auditor = $this->createUser('admin', ['admin_sub_role' => 'auditor']);
+        $dashHtml = $this->actingAs($auditor)
             ->withSession(['admin_2fa_verified' => true])
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->getContent();
         $dashSidebar = $this->extractSidebar($dashHtml);
         $this->assertStringContainsString('School Operations', $dashSidebar['text']);
-        $this->assertStringNotContainsString('Audit Logs', $dashSidebar['text']);
+        $this->assertStringContainsString('Audit Logs', $dashSidebar['text']);
         $this->assertStringNotContainsString('System Settings', $dashSidebar['text']);
         $this->assertStringNotContainsString('Health & Backups', $dashSidebar['text']);
 
-        $profileHtml = $this->actingAs($dataEntryAdmin)
+        $profileHtml = $this->actingAs($auditor)
             ->withSession(['admin_2fa_verified' => true])
             ->get(route('admin.profile'))
             ->assertOk()

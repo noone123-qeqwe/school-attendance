@@ -201,12 +201,7 @@
 </style>
 
 @php
-    $adminRoleLabel = match ((string) ($user->admin_sub_role ?? '')) {
-        'super_admin' => 'Super Admin',
-        'auditor' => 'Auditor',
-        'data_entry' => 'Data Entry',
-        default => 'Administrator',
-    };
+    $adminRoleLabel = $user->adminRoleLabel();
 @endphp
 
 @if($errors->any())

@@ -30,7 +30,7 @@ class FaceAttendanceConsent
     public function update(User $student, User $actor, ?string $source): void
     {
         abort_unless($student->isStudent(), 404);
-        abort_unless($actor->isSuperAdmin() || ($source === null && $student->is($actor)) || ($source === 'adult_student' && $student->is($actor)), 403);
+        abort_unless($actor->canMutateAsAdmin() || ($source === null && $student->is($actor)) || ($source === 'adult_student' && $student->is($actor)), 403);
         abort_if($source !== null && !in_array($source, self::SOURCES, true), 422);
 
         DB::transaction(function () use ($student, $actor, $source) {

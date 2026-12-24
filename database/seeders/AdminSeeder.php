@@ -29,7 +29,7 @@ class AdminSeeder extends Seeder
             'name'              => 'System Administrator',
             'email'             => 'admin@school.edu.ph',
             'role'              => 'admin',
-            'admin_sub_role'    => 'super_admin',
+            'admin_sub_role'    => User::ADMIN_SUB_ROLE_FULL,
             'department'        => 'College of Computer Studies',
             'phone'             => '09171234567',
             'password'          => Hash::make($password),

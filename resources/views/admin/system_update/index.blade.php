@@ -7,6 +7,7 @@
 @endpush
 
 @section('content')
+@include('partials.biometric-reauth')
 <div class="system-update-container">
 
     <!-- Early definition of Tab Switching System with CSP nonce -->
@@ -503,7 +504,7 @@
                                 {{ $isDown ? 'Maintenance Active' : 'Traffic Open' }}
                             </span>
                         </div>
-                        <p class="op-desc">Toggle maintenance mode with offline screen. Super admins bypass using secret token.</p>
+                        <p class="op-desc">Toggle maintenance mode with offline screen. Administrators bypass using secret token.</p>
                     </div>
                 </div>
 
@@ -674,18 +675,21 @@
                             </td>
                             <td style="text-align: right;">
                                 <div class="vault-actions-cluster">
-                                    <a href="{{ route('admin.backups.download', $backup) }}" download class="vault-btn vault-btn-download" title="Download .SQL archive">
-                                        <i class="bi bi-download"></i>
-                                        <span>Download</span>
-                                    </a>
-                                    <form action="{{ route('admin.backups.restore', $backup) }}" method="POST" style="margin:0; display:inline;" data-af-confirm="RESTORE DATABASE WARNING: This will roll back the database to snapshot {{ $backup->filename }}. Current unsaved modifications will be replaced. Proceed with restore?" data-af-confirm-title="Restore database snapshot" data-af-confirm-label="Restore snapshot" data-af-confirm-tone="danger">
+                                    <form action="{{ route('admin.backups.download', $backup) }}" method="POST" style="margin:0; display:inline;" data-biometric-reauth="download this backup" data-biometric-reauth-scope="admin.sensitive" >
+                                        @csrf
+                                        <button type="submit" class="vault-btn vault-btn-download" title="Download .SQL archive">
+                                            <i class="bi bi-download"></i>
+                                            <span>Download</span>
+                                        </button>
+                                    </form>
+                                    <form action="{{ route('admin.backups.restore', $backup) }}" method="POST" data-biometric-reauth="restore this backup" data-biometric-reauth-scope="admin.sensitive" style="margin:0; display:inline;" data-af-confirm="RESTORE DATABASE WARNING: This will roll back the database to snapshot {{ $backup->filename }}. Current unsaved modifications will be replaced. Proceed with restore?" data-af-confirm-title="Restore database snapshot" data-af-confirm-label="Restore snapshot" data-af-confirm-tone="danger">
                                         @csrf
                                         <button type="submit" class="vault-btn vault-btn-restore" title="Restore this snapshot">
                                             <i class="bi bi-arrow-counterclockwise"></i>
                                             <span>Restore</span>
                                         </button>
                                     </form>
-                                    <form action="{{ route('admin.backups.destroy', $backup) }}" method="POST" style="margin:0; display:inline;" data-af-confirm="Permanently delete {{ $backup->filename }} from disk?" data-af-confirm-title="Delete backup archive" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
+                                    <form action="{{ route('admin.backups.destroy', $backup) }}" method="POST" data-biometric-reauth="delete this backup" data-biometric-reauth-scope="admin.sensitive" style="margin:0; display:inline;" data-af-confirm="Permanently delete {{ $backup->filename }} from disk?" data-af-confirm-title="Delete backup archive" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="vault-btn vault-btn-delete" title="Delete archive">
@@ -980,7 +984,7 @@
         <button type="button" class="modal-close-btn" onclick="document.getElementById('uploadRestoreModal').style.display='none'" title="Close">
             <i class="bi bi-x"></i>
         </button>
-        <form action="{{ route('admin.backups.upload-restore') }}" method="POST" enctype="multipart/form-data" style="margin:0; display:flex; flex-direction:column; gap:18px;">
+        <form action="{{ route('admin.backups.upload-restore') }}" method="POST" data-biometric-reauth="restore from this file" data-biometric-reauth-scope="admin.sensitive" enctype="multipart/form-data" style="margin:0; display:flex; flex-direction:column; gap:18px;">
             @csrf
             <div class="modal-header-visual">
                 <div class="modal-icon-glow modal-glow-cyan">

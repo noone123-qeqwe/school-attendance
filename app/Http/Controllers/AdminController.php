@@ -48,11 +48,11 @@ class AdminController extends Controller
         $data = $analyticsService->getAdminDashboardData();
         $user = Auth::user();
 
-        // Enforce sub-role visibility on cached ops telemetry (data_entry must not see audit logs or backups)
+        // Enforce sub-role visibility on cached ops telemetry (auditors do not see backups)
         if (!$user?->canViewAdminAuditLogs()) {
             $data['recentAuditLogs'] = collect();
         }
-        if (!$user?->isSuperAdmin() && isset($data['kpi']['backupLabel'])) {
+        if (!$user?->canMutateAsAdmin() && isset($data['kpi']['backupLabel'])) {
             $data['kpi']['backupLabel'] = null;
         }
 
@@ -809,7 +809,7 @@ class AdminController extends Controller
     {
         abort_unless($student->role === 'student', 404);
         $student->load(['deviceBinding', 'parents']);
-        $faceEnrollmentRecord = Auth::user()?->isSuperAdmin()
+        $faceEnrollmentRecord = Auth::user()?->canMutateAsAdmin()
             ? app(\App\Services\ProfileFacePhotoService::class)->cameraEnrollmentRecord($student)
             : null;
         $records = Attendance::with('subject')
@@ -1635,7 +1635,7 @@ class AdminController extends Controller
 
 
     // ─────────────────────────────────────────
-    // NOTIFICATIONS (Admin inbox & super-admin monitoring)
+    // NOTIFICATIONS (admin inbox and system-wide monitoring)
     // ─────────────────────────────────────────
 
     public function markAllNotificationsRead()
@@ -1663,7 +1663,7 @@ class AdminController extends Controller
     {
         $actor = auth()->user();
         abort_unless($actor && $actor->isAdmin(), 403);
-        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403, 'You may only update your own notifications.');
+        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->canMutateAsAdmin(), 403, 'You may only update your own notifications.');
 
         $notification->update(['is_read' => true]);
         $this->forgetNotificationActorAndTargetCaches((int) $actor->id, (int) $notification->user_id);
@@ -1675,11 +1675,14 @@ class AdminController extends Controller
         $actor = Auth::user();
         $query = Notification::query()->latest()->orderByDesc('id');
 
-        // Restrict data_entry admins strictly to their own notifications; super_admin & auditor may monitor system-wide
+        // Administrators and auditors may monitor system-wide; anyone else sees only their own.
         if (!$actor?->canViewAdminAuditLogs()) {
             $query->where('user_id', $actor->id);
         } elseif ($request->filled('user_id') && is_scalar($request->user_id) && ctype_digit((string) $request->user_id)) {
             $query->where('user_id', (int) $request->user_id);
+        } elseif ($actor->canMutateAsAdmin()) {
+            // Every administrator gets their own copy of a security alert, so leave out the others' copies.
+            $query->where(fn ($q) => $q->where('user_id', $actor->id)->orWhere('type', '!=', 'security_alert'));
         }
 
         // Filter by status (active/archived)
@@ -1713,7 +1716,7 @@ class AdminController extends Controller
     {
         $actor = auth()->user();
         abort_unless($actor && $actor->isAdmin(), 403);
-        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403);
+        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->canMutateAsAdmin(), 403);
 
         $notification->archive();
         $this->forgetNotificationActorAndTargetCaches((int) $actor->id, (int) $notification->user_id);
@@ -1724,7 +1727,7 @@ class AdminController extends Controller
     {
         $actor = auth()->user();
         abort_unless($actor && $actor->isAdmin(), 403);
-        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403);
+        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->canMutateAsAdmin(), 403);
 
         $notification->unarchive();
         $this->forgetNotificationActorAndTargetCaches((int) $actor->id, (int) $notification->user_id);
@@ -1735,7 +1738,7 @@ class AdminController extends Controller
     {
         $actor = auth()->user();
         abort_unless($actor && $actor->isAdmin(), 403);
-        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->isSuperAdmin(), 403);
+        abort_if((int) $notification->user_id !== (int) $actor->id && !$actor->canMutateAsAdmin(), 403);
 
         $targetUserId = (int) $notification->user_id;
         $notification->delete();
@@ -1770,7 +1773,7 @@ class AdminController extends Controller
 
     public function updateSettings(Request $request, \App\Services\FeatureFlagService $featureFlagService)
     {
-        abort_unless(Auth::user()?->isSuperAdmin(), 403, 'Unauthorized. Super Admin privileges required.');
+        abort_unless(Auth::user()?->canMutateAsAdmin(), 403, 'Unauthorized. Administrator access required.');
 
         $request->validate([
             'school_name'               => 'nullable|string|max:255',
@@ -1833,7 +1836,7 @@ class AdminController extends Controller
             }
         }
 
-        // Validate every IP/CIDR entry and prevent the super admin from locking themselves out
+        // Validate every IP/CIDR entry and prevent administrators from locking themselves out
         if ($request->has('admin_ip_whitelist')) {
             $entries = EnsureAdminIpWhitelisted::parseEntries($request->input('admin_ip_whitelist'));
             foreach ($entries as $entry) {
@@ -1888,6 +1891,8 @@ class AdminController extends Controller
             }
         }
 
+        $previousIpList = (string) \App\Models\Setting::get('admin_ip_whitelist', '');
+
         DB::transaction(function () use ($rows, $request, $featureFlagService, &$changedKeys): void {
             if ($rows !== []) {
                 \App\Models\Setting::upsert($rows, ['key'], ['value', 'updated_at']);
@@ -1907,6 +1912,9 @@ class AdminController extends Controller
             ->causedBy(Auth::user())
             ->withProperties(['keys' => array_values(array_unique($changedKeys)), 'ip' => $request->ip()])
             ->log('Updated system settings');
+        if ((string) \App\Models\Setting::get('admin_ip_whitelist', '') !== $previousIpList) {
+            $this->alertAdmins('admin_ip_list_changed', 'Admin IP list changed', 'The list of IP addresses allowed to open admin pages was changed');
+        }
 
         return back()->with('success', 'System settings updated successfully!');
     }
@@ -1958,7 +1966,7 @@ class AdminController extends Controller
     {
         $actor = Auth::user();
         abort_if((int) $user->id === (int) $actor->id, 403, 'You cannot reset your own password from this endpoint.');
-        abort_if($user->isAdmin() && !$actor->isSuperAdmin(), 403, 'Only super admins can reset an administrator account\'s password.');
+        abort_if($user->isAdmin() && !$actor->canMutateAsAdmin(), 403, 'Only administrators can reset an administrator account\'s password.');
 
         $request->validate([
             'password' => ['required', strong_password_rule(), 'confirmed'],
@@ -1983,6 +1991,9 @@ class AdminController extends Controller
             ->causedBy($actor)
             ->withProperties(['target_role' => $user->role, 'ip' => $request->ip()])
             ->log("Reset password for {$user->name}");
+        if ($user->isAdmin()) {
+            $this->alertAdmins('admin_password_reset', 'Administrator password reset', "The password for {$user->name} was reset");
+        }
 
         return back()->with('success', "Password for {$user->name} has been reset successfully.");
     }
@@ -2160,9 +2171,14 @@ class AdminController extends Controller
     // ─────────────────────────────────────────
     // ADMIN MANAGEMENT
     // ─────────────────────────────────────────
+    private function alertAdmins(string $event, string $title, string $message): void
+    {
+        app(\App\Services\SecurityAlertService::class)->adminAction($event, $title, $message);
+    }
+
     public function admins(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         $query = User::where('role', 'admin');
 
         if ($request->filled('search') && is_string($request->search)) {
@@ -2185,13 +2201,13 @@ class AdminController extends Controller
 
     public function createAdmin()
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         return view('admin.admins.create');
     }
 
     public function storeAdmin(Request $request)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $request->merge([
             'email' => strtolower(trim((string) $request->input('email', ''))),
@@ -2219,7 +2235,7 @@ class AdminController extends Controller
             'email'                => strtolower(trim((string) $request->email)),
             'password'             => Hash::make($request->password),
             'role'                 => 'admin',
-            'admin_sub_role'       => 'data_entry',
+            'admin_sub_role'       => User::ADMIN_SUB_ROLE_FULL,
             'phone'                => $request->filled('phone') ? trim((string) $request->phone) : null,
             'department'           => $request->filled('department') ? trim((string) $request->department) : null,
             'must_change_password' => true,
@@ -2229,8 +2245,9 @@ class AdminController extends Controller
         activity('security')
             ->performedOn($admin)
             ->causedBy(Auth::user())
-            ->withProperties(['admin_sub_role' => 'data_entry', 'ip' => $request->ip()])
+            ->withProperties(['admin_sub_role' => User::ADMIN_SUB_ROLE_FULL, 'ip' => $request->ip()])
             ->log("Created admin account: {$admin->name} ({$admin->email})");
+        $this->alertAdmins('admin_created', 'Administrator added', "{$admin->name} now has administrator access");
 
         SidebarComposer::forgetAllAdminCaches();
 
@@ -2239,14 +2256,14 @@ class AdminController extends Controller
 
     public function editAdmin(User $admin)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         abort_unless($admin->role === 'admin', 404);
         return view('admin.admins.edit', compact('admin'));
     }
 
     public function updateAdmin(Request $request, User $admin)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         abort_unless($admin->role === 'admin', 404);
 
         $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
@@ -2293,6 +2310,9 @@ class AdminController extends Controller
             ->causedBy(Auth::user())
             ->withProperties(['email_changed' => $emailChanged, 'ip' => $request->ip()])
             ->log("Updated admin account: {$admin->name} ({$admin->email})");
+        if ($emailChanged) {
+            $this->alertAdmins('admin_email_changed', 'Administrator email changed', "The sign-in email for {$admin->name} was changed");
+        }
 
         SidebarComposer::forgetAdminCache((int) $admin->id);
 
@@ -2301,7 +2321,7 @@ class AdminController extends Controller
 
     public function destroyAdmin(User $admin)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         abort_unless($admin->role === 'admin', 404);
 
         // Prevent deleting oneself
@@ -2309,14 +2329,10 @@ class AdminController extends Controller
             return redirect()->route('admin.admins')->with('error', 'You cannot delete your own account.');
         }
 
-        $blockedLastSuperAdmin = DB::transaction(function () use ($admin): bool {
+        $blockedLastAdmin = DB::transaction(function () use ($admin): bool {
             $lockedUsers = User::where(function ($q) use ($admin) {
                     $q->whereKey($admin->id)
-                        ->orWhere(function ($sq) {
-                            $sq->where('role', 'admin')
-                                ->where('admin_sub_role', 'super_admin')
-                                ->where(fn ($a) => $a->where('is_active', true)->orWhereNull('is_active'));
-                        });
+                        ->orWhere(fn ($admins) => $admins->activeFullAdmins());
                 })
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -2326,9 +2342,9 @@ class AdminController extends Controller
             $locked = $lockedUsers->firstWhere('id', $admin->id);
             abort_if(!$locked, 404);
 
-            if ($locked->isSuperAdmin() && $locked->isActive()) {
-                $activeSuperAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->isSuperAdmin() && $candidate->isActive())->count();
-                if ($activeSuperAdmins <= 1) {
+            if ($locked->canMutateAsAdmin()) {
+                $activeAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->canMutateAsAdmin())->count();
+                if ($activeAdmins <= 1) {
                     return true;
                 }
             }
@@ -2342,31 +2358,28 @@ class AdminController extends Controller
             return false;
         }, 3);
 
-        if ($blockedLastSuperAdmin) {
-            return redirect()->route('admin.admins')->with('error', 'Cannot delete the last active Super Admin account.');
+        if ($blockedLastAdmin) {
+            return redirect()->route('admin.admins')->with('error', 'Cannot delete the last active administrator.');
         }
 
         $this->revokeUserSessionsAndTokens($admin);
 
         SidebarComposer::forgetAllAdminCaches();
         activity('security')->performedOn($admin)->causedBy(Auth::user())->log("Deleted admin account: {$admin->name} ({$admin->email})");
+        $this->alertAdmins('admin_deleted', 'Administrator removed', "{$admin->name}'s account was deleted");
         return redirect()->route('admin.admins')->with('success', 'Admin deleted.');
     }
 
     public function deactivateAdmin(User $admin)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         abort_unless($admin->role === 'admin', 404);
         abort_if((int) $admin->id === (int) Auth::id(), 400, 'You cannot deactivate your own account.');
 
-        $blockedLastSuperAdmin = DB::transaction(function () use ($admin): bool {
+        $blockedLastAdmin = DB::transaction(function () use ($admin): bool {
             $lockedUsers = User::where(function ($q) use ($admin) {
                     $q->whereKey($admin->id)
-                        ->orWhere(function ($sq) {
-                            $sq->where('role', 'admin')
-                                ->where('admin_sub_role', 'super_admin')
-                                ->where(fn ($a) => $a->where('is_active', true)->orWhereNull('is_active'));
-                        });
+                        ->orWhere(fn ($admins) => $admins->activeFullAdmins());
                 })
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -2376,9 +2389,9 @@ class AdminController extends Controller
             $locked = $lockedUsers->firstWhere('id', $admin->id);
             abort_if(!$locked, 404);
 
-            if ($locked->isSuperAdmin() && $locked->isActive()) {
-                $activeSuperAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->isSuperAdmin() && $candidate->isActive())->count();
-                if ($activeSuperAdmins <= 1) {
+            if ($locked->canMutateAsAdmin()) {
+                $activeAdmins = $lockedUsers->filter(fn (User $candidate) => $candidate->canMutateAsAdmin())->count();
+                if ($activeAdmins <= 1) {
                     return true;
                 }
             }
@@ -2391,20 +2404,21 @@ class AdminController extends Controller
             return false;
         }, 3);
 
-        if ($blockedLastSuperAdmin) {
-            return back()->with('error', 'Cannot deactivate the last active Super Admin account.');
+        if ($blockedLastAdmin) {
+            return back()->with('error', 'Cannot deactivate the last active administrator.');
         }
 
         $this->revokeUserSessionsAndTokens($admin);
 
         SidebarComposer::forgetAllAdminCaches();
         activity('security')->performedOn($admin)->causedBy(Auth::user())->log("Deactivated admin account: {$admin->name} ({$admin->email})");
+        $this->alertAdmins('admin_deactivated', 'Administrator deactivated', "{$admin->name} can no longer sign in");
         return back()->with('success', "Admin {$admin->name} has been deactivated.");
     }
 
     public function reactivateAdmin($id)
     {
-        abort_if(!Auth::user()?->isSuperAdmin(), 403);
+        abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         $admin = User::withTrashed()->findOrFail((int) $id);
         abort_unless($admin->role === 'admin', 404);
         if ($admin->trashed()) {
@@ -2414,6 +2428,7 @@ class AdminController extends Controller
         $admin->save();
         SidebarComposer::forgetAllAdminCaches();
         activity('security')->performedOn($admin)->causedBy(Auth::user())->log("Reactivated admin account: {$admin->name} ({$admin->email})");
+        $this->alertAdmins('admin_reactivated', 'Administrator reactivated', "{$admin->name} can sign in again");
         return back()->with('success', "Admin {$admin->name} has been reactivated.");
     }
 
@@ -2601,7 +2616,7 @@ class AdminController extends Controller
                     $existing = $byEmail ?: $byEmpId;
 
                     if ($existing) {
-                        // CRITICAL SECURITY CHECK: Never overwrite, promote, or demote non-teacher accounts (e.g. super_admin, student, parent)
+                        // CRITICAL SECURITY CHECK: Never overwrite, promote, or demote non-teacher accounts (e.g. admin, student, parent)
                         if ($existing->role !== 'teacher') {
                             $skipped++;
                             \Illuminate\Support\Facades\Log::warning("CSV Teacher Import skipped row for '{$email}': Account exists with role '{$existing->role}'.");

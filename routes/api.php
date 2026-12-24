@@ -121,8 +121,8 @@ Route::middleware('auth:sanctum')->group(function () {
         })->middleware('admin.ip');
 
         // Version mutation changes server-side release metadata and is restricted
-        // to authenticated super administrators. Version reads remain public.
-        Route::middleware(['admin.super', 'admin.ip', 'admin.api.2fa', 'throttle:admin.sensitive'])->group(function () {
+        // to authenticated administrators. Version reads remain public.
+        Route::middleware(['admin.full', 'admin.ip', 'admin.api.2fa', 'throttle:admin.sensitive'])->group(function () {
             Route::post('/version/update', [App\Http\Controllers\Api\VersionController::class, 'update']);
             Route::post('/version/release', [App\Http\Controllers\Api\VersionController::class, 'release']);
         });

@@ -96,7 +96,7 @@ Verify each point in Phase 0 and correct this list if the code has moved on.
 | Running Python safely from PHP | `FaceMatcherProcess` |
 | Spreadsheet formula injection | `App\Traits\SanitizesExport` |
 | Day parsing | `AdminController::parseScheduleDays` (private; extract it, do not copy it) |
-| Admin access | `auth, admin, admin.ip, admin.2fa, admin.auditor` group; `canMutateAsAdmin()` allows `super_admin` and `data_entry`; auditors are read-only |
+| Admin access | `auth, admin, admin.ip, admin.2fa, admin.auditor` group; `canMutateAsAdmin()` allows every administrator; auditors are read-only |
 
 ### Runtime limits
 

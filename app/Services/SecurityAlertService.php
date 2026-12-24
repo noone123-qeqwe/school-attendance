@@ -6,10 +6,12 @@ use App\Exports\ActivityLogExport;
 use App\Models\Notification;
 use App\Models\User;
 use App\View\Composers\SidebarComposer;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class SecurityAlertService
 {
@@ -17,7 +19,7 @@ class SecurityAlertService
 
     /**
      * Record a high-priority security or operational anomaly alert, forward to
-     * an optional Slack/webhook endpoint, and notify active Super Admins in-app.
+     * an optional Slack/webhook endpoint, and notify active administrators in-app.
      *
      * @param  array<string, mixed>  $context
      */
@@ -45,8 +47,22 @@ class SecurityAlertService
         $this->dispatchWebhook($event, $title, $message, $safeContext);
 
         if ($notifyAdmins) {
-            $this->notifySuperAdmins($title, $message);
+            $this->notifyAdmins($title, $message);
         }
+    }
+
+    /**
+     * Tell every administrator that one of them used a powerful action. Each
+     * use is reported, so a second one is never hidden as a repeat.
+     */
+    public function adminAction(string $event, string $title, string $message): void
+    {
+        $actor = Auth::user();
+
+        $this->alert($event, $title, $message . ' by ' . ($actor->name ?? 'an administrator') . '.', [
+            'actor_id' => $actor?->id,
+            'ip' => request()->ip(),
+        ], dedupScope: (string) Str::uuid());
     }
 
     /**
@@ -83,25 +99,22 @@ class SecurityAlertService
         }
     }
 
-    private function notifySuperAdmins(string $title, string $message): void
+    private function notifyAdmins(string $title, string $message): void
     {
         try {
             if (!Schema::hasTable('users') || !Schema::hasTable('notifications')) {
                 return;
             }
 
-            $superAdmins = User::where('role', 'admin')
-                ->where('admin_sub_role', 'super_admin')
-                ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
-                ->get(['id']);
+            $admins = User::query()->activeFullAdmins()->get(['id']);
 
-            if ($superAdmins->isEmpty()) {
+            if ($admins->isEmpty()) {
                 return;
             }
 
             $now = now();
             $rows = [];
-            foreach ($superAdmins as $admin) {
+            foreach ($admins as $admin) {
                 $rows[] = [
                     'user_id' => $admin->id,
                     'sent_by' => null,

@@ -7,10 +7,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
-class ExcludeDataEntryAdmin
+class RequireAuditLogAccess
 {
     /**
-     * Restrict routes that are hidden from data_entry sub-role administrators.
+     * Limit audit logs to administrators and auditors.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -20,11 +20,11 @@ class ExcludeDataEntryAdmin
             if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Unauthorized. Only super administrators and auditors can access this resource.',
+                    'message' => 'Unauthorized. Only administrators and auditors can access this resource.',
                 ], 403);
             }
 
-            abort(403, 'Unauthorized. Data entry administrators cannot access this resource.');
+            abort(403, 'Unauthorized. Only administrators and auditors can access this resource.');
         }
 
         return $next($request);

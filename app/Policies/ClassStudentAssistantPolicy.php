@@ -9,7 +9,7 @@ class ClassStudentAssistantPolicy
 {
     public function administer(User $user): bool
     {
-        return $user->isActive() && $user->isSuperAdmin();
+        return $user->isActive() && $user->canMutateAsAdmin();
     }
 
     public function manageAssignments(User $user, Subject $subject): bool

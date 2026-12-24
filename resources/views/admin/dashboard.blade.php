@@ -98,7 +98,7 @@
         <a href="{{ route('admin.class-schedules.index') }}"><i class="bi bi-clock" aria-hidden="true"></i>Class schedules</a>
         <a href="{{ route('admin.announcements.index') }}"><i class="bi bi-megaphone" aria-hidden="true"></i>Announcements</a>
         <a href="{{ route('admin.calendar') }}"><i class="bi bi-calendar3" aria-hidden="true"></i>School calendar</a>
-        @if(auth()->user()?->isSuperAdmin())
+        @if(auth()->user()?->canMutateAsAdmin())
             <a href="{{ route('admin.system-health.index') }}"><i class="bi bi-activity" aria-hidden="true"></i>System health</a>
         @endif
     </nav>
@@ -277,7 +277,7 @@
                 <div class="af-card-head">
                     <h2 class="af-card-title">
                         <span>Recent audit activity</span>
-                        @if(auth()->user()?->isSuperAdmin() && !empty($kpi['backupLabel']))
+                        @if(auth()->user()?->canMutateAsAdmin() && !empty($kpi['backupLabel']))
                             @php $backupPillClass = ($kpi['backupTone'] ?? 'amber') === 'emerald' ? 'af-pill-emerald' : 'af-pill-amber'; @endphp
                             <span class="af-pill {{ $backupPillClass }}">{{ $kpi['backupLabel'] }}</span>
                         @endif

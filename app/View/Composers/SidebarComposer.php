@@ -601,12 +601,7 @@ class SidebarComposer
             ? $parts[0] . ' ' . end($parts)
             : (string) $admin->name;
 
-        $subRoleLabel = match ((string) ($admin->admin_sub_role ?? '')) {
-            'super_admin' => 'Super Admin',
-            'auditor' => 'Auditor',
-            'data_entry' => 'Data Entry',
-            default => 'Administrator',
-        };
+        $subRoleLabel = $admin->adminRoleLabel();
 
         if ($request->routeIs('admin.2fa.*', 'password.change.form')) {
             $minimal = [

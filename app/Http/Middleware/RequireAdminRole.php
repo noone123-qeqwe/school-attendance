@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Auth;
 
-class SuperAdminMiddleware
+class RequireAdminRole
 {
     /**
      * Handle an incoming request.
@@ -18,17 +18,17 @@ class SuperAdminMiddleware
     {
         $user = $request->user() ?? Auth::user();
 
-        if ($user && $user->isSuperAdmin()) {
+        if ($user && $user->canMutateAsAdmin()) {
             return $next($request);
         }
 
         if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized. Super Admin privileges required.',
+                'message' => 'Unauthorized. Administrator access required.',
             ], 403);
         }
 
-        return abort(403, 'Unauthorized. Super Admin privileges required.');
+        return abort(403, 'Unauthorized. Administrator access required.');
     }
 }

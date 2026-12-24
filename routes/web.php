@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
 use App\Http\Controllers\ClassController;
 use App\Http\Controllers\HomeController;
+use App\Http\Middleware\RequireAdminPassword;
 
 
 // WebAuthn login & first-time setup — works for both guests and authenticated users
@@ -376,7 +377,7 @@ Route::post('/pwa/update', function (\Illuminate\Http\Request $request, \App\Ser
         'is_up_to_date'     => $versionService->isUpToDate(),
         'message'           => "Successfully updated to Version {$installed}."
     ], 200, ['Cache-Control' => 'no-cache, no-store, must-revalidate']);
-})->middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor', 'admin.super', 'throttle:admin.sensitive'])->name('pwa.update');
+})->middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor', 'admin.full', 'throttle:admin.sensitive'])->name('pwa.update');
 
 // Public Legal Policies (accessible to guests and authenticated users)
 Route::get('/privacy', [App\Http\Controllers\LegalController::class, 'privacy'])->name('privacy');
@@ -839,7 +840,7 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::post('/2fa/resend', [App\Http\Controllers\AdminController::class, 'resendTwoFactor'])->name('2fa.resend')->withoutMiddleware(['admin.2fa', 'admin.auditor'])->middleware('throttle:otp.send');
 
     // Reset Password
-    Route::post('/user/{user}/reset-password', [App\Http\Controllers\AdminController::class, 'resetPassword'])->middleware('throttle:password.change')->name('user.reset_password');
+    Route::post('/user/{user}/reset-password', [App\Http\Controllers\AdminController::class, 'resetPassword'])->middleware(['throttle:password.change', RequireAdminPassword::class])->name('user.reset_password');
     Route::get('/dashboard', [App\Http\Controllers\AdminController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/stats', [App\Http\Controllers\AdminController::class, 'dashboardStats'])->middleware('throttle:admin.search')->name('dashboard.stats');
     Route::get('/academic', [App\Http\Controllers\AdminController::class, 'academicOverview'])->name('academic.overview');
@@ -873,9 +874,9 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::post('/students/import-csv', [App\Http\Controllers\AdminController::class, 'importStudentsCsv'])->middleware('throttle:admin.import')->name('students.import');
     Route::get('/students/template', [App\Http\Controllers\AdminController::class, 'downloadStudentTemplate'])->name('students.template');
     Route::get('/student/{student}', [App\Http\Controllers\AdminController::class, 'studentDetail'])->name('student');
-    Route::get('/student/{student}/face-photo', [App\Http\Controllers\ProfilePhotoController::class, 'showStudentFaceEnrollmentPhoto'])->middleware(['admin.super', 'throttle:180,1,face-enrollment-photo'])->name('student.face-photo');
-    Route::post('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'store'])->middleware(['admin.super', 'throttle:admin.sensitive', App\Http\Middleware\RequireBiometricPassword::class])->name('student.face-attendance-consent.store');
-    Route::delete('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'destroy'])->middleware(['admin.super', 'throttle:admin.sensitive', App\Http\Middleware\RequireBiometricPassword::class])->name('student.face-attendance-consent.destroy');
+    Route::get('/student/{student}/face-photo', [App\Http\Controllers\ProfilePhotoController::class, 'showStudentFaceEnrollmentPhoto'])->middleware(['admin.full', 'throttle:180,1,face-enrollment-photo'])->name('student.face-photo');
+    Route::post('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'store'])->middleware(['admin.full', 'throttle:admin.sensitive', App\Http\Middleware\RequireBiometricPassword::class])->name('student.face-attendance-consent.store');
+    Route::delete('/student/{student}/camera-attendance-consent', [App\Http\Controllers\FaceAttendanceConsentController::class, 'destroy'])->middleware(['admin.full', 'throttle:admin.sensitive', App\Http\Middleware\RequireBiometricPassword::class])->name('student.face-attendance-consent.destroy');
     Route::post('/student/{student}/warn', [App\Http\Controllers\AdminController::class, 'sendWarning'])->middleware('throttle:30,1')->name('student.warn');
     Route::get('/student/{student}/edit', [App\Http\Controllers\AdminController::class, 'editStudent'])->name('student.edit');
     Route::put('/student/{student}', [App\Http\Controllers\AdminController::class, 'updateStudent'])->name('student.update');
@@ -930,8 +931,8 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::post('/notifications/{notification}/unarchive', [App\Http\Controllers\AdminController::class, 'unarchiveNotification'])->name('notifications.unarchive');
     Route::delete('/notifications/{notification}', [App\Http\Controllers\AdminController::class, 'deleteNotification'])->name('notifications.delete');
 
-    // GPS Configuration (Super Admin Only — modifies campus-wide geofence security settings)
-    Route::middleware('admin.super')->group(function () {
+    // GPS configuration (not for auditors — modifies campus-wide geofence security settings)
+    Route::middleware('admin.full')->group(function () {
         Route::get('/gps', [App\Http\Controllers\GpsController::class, 'showConfig'])->name('gps');
         Route::post('/gps', [App\Http\Controllers\GpsController::class, 'updateConfig'])->middleware('throttle:admin.sensitive')->name('gps.update');
         Route::post('/gps/quick', [App\Http\Controllers\GpsController::class, 'quickUpdate'])->middleware('throttle:admin.sensitive')->name('gps.quick');
@@ -941,15 +942,15 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::get('/profile', [App\Http\Controllers\AdminController::class, 'profile'])->name('profile');
     Route::post('/profile/image', [App\Http\Controllers\AdminController::class, 'updateImage'])->middleware('throttle:profile-photo')->name('profile.image');
     
-    // Settings (Super Admin Only)
-    Route::middleware('admin.super')->group(function () {
+    // Settings (not for auditors)
+    Route::middleware('admin.full')->group(function () {
         Route::get('/settings', [App\Http\Controllers\AdminController::class, 'settings'])->name('settings');
-        Route::post('/settings/update', [App\Http\Controllers\AdminController::class, 'updateSettings'])->middleware('throttle:admin.sensitive')->name('settings.update');
+        Route::post('/settings/update', [App\Http\Controllers\AdminController::class, 'updateSettings'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('settings.update');
     });
     
     Route::post('/password', [App\Http\Controllers\AdminController::class, 'updatePassword'])->middleware('throttle:password.change')->name('password.update');
 
-    // Activity Log (Blocked for data_entry; allowed for super_admin and auditor)
+    // Activity Log (administrators and auditors)
     Route::middleware('admin.audit')->group(function () {
         Route::get('/activity-log', [App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('activity.log');
         Route::get('/activity-log/export', [App\Http\Controllers\Admin\ActivityLogController::class, 'export'])->middleware('throttle:admin.export')->name('activity.log.export');
@@ -971,16 +972,16 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::patch('/teacher/{teacher}/deactivate', [App\Http\Controllers\AdminController::class, 'deactivateTeacher'])->name('teacher.deactivate');
     Route::patch('/teacher/{id}/reactivate', [App\Http\Controllers\AdminController::class, 'reactivateTeacher'])->name('teacher.reactivate');
 
-    // Admin Management (Super Admin Only — aligned with AdminNavigation)
-    Route::middleware('admin.super')->group(function () {
+    // Admin Management (not for auditors — aligned with AdminNavigation)
+    Route::middleware('admin.full')->group(function () {
         Route::get('/admins', [App\Http\Controllers\AdminController::class, 'admins'])->name('admins');
         Route::get('/admin/create', [App\Http\Controllers\AdminController::class, 'createAdmin'])->name('admin.create');
-        Route::post('/admin', [App\Http\Controllers\AdminController::class, 'storeAdmin'])->middleware('throttle:admin.sensitive')->name('admin.store');
+        Route::post('/admin', [App\Http\Controllers\AdminController::class, 'storeAdmin'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('admin.store');
         Route::get('/admin/{admin}/edit', [App\Http\Controllers\AdminController::class, 'editAdmin'])->name('admin.edit');
-        Route::put('/admin/{admin}', [App\Http\Controllers\AdminController::class, 'updateAdmin'])->middleware('throttle:admin.sensitive')->name('admin.update');
-        Route::delete('/admin/{admin}', [App\Http\Controllers\AdminController::class, 'destroyAdmin'])->middleware('throttle:admin.sensitive')->name('admin.destroy');
-        Route::patch('/admin/{admin}/deactivate', [App\Http\Controllers\AdminController::class, 'deactivateAdmin'])->middleware('throttle:admin.sensitive')->name('admin.deactivate');
-        Route::patch('/admin/{id}/reactivate', [App\Http\Controllers\AdminController::class, 'reactivateAdmin'])->middleware('throttle:admin.sensitive')->name('admin.reactivate');
+        Route::put('/admin/{admin}', [App\Http\Controllers\AdminController::class, 'updateAdmin'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('admin.update');
+        Route::delete('/admin/{admin}', [App\Http\Controllers\AdminController::class, 'destroyAdmin'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('admin.destroy');
+        Route::patch('/admin/{admin}/deactivate', [App\Http\Controllers\AdminController::class, 'deactivateAdmin'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('admin.deactivate');
+        Route::patch('/admin/{id}/reactivate', [App\Http\Controllers\AdminController::class, 'reactivateAdmin'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('admin.reactivate');
     });
 
     // Parent Management
@@ -1010,7 +1011,7 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     
     // New Academic Modules (SaaS Design Expansion)
     Route::get('academic-years', [App\Http\Controllers\Admin\AcademicYearController::class, 'index'])->name('academic-years.index');
-    Route::middleware(['admin.super', 'throttle:admin.sensitive'])->group(function () {
+    Route::middleware(['admin.full', 'throttle:admin.sensitive'])->group(function () {
         Route::post('academic-years', [App\Http\Controllers\Admin\AcademicYearController::class, 'store'])->name('academic-years.store');
         Route::match(['put', 'patch'], 'academic-years/{academic_year}', [App\Http\Controllers\Admin\AcademicYearController::class, 'update'])->name('academic-years.update');
         Route::delete('academic-years/{academic_year}', [App\Http\Controllers\Admin\AcademicYearController::class, 'destroy'])->name('academic-years.destroy');
@@ -1024,15 +1025,15 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     
     // System & Communication Modules
     Route::resource('announcements', App\Http\Controllers\Admin\AnnouncementController::class)->except(['create', 'show', 'edit']);
-    // Super Admin Routes (Health, Backups, Updates, RBAC)
-    Route::middleware('admin.super')->group(function () {
+    // Health, backups, updates and roles (not for auditors)
+    Route::middleware('admin.full')->group(function () {
         Route::get('/system-health', [App\Http\Controllers\Admin\SystemHealthController::class, 'index'])->name('system-health.index');
         Route::get('/backups', [App\Http\Controllers\Admin\BackupController::class, 'index'])->name('backups.index');
         Route::post('/backups/create', [App\Http\Controllers\Admin\BackupController::class, 'create'])->middleware('throttle:admin.sensitive')->name('backups.create');
-        Route::post('/backups/{backup}/restore', [App\Http\Controllers\Admin\BackupController::class, 'restore'])->middleware('throttle:admin.sensitive')->name('backups.restore');
-        Route::post('/backups/upload-restore', [App\Http\Controllers\Admin\BackupController::class, 'uploadRestore'])->middleware('throttle:admin.sensitive')->name('backups.upload-restore');
-        Route::get('/backups/{backup}/download', [App\Http\Controllers\Admin\BackupController::class, 'download'])->middleware('throttle:admin.export')->name('backups.download');
-        Route::delete('/backups/{backup}', [App\Http\Controllers\Admin\BackupController::class, 'destroy'])->middleware('throttle:admin.sensitive')->name('backups.destroy');
+        Route::post('/backups/{backup}/restore', [App\Http\Controllers\Admin\BackupController::class, 'restore'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('backups.restore');
+        Route::post('/backups/upload-restore', [App\Http\Controllers\Admin\BackupController::class, 'uploadRestore'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('backups.upload-restore');
+        Route::post('/backups/{backup}/download', [App\Http\Controllers\Admin\BackupController::class, 'download'])->middleware(['throttle:admin.export', RequireAdminPassword::class])->name('backups.download');
+        Route::delete('/backups/{backup}', [App\Http\Controllers\Admin\BackupController::class, 'destroy'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('backups.destroy');
         
         // 1-Click System Update & Maintenance
         Route::get('/system-update', [App\Http\Controllers\Admin\SystemUpdateController::class, 'index'])->name('system-update.index');
@@ -1047,7 +1048,7 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
         Route::post('/system-update/test-email', [App\Http\Controllers\Admin\SystemUpdateController::class, 'sendTestEmail'])->middleware('throttle:5,1')->name('system-update.test-email');
 
         Route::get('/roles', [App\Http\Controllers\Admin\RoleController::class, 'index'])->name('roles.index');
-        Route::match(['put', 'patch'], '/roles/{role}', [App\Http\Controllers\Admin\RoleController::class, 'update'])->middleware('throttle:admin.sensitive')->name('roles.update');
+        Route::match(['put', 'patch'], '/roles/{role}', [App\Http\Controllers\Admin\RoleController::class, 'update'])->middleware(['throttle:admin.sensitive', RequireAdminPassword::class])->name('roles.update');
     });
     
     // Omni-Search
@@ -1060,8 +1061,8 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::get('/reports/xlsx', [App\Http\Controllers\AdminController::class, 'exportReportsExcel'])->middleware('throttle:admin.export')->name('reports.xlsx');
 
     // Policy & Legal Management — public legal content may contain HTML, so
-    // only super administrators may publish or reset it.
-    Route::middleware('admin.super')->group(function () {
+    // only administrators may publish or reset it.
+    Route::middleware('admin.full')->group(function () {
         Route::get('/policies', [App\Http\Controllers\Admin\PolicyController::class, 'edit'])->name('policies.edit');
         Route::post('/policies', [App\Http\Controllers\Admin\PolicyController::class, 'update'])->middleware('throttle:admin.sensitive')->name('policies.update');
         Route::post('/policies/reset', [App\Http\Controllers\Admin\PolicyController::class, 'reset'])->middleware('throttle:admin.sensitive')->name('policies.reset');

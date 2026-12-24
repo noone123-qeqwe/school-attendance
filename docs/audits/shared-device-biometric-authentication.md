@@ -47,7 +47,7 @@ These scores are component checks. An isolated Laravel run separately stored the
 | Signed-out person | Begin a fresh sign-in, or set up a device with the target account password and consent. | Enroll a camera face or read account records. |
 | Active student | Manage their own credentials, preview their own encrypted face and start password-confirmed registration. | Select another student's enrollment, reuse another session's scan or silently transfer an attendance binding. |
 | Teacher or parent | Use their own device key with their account password. | Use student-only camera enrollment. |
-| Administrator | Use their own credential with the password and existing admin second-factor requirements. Super-admin photo review remains separately authorized. | Skip admin second-factor checks through device setup. |
+| Administrator | Use their own credential with the password and existing admin second-factor requirements. Administrator photo review remains separately authorized. | Skip admin second-factor checks through device setup. |
 
 No schema migration or re-enrollment is required for valid existing keys. Both application and client changes should ship together. Older device-login clients need to handle `requires_password` from login options and send `current_password` on the final login request. Authenticated device registration sends it on registration. Camera enrollment sends it only when requesting a challenge. Guest setup keeps its existing password check. The updated Android app is needed for native saved-identifier deletion. Clearing hints leaves the OS credentials and attendance device ID intact.
 

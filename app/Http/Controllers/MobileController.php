@@ -63,7 +63,7 @@ class MobileController extends Controller
 
     public function settings()
     {
-        return auth()->user()->isSuperAdmin()
+        return auth()->user()->canMutateAsAdmin()
             ? redirect()->route('admin.settings')
             : redirect()->route('admin.dashboard');
     }

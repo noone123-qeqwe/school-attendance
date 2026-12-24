@@ -225,7 +225,7 @@ Sections 1 to 10 describe the code before Phase 1.
 - **Admins can see them.** The class schedule page has a "Classes from MIS" table, shown only when such classes exist.
 - **Conflict checks include them.** A new schedule cannot use a teacher or room already taken by a class that belongs to the same term.
 - **One day parser** (`App\Support\ScheduleDays`) replaces the two old ones. The admin form no longer reads "Tues" as Tuesday and Saturday.
-- **`feature.mis_import`** exists and is off. It has no switch on the settings page yet, because there is nothing to turn on before Phase 2. Until the switch is added, saving that page keeps it off.
+- **`feature.mis_import`** exists and is off. It has no switch on the settings page yet, because there is nothing to turn on before Phase 2. Until the switch is added, saving that page keeps it off. Every administrator can open that page.
 - **Upload limit:** PHP now accepts 20 MB per file and 50 MB per request.
 
 Left for later phases:
