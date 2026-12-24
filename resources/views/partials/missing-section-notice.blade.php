@@ -1,8 +1,15 @@
 @php
     $noticeUser = auth()->user();
+    $needsSection = false;
+    if ($noticeUser && blank($noticeUser->section)) {
+        // A class from an MIS list brings its own schedule. Only other classes can wait for a section.
+        $noticeClasses = app(\App\Services\StudentScheduleService::class)->subjectsFor($noticeUser);
+        $needsSection = $noticeClasses->isEmpty()
+            || $noticeClasses->contains(fn ($class) => !$class->isFromMis() && collect($class->schedules)->isEmpty());
+    }
 @endphp
 
-@if($noticeUser && blank($noticeUser->section))
+@if($needsSection)
 <x-alert-banner role="status" class="sd-notice-banner" id="missingSectionNotice"
                 alert-key="missing-class-section" version="unassigned" dismiss-label="Dismiss class section notice"
                 close-id="closeMissingSectionNoticeBtn">

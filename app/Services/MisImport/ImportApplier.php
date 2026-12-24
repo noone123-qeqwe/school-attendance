@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\AnalyticsService;
 use App\Services\ClassScheduleLock;
 use App\Services\StudentAssistantAssignmentService;
+use App\Services\StudentScheduleService;
 use App\View\Composers\SidebarComposer;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -418,6 +419,8 @@ class ImportApplier
             Cache::forget("student:assistant_codes:{$id}");
             SidebarComposer::forgetStudentCache($id);
         }
+        User::withTrashed()->whereIn('id', array_keys($this->touched['student'] ?? []))
+            ->get(['id', 'year_level', 'semester', 'course', 'section'])->each(fn (User $student) => StudentScheduleService::forget($student));
         foreach (array_keys($this->touched['teacher'] ?? []) as $id) {
             SidebarComposer::forgetTeacherCache($id);
             AnalyticsService::forgetTeacherDashboardCache($id);

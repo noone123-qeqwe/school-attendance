@@ -15,6 +15,7 @@ use App\Services\MisImport\ImportPlanner;
 use App\Services\MisImport\MisClassLists;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -229,6 +230,46 @@ class MisClassListsTest extends TestCase
         $this->makeTerm(2, false, '2027-01-05', '2027-05-20');
         $this->applied(['A10' => 'Second Semester 2026 - 2027']);
         $this->assertStringContainsString('You will see it under Classes & Schedule when 2nd Semester', Notification::where('type', ImportApplier::NOTICE)->latest('id')->first()->message);
+    }
+
+    public function test_a_student_without_a_section_is_asked_for_one_only_when_a_class_needs_it(): void
+    {
+        $carla = $this->makeUser('student', ['student_number' => '2411003', 'name' => 'Carla Reyes', 'section' => null, 'year_level' => '3', 'semester' => '1', 'course' => 'BSCS']);
+        $pages = function (bool $asked) use ($carla): void {
+            foreach (['home', 'student.classes'] as $page) {
+                $this->flushSession();
+                $response = $this->actingAs($carla->fresh())->get(route($page))->assertOk();
+                $asked ? $response->assertSee('Class section not assigned') : $response->assertDontSee('Class section not assigned');
+            }
+        };
+        $pages(true);
+
+        $this->applied();
+        $this->assertContains('2411003', $this->classList());
+        $pages(false);
+
+        // This class keeps its timetable hidden until the student has its section.
+        $subject = Subject::create(['code' => 'CC301', 'name' => 'Algorithms', 'year_level' => 3, 'semester' => 1, 'course' => 'BSCS']);
+        $section = \App\Models\Section::create(['course_id' => \App\Models\Course::firstOrCreate(['code' => 'BSCS'], ['name' => 'Computer Science',
+            'department_id' => \App\Models\Department::create(['code' => 'CS', 'name' => 'Computing'])->id])->id, 'name' => 'A', 'year_level' => 3]);
+        \App\Models\ClassSchedule::create(['subject_id' => $subject->id, 'section_id' => $section->id, 'teacher_id' => $this->teacher->id,
+            'academic_year_id' => $this->term->id, 'day_of_week' => 'Tuesday', 'start_time' => '08:00', 'end_time' => '09:00', 'room' => '101']);
+        $pages(true);
+    }
+
+    public function test_a_new_class_is_not_hidden_by_the_remembered_schedule(): void
+    {
+        $this->applied();
+        $carla = $this->makeUser('student', ['student_number' => '2411003', 'name' => 'Carla Reyes', 'year_level' => '3', 'semester' => '1', 'course' => 'BSCS']);
+        // Tests skip this cache when they read, so the saved entry itself is checked.
+        $key = 'student_schedule:subjects:' . md5("{$carla->id}:3:1:BSCS:" . mb_strtolower(trim((string) $carla->section)));
+        Cache::put($key, 'old', 90);
+        $this->assertSame(1, $this->sync());
+        $this->assertFalse(Cache::has($key));
+
+        Cache::put($key, 'old', 90);
+        $this->remove($carla);
+        $this->assertFalse(Cache::has($key));
     }
 
     public function test_a_class_entered_by_hand_says_that_matching_profiles_belong_to_it(): void

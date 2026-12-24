@@ -25,14 +25,7 @@ final class StudentScheduleService
             return $empty;
         }
 
-        $fingerprint = sprintf(
-            '%d:%s:%s:%s:%s',
-            (int) $student->id,
-            (string) $student->year_level,
-            (string) $student->semester,
-            (string) $student->course,
-            mb_strtolower(trim((string) $student->section))
-        );
+        $fingerprint = self::fingerprint($student);
         $req = app()->bound('request') ? request() : null;
         $reqKey = 'student_schedule_subjects_' . $fingerprint;
 
@@ -121,7 +114,7 @@ final class StudentScheduleService
         }
 
         $result = Cache::remember(
-            'student_schedule:subjects:' . md5($fingerprint),
+            self::cacheKey($fingerprint),
             now()->addSeconds(90),
             $resolver
         );
@@ -131,6 +124,29 @@ final class StudentScheduleService
         }
 
         return $result;
+    }
+
+    /** The next page the student opens shows a class that was just added or taken away. */
+    public static function forget(User $student): void
+    {
+        Cache::forget(self::cacheKey(self::fingerprint($student)));
+    }
+
+    private static function cacheKey(string $fingerprint): string
+    {
+        return 'student_schedule:subjects:' . md5($fingerprint);
+    }
+
+    private static function fingerprint(User $student): string
+    {
+        return sprintf(
+            '%d:%s:%s:%s:%s',
+            (int) $student->id,
+            (string) $student->year_level,
+            (string) $student->semester,
+            (string) $student->course,
+            mb_strtolower(trim((string) $student->section))
+        );
     }
 
     /**

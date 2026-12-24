@@ -141,6 +141,7 @@ class EnrollmentController extends Controller
         Cache::forget("subject_roster_count:{$subject->id}");
         Cache::forget("student:assistant_codes:{$student->id}");
         SidebarComposer::forgetStudentCache((int) $student->id);
+        \App\Services\StudentScheduleService::forget($student);
 
         if ($subject->instructor_id) {
             SidebarComposer::forgetTeacherCache((int) $subject->instructor_id);
