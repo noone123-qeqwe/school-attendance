@@ -68,6 +68,8 @@ class MisValuesTest extends TestCase
             'year first' => ['S.Y. 2026-2027, Second Semester', ['semester' => 2, 'school_year' => '2026-2027']],
             'short years that do not follow' => ['1st Sem 2026-28', null],
             'a student number is not a year' => ['First 2412209', null],
+            'midyear' => ['Midyear 2026-2027', ['semester' => 3, 'school_year' => '2026-2027']],
+            'mid-year' => ['Mid-Year Term, 2026 - 2027', ['semester' => 3, 'school_year' => '2026-2027']],
             'years that do not follow' => ['First Semester 2026 - 2029', null],
             'no year' => ['First Semester', null],
         ];
@@ -94,5 +96,20 @@ class MisValuesTest extends TestCase
         $this->assertSame('yearlevel', MisValues::key("Year \nLevel"));
         $this->assertSame('studentno', MisValues::key('STUDENT NO.'));
         $this->assertSame('penaflor', MisValues::key('Peñaflor'));
+    }
+
+    public function test_it_reads_noon_and_24_hour_times_but_never_guesses_morning_or_afternoon(): void
+    {
+        $this->assertSame(['11:00', '12:00'], MisValues::time('11:00 - 12:00 nn'));
+        $this->assertSame(['10:30', '12:00'], MisValues::time('10:30 am - 12:00 noon'));
+        $this->assertSame(['13:00', '14:30'], MisValues::time('13:00 - 14:30'));
+        $this->assertSame(['10:00', '13:00'], MisValues::time('10:00-13:00'));
+        $this->assertSame(['10:00', '11:00'], MisValues::time('10 - 11 am'));
+        $this->assertNull(MisValues::time('10:00 - 11:00'));
+        $this->assertNull(MisValues::time('1:00 - 14:00'));
+        $this->assertNull(MisValues::time('14:30 - 13:00'));
+        $this->assertNull(MisValues::time('13:00 - 24:30'));
+        $this->assertNull(MisValues::time('10:00 - 11:00 nn'));
+        $this->assertNull(MisValues::time('1 - 2'));
     }
 }

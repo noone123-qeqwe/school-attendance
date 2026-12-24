@@ -431,3 +431,12 @@ body.af-body .mis-link { margin-left: 8px; color: var(--af-rose); text-decoratio
     .mis-finish { position: static; }
     .mis-finish > .saas-btn, .mis-finish form, .mis-finish form .saas-btn { width: 100%; min-height: 44px; justify-content: center; }
 }
+
+.mis-find { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 20px; border-bottom: 1px solid var(--af-border); }
+body.af-body .mis-find .ac-filters { flex: 1 1 320px; width: auto; }
+.mis-file-name { overflow-wrap: anywhere; }
+.mis-plan a:not(.saas-btn) { color: var(--af-rose); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 767.98px) {
+    body.af-body .mis-head:has(.mis-filter) { flex-wrap: wrap; }
+    .mis-find { padding: 14px 16px; }
+}

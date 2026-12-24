@@ -10,7 +10,9 @@ System settings > Features & notifications > **MIS imports**. It is off by defau
 
 1. Choose up to 20 Excel or CSV files, 2 MB each. Use one Enrollment Master List per file.
 2. Select **Upload**. Each file is read in the background, usually within a few seconds. One file opens by itself; with several files, open each from the list.
-3. If a file still waits after about 20 seconds, open it and select **Read it now**.
+3. If a file still waits after about 20 seconds, select **Read now** in the list, or open it and select **Read it now**.
+
+The list shows the class and teacher of each file. **To do** shows only files that still need you. Search by subject, section, teacher or file name. While you review, **Next file** opens the next one that is ready.
 
 The same file is refused until its first import is discarded or deleted. To use a file again after it was applied, open its import and select **Import again**. PDF files, pictures, files with macros, passwords or links to other files are refused.
 
@@ -33,10 +35,10 @@ Under each class you see what would change, now and after. Points under **To set
 
 | Point | What to do |
 |---|---|
-| Teacher not linked | Choose the teacher account. You do this once for each printed name. Similar names are listed first, but nothing is chosen for you. If the file says TBA, your choice counts for this import only. |
+| Teacher not linked | Choose the teacher account. You do this once for each printed name. Similar names are listed first, but nothing is chosen for you. If no name is similar, add the teacher first. If the file says TBA, your choice counts for this import only. |
 | Term not in the system | Add it under Academic terms. |
 | Mixed year levels | Choose the year level of the class. |
-| Time or day not clear | Type what is right, or TBA. |
+| Time or day not clear | Type what is right, or TBA. A time needs AM, PM or noon (nn), or 24-hour time such as 13:00 - 14:30. |
 | Class entered by hand | Link it to the MIS list, or keep both. |
 | Double booking | Correct the time or room, or tick that it is right. |
 
@@ -47,10 +49,10 @@ Each student shows how the account was found:
 | Label | Meaning |
 |---|---|
 | Matched | Same number and same name. |
-| Same number, name differs a little | The number is the same, but a first name, middle initial or Jr. differs. The student is added. If it is another person, choose **Leave out**. |
+| Same number, name differs a little | The number is the same, but a first name, middle initial or Jr. differs, or the file has no comma after the surname. "Ma." counts as Maria. The student is added. If it is another person, choose **Leave out**. |
 | Matched by last 3 digits + name | The number in the file has a letter. Check these before you apply. |
 | Confirmed | An admin chose the account, now or in an earlier import. |
-| Not matched | No clear account, or the account is deactivated, deleted or not approved. The student is left out for now. Choose the account or type the right number. |
+| Not matched | No clear account, or the account is deactivated, deleted or not approved. The student is left out for now. If an account may fit, it is named. Choose it or type the right number. |
 | Left out | An admin chose to leave the student out. |
 
 Unmatched students do not stop the import. After you apply, the page lists who is not in the class yet. After they register, select **Import again** to add them.

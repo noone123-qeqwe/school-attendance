@@ -45,27 +45,41 @@
 <section class="saas-card" style="margin-bottom:24px;" aria-labelledby="misListTitle">
     <div class="saas-card-header mis-head">
         <h2 id="misListTitle">Imported files</h2>
+        <nav class="mis-filter" aria-label="Files shown">
+            <a href="{{ route('admin.mis-imports.index', array_filter(['q' => $search])) }}" @if($show === 'all') aria-current="page" @endif>All</a>
+            <a href="{{ route('admin.mis-imports.index', array_filter(['show' => 'review', 'q' => $search])) }}" @if($show === 'review') aria-current="page" @endif>To do <b>{{ $openCount }}</b></a>
+        </nav>
+    </div>
+    <div class="mis-find">
+        <form class="ac-filters" method="GET" action="{{ route('admin.mis-imports.index') }}" role="search">
+            @if($show !== 'all')<input type="hidden" name="show" value="{{ $show }}">@endif
+            <div class="is-search"><label class="visually-hidden" for="misSearch">Search files</label><input type="search" id="misSearch" name="q" class="saas-input" placeholder="Subject, section, teacher or file name" maxlength="100" value="{{ $search }}"></div>
+            <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
+            @if($search !== '')<a href="{{ route('admin.mis-imports.index', $show === 'all' ? [] : ['show' => $show]) }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
+        </form>
         <span class="ac-count">{{ $batches->total() }} {{ $batches->total() === 1 ? 'file' : 'files' }}</span>
     </div>
     <div class="saas-table-container" style="border:none; border-radius:0;">
         <table class="saas-table ac-table">
-            <thead><tr><th>File</th><th>Uploaded</th><th>Students</th><th>To check</th><th>Status</th><th class="is-actions">Actions</th></tr></thead>
+            <thead><tr><th>Class</th><th>Teacher in the file</th><th>Students</th><th>Uploaded</th><th>Status</th><th class="is-actions">Actions</th></tr></thead>
             <tbody>
                 @forelse($batches as $batch)
                 @php($toReview = $canEdit && $batch->status === \App\Enums\MisImportStatus::NeedsReview)
+                @php($names = $batch->classRows->map(fn ($row) => trim($row->display('subject_code') . ' ' . $row->display('section')))->filter()->values())
                 <tr @class(['mis-closed' => in_array($batch->status, [\App\Enums\MisImportStatus::Rejected, \App\Enums\MisImportStatus::RolledBack], true)])>
                     <td class="ac-lead">
                         <div class="ac-person">
                             <span class="mis-file-icon" aria-hidden="true"><i class="bi bi-file-earmark-spreadsheet"></i></span>
-                            <div><div class="ac-title">{{ $batch->document->original_name }}</div><div class="ac-sub">Import #{{ $batch->id }}</div></div>
+                            <div><div class="ac-title">{{ $names->isNotEmpty() ? $names->take(3)->implode(', ') . ($names->count() > 3 ? ' and ' . ($names->count() - 3) . ' more' : '') : 'Not read yet' }}</div><div class="ac-sub mis-file-name">#{{ $batch->id }} · {{ $batch->document->original_name }}</div></div>
                         </div>
                     </td>
-                    <td data-label="Uploaded"><div>{{ $batch->created_at->format('M j, Y') }}<div class="ac-sub">{{ $batch->created_at->format('g:i A') }} · {{ $batch->document->uploader->name ?? 'Deleted account' }}</div></div></td>
+                    <td data-label="Teacher in the file">{{ $batch->classRows->map(fn ($row) => $row->display('teacher'))->filter()->unique()->take(2)->implode(', ') ?: '–' }}</td>
                     <td data-label="Students">{{ $batch->student_count }}</td>
-                    <td data-label="To check">@if($batch->status === \App\Enums\MisImportStatus::NeedsReview)<span @class(['mis-check' => $toReview && $batch->issue_count > 0])>{{ $batch->issue_count }}</span>@else<span class="ac-sub" aria-label="Not open">–</span>@endif</td>
+                    <td data-label="Uploaded"><div>{{ $batch->created_at->format('M j, Y') }}<div class="ac-sub">{{ $batch->created_at->format('g:i A') }} · {{ $batch->document->uploader->name ?? 'Deleted account' }}</div></div></td>
                     <td data-label="Status"><span class="saas-badge saas-badge-{{ $batch->status->badge() }}">{{ $batch->status->label() }}</span></td>
                     <td class="ac-last"><div class="ac-actions">
                         <a @class(['ac-act', 'is-main' => $toReview]) href="{{ route('admin.mis-imports.show', $batch) }}" aria-label="{{ $toReview ? 'Review' : 'Open' }} import {{ $batch->id }}">{{ $toReview ? 'Review' : 'Open' }}</a>
+                        @if($canEdit && $batch->isStuck())<form method="POST" action="{{ route('admin.mis-imports.retry', $batch) }}">@csrf<button type="submit" class="ac-act is-main" aria-label="Read import {{ $batch->id }} now">Read now</button></form>@endif
                         @if($canEdit && $batch->canBeDeleted())
                         <form method="POST" action="{{ route('admin.mis-imports.delete', $batch) }}" data-af-confirm="Import #{{ $batch->id }}, what was read from it and its saved file are removed. No class changes. This cannot be undone." data-af-confirm-title="Delete import" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf<button type="submit" class="ac-act is-danger" title="Delete" aria-label="Delete import {{ $batch->id }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
@@ -75,11 +89,15 @@
                 </tr>
                 @empty
                 <tr><td colspan="6">
+                    @if($search !== '' || $show !== 'all')
+                    <div class="ac-empty"><strong>{{ $search !== '' ? 'No files found' : 'Nothing to do' }}</strong><p>{{ $search !== '' ? 'Try another word, or clear the search.' : 'Every uploaded file was reviewed.' }}</p></div>
+                    @else
                     <div class="ac-empty">
                         <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
                         <strong>No files yet</strong>
                         <p>{{ $canEdit ? 'Upload a class list above to start.' : 'Uploaded class lists appear here.' }}</p>
                     </div>
+                    @endif
                 </td></tr>
                 @endforelse
             </tbody>

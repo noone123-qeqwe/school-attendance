@@ -52,31 +52,9 @@
     <div class="mis-note is-stop">
         <strong style="color:var(--saas-danger);"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> To settle first</strong>
         <ul style="margin:6px 0 0; padding-left:20px;">@foreach($class['blocks'] as $message)<li style="overflow-wrap:anywhere;">{{ $message }}</li>@endforeach</ul>
+        @if($canChoose && !$class['term'] && !empty($choice['fields']['term']['value'] ?? $row->fields['term']['value'] ?? null))<p><a href="{{ route('admin.academic-years.index') }}">Open Academic terms</a></p>@endif
     </div>
     @endif
-    @if($class['warnings'])
-    <div class="mis-note">
-        <strong><i class="bi bi-info-circle" aria-hidden="true"></i> Good to know</strong>
-        <ul style="margin:6px 0 0; padding-left:20px;">@foreach($class['warnings'] as $message)<li style="overflow-wrap:anywhere;">{{ $message }}</li>@endforeach</ul>
-    </div>
-    @endif
-
-    @if($changes)
-    <details class="mis-more" @if($class['action'] !== 'new') open @endif>
-    <summary>{{ $class['action'] === 'new' ? 'See the class that will be made' : 'See what changes' }}</summary>
-    <div class="saas-table-container">
-        <table class="saas-table">
-            <thead><tr><th>What changes</th>@unless($class['action'] === 'new')<th>Now</th>@endunless<th>After</th></tr></thead>
-            <tbody>
-                @foreach($changes as [$label, $old, $new])
-                <tr><td>{{ $label }}</td>@unless($class['action'] === 'new')<td class="saas-text-muted">{{ $old !== '' ? $old : 'Nothing' }}</td>@endunless<td>{{ $new !== '' ? $new : 'Nothing' }}</td></tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-    </details>
-    @endif
-
     @if($canChoose)
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px;">
         <div class="saas-form-group" style="margin:0;">
@@ -88,7 +66,16 @@
                 <option value="{{ $teacher->id }}" @selected($was('teacher', $class['teacher']?->id) === (string) $teacher->id)>{{ $teacher->name }}{{ in_array($teacher->id, $class['teacher_hints'], true) ? ' (similar name)' : '' }}</option>
                 @endforeach
             </select>
-            @if($class['teacher_name'] !== '')<p class="saas-text-muted" style="font-size:0.8rem; margin:6px 0 0;">You choose once. Later imports use the same account for this name.</p>@endif
+            @if($class['teacher_name'] !== '')
+            <p class="saas-text-muted" style="font-size:0.8rem; margin:6px 0 0;">
+                @if(!$class['teacher'] && ($choice['teacher'] ?? '') !== 'none')
+                @php($similar = $teachers->whereIn('id', $class['teacher_hints'])->pluck('name'))
+                @if($similar->isNotEmpty())<strong>Similar name found: {{ $similar->implode(', ') }}.</strong> Choose it only if it is the same person.
+                @else<strong>No teacher account has a similar name.</strong> Choose another one, or <a href="{{ route('admin.teachers') }}">add the teacher</a> first.@endif
+                @endif
+                You choose once. Later imports use the same account for this name.
+            </p>
+            @endif
         </div>
         <div class="saas-form-group" style="margin:0;">
             <label class="saas-label" for="{{ $id }}year">Year level</label>
@@ -122,6 +109,29 @@
         <label><input type="checkbox" name="{{ $name }}[allow_overlap]" value="1" @checked($was('allow_overlap', ($choice['allow_overlap'] ?? false) ? '1' : '0') === '1')> The double booking is right. Apply it anyway.</label>
     </div>
     @endif
+    @endif
+
+    @if($class['warnings'])
+    <div class="mis-note">
+        <strong><i class="bi bi-info-circle" aria-hidden="true"></i> Good to know</strong>
+        <ul style="margin:6px 0 0; padding-left:20px;">@foreach($class['warnings'] as $message)<li style="overflow-wrap:anywhere;">{{ $message }}</li>@endforeach</ul>
+    </div>
+    @endif
+
+    @if($changes)
+    <details class="mis-more" @if($class['action'] !== 'new') open @endif>
+    <summary>{{ $class['action'] === 'new' ? 'See the class that will be made' : 'See what changes' }}</summary>
+    <div class="saas-table-container">
+        <table class="saas-table">
+            <thead><tr><th>What changes</th>@unless($class['action'] === 'new')<th>Now</th>@endunless<th>After</th></tr></thead>
+            <tbody>
+                @foreach($changes as [$label, $old, $new])
+                <tr><td>{{ $label }}</td>@unless($class['action'] === 'new')<td class="saas-text-muted">{{ $old !== '' ? $old : 'Nothing' }}</td>@endunless<td>{{ $new !== '' ? $new : 'Nothing' }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    </details>
     @endif
 
     @if($class['missing'])

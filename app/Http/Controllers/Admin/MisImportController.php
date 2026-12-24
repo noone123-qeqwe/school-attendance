@@ -20,6 +20,7 @@ use App\Services\MisImport\MisImportService;
 use App\Services\MisImport\StudentMatcher;
 use Closure;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -28,16 +29,31 @@ use Throwable;
 
 class MisImportController extends Controller
 {
+    /** Imports that wait for an admin or are being read. */
+    private const OPEN = [MisImportStatus::Received, MisImportStatus::Processing, MisImportStatus::NeedsMapping, MisImportStatus::NeedsReview, MisImportStatus::Failed];
+
     public function __construct(
         private readonly MisImportService $imports,
         private readonly ImportPlanner $planner,
     ) {
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $show = $request->query('show') === 'review' ? 'review' : 'all';
+        $search = is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 100) : '';
+        $batches = MisImportBatch::with('document.uploader', 'classRows')
+            ->when($show === 'review', fn ($query) => $query->whereIn('status', self::OPEN))
+            ->latest('id');
+        foreach (preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            $this->search($batches, $word);
+        }
+
         return view('admin.mis_imports.index', [
-            'batches' => MisImportBatch::with('document.uploader')->latest('id')->paginate(20),
+            'batches' => $batches->paginate(20)->withQueryString(),
+            'show' => $show,
+            'search' => $search,
+            'openCount' => MisImportBatch::whereIn('status', self::OPEN)->count(),
             'links' => MisAlias::with(['user' => fn ($query) => $query->withTrashed()])->where('type', MisAlias::TEACHER)->orderBy('printed')->get(),
             'profiles' => MisMappingProfile::with('creator')->where('is_active', true)->orderBy('name')->get(),
         ]);
@@ -91,6 +107,7 @@ class MisImportController extends Controller
 
         return view('admin.mis_imports.show', [
             'batch' => $batch,
+            'next' => MisImportBatch::where('status', MisImportStatus::NeedsReview)->whereKeyNot($batch->id)->oldest('id')->first(),
             'onlyIssues' => $onlyIssues,
             'plan' => $plan,
             'teachers' => $plan !== null ? ImportPlanner::activeTeachers() : collect(),
@@ -225,6 +242,23 @@ class MisImportController extends Controller
         activity('academic')->performedOn($profile)->causedBy($this->admin($request))->log('MIS file format switched off');
 
         return redirect()->route('admin.mis-imports.index')->with('success', 'The format is no longer used for new files.');
+    }
+
+    /**
+     * One word of a search: in the file name, or in the subject code, title, section or teacher.
+     *
+     * @param Builder<MisImportBatch> $batches
+     */
+    private function search(Builder $batches, string $word): void
+    {
+        $like = '%' . addcslashes(mb_strtolower($word), '%_\\') . '%';
+        $batches->where(fn (Builder $any) => $any
+            ->whereHas('document', fn (Builder $file) => $file->whereRaw('LOWER(original_name) LIKE ?', [$like]))
+            ->orWhereHas('classRows', fn (Builder $class) => $class->where(function (Builder $fields) use ($like): void {
+                foreach (['subject_code', 'title', 'section', 'teacher'] as $field) {
+                    $fields->orWhereRaw('LOWER(' . $fields->getGrammar()->wrap("fields->{$field}->value") . ') LIKE ?', [$like]);
+                }
+            })));
     }
 
     /**

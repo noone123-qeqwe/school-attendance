@@ -611,7 +611,7 @@ class MisApplyTest extends TestCase
         $waiting = $this->signIn()->get(route('admin.mis-imports.show', $batch))->getContent();
         $list = $this->signIn()->get(route('admin.mis-imports.index'))->getContent();
 
-        $this->assertMatchesRegularExpression('/<script nonce="[^"]+">\s*document\.getElementById\(\'misChoices\'\)/', $review);
+        $this->assertMatchesRegularExpression('/<script nonce="[^"]+">[^<]*document\.getElementById\(\'misChoices\'\)/', $review);
         $this->assertMatchesRegularExpression('/<script nonce="[^"]+">[^<]*location\.reload\(\)/', $waiting);
         $this->assertMatchesRegularExpression('/<script nonce="[^"]+">setInterval\(\(\) => \{ if/', $list);
     }
@@ -751,5 +751,64 @@ class MisApplyTest extends TestCase
 
         $this->signIn()->get(route('admin.mis-imports.show', $again))->assertOk()->assertSee('There is nothing to apply');
         $this->signIn()->get(route('admin.enrollments.index', Subject::sole()))->assertOk()->assertSee('Class list: WPD-1404')->assertSee('Ana B. Santos');
+    }
+
+    public function test_the_list_says_which_class_each_file_is_and_can_be_searched(): void
+    {
+        $this->import();
+        $second = $this->import(['H18' => '1405', 'Q18' => 'NET']);
+        $second->update(['status' => MisImportStatus::Rejected]);
+
+        $this->signIn()->get(route('admin.mis-imports.index'))->assertOk()->assertSee('WPD 1404')->assertSee('NET 1405')->assertSee('Mr. Pedro S. Cruz');
+        $this->signIn()->get(route('admin.mis-imports.index', ['show' => 'review']))->assertSee('WPD 1404')->assertDontSee('NET 1405');
+        $this->signIn()->get(route('admin.mis-imports.index', ['q' => '1405']))->assertSee('NET 1405')->assertDontSee('WPD 1404');
+        $this->signIn()->get(route('admin.mis-imports.index', ['q' => '100%']))->assertSee('No files found');
+        $this->signIn()->get(route('admin.mis-imports.index', ['q' => ['x'], 'show' => ['y']]))->assertOk();
+    }
+
+    public function test_the_next_file_to_review_is_one_step_away(): void
+    {
+        $first = $this->import();
+        $second = $this->import(['H18' => '1405']);
+        $this->linkTeacher($first);
+        $this->signIn()->get(route('admin.mis-imports.show', $second))->assertSee('Next file')->assertSee(route('admin.mis-imports.show', $first));
+
+        $second->update(['status' => MisImportStatus::Rejected]);
+        $this->signIn()->get(route('admin.mis-imports.show', $first))->assertDontSee('Next file');
+    }
+
+    public function test_the_page_helps_to_settle_the_teacher_the_term_and_the_year(): void
+    {
+        $page = fn (MisImportBatch $batch) => $this->signIn()->get(route('admin.mis-imports.show', $batch))->assertOk();
+        $page($this->import())->assertSee('Similar name found: Pedro Cruz');
+        $page($this->import(['H18' => '1405', 'L19' => 'Ms. Nobody Known']))->assertSee('No teacher account has a similar name')
+            ->assertSee(route('admin.teachers'));
+        $page($this->import(['H18' => '1406', 'A10' => 'Second Semester 2026 - 2027']))->assertSee('Open Academic terms');
+
+        $students = $this->misStudents();
+        $students[2][2] = '4';
+        $blocks = $this->classPlan($this->import(['H18' => '1407'], $students))['blocks'];
+        $this->assertStringContainsString('2 in year 3, 1 in year 4', implode(' ', $blocks));
+    }
+
+    public function test_a_student_without_any_possible_account_only_asks_for_the_number(): void
+    {
+        $this->carla->update(['name' => 'Somebody Else', 'student_number' => '2499999']);
+        $this->ana->update(['student_number' => '2488888']);
+        $batch = $this->import();
+        $carla = $this->studentRow($batch, 2)->id;
+        $ana = $this->studentRow($batch, 0)->id;
+
+        $this->signIn()->get(route('admin.mis-imports.show', $batch))
+            ->assertDontSee("name=\"students[{$carla}][pick]\"", false)->assertSee("name=\"students[{$carla}][number]\"", false)
+            ->assertSee("name=\"students[{$ana}][pick]\"", false)->assertSee('Maybe Ana B. Santos (2488888)');
+    }
+
+    public function test_the_last_question_says_what_will_happen(): void
+    {
+        $batch = $this->import();
+        $this->linkTeacher($batch);
+
+        $this->signIn()->get(route('admin.mis-imports.show', $batch))->assertSee('WPD-1404: new class, 3 students added.');
     }
 }

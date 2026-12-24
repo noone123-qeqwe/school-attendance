@@ -21,8 +21,10 @@ final class MisNames
     /** @return self::SAME|self::UNCLEAR|self::DIFFERENT */
     public static function compare(string $printed, string $account): string
     {
+        $printed = self::longForm($printed);
+        $account = self::longForm($account);
         if (!str_contains($printed, ',')) {
-            return self::words($printed) === self::words($account) && self::words($printed) !== [] ? self::SAME : self::DIFFERENT;
+            return self::compareWords(self::words($printed), self::words($account));
         }
 
         [$surname, $given, $suffix] = self::parts($printed);
@@ -37,7 +39,9 @@ final class MisNames
             [$sameSurname, $rest] = self::cutSurname($words, implode('', $surname));
         }
 
-        if (!$sameSurname || $surname === [] || $first === [] || ($rest !== [] && $rest[0] !== $first[0])) {
+        // "Maria Theresa" may use only "Theresa" in the account. Initials say too little.
+        $shared = array_filter(array_intersect($first, $rest), fn (string $word): bool => strlen($word) > 1);
+        if (!$sameSurname || $surname === [] || $first === [] || ($rest !== [] && $rest[0] !== $first[0] && $shared === [])) {
             return self::DIFFERENT;
         }
         if (array_slice($rest, 0, count($first)) !== $first || $suffix !== $accountSuffix) {
@@ -47,6 +51,33 @@ final class MisNames
         $accountMiddle = $rest[count($first)] ?? null;
 
         return $middle === null || $accountMiddle === null || $accountMiddle[0] === $middle ? self::SAME : self::UNCLEAR;
+    }
+
+    /**
+     * Without a comma it is not clear which word is the surname, so other than the exact name is never the same.
+     *
+     * @param list<string> $printed
+     * @param list<string> $account
+     */
+    private static function compareWords(array $printed, array $account): string
+    {
+        if ($printed === $account) {
+            return $printed !== [] ? self::SAME : self::DIFFERENT;
+        }
+        $full = function (array $words): array {
+            $words = array_filter($words, fn (string $word): bool => strlen($word) > 1);
+            sort($words);
+
+            return $words;
+        };
+
+        return count($full($printed)) > 1 && $full($printed) === $full($account) ? self::UNCLEAR : self::DIFFERENT;
+    }
+
+    /** "Ma." is the usual short form of Maria. */
+    private static function longForm(string $name): string
+    {
+        return (string) preg_replace('/\bma\./iu', 'Maria ', $name);
     }
 
     /** The printed teacher. Empty when the file says that there is none yet, so "TBA" never becomes a person. */

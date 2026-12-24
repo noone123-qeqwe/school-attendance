@@ -11,6 +11,11 @@
     $canChoose = $canEdit && $plan !== null;
     $isDone = $canEdit && in_array($batch->status, [\App\Enums\MisImportStatus::Applied, \App\Enums\MisImportStatus::RolledBack], true);
     $columns = ['student_number' => 'Student number', 'student_name' => 'Name', 'year_level' => 'Year', 'class_number' => 'Class no.', 'course' => 'Course'];
+    // What the last question before applying says.
+    $summary = implode(' ', array_map(fn (array $class): string => $class['code'] . ': '
+            . ['new' => 'new class', 'update' => 'existing class', 'restore' => 'deleted class brought back', 'link' => 'class entered by hand follows MIS'][$class['action']]
+            . ', ' . count($class['enroll']) . (count($class['enroll']) === 1 ? ' student' : ' students') . ' added'
+            . ($class['remove'] ? ', ' . count($class['remove']) . ' removed' : '') . '.', $plan['classes'] ?? []));
 @endphp
 <div class="admin-page-heading">
     <div>
@@ -22,6 +27,7 @@
     </div>
     <div class="admin-page-actions" style="display:flex; flex-wrap:wrap; gap:8px;">
         <a class="saas-btn saas-btn-secondary" href="{{ route('admin.mis-imports.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All imports</a>
+        @if($canEdit && $next)<a class="saas-btn {{ $canChoose ? 'saas-btn-secondary' : 'saas-btn-primary' }}" href="{{ route('admin.mis-imports.show', $next) }}" title="{{ $next->document->original_name }}">Next file <i class="bi bi-arrow-right" aria-hidden="true"></i></a>@endif
         @if($canEdit)<a class="saas-btn saas-btn-secondary" href="{{ route('admin.mis-imports.original', $batch) }}"><i class="bi bi-download" aria-hidden="true"></i> Original</a>@endif
         @if($canMap)<a class="saas-btn {{ $batch->status === \App\Enums\MisImportStatus::NeedsMapping ? 'saas-btn-primary' : 'saas-btn-secondary' }}" href="{{ route('admin.mis-imports.mapping', $batch) }}"><i class="bi bi-signpost-split" aria-hidden="true"></i> Choose labels</a>@endif
         @if($canRetry)<form method="POST" action="{{ route('admin.mis-imports.retry', $batch) }}" style="margin:0;">@csrf<button type="submit" class="saas-btn saas-btn-primary">{{ $batch->isStuck() ? 'Read it now' : 'Try again' }}</button></form>@endif
@@ -140,13 +146,22 @@
     </p>
     <button type="submit" form="misChoices" class="saas-btn {{ $plan['blocked'] || $errors->any() ? 'saas-btn-primary' : 'saas-btn-secondary' }}">Save choices</button>
     @unless($plan['blocked'])
-    <form method="POST" action="{{ route('admin.mis-imports.apply', $batch) }}" data-af-confirm="The classes, schedules and class lists shown here change now. You can undo this later." data-af-confirm-title="Approve and apply" data-af-confirm-label="Apply">
+    <form method="POST" action="{{ route('admin.mis-imports.apply', $batch) }}" data-af-confirm="{{ $summary }} Teachers and students see it right away. You can undo this later." data-af-confirm-title="Approve and apply" data-af-confirm-label="Apply">
         @csrf<input type="hidden" name="plan" value="{{ $plan['hash'] }}">
         <button type="submit" class="saas-btn saas-btn-primary" id="misApply" @disabled($errors->any())>Approve and apply</button>
     </form>
     @endunless
 </div>
 <script nonce="{{ csp_nonce() }}">
+@if(!$errors->any())
+    // Sends only the students that were changed. A very long list would pass the limit of the server.
+    document.getElementById('misChoices').addEventListener('formdata', event => {
+        event.target.querySelectorAll('[name^="students["]').forEach(field => {
+            const saved = field.matches('select') ? ([...field.options].find(option => option.defaultSelected)?.value ?? '') : field.defaultValue;
+            if (field.value === saved) event.formData.delete(field.name);
+        });
+    });
+@endif
     document.getElementById('misChoices').addEventListener('input', () => {
         const apply = document.getElementById('misApply');
         if (apply) apply.disabled = true;

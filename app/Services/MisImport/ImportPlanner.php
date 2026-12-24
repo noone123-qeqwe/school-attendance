@@ -356,7 +356,13 @@ class ImportPlanner
         if ($subject !== null) {
             return (int) $subject->year_level;
         }
-        $blocks[] = 'The students are not all in one year level. Choose the year level of the class.';
+        $counts = array_count_values(array_map(fn (array $student): string => (string) ($student['row']->fields['year_level']['value'] ?? ''), $students));
+        ksort($counts);
+        $parts = [];
+        foreach ($counts as $level => $count) {
+            $parts[] = $count . ($level === '' ? ' without a year' : " in year {$level}");
+        }
+        $blocks[] = 'The students are not all in one year level' . ($parts === [] ? '' : ' (' . implode(', ', $parts) . ')') . '. Choose the year level of the class.';
 
         return null;
     }

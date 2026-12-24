@@ -68,6 +68,12 @@ class MisImportBatch extends Model
         return $this->hasMany(MisImportRow::class, 'batch_id');
     }
 
+    /** @return HasMany<MisImportRow, $this> The class of each sheet, without the students */
+    public function classRows(): HasMany
+    {
+        return $this->rows()->where('kind', MisImportRow::KIND_CLASS)->orderBy('group_no');
+    }
+
     /** @return HasMany<MisImportChange, $this> */
     public function changes(): HasMany
     {

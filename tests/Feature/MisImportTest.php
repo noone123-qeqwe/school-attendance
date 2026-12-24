@@ -452,4 +452,13 @@ class MisImportTest extends TestCase
 
         $this->assertStringContainsString('Import again', implode(' ', session('mis_upload_errors')));
     }
+
+    public function test_a_waiting_file_can_be_read_from_the_list(): void
+    {
+        Queue::fake();
+        $this->upload($this->masterListPath());
+        $this->signIn($this->admin)->get(route('admin.mis-imports.index'))->assertDontSee('Read now');
+        $this->travel(30)->seconds();
+        $this->signIn($this->admin)->get(route('admin.mis-imports.index'))->assertSee('Read now');
+    }
 }
